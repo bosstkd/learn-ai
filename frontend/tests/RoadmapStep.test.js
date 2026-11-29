@@ -59,3 +59,31 @@ describe('RoadmapStep — missing prerequisites', () => {
     expect(wrapper.find('[data-test="prerequisites"]').exists()).toBe(false)
   })
 })
+
+describe('RoadmapStep — statuses and durations', () => {
+  const step = {
+    ...availableStep, status: 'IN_PROGRESS',
+    courses: [
+      { id: 'a', order: 1, title: 'A', summary: '', durationMinutes: 45, status: 'VALIDATED', validatedByPlacement: true },
+      { id: 'b', order: 2, title: 'B', summary: '', durationMinutes: 50, status: 'IN_PROGRESS' },
+      { id: 'c', order: 3, title: 'C', summary: '', durationMinutes: 40, status: 'AVAILABLE' }
+    ]
+  }
+
+  it('shows each module status, its formatted duration and the time left in the step', () => {
+    const wrapper = mount(RoadmapStep, { props: { step } })
+    expect(wrapper.findAll('[data-test="course-status"]').map((b) => b.text())).toEqual([
+      'Validated by placement', 'In progress', 'Available'
+    ])
+    expect(wrapper.findAll('[data-test="course-duration"]').map((d) => d.text())).toEqual(['45 min', '50 min', '40 min'])
+    expect(wrapper.get('[data-test="course-b"]').classes()).toContain('course--in-progress')
+    expect(wrapper.get('[data-test="step-duration"]').text()).toBe('Estimated duration: 2 h 15 min · 1 h 30 min left')
+  })
+
+  it('links only the modules that are not locked', () => {
+    const wrapper = mount(RoadmapStep, { props: { step: lockedStep } })
+    expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(0)
+    const open = mount(RoadmapStep, { props: { step } })
+    expect(open.findAllComponents(RouterLinkStub)).toHaveLength(3)
+  })
+})

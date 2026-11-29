@@ -33,6 +33,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .step-title { font-size: 1.15rem; margin: 0; }
 .step-description { margin: 0.5rem 0; color: #475569; }
 .step-progress { font-size: 0.85rem; color: #64748b; margin: 0 0 0.5rem; }
+.step-duration { margin: -0.25rem 0 0.5rem; }
 .course-list { list-style: none; padding: 0; margin: 0; }
 .course { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid #f1f5f9; }
 .course-text { display: flex; flex-direction: column; }

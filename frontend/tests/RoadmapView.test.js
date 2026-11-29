@@ -110,24 +110,41 @@ describe('RoadmapView', () => {
     expect(wrapper.findAll('.step')).toHaveLength(3)
   })
 
-  it('renders a roadmap of 50 courses well under 2 seconds', async () => {
+  it('renders a roadmap of 100 modules in under 2 seconds', async () => {
     loginAs()
-    const steps = Array.from({ length: 6 }, (_, s) => ({
-      id: `step-${s + 1}`, order: s + 1, title: `Step ${s + 1}`, description: 'desc', status: s === 0 ? 'AVAILABLE' : 'LOCKED',
-      progress: { validatedCourses: 0, totalCourses: s < 2 ? 9 : 8, percent: 0 },
-      courses: Array.from({ length: s < 2 ? 9 : 8 }, (_, c) => ({
-        id: `c-${s + 1}-${c + 1}`, order: c + 1, title: `Course ${c + 1}`, summary: 's', durationMinutes: 30,
-        status: s === 0 ? 'AVAILABLE' : 'LOCKED'
-      }))
-    }))
-    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ steps, progress: { validatedCourses: 0, totalCourses: 50, percent: 0 } })))
+    const statuses = ['VALIDATED', 'IN_PROGRESS', 'AVAILABLE', 'LOCKED']
+    // 6 étapes : 17 + 17 + 17 + 17 + 16 + 16 = 100 modules, tous statuts confondus.
+    const steps = Array.from({ length: 6 }, (_, s) => {
+      const count = s < 4 ? 17 : 16
+      return {
+        id: `step-${s + 1}`, order: s + 1, title: `Step ${s + 1}`, description: 'desc', status: s === 0 ? 'IN_PROGRESS' : 'LOCKED',
+        progress: { validatedCourses: 0, totalCourses: count, percent: 0 },
+        courses: Array.from({ length: count }, (_, c) => ({
+          id: `c-${s + 1}-${c + 1}`, order: c + 1, title: `Course ${c + 1}`, summary: 's', durationMinutes: 30 + c,
+          status: s === 0 ? statuses[c % 3] : 'LOCKED'
+        })),
+        missingPrerequisites: []
+      }
+    })
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ steps, progress: { validatedCourses: 6, totalCourses: 100, percent: 6 } })))
 
     const start = performance.now()
     const { wrapper } = await openRoadmap()
     const elapsed = performance.now() - start
 
-    expect(wrapper.findAll('.course')).toHaveLength(50)
+    expect(wrapper.findAll('.course')).toHaveLength(100)
+    expect(wrapper.findAll('[data-test="course-duration"]')).toHaveLength(100)
     expect(elapsed).toBeLessThan(2000)
+  })
+
+  it('shows the estimated duration of each module and of each step', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap()))
+    const { wrapper } = await openRoadmap()
+
+    expect(wrapper.get('[data-test="course-math-calculus"] [data-test="course-duration"]').text()).toBe('30 min')
+    expect(wrapper.get('[data-test="step-python"] [data-test="step-duration"]').text()).toBe('Estimated duration: 1 h')
+    expect(wrapper.get('[data-test="step-mathematics"] [data-test="step-duration"]').text()).toBe('Estimated duration: 1 h')
   })
 
   it('clears the previous learner roadmap on logout', async () => {

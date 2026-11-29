@@ -160,11 +160,11 @@ class RoadmapIntegrationTest {
     }
 
     @Test
-    void loadsUnderTwoSecondsWith50Courses() throws Exception {
+    void loadsUnderTwoSecondsWith100Courses() throws Exception {
         List<StepDefinition> steps = new ArrayList<>();
         for (int s = 1; s <= 6; s++) {
             int step = s;
-            int count = s <= 2 ? 9 : 8; // 9 + 9 + 8 * 4 = 50 cours
+            int count = s <= 4 ? 17 : 16; // 17 * 4 + 16 * 2 = 100 cours
             steps.add(new StepDefinition("perf-step-" + s, "Step " + s, "Description " + s,
                     IntStream.rangeClosed(1, count)
                             .mapToObj(c -> new CourseDefinition("perf-" + step + "-" + c, "Course " + step + "." + c,
@@ -179,8 +179,13 @@ class RoadmapIntegrationTest {
         long start = System.nanoTime();
         getRoadmap(ada[1])
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.progress.totalCourses").value(50))
-                .andExpect(jsonPath("$.progress.percent").value(4));
+                .andExpect(jsonPath("$.progress.totalCourses").value(100))
+                .andExpect(jsonPath("$.progress.percent").value(2))
+                .andExpect(jsonPath("$.steps.length()").value(6))
+                .andExpect(jsonPath("$.steps[0].courses[0].status").value("VALIDATED"))
+                .andExpect(jsonPath("$.steps[0].courses[2].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.steps[0].courses[2].durationMinutes").value(30))
+                .andExpect(jsonPath("$.steps[5].courses[15].status").value("LOCKED"));
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
         assertThat(elapsedMs).isLessThan(2000);
     }

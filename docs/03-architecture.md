@@ -26,7 +26,7 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
 - `frontend/src/`
   - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (roadmap : progression globale et parcours d'étapes), `PlacementView` (questionnaire de positionnement : introduction, une question par écran avec barre de progression, résultat), `ProfileView` (profil : email, dernier positionnement, lien pour le refaire), `CourseView` (page de cours : en-tête avec durée estimée, sommaire, section courante, boutons précédent/suivant ; section dans l'URL `?section=n` ; chargée à la demande).
   - `markdown.js` : rendu Markdown (markdown-it, HTML brut échappé) avec coloration syntaxique (highlight.js, langages python, bash, json, javascript, yaml) et formules KaTeX ; les chemins d'images relatifs sont résolus vers `api/courses/` ; `components/MarkdownContent.vue` affiche ce rendu.
-  - `components/` : `PlacementResult` (affichage d'un résultat de positionnement), `RoadmapStep` (une étape du parcours avec ses cours et statuts, titres des cours non verrouillés en lien vers leur page ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (libellés des statuts).
+  - `components/` : `PlacementResult` (affichage d'un résultat de positionnement), `RoadmapStep` (une étape du parcours avec ses cours et statuts, titres des cours non verrouillés en lien vers leur page ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (calcul d'affichage des statuts et des durées).
   - `stores/roadmap.js` : store Pinia de la roadmap (`load()` recharge depuis l'API ; à appeler après chaque cours validé).
   - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (jeton, utilisateur, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`).
   - `validation.js` : règles de saisie identiques à celles du backend.
@@ -126,7 +126,9 @@ Règles (`PlacementRules`), pour chaque thème (programmation, maths, ML) : `sel
 
 Application (`PlacementService.submit`) : réponses validées avant toute écriture (400 sinon) ; annulation des validations par positionnement précédentes (document supprimé, ou statut antérieur rétabli) ; puis validation des cours retenus, sauf ceux déjà validés par examen. Un cours validé par positionnement compte comme validé pour le déblocage et la progression, et reste accessible ; la roadmap le signale par `validatedByPlacement`. MongoDB n'est pas utilisé en transaction : une erreur au milieu de l'application laisserait un état partiel, corrigé en refaisant le questionnaire.
 
-Performance : la roadmap est chargée en cinq requêtes indexées (roadmap, étapes, cours, progression et résultat de positionnement de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 50 cours.
+Performance : la roadmap est chargée en cinq requêtes indexées (roadmap, étapes, cours, progression et résultat de positionnement de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 100 cours (modules) ; un test Vitest vérifie de même l'affichage de 100 modules en moins de 2 secondes.
+
+Affichage côté interface : `components/statuses.js` regroupe les fonctions pures du calcul d'affichage (libellé et classe CSS de chaque statut, statut inconnu affiché comme verrouillé, badge « Validated by placement », module cliquable sauf s'il est verrouillé, formatage des durées `45 min` / `1 h 30 min`, durée totale et restante d'une étape) ; elles sont testées par `tests/statuses.test.js`.
 
 ## Sécurité et authentification
 

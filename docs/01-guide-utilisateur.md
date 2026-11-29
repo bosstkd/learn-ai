@@ -70,7 +70,7 @@ La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présen
    4. Deep Learning
    5. Large Language Models
    6. MLOps
-3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape et la liste de ses cours (titre, résumé, durée estimée en minutes).
+3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée, par exemple **45 min** ou **1 h 30 min**).
 4. Sous la progression, un encadré invite à passer le questionnaire de positionnement ; une fois celui-ci passé, il rappelle votre niveau de départ (**Starting level**).
 5. Une pastille indique le statut de chaque étape et de chaque cours :
 

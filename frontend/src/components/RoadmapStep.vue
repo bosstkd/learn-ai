@@ -39,6 +39,9 @@
       <p class="step-progress" data-test="step-progress">
         {{ step.progress.validatedCourses }} / {{ step.progress.totalCourses }} courses validated
       </p>
+      <p class="step-duration hint" data-test="step-duration">
+        Estimated duration: {{ formatDuration(duration.total) }}<template v-if="duration.remaining > 0 && duration.remaining < duration.total"> · {{ formatDuration(duration.remaining) }} left</template>
+      </p>
       <ol class="course-list">
         <li
           v-for="course in step.courses"
@@ -50,7 +53,7 @@
         >
           <div class="course-text">
             <RouterLink
-              v-if="course.status !== 'LOCKED'"
+              v-if="isCourseOpenable(course)"
               :to="{ name: 'course', params: { courseId: course.id } }"
               class="course-title course-link"
               data-test="course-title"
@@ -60,9 +63,9 @@
             <span class="course-summary">{{ course.summary }}</span>
           </div>
           <span class="course-meta">
-            <span class="course-duration">{{ course.durationMinutes }} min</span>
+            <span class="course-duration" data-test="course-duration" :title="`Estimated duration: ${formatDuration(course.durationMinutes)}`">{{ formatDuration(course.durationMinutes) }}</span>
             <span class="badge badge--small" :class="`badge--${css(course.status)}`" data-test="course-status">
-              {{ course.validatedByPlacement ? 'Validated by placement' : statusLabel(course.status) }}
+              {{ courseBadge(course) }}
             </span>
           </span>
         </li>
@@ -73,13 +76,14 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { statusLabel } from './statuses'
+import { courseBadge, formatDuration, isCourseOpenable, statusClass, statusLabel, stepDuration } from './statuses'
 
 const props = defineProps({ step: { type: Object, required: true } })
 
 const locked = computed(() => props.step.status === 'LOCKED')
 const missing = computed(() => props.step.missingPrerequisites ?? [])
 const showPrerequisites = ref(false)
+const duration = computed(() => stepDuration(props.step))
 
 // Un clic sur une étape verrouillée affiche (ou masque) la liste des prérequis manquants.
 function toggle() {
@@ -91,9 +95,7 @@ watch(locked, (isLocked) => {
   if (!isLocked) showPrerequisites.value = false
 })
 
-function css(status) {
-  return String(status).toLowerCase().replace('_', '-')
-}
+const css = statusClass
 
 const cssStatus = computed(() => css(props.step.status))
 </script>
