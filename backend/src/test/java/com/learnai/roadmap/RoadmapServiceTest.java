@@ -128,4 +128,17 @@ class RoadmapServiceTest {
         assertThat(stepStatuses(r)).containsExactly(Status.VALIDATED, Status.AVAILABLE);
         assertThat(r.steps().get(1).missingPrerequisites()).isEmpty();
     }
+
+    @Test
+    void coursesValidatedByPlacementCountAsValidatedAndAreFlagged() {
+        RoadmapResponse r = RoadmapService.build(ROADMAP, STEPS, COURSES,
+                Map.of("c11", ProgressStatus.VALIDATED, "c12", ProgressStatus.VALIDATED, "c21", ProgressStatus.STARTED),
+                java.util.Set.of("c11", "c21"));
+        assertThat(stepStatuses(r)).containsExactly(Status.VALIDATED, Status.IN_PROGRESS, Status.LOCKED);
+        assertThat(r.steps().get(0).courses()).extracting(RoadmapResponse.CourseView::validatedByPlacement)
+                .containsExactly(true, false);
+        // Seul un cours VALIDATED peut porter la mention.
+        assertThat(r.steps().get(1).courses().get(0).validatedByPlacement()).isFalse();
+        assertThat(r.placement()).isNull();
+    }
 }

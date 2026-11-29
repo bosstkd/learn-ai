@@ -64,3 +64,22 @@ export function getRoadmap(token) {
 export function getCourse(token, courseId) {
   return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
 }
+
+/** Questions du positionnement (sans les bonnes réponses). */
+export function getPlacementQuestionnaire(token) {
+  return request('placement/questionnaire', { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
+}
+
+/** Dernier résultat de positionnement ; 404 si l'apprenant ne l'a jamais passé. */
+export function getPlacement(token) {
+  return request('placement', { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
+}
+
+/** Envoie les réponses ({questionId: optionId}) et renvoie le niveau de départ attribué. */
+export function submitPlacement(token, answers) {
+  return request('placement', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ answers })
+  })
+}

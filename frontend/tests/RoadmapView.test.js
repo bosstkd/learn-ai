@@ -140,6 +140,33 @@ describe('RoadmapView', () => {
   })
 })
 
+describe('RoadmapView — placement', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('invites a learner without placement to take the questionnaire', async () => {
+    localStorage.clear()
+    loginAs()
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(jsonResponse(200, sampleRoadmap({ placement: null }))))
+    const { wrapper } = await openRoadmap()
+    expect(wrapper.get('[data-test="placement-link"]').attributes('href')).toBe('/placement')
+  })
+
+  it('shows the starting level and the courses validated by placement', async () => {
+    localStorage.clear()
+    loginAs()
+    const roadmap = sampleRoadmap({ placement: { levelId: 'PROGRAMMER', levelTitle: 'Python programmer', completedAt: '2026-11-29T10:00:00Z' } })
+    roadmap.steps[0].courses[0].validatedByPlacement = true
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(jsonResponse(200, roadmap)))
+    const { wrapper } = await openRoadmap()
+    expect(wrapper.get('[data-test="placement-summary"]').text()).toContain('Python programmer')
+    expect(wrapper.find('[data-test="placement-invite"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="course-python-basics"] [data-test="course-status"]').text()).toBe('Validated by placement')
+    expect(wrapper.get('[data-test="course-python-data"] [data-test="course-status"]').text()).toBe('Validated')
+    // Toujours accessible : le titre reste un lien vers le cours.
+    expect(wrapper.get('[data-test="course-python-basics"] a').attributes('href')).toBe('/courses/python-basics')
+  })
+})
+
 describe('RoadmapView — locked steps', () => {
   beforeEach(() => {
     localStorage.clear()

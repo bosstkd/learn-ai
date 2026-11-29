@@ -27,6 +27,9 @@ app:
   courses:
     # Un fichier Markdown par cours (nom = identifiant du cours), chargé avec la roadmap.
     content-pattern: ${COURSE_CONTENT_PATTERN:classpath*:courses/*.md}
+  placement:
+    # Questionnaire de positionnement (questions, règles de domaine, niveaux), validé au démarrage.
+    questionnaire-file: ${PLACEMENT_FILE:classpath:placement/ai-engineer.json}
 
 management:
   endpoints:

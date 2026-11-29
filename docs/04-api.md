@@ -94,6 +94,7 @@ Exemple de réponse (extrait) :
   "title": "AI Engineer Roadmap",
   "description": "A step-by-step path ...",
   "progress": { "validatedCourses": 4, "totalCourses": 25, "percent": 16 },
+  "placement": { "levelId": "PROGRAMMER", "levelTitle": "Python programmer", "completedAt": "2026-11-29T10:00:00Z" },
   "steps": [
     {
       "id": "python",
@@ -109,7 +110,8 @@ Exemple de réponse (extrait) :
           "title": "Python Basics",
           "summary": "Variables, types, control flow and functions.",
           "durationMinutes": 45,
-          "status": "VALIDATED"
+          "status": "VALIDATED",
+          "validatedByPlacement": true
         }
       ],
       "missingPrerequisites": []
@@ -130,6 +132,73 @@ Exemple de réponse (extrait) :
 - `status` (étape et cours) : `LOCKED`, `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED` (règles dans `03-architecture.md`).
 - `percent` : entier de 0 à 100, arrondi à l'inférieur.
 - `missingPrerequisites` : cours à valider pour débloquer l'étape, dans l'ordre du parcours ; toujours vide si l'étape n'est pas `LOCKED`.
+- `validatedByPlacement` : `true` si le cours est `VALIDATED` grâce au questionnaire de positionnement (et non par examen).
+- `placement` : niveau de départ attribué par le dernier positionnement, `null` s'il n'a jamais été passé.
+
+## GET /api/placement/questionnaire
+
+Questions du positionnement, dans l'ordre de présentation, sans les bonnes réponses. Jeton requis (401 sinon).
+
+```json
+{
+  "id": "ai-engineer-placement",
+  "title": "Placement questionnaire",
+  "totalQuestions": 13,
+  "estimatedMinutes": 4,
+  "questions": [
+    {
+      "id": "goal", "domain": "goal", "domainLabel": "Your goal", "kind": "GOAL",
+      "prompt": "What is your main goal?",
+      "options": [ { "id": "llm-apps", "label": "Build applications powered by large language models" } ]
+    },
+    {
+      "id": "programming-len", "domain": "programming", "domainLabel": "Programming", "kind": "KNOWLEDGE",
+      "prompt": "What does len([1, [2, 3], 4]) return in Python?",
+      "options": [ { "id": "two", "label": "2" }, { "id": "three", "label": "3" }, { "id": "idk", "label": "I don't know" } ]
+    }
+  ]
+}
+```
+
+`kind` : `GOAL`, `SELF_ASSESSMENT` ou `KNOWLEDGE`. `estimatedMinutes` : durée estimée totale, arrondie à la minute supérieure (le total exact reste sous 5 minutes).
+
+## POST /api/placement
+
+Calcule le niveau de départ, marque les cours maîtrisés « validés par positionnement » et remplace le résultat précédent (les validations par positionnement précédentes sont d'abord annulées ; les validations par examen sont conservées). Jeton requis.
+
+Corps : `{ "answers": { "goal": "llm-apps", "programming-self": "advanced", "programming-len": "three", ... } }` (une réponse par question).
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Réponses complètes et valides | Résultat (ci-dessous) |
+| 400 | `answers` absent | `{ "message": "Invalid request data.", "errors": { "answers": "Answers are required." } }` |
+| 400 | Question sans réponse, option ou question inconnue | `{ "message": "Invalid placement answers.", "errors": { "math-derivative": "Please answer this question.", "goal": "Unknown answer option.", "x": "Unknown question." } }` |
+| 401 | Jeton absent ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+
+Réponse :
+
+```json
+{
+  "level": { "id": "PROGRAMMER", "title": "Python programmer", "description": "Your Python skills are solid: ..." },
+  "goal": { "id": "llm-apps", "label": "Build applications powered by large language models", "focus": "Move quickly ..." },
+  "domains": [
+    { "id": "programming", "label": "Programming", "selfLevel": 3, "correctAnswers": 3, "knowledgeQuestions": 3, "mastery": "MASTERED" },
+    { "id": "math", "label": "Mathematics", "selfLevel": 1, "correctAnswers": 2, "knowledgeQuestions": 3, "mastery": "PARTIAL" },
+    { "id": "ml", "label": "Machine learning", "selfLevel": 0, "correctAnswers": 0, "knowledgeQuestions": 3, "mastery": "NONE" }
+  ],
+  "placementValidatedCourses": [ { "id": "python-basics", "title": "Python Basics" } ],
+  "startingPoint": { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-calculus", "courseTitle": "Calculus for ML" },
+  "completedAt": "2026-11-29T10:00:00Z"
+}
+```
+
+- `level.id` : `BEGINNER`, `PROGRAMMER`, `QUANTITATIVE` ou `PRACTITIONER` (règles dans `03-architecture.md`).
+- `placementValidatedCourses` : cours validés par ce passage, hors cours déjà validés par examen.
+- `startingPoint` : premier cours non validé de la première étape non validée ; `null` si tout est validé.
+
+## GET /api/placement
+
+Dernier résultat de positionnement de l'apprenant (même format que la réponse de `POST /api/placement`). Jeton requis. 404 `{ "message": "No placement result yet.", "errors": {} }` si le questionnaire n'a jamais été passé.
 
 ## GET /api/courses/{courseId}
 

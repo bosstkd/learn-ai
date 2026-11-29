@@ -62,7 +62,7 @@
           <span class="course-meta">
             <span class="course-duration">{{ course.durationMinutes }} min</span>
             <span class="badge badge--small" :class="`badge--${css(course.status)}`" data-test="course-status">
-              {{ statusLabel(course.status) }}
+              {{ course.validatedByPlacement ? 'Validated by placement' : statusLabel(course.status) }}
             </span>
           </span>
         </li>

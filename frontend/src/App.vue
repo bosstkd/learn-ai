@@ -2,6 +2,8 @@
   <header class="topbar">
     <span class="brand">Learn AI</span>
     <nav v-if="auth.isAuthenticated" class="topbar-nav">
+      <RouterLink :to="{ name: 'roadmap' }" class="topbar-link" data-test="nav-roadmap">Roadmap</RouterLink>
+      <RouterLink :to="{ name: 'profile' }" class="topbar-link" data-test="nav-profile">Profile</RouterLink>
       <span class="topbar-user" data-test="current-user">{{ auth.user?.email }}</span>
       <button type="button" class="link-button" data-test="logout" @click="logout">Log out</button>
     </nav>

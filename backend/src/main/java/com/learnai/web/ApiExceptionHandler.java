@@ -5,6 +5,8 @@ import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
 import com.learnai.course.CourseLockedException;
 import com.learnai.course.CourseNotFoundException;
+import com.learnai.placement.InvalidPlacementAnswersException;
+import com.learnai.placement.PlacementNotFoundException;
 import com.learnai.roadmap.RoadmapNotFoundException;
 import com.learnai.roadmap.RoadmapResponse.Prerequisite;
 import java.util.LinkedHashMap;
@@ -69,5 +71,16 @@ public class ApiExceptionHandler {
             missing.put(p.courseId(), p.courseTitle());
         }
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiError(e.getMessage(), missing));
+    }
+
+    /** 400 : {@code errors} associe chaque question en défaut à son message. */
+    @ExceptionHandler(InvalidPlacementAnswersException.class)
+    public ResponseEntity<ApiError> handleInvalidPlacement(InvalidPlacementAnswersException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), e.getErrors()));
+    }
+
+    @ExceptionHandler(PlacementNotFoundException.class)
+    public ResponseEntity<ApiError> handlePlacementNotFound(PlacementNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
     }
 }

@@ -22,6 +22,7 @@
 | `JWT_RENEW_AFTER` | `PT1H` | Ancienneté à partir de laquelle un jeton est renouvelé à la requête suivante ; doit être inférieure à `JWT_TTL` |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
+| `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : au plus 15 questions et moins de 5 minutes estimées, sinon le démarrage échoue. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.
@@ -91,6 +92,17 @@ Règles d'écriture :
 - Le HTML brut n'est pas interprété (il est affiché tel quel, par sécurité).
 
 La durée estimée affichée en en-tête du cours est le champ `durationMinutes` du fichier de roadmap ; le temps de lecture de chaque section est calculé automatiquement.
+
+## Questionnaire de positionnement
+
+Le questionnaire est décrit dans `backend/src/main/resources/placement/ai-engineer.json` (en anglais) :
+
+- `goalQuestion` : question d'objectif ; chaque option a un libellé et un conseil (`focus`) affiché avec le résultat.
+- `domains` : un thème par étape de la roadmap couverte (`stepId`), dans l'ordre de la roadmap ; `partialCourses` liste les cours validés en cas de maîtrise partielle ; `selfAssessment` est l'auto-évaluation (options de niveau 0 à 3) ; `knowledge` contient les questions de connaissance (`correctOptionId` désigne la bonne réponse, jamais envoyée au navigateur).
+- `levels` : niveaux de départ, un par nombre de thèmes maîtrisés à la suite (0 à nombre de thèmes).
+- `estimatedSeconds` : durée estimée de chaque question ; le total doit rester sous 5 minutes et le nombre de questions à 15 au plus.
+
+Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la collection `placement_results`.
 
 ## Tests
 

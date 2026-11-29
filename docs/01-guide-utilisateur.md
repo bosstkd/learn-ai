@@ -15,6 +15,49 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
 4. Cliquez sur **Create account**.
 5. Votre compte est créé, vous êtes automatiquement connecté et redirigé vers la page **Your AI engineer roadmap**.
 
+## Trouver son niveau de départ (questionnaire de positionnement)
+
+Le questionnaire de positionnement vous évite de refaire ce que vous maîtrisez déjà. Il compte 13 questions et prend moins de 5 minutes.
+
+1. Ouvrez-le depuis la roadmap (lien **Take the 5-minute placement questionnaire**) ou depuis votre profil (**Profile** dans la barre du haut, puis **Take the placement questionnaire**).
+2. Une page d'introduction rappelle le nombre de questions et la durée : cliquez sur **Start**.
+3. Une question s'affiche à la fois, avec la mention **Question 3 of 13**, le thème (votre objectif, Programming, Mathematics, Machine learning) et une barre de progression.
+   - La première question porte sur votre objectif.
+   - Pour chaque thème, une question vous demande d'évaluer votre niveau, puis trois questions courtes vérifient vos connaissances.
+   - Si vous ne connaissez pas la réponse, choisissez **I don't know** plutôt que de répondre au hasard : le positionnement sera plus juste.
+4. Choisissez une réponse puis cliquez sur **Next** (le bouton reste grisé tant qu'aucune réponse n'est choisie). **Previous** permet de revenir modifier une réponse.
+5. À la dernière question, cliquez sur **See my level**. Le résultat s'affiche :
+   - votre **niveau de départ** (par exemple **Python programmer**) et sa description ;
+   - le cours par lequel commencer (**Start with ...**), cliquable ;
+   - pour chaque thème : **Mastered** (maîtrisé), **Partly known** (en partie connu) ou **To learn** (à apprendre), avec votre nombre de bonnes réponses ;
+   - la liste des cours marqués **Validated by placement** ;
+   - un conseil lié à votre objectif.
+6. Cliquez sur **Go to my roadmap** pour reprendre votre parcours.
+
+Les niveaux possibles :
+
+| Niveau | Point de départ |
+|---|---|
+| Beginner | Début de la roadmap (étape Python) |
+| Python programmer | Étape Mathematics |
+| Quantitative programmer | Étape Machine Learning |
+| Machine learning practitioner | Étape Deep Learning |
+
+Règles appliquées à chaque thème :
+
+- **Mastered** : les trois réponses sont justes et vous vous dites au moins à l'aise, ou une seule erreur avec un niveau déclaré avancé. Tous les cours de l'étape correspondante sont validés par positionnement.
+- **Partly known** : au plus une erreur et un niveau déclaré au moins « basique ». Seuls les cours d'introduction du thème sont validés (Python Basics et Data Structures in Python, Linear Algebra, Machine Learning Fundamentals).
+- **To learn** : sinon. Se déclarer avancé sans répondre juste ne valide rien.
+
+Le niveau correspond au nombre de thèmes maîtrisés à la suite depuis le début de la roadmap. Les cours validés par positionnement comptent comme validés (ils débloquent l'étape suivante et entrent dans le pourcentage de progression) et restent consultables à tout moment ; sur la roadmap, leur pastille indique **Validated by placement**.
+
+### Refaire le questionnaire
+
+1. Cliquez sur **Profile** dans la barre du haut. La page **My profile** affiche votre email et votre dernier résultat, avec sa date.
+2. Cliquez sur **Retake the placement questionnaire** et répondez de nouveau.
+
+Le nouveau résultat remplace l'ancien : les cours validés par le positionnement précédent sont d'abord annulés (un cours que vous aviez commencé redevient « en cours »), puis les nouvelles règles s'appliquent. Les cours validés par examen ne sont jamais retirés.
+
 ## Consulter la roadmap
 
 La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présente le parcours complet pour devenir AI engineer.
@@ -28,7 +71,8 @@ La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présen
    5. Large Language Models
    6. MLOps
 3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape et la liste de ses cours (titre, résumé, durée estimée en minutes).
-4. Une pastille indique le statut de chaque étape et de chaque cours :
+4. Sous la progression, un encadré invite à passer le questionnaire de positionnement ; une fois celui-ci passé, il rappelle votre niveau de départ (**Starting level**).
+5. Une pastille indique le statut de chaque étape et de chaque cours :
 
 | Pastille | Signification |
 |---|---|
@@ -36,6 +80,7 @@ La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présen
 | Available | Disponible : vous pouvez commencer. |
 | In progress | En cours : au moins un cours de l'étape est commencé ou validé. |
 | Validated | Validé : tous les cours de l'étape (ou le cours) sont validés. L'étape suivante se déverrouille. |
+| Validated by placement | Cours validé par le questionnaire de positionnement ; il compte comme validé et reste consultable. |
 
 La première étape est toujours disponible. Une étape ne se débloque que lorsque **tous** les cours de l'étape précédente sont validés (un cours simplement commencé ne suffit pas).
 
@@ -80,6 +125,7 @@ Cas particuliers :
 | Password must contain at least 10 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
+| Please answer this question. | Une question du positionnement est restée sans réponse. | Répondre à la question affichée puis cliquer de nouveau sur **See my level**. |
 | Unable to reach the server. Please try again later. | Le serveur ne répond pas. | Réessayer plus tard ou contacter l'administrateur. |
 
 Les erreurs de saisie s'affichent sous le champ concerné dès que vous quittez le champ ou que vous validez le formulaire.

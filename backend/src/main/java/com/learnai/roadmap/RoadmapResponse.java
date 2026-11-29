@@ -1,9 +1,22 @@
 package com.learnai.roadmap;
 
+import java.time.Instant;
 import java.util.List;
 
-/** Roadmap telle que vue par un apprenant : étapes ordonnées, statuts et progression. */
-public record RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps) {
+/**
+ * Roadmap telle que vue par un apprenant : étapes ordonnées, statuts et progression.
+ * {@code placement} : niveau de départ attribué par le questionnaire de positionnement ({@code null} s'il n'a
+ * pas encore été passé).
+ */
+public record RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
+                              PlacementSummary placement) {
+
+    public RoadmapResponse withPlacement(PlacementSummary summary) {
+        return new RoadmapResponse(id, title, description, progress, steps, summary);
+    }
+
+    public record PlacementSummary(String levelId, String levelTitle, Instant completedAt) {
+    }
 
     /** {@code percent} = cours validés / cours au total, arrondi à l'entier inférieur (100 seulement si tout est validé). */
     public record Progress(int validatedCourses, int totalCourses, int percent) {
@@ -22,7 +35,8 @@ public record RoadmapResponse(String id, String title, String description, Progr
     public record Prerequisite(String stepId, String stepTitle, String courseId, String courseTitle) {
     }
 
+    /** {@code validatedByPlacement} : cours VALIDATED par le questionnaire de positionnement (et non par examen). */
     public record CourseView(String id, int order, String title, String summary, int durationMinutes,
-                             Status status) {
+                             Status status, boolean validatedByPlacement) {
     }
 }

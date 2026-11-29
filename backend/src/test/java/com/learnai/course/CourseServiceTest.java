@@ -23,7 +23,7 @@ class CourseServiceTest {
                             List.of(course("c11", 1, Status.VALIDATED), course("c12", 2, Status.AVAILABLE)), List.of()),
                     new StepView("s2", 2, "Second", "d2", Status.LOCKED, Progress.of(0, 2),
                             List.of(course("c21", 1, Status.LOCKED), course("c22", 2, Status.IN_PROGRESS)),
-                            List.of(MISSING))));
+                            List.of(MISSING))), null);
 
     private static final List<CourseSection> SECTIONS = List.of(
             new CourseSection(1, "Intro", "Hello.\n", 2, 1), new CourseSection(2, "Next", "World.\n", 2, 3));
@@ -40,7 +40,7 @@ class CourseServiceTest {
     }
 
     private static CourseView course(String id, int order, Status status) {
-        return new CourseView(id, order, "Course " + id, "summary", 30, status);
+        return new CourseView(id, order, "Course " + id, "summary", 30, status, false);
     }
 
     @Test

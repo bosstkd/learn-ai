@@ -20,12 +20,13 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
   - `roadmap/` : documents `Roadmap`, `Step`, `Course` et leurs dépôts, `RoadmapService` (calcul des statuts et de la progression), `RoadmapController` (`GET /api/roadmap`), `RoadmapSeeder` (script d'initialisation lancé au démarrage) ; données de base dans `src/main/resources/roadmap/ai-engineer.json`.
   - `course/` : `CourseController` (`GET /api/courses/{id}`), `CourseService` (contrôle d'accès : 403 si le cours est verrouillé, 404 s'il est inconnu ; le contenu n'est lu qu'après ce contrôle), `CourseResponse`, exceptions `CourseLockedException` / `CourseNotFoundException`, document `CourseContent` (sections `CourseSection`) et son dépôt, `CourseMarkdown` (découpage en sections, comptage des mots, limite de 800 mots), `CourseContentSeeder` (chargement des fichiers `src/main/resources/courses/*.md` au démarrage).
   - `config/CourseAssetsConfig` : sert les images des cours (`src/main/resources/courses/assets/`) sous `/api/courses/assets/`.
-  - `progress/` : document `CourseProgress` (progression d'un apprenant sur un cours) et son dépôt.
+  - `progress/` : document `CourseProgress` (progression d'un apprenant sur un cours, avec son origine `ProgressSource` : `LEARNING` ou `PLACEMENT`) et son dépôt.
+  - `placement/` : questionnaire de positionnement. `PlacementDefinition` (modèle du fichier `src/main/resources/placement/ai-engineer.json`, validé au démarrage par `PlacementQuestionnaire`), `PlacementRules` (règles d'attribution, fonctions pures), `PlacementService` (application des validations par positionnement, résultat, point de départ), `PlacementController` (`/api/placement`), document `PlacementResult`.
   - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError`.
 - `frontend/src/`
-  - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (roadmap : progression globale et parcours d'étapes), `CourseView` (page de cours : en-tête avec durée estimée, sommaire, section courante, boutons précédent/suivant ; section dans l'URL `?section=n` ; chargée à la demande).
+  - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (roadmap : progression globale et parcours d'étapes), `PlacementView` (questionnaire de positionnement : introduction, une question par écran avec barre de progression, résultat), `ProfileView` (profil : email, dernier positionnement, lien pour le refaire), `CourseView` (page de cours : en-tête avec durée estimée, sommaire, section courante, boutons précédent/suivant ; section dans l'URL `?section=n` ; chargée à la demande).
   - `markdown.js` : rendu Markdown (markdown-it, HTML brut échappé) avec coloration syntaxique (highlight.js, langages python, bash, json, javascript, yaml) et formules KaTeX ; les chemins d'images relatifs sont résolus vers `api/courses/` ; `components/MarkdownContent.vue` affiche ce rendu.
-  - `components/` : `RoadmapStep` (une étape du parcours avec ses cours et statuts, titres des cours non verrouillés en lien vers leur page ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (libellés des statuts).
+  - `components/` : `PlacementResult` (affichage d'un résultat de positionnement), `RoadmapStep` (une étape du parcours avec ses cours et statuts, titres des cours non verrouillés en lien vers leur page ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (libellés des statuts).
   - `stores/roadmap.js` : store Pinia de la roadmap (`load()` recharge depuis l'API ; à appeler après chaque cours validé).
   - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (jeton, utilisateur, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`).
   - `validation.js` : règles de saisie identiques à celles du backend.
@@ -82,8 +83,23 @@ Collection `course_progress` (index unique `uk_progress_user_course` sur `userId
 |---|---|---|
 | `userId` | string | Apprenant |
 | `courseId` | string | Cours (slug) |
-| `status` | string | `STARTED` (commencé) ou `VALIDATED` (examen réussi) |
+| `status` | string | `STARTED` (commencé) ou `VALIDATED` (examen réussi ou validé par positionnement) |
+| `source` | string | `LEARNING` (absent sur les anciens documents) ou `PLACEMENT` (validé par positionnement) |
+| `statusBeforePlacement` | string | Statut antérieur d'un cours validé par positionnement (`STARTED`), rétabli si le questionnaire est refait |
 | `updatedAt` | date | Dernière mise à jour |
+
+Collection `placement_results` (un document par apprenant, remplacé à chaque passage) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Identifiant de l'apprenant |
+| `questionnaireId` | string | Questionnaire utilisé |
+| `answers` | objet | Réponses : identifiant de question vers identifiant d'option |
+| `goalId`, `levelId`, `levelTitle` | string | Objectif choisi, niveau attribué |
+| `domains` | tableau | Par thème : `selfLevel`, `correctAnswers`, `knowledgeQuestions`, `mastery` (`NONE`, `PARTIAL`, `MASTERED`) |
+| `placementCourses` | tableau | Cours validés par positionnement lors de ce passage (`id`, `title`) |
+| `startingPoint` | objet | Premier cours à suivre après positionnement |
+| `completedAt` | date | Date du passage |
 
 ## Statuts et progression
 
@@ -98,7 +114,19 @@ Calculés à chaque appel de `GET /api/roadmap`, pour l'utilisateur du jeton :
 - Contrôle d'accès : `GET /api/courses/{id}` réutilise ce calcul (`RoadmapService.roadmapFor`) ; un cours `LOCKED` est refusé (403). Un cours déjà commencé ou validé reste accessible même si son étape est redevenue verrouillée (par exemple après un ajout de cours dans la roadmap).
 - Pourcentage global = cours validés / cours de la roadmap, arrondi à l'entier inférieur (100 % uniquement quand tout est validé). Une progression sur un cours supprimé est ignorée.
 
-Performance : la roadmap est chargée en quatre requêtes indexées (roadmap, étapes, cours, progression de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 50 cours.
+## Positionnement
+
+Règles (`PlacementRules`), pour chaque thème (programmation, maths, ML) : `self` = niveau déclaré de 0 à 3, `erreurs` = questions de connaissance ratées (sur 3).
+
+- `MASTERED` : 0 erreur et `self >= 2`, ou 1 erreur et `self = 3` ; tous les cours de l'étape du thème sont validés par positionnement.
+- `PARTIAL` : sinon, au plus 1 erreur et `self >= 1` ; seuls les `partialCourses` du thème sont validés.
+- `NONE` : sinon.
+- Niveau de départ = nombre de thèmes `MASTERED` consécutifs depuis le premier (Beginner, Python programmer, Quantitative programmer, Machine learning practitioner).
+- Point de départ = premier cours non validé de la première étape non validée, après application.
+
+Application (`PlacementService.submit`) : réponses validées avant toute écriture (400 sinon) ; annulation des validations par positionnement précédentes (document supprimé, ou statut antérieur rétabli) ; puis validation des cours retenus, sauf ceux déjà validés par examen. Un cours validé par positionnement compte comme validé pour le déblocage et la progression, et reste accessible ; la roadmap le signale par `validatedByPlacement`. MongoDB n'est pas utilisé en transaction : une erreur au milieu de l'application laisserait un état partiel, corrigé en refaisant le questionnaire.
+
+Performance : la roadmap est chargée en cinq requêtes indexées (roadmap, étapes, cours, progression et résultat de positionnement de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 50 cours.
 
 ## Sécurité et authentification
 

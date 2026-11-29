@@ -32,6 +32,16 @@
         </span>
       </div>
 
+      <p v-if="roadmap.placement" class="placement-banner" data-test="placement-summary">
+        Starting level: <strong>{{ roadmap.placement.levelTitle }}</strong>.
+        <RouterLink :to="{ name: 'profile' }" class="course-link">Retake the placement questionnaire from your profile</RouterLink>
+      </p>
+      <p v-else class="placement-banner" data-test="placement-invite">
+        Already know some of this?
+        <RouterLink :to="{ name: 'placement' }" class="course-link" data-test="placement-link">Take the 5-minute placement questionnaire</RouterLink>
+        to start at the right level.
+      </p>
+
       <ol class="step-path" data-test="steps">
         <RoadmapStep v-for="step in roadmap.steps" :key="step.id" :step="step" />
       </ol>
