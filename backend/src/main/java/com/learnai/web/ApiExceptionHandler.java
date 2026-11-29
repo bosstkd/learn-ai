@@ -3,6 +3,7 @@ package com.learnai.web;
 import com.learnai.auth.EmailAlreadyUsedException;
 import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
+import com.learnai.roadmap.RoadmapNotFoundException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -45,5 +46,10 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleEmailAlreadyUsed(EmailAlreadyUsedException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError(e.getMessage(), Map.of("email", e.getMessage())));
+    }
+
+    @ExceptionHandler(RoadmapNotFoundException.class)
+    public ResponseEntity<ApiError> handleRoadmapNotFound(RoadmapNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
     }
 }

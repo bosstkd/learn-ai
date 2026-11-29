@@ -7,7 +7,7 @@
 | Interface | Vue.js 3, Vite, vue-router, Pinia | Application monopage (pages, validation côté client, session) |
 | Serveur web | Nginx | Sert l'interface, relaie `/api/` vers le backend |
 | Backend | Spring Boot 3.5, Java 17 | API REST, validation Bean Validation, sécurité |
-| Base de données | MongoDB | Stockage des comptes et, à terme, de la progression |
+| Base de données | MongoDB | Stockage des comptes, de la roadmap et de la progression |
 
 Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`).
 
@@ -17,9 +17,13 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
   - `user/` : document `User` et `UserRepository`.
   - `auth/` : `AuthController`, `AuthService`, DTO (`RegisterRequest`, `LoginRequest`, `AuthResponse`), exceptions métier, `JwtService`, `PasswordPolicy`.
   - `config/` : `SecurityConfig` (chaîne de sécurité stateless, encodeur BCrypt), `JwtAuthenticationFilter` (lit le jeton Bearer), `JsonAuthenticationEntryPoint` (réponse 401 JSON).
+  - `roadmap/` : documents `Roadmap`, `Step`, `Course` et leurs dépôts, `RoadmapService` (calcul des statuts et de la progression), `RoadmapController` (`GET /api/roadmap`), `RoadmapSeeder` (script d'initialisation lancé au démarrage) ; données de base dans `src/main/resources/roadmap/ai-engineer.json`.
+  - `progress/` : document `CourseProgress` (progression d'un apprenant sur un cours) et son dépôt.
   - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError`.
 - `frontend/src/`
-  - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (accueil de l'apprenant).
+  - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (roadmap : progression globale et parcours d'étapes).
+  - `components/` : `RoadmapStep` (une étape du parcours avec ses cours et statuts), `statuses.js` (libellés des statuts).
+  - `stores/roadmap.js` : store Pinia de la roadmap (`load()` recharge depuis l'API ; à appeler après chaque cours validé).
   - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (jeton, utilisateur, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`).
   - `validation.js` : règles de saisie identiques à celles du backend.
   - `router/` : routes et gardes de navigation (`requiresAuth` renvoie vers `/login?redirect=...`, `guestOnly` renvoie vers la roadmap).
@@ -34,6 +38,55 @@ Collection `users` :
 | `email` | string | Email normalisé (sans espaces, en minuscules), index unique `uk_users_email` |
 | `passwordHash` | string | Hash BCrypt du mot de passe (le mot de passe en clair n'est jamais stocké) |
 | `createdAt` | date | Date de création du compte |
+
+Collection `roadmaps` :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Identifiant stable (slug), `ai-engineer` |
+| `title`, `description` | string | Titre et présentation |
+
+Collection `steps` (index `ix_steps_roadmap_order`) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Slug stable de l'étape (ex. `python`) |
+| `roadmapId` | string | Roadmap parente |
+| `order` | int | Position dans la roadmap (à partir de 1) |
+| `title`, `description` | string | Titre et description |
+
+Collection `courses` (index `ix_courses_roadmap_step_order`) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Slug stable du cours (ex. `python-basics`) |
+| `roadmapId` | string | Roadmap (dénormalisé pour tout charger en une requête) |
+| `stepId` | string | Étape parente |
+| `order` | int | Position dans l'étape (à partir de 1) |
+| `title`, `summary` | string | Titre et résumé |
+| `durationMinutes` | int | Durée estimée |
+
+Collection `course_progress` (index unique `uk_progress_user_course` sur `userId` + `courseId`) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `userId` | string | Apprenant |
+| `courseId` | string | Cours (slug) |
+| `status` | string | `STARTED` (commencé) ou `VALIDATED` (examen réussi) |
+| `updatedAt` | date | Dernière mise à jour |
+
+## Statuts et progression
+
+Calculés à chaque appel de `GET /api/roadmap`, pour l'utilisateur du jeton :
+
+- Étape **VALIDATED** : tous ses cours sont validés.
+- Étape **LOCKED** : l'étape précédente n'est pas validée (la première étape n'est jamais verrouillée).
+- Étape **IN_PROGRESS** : au moins un de ses cours est commencé ou validé.
+- Étape **AVAILABLE** : sinon.
+- Cours : `VALIDATED` ou `IN_PROGRESS` selon sa progression, sinon `LOCKED` si son étape est verrouillée, `AVAILABLE` sinon.
+- Pourcentage global = cours validés / cours de la roadmap, arrondi à l'entier inférieur (100 % uniquement quand tout est validé). Une progression sur un cours supprimé est ignorée.
+
+Performance : la roadmap est chargée en quatre requêtes indexées (roadmap, étapes, cours, progression de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 50 cours.
 
 ## Sécurité et authentification
 

@@ -40,3 +40,8 @@ export function register(email, password) {
 export function login(email, password) {
   return request('auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
 }
+
+/** Roadmap AI engineer avec les statuts propres à l'apprenant authentifié. */
+export function getRoadmap(token) {
+  return request('roadmap', { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
+}

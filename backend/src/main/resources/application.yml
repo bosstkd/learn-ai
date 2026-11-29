@@ -17,6 +17,10 @@ app:
     # Secret HMAC (>= 32 octets) fourni par variable d'environnement. Vide => clé aléatoire au démarrage.
     secret: ${JWT_SECRET:}
     ttl: ${JWT_TTL:PT24H}
+  roadmap:
+    # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
+    seed-enabled: ${ROADMAP_SEED:true}
+    seed-file: ${ROADMAP_SEED_FILE:classpath:roadmap/ai-engineer.json}
 
 management:
   endpoints:

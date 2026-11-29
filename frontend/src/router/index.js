@@ -3,6 +3,7 @@ import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
 import RoadmapView from '../views/RoadmapView.vue'
 import { useAuthStore } from '../stores/auth'
+import { useRoadmapStore } from '../stores/roadmap'
 
 export const routes = [
   { path: '/', redirect: { name: 'roadmap' } },
@@ -21,7 +22,11 @@ export function installGuards(router, pinia) {
   router.beforeEach((to) => {
     const auth = useAuthStore(pinia)
     if (to.meta.requiresAuth && !auth.isAuthenticated) {
-      if (auth.token) auth.logout() // jeton expiré : on nettoie la session locale
+      if (auth.token) {
+        // Jeton expiré : on nettoie la session locale et les données de l'apprenant.
+        auth.logout()
+        useRoadmapStore(pinia).clear()
+      }
       return { name: 'login', query: to.fullPath !== '/roadmap' ? { redirect: to.fullPath } : {} }
     }
     if (to.meta.guestOnly && auth.isAuthenticated) return { name: 'roadmap' }

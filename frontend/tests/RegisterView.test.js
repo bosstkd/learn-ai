@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { jsonResponse, mountAt } from './helpers'
+import { jsonResponse, mountAt, sampleRoadmap } from './helpers'
 
 async function fill(wrapper, email, password) {
   await wrapper.get('[data-test="email"]').setValue(email)
@@ -53,12 +53,13 @@ describe('RegisterView', () => {
   })
 
   it('registers, opens the session and redirects to the roadmap', async () => {
-    fetchMock.mockReturnValue(jsonResponse(201, { token: 'jwt-token', user: { id: 'u1', email: 'ada@example.com' } }))
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(201, { token: 'jwt-token', user: { id: 'u1', email: 'ada@example.com' } }))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router, auth } = await mountAt('/register')
 
     await fill(wrapper, ' ada@example.com ', 'secret123')
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/register')
     expect(options.method).toBe('POST')
@@ -67,7 +68,10 @@ describe('RegisterView', () => {
     expect(router.currentRoute.value.name).toBe('roadmap')
     expect(auth.token).toBe('jwt-token')
     expect(JSON.parse(localStorage.getItem('learnai.session')).token).toBe('jwt-token')
-    expect(wrapper.get('[data-test="welcome"]').text()).toContain('ada@example.com')
+    expect(wrapper.get('[data-test="current-user"]').text()).toBe('ada@example.com')
+    expect(fetchMock.mock.calls.filter(([u]) => u === '/api/auth/register')).toHaveLength(1)
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/roadmap')
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer jwt-token')
   })
 
   it('displays an explicit message when the email is already used', async () => {

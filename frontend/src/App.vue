@@ -14,12 +14,15 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
+import { useRoadmapStore } from './stores/roadmap'
 
 const auth = useAuthStore()
 const router = useRouter()
+const roadmap = useRoadmapStore()
 
 async function logout() {
   auth.logout()
+  roadmap.clear()
   await router.push({ name: 'login' })
 }
 </script>

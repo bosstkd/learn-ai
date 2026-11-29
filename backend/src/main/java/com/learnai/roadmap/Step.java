@@ -1,0 +1,54 @@
+package com.learnai.roadmap;
+
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+/** Étape d'une roadmap (ex. Python, Mathematics...). Identifiant = slug stable. */
+@Document(collection = "steps")
+@CompoundIndex(name = "ix_steps_roadmap_order", def = "{'roadmapId': 1, 'order': 1}")
+public class Step {
+
+    @Id
+    private String id;
+
+    private String roadmapId;
+
+    /** Position de l'étape dans la roadmap (1, 2, 3...). */
+    private int order;
+
+    private String title;
+
+    private String description;
+
+    protected Step() {
+    }
+
+    public Step(String id, String roadmapId, int order, String title, String description) {
+        this.id = id;
+        this.roadmapId = roadmapId;
+        this.order = order;
+        this.title = title;
+        this.description = description;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getRoadmapId() {
+        return roadmapId;
+    }
+
+    public int getOrder() {
+        return order;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+}

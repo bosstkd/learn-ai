@@ -23,6 +23,8 @@ services:
       # Fournir un secret >= 32 caractères ; vide => clé aléatoire à chaque démarrage.
       JWT_SECRET: ${JWT_SECRET:-}
       JWT_TTL: ${JWT_TTL:-PT24H}
+      # Chargement idempotent de la roadmap de base au démarrage.
+      ROADMAP_SEED: ${ROADMAP_SEED:-true}
     depends_on:
       mongo:
         condition: service_healthy

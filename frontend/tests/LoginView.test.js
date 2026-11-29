@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { fakeJwt, jsonResponse, mountAt } from './helpers'
+import { fakeJwt, jsonResponse, mountAt, sampleRoadmap } from './helpers'
 
 async function fill(wrapper, email, password) {
   await wrapper.get('[data-test="email"]').setValue(email)
@@ -30,7 +30,9 @@ describe('LoginView', () => {
 
   it('logs in with valid credentials, stores the token and opens the roadmap', async () => {
     const token = fakeJwt()
-    fetchMock.mockReturnValue(jsonResponse(200, { token, user: { id: 'u1', email: 'ada@example.com' } }))
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, { token, user: { id: 'u1', email: 'ada@example.com' } }))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router, auth } = await mountAt('/login')
 
     await fill(wrapper, ' ada@example.com ', 'secret123')
@@ -61,7 +63,9 @@ describe('LoginView', () => {
   })
 
   it('returns to the originally requested page after login, ignoring external redirects', async () => {
-    fetchMock.mockReturnValue(jsonResponse(200, { token: fakeJwt(), user: { id: 'u1', email: 'a@b.co' } }))
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, { token: fakeJwt(), user: { id: 'u1', email: 'a@b.co' } }))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     let { wrapper, router } = await mountAt('/login?redirect=//evil.example.com')
     await fill(wrapper, 'a@b.co', 'secret123')
     expect(router.currentRoute.value.fullPath).toBe('/roadmap')
@@ -69,7 +73,12 @@ describe('LoginView', () => {
 })
 
 describe('logout', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse(500, { message: 'unused' })))
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
 
   it('removes the token on the client and sends the user back to the login page', async () => {
     localStorage.setItem('learnai.session', JSON.stringify({ token: fakeJwt(), user: { id: 'u1', email: 'ada@example.com' } }))
@@ -91,7 +100,12 @@ describe('logout', () => {
 })
 
 describe('router guards', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse(500, { message: 'unused' })))
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
 
   it('redirects anonymous visitors from private routes to the login page', async () => {
     const { router } = await mountAt('/roadmap')

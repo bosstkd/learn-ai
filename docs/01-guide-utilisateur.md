@@ -15,6 +15,32 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
 4. Cliquez sur **Create account**.
 5. Votre compte est créé, vous êtes automatiquement connecté et redirigé vers la page **Your AI engineer roadmap**.
 
+## Consulter la roadmap
+
+La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présente le parcours complet pour devenir AI engineer.
+
+1. En haut de la page, le bloc **Overall progress** indique le pourcentage de cours validés sur l'ensemble de la roadmap (par exemple **16%**), une barre de progression et le nombre de cours validés (**4 of 25 courses validated**).
+2. En dessous, les étapes sont présentées dans l'ordre où il faut les suivre, sous forme de parcours vertical numéroté :
+   1. Python
+   2. Mathematics
+   3. Machine Learning
+   4. Deep Learning
+   5. Large Language Models
+   6. MLOps
+3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape et la liste de ses cours (titre, résumé, durée estimée en minutes).
+4. Une pastille indique le statut de chaque étape et de chaque cours :
+
+| Pastille | Signification |
+|---|---|
+| Locked | Verrouillé : il faut d'abord valider tous les cours de l'étape précédente. |
+| Available | Disponible : vous pouvez commencer. |
+| In progress | En cours : au moins un cours de l'étape est commencé ou validé. |
+| Validated | Validé : tous les cours de l'étape (ou le cours) sont validés. L'étape suivante se déverrouille. |
+
+La première étape est toujours disponible. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
+
+Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un bouton **Retry** pour réessayer. Si votre session a expiré, vous êtes renvoyé vers la page **Log in**.
+
 ## Messages d'erreur possibles
 
 | Message affiché | Signification | Que faire |

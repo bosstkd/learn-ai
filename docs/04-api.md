@@ -70,6 +70,53 @@ En-tête requis : `Authorization: Bearer <jwt>`.
 | 200 | Jeton valide | `{ "id": "...", "email": "ada@example.com" }` |
 | 401 | Jeton absent, invalide ou expiré | `{ "message": "Authentication required.", "errors": {} }` |
 
+## GET /api/roadmap
+
+Renvoie la roadmap AI engineer avec les statuts et la progression propres à l'apprenant du jeton.
+
+En-tête requis : `Authorization: Bearer <jwt>`.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Jeton valide | Roadmap (ci-dessous) |
+| 401 | Jeton absent, invalide ou expiré | `{ "message": "Authentication required.", "errors": {} }` |
+| 404 | Roadmap non initialisée (`ROADMAP_SEED=false` sur une base vide) | `{ "message": "Roadmap not found.", "errors": {} }` |
+
+Exemple de réponse (extrait) :
+
+```json
+{
+  "id": "ai-engineer",
+  "title": "AI Engineer Roadmap",
+  "description": "A step-by-step path ...",
+  "progress": { "validatedCourses": 4, "totalCourses": 25, "percent": 16 },
+  "steps": [
+    {
+      "id": "python",
+      "order": 1,
+      "title": "Python",
+      "description": "Master the language of AI ...",
+      "status": "VALIDATED",
+      "progress": { "validatedCourses": 4, "totalCourses": 4, "percent": 100 },
+      "courses": [
+        {
+          "id": "python-basics",
+          "order": 1,
+          "title": "Python Basics",
+          "summary": "Variables, types, control flow and functions.",
+          "durationMinutes": 45,
+          "status": "VALIDATED"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `steps` est trié par `order` croissant, `courses` aussi à l'intérieur de chaque étape.
+- `status` (étape et cours) : `LOCKED`, `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED` (règles dans `03-architecture.md`).
+- `percent` : entier de 0 à 100, arrondi à l'inférieur.
+
 ## GET /actuator/health
 
 Sonde de santé publique : `{ "status": "UP" }`.

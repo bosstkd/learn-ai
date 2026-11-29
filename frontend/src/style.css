@@ -16,3 +16,32 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .topbar-nav { display: flex; align-items: center; gap: 1rem; font-weight: 400; }
 .link-button { width: auto; background: transparent; border: 1px solid #fff; padding: 0.3rem 0.8rem; font-size: 0.9rem; }
 .switch { margin-top: 1rem; text-align: center; font-size: 0.95rem; }
+.roadmap-description { color: #475569; }
+.overall-progress { background: #fff; border-radius: 8px; padding: 1rem 1.25rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); margin: 1.5rem 0; }
+.overall-progress-label { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+.progress-bar { height: 0.75rem; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 0.35rem; }
+.progress-bar-fill { height: 100%; background: #16a34a; transition: width 0.3s ease; }
+.step-path { list-style: none; padding: 0; margin: 0; }
+.step { display: flex; gap: 1rem; position: relative; padding-bottom: 1.5rem; }
+.step:not(:last-child)::before { content: ''; position: absolute; left: 1.1rem; top: 2.4rem; bottom: 0; width: 2px; background: #cbd5e1; }
+.step-marker { flex: 0 0 2.25rem; height: 2.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; background: #e2e8f0; color: #475569; }
+.step--available .step-marker, .step--in-progress .step-marker { background: #1e3a8a; color: #fff; }
+.step--validated .step-marker { background: #16a34a; color: #fff; }
+.step-body { flex: 1; background: #fff; border-radius: 8px; padding: 1rem 1.25rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.step--locked .step-body { opacity: 0.7; }
+.step-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.step-title { font-size: 1.15rem; margin: 0; }
+.step-description { margin: 0.5rem 0; color: #475569; }
+.step-progress { font-size: 0.85rem; color: #64748b; margin: 0 0 0.5rem; }
+.course-list { list-style: none; padding: 0; margin: 0; }
+.course { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid #f1f5f9; }
+.course-text { display: flex; flex-direction: column; }
+.course-title { font-weight: 600; }
+.course-summary { font-size: 0.85rem; color: #64748b; }
+.course-meta { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; font-size: 0.85rem; color: #64748b; }
+.badge { border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.8rem; font-weight: 600; background: #e2e8f0; color: #475569; white-space: nowrap; }
+.badge--small { font-size: 0.75rem; }
+.badge--available { background: #dbeafe; color: #1e3a8a; }
+.badge--in-progress { background: #fef3c7; color: #92400e; }
+.badge--validated { background: #dcfce7; color: #166534; }
+.retry-button { width: auto; margin-left: 1rem; padding: 0.3rem 0.8rem; font-size: 0.9rem; }

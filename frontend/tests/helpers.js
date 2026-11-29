@@ -26,3 +26,32 @@ export async function mountAt(path) {
   const wrapper = mount(App, { global: { plugins: [pinia, router] } })
   return { wrapper, router, auth: useAuthStore(pinia) }
 }
+
+/** Roadmap telle que renvoyée par GET /api/roadmap (3 étapes, 5 cours). */
+export function sampleRoadmap(overrides = {}) {
+  const course = (id, order, status) => ({ id, order, title: `Course ${id}`, summary: `About ${id}`, durationMinutes: 30, status })
+  return {
+    id: 'ai-engineer',
+    title: 'AI Engineer Roadmap',
+    description: 'From Python to production AI.',
+    progress: { validatedCourses: 2, totalCourses: 5, percent: 40 },
+    steps: [
+      {
+        id: 'python', order: 1, title: 'Python', description: 'Learn Python.', status: 'VALIDATED',
+        progress: { validatedCourses: 2, totalCourses: 2, percent: 100 },
+        courses: [course('python-basics', 1, 'VALIDATED'), course('python-data', 2, 'VALIDATED')]
+      },
+      {
+        id: 'mathematics', order: 2, title: 'Mathematics', description: 'Learn maths.', status: 'IN_PROGRESS',
+        progress: { validatedCourses: 0, totalCourses: 2, percent: 0 },
+        courses: [course('math-linear-algebra', 1, 'IN_PROGRESS'), course('math-calculus', 2, 'AVAILABLE')]
+      },
+      {
+        id: 'machine-learning', order: 3, title: 'Machine Learning', description: 'Learn ML.', status: 'LOCKED',
+        progress: { validatedCourses: 0, totalCourses: 1, percent: 0 },
+        courses: [course('ml-fundamentals', 1, 'LOCKED')]
+      }
+    ],
+    ...overrides
+  }
+}

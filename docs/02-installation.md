@@ -19,6 +19,8 @@
 | `SPRING_DATA_MONGODB_URI` | — | Alternative : URI MongoDB complète (remplace hôte/port/base) |
 | `JWT_SECRET` | vide | Secret de signature des jetons de session, au moins 32 caractères. Vide : clé aléatoire générée au démarrage (les sessions sont perdues à chaque redémarrage). |
 | `JWT_TTL` | `PT24H` | Durée de validité d'une session (format ISO-8601) |
+| `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
+| `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.
 
@@ -34,6 +36,7 @@ Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le
 |---|---|---|
 | `JWT_SECRET` | vide | Transmis au backend |
 | `JWT_TTL` | `PT24H` | Transmis au backend (durée de validité des sessions) |
+| `ROADMAP_SEED` | `true` | Transmis au backend (chargement de la roadmap de base) |
 | `BASE_HREF` | `/test/learn-ai/` | Transmis au build de l'interface |
 | `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB (4.4 ne requiert pas l'instruction CPU AVX ; utiliser `mongo:7` sur un processeur compatible) |
 
@@ -42,6 +45,34 @@ Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le
 1. Démarrer un MongoDB local sur le port 27017.
 2. Backend : `cd backend && mvn spring-boot:run` (API sur http://localhost:8080).
 3. Interface : `cd frontend && npm install && npm run dev` (Vite relaie `/api` vers le port 8080).
+
+## Initialisation de la roadmap
+
+Au démarrage, le backend exécute le script d'initialisation `RoadmapSeeder`, qui lit `backend/src/main/resources/roadmap/ai-engineer.json` et écrit la roadmap, ses étapes et ses cours dans MongoDB (collections `roadmaps`, `steps`, `courses`).
+
+- Le chargement est idempotent : relancer l'application met à jour les titres, descriptions et l'ordre sans créer de doublons.
+- Les étapes et cours retirés du fichier sont supprimés de la base ; la progression des apprenants est conservée (elle référence les cours par leur identifiant stable).
+- Pour modifier la roadmap : éditer le fichier JSON (l'ordre des étapes et des cours est celui du fichier, chaque `id` doit être unique et ne doit plus changer une fois publié), puis redémarrer le backend.
+
+Structure du fichier :
+
+```json
+{
+  "id": "ai-engineer",
+  "title": "AI Engineer Roadmap",
+  "description": "...",
+  "steps": [
+    {
+      "id": "python",
+      "title": "Python",
+      "description": "...",
+      "courses": [
+        { "id": "python-basics", "title": "Python Basics", "summary": "...", "durationMinutes": 45 }
+      ]
+    }
+  ]
+}
+```
 
 ## Tests
 
