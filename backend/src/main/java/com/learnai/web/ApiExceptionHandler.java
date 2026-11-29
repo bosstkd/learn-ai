@@ -3,7 +3,10 @@ package com.learnai.web;
 import com.learnai.auth.EmailAlreadyUsedException;
 import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
+import com.learnai.course.CourseLockedException;
+import com.learnai.course.CourseNotFoundException;
 import com.learnai.roadmap.RoadmapNotFoundException;
+import com.learnai.roadmap.RoadmapResponse.Prerequisite;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -51,5 +54,20 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RoadmapNotFoundException.class)
     public ResponseEntity<ApiError> handleRoadmapNotFound(RoadmapNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(CourseNotFoundException.class)
+    public ResponseEntity<ApiError> handleCourseNotFound(CourseNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** 403 : {@code errors} associe chaque cours prérequis manquant (id) à son titre. */
+    @ExceptionHandler(CourseLockedException.class)
+    public ResponseEntity<ApiError> handleCourseLocked(CourseLockedException e) {
+        Map<String, String> missing = new LinkedHashMap<>();
+        for (Prerequisite p : e.getMissingPrerequisites()) {
+            missing.put(p.courseId(), p.courseTitle());
+        }
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiError(e.getMessage(), missing));
     }
 }

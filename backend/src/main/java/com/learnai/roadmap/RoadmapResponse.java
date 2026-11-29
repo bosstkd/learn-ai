@@ -13,8 +13,13 @@ public record RoadmapResponse(String id, String title, String description, Progr
         }
     }
 
+    /** {@code missingPrerequisites} : cours à valider pour débloquer l'étape (vide si elle n'est pas verrouillée). */
     public record StepView(String id, int order, String title, String description, Status status,
-                           Progress progress, List<CourseView> courses) {
+                           Progress progress, List<CourseView> courses, List<Prerequisite> missingPrerequisites) {
+    }
+
+    /** Cours non encore validé qui conditionne le déblocage d'une étape. */
+    public record Prerequisite(String stepId, String stepTitle, String courseId, String courseTitle) {
     }
 
     public record CourseView(String id, int order, String title, String summary, int durationMinutes,

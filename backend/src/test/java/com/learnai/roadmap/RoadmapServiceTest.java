@@ -80,4 +80,52 @@ class RoadmapServiceTest {
         RoadmapResponse r = build(Map.of("removed-course", ProgressStatus.VALIDATED));
         assertThat(r.progress()).isEqualTo(new RoadmapResponse.Progress(0, 5, 0));
     }
+
+    private static List<String> missingCourseIds(RoadmapResponse r, int stepIndex) {
+        return r.steps().get(stepIndex).missingPrerequisites().stream()
+                .map(RoadmapResponse.Prerequisite::courseId).toList();
+    }
+
+    @Test
+    void lockedStepsListTheirMissingPrerequisitesInRoadmapOrder() {
+        RoadmapResponse r = build(Map.of("c11", ProgressStatus.VALIDATED));
+        assertThat(r.steps().get(0).missingPrerequisites()).isEmpty();
+        // Étape 2 : cours non validés de l'étape 1.
+        assertThat(missingCourseIds(r, 1)).containsExactly("c12");
+        assertThat(r.steps().get(1).missingPrerequisites().get(0))
+                .isEqualTo(new RoadmapResponse.Prerequisite("s1", "First", "c12", "Course c12"));
+        // Étape 3 : il faut d'abord débloquer l'étape 2, puis valider tous ses cours.
+        assertThat(missingCourseIds(r, 2)).containsExactly("c12", "c21", "c22");
+    }
+
+    @Test
+    void stepUnlocksOnlyWhenEveryCourseOfThePreviousStepIsValidated() {
+        // Un cours seulement commencé ne suffit pas.
+        RoadmapResponse r = build(Map.of("c11", ProgressStatus.VALIDATED, "c12", ProgressStatus.STARTED));
+        assertThat(stepStatuses(r)).containsExactly(Status.IN_PROGRESS, Status.LOCKED, Status.LOCKED);
+        assertThat(missingCourseIds(r, 1)).containsExactly("c12");
+
+        r = build(Map.of("c11", ProgressStatus.VALIDATED, "c12", ProgressStatus.VALIDATED,
+                "c21", ProgressStatus.VALIDATED));
+        assertThat(stepStatuses(r)).containsExactly(Status.VALIDATED, Status.IN_PROGRESS, Status.LOCKED);
+        assertThat(r.steps().get(1).missingPrerequisites()).isEmpty();
+        assertThat(missingCourseIds(r, 2)).containsExactly("c22");
+    }
+
+    @Test
+    void validatingThePreviousStepUnlocksEvenIfAnEarlierOneIsIncomplete() {
+        // Règle : seule l'étape immédiatement précédente compte (cas d'une progression antérieure).
+        RoadmapResponse r = build(Map.of("c21", ProgressStatus.VALIDATED, "c22", ProgressStatus.VALIDATED));
+        assertThat(stepStatuses(r)).containsExactly(Status.AVAILABLE, Status.VALIDATED, Status.AVAILABLE);
+        assertThat(r.steps().get(2).missingPrerequisites()).isEmpty();
+    }
+
+    @Test
+    void stepWithoutCoursesIsValidatedAndDoesNotBlockTheNextOne() {
+        RoadmapResponse r = RoadmapService.build(ROADMAP,
+                List.of(new Step("s1", "r", 1, "Empty", "d"), new Step("s2", "r", 2, "Next", "d")),
+                Map.of("s2", List.of(course("c21", "s2", 1))), Map.of());
+        assertThat(stepStatuses(r)).containsExactly(Status.VALIDATED, Status.AVAILABLE);
+        assertThat(r.steps().get(1).missingPrerequisites()).isEmpty();
+    }
 }

@@ -4,6 +4,7 @@ import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
 import com.learnai.progress.ProgressStatus;
 import com.learnai.roadmap.RoadmapResponse.CourseView;
+import com.learnai.roadmap.RoadmapResponse.Prerequisite;
 import com.learnai.roadmap.RoadmapResponse.Progress;
 import com.learnai.roadmap.RoadmapResponse.StepView;
 import java.util.ArrayList;
@@ -57,6 +58,10 @@ public class RoadmapService {
      *   <li>Étape AVAILABLE sinon.</li>
      * </ul>
      * Les cours d'une étape verrouillée sont LOCKED, sauf s'ils ont déjà une progression.
+     * <p>
+     * Prérequis manquants d'une étape verrouillée : cours non validés de l'étape précédente, précédés
+     * (si celle-ci est elle-même verrouillée) de ses propres prérequis manquants, dans l'ordre du parcours.
+     * Vide pour une étape non verrouillée.
      */
     static RoadmapResponse build(Roadmap roadmap, List<Step> steps, Map<String, List<Course>> coursesByStep,
                                  Map<String, ProgressStatus> progress) {
@@ -65,6 +70,7 @@ public class RoadmapService {
         int validatedTotal = 0;
         int coursesTotal = 0;
         boolean previousValidated = true;
+        List<Prerequisite> pending = List.of();
         for (Step step : ordered) {
             List<Course> courses = coursesByStep.getOrDefault(step.getId(), List.of()).stream()
                     .sorted(Comparator.comparingInt(Course::getOrder)).toList();
@@ -87,8 +93,20 @@ public class RoadmapService {
                     .map(c -> new CourseView(c.getId(), c.getOrder(), c.getTitle(), c.getSummary(),
                             c.getDurationMinutes(), courseStatus(progress.get(c.getId()), status)))
                     .toList();
+            List<Prerequisite> missing = status == Status.LOCKED ? pending : List.of();
             views.add(new StepView(step.getId(), step.getOrder(), step.getTitle(), step.getDescription(), status,
-                    Progress.of(validated, courses.size()), courseViews));
+                    Progress.of(validated, courses.size()), courseViews, missing));
+
+            if (status == Status.VALIDATED) {
+                pending = List.of();
+            } else {
+                List<Prerequisite> next = new ArrayList<>(missing);
+                courses.stream()
+                        .filter(c -> progress.get(c.getId()) != ProgressStatus.VALIDATED)
+                        .map(c -> new Prerequisite(step.getId(), step.getTitle(), c.getId(), c.getTitle()))
+                        .forEach(next::add);
+                pending = List.copyOf(next);
+            }
 
             validatedTotal += validated;
             coursesTotal += courses.size();

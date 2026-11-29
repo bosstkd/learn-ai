@@ -37,7 +37,16 @@ La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présen
 | In progress | En cours : au moins un cours de l'étape est commencé ou validé. |
 | Validated | Validé : tous les cours de l'étape (ou le cours) sont validés. L'étape suivante se déverrouille. |
 
-La première étape est toujours disponible. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
+La première étape est toujours disponible. Une étape ne se débloque que lorsque **tous** les cours de l'étape précédente sont validés (un cours simplement commencé ne suffit pas).
+
+### Voir ce qu'il manque pour débloquer une étape
+
+1. Cliquez sur une étape marquée **Locked** (ou sur son bouton **Why is this step locked?**).
+2. Un encadré **Validate the exams of these courses to unlock this step** s'ouvre : il liste les cours qu'il vous reste à valider, avec le nom de l'étape à laquelle chacun appartient, dans l'ordre du parcours.
+3. Si l'étape précédente est elle-même verrouillée, la liste commence par les cours qui la débloquent.
+4. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
+
+Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
 
 Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un bouton **Retry** pour réessayer. Si votre session a expiré, vous êtes renvoyé vers la page **Log in**.
 

@@ -107,6 +107,15 @@ Exemple de réponse (extrait) :
           "durationMinutes": 45,
           "status": "VALIDATED"
         }
+      ],
+      "missingPrerequisites": []
+    },
+    {
+      "id": "machine-learning",
+      "order": 3,
+      "status": "LOCKED",
+      "missingPrerequisites": [
+        { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-statistics", "courseTitle": "Statistics" }
       ]
     }
   ]
@@ -116,6 +125,37 @@ Exemple de réponse (extrait) :
 - `steps` est trié par `order` croissant, `courses` aussi à l'intérieur de chaque étape.
 - `status` (étape et cours) : `LOCKED`, `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED` (règles dans `03-architecture.md`).
 - `percent` : entier de 0 à 100, arrondi à l'inférieur.
+- `missingPrerequisites` : cours à valider pour débloquer l'étape, dans l'ordre du parcours ; toujours vide si l'étape n'est pas `LOCKED`.
+
+## GET /api/courses/{courseId}
+
+Renvoie un cours de la roadmap si l'apprenant du jeton y a accès. Le contenu pédagogique et l'examen ne sont pas encore exposés.
+
+En-tête requis : `Authorization: Bearer <jwt>`.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Cours accessible (statut `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED`) | Cours (ci-dessous) |
+| 401 | Jeton absent, invalide ou expiré | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Cours verrouillé (étape précédente non validée) | `{ "message": "This course is locked. Validate the previous step first.", "errors": { "<courseId manquant>": "<titre>" } }` |
+| 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
+
+Exemple de réponse 200 :
+
+```json
+{
+  "id": "python-basics",
+  "stepId": "python",
+  "stepTitle": "Python",
+  "order": 1,
+  "title": "Python Basics",
+  "summary": "Variables, types, control flow and functions.",
+  "durationMinutes": 45,
+  "status": "AVAILABLE"
+}
+```
+
+En cas de 403, `errors` liste les prérequis manquants (identifiant du cours vers son titre), dans l'ordre du parcours.
 
 ## GET /actuator/health
 

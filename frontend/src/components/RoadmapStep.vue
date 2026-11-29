@@ -1,11 +1,40 @@
 <template>
   <li class="step" :class="`step--${cssStatus}`" :data-test="`step-${step.id}`" :data-status="step.status">
     <div class="step-marker" aria-hidden="true">{{ step.status === 'VALIDATED' ? '✓' : step.order }}</div>
-    <article class="step-body">
+    <article class="step-body" :class="{ 'step-body--clickable': locked }" @click="toggle">
       <header class="step-header">
         <h2 class="step-title" data-test="step-title">Step {{ step.order }} · {{ step.title }}</h2>
         <span class="badge" :class="`badge--${cssStatus}`" data-test="step-status">{{ statusLabel(step.status) }}</span>
       </header>
+      <button
+        v-if="locked"
+        type="button"
+        class="prerequisites-toggle"
+        data-test="prerequisites-toggle"
+        :aria-expanded="String(showPrerequisites)"
+        :aria-controls="`prerequisites-${step.id}`"
+        @click.stop="toggle"
+      >
+        {{ showPrerequisites ? 'Hide prerequisites' : 'Why is this step locked?' }}
+      </button>
+      <div
+        v-if="locked && showPrerequisites"
+        :id="`prerequisites-${step.id}`"
+        class="prerequisites"
+        role="region"
+        aria-label="Missing prerequisites"
+        data-test="prerequisites"
+        @click.stop
+      >
+        <p class="prerequisites-intro">Validate the exams of these courses to unlock this step:</p>
+        <ul v-if="missing.length" class="prerequisites-list">
+          <li v-for="p in missing" :key="p.courseId" :data-test="`prerequisite-${p.courseId}`">
+            <span class="prerequisite-course">{{ p.courseTitle }}</span>
+            <span class="prerequisite-step">Step · {{ p.stepTitle }}</span>
+          </li>
+        </ul>
+        <p v-else class="hint" data-test="prerequisites-empty">Validate every course of the previous step.</p>
+      </div>
       <p class="step-description" data-test="step-description">{{ step.description }}</p>
       <p class="step-progress" data-test="step-progress">
         {{ step.progress.validatedCourses }} / {{ step.progress.totalCourses }} courses validated
@@ -36,10 +65,24 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { statusLabel } from './statuses'
 
 const props = defineProps({ step: { type: Object, required: true } })
+
+const locked = computed(() => props.step.status === 'LOCKED')
+const missing = computed(() => props.step.missingPrerequisites ?? [])
+const showPrerequisites = ref(false)
+
+// Un clic sur une étape verrouillée affiche (ou masque) la liste des prérequis manquants.
+function toggle() {
+  if (locked.value) showPrerequisites.value = !showPrerequisites.value
+}
+
+// L'étape a été débloquée (roadmap rechargée) : le panneau n'a plus lieu d'être.
+watch(locked, (isLocked) => {
+  if (!isLocked) showPrerequisites.value = false
+})
 
 function css(status) {
   return String(status).toLowerCase().replace('_', '-')

@@ -139,3 +139,21 @@ describe('RoadmapView', () => {
     expect(useRoadmapStore().roadmap).toBeNull()
   })
 })
+
+describe('RoadmapView — locked steps', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(jsonResponse(200, sampleRoadmap())))
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the missing prerequisites of a locked step on click', async () => {
+    loginAs()
+    const { wrapper } = await openRoadmap()
+    await wrapper.get('[data-test="step-machine-learning"] .step-body').trigger('click')
+    const items = wrapper.findAll('[data-test="step-machine-learning"] [data-test="prerequisites"] li')
+    expect(items).toHaveLength(2)
+    expect(wrapper.findAll('[data-test="prerequisites"]')).toHaveLength(1)
+  })
+})

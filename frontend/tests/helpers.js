@@ -39,17 +39,23 @@ export function sampleRoadmap(overrides = {}) {
       {
         id: 'python', order: 1, title: 'Python', description: 'Learn Python.', status: 'VALIDATED',
         progress: { validatedCourses: 2, totalCourses: 2, percent: 100 },
-        courses: [course('python-basics', 1, 'VALIDATED'), course('python-data', 2, 'VALIDATED')]
+        courses: [course('python-basics', 1, 'VALIDATED'), course('python-data', 2, 'VALIDATED')],
+        missingPrerequisites: []
       },
       {
         id: 'mathematics', order: 2, title: 'Mathematics', description: 'Learn maths.', status: 'IN_PROGRESS',
         progress: { validatedCourses: 0, totalCourses: 2, percent: 0 },
-        courses: [course('math-linear-algebra', 1, 'IN_PROGRESS'), course('math-calculus', 2, 'AVAILABLE')]
+        courses: [course('math-linear-algebra', 1, 'IN_PROGRESS'), course('math-calculus', 2, 'AVAILABLE')],
+        missingPrerequisites: []
       },
       {
         id: 'machine-learning', order: 3, title: 'Machine Learning', description: 'Learn ML.', status: 'LOCKED',
         progress: { validatedCourses: 0, totalCourses: 1, percent: 0 },
-        courses: [course('ml-fundamentals', 1, 'LOCKED')]
+        courses: [course('ml-fundamentals', 1, 'LOCKED')],
+        missingPrerequisites: [
+          { stepId: 'mathematics', stepTitle: 'Mathematics', courseId: 'math-linear-algebra', courseTitle: 'Course math-linear-algebra' },
+          { stepId: 'mathematics', stepTitle: 'Mathematics', courseId: 'math-calculus', courseTitle: 'Course math-calculus' }
+        ]
       }
     ],
     ...overrides

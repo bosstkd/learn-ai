@@ -18,11 +18,12 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
   - `auth/` : `AuthController`, `AuthService`, DTO (`RegisterRequest`, `LoginRequest`, `AuthResponse`), exceptions métier, `JwtService`, `PasswordPolicy`.
   - `config/` : `SecurityConfig` (chaîne de sécurité stateless, encodeur BCrypt), `JwtAuthenticationFilter` (lit le jeton Bearer), `JsonAuthenticationEntryPoint` (réponse 401 JSON).
   - `roadmap/` : documents `Roadmap`, `Step`, `Course` et leurs dépôts, `RoadmapService` (calcul des statuts et de la progression), `RoadmapController` (`GET /api/roadmap`), `RoadmapSeeder` (script d'initialisation lancé au démarrage) ; données de base dans `src/main/resources/roadmap/ai-engineer.json`.
+  - `course/` : `CourseController` (`GET /api/courses/{id}`), `CourseService` (contrôle d'accès : 403 si le cours est verrouillé, 404 s'il est inconnu), `CourseResponse`, exceptions `CourseLockedException` / `CourseNotFoundException`.
   - `progress/` : document `CourseProgress` (progression d'un apprenant sur un cours) et son dépôt.
   - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError`.
 - `frontend/src/`
   - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (roadmap : progression globale et parcours d'étapes).
-  - `components/` : `RoadmapStep` (une étape du parcours avec ses cours et statuts), `statuses.js` (libellés des statuts).
+  - `components/` : `RoadmapStep` (une étape du parcours avec ses cours et statuts ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (libellés des statuts).
   - `stores/roadmap.js` : store Pinia de la roadmap (`load()` recharge depuis l'API ; à appeler après chaque cours validé).
   - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (jeton, utilisateur, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`).
   - `validation.js` : règles de saisie identiques à celles du backend.
@@ -84,6 +85,8 @@ Calculés à chaque appel de `GET /api/roadmap`, pour l'utilisateur du jeton :
 - Étape **IN_PROGRESS** : au moins un de ses cours est commencé ou validé.
 - Étape **AVAILABLE** : sinon.
 - Cours : `VALIDATED` ou `IN_PROGRESS` selon sa progression, sinon `LOCKED` si son étape est verrouillée, `AVAILABLE` sinon.
+- Prérequis manquants (`missingPrerequisites`, étapes LOCKED uniquement) : cours non validés de l'étape précédente, précédés des prérequis manquants de celle-ci si elle est elle-même verrouillée ; ordre du parcours. Vide pour une étape non verrouillée.
+- Contrôle d'accès : `GET /api/courses/{id}` réutilise ce calcul (`RoadmapService.roadmapFor`) ; un cours `LOCKED` est refusé (403). Un cours déjà commencé ou validé reste accessible même si son étape est redevenue verrouillée (par exemple après un ajout de cours dans la roadmap).
 - Pourcentage global = cours validés / cours de la roadmap, arrondi à l'entier inférieur (100 % uniquement quand tout est validé). Une progression sur un cours supprimé est ignorée.
 
 Performance : la roadmap est chargée en quatre requêtes indexées (roadmap, étapes, cours, progression de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 50 cours.
