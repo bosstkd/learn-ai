@@ -35,16 +35,32 @@ describe('LoginView', () => {
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router, auth } = await mountAt('/login')
 
-    await fill(wrapper, ' ada@example.com ', 'secret123')
+    await fill(wrapper, ' ada@example.com ', 'secret1234')
 
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/login')
     expect(options.method).toBe('POST')
-    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret123' })
+    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret1234' })
     expect(router.currentRoute.value.name).toBe('roadmap')
     expect(auth.token).toBe(token)
     expect(JSON.parse(localStorage.getItem('learnai.session')).token).toBe(token)
     expect(wrapper.get('[data-test="current-user"]').text()).toBe('ada@example.com')
+  })
+
+  it('shows the dashboard (roadmap) less than 2 seconds after submitting', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, { token: fakeJwt(), user: { id: 'u1', email: 'ada@example.com' } }))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
+    const { wrapper, router } = await mountAt('/login')
+
+    const start = performance.now()
+    await fill(wrapper, 'ada@example.com', 'secret12344')
+    const elapsed = performance.now() - start
+
+    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(wrapper.text()).toContain('Your AI engineer roadmap')
+    expect(fetchMock).toHaveBeenCalledTimes(2) // login puis roadmap, sans appel superflu
+    expect(elapsed).toBeLessThan(2000)
   })
 
   it('shows a generic error on invalid credentials, without flagging a field', async () => {
@@ -67,7 +83,7 @@ describe('LoginView', () => {
       .mockReturnValueOnce(jsonResponse(200, { token: fakeJwt(), user: { id: 'u1', email: 'a@b.co' } }))
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     let { wrapper, router } = await mountAt('/login?redirect=//evil.example.com')
-    await fill(wrapper, 'a@b.co', 'secret123')
+    await fill(wrapper, 'a@b.co', 'secret1234')
     expect(router.currentRoute.value.fullPath).toBe('/roadmap')
   })
 })

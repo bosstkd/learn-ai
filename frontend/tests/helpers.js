@@ -5,8 +5,14 @@ import App from '../src/App.vue'
 import { createAppRouter } from '../src/router'
 import { useAuthStore } from '../src/stores/auth'
 
-export function jsonResponse(status, body) {
-  return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) })
+export function jsonResponse(status, body, headers = {}) {
+  const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]))
+  return Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (name) => lower[name.toLowerCase()] ?? null },
+    json: () => Promise.resolve(body)
+  })
 }
 
 /** Jeton factice (non signé) avec la date d'expiration voulue, en secondes depuis maintenant. */

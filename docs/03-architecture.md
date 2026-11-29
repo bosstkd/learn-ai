@@ -103,13 +103,14 @@ Performance : la roadmap est chargée en quatre requêtes indexées (roadmap, é
 ## Sécurité et authentification
 
 - Mots de passe hachés avec BCrypt (`BCryptPasswordEncoder`, coût 10).
-- Règle de mot de passe : 8 à 72 caractères, au moins une lettre et un chiffre ; vérifiée côté client et côté serveur.
+- Règle de mot de passe : 10 à 72 caractères, au moins une lettre et un chiffre ; vérifiée côté client et côté serveur.
 - Unicité de l'email garantie par l'index unique MongoDB (y compris en cas d'inscriptions simultanées) ; contrôle préalable pour un message explicite.
 - Connexion (`POST /api/auth/login`) : email normalisé, mot de passe comparé au hash BCrypt. Email inconnu et mot de passe faux donnent la même réponse 401 ; un hash factice est vérifié quand l'email est inconnu pour éviter de révéler l'existence d'un compte par le temps de réponse.
-- Session stateless : après inscription ou connexion, l'API renvoie un jeton JWT signé HS256 (sujet = id utilisateur, validité 24 h par défaut). L'interface le conserve dans le `localStorage` et l'envoie dans l'en-tête `Authorization: Bearer`.
+- Session stateless : après inscription ou connexion, l'API renvoie un jeton JWT signé HS256 (sujet = id utilisateur, validité 7 jours par défaut, `JWT_TTL`). L'interface le conserve dans le `localStorage` et l'envoie dans l'en-tête `Authorization: Bearer`.
+- Expiration glissante (7 jours d'inactivité) : le filtre `JwtAuthenticationFilter` renvoie un nouveau jeton dans l'en-tête de réponse `X-Auth-Token` dès que le jeton présenté a plus de `JWT_RENEW_AFTER` (1 h) d'ancienneté. Le client API (`services/api.js`) le transmet au store d'authentification, qui remplace le jeton s'il correspond toujours à la session courante. Sans requête pendant 7 jours, le jeton expire. La précision de l'inactivité est donc de 1 h.
 - Toutes les routes API exigent un jeton, sauf l'inscription, la connexion, les images des cours (`/api/courses/assets/**`) et `/actuator/health` ; sinon 401 JSON.
 - Côté interface, un jeton expiré (date `exp` lue dans le jeton) est traité comme une déconnexion. La déconnexion supprime le jeton du navigateur et renvoie vers `/login` ; le jeton n'est pas révoqué côté serveur et reste techniquement valide jusqu'à son expiration.
-- Après connexion, le paramètre `redirect` n'est suivi que s'il désigne un chemin interne (pas de redirection ouverte).
+- Après connexion, l'apprenant arrive sur son tableau de bord (`/roadmap`) : une seule requête de connexion (BCrypt, environ 0,1 s) puis le chargement de la roadmap ; des tests backend et Vitest vérifient un délai inférieur à 2 secondes. Le paramètre `redirect` n'est suivi que s'il désigne un chemin interne (pas de redirection ouverte).
 
 ## Choix techniques
 

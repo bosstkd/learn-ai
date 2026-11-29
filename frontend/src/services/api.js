@@ -8,6 +8,16 @@ export class ApiError extends Error {
   }
 }
 
+/** En-tête par lequel le backend renvoie un jeton renouvelé (session glissante de 7 jours). */
+export const RENEWED_TOKEN_HEADER = 'X-Auth-Token'
+
+let tokenRenewedListener = null
+
+/** Enregistre la fonction appelée quand le backend renvoie un jeton renouvelé. */
+export function onTokenRenewed(listener) {
+  tokenRenewedListener = listener
+}
+
 export function apiUrl(path) {
   return `${import.meta.env.BASE_URL}api/${path.replace(/^\/+/, '')}`
 }
@@ -21,6 +31,10 @@ async function request(path, options = {}) {
     })
   } catch {
     throw new ApiError(0, 'Unable to reach the server. Please try again later.')
+  }
+  const renewed = response.headers?.get?.(RENEWED_TOKEN_HEADER)
+  if (renewed && options.headers?.Authorization && tokenRenewedListener) {
+    tokenRenewedListener(renewed, options.headers.Authorization.slice('Bearer '.length))
   }
   const data = await response.json().catch(() => null)
   if (!response.ok) {

@@ -18,7 +18,8 @@
 | `MONGODB_DATABASE` | `learnai` | Nom de la base |
 | `SPRING_DATA_MONGODB_URI` | — | Alternative : URI MongoDB complète (remplace hôte/port/base) |
 | `JWT_SECRET` | vide | Secret de signature des jetons de session, au moins 32 caractères. Vide : clé aléatoire générée au démarrage (les sessions sont perdues à chaque redémarrage). |
-| `JWT_TTL` | `PT24H` | Durée de validité d'une session (format ISO-8601) |
+| `JWT_TTL` | `P7D` | Durée d'inactivité au-delà de laquelle une session expire (format ISO-8601) |
+| `JWT_RENEW_AFTER` | `PT1H` | Ancienneté à partir de laquelle un jeton est renouvelé à la requête suivante ; doit être inférieure à `JWT_TTL` |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
@@ -36,7 +37,8 @@ Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le
 | Variable | Défaut | Description |
 |---|---|---|
 | `JWT_SECRET` | vide | Transmis au backend |
-| `JWT_TTL` | `PT24H` | Transmis au backend (durée de validité des sessions) |
+| `JWT_TTL` | `P7D` | Transmis au backend (expiration des sessions après inactivité) |
+| `JWT_RENEW_AFTER` | `PT1H` | Transmis au backend (délai de renouvellement des jetons) |
 | `ROADMAP_SEED` | `true` | Transmis au backend (chargement de la roadmap de base) |
 | `BASE_HREF` | `/test/learn-ai/` | Transmis au build de l'interface |
 | `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB (4.4 ne requiert pas l'instruction CPU AVX ; utiliser `mongo:7` sur un processeur compatible) |

@@ -37,4 +37,40 @@ class JwtServiceTest {
         JwtService random = new JwtService("", Duration.ofHours(1), Clock.systemUTC());
         assertThat(random.verify(random.generate("u1", "a@b.co"))).contains("u1");
     }
+
+    @Test
+    void tokenIsRenewedOnlyOnceOlderThanRenewDelay() {
+        Instant now = Instant.parse("2026-01-10T12:00:00Z");
+        Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+        JwtService jwt = new JwtService(SECRET, Duration.ofDays(7), Duration.ofHours(1), clock);
+
+        JwtService.Session fresh = new JwtService.Session("u1", "a@b.co", now.minus(Duration.ofMinutes(59)));
+        assertThat(jwt.renewIfStale(fresh)).isEmpty();
+
+        JwtService.Session stale = new JwtService.Session("u1", "a@b.co", now.minus(Duration.ofHours(2)));
+        String renewed = jwt.renewIfStale(stale).orElseThrow();
+        JwtService.Session parsed = jwt.parse(renewed).orElseThrow();
+        assertThat(parsed.userId()).isEqualTo("u1");
+        assertThat(parsed.email()).isEqualTo("a@b.co");
+        assertThat(parsed.issuedAt()).isEqualTo(now);
+    }
+
+    @Test
+    void tokenExpiresAfterTtlWithoutActivity() {
+        Instant issued = Instant.parse("2026-01-01T00:00:00Z");
+        String token = new JwtService(SECRET, Duration.ofDays(7), Duration.ofHours(1), Clock.fixed(issued, ZoneOffset.UTC))
+                .generate("u1", "a@b.co");
+        JwtService sixDaysLater = new JwtService(SECRET, Duration.ofDays(7), Duration.ofHours(1),
+                Clock.fixed(issued.plus(Duration.ofDays(6)), ZoneOffset.UTC));
+        JwtService eightDaysLater = new JwtService(SECRET, Duration.ofDays(7), Duration.ofHours(1),
+                Clock.fixed(issued.plus(Duration.ofDays(8)), ZoneOffset.UTC));
+        assertThat(sixDaysLater.verify(token)).contains("u1");
+        assertThat(eightDaysLater.verify(token)).isEmpty();
+    }
+
+    @Test
+    void renewDelayMustBeShorterThanTtl() {
+        assertThatThrownBy(() -> new JwtService(SECRET, Duration.ofHours(1), Duration.ofHours(2), Clock.systemUTC()))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

@@ -14,9 +14,12 @@ spring:
 
 app:
   jwt:
+    # Expiration glissante : la session expire après JWT_TTL sans requête authentifiée.
     # Secret HMAC (>= 32 octets) fourni par variable d'environnement. Vide => clé aléatoire au démarrage.
     secret: ${JWT_SECRET:}
-    ttl: ${JWT_TTL:PT24H}
+    ttl: ${JWT_TTL:P7D}
+    # Ancienneté au-delà de laquelle un jeton est renouvelé à chaque requête authentifiée.
+    renew-after: ${JWT_RENEW_AFTER:PT1H}
   roadmap:
     # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
     seed-enabled: ${ROADMAP_SEED:true}

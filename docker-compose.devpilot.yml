@@ -22,7 +22,9 @@ services:
       MONGODB_DATABASE: learnai
       # Fournir un secret >= 32 caractères ; vide => clé aléatoire à chaque démarrage.
       JWT_SECRET: ${JWT_SECRET:-}
-      JWT_TTL: ${JWT_TTL:-PT24H}
+      # Session expirée après JWT_TTL d'inactivité (jeton renouvelé au-delà de JWT_RENEW_AFTER).
+      JWT_TTL: ${JWT_TTL:-P7D}
+      JWT_RENEW_AFTER: ${JWT_RENEW_AFTER:-PT1H}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
     depends_on:

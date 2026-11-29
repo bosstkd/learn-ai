@@ -4,6 +4,7 @@ import RegisterView from '../views/RegisterView.vue'
 import RoadmapView from '../views/RoadmapView.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
+import { onTokenRenewed } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
 const CourseView = () => import('../views/CourseView.vue')
@@ -23,6 +24,8 @@ export function safeRedirect(value) {
 }
 
 export function installGuards(router, pinia) {
+  // Session glissante : chaque jeton renouvelé par le backend remplace le jeton courant.
+  onTokenRenewed((token, previousToken) => useAuthStore(pinia).renewToken(token, previousToken))
   router.beforeEach((to) => {
     const auth = useAuthStore(pinia)
     if (to.meta.requiresAuth && !auth.isAuthenticated) {

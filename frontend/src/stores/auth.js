@@ -43,6 +43,14 @@ export const useAuthStore = defineStore('auth', {
       this.user = user
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ token, user }))
     },
+    /**
+     * Remplace le jeton par celui renouvelé par le backend (activité => session prolongée de 7 jours).
+     * Ignoré si la session a changé entre-temps (déconnexion, autre compte).
+     */
+    renewToken(token, previousToken) {
+      if (!this.token || (previousToken && previousToken !== this.token)) return
+      this.startSession({ token, user: this.user })
+    },
     async login(email, password) {
       this.startSession(await api.login(email, password))
     },

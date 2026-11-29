@@ -1,7 +1,7 @@
 // Règles de validation partagées par les formulaires (miroir des contraintes du backend).
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-export const PASSWORD_MIN_LENGTH = 8
+export const PASSWORD_MIN_LENGTH = 10
 export const PASSWORD_MAX_LENGTH = 72
 
 export function validateEmail(value) {
@@ -16,7 +16,7 @@ export function validatePassword(value) {
   if (!password) return 'Password is required.'
   if (password.length > PASSWORD_MAX_LENGTH) return `Password must not exceed ${PASSWORD_MAX_LENGTH} characters.`
   if (password.length < PASSWORD_MIN_LENGTH || !/\p{L}/u.test(password) || !/\d/.test(password)) {
-    return 'Password must contain at least 8 characters, including a letter and a digit.'
+    return `Password must contain at least ${PASSWORD_MIN_LENGTH} characters, including a letter and a digit.`
   }
   return null
 }

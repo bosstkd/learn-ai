@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @AutoConfigureMockMvc
 class AuthLoginIntegrationTest {
 
-    private static final String PASSWORD = "secret123";
+    private static final String PASSWORD = "secret1234";
 
     @DynamicPropertySource
     static void mongoProperties(DynamicPropertyRegistry registry) {
@@ -60,17 +60,20 @@ class AuthLoginIntegrationTest {
     }
 
     @Test
-    void validCredentialsReturnJwtValidFor24Hours() throws Exception {
+    void validCredentialsReturnJwtValidFor7DaysQuickly() throws Exception {
+        long start = System.nanoTime();
         String content = login(" ADA@example.com ", PASSWORD)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.email").value("ada@example.com"))
                 .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
+        // Critère « tableau de bord en moins de 2 s » : la connexion (BCrypt compris) en consomme une fraction.
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - start)).isLessThan(java.time.Duration.ofSeconds(2));
 
         String token = objectMapper.readTree(content).get("token").asText();
         JsonNode claims = objectMapper.readTree(
                 Base64.getUrlDecoder().decode(token.split("\\.")[1]));
-        assertThat(claims.get("exp").asLong() - claims.get("iat").asLong()).isEqualTo(24 * 3600);
+        assertThat(claims.get("exp").asLong() - claims.get("iat").asLong()).isEqualTo(7 * 24 * 3600);
         assertThat(claims.get("sub").asText()).isEqualTo(userRepository.findByEmail("ada@example.com").orElseThrow().getId());
 
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
@@ -79,7 +82,7 @@ class AuthLoginIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ada@example.com,wrongpass1", "nobody@example.com,secret123", "ada@example.com,SECRET123"})
+    @CsvSource({"ada@example.com,wrongpass1", "nobody@example.com,secret1234", "ada@example.com,SECRET1234"})
     void invalidCredentialsReturn401WithoutTellingWhichFieldIsWrong(String email, String password) throws Exception {
         String body = login(email, password)
                 .andExpect(status().isUnauthorized())

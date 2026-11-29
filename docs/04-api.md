@@ -13,13 +13,13 @@ Crée un compte apprenant et ouvre une session. Accès public.
 Corps de la requête :
 
 ```json
-{ "email": "ada@example.com", "password": "secret123" }
+{ "email": "ada@example.com", "password": "secret1234" }
 ```
 
 | Champ | Contraintes |
 |---|---|
 | `email` | Obligatoire, format email, 254 caractères maximum. Normalisé (espaces retirés, minuscules). |
-| `password` | Obligatoire, 8 à 72 caractères (72 octets maximum), au moins une lettre et un chiffre. |
+| `password` | Obligatoire, 10 à 72 caractères (72 octets maximum), au moins une lettre et un chiffre. |
 
 Réponses :
 
@@ -36,7 +36,7 @@ Vérifie les identifiants et ouvre une session. Accès public.
 Corps de la requête :
 
 ```json
-{ "email": "ada@example.com", "password": "secret123" }
+{ "email": "ada@example.com", "password": "secret1234" }
 ```
 
 L'email est normalisé (espaces retirés, minuscules) avant comparaison.
@@ -47,7 +47,7 @@ L'email est normalisé (espaces retirés, minuscules) avant comparaison.
 | 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
 | 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
 
-La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes). Le jeton est valide 24 h (`JWT_TTL`) : réclamations `sub` (id utilisateur), `email`, `iat`, `exp`.
+La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes). Le jeton est valide 7 jours (`JWT_TTL`) : réclamations `sub` (id utilisateur), `email`, `iat`, `exp`.
 
 ## Authentification des routes protégées
 
@@ -56,6 +56,10 @@ Toute route `/api/**` autre que `register` et `login` exige l'en-tête `Authoriz
 | Code | En-tête | Corps |
 |---|---|---|
 | 401 | `WWW-Authenticate: Bearer` | `{ "message": "Authentication required.", "errors": {} }` |
+
+### Renouvellement du jeton (session glissante)
+
+Quand le jeton présenté est valide et a plus de `JWT_RENEW_AFTER` (1 h par défaut) d'ancienneté, la réponse contient l'en-tête `X-Auth-Token: <nouveau jwt>`, valide 7 jours à partir de maintenant. Le client doit remplacer son jeton par celui-ci. Une session sans aucune requête pendant 7 jours expire donc (401).
 
 La déconnexion est gérée côté client (suppression du jeton) : il n'existe pas d'endpoint de déconnexion.
 

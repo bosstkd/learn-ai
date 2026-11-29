@@ -65,7 +65,7 @@ class CourseContentIntegrationTest {
     void setUp() throws Exception {
         userRepository.deleteAll();
         String body = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret123"))))
+                        .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret1234"))))
                 .andReturn().getResponse().getContentAsString();
         token = objectMapper.readTree(body).get("token").asText();
     }

@@ -33,7 +33,7 @@
           data-test="password"
           @blur="touch('password')"
         />
-        <span id="password-hint" class="hint">At least 8 characters, including a letter and a digit.</span>
+        <span id="password-hint" class="hint">At least 10 characters, including a letter and a digit.</span>
         <span v-if="errors.password" id="password-error" class="error" data-test="password-error">{{ errors.password }}</span>
       </div>
 

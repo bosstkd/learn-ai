@@ -4,8 +4,8 @@ Learn AI est une application web qui accompagne l'apprenant sur une roadmap pour
 
 ## État fonctionnel actuel
 
-- Création d'un compte apprenant (email + mot de passe), avec connexion automatique et redirection vers la roadmap.
-- Connexion par email et mot de passe (session de 24 h) et déconnexion.
+- Création d'un compte apprenant (email + mot de passe d'au moins 10 caractères, stocké haché avec BCrypt ; un email déjà utilisé est refusé avec un message explicite), avec connexion automatique et redirection vers la roadmap.
+- Connexion par email et mot de passe, avec redirection immédiate vers le tableau de bord (la page roadmap) ; la session reste ouverte tant que l'apprenant l'utilise et expire après 7 jours d'inactivité ; déconnexion.
 - Accès aux pages privées réservé aux apprenants connectés.
 - Roadmap AI engineer : six étapes ordonnées (Python, Mathematics, Machine Learning, Deep Learning, Large Language Models, MLOps), chacune avec sa description et ses cours, le statut de chaque étape et de chaque cours (verrouillé, disponible, en cours, validé) et le pourcentage global de progression.
 - Déblocage progressif : une étape ne se débloque que lorsque tous les cours de l'étape précédente sont validés ; un clic sur une étape verrouillée affiche les cours qu'il reste à valider, et l'API refuse (403) l'accès à un cours verrouillé.
