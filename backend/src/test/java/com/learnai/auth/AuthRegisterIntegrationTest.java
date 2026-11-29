@@ -1,0 +1,157 @@
+package com.learnai.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.support.InMemoryMongo;
+import com.learnai.user.User;
+import com.learnai.user.UserRepository;
+import org.bson.Document;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.bcrypt.BCrypt;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class AuthRegisterIntegrationTest {
+
+    @DynamicPropertySource
+    static void mongoProperties(DynamicPropertyRegistry registry) {
+        InMemoryMongo.register(registry);
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @BeforeEach
+    void cleanUp() {
+        userRepository.deleteAll();
+    }
+
+    private String body(String email, String password) throws Exception {
+        return objectMapper.writeValueAsString(new RegisterRequest(email, password));
+    }
+
+    private MvcResult register(String email, String password, int expectedStatus) throws Exception {
+        return mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(email, password)))
+                .andExpect(status().is(expectedStatus))
+                .andReturn();
+    }
+
+    @Test
+    void registersUserAndReturnsTokenThatAuthenticates() throws Exception {
+        MvcResult result = register("Ada@Example.com ", "secret123", 201);
+
+        JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(json.get("user").get("email").asText()).isEqualTo("ada@example.com");
+        assertThat(json.get("user").get("id").asText()).isNotBlank();
+        assertThat(json.has("passwordHash")).isFalse();
+        assertThat(json.get("user").has("passwordHash")).isFalse();
+        String token = json.get("token").asText();
+        assertThat(token).isNotBlank();
+
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("ada@example.com"));
+    }
+
+    @Test
+    void storesPasswordHashedWithBcryptNeverInClear() throws Exception {
+        register("grace@example.com", "secret123", 201);
+
+        User user = userRepository.findByEmail("grace@example.com").orElseThrow();
+        assertThat(user.getPasswordHash()).startsWith("$2").isNotEqualTo("secret123");
+        assertThat(BCrypt.checkpw("secret123", user.getPasswordHash())).isTrue();
+
+        Document raw = mongoTemplate.getCollection("users").find().first();
+        assertThat(raw).isNotNull();
+        assertThat(raw.toJson()).doesNotContain("secret123");
+        assertThat(raw.keySet()).doesNotContain("password");
+    }
+
+    @Test
+    void rejectsAlreadyUsedEmailWithExplicitMessage() throws Exception {
+        register("alan@example.com", "secret123", 201);
+
+        mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("ALAN@example.com", "other4567")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("An account already exists with this email address."))
+                .andExpect(jsonPath("$.errors.email").exists());
+
+        assertThat(userRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void emailHasUniqueIndexInMongo() {
+        boolean unique = mongoTemplate.indexOps(User.class).getIndexInfo().stream()
+                .anyMatch(i -> i.isUnique() && i.getIndexFields().stream()
+                        .anyMatch(f -> f.getKey().equals("email")));
+        assertThat(unique).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"short1", "onlyletters", "12345678", "", "abc 12"})
+    void rejectsWeakPasswords(String password) throws Exception {
+        mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("weak@example.com", password)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").exists());
+        assertThat(userRepository.count()).isZero();
+    }
+
+    @Test
+    void rejectsPasswordLongerThanBcryptLimit() throws Exception {
+        mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("long@example.com", "é1".repeat(30))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").exists());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not-an-email", "", "a@"})
+    void rejectsInvalidEmail(String email) throws Exception {
+        mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(email, "secret123")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.email").exists());
+    }
+
+    @Test
+    void meRequiresValidToken() throws Exception {
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+    }
+}

@@ -1,0 +1,27 @@
+# CLAUDE.md — mémoire du projet « learn AI »
+
+Application web pour apprendre à devenir AI engineer : roadmap, cours **en anglais**, mini-examen après chaque cours, techniques d'ancrage rapide. Interface en anglais ; documentation (docs/) en français.
+
+## Architecture
+- `backend/` : Spring Boot 3.5 (Java 17, Maven), MongoDB (Spring Data), Spring Security stateless + JWT (jjwt 0.13).
+  - Package racine `com.learnai`, découpé par domaine : `user/` (document `User`, `UserRepository`), `auth/` (contrôleur, service, DTO records, `JwtService`, `PasswordPolicy`), `config/` (sécurité, filtre JWT, beans `PasswordEncoder` BCrypt et `Clock`), `web/` (`ApiExceptionHandler`, format d'erreur `ApiError {message, errors{champ: msg}}`).
+  - Endpoints publics : `POST /api/auth/register`, `/actuator/health`. Tout le reste exige `Authorization: Bearer <jwt>` (sujet = id utilisateur).
+  - Emails normalisés (trim + minuscules), index unique `uk_users_email` (`auto-index-creation: true`).
+  - Config par variables d'env : `MONGODB_HOST`, `MONGODB_PORT`, `MONGODB_DATABASE`, `JWT_SECRET` (≥ 32 octets ; vide => clé aléatoire), `JWT_TTL` (défaut PT24H).
+- `frontend/` : Vue 3 + Vite 6 + vue-router 4, tests Vitest 3 + @vue/test-utils + jsdom.
+  - `src/views/` (pages), `src/services/api.js` (client fetch, `ApiError`), `src/services/session.js` (jeton + user dans localStorage, clé `learnai.session`), `src/validation.js` (règles miroir du backend), `src/router/` (gardes `requiresAuth` / `guestOnly`).
+  - Préfixe d'URL : argument/variable `BASE_HREF` (défaut `/`) -> `base` Vite ; l'API est appelée via `import.meta.env.BASE_URL + 'api/...'`.
+  - `nginx.conf` : écoute 8080, sert `dist/`, relaie `/api/` vers `backend:8080`, fallback SPA.
+- `docker-compose.devpilot.yml` : services `mongo` (mongo:4.4, surchargeable `MONGO_IMAGE`), `backend`, `web` (port 8080, `expose` seulement), volume nommé `mongo-data`.
+
+## Commandes
+- Tout vérifier : `./devpilot-verify.sh` (mvn verify + npm ci + vitest + build).
+- Backend : `cd backend && mvn test` ; lancer : `mvn spring-boot:run` (MongoDB local requis).
+- Frontend : `cd frontend && npm test` ; dev : `npm run dev` (proxy /api -> localhost:8080).
+
+## Décisions / pièges
+- Tests d'intégration backend : `@SpringBootTest` + MockMvc sur **mongo-java-server** en mémoire (`support/InMemoryMongo`, à enregistrer via `@DynamicPropertySource`). Flapdoodle abandonné : la machine n'a pas AVX (MongoDB ≥ 5 plante) ni OpenSSL 1.1, et le driver exige MongoDB ≥ 4.2.
+- Même raison pour `mongo:4.4` dans le compose.
+- Mot de passe : ≥ 8 caractères, une lettre (`\p{L}`) et un chiffre, ≤ 72 caractères/octets (limite BCrypt). Haché BCrypt, jamais renvoyé par l'API.
+- Messages d'erreur API en anglais ; 400 validation, 409 email déjà utilisé.
+- Docs : `docs/*.md` à tenir à jour (un seul titre H1 par fichier, pas de Mermaid/HTML).

@@ -1,0 +1,25 @@
+server:
+  port: 8080
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: learn-ai-backend
+  data:
+    mongodb:
+      host: ${MONGODB_HOST:localhost}
+      port: ${MONGODB_PORT:27017}
+      database: ${MONGODB_DATABASE:learnai}
+      auto-index-creation: true
+
+app:
+  jwt:
+    # Secret HMAC (>= 32 octets) fourni par variable d'environnement. Vide => clé aléatoire au démarrage.
+    secret: ${JWT_SECRET:}
+    ttl: ${JWT_TTL:PT24H}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
