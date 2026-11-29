@@ -76,19 +76,30 @@ La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présen
 
 | Pastille | Signification |
 |---|---|
-| Locked | Verrouillé : il faut d'abord valider tous les cours de l'étape précédente. |
+| Locked | Verrouillé : il faut d'abord valider tous les cours des étapes requises. |
 | Available | Disponible : vous pouvez commencer. |
 | In progress | En cours : au moins un cours de l'étape est commencé ou validé. |
-| Validated | Validé : tous les cours de l'étape (ou le cours) sont validés. L'étape suivante se déverrouille. |
+| Validated | Validé : tous les cours de l'étape (ou le cours) sont validés. Les étapes qui en dépendent se déverrouillent. |
 | Validated by placement | Cours validé par le questionnaire de positionnement ; il compte comme validé et reste consultable. |
 
-La première étape est toujours disponible. Une étape ne se débloque que lorsque **tous** les cours de l'étape précédente sont validés (un cours simplement commencé ne suffit pas).
+Chaque étape (ou « module ») peut dépendre d'une ou de plusieurs étapes précédentes, indiquées sous son titre par la ligne **Requires:** (une coche ✓ marque une étape requise déjà validée). Une étape ne se débloque que lorsque **tous** les cours de **toutes** ses étapes requises sont validés (un cours simplement commencé ne suffit pas). Dès que vous réussissez l'examen du dernier cours d'une étape, les étapes qui en dépendent se débloquent immédiatement.
+
+| Étape | Étapes requises |
+|---|---|
+| Python | aucune (toujours disponible) |
+| Mathematics | Python |
+| Machine Learning | Python et Mathematics |
+| Deep Learning | Machine Learning et Mathematics |
+| Large Language Models | Deep Learning |
+| MLOps | Machine Learning |
+
+Après Machine Learning, Deep Learning et MLOps se débloquent donc en même temps et peuvent être suivies dans l'ordre de votre choix.
 
 ### Voir ce qu'il manque pour débloquer une étape
 
 1. Cliquez sur une étape marquée **Locked** (ou sur son bouton **Why is this step locked?**).
 2. Un encadré **Validate the exams of these courses to unlock this step** s'ouvre : il liste les cours qu'il vous reste à valider, avec le nom de l'étape à laquelle chacun appartient, dans l'ordre du parcours.
-3. Si l'étape précédente est elle-même verrouillée, la liste commence par les cours qui la débloquent.
+3. Si une étape requise est elle-même verrouillée, la liste comprend aussi les cours qui la débloquent ; chaque cours n'apparaît qu'une fois.
 4. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
 
 Le titre d'un cours débloqué est un lien : cliquez dessus pour l'ouvrir (voir « Suivre un cours »). Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
@@ -109,7 +120,7 @@ L'adresse de la page contient la section affichée (par exemple `?section=3`) : 
 
 Cas particuliers :
 
-- Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate the previous step first.** s'affiche avec la liste des cours à valider.
+- Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider.
 - Cours inconnu : message **Course not found.**
 - Cours dont le contenu n'est pas encore rédigé : message **The content of this course is being written. Please come back soon.** (la durée estimée reste affichée).
 - Problème de connexion au serveur : un bouton **Retry** permet de réessayer. Si la session a expiré, vous êtes renvoyé vers **Log in**, puis ramené au cours après connexion.

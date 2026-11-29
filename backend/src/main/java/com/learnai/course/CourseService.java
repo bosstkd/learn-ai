@@ -26,28 +26,46 @@ public class CourseService {
      * contrôle d'accès).
      *
      * @throws CourseNotFoundException cours inconnu de la roadmap
-     * @throws CourseLockedException   cours verrouillé (étape précédente non validée)
+     * @throws CourseLockedException   cours verrouillé (modules prérequis non validés)
      */
     public CourseResponse courseFor(String userId, String courseId) {
         return find(roadmapService.roadmapFor(userId), courseId,
                 id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()));
     }
 
-    static CourseResponse find(RoadmapResponse roadmap, String courseId,
-                               Function<String, List<CourseSection>> sectionsOf) {
+    /**
+     * Contrôle d'accès commun aux endpoints de cours et d'examen : localise le cours dans la roadmap de
+     * l'apprenant et refuse l'accès s'il est verrouillé (un cours déjà commencé ou validé reste accessible).
+     *
+     * @throws CourseNotFoundException cours inconnu de la roadmap
+     * @throws CourseLockedException   cours verrouillé (modules prérequis non validés)
+     */
+    public static AccessibleCourse requireAccessible(RoadmapResponse roadmap, String courseId) {
         for (StepView step : roadmap.steps()) {
             for (CourseView course : step.courses()) {
                 if (course.id().equals(courseId)) {
                     if (course.status() == Status.LOCKED) {
                         throw new CourseLockedException(step.missingPrerequisites());
                     }
-                    List<CourseSection> sections = sectionsOf.apply(course.id());
-                    int reading = sections.stream().mapToInt(CourseSection::readingMinutes).sum();
-                    return new CourseResponse(course.id(), step.id(), step.title(), course.order(), course.title(),
-                            course.summary(), course.durationMinutes(), course.status(), reading, sections);
+                    return new AccessibleCourse(step, course);
                 }
             }
         }
         throw new CourseNotFoundException();
+    }
+
+    static CourseResponse find(RoadmapResponse roadmap, String courseId,
+                               Function<String, List<CourseSection>> sectionsOf) {
+        AccessibleCourse access = requireAccessible(roadmap, courseId);
+        StepView step = access.step();
+        CourseView course = access.course();
+        List<CourseSection> sections = sectionsOf.apply(course.id());
+        int reading = sections.stream().mapToInt(CourseSection::readingMinutes).sum();
+        return new CourseResponse(course.id(), step.id(), step.title(), course.order(), course.title(),
+                course.summary(), course.durationMinutes(), course.status(), reading, sections);
+    }
+
+    /** Cours accessible et l'étape (module) qui le contient. */
+    public record AccessibleCourse(StepView step, CourseView course) {
     }
 }

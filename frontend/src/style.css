@@ -50,6 +50,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .prerequisites-toggle { margin: 0 0 0.5rem; padding: 0.3rem 0.7rem; border: 1px solid #94a3b8; border-radius: 6px; background: #f8fafc; color: #1e3a8a; font-size: 0.85rem; cursor: pointer; }
 .prerequisites { cursor: default; margin: 0 0 0.75rem; padding: 0.75rem 1rem; border-left: 3px solid #f59e0b; background: #fffbeb; border-radius: 4px; }
 .prerequisites-intro { margin: 0 0 0.4rem; font-weight: 600; }
+.step-requires { margin: 0.15rem 0 0.35rem; }
+.step-require--done { color: #15803d; }
 .prerequisites-list { margin: 0; padding-left: 1.2rem; }
 .prerequisites-list li { margin: 0.2rem 0; }
 .prerequisite-step { margin-left: 0.5rem; font-size: 0.8rem; color: #64748b; }

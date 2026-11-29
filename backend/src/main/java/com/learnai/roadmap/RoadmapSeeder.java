@@ -71,19 +71,20 @@ public class RoadmapSeeder implements ApplicationRunner {
     public void load(RoadmapDefinition definition) {
         validate(definition);
         String roadmapId = definition.id();
-        roadmapRepository.save(new Roadmap(roadmapId, definition.title(), definition.description()));
 
         List<Step> steps = new ArrayList<>();
         List<Course> courses = new ArrayList<>();
         int stepOrder = 0;
         for (StepDefinition s : definition.steps()) {
-            steps.add(new Step(s.id(), roadmapId, ++stepOrder, s.title(), s.description()));
+            steps.add(new Step(s.id(), roadmapId, ++stepOrder, s.title(), s.description(), s.prerequisites()));
             int courseOrder = 0;
             for (CourseDefinition c : s.courses()) {
                 courses.add(new Course(c.id(), roadmapId, s.id(), ++courseOrder, c.title(), c.summary(),
                         c.durationMinutes()));
             }
         }
+        PrerequisiteGraph.of(steps); // rejette un prérequis inconnu, postérieur ou circulaire avant toute écriture
+        roadmapRepository.save(new Roadmap(roadmapId, definition.title(), definition.description()));
         stepRepository.saveAll(steps);
         courseRepository.saveAll(courses);
         stepRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, steps.stream().map(Step::getId).toList());

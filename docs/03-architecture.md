@@ -106,13 +106,31 @@ Collection `placement_results` (un document par apprenant, remplacé à chaque p
 Calculés à chaque appel de `GET /api/roadmap`, pour l'utilisateur du jeton :
 
 - Étape **VALIDATED** : tous ses cours sont validés.
-- Étape **LOCKED** : l'étape précédente n'est pas validée (la première étape n'est jamais verrouillée).
+- Étape **LOCKED** : au moins une de ses étapes prérequises (graphe ci-dessous) n'est pas validée.
 - Étape **IN_PROGRESS** : au moins un de ses cours est commencé ou validé.
 - Étape **AVAILABLE** : sinon.
 - Cours : `VALIDATED` ou `IN_PROGRESS` selon sa progression, sinon `LOCKED` si son étape est verrouillée, `AVAILABLE` sinon.
-- Prérequis manquants (`missingPrerequisites`, étapes LOCKED uniquement) : cours non validés de l'étape précédente, précédés des prérequis manquants de celle-ci si elle est elle-même verrouillée ; ordre du parcours. Vide pour une étape non verrouillée.
-- Contrôle d'accès : `GET /api/courses/{id}` réutilise ce calcul (`RoadmapService.roadmapFor`) ; un cours `LOCKED` est refusé (403). Un cours déjà commencé ou validé reste accessible même si son étape est redevenue verrouillée (par exemple après un ajout de cours dans la roadmap).
+- Prérequis manquants (`missingPrerequisites`, étapes LOCKED uniquement) : pour chaque étape prérequise non validée, ses cours non validés et, si elle est elle-même verrouillée, ses propres prérequis manquants ; sans doublon, dans l'ordre du parcours. Vide pour une étape non verrouillée.
+- `prerequisites` : étapes requises directement, avec `validated`.
+- Contrôle d'accès : `CourseService.requireAccessible` (commun aux cours et aux examens) réutilise ce calcul (`RoadmapService.roadmapFor`) ; un cours `LOCKED` est refusé (403). `GET /api/courses/{id}` et `ProgressService.validateByExam` l'appliquent. Un cours déjà commencé ou validé reste accessible même si son étape est redevenue verrouillée (par exemple après un ajout de cours dans la roadmap).
 - Pourcentage global = cours validés / cours de la roadmap, arrondi à l'entier inférieur (100 % uniquement quand tout est validé). Une progression sur un cours supprimé est ignorée.
+
+## Graphe de prérequis entre modules
+
+Un module est une étape de la roadmap. Chaque étape déclare dans `roadmap/ai-engineer.json` le champ `prerequisites` (identifiants d'étapes) ; absent, il vaut l'étape précédente (parcours linéaire) ; `[]` signifie aucun prérequis. `PrerequisiteGraph` (pur) résout et valide ce graphe : un prérequis doit désigner une étape **antérieure** dans le fichier (pas d'étape inconnue, de doublon ni de cycle). L'ordre du fichier est donc un tri topologique, ce qui permet de calculer tous les statuts en un seul passage. Un graphe invalide fait échouer le chargement (`RoadmapSeeder`) avant toute écriture.
+
+| Étape | Prérequis |
+|---|---|
+| `python` | aucun |
+| `mathematics` | `python` |
+| `machine-learning` | `python`, `mathematics` |
+| `deep-learning` | `machine-learning`, `mathematics` |
+| `llm` | `deep-learning` |
+| `mlops` | `machine-learning` |
+
+Déblocage à la réussite d'un examen : `ProgressService.validateByExam(userId, courseId)` vérifie l'accès au cours (403/404), marque le cours `VALIDATED` (source `LEARNING`, y compris s'il était validé par positionnement ; il n'est plus retiré au repassage du questionnaire), puis compare la roadmap avant/après et renvoie `CourseValidation {courseId, stepId, stepValidated, unlockedSteps}`. Les statuts étant recalculés à chaque lecture, le déblocage est immédiat, sans autre écriture. Ce point d'entrée n'est pas encore exposé par un endpoint : l'examen fera l'objet d'une story dédiée.
+
+Collection `steps` : champ supplémentaire `prerequisites` (tableau de slugs d'étapes, absent = étape précédente).
 
 ## Positionnement
 

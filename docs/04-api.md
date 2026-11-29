@@ -114,7 +114,8 @@ Exemple de réponse (extrait) :
           "validatedByPlacement": true
         }
       ],
-      "missingPrerequisites": []
+      "missingPrerequisites": [],
+      "prerequisites": []
     },
     {
       "id": "machine-learning",
@@ -122,6 +123,10 @@ Exemple de réponse (extrait) :
       "status": "LOCKED",
       "missingPrerequisites": [
         { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-statistics", "courseTitle": "Statistics" }
+      ],
+      "prerequisites": [
+        { "stepId": "python", "title": "Python", "validated": true },
+        { "stepId": "mathematics", "title": "Mathematics", "validated": false }
       ]
     }
   ]
@@ -132,6 +137,7 @@ Exemple de réponse (extrait) :
 - `status` (étape et cours) : `LOCKED`, `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED` (règles dans `03-architecture.md`).
 - `percent` : entier de 0 à 100, arrondi à l'inférieur.
 - `missingPrerequisites` : cours à valider pour débloquer l'étape, dans l'ordre du parcours ; toujours vide si l'étape n'est pas `LOCKED`.
+- `prerequisites` : étapes (modules) requises directement pour débloquer l'étape ; `validated` indique si chacune est déjà validée. Vide pour une étape sans prérequis.
 - `validatedByPlacement` : `true` si le cours est `VALIDATED` grâce au questionnaire de positionnement (et non par examen).
 - `placement` : niveau de départ attribué par le dernier positionnement, `null` s'il n'a jamais été passé.
 
@@ -210,7 +216,7 @@ En-tête requis : `Authorization: Bearer <jwt>`.
 |---|---|---|
 | 200 | Cours accessible (statut `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED`) | Cours (ci-dessous) |
 | 401 | Jeton absent, invalide ou expiré | `{ "message": "Authentication required.", "errors": {} }` |
-| 403 | Cours verrouillé (étape précédente non validée) | `{ "message": "This course is locked. Validate the previous step first.", "errors": { "<courseId manquant>": "<titre>" } }` |
+| 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": { "<courseId manquant>": "<titre>" } }` |
 | 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
 
 Exemple de réponse 200 :

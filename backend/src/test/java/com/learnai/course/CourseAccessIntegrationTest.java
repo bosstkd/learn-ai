@@ -94,7 +94,7 @@ class CourseAccessIntegrationTest {
         validate(ada[0], "python-basics", "python-data-structures");
         getCourse(ada[1], "math-linear-algebra")
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("This course is locked. Validate the previous step first."))
+                .andExpect(jsonPath("$.message").value("This course is locked. Validate its prerequisite modules first."))
                 .andExpect(jsonPath("$.errors.length()").value(2))
                 .andExpect(jsonPath("$.errors.python-oop-and-modules").value("Modules, Packages and OOP"))
                 .andExpect(jsonPath("$.errors.python-numpy-pandas").value("NumPy and pandas"));

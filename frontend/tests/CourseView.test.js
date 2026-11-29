@@ -110,7 +110,7 @@ describe('CourseView', () => {
   it('lists the missing prerequisites of a locked course', async () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(403, {
-      message: 'This course is locked. Validate the previous step first.',
+      message: 'This course is locked. Validate its prerequisite modules first.',
       errors: { 'python-numpy-pandas': 'NumPy and pandas' }
     }))
     const { wrapper } = await openCourse('/courses/math-linear-algebra')

@@ -49,7 +49,7 @@ describe('RoadmapStep — missing prerequisites', () => {
   it('falls back to a generic hint when the API gives no prerequisite detail', async () => {
     const wrapper = mount(RoadmapStep, { props: { step: { ...lockedStep, missingPrerequisites: undefined } } })
     await wrapper.get('.step-body').trigger('click')
-    expect(wrapper.get('[data-test="prerequisites-empty"]').text()).toBe('Validate every course of the previous step.')
+    expect(wrapper.get('[data-test="prerequisites-empty"]').text()).toBe('Validate every course of the required steps.')
   })
 
   it('closes the list once the step becomes unlocked', async () => {
@@ -85,5 +85,21 @@ describe('RoadmapStep — statuses and durations', () => {
     expect(wrapper.findAllComponents(RouterLinkStub)).toHaveLength(0)
     const open = mount(RoadmapStep, { props: { step } })
     expect(open.findAllComponents(RouterLinkStub)).toHaveLength(3)
+  })
+})
+
+describe('RoadmapStep — prerequisite modules', () => {
+  it('lists every required step and marks the validated ones', () => {
+    const wrapper = mount(RoadmapStep, { props: { step: lockedStep } })
+    const requires = wrapper.get('[data-test="step-requires"]')
+    expect(requires.text()).toBe('Requires: ✓ Python, Mathematics')
+    expect(wrapper.get('[data-test="requires-python"]').attributes('data-validated')).toBe('true')
+    expect(wrapper.get('[data-test="requires-mathematics"]').classes()).not.toContain('step-require--done')
+  })
+
+  it('shows nothing for a step without prerequisites or an API without the field', () => {
+    expect(mount(RoadmapStep, { props: { step: validatedStep } }).find('[data-test="step-requires"]').exists()).toBe(false)
+    const legacy = { ...availableStep, prerequisites: undefined }
+    expect(mount(RoadmapStep, { props: { step: legacy } }).find('[data-test="step-requires"]').exists()).toBe(false)
   })
 })

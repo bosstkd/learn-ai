@@ -6,6 +6,15 @@
         <h2 class="step-title" data-test="step-title">Step {{ step.order }} · {{ step.title }}</h2>
         <span class="badge" :class="`badge--${cssStatus}`" data-test="step-status">{{ statusLabel(step.status) }}</span>
       </header>
+      <p v-if="requires.length" class="step-requires hint" data-test="step-requires">
+        Requires:
+        <template v-for="(r, i) in requires" :key="r.stepId"><template v-if="i > 0">, </template><span
+          class="step-require"
+          :class="{ 'step-require--done': r.validated }"
+          :data-test="`requires-${r.stepId}`"
+          :data-validated="String(r.validated)"
+        >{{ r.validated ? '✓ ' : '' }}{{ r.title }}</span></template>
+      </p>
       <button
         v-if="locked"
         type="button"
@@ -33,7 +42,7 @@
             <span class="prerequisite-step">Step · {{ p.stepTitle }}</span>
           </li>
         </ul>
-        <p v-else class="hint" data-test="prerequisites-empty">Validate every course of the previous step.</p>
+        <p v-else class="hint" data-test="prerequisites-empty">Validate every course of the required steps.</p>
       </div>
       <p class="step-description" data-test="step-description">{{ step.description }}</p>
       <p class="step-progress" data-test="step-progress">
@@ -82,6 +91,7 @@ const props = defineProps({ step: { type: Object, required: true } })
 
 const locked = computed(() => props.step.status === 'LOCKED')
 const missing = computed(() => props.step.missingPrerequisites ?? [])
+const requires = computed(() => props.step.prerequisites ?? [])
 const showPrerequisites = ref(false)
 const duration = computed(() => stepDuration(props.step))
 

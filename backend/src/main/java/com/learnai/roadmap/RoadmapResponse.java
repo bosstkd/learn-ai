@@ -26,9 +26,22 @@ public record RoadmapResponse(String id, String title, String description, Progr
         }
     }
 
-    /** {@code missingPrerequisites} : cours à valider pour débloquer l'étape (vide si elle n'est pas verrouillée). */
+    /**
+     * {@code missingPrerequisites} : cours à valider pour débloquer l'étape (vide si elle n'est pas verrouillée).
+     * {@code prerequisites} : modules (étapes) requis directement par celui-ci, validés ou non.
+     */
     public record StepView(String id, int order, String title, String description, Status status,
-                           Progress progress, List<CourseView> courses, List<Prerequisite> missingPrerequisites) {
+                           Progress progress, List<CourseView> courses, List<Prerequisite> missingPrerequisites,
+                           List<RequiredStep> prerequisites) {
+
+        public StepView(String id, int order, String title, String description, Status status, Progress progress,
+                        List<CourseView> courses, List<Prerequisite> missingPrerequisites) {
+            this(id, order, title, description, status, progress, courses, missingPrerequisites, List.of());
+        }
+    }
+
+    /** Module prérequis d'une étape ; {@code validated} : tous ses cours sont validés. */
+    public record RequiredStep(String stepId, String title, boolean validated) {
     }
 
     /** Cours non encore validé qui conditionne le déblocage d'une étape. */
