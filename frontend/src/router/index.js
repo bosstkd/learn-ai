@@ -1,24 +1,35 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
 import RoadmapView from '../views/RoadmapView.vue'
-import { isAuthenticated } from '../services/session'
+import { useAuthStore } from '../stores/auth'
 
 export const routes = [
-  { path: '/', redirect: () => (isAuthenticated() ? { name: 'roadmap' } : { name: 'register' }) },
+  { path: '/', redirect: { name: 'roadmap' } },
+  { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
-export function installGuards(router) {
+/** N'accepte qu'un chemin interne (évite les redirections ouvertes après connexion). */
+export function safeRedirect(value) {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : null
+}
+
+export function installGuards(router, pinia) {
   router.beforeEach((to) => {
-    if (to.meta.requiresAuth && !isAuthenticated()) return { name: 'register' }
-    if (to.meta.guestOnly && isAuthenticated()) return { name: 'roadmap' }
+    const auth = useAuthStore(pinia)
+    if (to.meta.requiresAuth && !auth.isAuthenticated) {
+      if (auth.token) auth.logout() // jeton expiré : on nettoie la session locale
+      return { name: 'login', query: to.fullPath !== '/roadmap' ? { redirect: to.fullPath } : {} }
+    }
+    if (to.meta.guestOnly && auth.isAuthenticated) return { name: 'roadmap' }
     return true
   })
   return router
 }
 
-export function createAppRouter(history = createWebHistory(import.meta.env.BASE_URL)) {
-  return installGuards(createRouter({ history, routes }))
+export function createAppRouter(history = createWebHistory(import.meta.env.BASE_URL), pinia) {
+  return installGuards(createRouter({ history, routes }), pinia)
 }

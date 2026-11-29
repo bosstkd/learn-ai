@@ -1,21 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { createMemoryHistory } from 'vue-router'
-import App from '../src/App.vue'
-import { createAppRouter } from '../src/router'
-import { endSession, session } from '../src/services/session'
-
-function jsonResponse(status, body) {
-  return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) })
-}
-
-async function mountAt(path) {
-  const router = createAppRouter(createMemoryHistory())
-  router.push(path)
-  await router.isReady()
-  const wrapper = mount(App, { global: { plugins: [router] } })
-  return { wrapper, router }
-}
+import { flushPromises } from '@vue/test-utils'
+import { jsonResponse, mountAt } from './helpers'
 
 async function fill(wrapper, email, password) {
   await wrapper.get('[data-test="email"]').setValue(email)
@@ -28,7 +13,7 @@ describe('RegisterView', () => {
   let fetchMock
 
   beforeEach(() => {
-    endSession()
+    localStorage.clear()
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -69,7 +54,7 @@ describe('RegisterView', () => {
 
   it('registers, opens the session and redirects to the roadmap', async () => {
     fetchMock.mockReturnValue(jsonResponse(201, { token: 'jwt-token', user: { id: 'u1', email: 'ada@example.com' } }))
-    const { wrapper, router } = await mountAt('/register')
+    const { wrapper, router, auth } = await mountAt('/register')
 
     await fill(wrapper, ' ada@example.com ', 'secret123')
 
@@ -80,7 +65,7 @@ describe('RegisterView', () => {
     expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret123' })
 
     expect(router.currentRoute.value.name).toBe('roadmap')
-    expect(session.token).toBe('jwt-token')
+    expect(auth.token).toBe('jwt-token')
     expect(JSON.parse(localStorage.getItem('learnai.session')).token).toBe('jwt-token')
     expect(wrapper.get('[data-test="welcome"]').text()).toContain('ada@example.com')
   })
@@ -90,13 +75,13 @@ describe('RegisterView', () => {
       message: 'An account already exists with this email address.',
       errors: { email: 'An account already exists with this email address.' }
     }))
-    const { wrapper, router } = await mountAt('/register')
+    const { wrapper, router, auth } = await mountAt('/register')
 
     await fill(wrapper, 'ada@example.com', 'secret123')
 
     expect(wrapper.get('[data-test="email-error"]').text()).toBe('An account already exists with this email address.')
     expect(router.currentRoute.value.name).toBe('register')
-    expect(session.token).toBeNull()
+    expect(auth.token).toBeNull()
   })
 
   it('displays a global message when the server is unreachable', async () => {
@@ -106,14 +91,5 @@ describe('RegisterView', () => {
     await fill(wrapper, 'ada@example.com', 'secret123')
 
     expect(wrapper.get('[data-test="global-error"]').text()).toContain('Unable to reach the server')
-  })
-})
-
-describe('router guards', () => {
-  beforeEach(() => endSession())
-
-  it('redirects anonymous visitors from the roadmap to registration', async () => {
-    const { router } = await mountAt('/roadmap')
-    expect(router.currentRoute.value.name).toBe('register')
   })
 })

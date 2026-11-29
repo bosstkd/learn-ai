@@ -5,11 +5,13 @@ Application web pour apprendre à devenir AI engineer : roadmap, cours **en angl
 ## Architecture
 - `backend/` : Spring Boot 3.5 (Java 17, Maven), MongoDB (Spring Data), Spring Security stateless + JWT (jjwt 0.13).
   - Package racine `com.learnai`, découpé par domaine : `user/` (document `User`, `UserRepository`), `auth/` (contrôleur, service, DTO records, `JwtService`, `PasswordPolicy`), `config/` (sécurité, filtre JWT, beans `PasswordEncoder` BCrypt et `Clock`), `web/` (`ApiExceptionHandler`, format d'erreur `ApiError {message, errors{champ: msg}}`).
-  - Endpoints publics : `POST /api/auth/register`, `/actuator/health`. Tout le reste exige `Authorization: Bearer <jwt>` (sujet = id utilisateur).
+  - Endpoints publics : `POST /api/auth/register`, `POST /api/auth/login`, `/actuator/health`. Tout le reste exige `Authorization: Bearer <jwt>` (sujet = id utilisateur), sinon 401 JSON via `JsonAuthenticationEntryPoint`.
+  - Login : 401 `Invalid email or password.` identique quel que soit le champ faux (`InvalidCredentialsException`), hash factice si email inconnu, mot de passe > 72 octets => 401. Déconnexion purement côté client (pas de révocation).
   - Emails normalisés (trim + minuscules), index unique `uk_users_email` (`auto-index-creation: true`).
   - Config par variables d'env : `MONGODB_HOST`, `MONGODB_PORT`, `MONGODB_DATABASE`, `JWT_SECRET` (≥ 32 octets ; vide => clé aléatoire), `JWT_TTL` (défaut PT24H).
-- `frontend/` : Vue 3 + Vite 6 + vue-router 4, tests Vitest 3 + @vue/test-utils + jsdom.
-  - `src/views/` (pages), `src/services/api.js` (client fetch, `ApiError`), `src/services/session.js` (jeton + user dans localStorage, clé `learnai.session`), `src/validation.js` (règles miroir du backend), `src/router/` (gardes `requiresAuth` / `guestOnly`).
+- `frontend/` : Vue 3 + Vite 6 + vue-router 4 + Pinia 3, tests Vitest 3 + @vue/test-utils + jsdom.
+  - `src/views/` (pages), `src/services/api.js` (client fetch, `ApiError`), `src/stores/auth.js` (store Pinia `useAuthStore` : jeton + user dans localStorage clé `learnai.session`, `isAuthenticated` tient compte de `exp`), `src/validation.js` (règles miroir du backend), `src/router/` (gardes `requiresAuth` -> `/login?redirect=`, `guestOnly` -> roadmap ; `createAppRouter(history, pinia)`).
+  - Tests : `tests/helpers.js` (`mountAt(path)` crée Pinia + routeur mémoire, `fakeJwt`, `jsonResponse`).
   - Préfixe d'URL : argument/variable `BASE_HREF` (défaut `/`) -> `base` Vite ; l'API est appelée via `import.meta.env.BASE_URL + 'api/...'`.
   - `nginx.conf` : écoute 8080, sert `dist/`, relaie `/api/` vers `backend:8080`, fallback SPA.
 - `docker-compose.devpilot.yml` : services `mongo` (mongo:4.4, surchargeable `MONGO_IMAGE`), `backend`, `web` (port 8080, `expose` seulement), volume nommé `mongo-data`.

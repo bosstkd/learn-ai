@@ -12,3 +12,7 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #f5f7fb; color
 .alert { background: #fee2e2; color: #991b1b; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
 button { background: #1e3a8a; color: #fff; border: 0; border-radius: 4px; padding: 0.6rem 1.2rem; font-size: 1rem; cursor: pointer; width: 100%; }
 button:disabled { opacity: 0.6; cursor: wait; }
+.topbar { display: flex; align-items: center; justify-content: space-between; }
+.topbar-nav { display: flex; align-items: center; gap: 1rem; font-weight: 400; }
+.link-button { width: auto; background: transparent; border: 1px solid #fff; padding: 0.3rem 0.8rem; font-size: 0.9rem; }
+.switch { margin-top: 1rem; text-align: center; font-size: 0.95rem; }

@@ -5,6 +5,8 @@ Learn AI est une application web qui accompagne l'apprenant sur une roadmap pour
 ## État fonctionnel actuel
 
 - Création d'un compte apprenant (email + mot de passe), avec connexion automatique et redirection vers la roadmap.
+- Connexion par email et mot de passe (session de 24 h) et déconnexion.
+- Accès aux pages privées réservé aux apprenants connectés.
 - Page « roadmap » d'accueil de l'apprenant connecté (le contenu de la roadmap sera ajouté ultérieurement).
 
 ## Sommaire

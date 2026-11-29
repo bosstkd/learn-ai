@@ -1,6 +1,7 @@
 package com.learnai.web;
 
 import com.learnai.auth.EmailAlreadyUsedException;
+import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,7 +22,7 @@ public class ApiExceptionHandler {
         for (FieldError fe : e.getBindingResult().getFieldErrors()) {
             errors.putIfAbsent(fe.getField(), fe.getDefaultMessage());
         }
-        return ResponseEntity.badRequest().body(new ApiError("Invalid registration data.", errors));
+        return ResponseEntity.badRequest().body(new ApiError("Invalid request data.", errors));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -33,6 +34,11 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleInvalidPassword(InvalidPasswordException e) {
         return ResponseEntity.badRequest()
                 .body(new ApiError("Invalid registration data.", Map.of("password", e.getMessage())));
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiError(e.getMessage(), Map.of()));
     }
 
     @ExceptionHandler(EmailAlreadyUsedException.class)

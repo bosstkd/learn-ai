@@ -29,6 +29,36 @@ Réponses :
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` |
 
+## POST /api/auth/login
+
+Vérifie les identifiants et ouvre une session. Accès public.
+
+Corps de la requête :
+
+```json
+{ "email": "ada@example.com", "password": "secret123" }
+```
+
+L'email est normalisé (espaces retirés, minuscules) avant comparaison.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Identifiants valides | `{ "token": "<jwt>", "user": { "id": "...", "email": "ada@example.com" } }` |
+| 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
+| 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
+
+La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes). Le jeton est valide 24 h (`JWT_TTL`) : réclamations `sub` (id utilisateur), `email`, `iat`, `exp`.
+
+## Authentification des routes protégées
+
+Toute route `/api/**` autre que `register` et `login` exige l'en-tête `Authorization: Bearer <jwt>`. Sans jeton, ou avec un jeton invalide, expiré ou signé par une autre clé, la réponse est :
+
+| Code | En-tête | Corps |
+|---|---|---|
+| 401 | `WWW-Authenticate: Bearer` | `{ "message": "Authentication required.", "errors": {} }` |
+
+La déconnexion est gérée côté client (suppression du jeton) : il n'existe pas d'endpoint de déconnexion.
+
 ## GET /api/auth/me
 
 Renvoie l'utilisateur correspondant au jeton.
@@ -38,7 +68,7 @@ En-tête requis : `Authorization: Bearer <jwt>`.
 | Code | Cas | Corps |
 |---|---|---|
 | 200 | Jeton valide | `{ "id": "...", "email": "ada@example.com" }` |
-| 401 | Jeton absent, invalide ou expiré | vide |
+| 401 | Jeton absent, invalide ou expiré | `{ "message": "Authentication required.", "errors": {} }` |
 
 ## GET /actuator/health
 

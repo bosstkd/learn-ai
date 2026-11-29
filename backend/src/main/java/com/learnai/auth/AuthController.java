@@ -25,6 +25,11 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
+    }
+
     @GetMapping("/me")
     public ResponseEntity<AuthResponse.UserView> me(@AuthenticationPrincipal String userId) {
         AuthResponse.UserView user = userId == null ? null : authService.currentUser(userId);

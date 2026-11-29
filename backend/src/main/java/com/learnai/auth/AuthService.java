@@ -17,6 +17,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final Clock clock;
+    private volatile String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, Clock clock) {
@@ -43,6 +44,33 @@ public class AuthService {
             throw new EmailAlreadyUsedException();
         }
         return toResponse(saved);
+    }
+
+    /**
+     * Vérifie les identifiants et émet un JWT. Toute erreur (email inconnu, mot de passe faux)
+     * produit la même exception, et un hash factice est vérifié quand l'email est inconnu
+     * pour ne pas révéler son existence par le temps de réponse.
+     */
+    public AuthResponse login(LoginRequest request) {
+        String password = request.password();
+        if (password.getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
+            throw new InvalidCredentialsException(); // jamais acceptable à l'inscription
+        }
+        User user = userRepository.findByEmail(normalizeEmail(request.email())).orElse(null);
+        String hash = user != null ? user.getPasswordHash() : dummyHash();
+        if (!passwordEncoder.matches(password, hash) || user == null) {
+            throw new InvalidCredentialsException();
+        }
+        return toResponse(user);
+    }
+
+    private String dummyHash() {
+        String hash = dummyHash;
+        if (hash == null) {
+            hash = passwordEncoder.encode("dummy-password-for-timing-1");
+            dummyHash = hash;
+        }
+        return hash;
     }
 
     public AuthResponse.UserView currentUser(String userId) {

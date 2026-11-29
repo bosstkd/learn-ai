@@ -33,6 +33,7 @@ Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le
 | Variable | Défaut | Description |
 |---|---|---|
 | `JWT_SECRET` | vide | Transmis au backend |
+| `JWT_TTL` | `PT24H` | Transmis au backend (durée de validité des sessions) |
 | `BASE_HREF` | `/test/learn-ai/` | Transmis au build de l'interface |
 | `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB (4.4 ne requiert pas l'instruction CPU AVX ; utiliser `mongo:7` sur un processeur compatible) |
 

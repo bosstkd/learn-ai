@@ -22,6 +22,7 @@ services:
       MONGODB_DATABASE: learnai
       # Fournir un secret >= 32 caractères ; vide => clé aléatoire à chaque démarrage.
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_TTL: ${JWT_TTL:-PT24H}
     depends_on:
       mongo:
         condition: service_healthy

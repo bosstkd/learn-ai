@@ -36,3 +36,7 @@ async function request(path, options = {}) {
 export function register(email, password) {
   return request('auth/register', { method: 'POST', body: JSON.stringify({ email, password }) })
 }
+
+export function login(email, password) {
+  return request('auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+}

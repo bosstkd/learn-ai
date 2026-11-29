@@ -6,7 +6,7 @@ L'interface de Learn AI est en anglais. Ce guide reprend les libellés tels qu'i
 
 Créer un compte permet de sauvegarder sa progression dans la roadmap AI engineer.
 
-1. Ouvrez l'application dans votre navigateur. Si vous n'êtes pas connecté, la page **Create your account** s'affiche.
+1. Ouvrez l'application dans votre navigateur. Si vous n'êtes pas connecté, la page **Log in** s'affiche : cliquez sur le lien **Create an account** pour afficher la page **Create your account**.
 2. Saisissez votre adresse email dans le champ **Email**.
 3. Choisissez un mot de passe dans le champ **Password**. Il doit contenir :
    - au moins 8 caractères ;
@@ -25,10 +25,26 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
 | Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
 | Password must contain at least 8 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
+| Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
 | Unable to reach the server. Please try again later. | Le serveur ne répond pas. | Réessayer plus tard ou contacter l'administrateur. |
 
 Les erreurs de saisie s'affichent sous le champ concerné dès que vous quittez le champ ou que vous validez le formulaire.
 
+## Se connecter
+
+1. Ouvrez l'application. Si vous n'êtes pas connecté, la page **Log in** s'affiche (toute page privée y renvoie automatiquement).
+2. Saisissez votre adresse email dans **Email** et votre mot de passe dans **Password**.
+3. Cliquez sur **Log in**.
+4. Vous arrivez sur **Your AI engineer roadmap** (ou sur la page que vous vouliez ouvrir). Votre adresse email et le bouton **Log out** apparaissent en haut à droite.
+
+Si l'email ou le mot de passe est faux, le message **Invalid email or password.** s'affiche et le mot de passe est effacé. Pour des raisons de sécurité, l'application ne dit pas lequel des deux est incorrect : vérifiez les deux.
+
+Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
+
+## Se déconnecter
+
+Cliquez sur **Log out** en haut à droite. La session est supprimée de votre navigateur et la page **Log in** s'affiche. Pensez à vous déconnecter sur un ordinateur partagé.
+
 ## Rester connecté
 
-Après l'inscription, la session est conservée dans le navigateur pendant 24 heures (durée par défaut). Au-delà, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter.
+Après connexion ou inscription, la session est conservée dans le navigateur pendant 24 heures (durée par défaut). Au-delà, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.

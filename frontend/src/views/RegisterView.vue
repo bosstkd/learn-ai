@@ -41,17 +41,18 @@
         {{ submitting ? 'Creating account…' : 'Create account' }}
       </button>
     </form>
+    <p class="switch">Already have an account? <RouterLink :to="{ name: 'login' }" data-test="to-login">Log in</RouterLink></p>
   </section>
 </template>
 
 <script setup>
 import { reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { register } from '../services/api'
-import { startSession } from '../services/session'
+import { useAuthStore } from '../stores/auth'
 import { validateEmail, validatePassword } from '../validation'
 
 const router = useRouter()
+const auth = useAuthStore()
 const email = ref('')
 const password = ref('')
 const errors = reactive({ email: null, password: null })
@@ -78,8 +79,7 @@ async function submit() {
 
   submitting.value = true
   try {
-    const result = await register(email.value.trim(), password.value)
-    startSession(result)
+    await auth.register(email.value.trim(), password.value)
     await router.push({ name: 'roadmap' })
   } catch (e) {
     const fieldErrors = e.fieldErrors || {}
