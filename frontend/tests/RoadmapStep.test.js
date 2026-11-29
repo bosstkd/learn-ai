@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount as baseMount, RouterLinkStub } from '@vue/test-utils'
 import RoadmapStep from '../src/components/RoadmapStep.vue'
 import { sampleRoadmap } from './helpers'
+
+// RoadmapStep contient des liens RouterLink vers les cours : bouchonnés hors routeur.
+const mount = (component, options = {}) =>
+  baseMount(component, { ...options, global: { stubs: { RouterLink: RouterLinkStub } } })
 
 const [validatedStep, availableStep, lockedStep] = sampleRoadmap().steps
 

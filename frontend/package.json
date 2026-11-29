@@ -10,6 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@vscode/markdown-it-katex": "^1.1.2",
+    "highlight.js": "^11.12.0",
+    "katex": "^0.16.47",
+    "markdown-it": "^15.0.3",
     "pinia": "^3.0.4",
     "vue": "^3.5.46",
     "vue-router": "^4.6.5"

@@ -21,6 +21,9 @@ app:
     # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
     seed-enabled: ${ROADMAP_SEED:true}
     seed-file: ${ROADMAP_SEED_FILE:classpath:roadmap/ai-engineer.json}
+  courses:
+    # Un fichier Markdown par cours (nom = identifiant du cours), chargé avec la roadmap.
+    content-pattern: ${COURSE_CONTENT_PATTERN:classpath*:courses/*.md}
 
 management:
   endpoints:

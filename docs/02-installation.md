@@ -21,6 +21,7 @@
 | `JWT_TTL` | `PT24H` | Durée de validité d'une session (format ISO-8601) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
+| `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.
 
@@ -73,6 +74,21 @@ Structure du fichier :
   ]
 }
 ```
+
+## Contenu des cours
+
+Le contenu pédagogique est rédigé en Markdown, **en anglais**, à raison d'un fichier par cours : `backend/src/main/resources/courses/<identifiant-du-cours>.md` (ex. `python-basics.md`). Au démarrage, juste après la roadmap, le script `CourseContentSeeder` les découpe en sections et les écrit dans la collection `course_contents` (même principe idempotent : un fichier supprimé retire le contenu du cours).
+
+Règles d'écriture :
+
+- Chaque titre de niveau 2 (`## Titre`) ouvre une nouvelle section ; le texte placé avant le premier `##` (titre `#` du fichier) est ignoré. Les sous-titres `###` restent dans la section.
+- Une section ne doit pas dépasser **800 mots** (5 minutes de lecture à 200 mots par minute) ni être vide : sinon le démarrage échoue avec un message indiquant le cours et la section en cause.
+- Code : blocs délimités par trois accents graves suivis du langage (`python`, `bash`, `json`, `javascript`, `yaml`) pour la coloration.
+- Formules : `$...$` dans le texte, `$$ ... $$` sur des lignes séparées pour une formule centrée (syntaxe LaTeX, rendue par KaTeX).
+- Images : placées dans `backend/src/main/resources/courses/assets/` et référencées par un chemin relatif, ex. `![Description](assets/vector-addition.svg)`. Elles sont servies publiquement par l'API sous `/api/courses/assets/`.
+- Le HTML brut n'est pas interprété (il est affiché tel quel, par sécurité).
+
+La durée estimée affichée en en-tête du cours est le champ `durationMinutes` du fichier de roadmap ; le temps de lecture de chaque section est calculé automatiquement.
 
 ## Tests
 

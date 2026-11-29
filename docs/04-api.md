@@ -129,7 +129,7 @@ Exemple de réponse (extrait) :
 
 ## GET /api/courses/{courseId}
 
-Renvoie un cours de la roadmap si l'apprenant du jeton y a accès. Le contenu pédagogique et l'examen ne sont pas encore exposés.
+Renvoie un cours de la roadmap et son contenu (sections Markdown en anglais) si l'apprenant du jeton y a accès. L'examen n'est pas encore exposé.
 
 En-tête requis : `Authorization: Bearer <jwt>`.
 
@@ -151,11 +151,29 @@ Exemple de réponse 200 :
   "title": "Python Basics",
   "summary": "Variables, types, control flow and functions.",
   "durationMinutes": 45,
-  "status": "AVAILABLE"
+  "status": "AVAILABLE",
+  "readingMinutes": 6,
+  "sections": [
+    {
+      "order": 1,
+      "title": "Why Python for AI engineering",
+      "markdown": "Python is the working language of AI engineering...\n\n```python\nprint(\"Hello, AI engineer!\")\n```\n",
+      "wordCount": 196,
+      "readingMinutes": 1
+    }
+  ]
 }
 ```
 
+- `durationMinutes` : durée estimée du cours (affichée en en-tête) ; `readingMinutes` : somme des temps de lecture des sections.
+- `sections` : ordonnées par `order` ; vide (et `readingMinutes` à 0) si le contenu du cours n'est pas encore rédigé. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
+- Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
+
 En cas de 403, `errors` liste les prérequis manquants (identifiant du cours vers son titre), dans l'ordre du parcours.
+
+## GET /api/courses/assets/{fichier}
+
+Images utilisées dans le contenu des cours (ex. `/api/courses/assets/vector-addition.svg`). Publique (chargée par les balises `<img>`, qui n'envoient pas le jeton), mise en cache une heure. 404 si le fichier n'existe pas.
 
 ## GET /actuator/health
 

@@ -5,11 +5,15 @@ import RoadmapView from '../views/RoadmapView.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 
+// Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
+const CourseView = () => import('../views/CourseView.vue')
+
 export const routes = [
   { path: '/', redirect: { name: 'roadmap' } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
+  { path: '/courses/:courseId', name: 'course', component: CourseView, meta: { requiresAuth: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 

@@ -49,7 +49,14 @@
           :data-status="course.status"
         >
           <div class="course-text">
-            <span class="course-title" data-test="course-title">{{ course.title }}</span>
+            <RouterLink
+              v-if="course.status !== 'LOCKED'"
+              :to="{ name: 'course', params: { courseId: course.id } }"
+              class="course-title course-link"
+              data-test="course-title"
+              @click.stop
+            >{{ course.title }}</RouterLink>
+            <span v-else class="course-title" data-test="course-title">{{ course.title }}</span>
             <span class="course-summary">{{ course.summary }}</span>
           </div>
           <span class="course-meta">

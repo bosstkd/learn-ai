@@ -9,7 +9,8 @@ Learn AI est une application web qui accompagne l'apprenant sur une roadmap pour
 - Accès aux pages privées réservé aux apprenants connectés.
 - Roadmap AI engineer : six étapes ordonnées (Python, Mathematics, Machine Learning, Deep Learning, Large Language Models, MLOps), chacune avec sa description et ses cours, le statut de chaque étape et de chaque cours (verrouillé, disponible, en cours, validé) et le pourcentage global de progression.
 - Déblocage progressif : une étape ne se débloque que lorsque tous les cours de l'étape précédente sont validés ; un clic sur une étape verrouillée affiche les cours qu'il reste à valider, et l'API refuse (403) l'accès à un cours verrouillé.
-- Le contenu des cours et les examens ne sont pas encore disponibles : la roadmap affiche la liste des cours et la progression enregistrée.
+- Lecture d'un cours en anglais : depuis la roadmap, un clic sur un cours débloqué ouvre sa page, avec la durée estimée en en-tête et un contenu découpé en sections courtes (5 minutes de lecture au plus) que l'on parcourt avec un sommaire et des boutons précédent/suivant. Le contenu est rendu à partir de Markdown : titres, code coloré, formules mathématiques et images.
+- Le contenu est rédigé pour les cinq premiers cours (étape Python et Linear Algebra) ; les autres cours affichent un message d'attente. Les examens ne sont pas encore disponibles.
 
 ## Sommaire
 

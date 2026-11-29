@@ -46,9 +46,28 @@ La première étape est toujours disponible. Une étape ne se débloque que lors
 3. Si l'étape précédente est elle-même verrouillée, la liste commence par les cours qui la débloquent.
 4. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
 
-Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
+Le titre d'un cours débloqué est un lien : cliquez dessus pour l'ouvrir (voir « Suivre un cours »). Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
 
 Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un bouton **Retry** pour réessayer. Si votre session a expiré, vous êtes renvoyé vers la page **Log in**.
+
+## Suivre un cours
+
+1. Sur la roadmap, cliquez sur le titre d'un cours dont la pastille n'est pas **Locked**.
+2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **45 min**), le nombre de sections et le temps de lecture total.
+3. Le cours est rédigé en anglais et découpé en sections courtes, chacune lisible en 5 minutes au plus. La mention **Section 2 of 4 · 2 min read** indique où vous en êtes et le temps de lecture de la section ; une fine barre de progression la complète.
+4. Pour avancer, cliquez sur **Next →** ; pour revenir en arrière, sur **← Previous**. Le sommaire (à gauche, ou au-dessus sur un petit écran) liste toutes les sections avec leur durée : cliquez sur l'une d'elles pour y aller directement. Les sections déjà parcourues y sont marquées en vert.
+5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas, ainsi que des encadrés « Remember » et des points clés (« Key takeaways ») pour retenir l'essentiel rapidement.
+6. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés.
+7. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
+
+L'adresse de la page contient la section affichée (par exemple `?section=3`) : recharger la page ou l'enregistrer en favori vous ramène à la même section.
+
+Cas particuliers :
+
+- Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate the previous step first.** s'affiche avec la liste des cours à valider.
+- Cours inconnu : message **Course not found.**
+- Cours dont le contenu n'est pas encore rédigé : message **The content of this course is being written. Please come back soon.** (la durée estimée reste affichée).
+- Problème de connexion au serveur : un bouton **Retry** permet de réessayer. Si la session a expiré, vous êtes renvoyé vers **Log in**, puis ramené au cours après connexion.
 
 ## Messages d'erreur possibles
 

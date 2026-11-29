@@ -10,6 +10,7 @@ import com.learnai.roadmap.RoadmapResponse.Progress;
 import com.learnai.roadmap.RoadmapResponse.StepView;
 import com.learnai.roadmap.Status;
 import java.util.List;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 class CourseServiceTest {
@@ -24,32 +25,54 @@ class CourseServiceTest {
                             List.of(course("c21", 1, Status.LOCKED), course("c22", 2, Status.IN_PROGRESS)),
                             List.of(MISSING))));
 
+    private static final List<CourseSection> SECTIONS = List.of(
+            new CourseSection(1, "Intro", "Hello.\n", 2, 1), new CourseSection(2, "Next", "World.\n", 2, 3));
+
+    /** Contenu disponible pour c12 uniquement ; mémorise les cours dont le contenu a été lu. */
+    private final List<String> loaded = new java.util.ArrayList<>();
+    private final Function<String, List<CourseSection>> content = id -> {
+        loaded.add(id);
+        return id.equals("c12") ? SECTIONS : List.of();
+    };
+
+    private CourseResponse find(String id) {
+        return CourseService.find(ROADMAP, id, content);
+    }
+
     private static CourseView course(String id, int order, Status status) {
         return new CourseView(id, order, "Course " + id, "summary", 30, status);
     }
 
     @Test
     void accessibleCoursesAreReturnedWithTheirStep() {
-        assertThat(CourseService.find(ROADMAP, "c12"))
-                .isEqualTo(new CourseResponse("c12", "s1", "First", 2, "Course c12", "summary", 30, Status.AVAILABLE));
-        assertThat(CourseService.find(ROADMAP, "c11").status()).isEqualTo(Status.VALIDATED);
+        assertThat(find("c12")).isEqualTo(new CourseResponse("c12", "s1", "First", 2, "Course c12", "summary", 30,
+                Status.AVAILABLE, 4, SECTIONS));
+        assertThat(find("c11").status()).isEqualTo(Status.VALIDATED);
+    }
+
+    @Test
+    void courseWithoutWrittenContentHasNoSections() {
+        CourseResponse course = find("c11");
+        assertThat(course.sections()).isEmpty();
+        assertThat(course.readingMinutes()).isZero();
     }
 
     @Test
     void lockedCourseIsRefusedWithTheMissingPrerequisites() {
-        assertThatThrownBy(() -> CourseService.find(ROADMAP, "c21"))
+        assertThatThrownBy(() -> find("c21"))
                 .isInstanceOf(CourseLockedException.class)
                 .satisfies(e -> assertThat(((CourseLockedException) e).getMissingPrerequisites())
                         .containsExactly(MISSING));
+        assertThat(loaded).as("content of a locked course is never read").isEmpty();
     }
 
     @Test
     void courseAlreadyStartedRemainsAccessibleInALockedStep() {
-        assertThat(CourseService.find(ROADMAP, "c22").status()).isEqualTo(Status.IN_PROGRESS);
+        assertThat(find("c22").status()).isEqualTo(Status.IN_PROGRESS);
     }
 
     @Test
     void unknownCourseIsNotFound() {
-        assertThatThrownBy(() -> CourseService.find(ROADMAP, "nope")).isInstanceOf(CourseNotFoundException.class);
+        assertThatThrownBy(() -> find("nope")).isInstanceOf(CourseNotFoundException.class);
     }
 }

@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Component;
  * Désactivable avec {@code ROADMAP_SEED=false}.
  */
 @Component
+@Order(1)
 public class RoadmapSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(RoadmapSeeder.class);

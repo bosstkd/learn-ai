@@ -18,12 +18,14 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
   - `auth/` : `AuthController`, `AuthService`, DTO (`RegisterRequest`, `LoginRequest`, `AuthResponse`), exceptions métier, `JwtService`, `PasswordPolicy`.
   - `config/` : `SecurityConfig` (chaîne de sécurité stateless, encodeur BCrypt), `JwtAuthenticationFilter` (lit le jeton Bearer), `JsonAuthenticationEntryPoint` (réponse 401 JSON).
   - `roadmap/` : documents `Roadmap`, `Step`, `Course` et leurs dépôts, `RoadmapService` (calcul des statuts et de la progression), `RoadmapController` (`GET /api/roadmap`), `RoadmapSeeder` (script d'initialisation lancé au démarrage) ; données de base dans `src/main/resources/roadmap/ai-engineer.json`.
-  - `course/` : `CourseController` (`GET /api/courses/{id}`), `CourseService` (contrôle d'accès : 403 si le cours est verrouillé, 404 s'il est inconnu), `CourseResponse`, exceptions `CourseLockedException` / `CourseNotFoundException`.
+  - `course/` : `CourseController` (`GET /api/courses/{id}`), `CourseService` (contrôle d'accès : 403 si le cours est verrouillé, 404 s'il est inconnu ; le contenu n'est lu qu'après ce contrôle), `CourseResponse`, exceptions `CourseLockedException` / `CourseNotFoundException`, document `CourseContent` (sections `CourseSection`) et son dépôt, `CourseMarkdown` (découpage en sections, comptage des mots, limite de 800 mots), `CourseContentSeeder` (chargement des fichiers `src/main/resources/courses/*.md` au démarrage).
+  - `config/CourseAssetsConfig` : sert les images des cours (`src/main/resources/courses/assets/`) sous `/api/courses/assets/`.
   - `progress/` : document `CourseProgress` (progression d'un apprenant sur un cours) et son dépôt.
   - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError`.
 - `frontend/src/`
-  - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (roadmap : progression globale et parcours d'étapes).
-  - `components/` : `RoadmapStep` (une étape du parcours avec ses cours et statuts ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (libellés des statuts).
+  - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (roadmap : progression globale et parcours d'étapes), `CourseView` (page de cours : en-tête avec durée estimée, sommaire, section courante, boutons précédent/suivant ; section dans l'URL `?section=n` ; chargée à la demande).
+  - `markdown.js` : rendu Markdown (markdown-it, HTML brut échappé) avec coloration syntaxique (highlight.js, langages python, bash, json, javascript, yaml) et formules KaTeX ; les chemins d'images relatifs sont résolus vers `api/courses/` ; `components/MarkdownContent.vue` affiche ce rendu.
+  - `components/` : `RoadmapStep` (une étape du parcours avec ses cours et statuts, titres des cours non verrouillés en lien vers leur page ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (libellés des statuts).
   - `stores/roadmap.js` : store Pinia de la roadmap (`load()` recharge depuis l'API ; à appeler après chaque cours validé).
   - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (jeton, utilisateur, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`).
   - `validation.js` : règles de saisie identiques à celles du backend.
@@ -67,6 +69,13 @@ Collection `courses` (index `ix_courses_roadmap_step_order`) :
 | `title`, `summary` | string | Titre et résumé |
 | `durationMinutes` | int | Durée estimée |
 
+Collection `course_contents` (contenu pédagogique, séparé de `courses` pour que le calcul de la roadmap ne charge pas le Markdown) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Slug du cours |
+| `sections` | tableau | Sections ordonnées : `order` (à partir de 1), `title`, `markdown` (corps sans le titre), `wordCount` (au plus 800), `readingMinutes` (mots / 200, arrondi au supérieur) |
+
 Collection `course_progress` (index unique `uk_progress_user_course` sur `userId` + `courseId`) :
 
 | Champ | Type | Description |
@@ -98,11 +107,14 @@ Performance : la roadmap est chargée en quatre requêtes indexées (roadmap, é
 - Unicité de l'email garantie par l'index unique MongoDB (y compris en cas d'inscriptions simultanées) ; contrôle préalable pour un message explicite.
 - Connexion (`POST /api/auth/login`) : email normalisé, mot de passe comparé au hash BCrypt. Email inconnu et mot de passe faux donnent la même réponse 401 ; un hash factice est vérifié quand l'email est inconnu pour éviter de révéler l'existence d'un compte par le temps de réponse.
 - Session stateless : après inscription ou connexion, l'API renvoie un jeton JWT signé HS256 (sujet = id utilisateur, validité 24 h par défaut). L'interface le conserve dans le `localStorage` et l'envoie dans l'en-tête `Authorization: Bearer`.
-- Toutes les routes API exigent un jeton, sauf l'inscription, la connexion et `/actuator/health` ; sinon 401 JSON.
+- Toutes les routes API exigent un jeton, sauf l'inscription, la connexion, les images des cours (`/api/courses/assets/**`) et `/actuator/health` ; sinon 401 JSON.
 - Côté interface, un jeton expiré (date `exp` lue dans le jeton) est traité comme une déconnexion. La déconnexion supprime le jeton du navigateur et renvoie vers `/login` ; le jeton n'est pas révoqué côté serveur et reste techniquement valide jusqu'à son expiration.
 - Après connexion, le paramètre `redirect` n'est suivi que s'il désigne un chemin interne (pas de redirection ouverte).
 
 ## Choix techniques
+
+- **Contenu des cours en Markdown versionné** : un fichier par cours dans le dépôt, relu et validé (taille des sections) à chaque démarrage, puis stocké dans MongoDB. Le serveur renvoie le Markdown brut ; le rendu (code coloré, KaTeX) est fait dans le navigateur, et la page de cours est chargée à la demande pour ne pas alourdir le premier affichage.
+- **Ancrage de l'information** : sections courtes (5 minutes au plus), encadrés « Remember » / moyens mnémotechniques et « Key takeaways » en fin de section, rappel des points clés à la fin du cours.
 
 - **Préfixe d'URL** : l'interface est construite avec `BASE_HREF` (base Vite et historique du routeur) et appelle l'API relativement à ce préfixe, ce qui permet de la servir sous un sous-chemin.
 - **Tests** : Vitest + Vue Test Utils pour l'interface ; tests d'intégration `@SpringBootTest` + MockMvc pour l'API, sur un serveur MongoDB en mémoire (mongo-java-server) afin de ne dépendre ni de Docker ni d'un service externe.

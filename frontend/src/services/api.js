@@ -45,3 +45,8 @@ export function login(email, password) {
 export function getRoadmap(token) {
   return request('roadmap', { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
 }
+
+/** Cours et ses sections Markdown ; 403 (ApiError.fieldErrors = prérequis manquants) si verrouillé, 404 s'il n'existe pas. */
+export function getCourse(token, courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
+}
