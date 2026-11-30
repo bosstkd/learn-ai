@@ -1,25 +1,21 @@
-// Store d'authentification (Pinia) : jeton JWT + utilisateur, persistés dans le localStorage.
+// Store d'authentification (Pinia). Le JWT vit dans un cookie HttpOnly inaccessible au JavaScript :
+// le store ne garde que l'utilisateur et la date d'expiration de la session (localStorage), pour
+// afficher l'interface et protéger les routes sans appel réseau. Le backend reste seul juge (401).
 import { defineStore } from 'pinia'
 import * as api from '../services/api'
 
 export const STORAGE_KEY = 'learnai.session'
 
+function parseTime(value) {
+  const time = typeof value === 'string' ? Date.parse(value) : NaN
+  return Number.isNaN(time) ? null : time
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const data = raw ? JSON.parse(raw) : null
-    return data?.token ? data : null
-  } catch {
-    return null
-  }
-}
-
-/** Date d'expiration (ms) lue dans le jeton, sans vérifier la signature (rôle du backend). */
-export function tokenExpiry(token) {
-  try {
-    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-    const { exp } = JSON.parse(atob(payload))
-    return typeof exp === 'number' ? exp * 1000 : null
+    return data?.user && parseTime(data.expiresAt) !== null ? data : null
   } catch {
     return null
   }
@@ -28,28 +24,24 @@ export function tokenExpiry(token) {
 export const useAuthStore = defineStore('auth', {
   state: () => {
     const saved = load()
-    return { token: saved?.token ?? null, user: saved?.user ?? null }
+    return { user: saved?.user ?? null, expiresAt: saved?.expiresAt ?? null }
   },
   getters: {
     isAuthenticated: (state) => {
-      if (!state.token) return false
-      const exp = tokenExpiry(state.token)
-      return exp === null || exp > Date.now()
+      const exp = parseTime(state.expiresAt)
+      return Boolean(state.user) && exp !== null && exp > Date.now()
     }
   },
   actions: {
-    startSession({ token, user }) {
-      this.token = token
+    startSession({ user, expiresAt }) {
       this.user = user
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ token, user }))
+      this.expiresAt = expiresAt
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, expiresAt }))
     },
-    /**
-     * Remplace le jeton par celui renouvelé par le backend (activité => session prolongée de 7 jours).
-     * Ignoré si la session a changé entre-temps (déconnexion, autre compte).
-     */
-    renewToken(token, previousToken) {
-      if (!this.token || (previousToken && previousToken !== this.token)) return
-      this.startSession({ token, user: this.user })
+    /** Session prolongée par le backend (activité => 7 jours de plus). Ignoré si déconnecté entre-temps. */
+    extendSession(expiresAt) {
+      if (!this.user || parseTime(expiresAt) === null) return
+      this.startSession({ user: this.user, expiresAt })
     },
     async login(email, password) {
       this.startSession(await api.login(email, password))
@@ -57,9 +49,20 @@ export const useAuthStore = defineStore('auth', {
     async register(email, password) {
       this.startSession(await api.register(email, password))
     },
-    logout() {
-      this.token = null
+    /** Déconnexion : révocation côté serveur (cookie effacé), puis oubli local même si le serveur est injoignable. */
+    async logout() {
+      try {
+        await api.logout()
+      } catch {
+        // Session locale fermée quand même ; le jeton expirera de lui-même.
+      } finally {
+        this.endSession()
+      }
+    },
+    /** Oublie la session locale (session expirée ou refusée par le backend). */
+    endSession() {
       this.user = null
+      this.expiresAt = null
       localStorage.removeItem(STORAGE_KEY)
     }
   }

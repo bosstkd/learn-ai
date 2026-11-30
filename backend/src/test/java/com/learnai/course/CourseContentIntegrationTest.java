@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.roadmap.CourseRepository;
 import com.learnai.support.InMemoryMongo;
+import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
 import java.util.Map;
 import java.util.Set;
@@ -27,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -64,15 +66,16 @@ class CourseContentIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         userRepository.deleteAll();
-        String body = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+        MvcResult registered = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret123456"))))
-                .andReturn().getResponse().getContentAsString();
-        token = objectMapper.readTree(body).get("token").asText();
+                .andReturn();
+        String body = registered.getResponse().getContentAsString();
+        token = Sessions.token(registered);
     }
 
     @Test
     void courseIsReturnedWithItsMarkdownSectionsAndDurations() throws Exception {
-        mvc.perform(get("/api/courses/python-basics").header("Authorization", "Bearer " + token))
+        mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Python Basics"))
                 .andExpect(jsonPath("$.durationMinutes").value(45))
@@ -108,7 +111,7 @@ class CourseContentIntegrationTest {
         try {
             seeder.load(Map.of("python-basics", "## Only\nShort text."));
             assertThat(contentRepository.findAll()).extracting(CourseContent::getId).containsExactly("python-basics");
-            mvc.perform(get("/api/courses/python-basics").header("Authorization", "Bearer " + token))
+            mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                     .andExpect(jsonPath("$.sections.length()").value(1))
                     .andExpect(jsonPath("$.readingMinutes").value(1));
         } finally {
@@ -124,7 +127,7 @@ class CourseContentIntegrationTest {
         Map<String, String> defaults = seeder.readDefault();
         try {
             seeder.load(Map.of());
-            mvc.perform(get("/api/courses/python-basics").header("Authorization", "Bearer " + token))
+            mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.sections").isEmpty())
                     .andExpect(jsonPath("$.readingMinutes").value(0));
@@ -135,7 +138,7 @@ class CourseContentIntegrationTest {
 
     @Test
     void lockedCourseStillReturns403WithoutContent() throws Exception {
-        mvc.perform(get("/api/courses/math-linear-algebra").header("Authorization", "Bearer " + token))
+        mvc.perform(get("/api/courses/math-linear-algebra").cookie(Sessions.cookie(token)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.sections").doesNotExist());
     }

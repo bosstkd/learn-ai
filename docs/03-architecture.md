@@ -15,8 +15,8 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
 
 - `backend/src/main/java/com/learnai/`
   - `user/` : document `User` et `UserRepository`.
-  - `auth/` : `AuthController`, `AuthService`, DTO (`RegisterRequest`, `LoginRequest`, `AuthResponse`), exceptions métier, `JwtService`, `PasswordPolicy`.
-  - `config/` : `SecurityConfig` (chaîne de sécurité stateless, encodeur BCrypt), `JwtAuthenticationFilter` (lit le jeton Bearer), `JsonAuthenticationEntryPoint` (réponse 401 JSON).
+  - `auth/` : `AuthController`, `AuthService`, DTO (`RegisterRequest`, `LoginRequest`, `AuthResponse`), exceptions métier, `JwtService`, `PasswordPolicy`, `SessionCookies` (cookie HttpOnly), `SessionService` (révocation à la déconnexion), `LoginAttemptService` (blocage après échecs).
+  - `config/` : `SecurityConfig` (chaîne de sécurité stateless, encodeur BCrypt), `JwtAuthenticationFilter` (lit le JWT du cookie de session, refuse les sessions révoquées, renouvelle le cookie), `JsonAuthenticationEntryPoint` (réponse 401 JSON).
   - `roadmap/` : documents `Roadmap`, `Step`, `Course` et leurs dépôts, `RoadmapService` (calcul des statuts et de la progression), `RoadmapController` (`GET /api/roadmap`), `RoadmapSeeder` (script d'initialisation lancé au démarrage) ; données de base dans `src/main/resources/roadmap/ai-engineer.json`.
   - `course/` : `CourseController` (`GET /api/courses/{id}`), `CourseService` (contrôle d'accès : 403 si le cours est verrouillé, 404 s'il est inconnu ; le contenu n'est lu qu'après ce contrôle), `CourseResponse`, exceptions `CourseLockedException` / `CourseNotFoundException`, document `CourseContent` (sections `CourseSection`) et son dépôt, `CourseMarkdown` (découpage en sections, comptage des mots, limite de 800 mots), `CourseContentSeeder` (chargement des fichiers `src/main/resources/courses/*.md` au démarrage).
   - `config/CourseAssetsConfig` : sert les images des cours (`src/main/resources/courses/assets/`) sous `/api/courses/assets/`.
@@ -28,7 +28,7 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
   - `markdown.js` : rendu Markdown (markdown-it, HTML brut échappé) avec coloration syntaxique (highlight.js, langages python, bash, json, javascript, yaml) et formules KaTeX ; les chemins d'images relatifs sont résolus vers `api/courses/` ; `components/MarkdownContent.vue` affiche ce rendu.
   - `components/` : `PlacementResult` (affichage d'un résultat de positionnement), `RoadmapStep` (une étape du parcours avec ses cours et statuts, titres des cours non verrouillés en lien vers leur page ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (calcul d'affichage des statuts et des durées).
   - `stores/roadmap.js` : store Pinia de la roadmap (`load()` recharge depuis l'API ; à appeler après chaque cours validé).
-  - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (jeton, utilisateur, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`).
+  - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (utilisateur et échéance de session, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`) ; le JWT, lui, reste dans le cookie HttpOnly et n'est jamais accessible au JavaScript.
   - `validation.js` : règles de saisie identiques à celles du backend.
   - `router/` : routes et gardes de navigation (`requiresAuth` renvoie vers `/login?redirect=...`, `guestOnly` renvoie vers la roadmap).
 
@@ -42,6 +42,24 @@ Collection `users` :
 | `email` | string | Email normalisé (sans espaces, en minuscules), index unique `uk_users_email` |
 | `passwordHash` | string | Hash BCrypt du mot de passe (le mot de passe en clair n'est jamais stocké) |
 | `createdAt` | date | Date de création du compte |
+
+Collection `login_attempts` (compteur d'échecs de connexion, un document par email tenté, existant ou non) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Email normalisé |
+| `failures` | entier | Échecs consécutifs depuis la dernière réussite ou le dernier blocage |
+| `lockedUntil` | date | Fin du blocage en cours (absent si jamais bloqué) |
+| `expiresAt` | date | Nettoyage automatique (index TTL `ttl_login_attempts`) 1 jour après le dernier échec ou la fin du blocage |
+
+Le document est supprimé à la première connexion réussie.
+
+Collection `revoked_sessions` (sessions fermées par une déconnexion) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Identifiant de session (`sid` du JWT) |
+| `expiresAt` | date | Date après laquelle aucun jeton de cette session ne peut plus être valide ; suppression automatique (index TTL `ttl_revoked_sessions`) |
 
 Collection `roadmaps` :
 
@@ -154,10 +172,13 @@ Affichage côté interface : `components/statuses.js` regroupe les fonctions pur
 - Règle de mot de passe : 12 à 72 caractères, au moins une lettre et un chiffre ; vérifiée côté client et côté serveur.
 - Unicité de l'email garantie par l'index unique MongoDB (y compris en cas d'inscriptions simultanées) ; contrôle préalable pour un message explicite.
 - Connexion (`POST /api/auth/login`) : email normalisé, mot de passe comparé au hash BCrypt. Email inconnu et mot de passe faux donnent la même réponse 401 ; un hash factice est vérifié quand l'email est inconnu pour éviter de révéler l'existence d'un compte par le temps de réponse.
-- Session stateless : après inscription ou connexion, l'API renvoie un jeton JWT signé HS256 (sujet = id utilisateur, validité 7 jours par défaut, `JWT_TTL`). L'interface le conserve dans le `localStorage` et l'envoie dans l'en-tête `Authorization: Bearer`.
-- Expiration glissante (7 jours d'inactivité) : le filtre `JwtAuthenticationFilter` renvoie un nouveau jeton dans l'en-tête de réponse `X-Auth-Token` dès que le jeton présenté a plus de `JWT_RENEW_AFTER` (1 h) d'ancienneté. Le client API (`services/api.js`) le transmet au store d'authentification, qui remplace le jeton s'il correspond toujours à la session courante. Sans requête pendant 7 jours, le jeton expire. La précision de l'inactivité est donc de 1 h.
-- Toutes les routes API exigent un jeton, sauf l'inscription, la connexion, les images des cours (`/api/courses/assets/**`) et `/actuator/health` ; sinon 401 JSON.
-- Côté interface, un jeton expiré (date `exp` lue dans le jeton) est traité comme une déconnexion. La déconnexion supprime le jeton du navigateur et renvoie vers `/login` ; le jeton n'est pas révoqué côté serveur et reste techniquement valide jusqu'à son expiration.
+- Session par JWT en cookie HttpOnly : après inscription ou connexion, l'API pose le cookie `LEARNAI_SESSION` contenant un JWT signé HS256 (sujet = id utilisateur, `sid` = identifiant de session aléatoire, validité 7 jours par défaut, `JWT_TTL`). Le cookie est `HttpOnly` (un script injecté ne peut pas voler le jeton), `SameSite=Strict` et `Secure` en HTTPS. Le navigateur l'envoie seul à chaque appel (`fetch` avec `credentials: 'same-origin'`) ; l'en-tête `Authorization` n'est plus utilisé.
+- Protection CSRF : pas de jeton CSRF ; le cookie `SameSite=Strict` n'est jamais envoyé par une requête venant d'un autre site, et l'API n'accepte que du JSON.
+- Expiration glissante (7 jours d'inactivité) : le filtre `JwtAuthenticationFilter` repose le cookie avec un nouveau jeton de la même session dès que le jeton présenté a plus de `JWT_RENEW_AFTER` (1 h) d'ancienneté, et indique la nouvelle échéance dans l'en-tête `X-Session-Expires`, que le client API transmet au store d'authentification. Sans requête pendant 7 jours, le jeton expire. La précision de l'inactivité est donc de 1 h.
+- Déconnexion (`POST /api/auth/logout`) : le `sid` de la session est inscrit dans `revoked_sessions` jusqu'à l'expiration maximale de ses jetons, et le cookie est effacé. Le filtre refuse ensuite tout jeton de cette session (même copié ou renouvelé) ; les autres appareils restent connectés. Le filtre consulte cette collection à chaque requête authentifiée (lecture par clé primaire).
+- Blocage après échecs (`LoginAttemptService`) : 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) bloquent l'email 15 minutes (`LOGIN_LOCK_DURATION`), réponse 429. Incrément atomique (`findAndModify`). Pendant le blocage, le mot de passe n'est pas vérifié. Les emails inconnus sont traités à l'identique, pour ne pas révéler l'existence d'un compte.
+- Toutes les routes API exigent la session, sauf l'inscription, la connexion, la déconnexion, les images des cours (`/api/courses/assets/**`) et `/actuator/health` ; sinon 401 JSON. Les réponses de l'API sont marquées `no-store` (en-têtes par défaut de Spring Security), comme la page `index.html` servie par Nginx, pour qu'aucune page protégée ne soit restaurée depuis le cache après déconnexion.
+- Côté interface, le store ne garde que l'utilisateur et l'échéance (`expiresAt`) ; une échéance dépassée est traitée comme une déconnexion. Les gardes du routeur (`requiresAuth`) s'appliquent à chaque navigation, y compris le retour arrière : après déconnexion, toute page protégée renvoie vers `/login` sans requête à l'API. Une réponse 401 ferme aussi la session locale.
 - Après connexion, l'apprenant arrive sur son tableau de bord (`/roadmap`) : une seule requête de connexion (BCrypt, environ 0,1 s) puis le chargement de la roadmap ; des tests backend et Vitest vérifient un délai inférieur à 2 secondes. Le paramètre `redirect` n'est suivi que s'il désigne un chemin interne (pas de redirection ouverte).
 
 ## Choix techniques

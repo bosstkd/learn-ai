@@ -25,7 +25,6 @@ public class JsonAuthenticationEntryPoint implements AuthenticationEntryPoint {
                          AuthenticationException authException) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setHeader("WWW-Authenticate", "Bearer");
         objectMapper.writeValue(response.getOutputStream(), BODY);
     }
 }

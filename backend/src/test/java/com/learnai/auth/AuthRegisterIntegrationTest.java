@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.support.InMemoryMongo;
+import com.learnai.support.Sessions;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import org.bson.Document;
@@ -74,10 +75,13 @@ class AuthRegisterIntegrationTest {
         assertThat(json.get("user").get("id").asText()).isNotBlank();
         assertThat(json.has("passwordHash")).isFalse();
         assertThat(json.get("user").has("passwordHash")).isFalse();
-        String token = json.get("token").asText();
+        assertThat(json.has("token")).as("le JWT n'est jamais exposé au JavaScript").isFalse();
+        assertThat(json.get("expiresAt").asText()).isNotBlank();
+        String token = Sessions.token(result);
         assertThat(token).isNotBlank();
+        assertThat(result.getResponse().getHeader("Set-Cookie")).contains("HttpOnly").contains("SameSite=Strict");
 
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+        mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("ada@example.com"));
     }
@@ -151,7 +155,7 @@ class AuthRegisterIntegrationTest {
     @Test
     void meRequiresValidToken() throws Exception {
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer invalid"))
+        mvc.perform(get("/api/auth/me").cookie(Sessions.cookie("invalid")))
                 .andExpect(status().isUnauthorized());
     }
 }

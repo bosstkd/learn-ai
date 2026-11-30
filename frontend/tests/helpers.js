@@ -15,11 +15,19 @@ export function jsonResponse(status, body, headers = {}) {
   })
 }
 
-/** Jeton factice (non signé) avec la date d'expiration voulue, en secondes depuis maintenant. */
-export function fakeJwt(expiresInSeconds = 24 * 3600) {
-  const b64 = (o) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
-  const now = Math.floor(Date.now() / 1000)
-  return `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', iat: now, exp: now + expiresInSeconds })}.sig`
+/** Date d'expiration de session (ISO), en secondes depuis maintenant. */
+export function expiresIn(seconds = 24 * 3600) {
+  return new Date(Date.now() + seconds * 1000).toISOString()
+}
+
+/** Réponse de POST /api/auth/login ou /register (le JWT est dans le cookie HttpOnly, pas dans le corps). */
+export function authResponse(user = { id: 'u1', email: 'ada@example.com' }, seconds = 7 * 24 * 3600) {
+  return { user, expiresAt: expiresIn(seconds) }
+}
+
+/** Session locale déjà ouverte (ce que garde le front : utilisateur + expiration). */
+export function loginAs(user = { id: 'u1', email: 'ada@example.com' }, seconds = 24 * 3600) {
+  localStorage.setItem('learnai.session', JSON.stringify({ user, expiresAt: expiresIn(seconds) }))
 }
 
 /** Nouvelle instance Pinia (relit le localStorage) + routeur en mémoire, puis monte l'App. */

@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.learnai.config.JwtAuthenticationFilter;
 import com.learnai.support.InMemoryMongo;
+import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 /** Session de 7 jours glissants : le jeton est renouvelé à l'usage et n'expire qu'après 7 jours d'inactivité. */
 @SpringBootTest
@@ -56,10 +57,11 @@ class SessionExpiryIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         userRepository.deleteAll();
-        String body = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+        MvcResult registered = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret123456"))))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn();
+        String body = registered.getResponse().getContentAsString();
         userId = objectMapper.readTree(body).get("user").get("id").asText();
     }
 
@@ -76,18 +78,23 @@ class SessionExpiryIntegrationTest {
 
     @Test
     void freshTokenIsNotRenewed() throws Exception {
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + tokenIssued(Duration.ofMinutes(5))))
+        mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(tokenIssued(Duration.ofMinutes(5)))))
                 .andExpect(status().isOk())
-                .andExpect(header().doesNotExist(JwtAuthenticationFilter.RENEWED_TOKEN_HEADER));
+                .andExpect(header().doesNotExist("Set-Cookie"))
+                .andExpect(header().doesNotExist(SessionCookies.EXPIRES_HEADER));
     }
 
     @Test
     void activityAfterSixDaysExtendsTheSessionBySevenDays() throws Exception {
-        String renewed = mvc.perform(get("/api/auth/me")
-                        .header("Authorization", "Bearer " + tokenIssued(Duration.ofDays(6))))
+        MvcResult result = mvc.perform(get("/api/auth/me")
+                        .cookie(Sessions.cookie(tokenIssued(Duration.ofDays(6)))))
                 .andExpect(status().isOk())
-                .andExpect(header().exists(JwtAuthenticationFilter.RENEWED_TOKEN_HEADER))
-                .andReturn().getResponse().getHeader(JwtAuthenticationFilter.RENEWED_TOKEN_HEADER);
+                .andExpect(header().exists(SessionCookies.EXPIRES_HEADER))
+                .andReturn();
+        String renewed = Sessions.token(result);
+        assertThat(renewed).isNotNull();
+        assertThat(result.getResponse().getHeader("Set-Cookie"))
+                .contains("HttpOnly").contains("SameSite=Strict").contains("Max-Age=604");
 
         JsonNode claims = claims(renewed);
         assertThat(claims.get("sub").asText()).isEqualTo(userId);
@@ -95,15 +102,15 @@ class SessionExpiryIntegrationTest {
         long expiresIn = claims.get("exp").asLong() - Instant.now().getEpochSecond();
         assertThat(expiresIn).isBetween(7 * 24 * 3600L - 60, 7 * 24 * 3600L);
 
-        mvc.perform(get("/api/roadmap").header("Authorization", "Bearer " + renewed))
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(renewed)))
                 .andExpect(status().isOk());
     }
 
     @Test
     void sessionExpiresAfterSevenDaysOfInactivity() throws Exception {
         mvc.perform(get("/api/auth/me")
-                        .header("Authorization", "Bearer " + tokenIssued(Duration.ofDays(7).plusMinutes(1))))
+                        .cookie(Sessions.cookie(tokenIssued(Duration.ofDays(7).plusMinutes(1)))))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().doesNotExist(JwtAuthenticationFilter.RENEWED_TOKEN_HEADER));
+                .andExpect(header().doesNotExist(SessionCookies.EXPIRES_HEADER));
     }
 }

@@ -23,7 +23,7 @@ const router = useRouter()
 const roadmap = useRoadmapStore()
 
 async function logout() {
-  auth.logout()
+  await auth.logout()
   roadmap.clear()
   await router.push({ name: 'login' })
 }

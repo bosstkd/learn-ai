@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,8 +32,15 @@ public class JwtService {
     private static final Logger LOG = LoggerFactory.getLogger(JwtService.class);
     static final Duration DEFAULT_RENEW_AFTER = Duration.ofHours(1);
 
-    /** Contenu vérifié d'un jeton. */
-    public record Session(String userId, String email, Instant issuedAt) {
+    /**
+     * Contenu vérifié d'un jeton. {@code sessionId} (claim {@code sid}) identifie la session ouverte
+     * à la connexion : il est conservé lors des renouvellements et révoqué à la déconnexion.
+     */
+    public record Session(String userId, String email, Instant issuedAt, String sessionId) {
+    }
+
+    /** Jeton émis et sa date d'expiration. */
+    public record IssuedToken(String token, Instant expiresAt, String sessionId) {
     }
 
     private final SecretKey key;
@@ -72,15 +80,27 @@ public class JwtService {
         return Keys.hmacShaKeyFor(bytes);
     }
 
+    public Duration ttl() {
+        return ttl;
+    }
+
+    /** Ouvre une nouvelle session (identifiant aléatoire). */
     public String generate(String userId, String email) {
+        return issue(userId, email, UUID.randomUUID().toString()).token();
+    }
+
+    public IssuedToken issue(String userId, String email, String sessionId) {
         Instant now = Instant.now(clock);
-        return Jwts.builder()
+        Instant expiresAt = now.plus(ttl);
+        String token = Jwts.builder()
                 .subject(userId)
                 .claim("email", email)
+                .claim("sid", sessionId)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(ttl)))
+                .expiration(Date.from(expiresAt))
                 .signWith(key)
                 .compact();
+        return new IssuedToken(token, expiresAt, sessionId);
     }
 
     /** Retourne l'identifiant utilisateur si le jeton est valide. */
@@ -93,21 +113,22 @@ public class JwtService {
         try {
             Claims claims = Jwts.parser().verifyWith(key).clock(() -> Date.from(Instant.now(clock)))
                     .build().parseSignedClaims(token).getPayload();
-            if (claims.getSubject() == null || claims.getIssuedAt() == null) {
+            String sid = claims.get("sid", String.class);
+            if (claims.getSubject() == null || claims.getIssuedAt() == null || sid == null || sid.isBlank()) {
                 return Optional.empty();
             }
             return Optional.of(new Session(claims.getSubject(), claims.get("email", String.class),
-                    claims.getIssuedAt().toInstant()));
+                    claims.getIssuedAt().toInstant(), sid));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
     }
 
     /** Nouveau jeton si la session a été émise il y a plus de {@code renewAfter}, sinon vide. */
-    public Optional<String> renewIfStale(Session session) {
+    public Optional<IssuedToken> renewIfStale(Session session) {
         Instant now = Instant.now(clock);
         return session.issuedAt().plus(renewAfter).isAfter(now)
                 ? Optional.empty()
-                : Optional.of(generate(session.userId(), session.email()));
+                : Optional.of(issue(session.userId(), session.email(), session.sessionId()));
     }
 }

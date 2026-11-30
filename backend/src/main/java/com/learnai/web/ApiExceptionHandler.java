@@ -1,5 +1,6 @@
 package com.learnai.web;
 
+import com.learnai.auth.AccountLockedException;
 import com.learnai.auth.EmailAlreadyUsedException;
 import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
@@ -11,6 +12,7 @@ import com.learnai.roadmap.RoadmapNotFoundException;
 import com.learnai.roadmap.RoadmapResponse.Prerequisite;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -45,6 +47,14 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException e) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** 429 + Retry-After (secondes) : trop d'échecs de connexion consécutifs. */
+    @ExceptionHandler(AccountLockedException.class)
+    public ResponseEntity<ApiError> handleAccountLocked(AccountLockedException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, e.getRetryAfter().toSeconds())))
+                .body(new ApiError(e.getMessage(), Map.of()));
     }
 
     @ExceptionHandler(EmailAlreadyUsedException.class)

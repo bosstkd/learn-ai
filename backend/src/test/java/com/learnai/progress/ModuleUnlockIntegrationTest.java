@@ -17,6 +17,7 @@ import com.learnai.roadmap.RoadmapDefinition;
 import com.learnai.roadmap.RoadmapDefinition.StepDefinition;
 import com.learnai.roadmap.RoadmapSeeder;
 import com.learnai.support.InMemoryMongo;
+import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** Déblocage progressif des modules sur la roadmap réelle (graphe de prérequis de ai-engineer.json). */
@@ -81,20 +83,21 @@ class ModuleUnlockIntegrationTest {
     }
 
     private String[] registerLearner(String email) throws Exception {
-        String body = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+        MvcResult registered = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RegisterRequest(email, "secret123456"))))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn();
+        String body = registered.getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(body);
-        return new String[] {json.at("/user/id").asText(), json.get("token").asText()};
+        return new String[] {json.at("/user/id").asText(), Sessions.token(registered)};
     }
 
     private ResultActions getCourse(String token, String courseId) throws Exception {
-        return mvc.perform(get("/api/courses/" + courseId).header("Authorization", "Bearer " + token));
+        return mvc.perform(get("/api/courses/" + courseId).cookie(Sessions.cookie(token)));
     }
 
     private ResultActions getRoadmap(String token) throws Exception {
-        return mvc.perform(get("/api/roadmap").header("Authorization", "Bearer " + token));
+        return mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)));
     }
 
     private CourseValidation passAll(String userId, String... courseIds) {

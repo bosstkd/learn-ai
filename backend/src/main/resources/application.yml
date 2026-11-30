@@ -20,6 +20,14 @@ app:
     ttl: ${JWT_TTL:P7D}
     # Ancienneté au-delà de laquelle un jeton est renouvelé à chaque requête authentifiée.
     renew-after: ${JWT_RENEW_AFTER:PT1H}
+  session:
+    # Cookie HttpOnly portant le JWT. auto = Secure si la requête arrive en HTTPS (X-Forwarded-Proto).
+    cookie-secure: ${COOKIE_SECURE:auto}
+    cookie-path: ${SESSION_COOKIE_PATH:/}
+  login:
+    # Blocage temporaire après N échecs de connexion consécutifs.
+    max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
+    lock-duration: ${LOGIN_LOCK_DURATION:PT15M}
   roadmap:
     # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
     seed-enabled: ${ROADMAP_SEED:true}

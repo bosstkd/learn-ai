@@ -15,10 +15,10 @@ export const useRoadmapStore = defineStore('roadmap', {
       this.loading = true
       this.error = null
       try {
-        this.roadmap = await api.getRoadmap(auth.token)
+        this.roadmap = await api.getRoadmap()
       } catch (e) {
         if (e.status === 401) {
-          auth.logout()
+          auth.endSession()
           this.roadmap = null
           throw e
         }

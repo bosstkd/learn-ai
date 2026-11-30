@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { fakeJwt, jsonResponse, mountAt, sampleCourse, sampleRoadmap } from './helpers'
+import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap } from './helpers'
 
-function loginAs(token = fakeJwt()) {
-  localStorage.setItem('learnai.session', JSON.stringify({ token, user: { id: 'u1', email: 'ada@example.com' } }))
-  return token
-}
 
 async function openCourse(path = '/courses/python-basics') {
   const mounted = await mountAt(path)
@@ -24,14 +20,14 @@ describe('CourseView', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('loads the course with the session token', async () => {
-    const token = loginAs()
+  it('loads the course with the session cookie', async () => {
+    loginAs()
     fetchMock.mockReturnValue(jsonResponse(200, sampleCourse()))
     await openCourse()
 
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/courses/python-basics')
-    expect(options.headers.Authorization).toBe(`Bearer ${token}`)
+    expect(options.credentials).toBe('same-origin')
   })
 
   it('shows the estimated duration in the header', async () => {
@@ -135,7 +131,7 @@ describe('CourseView', () => {
     const { router, auth } = await openCourse('/courses/python-basics?section=2')
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/courses/python-basics?section=2')
-    expect(auth.token).toBeNull()
+    expect(auth.user).toBeNull()
   })
 
   it('requires authentication', async () => {

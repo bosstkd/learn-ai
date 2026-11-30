@@ -1,4 +1,6 @@
 // Client HTTP de l'API. Les chemins sont relatifs au préfixe de l'application (BASE_HREF).
+// Authentification : le JWT est dans un cookie HttpOnly posé par le backend, envoyé automatiquement
+// par le navigateur (même origine) ; il n'est jamais lisible ni stocké par le JavaScript.
 
 export class ApiError extends Error {
   constructor(status, message, fieldErrors = {}) {
@@ -8,14 +10,14 @@ export class ApiError extends Error {
   }
 }
 
-/** En-tête par lequel le backend renvoie un jeton renouvelé (session glissante de 7 jours). */
-export const RENEWED_TOKEN_HEADER = 'X-Auth-Token'
+/** En-tête donnant la nouvelle expiration de la session quand le backend la prolonge (session glissante). */
+export const SESSION_EXPIRES_HEADER = 'X-Session-Expires'
 
-let tokenRenewedListener = null
+let sessionRenewedListener = null
 
-/** Enregistre la fonction appelée quand le backend renvoie un jeton renouvelé. */
-export function onTokenRenewed(listener) {
-  tokenRenewedListener = listener
+/** Enregistre la fonction appelée (avec la nouvelle date d'expiration, ISO) quand la session est prolongée. */
+export function onSessionRenewed(listener) {
+  sessionRenewedListener = listener
 }
 
 export function apiUrl(path) {
@@ -27,16 +29,16 @@ async function request(path, options = {}) {
   try {
     response = await fetch(apiUrl(path), {
       ...options,
+      credentials: 'same-origin',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(options.headers || {}) }
     })
   } catch {
     throw new ApiError(0, 'Unable to reach the server. Please try again later.')
   }
-  const renewed = response.headers?.get?.(RENEWED_TOKEN_HEADER)
-  if (renewed && options.headers?.Authorization && tokenRenewedListener) {
-    tokenRenewedListener(renewed, options.headers.Authorization.slice('Bearer '.length))
-  }
-  const data = await response.json().catch(() => null)
+  const renewedUntil = response.headers?.get?.(SESSION_EXPIRES_HEADER)
+  if (renewedUntil && response.ok && sessionRenewedListener) sessionRenewedListener(renewedUntil)
+  const data = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) {
     throw new ApiError(
       response.status,
@@ -47,39 +49,42 @@ async function request(path, options = {}) {
   return data
 }
 
+/** Crée le compte et ouvre la session (cookie) ; renvoie {user, expiresAt}. */
 export function register(email, password) {
   return request('auth/register', { method: 'POST', body: JSON.stringify({ email, password }) })
 }
 
+/** Ouvre la session (cookie) ; 401 identifiants invalides, 429 compte bloqué. Renvoie {user, expiresAt}. */
 export function login(email, password) {
   return request('auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
 }
 
+/** Révoque la session côté serveur et efface le cookie. */
+export function logout() {
+  return request('auth/logout', { method: 'POST' })
+}
+
 /** Roadmap AI engineer avec les statuts propres à l'apprenant authentifié. */
-export function getRoadmap(token) {
-  return request('roadmap', { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
+export function getRoadmap() {
+  return request('roadmap', { method: 'GET' })
 }
 
 /** Cours et ses sections Markdown ; 403 (ApiError.fieldErrors = prérequis manquants) si verrouillé, 404 s'il n'existe pas. */
-export function getCourse(token, courseId) {
-  return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
+export function getCourse(courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET' })
 }
 
 /** Questions du positionnement (sans les bonnes réponses). */
-export function getPlacementQuestionnaire(token) {
-  return request('placement/questionnaire', { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
+export function getPlacementQuestionnaire() {
+  return request('placement/questionnaire', { method: 'GET' })
 }
 
 /** Dernier résultat de positionnement ; 404 si l'apprenant ne l'a jamais passé. */
-export function getPlacement(token) {
-  return request('placement', { method: 'GET', headers: { Authorization: `Bearer ${token}` } })
+export function getPlacement() {
+  return request('placement', { method: 'GET' })
 }
 
 /** Envoie les réponses ({questionId: optionId}) et renvoie le niveau de départ attribué. */
-export function submitPlacement(token, answers) {
-  return request('placement', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ answers })
-  })
+export function submitPlacement(answers) {
+  return request('placement', { method: 'POST', body: JSON.stringify({ answers }) })
 }

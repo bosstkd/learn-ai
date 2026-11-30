@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -16,18 +17,20 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginAttemptService loginAttempts;
     private final Clock clock;
     private volatile String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       JwtService jwtService, Clock clock) {
+                       JwtService jwtService, LoginAttemptService loginAttempts, Clock clock) {
         this.userRepository = userRepository;
+        this.loginAttempts = loginAttempts;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.clock = clock;
     }
 
-    public AuthResponse register(RegisterRequest request) {
+    public AuthResponse.Authenticated register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
         if (request.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
             throw new InvalidPasswordException("Password is too long.");
@@ -50,17 +53,31 @@ public class AuthService {
      * Vérifie les identifiants et émet un JWT. Toute erreur (email inconnu, mot de passe faux)
      * produit la même exception, et un hash factice est vérifié quand l'email est inconnu
      * pour ne pas révéler son existence par le temps de réponse.
+     *
+     * <p>Après {@code LOGIN_MAX_ATTEMPTS} échecs consécutifs, l'email est bloqué
+     * ({@link AccountLockedException}) : pendant le blocage, le mot de passe n'est même pas vérifié.
+     * Les emails inconnus sont comptés de la même façon (aucune différence observable).
      */
-    public AuthResponse login(LoginRequest request) {
+    public AuthResponse.Authenticated login(LoginRequest request) {
+        String email = normalizeEmail(request.email());
+        loginAttempts.lockRemaining(email).ifPresent(remaining -> {
+            throw new AccountLockedException(remaining);
+        });
         String password = request.password();
-        if (password.getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
-            throw new InvalidCredentialsException(); // jamais acceptable à l'inscription
+        User user = null;
+        boolean valid = false;
+        if (password.getBytes(StandardCharsets.UTF_8).length <= PasswordPolicy.MAX_BYTES) { // sinon jamais valide
+            user = userRepository.findByEmail(email).orElse(null);
+            String hash = user != null ? user.getPasswordHash() : dummyHash();
+            valid = passwordEncoder.matches(password, hash) && user != null;
         }
-        User user = userRepository.findByEmail(normalizeEmail(request.email())).orElse(null);
-        String hash = user != null ? user.getPasswordHash() : dummyHash();
-        if (!passwordEncoder.matches(password, hash) || user == null) {
+        if (!valid) {
+            if (loginAttempts.recordFailure(email)) {
+                throw new AccountLockedException(loginAttempts.lockDuration());
+            }
             throw new InvalidCredentialsException();
         }
+        loginAttempts.recordSuccess(email);
         return toResponse(user);
     }
 
@@ -79,8 +96,9 @@ public class AuthService {
                 .orElse(null);
     }
 
-    private AuthResponse toResponse(User user) {
-        return new AuthResponse(jwtService.generate(user.getId(), user.getEmail()),
+    private AuthResponse.Authenticated toResponse(User user) {
+        return new AuthResponse.Authenticated(
+                jwtService.issue(user.getId(), user.getEmail(), UUID.randomUUID().toString()),
                 new AuthResponse.UserView(user.getId(), user.getEmail()));
     }
 

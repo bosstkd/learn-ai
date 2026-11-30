@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { fakeJwt, jsonResponse, mountAt, sampleRoadmap } from './helpers'
+import { loginAs, jsonResponse, mountAt, sampleRoadmap } from './helpers'
 import { useRoadmapStore } from '../src/stores/roadmap'
 
-function loginAs(token = fakeJwt()) {
-  localStorage.setItem('learnai.session', JSON.stringify({ token, user: { id: 'u1', email: 'ada@example.com' } }))
-  return token
-}
 
 async function openRoadmap() {
   const mounted = await mountAt('/roadmap')
@@ -25,8 +21,8 @@ describe('RoadmapView', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('loads the roadmap with the session token', async () => {
-    const token = loginAs()
+  it('loads the roadmap with the session cookie', async () => {
+    loginAs()
     fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap()))
     await openRoadmap()
 
@@ -34,7 +30,7 @@ describe('RoadmapView', () => {
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/roadmap')
     expect(options.method).toBe('GET')
-    expect(options.headers.Authorization).toBe(`Bearer ${token}`)
+    expect(options.credentials).toBe('same-origin')
   })
 
   it('shows every step in order with its title, description and courses', async () => {
@@ -92,7 +88,7 @@ describe('RoadmapView', () => {
     const { router, auth } = await openRoadmap()
 
     expect(router.currentRoute.value.name).toBe('login')
-    expect(auth.token).toBeNull()
+    expect(auth.user).toBeNull()
     expect(localStorage.getItem('learnai.session')).toBeNull()
   })
 

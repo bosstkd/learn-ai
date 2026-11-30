@@ -23,6 +23,7 @@ import com.learnai.progress.CourseProgressRepository;
 import com.learnai.progress.ProgressSource;
 import com.learnai.progress.ProgressStatus;
 import com.learnai.support.InMemoryMongo;
+import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
 import java.time.Instant;
 import java.util.Map;
@@ -36,6 +37,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
@@ -70,23 +72,24 @@ class PlacementIntegrationTest {
         userRepository.deleteAll();
         progressRepository.deleteAll();
         resultRepository.deleteAll();
-        String body = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+        MvcResult registered = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret123456"))))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn();
+        String body = registered.getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(body);
         userId = json.at("/user/id").asText();
-        token = json.get("token").asText();
+        token = Sessions.token(registered);
     }
 
     private ResultActions submit(Map<String, String> answers) throws Exception {
-        return mvc.perform(post("/api/placement").header("Authorization", "Bearer " + token)
+        return mvc.perform(post("/api/placement").cookie(Sessions.cookie(token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("answers", answers))));
     }
 
     private ResultActions authGet(String path) throws Exception {
-        return mvc.perform(get(path).header("Authorization", "Bearer " + token));
+        return mvc.perform(get(path).cookie(Sessions.cookie(token)));
     }
 
     private Map<String, CourseProgress> progressByCourse() {
@@ -199,7 +202,7 @@ class PlacementIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid placement answers."))
                 .andExpect(jsonPath("$.errors.ml-clustering").value("Please answer this question."));
-        mvc.perform(post("/api/placement").header("Authorization", "Bearer " + token)
+        mvc.perform(post("/api/placement").cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.answers").value("Answers are required."));

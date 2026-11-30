@@ -20,6 +20,10 @@
 | `JWT_SECRET` | vide | Secret de signature des jetons de session, au moins 32 caractères. Vide : clé aléatoire générée au démarrage (les sessions sont perdues à chaque redémarrage). |
 | `JWT_TTL` | `P7D` | Durée d'inactivité au-delà de laquelle une session expire (format ISO-8601) |
 | `JWT_RENEW_AFTER` | `PT1H` | Ancienneté à partir de laquelle un jeton est renouvelé à la requête suivante ; doit être inférieure à `JWT_TTL` |
+| `COOKIE_SECURE` | `auto` | Attribut `Secure` du cookie de session : `auto` (si la requête d'origine est en HTTPS, d'après `X-Forwarded-Proto`), `true` ou `false` |
+| `SESSION_COOKIE_PATH` | `/` | Chemin du cookie de session (ex. `/test/learn-ai/` pour le restreindre au préfixe de l'application) |
+| `LOGIN_MAX_ATTEMPTS` | `5` | Échecs de connexion consécutifs avant blocage de l'email |
+| `LOGIN_LOCK_DURATION` | `PT15M` | Durée du blocage (format ISO-8601) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
 | `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : au plus 15 questions et moins de 5 minutes estimées, sinon le démarrage échoue. |
@@ -40,6 +44,8 @@ Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le
 | `JWT_SECRET` | vide | Transmis au backend |
 | `JWT_TTL` | `P7D` | Transmis au backend (expiration des sessions après inactivité) |
 | `JWT_RENEW_AFTER` | `PT1H` | Transmis au backend (délai de renouvellement des jetons) |
+| `COOKIE_SECURE` | `auto` | Transmis au backend (cookie de session `Secure`) |
+| `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_DURATION` | `5`, `PT15M` | Transmis au backend (blocage après échecs de connexion) |
 | `ROADMAP_SEED` | `true` | Transmis au backend (chargement de la roadmap de base) |
 | `BASE_HREF` | `/test/learn-ai/` | Transmis au build de l'interface |
 | `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB (4.4 ne requiert pas l'instruction CPU AVX ; utiliser `mongo:7` sur un processeur compatible) |

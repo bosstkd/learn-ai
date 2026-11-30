@@ -44,15 +44,18 @@ class JwtServiceTest {
         Clock clock = Clock.fixed(now, ZoneOffset.UTC);
         JwtService jwt = new JwtService(SECRET, Duration.ofDays(7), Duration.ofHours(1), clock);
 
-        JwtService.Session fresh = new JwtService.Session("u1", "a@b.co", now.minus(Duration.ofMinutes(59)));
+        JwtService.Session fresh = new JwtService.Session("u1", "a@b.co", now.minus(Duration.ofMinutes(59)), "s1");
         assertThat(jwt.renewIfStale(fresh)).isEmpty();
 
-        JwtService.Session stale = new JwtService.Session("u1", "a@b.co", now.minus(Duration.ofHours(2)));
-        String renewed = jwt.renewIfStale(stale).orElseThrow();
+        JwtService.Session stale = new JwtService.Session("u1", "a@b.co", now.minus(Duration.ofHours(2)), "s1");
+        JwtService.IssuedToken issued = jwt.renewIfStale(stale).orElseThrow();
+        assertThat(issued.expiresAt()).isEqualTo(now.plus(Duration.ofDays(7)));
+        String renewed = issued.token();
         JwtService.Session parsed = jwt.parse(renewed).orElseThrow();
         assertThat(parsed.userId()).isEqualTo("u1");
         assertThat(parsed.email()).isEqualTo("a@b.co");
         assertThat(parsed.issuedAt()).isEqualTo(now);
+        assertThat(parsed.sessionId()).as("la session est conservée au renouvellement").isEqualTo("s1");
     }
 
     @Test

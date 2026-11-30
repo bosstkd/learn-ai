@@ -62,7 +62,7 @@ describe('RegisterView', () => {
 
   it('accepts a 12-character password', async () => {
     fetchMock
-      .mockReturnValueOnce(jsonResponse(201, { token: 'jwt-token', user: { id: 'u1', email: 'ada@example.com' } }))
+      .mockReturnValueOnce(jsonResponse(201, { user: { id: 'u1', email: 'ada@example.com' }, expiresAt: '2999-01-01T00:00:00Z' }))
       .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
     const { wrapper } = await mountAt('/register')
     await fill(wrapper, 'ada@example.com', 'abcdefghijk1')
@@ -72,7 +72,7 @@ describe('RegisterView', () => {
 
   it('registers, opens the session and redirects to the initial assessment', async () => {
     fetchMock
-      .mockReturnValueOnce(jsonResponse(201, { token: 'jwt-token', user: { id: 'u1', email: 'ada@example.com' } }))
+      .mockReturnValueOnce(jsonResponse(201, { user: { id: 'u1', email: 'ada@example.com' }, expiresAt: '2999-01-01T00:00:00Z' }))
       .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
     const { wrapper, router, auth } = await mountAt('/register')
 
@@ -85,12 +85,12 @@ describe('RegisterView', () => {
 
     expect(router.currentRoute.value.name).toBe('placement')
     expect(router.currentRoute.value.path).toBe('/placement')
-    expect(auth.token).toBe('jwt-token')
-    expect(JSON.parse(localStorage.getItem('learnai.session')).token).toBe('jwt-token')
+    expect(auth.isAuthenticated).toBe(true)
+    expect(JSON.parse(localStorage.getItem('learnai.session'))).toEqual({ user: { id: 'u1', email: 'ada@example.com' }, expiresAt: '2999-01-01T00:00:00Z' })
     expect(wrapper.get('[data-test="current-user"]').text()).toBe('ada@example.com')
     expect(fetchMock.mock.calls.filter(([u]) => u === '/api/auth/register')).toHaveLength(1)
     expect(fetchMock.mock.calls[1][0]).toBe('/api/placement/questionnaire')
-    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer jwt-token')
+    expect(fetchMock.mock.calls[1][1].credentials).toBe('same-origin')
   })
 
   it('displays an explicit message when the email is already used', async () => {
@@ -105,7 +105,7 @@ describe('RegisterView', () => {
     expect(wrapper.get('[data-test="email-error"]').text()).toBe('Cet email est déjà associé à un compte')
     expect(wrapper.find('[data-test="global-error"]').exists()).toBe(false)
     expect(router.currentRoute.value.name).toBe('register')
-    expect(auth.token).toBeNull()
+    expect(auth.user).toBeNull()
   })
 
   it('displays a global message when the server is unreachable', async () => {

@@ -123,10 +123,10 @@ async function load() {
   error.value = null
   course.value = null
   try {
-    course.value = await api.getCourse(auth.token, route.params.courseId)
+    course.value = await api.getCourse(route.params.courseId)
   } catch (e) {
     if (e.status === 401) {
-      auth.logout()
+      auth.endSession()
       roadmap.clear()
       await router.push({ name: 'login', query: { redirect: route.fullPath } })
       return

@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { tokenExpiry, useAuthStore } from '../src/stores/auth'
+import { useAuthStore } from '../src/stores/auth'
 import { safeRedirect } from '../src/router'
-import { fakeJwt } from './helpers'
+import { expiresIn, jsonResponse, loginAs } from './helpers'
 
 describe('auth store', () => {
   beforeEach(() => {
@@ -10,19 +10,53 @@ describe('auth store', () => {
     setActivePinia(createPinia())
   })
 
-  it('restores a saved session and ignores corrupted storage', () => {
-    localStorage.setItem('learnai.session', JSON.stringify({ token: fakeJwt(), user: { id: 'u1' } }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('restores a saved session and ignores corrupted or expired storage', () => {
+    loginAs()
     expect(useAuthStore().isAuthenticated).toBe(true)
 
     localStorage.setItem('learnai.session', '{not json')
     setActivePinia(createPinia())
     expect(useAuthStore().isAuthenticated).toBe(false)
+
+    loginAs(undefined, -60)
+    setActivePinia(createPinia())
+    expect(useAuthStore().isAuthenticated).toBe(false)
   })
 
-  it('reads the expiry from the token', () => {
-    const exp = tokenExpiry(fakeJwt(3600))
-    expect(exp).toBeGreaterThan(Date.now() + 3500 * 1000)
-    expect(tokenExpiry('garbage')).toBeNull()
+  it('never stores the JWT on the client (HttpOnly cookie only)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse(200, { user: { id: 'u1', email: 'a@b.co' }, expiresAt: expiresIn() })))
+    const auth = useAuthStore()
+    await auth.login('a@b.co', 'secret123456')
+    expect(auth.isAuthenticated).toBe(true)
+    expect(Object.keys(JSON.parse(localStorage.getItem('learnai.session'))).sort()).toEqual(['expiresAt', 'user'])
+    expect('token' in auth.$state).toBe(false)
+  })
+
+  it('extends the session only while logged in', () => {
+    const auth = useAuthStore()
+    auth.extendSession(expiresIn())
+    expect(auth.isAuthenticated).toBe(false)
+
+    auth.startSession({ user: { id: 'u1' }, expiresAt: expiresIn(60) })
+    const later = expiresIn(7 * 24 * 3600)
+    auth.extendSession(later)
+    expect(auth.expiresAt).toBe(later)
+    auth.extendSession('not a date')
+    expect(auth.expiresAt).toBe(later)
+  })
+
+  it('logs out on the server, and locally even if the server is unreachable', async () => {
+    const fetchMock = vi.fn(() => Promise.reject(new Error('offline')))
+    vi.stubGlobal('fetch', fetchMock)
+    loginAs()
+    const auth = useAuthStore()
+    await auth.logout()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/logout')
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+    expect(auth.isAuthenticated).toBe(false)
+    expect(localStorage.getItem('learnai.session')).toBeNull()
   })
 
   it('accepts only internal redirect paths', () => {

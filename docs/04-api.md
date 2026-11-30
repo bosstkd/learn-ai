@@ -25,7 +25,7 @@ Réponses :
 
 | Code | Cas | Corps |
 |---|---|---|
-| 201 | Compte créé | `{ "token": "<jwt>", "user": { "id": "...", "email": "ada@example.com" } }` |
+| 201 | Compte créé, session ouverte (cookie, voir « Authentification ») | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « Cet email est déjà associé à un compte ») |
 
@@ -43,47 +43,60 @@ L'email est normalisé (espaces retirés, minuscules) avant comparaison.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Identifiants valides | `{ "token": "<jwt>", "user": { "id": "...", "email": "ada@example.com" } }` |
+| 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session |
 | 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
 | 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
+| 429 | Compte bloqué (trop d'échecs) | `{ "message": "Too many failed login attempts. Your account is locked, try again in 15 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) |
 
-La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes). Le jeton est valide 7 jours (`JWT_TTL`) : réclamations `sub` (id utilisateur), `email`, `iat`, `exp`.
+La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes).
+
+Blocage : après 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) pour un même email, l'email est bloqué 15 minutes (`LOGIN_LOCK_DURATION`). Le 5e échec renvoie déjà 429 ; pendant le blocage, toute tentative (même avec le bon mot de passe) renvoie 429 avec le temps restant, arrondi à la minute supérieure. Une connexion réussie remet le compteur à zéro ; à la fin du blocage, l'apprenant dispose de nouveau de 5 essais. Les emails inconnus sont comptés et bloqués de la même façon (aucune différence observable).
+
+## POST /api/auth/logout
+
+Ferme la session. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 204 | Toujours (session révoquée, absente ou invalide) | vide |
 
 ## Authentification des routes protégées
 
-Toute route `/api/**` autre que `register` et `login` exige l'en-tête `Authorization: Bearer <jwt>`. Sans jeton, ou avec un jeton invalide, expiré ou signé par une autre clé, la réponse est :
+L'inscription et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `iat`, `exp`), valide 7 jours (`JWT_TTL`). Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
 
-| Code | En-tête | Corps |
-|---|---|---|
-| 401 | `WWW-Authenticate: Bearer` | `{ "message": "Authentication required.", "errors": {} }` |
+Toute route `/api/**` autre que `register`, `login`, `logout` et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé ou révoqué par une déconnexion, la réponse est :
 
-### Renouvellement du jeton (session glissante)
+| Code | Corps |
+|---|---|
+| 401 | `{ "message": "Authentication required.", "errors": {} }` |
 
-Quand le jeton présenté est valide et a plus de `JWT_RENEW_AFTER` (1 h par défaut) d'ancienneté, la réponse contient l'en-tête `X-Auth-Token: <nouveau jwt>`, valide 7 jours à partir de maintenant. Le client doit remplacer son jeton par celui-ci. Une session sans aucune requête pendant 7 jours expire donc (401).
+Les réponses de l'API portent `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` : aucune donnée personnelle n'est réaffichée depuis le cache du navigateur.
 
-La déconnexion est gérée côté client (suppression du jeton) : il n'existe pas d'endpoint de déconnexion.
+### Renouvellement de la session (session glissante)
+
+Quand le jeton présenté est valide et a plus de `JWT_RENEW_AFTER` (1 h par défaut) d'ancienneté, la réponse repose le cookie avec un nouveau jeton (même session), valide 7 jours à partir de maintenant, et indique la nouvelle échéance dans l'en-tête `X-Session-Expires` (date ISO-8601). Une session sans aucune requête pendant 7 jours expire donc (401).
 
 ## GET /api/auth/me
 
-Renvoie l'utilisateur correspondant au jeton.
+Renvoie l'utilisateur de la session.
 
-En-tête requis : `Authorization: Bearer <jwt>`.
+Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Jeton valide | `{ "id": "...", "email": "ada@example.com" }` |
-| 401 | Jeton absent, invalide ou expiré | `{ "message": "Authentication required.", "errors": {} }` |
+| 200 | Session valide | `{ "id": "...", "email": "ada@example.com" }` |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
 
 ## GET /api/roadmap
 
-Renvoie la roadmap AI engineer avec les statuts et la progression propres à l'apprenant du jeton.
+Renvoie la roadmap AI engineer avec les statuts et la progression propres à l'apprenant connecté.
 
-En-tête requis : `Authorization: Bearer <jwt>`.
+Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Jeton valide | Roadmap (ci-dessous) |
-| 401 | Jeton absent, invalide ou expiré | `{ "message": "Authentication required.", "errors": {} }` |
+| 200 | Session valide | Roadmap (ci-dessous) |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
 | 404 | Roadmap non initialisée (`ROADMAP_SEED=false` sur une base vide) | `{ "message": "Roadmap not found.", "errors": {} }` |
 
 Exemple de réponse (extrait) :
@@ -208,14 +221,14 @@ Dernier résultat de positionnement de l'apprenant (même format que la réponse
 
 ## GET /api/courses/{courseId}
 
-Renvoie un cours de la roadmap et son contenu (sections Markdown en anglais) si l'apprenant du jeton y a accès. L'examen n'est pas encore exposé.
+Renvoie un cours de la roadmap et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. L'examen n'est pas encore exposé.
 
-En-tête requis : `Authorization: Bearer <jwt>`.
+Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|
 | 200 | Cours accessible (statut `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED`) | Cours (ci-dessous) |
-| 401 | Jeton absent, invalide ou expiré | `{ "message": "Authentication required.", "errors": {} }` |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": { "<courseId manquant>": "<titre>" } }` |
 | 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
 
@@ -252,7 +265,7 @@ En cas de 403, `errors` liste les prérequis manquants (identifiant du cours ver
 
 ## GET /api/courses/assets/{fichier}
 
-Images utilisées dans le contenu des cours (ex. `/api/courses/assets/vector-addition.svg`). Publique (chargée par les balises `<img>`, qui n'envoient pas le jeton), mise en cache une heure. 404 si le fichier n'existe pas.
+Images utilisées dans le contenu des cours (ex. `/api/courses/assets/vector-addition.svg`). Publique (chargée par les balises `<img>`, pour lesquelles aucune authentification n'est demandée), mise en cache une heure. 404 si le fichier n'existe pas.
 
 ## GET /actuator/health
 

@@ -106,7 +106,7 @@ const answeredCount = computed(() => questions.value.filter((q) => answers[q.id]
 const percent = computed(() => (total.value ? Math.round((answeredCount.value * 100) / total.value) : 0))
 
 async function sessionExpired() {
-  auth.logout()
+  auth.endSession()
   roadmap.clear()
   await router.push({ name: 'login', query: { redirect: route.fullPath } })
 }
@@ -115,7 +115,7 @@ async function load() {
   loading.value = true
   loadError.value = null
   try {
-    questionnaire.value = await api.getPlacementQuestionnaire(auth.token)
+    questionnaire.value = await api.getPlacementQuestionnaire()
   } catch (e) {
     if (e.status === 401) return sessionExpired()
     loadError.value = e.message
@@ -141,7 +141,7 @@ async function next() {
   submitting.value = true
   submitError.value = null
   try {
-    result.value = await api.submitPlacement(auth.token, { ...answers })
+    result.value = await api.submitPlacement({ ...answers })
     // Les cours validés par positionnement changent les statuts de la roadmap.
     roadmap.load().catch(() => {})
   } catch (e) {

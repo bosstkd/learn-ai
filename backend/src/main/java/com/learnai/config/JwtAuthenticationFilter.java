@@ -1,43 +1,53 @@
 package com.learnai.config;
 
 import com.learnai.auth.JwtService;
+import com.learnai.auth.SessionCookies;
+import com.learnai.auth.SessionService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
-import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Authentifie la requête à partir de l'en-tête « Authorization: Bearer &lt;jwt&gt; ».
- * Si le jeton commence à vieillir, un jeton renouvelé est renvoyé dans l'en-tête
- * {@value #RENEWED_TOKEN_HEADER} (expiration glissante : 7 jours d'inactivité).
+ * Authentifie la requête à partir du cookie HttpOnly {@link SessionCookies#NAME} (JWT signé, non
+ * expiré, session non révoquée par une déconnexion). Si le jeton commence à vieillir, un jeton
+ * renouvelé est reposé dans le cookie (expiration glissante : 7 jours d'inactivité) et sa date
+ * d'expiration est indiquée dans l'en-tête {@link SessionCookies#EXPIRES_HEADER}.
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    public static final String RENEWED_TOKEN_HEADER = "X-Auth-Token";
+    static final String LOGOUT_PATH = "/api/auth/logout";
 
     private final JwtService jwtService;
+    private final SessionService sessionService;
+    private final SessionCookies cookies;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, SessionService sessionService, SessionCookies cookies) {
         this.jwtService = jwtService;
+        this.sessionService = sessionService;
+        this.cookies = cookies;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header != null && header.startsWith("Bearer ")) {
-            jwtService.parse(header.substring(7)).ifPresent(session -> {
-                SecurityContextHolder.getContext().setAuthentication(
-                        new UsernamePasswordAuthenticationToken(session.userId(), null, List.of()));
-                jwtService.renewIfStale(session)
-                        .ifPresent(token -> response.setHeader(RENEWED_TOKEN_HEADER, token));
-            });
+        String token = cookies.read(request);
+        if (token != null) {
+            jwtService.parse(token)
+                    .filter(session -> !sessionService.isRevoked(session.sessionId()))
+                    .ifPresent(session -> {
+                        SecurityContextHolder.getContext().setAuthentication(
+                                new UsernamePasswordAuthenticationToken(session.userId(), null, List.of()));
+                        if (!LOGOUT_PATH.equals(request.getRequestURI())) {
+                            jwtService.renewIfStale(session)
+                                    .ifPresent(renewed -> cookies.write(request, response, renewed));
+                        }
+                    });
         }
         chain.doFilter(request, response);
     }

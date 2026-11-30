@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { fakeJwt, jsonResponse, mountAt, samplePlacement, sampleQuestionnaire } from './helpers'
+import { loginAs, jsonResponse, mountAt, samplePlacement, sampleQuestionnaire } from './helpers'
 
-function loginAs(token = fakeJwt()) {
-  localStorage.setItem('learnai.session', JSON.stringify({ token, user: { id: 'u1', email: 'ada@example.com' } }))
-  return token
-}
 
 describe('ProfileView', () => {
   let fetchMock
@@ -19,13 +15,13 @@ describe('ProfileView', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows the placement result and lets the learner retake the questionnaire', async () => {
-    const token = loginAs()
+    loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacement()))
     const { wrapper, router } = await mountAt('/profile')
     await flushPromises()
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/placement')
-    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${token}`)
+    expect(fetchMock.mock.calls[0][1].credentials).toBe('same-origin')
     expect(wrapper.get('[data-test="profile-email"]').text()).toBe('ada@example.com')
     expect(wrapper.get('[data-test="placement-level"]').text()).toBe('Python programmer')
     expect(wrapper.get('[data-test="placement-date"]').text()).toContain('2026')

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.support.InMemoryMongo;
+import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -24,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
@@ -46,9 +48,16 @@ class AuthLoginIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private LoginAttemptRepository loginAttemptRepository;
+
     @BeforeEach
     void setUp() throws Exception {
         userRepository.deleteAll();
+        loginAttemptRepository.deleteAll();
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", PASSWORD))))
                 .andExpect(status().isCreated());
@@ -62,21 +71,27 @@ class AuthLoginIntegrationTest {
     @Test
     void validCredentialsReturnJwtValidFor7DaysQuickly() throws Exception {
         long start = System.nanoTime();
-        String content = login(" ADA@example.com ", PASSWORD)
+        MvcResult result = login(" ADA@example.com ", PASSWORD)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.email").value("ada@example.com"))
                 .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
-                .andReturn().getResponse().getContentAsString();
+                .andExpect(jsonPath("$.token").doesNotExist())
+                .andExpect(jsonPath("$.expiresAt").exists())
+                .andReturn();
         // Critère « tableau de bord en moins de 2 s » : la connexion (BCrypt compris) en consomme une fraction.
         assertThat(java.time.Duration.ofNanos(System.nanoTime() - start)).isLessThan(java.time.Duration.ofSeconds(2));
 
-        String token = objectMapper.readTree(content).get("token").asText();
+        // JWT uniquement dans un cookie HttpOnly (illisible par JavaScript), jamais envoyé cross-site.
+        String setCookie = result.getResponse().getHeader("Set-Cookie");
+        assertThat(setCookie).startsWith(SessionCookies.NAME + "=").contains("HttpOnly")
+                .contains("SameSite=Strict").contains("Path=/").contains("Max-Age=604800");
+        String token = Sessions.token(result);
         JsonNode claims = objectMapper.readTree(
                 Base64.getUrlDecoder().decode(token.split("\\.")[1]));
         assertThat(claims.get("exp").asLong() - claims.get("iat").asLong()).isEqualTo(7 * 24 * 3600);
         assertThat(claims.get("sub").asText()).isEqualTo(userRepository.findByEmail("ada@example.com").orElseThrow().getId());
 
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+        mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("ada@example.com"));
     }
@@ -119,11 +134,13 @@ class AuthLoginIntegrationTest {
         for (String path : new String[] {"/api/auth/me", "/api/courses", "/api/anything/else"}) {
             mvc.perform(get(path))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(header().string("WWW-Authenticate", "Bearer"))
                     .andExpect(jsonPath("$.message").value("Authentication required."));
-            mvc.perform(get(path).header("Authorization", "Bearer not-a-jwt"))
+            mvc.perform(get(path).cookie(Sessions.cookie("not-a-jwt")))
                     .andExpect(status().isUnauthorized());
-            mvc.perform(get(path).header("Authorization", "Bearer " + foreign))
+            // Le jeton n'est accepté que dans le cookie HttpOnly, plus dans l'en-tête Authorization.
+            mvc.perform(get(path).header("Authorization", "Bearer " + jwtService.generate("u1", "a@b.co")))
+                    .andExpect(status().isUnauthorized());
+            mvc.perform(get(path).cookie(Sessions.cookie(foreign)))
                     .andExpect(status().isUnauthorized());
             mvc.perform(get(path).header("Authorization", "Basic YWRhOnNlY3JldDEyMw=="))
                     .andExpect(status().isUnauthorized());

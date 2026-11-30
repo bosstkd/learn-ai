@@ -6,7 +6,7 @@ import ProfileView from '../views/ProfileView.vue'
 import PlacementView from '../views/PlacementView.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
-import { onTokenRenewed } from '../services/api'
+import { onSessionRenewed } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
 const CourseView = () => import('../views/CourseView.vue')
@@ -28,14 +28,16 @@ export function safeRedirect(value) {
 }
 
 export function installGuards(router, pinia) {
-  // Session glissante : chaque jeton renouvelé par le backend remplace le jeton courant.
-  onTokenRenewed((token, previousToken) => useAuthStore(pinia).renewToken(token, previousToken))
+  // Session glissante : le backend prolonge le cookie et indique la nouvelle expiration.
+  onSessionRenewed((expiresAt) => useAuthStore(pinia).extendSession(expiresAt))
+  // Chaque navigation (y compris retour arrière/avant du navigateur) repasse par cette garde :
+  // après déconnexion, aucune page protégée n'est réaffichée.
   router.beforeEach((to) => {
     const auth = useAuthStore(pinia)
     if (to.meta.requiresAuth && !auth.isAuthenticated) {
-      if (auth.token) {
-        // Jeton expiré : on nettoie la session locale et les données de l'apprenant.
-        auth.logout()
+      if (auth.user) {
+        // Session expirée : on nettoie la session locale et les données de l'apprenant.
+        auth.endSession()
         useRoadmapStore(pinia).clear()
       }
       return { name: 'login', query: to.fullPath !== '/roadmap' ? { redirect: to.fullPath } : {} }

@@ -53,10 +53,10 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    result.value = await api.getPlacement(auth.token)
+    result.value = await api.getPlacement()
   } catch (e) {
     if (e.status === 401) {
-      auth.logout()
+      auth.endSession()
       roadmap.clear()
       await router.push({ name: 'login', query: { redirect: route.fullPath } })
       return

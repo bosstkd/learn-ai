@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { fakeJwt, jsonResponse, mountAt, samplePlacement, sampleQuestionnaire, sampleRoadmap } from './helpers'
+import { loginAs, jsonResponse, mountAt, samplePlacement, sampleQuestionnaire, sampleRoadmap } from './helpers'
 
-function loginAs(token = fakeJwt()) {
-  localStorage.setItem('learnai.session', JSON.stringify({ token, user: { id: 'u1', email: 'ada@example.com' } }))
-  return token
-}
 
 async function openPlacement() {
   const mounted = await mountAt('/placement')
@@ -37,13 +33,13 @@ describe('PlacementView', () => {
   })
 
   it('introduces the questionnaire with its number of questions and duration', async () => {
-    const token = loginAs()
+    loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
     const { wrapper } = await openPlacement()
 
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/placement/questionnaire')
-    expect(options.headers.Authorization).toBe(`Bearer ${token}`)
+    expect(options.credentials).toBe('same-origin')
     expect(wrapper.get('[data-test="placement-intro"]').text()).toContain('Answer 4 short questions')
     expect(wrapper.get('[data-test="placement-intro"]').text()).toContain('about 2 minutes')
   })
@@ -71,7 +67,7 @@ describe('PlacementView', () => {
   })
 
   it('submits the answers and shows the starting level and the courses validated by placement', async () => {
-    const token = loginAs()
+    loginAs()
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
       .mockReturnValueOnce(jsonResponse(200, samplePlacement()))
@@ -88,7 +84,7 @@ describe('PlacementView', () => {
     const [url, options] = fetchMock.mock.calls[1]
     expect(url).toBe('/api/placement')
     expect(options.method).toBe('POST')
-    expect(options.headers.Authorization).toBe(`Bearer ${token}`)
+    expect(options.credentials).toBe('same-origin')
     expect(JSON.parse(options.body)).toEqual({
       answers: { goal: 'llm-apps', 'programming-self': 'advanced', 'programming-len': 'three', 'math-self': 'none' }
     })
@@ -136,6 +132,6 @@ describe('PlacementView', () => {
     fetchMock.mockReturnValueOnce(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
     const { router, auth } = await openPlacement()
     expect(router.currentRoute.value.name).toBe('login')
-    expect(auth.token).toBeNull()
+    expect(auth.user).toBeNull()
   })
 })

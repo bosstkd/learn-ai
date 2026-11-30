@@ -25,6 +25,11 @@ services:
       # Session expirée après JWT_TTL d'inactivité (jeton renouvelé au-delà de JWT_RENEW_AFTER).
       JWT_TTL: ${JWT_TTL:-P7D}
       JWT_RENEW_AFTER: ${JWT_RENEW_AFTER:-PT1H}
+      # Cookie de session HttpOnly : auto = Secure si la requête d'origine est en HTTPS.
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      # Blocage du compte après N échecs de connexion consécutifs.
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-PT15M}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
     depends_on:
