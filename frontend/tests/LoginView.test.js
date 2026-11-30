@@ -35,12 +35,12 @@ describe('LoginView', () => {
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router, auth } = await mountAt('/login')
 
-    await fill(wrapper, ' ada@example.com ', 'secret1234')
+    await fill(wrapper, ' ada@example.com ', 'secret123456')
 
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/login')
     expect(options.method).toBe('POST')
-    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret1234' })
+    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret123456' })
     expect(router.currentRoute.value.name).toBe('roadmap')
     expect(auth.token).toBe(token)
     expect(JSON.parse(localStorage.getItem('learnai.session')).token).toBe(token)
@@ -83,7 +83,7 @@ describe('LoginView', () => {
       .mockReturnValueOnce(jsonResponse(200, { token: fakeJwt(), user: { id: 'u1', email: 'a@b.co' } }))
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     let { wrapper, router } = await mountAt('/login?redirect=//evil.example.com')
-    await fill(wrapper, 'a@b.co', 'secret1234')
+    await fill(wrapper, 'a@b.co', 'secret123456')
     expect(router.currentRoute.value.fullPath).toBe('/roadmap')
   })
 })

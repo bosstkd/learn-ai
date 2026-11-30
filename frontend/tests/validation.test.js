@@ -13,16 +13,16 @@ describe('validateEmail', () => {
 })
 
 describe('validatePassword', () => {
-  it.each(['secret1234', 'abcdefghi1', 'Pass word 2024'])('accepts %j', (value) => {
+  it.each(['secret123456', 'abcdefghijk1', 'Pass word 2024'])('accepts %j', (value) => {
     expect(validatePassword(value)).toBeNull()
   })
 
   it.each([
     ['', 'Password is required.'],
-    ['abc123', /at least 10 characters/],
-    ['secret123', /at least 10 characters/],
-    ['abcdefghij', /a letter and a digit/],
-    ['1234567890', /a letter and a digit/],
+    ['abc123', /at least 12 characters/],
+    ['secret123', /at least 12 characters/],
+    ['abcdefghijkl', /a letter and a digit/],
+    ['123456789012', /a letter and a digit/],
     ['a1'.repeat(37), /must not exceed 72/]
   ])('rejects %j', (value, expected) => {
     expect(validatePassword(value)).toMatch(expected)

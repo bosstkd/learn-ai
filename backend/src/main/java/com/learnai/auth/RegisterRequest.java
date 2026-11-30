@@ -13,7 +13,7 @@ public record RegisterRequest(
 
         @NotBlank(message = "Password is required.")
         @Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_BYTES,
-                message = "Password must be between 10 and 72 characters.")
+                message = "Password must be between 12 and 72 characters.")
         @Pattern(regexp = PasswordPolicy.REGEX, message = PasswordPolicy.MESSAGE)
         String password) {
 

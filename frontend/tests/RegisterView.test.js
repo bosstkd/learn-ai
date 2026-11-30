@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { jsonResponse, mountAt, sampleRoadmap } from './helpers'
+import { jsonResponse, mountAt, sampleQuestionnaire } from './helpers'
 
 async function fill(wrapper, email, password) {
   await wrapper.get('[data-test="email"]').setValue(email)
@@ -27,24 +27,24 @@ describe('RegisterView', () => {
     await fill(wrapper, 'not-an-email', 'short')
 
     expect(wrapper.get('[data-test="email-error"]').text()).toBe('Please enter a valid email address.')
-    expect(wrapper.get('[data-test="password-error"]').text()).toContain('at least 10 characters')
+    expect(wrapper.get('[data-test="password-error"]').text()).toContain('at least 12 characters')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('requires a letter and a digit in the password', async () => {
     const { wrapper } = await mountAt('/register')
-    await fill(wrapper, 'ada@example.com', 'abcdefghij')
+    await fill(wrapper, 'ada@example.com', 'abcdefghijkl')
     expect(wrapper.get('[data-test="password-error"]').text()).toContain('a letter and a digit')
 
-    await fill(wrapper, 'ada@example.com', '1234567890')
+    await fill(wrapper, 'ada@example.com', '123456789012')
     expect(wrapper.get('[data-test="password-error"]').text()).toContain('a letter and a digit')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('refuses a 9-character password (minimum is 10)', async () => {
+  it('refuses an 11-character password (minimum is 12)', async () => {
     const { wrapper } = await mountAt('/register')
-    await fill(wrapper, 'ada@example.com', 'secret123')
-    expect(wrapper.get('[data-test="password-error"]').text()).toContain('at least 10 characters')
+    await fill(wrapper, 'ada@example.com', 'secret12345')
+    expect(wrapper.get('[data-test="password-error"]').text()).toContain('at least 12 characters')
     expect(wrapper.get('[data-test="password"]').attributes('aria-invalid')).toBe('true')
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -60,25 +60,36 @@ describe('RegisterView', () => {
     expect(wrapper.find('[data-test="email-error"]').exists()).toBe(false)
   })
 
-  it('registers, opens the session and redirects to the roadmap', async () => {
+  it('accepts a 12-character password', async () => {
     fetchMock
       .mockReturnValueOnce(jsonResponse(201, { token: 'jwt-token', user: { id: 'u1', email: 'ada@example.com' } }))
-      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
+      .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
+    const { wrapper } = await mountAt('/register')
+    await fill(wrapper, 'ada@example.com', 'abcdefghijk1')
+    expect(wrapper.find('[data-test="password-error"]').exists()).toBe(false)
+    expect(fetchMock).toHaveBeenCalled()
+  })
+
+  it('registers, opens the session and redirects to the initial assessment', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(201, { token: 'jwt-token', user: { id: 'u1', email: 'ada@example.com' } }))
+      .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
     const { wrapper, router, auth } = await mountAt('/register')
 
-    await fill(wrapper, ' ada@example.com ', 'secret1234')
+    await fill(wrapper, ' ada@example.com ', 'secret123456')
 
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/register')
     expect(options.method).toBe('POST')
-    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret1234' })
+    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret123456' })
 
-    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(router.currentRoute.value.name).toBe('placement')
+    expect(router.currentRoute.value.path).toBe('/placement')
     expect(auth.token).toBe('jwt-token')
     expect(JSON.parse(localStorage.getItem('learnai.session')).token).toBe('jwt-token')
     expect(wrapper.get('[data-test="current-user"]').text()).toBe('ada@example.com')
     expect(fetchMock.mock.calls.filter(([u]) => u === '/api/auth/register')).toHaveLength(1)
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/roadmap')
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/placement/questionnaire')
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer jwt-token')
   })
 
@@ -89,9 +100,10 @@ describe('RegisterView', () => {
     }))
     const { wrapper, router, auth } = await mountAt('/register')
 
-    await fill(wrapper, 'ada@example.com', 'secret1234')
+    await fill(wrapper, 'ada@example.com', 'secret123456')
 
-    expect(wrapper.get('[data-test="email-error"]').text()).toBe('An account already exists with this email address.')
+    expect(wrapper.get('[data-test="email-error"]').text()).toBe('Cet email est déjà associé à un compte')
+    expect(wrapper.find('[data-test="global-error"]').exists()).toBe(false)
     expect(router.currentRoute.value.name).toBe('register')
     expect(auth.token).toBeNull()
   })
@@ -100,7 +112,7 @@ describe('RegisterView', () => {
     fetchMock.mockRejectedValue(new TypeError('network'))
     const { wrapper } = await mountAt('/register')
 
-    await fill(wrapper, 'ada@example.com', 'secret1234')
+    await fill(wrapper, 'ada@example.com', 'secret123456')
 
     expect(wrapper.get('[data-test="global-error"]').text()).toContain('Unable to reach the server')
   })

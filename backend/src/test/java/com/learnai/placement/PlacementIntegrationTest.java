@@ -71,7 +71,7 @@ class PlacementIntegrationTest {
         progressRepository.deleteAll();
         resultRepository.deleteAll();
         String body = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret1234"))))
+                        .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret123456"))))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(body);

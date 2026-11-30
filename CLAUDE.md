@@ -15,7 +15,7 @@ Application web pour apprendre à devenir AI engineer : roadmap, cours **en angl
   - Validé par positionnement : `CourseProgress.source = PLACEMENT` (null/LEARNING sinon), `statusBeforePlacement` restauré au repassage (`revertPlacement`), sinon document supprimé ; les validations par examen ne sont jamais touchées. Roadmap : `CourseView.validatedByPlacement`, `RoadmapResponse.placement {levelId, levelTitle, completedAt}` (null si jamais passé) ; `build(...)` à 4 args = sans placement.
   - Hormis le positionnement, aucun endpoint n'écrit encore `course_progress` (seul `ProgressService` le fait, sans endpoint) (ouvrir un cours ne le marque pas STARTED) (stories cours/examen à venir) : les tests l'insèrent via le dépôt.
   - Endpoints publics : `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/courses/assets/**`, `/actuator/health`. Tout le reste exige `Authorization: Bearer <jwt>` (sujet = id utilisateur), sinon 401 JSON via `JsonAuthenticationEntryPoint`.
-  - Tableau de bord = `RoadmapView` (`/roadmap`), cible de la redirection après login/inscription. Login : 401 `Invalid email or password.` identique quel que soit le champ faux (`InvalidCredentialsException`), hash factice si email inconnu, mot de passe > 72 octets => 401. Déconnexion purement côté client (pas de révocation).
+  - Tableau de bord = `RoadmapView` (`/roadmap`), cible de la redirection après login (après inscription : `/placement`). Login : 401 `Invalid email or password.` identique quel que soit le champ faux (`InvalidCredentialsException`), hash factice si email inconnu, mot de passe > 72 octets => 401. Déconnexion purement côté client (pas de révocation).
   - Emails normalisés (trim + minuscules), index unique `uk_users_email` (`auto-index-creation: true`).
   - Config par variables d'env : `MONGODB_HOST`, `MONGODB_PORT`, `MONGODB_DATABASE`, `JWT_SECRET` (≥ 32 octets ; vide => clé aléatoire), `JWT_TTL` (défaut P7D), `JWT_RENEW_AFTER` (défaut PT1H).
   - Session glissante (7 j d'inactivité) : `JwtAuthenticationFilter` renvoie un jeton neuf dans l'en-tête `X-Auth-Token` si le jeton présenté a plus de `JWT_RENEW_AFTER` (`JwtService.parse`/`renewIfStale`). Front : `api.onTokenRenewed` (enregistré dans `installGuards`) -> `auth.renewToken(token, previousToken)` (ignoré si la session a changé).
@@ -35,6 +35,7 @@ Application web pour apprendre à devenir AI engineer : roadmap, cours **en angl
 ## Décisions / pièges
 - Tests d'intégration backend : `@SpringBootTest` + MockMvc sur **mongo-java-server** en mémoire (`support/InMemoryMongo`, à enregistrer via `@DynamicPropertySource`). Flapdoodle abandonné : la machine n'a pas AVX (MongoDB ≥ 5 plante) ni OpenSSL 1.1, et le driver exige MongoDB ≥ 4.2.
 - Même raison pour `mongo:4.4` dans le compose.
-- Mot de passe : ≥ 10 caractères (`PasswordPolicy.MIN_LENGTH`, `PASSWORD_MIN_LENGTH`), une lettre (`\p{L}`) et un chiffre, ≤ 72 caractères/octets (limite BCrypt). Haché BCrypt, jamais renvoyé par l'API.
-- Messages d'erreur API en anglais ; 400 validation, 409 email déjà utilisé.
+- Mot de passe : ≥ 12 caractères (story #49) (`PasswordPolicy.MIN_LENGTH`, `PASSWORD_MIN_LENGTH`), une lettre (`\p{L}`) et un chiffre, ≤ 72 caractères/octets (limite BCrypt). Haché BCrypt, jamais renvoyé par l'API.
+- Messages d'erreur API en anglais ; 400 validation, 409 email déjà utilisé. Exception d'UI imposée par la story #49 : sur 409, `RegisterView` affiche `EMAIL_TAKEN_MESSAGE` (`validation.js`) = « Cet email est déjà associé à un compte ».
+- Redirection : inscription -> `/placement` (évaluation initiale) ; connexion -> `redirect` sûr sinon `/roadmap`.
 - Docs : `docs/*.md` à tenir à jour (un seul titre H1 par fichier, pas de Mermaid/HTML).

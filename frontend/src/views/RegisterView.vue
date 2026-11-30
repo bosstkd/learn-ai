@@ -33,7 +33,7 @@
           data-test="password"
           @blur="touch('password')"
         />
-        <span id="password-hint" class="hint">At least 10 characters, including a letter and a digit.</span>
+        <span id="password-hint" class="hint">At least 12 characters, including a letter and a digit.</span>
         <span v-if="errors.password" id="password-error" class="error" data-test="password-error">{{ errors.password }}</span>
       </div>
 
@@ -49,7 +49,7 @@
 import { reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { validateEmail, validatePassword } from '../validation'
+import { EMAIL_TAKEN_MESSAGE, validateEmail, validatePassword } from '../validation'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -80,9 +80,11 @@ async function submit() {
   submitting.value = true
   try {
     await auth.register(email.value.trim(), password.value)
-    await router.push({ name: 'roadmap' })
+    // Après l'inscription : évaluation initiale (questionnaire de positionnement).
+    await router.push({ name: 'placement' })
   } catch (e) {
-    const fieldErrors = e.fieldErrors || {}
+    const fieldErrors = { ...(e.fieldErrors || {}) }
+    if (e.status === 409) fieldErrors.email = EMAIL_TAKEN_MESSAGE
     errors.email = fieldErrors.email || null
     errors.password = fieldErrors.password || null
     if (!fieldErrors.email && !fieldErrors.password) globalError.value = e.message

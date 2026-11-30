@@ -55,7 +55,7 @@ class CourseAccessIntegrationTest {
 
     private String[] registerLearner(String email) throws Exception {
         String body = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest(email, "secret1234"))))
+                        .content(objectMapper.writeValueAsString(new RegisterRequest(email, "secret123456"))))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(body);

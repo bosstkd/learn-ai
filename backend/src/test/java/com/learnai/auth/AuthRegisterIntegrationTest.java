@@ -67,7 +67,7 @@ class AuthRegisterIntegrationTest {
 
     @Test
     void registersUserAndReturnsTokenThatAuthenticates() throws Exception {
-        MvcResult result = register("Ada@Example.com ", "secret1234", 201);
+        MvcResult result = register("Ada@Example.com ", "secret123456", 201);
 
         JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
         assertThat(json.get("user").get("email").asText()).isEqualTo("ada@example.com");
@@ -84,25 +84,25 @@ class AuthRegisterIntegrationTest {
 
     @Test
     void storesPasswordHashedWithBcryptNeverInClear() throws Exception {
-        register("grace@example.com", "secret1234", 201);
+        register("grace@example.com", "secret123456", 201);
 
         User user = userRepository.findByEmail("grace@example.com").orElseThrow();
-        assertThat(user.getPasswordHash()).startsWith("$2").isNotEqualTo("secret1234");
-        assertThat(BCrypt.checkpw("secret1234", user.getPasswordHash())).isTrue();
+        assertThat(user.getPasswordHash()).startsWith("$2").isNotEqualTo("secret123456");
+        assertThat(BCrypt.checkpw("secret123456", user.getPasswordHash())).isTrue();
 
         Document raw = mongoTemplate.getCollection("users").find().first();
         assertThat(raw).isNotNull();
-        assertThat(raw.toJson()).doesNotContain("secret1234");
+        assertThat(raw.toJson()).doesNotContain("secret123456");
         assertThat(raw.keySet()).doesNotContain("password");
     }
 
     @Test
     void rejectsAlreadyUsedEmailWithExplicitMessage() throws Exception {
-        register("alan@example.com", "secret1234", 201);
+        register("alan@example.com", "secret123456", 201);
 
         mvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body("ALAN@example.com", "other45678")))
+                        .content(body("ALAN@example.com", "other4567890")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("An account already exists with this email address."))
                 .andExpect(jsonPath("$.errors.email").exists());
@@ -119,7 +119,7 @@ class AuthRegisterIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"short1", "secret123", "onlyletters", "1234567890", "", "abc 12"})
+    @ValueSource(strings = {"short1", "secret123", "secret12345", "onlyletters", "123456789012", "", "abc 12"})
     void rejectsWeakPasswords(String password) throws Exception {
         mvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -143,7 +143,7 @@ class AuthRegisterIntegrationTest {
     void rejectsInvalidEmail(String email) throws Exception {
         mvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(email, "secret1234")))
+                        .content(body(email, "secret123456")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.email").exists());
     }

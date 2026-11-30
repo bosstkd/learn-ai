@@ -19,7 +19,7 @@ Corps de la requête :
 | Champ | Contraintes |
 |---|---|
 | `email` | Obligatoire, format email, 254 caractères maximum. Normalisé (espaces retirés, minuscules). |
-| `password` | Obligatoire, 10 à 72 caractères (72 octets maximum), au moins une lettre et un chiffre. |
+| `password` | Obligatoire, 12 à 72 caractères (72 octets maximum), au moins une lettre et un chiffre. |
 
 Réponses :
 
@@ -27,7 +27,7 @@ Réponses :
 |---|---|---|
 | 201 | Compte créé | `{ "token": "<jwt>", "user": { "id": "...", "email": "ada@example.com" } }` |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
-| 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` |
+| 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « Cet email est déjà associé à un compte ») |
 
 ## POST /api/auth/login
 

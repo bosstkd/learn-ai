@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @AutoConfigureMockMvc
 class AuthLoginIntegrationTest {
 
-    private static final String PASSWORD = "secret1234";
+    private static final String PASSWORD = "secret123456";
 
     @DynamicPropertySource
     static void mongoProperties(DynamicPropertyRegistry registry) {
@@ -82,7 +82,7 @@ class AuthLoginIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ada@example.com,wrongpass1", "nobody@example.com,secret1234", "ada@example.com,SECRET1234"})
+    @CsvSource({"ada@example.com,wrongpass1", "nobody@example.com,secret123456", "ada@example.com,SECRET1234"})
     void invalidCredentialsReturn401WithoutTellingWhichFieldIsWrong(String email, String password) throws Exception {
         String body = login(email, password)
                 .andExpect(status().isUnauthorized())

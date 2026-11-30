@@ -9,11 +9,11 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
 1. Ouvrez l'application dans votre navigateur. Si vous n'êtes pas connecté, la page **Log in** s'affiche : cliquez sur le lien **Create an account** pour afficher la page **Create your account**.
 2. Saisissez votre adresse email dans le champ **Email**.
 3. Choisissez un mot de passe dans le champ **Password**. Il doit contenir :
-   - au moins 10 caractères (72 au plus) ;
+   - au moins 12 caractères (72 au plus) ;
    - au moins une lettre ;
    - au moins un chiffre.
 4. Cliquez sur **Create account**.
-5. Votre compte est créé, vous êtes automatiquement connecté et redirigé vers la page **Your AI engineer roadmap**.
+5. Votre compte est créé, vous êtes automatiquement connecté et redirigé vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez aussi la passer plus tard et rejoindre la roadmap via le lien **Roadmap** de la barre du haut.
 
 ## Trouver son niveau de départ (questionnaire de positionnement)
 
@@ -131,9 +131,9 @@ Cas particuliers :
 |---|---|---|
 | Email is required. | Le champ email est vide. | Saisir votre adresse email. |
 | Please enter a valid email address. | L'adresse n'a pas un format valide. | Vérifier l'adresse (ex. `nom@exemple.com`). |
-| An account already exists with this email address. | Un compte utilise déjà cette adresse. | Utiliser une autre adresse. |
+| Cet email est déjà associé à un compte | Un compte utilise déjà cette adresse. | Utiliser une autre adresse. |
 | Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
-| Password must contain at least 10 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
+| Password must contain at least 12 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
 | Please answer this question. | Une question du positionnement est restée sans réponse. | Répondre à la question affichée puis cliquer de nouveau sur **See my level**. |
@@ -158,4 +158,4 @@ Cliquez sur **Log out** en haut à droite. La session est supprimée de votre na
 
 ## Rester connecté
 
-Après connexion ou inscription, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes. La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.
+Après connexion, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes (après une inscription, sur l'évaluation initiale). La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.

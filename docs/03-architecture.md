@@ -151,7 +151,7 @@ Affichage côté interface : `components/statuses.js` regroupe les fonctions pur
 ## Sécurité et authentification
 
 - Mots de passe hachés avec BCrypt (`BCryptPasswordEncoder`, coût 10).
-- Règle de mot de passe : 10 à 72 caractères, au moins une lettre et un chiffre ; vérifiée côté client et côté serveur.
+- Règle de mot de passe : 12 à 72 caractères, au moins une lettre et un chiffre ; vérifiée côté client et côté serveur.
 - Unicité de l'email garantie par l'index unique MongoDB (y compris en cas d'inscriptions simultanées) ; contrôle préalable pour un message explicite.
 - Connexion (`POST /api/auth/login`) : email normalisé, mot de passe comparé au hash BCrypt. Email inconnu et mot de passe faux donnent la même réponse 401 ; un hash factice est vérifié quand l'email est inconnu pour éviter de révéler l'existence d'un compte par le temps de réponse.
 - Session stateless : après inscription ou connexion, l'API renvoie un jeton JWT signé HS256 (sujet = id utilisateur, validité 7 jours par défaut, `JWT_TTL`). L'interface le conserve dans le `localStorage` et l'envoie dans l'en-tête `Authorization: Bearer`.
