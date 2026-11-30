@@ -5,11 +5,25 @@
 | Composant | Technologie | Rôle |
 |---|---|---|
 | Interface | Vue.js 3, Vite, vue-router, Pinia | Application monopage (pages, validation côté client, session) |
-| Serveur web | Nginx | Sert l'interface, relaie `/api/` vers le backend |
+| Serveur web | Nginx | Sert l'interface, relaie `/api/` vers le backend, termine TLS (HTTPS) en recette |
 | Backend | Spring Boot 3.5, Java 17 | API REST, validation Bean Validation, sécurité |
 | Base de données | MongoDB | Stockage des comptes, de la roadmap et de la progression |
 
 Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`).
+
+## Déploiement
+
+| Élément | Fichier | Rôle |
+|---|---|---|
+| Image backend | `backend/Dockerfile` | Deux étapes : compilation Maven puis JRE 17 seul ; utilisateur non root ; contrôle de santé sur `/api/health` |
+| Image web | `frontend/Dockerfile` | Deux étapes : build Vite (argument `BASE_HREF`) puis Nginx avec la configuration de `frontend/nginx/` |
+| Configuration Nginx | `frontend/nginx/` | `locations.conf` (interface, fallback SPA, relais `/api/`), `http.conf` (HTTP 8080), `https.conf` (HTTPS 8443 + redirection 8080 → HTTPS) |
+| Choix HTTP/HTTPS | `frontend/nginx/40-learnai-site.sh` | Exécuté au démarrage du conteneur : selon `TLS_ENABLED`, installe `http.conf` ou `https.conf` ; génère un certificat autosigné si aucun n'est fourni |
+| Recette | `docker-compose.yml` | `mongo` + `backend` + `web` en HTTPS, ports 80/443 publiés, volumes nommés `mongo-data` et `web-certs` |
+| Environnement de test | `docker-compose.devpilot.yml` | Même pile en HTTP (port 8080 exposé, sans port publié), derrière le proxy HTTPS de la plateforme, interface sous `/test/learn-ai/` |
+| Intégration continue | `.github/workflows/ci.yml` | Tests JUnit, Vitest et de configuration de déploiement, puis construction des images et démarrage de contrôle (HTTPS + santé) |
+
+Ordre de démarrage : `mongo` (sain quand il répond à `ping`) → `backend` (sain quand `/api/health` renvoie 200) → `web`.
 
 ## Organisation du code
 
@@ -23,6 +37,7 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
   - `progress/` : document `CourseProgress` (progression d'un apprenant sur un cours, avec son origine `ProgressSource` : `LEARNING` ou `PLACEMENT`) et son dépôt.
   - `placement/` : questionnaire de positionnement. `PlacementDefinition` (modèle du fichier `src/main/resources/placement/ai-engineer.json`, validé au démarrage par `PlacementQuestionnaire`), `PlacementRules` (règles d'attribution, fonctions pures), `PlacementService` (application des validations par positionnement, résultat, point de départ), `PlacementController` (`/api/placement`), document `PlacementResult`.
   - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError`.
+  - `health/` : `HealthController` (`GET /api/health`, 200 ou 503 sans détail) et `MongoHealthConfig` (indicateur MongoDB fondé sur la commande `ping`, compatible avec toutes les versions de MongoDB et le serveur en mémoire des tests).
 - `frontend/src/`
   - `views/` : `LoginView` (connexion), `RegisterView` (inscription), `RoadmapView` (roadmap : progression globale et parcours d'étapes), `PlacementView` (questionnaire de positionnement : introduction, une question par écran avec barre de progression, résultat), `ProfileView` (profil : email, dernier positionnement, lien pour le refaire), `CourseView` (page de cours : en-tête avec durée estimée, sommaire, section courante, boutons précédent/suivant ; section dans l'URL `?section=n` ; chargée à la demande).
   - `markdown.js` : rendu Markdown (markdown-it, HTML brut échappé) avec coloration syntaxique (highlight.js, langages python, bash, json, javascript, yaml) et formules KaTeX ; les chemins d'images relatifs sont résolus vers `api/courses/` ; `components/MarkdownContent.vue` affiche ce rendu.
@@ -177,7 +192,7 @@ Affichage côté interface : `components/statuses.js` regroupe les fonctions pur
 - Expiration glissante (7 jours d'inactivité) : le filtre `JwtAuthenticationFilter` repose le cookie avec un nouveau jeton de la même session dès que le jeton présenté a plus de `JWT_RENEW_AFTER` (1 h) d'ancienneté, et indique la nouvelle échéance dans l'en-tête `X-Session-Expires`, que le client API transmet au store d'authentification. Sans requête pendant 7 jours, le jeton expire. La précision de l'inactivité est donc de 1 h.
 - Déconnexion (`POST /api/auth/logout`) : le `sid` de la session est inscrit dans `revoked_sessions` jusqu'à l'expiration maximale de ses jetons, et le cookie est effacé. Le filtre refuse ensuite tout jeton de cette session (même copié ou renouvelé) ; les autres appareils restent connectés. Le filtre consulte cette collection à chaque requête authentifiée (lecture par clé primaire).
 - Blocage après échecs (`LoginAttemptService`) : 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) bloquent l'email 15 minutes (`LOGIN_LOCK_DURATION`), réponse 429. Incrément atomique (`findAndModify`). Pendant le blocage, le mot de passe n'est pas vérifié. Les emails inconnus sont traités à l'identique, pour ne pas révéler l'existence d'un compte.
-- Toutes les routes API exigent la session, sauf l'inscription, la connexion, la déconnexion, les images des cours (`/api/courses/assets/**`) et `/actuator/health` ; sinon 401 JSON. Les réponses de l'API sont marquées `no-store` (en-têtes par défaut de Spring Security), comme la page `index.html` servie par Nginx, pour qu'aucune page protégée ne soit restaurée depuis le cache après déconnexion.
+- Toutes les routes API exigent la session, sauf l'inscription, la connexion, la déconnexion, les images des cours (`/api/courses/assets/**`) et les sondes de santé (`/api/health`, `/actuator/health`) ; sinon 401 JSON. Les réponses de l'API sont marquées `no-store` (en-têtes par défaut de Spring Security), comme la page `index.html` servie par Nginx, pour qu'aucune page protégée ne soit restaurée depuis le cache après déconnexion.
 - Côté interface, le store ne garde que l'utilisateur et l'échéance (`expiresAt`) ; une échéance dépassée est traitée comme une déconnexion. Les gardes du routeur (`requiresAuth`) s'appliquent à chaque navigation, y compris le retour arrière : après déconnexion, toute page protégée renvoie vers `/login` sans requête à l'API. Une réponse 401 ferme aussi la session locale.
 - Après connexion, l'apprenant arrive sur son tableau de bord (`/roadmap`) : une seule requête de connexion (BCrypt, environ 0,1 s) puis le chargement de la roadmap ; des tests backend et Vitest vérifient un délai inférieur à 2 secondes. Le paramètre `redirect` n'est suivi que s'il désigne un chemin interne (pas de redirection ouverte).
 
@@ -188,4 +203,6 @@ Affichage côté interface : `components/statuses.js` regroupe les fonctions pur
 
 - **Préfixe d'URL** : l'interface est construite avec `BASE_HREF` (base Vite et historique du routeur) et appelle l'API relativement à ce préfixe, ce qui permet de la servir sous un sous-chemin.
 - **Tests** : Vitest + Vue Test Utils pour l'interface ; tests d'intégration `@SpringBootTest` + MockMvc pour l'API, sur un serveur MongoDB en mémoire (mongo-java-server) afin de ne dépendre ni de Docker ni d'un service externe.
+- **TLS terminé par Nginx** en recette (TLS 1.2 et 1.3) : le backend reçoit `X-Forwarded-Proto: https` et pose un cookie de session `Secure`. Le même conteneur sait fonctionner en HTTP simple (`TLS_ENABLED=false`) lorsqu'un proxy amont assure déjà HTTPS.
+- **Tests de la configuration de déploiement** (`deploy-tests/`, runner `node:test`, sans dépendance) : structure des fichiers compose (volumes nommés, ordre de démarrage), Dockerfiles multi-étapes, configuration Nginx et script de choix HTTP/HTTPS (exécuté réellement, génération du certificat comprise). Docker n'étant pas requis, le démarrage réel des conteneurs est contrôlé par la CI.
 - **MongoDB 4.4 en conteneur** : choisi par défaut car les versions 5 et plus exigent l'instruction CPU AVX ; remplaçable via `MONGO_IMAGE`.

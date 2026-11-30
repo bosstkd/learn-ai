@@ -267,6 +267,17 @@ En cas de 403, `errors` liste les prérequis manquants (identifiant du cours ver
 
 Images utilisées dans le contenu des cours (ex. `/api/courses/assets/vector-addition.svg`). Publique (chargée par les balises `<img>`, pour lesquelles aucune authentification n'est demandée), mise en cache une heure. 404 si le fichier n'existe pas.
 
+## GET /api/health
+
+Endpoint de santé public, joignable à travers Nginx (ex. `https://recette.example/api/health`).
+
+| Statut | Corps | Signification |
+|---|---|---|
+| 200 | `{ "status": "UP" }` | Backend démarré et MongoDB joignable |
+| 503 | `{ "status": "DOWN" }` | Backend démarré mais une dépendance (MongoDB) ne répond pas |
+
+Aucun détail interne n'est renvoyé. Utilisé par le contrôle de santé du conteneur `backend`.
+
 ## GET /actuator/health
 
-Sonde de santé publique : `{ "status": "UP" }`.
+Sonde de santé Spring Boot équivalente (même statut, même code HTTP), accessible uniquement à l'intérieur du réseau Docker (Nginx ne relaie que `/api/`).

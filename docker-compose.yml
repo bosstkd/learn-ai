@@ -1,0 +1,66 @@
+# Environnement de recette : `docker compose up -d --build` démarre MongoDB, le backend et le frontend
+# (Nginx en HTTPS). Secrets et réglages : fichier .env non versionné (voir docs/02-installation.md).
+name: learn-ai
+
+services:
+  mongo:
+    # MongoDB 4.4 : ne requiert pas AVX (MongoDB >= 5 l'exige). Surchargeable via MONGO_IMAGE.
+    image: ${MONGO_IMAGE:-mongo:4.4}
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    image: learn-ai-backend:${APP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      MONGODB_HOST: mongo
+      MONGODB_PORT: "27017"
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-learnai}
+      # Secret >= 32 caractères (openssl rand -base64 48) ; vide => clé aléatoire à chaque démarrage.
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_TTL: ${JWT_TTL:-P7D}
+      JWT_RENEW_AFTER: ${JWT_RENEW_AFTER:-PT1H}
+      # Nginx transmet X-Forwarded-Proto=https : cookie de session « Secure ».
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-PT15M}
+      ROADMAP_SEED: ${ROADMAP_SEED:-true}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        BASE_HREF: ${BASE_HREF:-/}
+    image: learn-ai-web:${APP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      # HTTPS sur 8443 ; 8080 redirige vers HTTPS. Certificat absent du volume => autosigné.
+      TLS_ENABLED: "true"
+      TLS_SERVER_NAME: ${TLS_SERVER_NAME:-localhost}
+      HTTPS_PUBLIC_PORT: ${HTTPS_PORT:-443}
+    volumes:
+      # Certificat TLS (tls.crt / tls.key) persistant ; y copier le certificat de recette.
+      - web-certs:/etc/nginx/certs
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:8080"
+      - "${HTTPS_PORT:-443}:8443"
+
+volumes:
+  mongo-data:
+  web-certs:

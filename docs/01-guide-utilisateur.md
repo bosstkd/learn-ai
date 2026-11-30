@@ -2,6 +2,10 @@
 
 L'interface de Learn AI est en anglais. Ce guide reprend les libellés tels qu'ils apparaissent à l'écran.
 
+## Accéder à l'application
+
+L'application s'ouvre dans un navigateur web récent, à l'adresse communiquée par l'équipe (en recette, une adresse commençant par `https://`). La connexion est chiffrée : le navigateur affiche un cadenas. Si vous saisissez l'adresse avec `http://`, vous êtes automatiquement redirigé vers la version sécurisée. En recette, le navigateur peut signaler un certificat « non reconnu » : c'est normal tant que l'équipe n'a pas installé de certificat officiel ; acceptez l'avertissement uniquement sur l'adresse de recette indiquée par l'équipe.
+
 ## Créer un compte
 
 Créer un compte permet de sauvegarder sa progression dans la roadmap AI engineer.

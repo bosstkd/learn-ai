@@ -1,4 +1,5 @@
-# Environnement de test complet : MongoDB + backend Spring Boot + web (Nginx + interface Vue.js).
+# Environnement de test DevPilot : MongoDB + backend Spring Boot + web (Nginx + interface Vue.js) en HTTP.
+# Recette en HTTPS : voir docker-compose.yml.
 services:
   mongo:
     # MongoDB 4.4 : ne requiert pas AVX (MongoDB >= 5 l'exige). Surchargeable via MONGO_IMAGE.
@@ -44,8 +45,12 @@ services:
       args:
         BASE_HREF: ${BASE_HREF:-/test/learn-ai/}
     restart: unless-stopped
+    environment:
+      # HTTP sur 8080 : le TLS est assuré par le proxy amont de l'environnement de test.
+      TLS_ENABLED: "false"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     expose:
       - "8080"
 

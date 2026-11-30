@@ -5,7 +5,7 @@
 | Usage | Outils |
 |---|---|
 | Développement | Java 17, Maven 3.8+, Node.js 22 (npm), MongoDB 4.2 ou plus récent |
-| Déploiement | Docker et Docker Compose |
+| Déploiement | Docker et Docker Compose v2 (BuildKit) |
 
 ## Variables d'environnement
 
@@ -39,16 +39,32 @@ Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le
 
 ### Docker Compose
 
+Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.yml` (test), depuis l'environnement ou un fichier `.env` à la racine (non versionné).
+
 | Variable | Défaut | Description |
 |---|---|---|
-| `JWT_SECRET` | vide | Transmis au backend |
+| `JWT_SECRET` | vide | Transmis au backend (à définir en recette) |
 | `JWT_TTL` | `P7D` | Transmis au backend (expiration des sessions après inactivité) |
 | `JWT_RENEW_AFTER` | `PT1H` | Transmis au backend (délai de renouvellement des jetons) |
 | `COOKIE_SECURE` | `auto` | Transmis au backend (cookie de session `Secure`) |
 | `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_DURATION` | `5`, `PT15M` | Transmis au backend (blocage après échecs de connexion) |
 | `ROADMAP_SEED` | `true` | Transmis au backend (chargement de la roadmap de base) |
-| `BASE_HREF` | `/test/learn-ai/` | Transmis au build de l'interface |
 | `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB (4.4 ne requiert pas l'instruction CPU AVX ; utiliser `mongo:7` sur un processeur compatible) |
+| `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
+| `MONGODB_DATABASE` | `learnai` | Recette uniquement : nom de la base |
+| `HTTP_PORT` | `80` | Recette uniquement : port publié en HTTP (redirige vers HTTPS) |
+| `HTTPS_PORT` | `443` | Recette uniquement : port publié en HTTPS (utilisé aussi dans la redirection) |
+| `TLS_SERVER_NAME` | `localhost` | Recette uniquement : nom DNS du certificat autosigné généré si aucun certificat n'est fourni |
+| `APP_VERSION` | `latest` | Recette uniquement : étiquette des images construites (`learn-ai-backend`, `learn-ai-web`) |
+
+### Conteneur web (Nginx)
+
+| Variable | Défaut | Description |
+|---|---|---|
+| `TLS_ENABLED` | `false` | `true` : HTTPS sur le port 8443 du conteneur, le port 8080 redirige vers HTTPS. `false` : HTTP sur 8080 (TLS assuré par un proxy amont). Toute autre valeur empêche le démarrage. |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | `/etc/nginx/certs/tls.crt`, `/etc/nginx/certs/tls.key` | Certificat (chaîne complète) et clé privée au format PEM |
+| `TLS_SERVER_NAME` | `localhost` | Nom placé dans le certificat autosigné |
+| `HTTPS_PUBLIC_PORT` | `443` | Port HTTPS vu par le navigateur, utilisé dans la redirection HTTP → HTTPS |
 
 ## Démarrage en développement
 
@@ -112,39 +128,90 @@ Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la c
 
 ## Tests
 
-- Tout : `./devpilot-verify.sh` à la racine (compilation, tests backend, tests Vitest, build de l'interface). Aucun service externe n'est requis : les tests d'intégration utilisent un serveur MongoDB en mémoire.
+- Tout : `./devpilot-verify.sh` à la racine (compilation, tests backend, tests de la configuration de déploiement, tests Vitest, build de l'interface). Aucun service externe ni Docker n'est requis : les tests d'intégration utilisent un serveur MongoDB en mémoire.
 - Backend seul : `cd backend && mvn test`.
 - Interface seule : `cd frontend && npm test`.
+- Configuration de déploiement seule : `node --test deploy-tests/*.test.mjs` (fichiers compose, Dockerfiles, Nginx, script TLS ; `openssl` requis pour le test de génération de certificat, ignoré sinon).
 
-## Déploiement avec Docker
+## Intégration continue
+
+Le pipeline `.github/workflows/ci.yml` (GitHub Actions) s'exécute à chaque push sur `main` et sur chaque pull request :
+
+1. `backend` : `mvn -B verify` (tests JUnit) ;
+2. `frontend` : `npm ci`, `npm test` (tests Vitest) puis build ;
+3. `deployment` : tests de la configuration de déploiement ;
+4. `images` (seulement si les trois précédents réussissent) : validation des fichiers compose, construction des images, démarrage de la pile de recette, puis contrôle de `https://localhost/api/health` (200), de la page d'accueil en HTTPS et de la redirection HTTP → HTTPS ; la pile est ensuite arrêtée et ses volumes supprimés.
+
+## Déploiement en recette (HTTPS)
+
+Prérequis : Docker et Docker Compose v2, ports 80 et 443 libres (ou `HTTP_PORT` / `HTTPS_PORT`).
+
+1. Créer à la racine un fichier `.env` (jamais versionné) :
 
 ```bash
-export JWT_SECRET="$(openssl rand -base64 48)"
-docker compose -f docker-compose.devpilot.yml up -d --build
+JWT_SECRET=<résultat de : openssl rand -base64 48>
+TLS_SERVER_NAME=recette.example.org
 ```
+
+2. Démarrer toute l'application en une commande :
+
+```bash
+docker compose up -d --build
+```
+
+3. Vérifier : `docker compose ps` doit afficher les trois services `healthy`, puis `curl -k https://localhost/api/health` doit répondre `{"status":"UP"}` (code 200).
 
 Services démarrés :
 
 | Service | Rôle |
 |---|---|
 | `mongo` | Base MongoDB, données dans le volume nommé `mongo-data` |
-| `backend` | API Spring Boot (port 8080 interne) |
-| `web` | Nginx (port 8080) : sert l'interface et relaie `/api/` vers `backend` |
+| `backend` | API Spring Boot (port 8080 interne, non publié) |
+| `web` | Nginx : HTTPS (port 443 → 8443), HTTP (port 80 → 8080, redirection permanente vers HTTPS) ; sert l'interface et relaie `/api/` vers `backend` |
 
-Aucun port n'est publié par le fichier compose : placer un reverse proxy devant le service `web`. Si l'application est exposée sous un préfixe (ex. `/test/learn-ai/`), le proxy doit retirer ce préfixe avant de transmettre la requête et `BASE_HREF` doit lui correspondre.
+### Certificat TLS
+
+Au premier démarrage, si le volume `web-certs` ne contient pas de certificat, un certificat **autosigné** est généré pour `TLS_SERVER_NAME` (le navigateur affiche un avertissement : acceptable en recette uniquement). Pour installer un vrai certificat (ex. Let's Encrypt ou autorité interne) :
+
+```bash
+docker compose cp fullchain.pem web:/etc/nginx/certs/tls.crt
+docker compose cp privkey.pem web:/etc/nginx/certs/tls.key
+docker compose restart web
+```
+
+Le certificat est conservé dans le volume `web-certs` entre les redémarrages. Pour revenir au certificat autosigné, supprimer ces deux fichiers puis redémarrer `web`.
+
+### Mise à jour
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Les données (volume `mongo-data`) et le certificat (volume `web-certs`) sont conservés ; la roadmap et le contenu des cours sont rechargés au démarrage du backend. `docker compose down -v` supprime les volumes, donc **toutes les données**.
+
+## Environnement de test (DevPilot)
+
+```bash
+docker compose -f docker-compose.devpilot.yml up -d --build
+```
+
+Même pile, mais `web` écoute en HTTP sur le port 8080 (déclaré avec `expose`, aucun port publié) : un reverse proxy HTTPS amont doit être placé devant. L'interface est construite pour le préfixe `/test/learn-ai/` ; le proxy doit retirer ce préfixe avant de transmettre la requête.
 
 ## Sauvegarde et restauration
 
 Sauvegarde de la base :
 
 ```bash
-docker compose -f docker-compose.devpilot.yml exec -T mongo mongodump --db learnai --archive > learnai-$(date +%F).archive
+docker compose exec -T mongo mongodump --db learnai --archive > learnai-$(date +%F).archive
 ```
 
 Restauration :
 
 ```bash
-docker compose -f docker-compose.devpilot.yml exec -T mongo mongorestore --drop --archive < learnai-AAAA-MM-JJ.archive
+docker compose exec -T mongo mongorestore --drop --archive < learnai-AAAA-MM-JJ.archive
 ```
+
+Ajouter `-f docker-compose.devpilot.yml` après `docker compose` pour l'environnement de test.
 
 Les mots de passe sont stockés hachés (BCrypt) ; les sauvegardes restent néanmoins des données personnelles (emails) à protéger.

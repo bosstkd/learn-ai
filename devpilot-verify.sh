@@ -6,6 +6,9 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 echo "== Backend : compilation + tests (Maven) =="
 (cd "$ROOT/backend" && mvn -B -q verify)
 
+echo "== Configuration de déploiement : compose, Dockerfiles, Nginx/TLS (node:test) =="
+node --test "$ROOT"/deploy-tests/*.test.mjs
+
 echo "== Frontend : installation, tests (Vitest) et build (Vite) =="
 cd "$ROOT/frontend"
 npm ci --no-audit --no-fund
