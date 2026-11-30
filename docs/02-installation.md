@@ -26,7 +26,7 @@
 | `LOGIN_LOCK_DURATION` | `PT15M` | Durée du blocage (format ISO-8601) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
-| `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : au plus 15 questions et moins de 5 minutes estimées, sinon le démarrage échoue. |
+| `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : de 10 à 15 questions et moins de 10 minutes estimées, sinon le démarrage échoue. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.
@@ -120,9 +120,9 @@ La durée estimée affichée en en-tête du cours est le champ `durationMinutes`
 Le questionnaire est décrit dans `backend/src/main/resources/placement/ai-engineer.json` (en anglais) :
 
 - `goalQuestion` : question d'objectif ; chaque option a un libellé et un conseil (`focus`) affiché avec le résultat.
-- `domains` : un thème par étape de la roadmap couverte (`stepId`), dans l'ordre de la roadmap ; `partialCourses` liste les cours validés en cas de maîtrise partielle ; `selfAssessment` est l'auto-évaluation (options de niveau 0 à 3) ; `knowledge` contient les questions de connaissance (`correctOptionId` désigne la bonne réponse, jamais envoyée au navigateur).
+- `domains` : la banque de questions par thème, un thème par module de la roadmap (`stepId`, un seul thème par module), dans l'ordre de la roadmap ; `knowledge` contient les questions du thème (`correctOptionId` désigne la bonne réponse, jamais envoyée au navigateur ; prévoir une option `idk` « I don't know »). Un thème dont le score atteint 80 % valide tous les cours de son module.
 - `levels` : niveaux de départ, un par nombre de thèmes maîtrisés à la suite (0 à nombre de thèmes).
-- `estimatedSeconds` : durée estimée de chaque question ; le total doit rester sous 5 minutes et le nombre de questions à 15 au plus.
+- `estimatedSeconds` : durée estimée de chaque question ; le total doit rester sous 10 minutes et le nombre de questions (objectif compris) entre 10 et 15.
 
 Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la collection `placement_results`.
 

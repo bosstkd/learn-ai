@@ -17,18 +17,6 @@
       "id": "programming",
       "label": "Programming",
       "stepId": "python",
-      "partialCourses": ["python-basics", "python-data-structures"],
-      "selfAssessment": {
-        "id": "programming-self",
-        "prompt": "How would you describe your Python programming experience?",
-        "estimatedSeconds": 20,
-        "options": [
-          { "id": "none", "label": "I have never programmed", "level": 0 },
-          { "id": "basic", "label": "I wrote a few scripts or know another language a little", "level": 1 },
-          { "id": "comfortable", "label": "I write Python regularly: functions, lists, dictionaries, modules", "level": 2 },
-          { "id": "advanced", "label": "I build Python projects with classes, packages, NumPy and pandas", "level": 3 }
-        ]
-      },
       "knowledge": [
         {
           "id": "programming-len",
@@ -72,18 +60,6 @@
       "id": "math",
       "label": "Mathematics",
       "stepId": "mathematics",
-      "partialCourses": ["math-linear-algebra"],
-      "selfAssessment": {
-        "id": "math-self",
-        "prompt": "How comfortable are you with the maths behind AI (linear algebra, calculus, probability)?",
-        "estimatedSeconds": 20,
-        "options": [
-          { "id": "none", "label": "Not at all: school maths feels far away", "level": 0 },
-          { "id": "basic", "label": "I remember the basics: functions and equations", "level": 1 },
-          { "id": "comfortable", "label": "I am comfortable with vectors, matrices, derivatives and probabilities", "level": 2 },
-          { "id": "advanced", "label": "I use linear algebra, calculus and statistics routinely", "level": 3 }
-        ]
-      },
       "knowledge": [
         {
           "id": "math-dot-product",
@@ -127,18 +103,6 @@
       "id": "ml",
       "label": "Machine learning",
       "stepId": "machine-learning",
-      "partialCourses": ["ml-fundamentals"],
-      "selfAssessment": {
-        "id": "ml-self",
-        "prompt": "What is your experience with machine learning?",
-        "estimatedSeconds": 20,
-        "options": [
-          { "id": "none", "label": "None", "level": 0 },
-          { "id": "basic", "label": "I know the main ideas from articles or videos", "level": 1 },
-          { "id": "comfortable", "label": "I have trained models with scikit-learn or a similar library", "level": 2 },
-          { "id": "advanced", "label": "I design, evaluate and tune ML models in my work", "level": 3 }
-        ]
-      },
       "knowledge": [
         {
           "id": "ml-regression",
@@ -177,12 +141,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "dl",
+      "label": "Deep learning",
+      "stepId": "deep-learning",
+      "knowledge": [
+        {
+          "id": "dl-activation",
+          "prompt": "Why does a neural network need non-linear activation functions such as ReLU?",
+          "estimatedSeconds": 25,
+          "correctOptionId": "nonlinear",
+          "options": [
+            { "id": "speed", "label": "They make training faster on GPUs" },
+            { "id": "nonlinear", "label": "Without them, stacked layers collapse into a single linear function" },
+            { "id": "size", "label": "They reduce the number of parameters" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "dl-backprop",
+          "prompt": "What does backpropagation compute during training?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "gradients",
+          "options": [
+            { "id": "gradients", "label": "The gradient of the loss with respect to every weight" },
+            { "id": "predictions", "label": "The predictions of the network on new data" },
+            { "id": "architecture", "label": "The best number of layers for the task" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "dl-attention",
+          "prompt": "In a transformer, what does the attention mechanism let each token do?",
+          "estimatedSeconds": 25,
+          "correctOptionId": "weigh",
+          "options": [
+            { "id": "weigh", "label": "Weigh the other tokens of the sequence to build its representation" },
+            { "id": "skip", "label": "Skip the tokens it does not need to read" },
+            { "id": "compress", "label": "Compress the vocabulary into fewer tokens" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        }
+      ]
     }
   ],
   "levels": [
     { "id": "BEGINNER", "title": "Beginner", "description": "You start from the beginning of the roadmap, with the Python foundations." },
     { "id": "PROGRAMMER", "title": "Python programmer", "description": "Your Python skills are solid: you start with the mathematics of AI." },
     { "id": "QUANTITATIVE", "title": "Quantitative programmer", "description": "Python and maths are covered: you start with machine learning." },
-    { "id": "PRACTITIONER", "title": "Machine learning practitioner", "description": "You already master the foundations: you start with deep learning." }
+    { "id": "PRACTITIONER", "title": "Machine learning practitioner", "description": "You already master Python, maths and machine learning: you start with deep learning." },
+    { "id": "DEEP_LEARNER", "title": "Deep learning practitioner", "description": "Python, maths, machine learning and deep learning are covered: you start with large language models." }
   ]
 }

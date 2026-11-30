@@ -8,11 +8,12 @@ import java.util.List;
 
 /**
  * Niveau de départ attribué. {@code placementValidatedCourses} : cours marqués « validés par positionnement »
- * lors de ce passage (hors cours déjà validés par examen).
+ * lors de ce passage (hors cours déjà validés par examen). {@code masteryThresholdPercent} : score de
+ * validation d'un module.
  */
 public record PlacementResponse(LevelView level, GoalView goal, List<DomainAssessment> domains,
                                 List<CourseRef> placementValidatedCourses, StartingPoint startingPoint,
-                                Instant completedAt) {
+                                Instant completedAt, int masteryThresholdPercent) {
 
     public record LevelView(String id, String title, String description) {
     }

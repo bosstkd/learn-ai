@@ -1,11 +1,15 @@
 package com.learnai.placement;
 
-/** Maîtrise d'un domaine déduite des réponses au questionnaire. */
+/** Maîtrise d'un thème déduite du score obtenu à ses questions. */
 public enum Mastery {
-    /** Rien n'est validé. */
+    /** Score inférieur au seuil : rien n'est validé. */
     NONE,
-    /** Les cours d'introduction du domaine ({@code partialCourses}) sont validés. */
+    /**
+     * Ancien résultat (questionnaire sans seuil de score) : n'est plus attribué, conservé pour relire les
+     * résultats enregistrés auparavant.
+     */
+    @Deprecated
     PARTIAL,
-    /** Tous les cours de l'étape du domaine sont validés. */
+    /** Score ≥ {@link PlacementRules#MASTERY_THRESHOLD_PERCENT} % : tous les cours de l'étape sont validés. */
     MASTERED
 }

@@ -5,7 +5,6 @@ import com.learnai.placement.PlacementDefinition.Domain;
 import com.learnai.placement.PlacementDefinition.GoalOption;
 import com.learnai.placement.PlacementDefinition.KnowledgeQuestion;
 import com.learnai.placement.PlacementDefinition.Option;
-import com.learnai.placement.PlacementDefinition.SelfOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,23 +14,21 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Règles d'attribution du niveau de départ (fonctions pures).
+ * Règles de positionnement (fonctions pures).
  * <p>
- * Pour chaque domaine : {@code self} = niveau auto-déclaré (0..3), {@code correct} = bonnes réponses aux
- * questions de connaissance, {@code total} = nombre de ces questions.
+ * Pour chaque thème : score = bonnes réponses / questions du thème (« I don't know » compte comme faux).
  * <ul>
- *   <li>MASTERED : toutes les réponses justes et {@code self >= 2}, ou une seule erreur et {@code self = 3} ;</li>
- *   <li>PARTIAL : sinon, au plus une erreur et {@code self >= 1} ;</li>
- *   <li>NONE : sinon (une auto-évaluation élevée sans preuve ne valide rien).</li>
+ *   <li>MASTERED si score ≥ {@value #MASTERY_THRESHOLD_PERCENT} % : tous les cours de l'étape (module) du thème
+ *   sont validés ;</li>
+ *   <li>NONE sinon : rien n'est validé.</li>
  * </ul>
- * Niveau de départ = nombre de domaines MASTERED consécutifs depuis le début de la roadmap.
- * Cours validés par positionnement : tous ceux de l'étape d'un domaine MASTERED, les {@code partialCourses}
- * d'un domaine PARTIAL, dans l'ordre de la roadmap.
+ * Niveau de départ = nombre de thèmes MASTERED consécutifs depuis le début de la roadmap. Cours à valider :
+ * ceux des étapes maîtrisées, dans l'ordre de la roadmap (un thème maîtrisé après un trou est validé aussi).
  */
 public final class PlacementRules {
 
-    public static final int MAX_SELF_LEVEL = 3;
-    static final int COMFORTABLE = 2;
+    /** Seuil de validation d'un module (inclus). */
+    public static final int MASTERY_THRESHOLD_PERCENT = 80;
 
     private PlacementRules() {
     }
@@ -56,20 +53,14 @@ public final class PlacementRules {
         int leadingMastered = 0;
         boolean leading = true;
         for (Domain d : definition.domains()) {
-            int self = d.selfAssessment().options().stream()
-                    .filter(o -> o.id().equals(answers.get(d.selfAssessment().id())))
-                    .mapToInt(SelfOption::level).findFirst().orElseThrow();
+            int total = d.knowledge().size();
             int correct = (int) d.knowledge().stream()
                     .filter(k -> k.correctOptionId().equals(answers.get(k.id()))).count();
-            Mastery mastery = mastery(self, correct, d.knowledge().size());
-            domains.add(new DomainAssessment(d.id(), d.label(), self, correct, d.knowledge().size(), mastery));
-
-            List<String> stepCourses = coursesByStep.getOrDefault(d.stepId(), List.of());
+            Mastery mastery = mastery(correct, total);
+            domains.add(new DomainAssessment(d.id(), d.label(), d.stepId(), correct, total,
+                    scorePercent(correct, total), mastery));
             if (mastery == Mastery.MASTERED) {
-                courses.addAll(stepCourses);
-            } else if (mastery == Mastery.PARTIAL) {
-                // Ordre de la roadmap ; les cours absents de la roadmap sont ignorés.
-                stepCourses.stream().filter(d.partialCourses()::contains).forEach(courses::add);
+                courses.addAll(coursesByStep.getOrDefault(d.stepId(), List.of()));
             }
             leading = leading && mastery == Mastery.MASTERED;
             if (leading) {
@@ -80,15 +71,15 @@ public final class PlacementRules {
                 List.copyOf(courses));
     }
 
-    static Mastery mastery(int self, int correct, int total) {
-        int mistakes = total - correct;
-        if ((mistakes == 0 && self >= COMFORTABLE) || (mistakes <= 1 && self == MAX_SELF_LEVEL)) {
-            return Mastery.MASTERED;
-        }
-        if (mistakes <= 1 && self >= 1) {
-            return Mastery.PARTIAL;
-        }
-        return Mastery.NONE;
+    /** Score en pourcentage, arrondi à l'entier inférieur (0 si le thème n'a pas de question). */
+    static int scorePercent(int correct, int total) {
+        return total <= 0 ? 0 : correct * 100 / total;
+    }
+
+    /** Comparaison exacte en entiers (pas d'arrondi) : {@code correct / total >= 80 %}. */
+    static Mastery mastery(int correct, int total) {
+        boolean reached = total > 0 && correct * 100 >= MASTERY_THRESHOLD_PERCENT * total;
+        return reached ? Mastery.MASTERED : Mastery.NONE;
     }
 
     /** Erreurs par question (vide si les réponses sont complètes et valides). */
@@ -97,8 +88,6 @@ public final class PlacementRules {
         optionsByQuestion.put(definition.goalQuestion().id(),
                 definition.goalQuestion().options().stream().map(GoalOption::id).toList());
         for (Domain d : definition.domains()) {
-            optionsByQuestion.put(d.selfAssessment().id(),
-                    d.selfAssessment().options().stream().map(SelfOption::id).toList());
             for (KnowledgeQuestion k : d.knowledge()) {
                 optionsByQuestion.put(k.id(), k.options().stream().map(Option::id).toList());
             }

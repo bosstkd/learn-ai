@@ -19,14 +19,20 @@
 
     <div v-else-if="questionnaire && !started" class="placement-card" data-test="placement-intro">
       <p>
-        Answer {{ questionnaire.totalQuestions }} short questions about programming, maths, machine learning and
-        your goal. It takes about {{ questionnaire.estimatedMinutes }} minutes.
+        Answer {{ questionnaire.totalQuestions }} short questions about Python, maths, machine learning, deep learning
+        and your goal. It takes about {{ questionnaire.estimatedMinutes }} minutes.
       </p>
-      <p class="hint">
-        Courses you already master are marked “Validated by placement”: you start at the right level and can still
-        open them at any time. If you don't know an answer, choose “I don't know” rather than guessing.
+      <p class="hint" data-test="placement-rule">
+        Score {{ questionnaire.masteryThresholdPercent }}% or more on a theme and its module is marked “Validated by
+        placement”: you start at the right level and can still open those courses at any time. If you don't know an
+        answer, choose “I don't know” rather than guessing.
       </p>
-      <button type="button" data-test="start" @click="started = true">Start</button>
+      <div class="placement-actions">
+        <button type="button" data-test="start" @click="started = true">Start</button>
+        <button type="button" class="secondary-button" data-test="skip" @click="skip">
+          Skip and start with the first module
+        </button>
+      </div>
     </div>
 
     <form v-else-if="question" class="placement-card" novalidate @submit.prevent="next">
@@ -71,6 +77,11 @@
           {{ isLast ? (submitting ? 'Computing your level…' : 'See my level') : 'Next' }}
         </button>
       </div>
+      <p class="placement-skip">
+        <button type="button" class="skip-button" data-test="skip" :disabled="submitting" @click="skip">
+          Skip the questionnaire and start with the first module
+        </button>
+      </p>
     </form>
   </section>
 </template>
@@ -152,6 +163,11 @@ async function next() {
   } finally {
     submitting.value = false
   }
+}
+
+/** Ignorer le questionnaire : rien n'est validé, l'apprenant commence au premier module de la roadmap. */
+async function skip() {
+  await router.push({ name: 'roadmap' })
 }
 
 function restart() {

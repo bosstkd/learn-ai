@@ -17,23 +17,23 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
    - au moins une lettre ;
    - au moins un chiffre.
 4. Cliquez sur **Create account**.
-5. Votre compte est créé, vous êtes automatiquement connecté et redirigé vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez aussi la passer plus tard et rejoindre la roadmap via le lien **Roadmap** de la barre du haut.
+5. Votre compte est créé, vous êtes automatiquement connecté et redirigé vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
 
 ## Trouver son niveau de départ (questionnaire de positionnement)
 
-Le questionnaire de positionnement vous évite de refaire ce que vous maîtrisez déjà. Il compte 13 questions et prend moins de 5 minutes.
+Le questionnaire de positionnement vous évite de refaire ce que vous maîtrisez déjà. Il compte 13 questions (de 10 à 15 selon la version du questionnaire) et prend environ 5 minutes, toujours moins de 10.
 
 1. Ouvrez-le depuis la roadmap (lien **Take the 5-minute placement questionnaire**) ou depuis votre profil (**Profile** dans la barre du haut, puis **Take the placement questionnaire**).
-2. Une page d'introduction rappelle le nombre de questions et la durée : cliquez sur **Start**.
-3. Une question s'affiche à la fois, avec la mention **Question 3 of 13**, le thème (votre objectif, Programming, Mathematics, Machine learning) et une barre de progression.
+2. Une page d'introduction rappelle le nombre de questions, la durée et la règle de validation (80 % de bonnes réponses sur un thème) : cliquez sur **Start**.
+3. Une question s'affiche à la fois, avec la mention **Question 3 of 13**, le thème (votre objectif, Programming, Mathematics, Machine learning, Deep learning) et une barre de progression.
    - La première question porte sur votre objectif.
-   - Pour chaque thème, une question vous demande d'évaluer votre niveau, puis trois questions courtes vérifient vos connaissances.
-   - Si vous ne connaissez pas la réponse, choisissez **I don't know** plutôt que de répondre au hasard : le positionnement sera plus juste.
+   - Pour chaque thème (Python, mathématiques, machine learning, deep learning), trois questions courtes vérifient vos connaissances.
+   - Si vous ne connaissez pas la réponse, choisissez **I don't know** plutôt que de répondre au hasard : le positionnement sera plus juste (cette réponse compte comme fausse).
 4. Choisissez une réponse puis cliquez sur **Next** (le bouton reste grisé tant qu'aucune réponse n'est choisie). **Previous** permet de revenir modifier une réponse.
 5. À la dernière question, cliquez sur **See my level**. Le résultat s'affiche :
    - votre **niveau de départ** (par exemple **Python programmer**) et sa description ;
    - le cours par lequel commencer (**Start with ...**), cliquable ;
-   - pour chaque thème : **Mastered** (maîtrisé), **Partly known** (en partie connu) ou **To learn** (à apprendre), avec votre nombre de bonnes réponses ;
+   - pour chaque thème : **Mastered** (maîtrisé) ou **To learn** (à apprendre), avec votre score en pourcentage et votre nombre de bonnes réponses ;
    - la liste des cours marqués **Validated by placement** ;
    - un conseil lié à votre objectif.
 6. Cliquez sur **Go to my roadmap** pour reprendre votre parcours.
@@ -46,14 +46,18 @@ Les niveaux possibles :
 | Python programmer | Étape Mathematics |
 | Quantitative programmer | Étape Machine Learning |
 | Machine learning practitioner | Étape Deep Learning |
+| Deep learning practitioner | Étape Large Language Models |
 
-Règles appliquées à chaque thème :
+Règle appliquée à chaque thème : votre score est le pourcentage de bonnes réponses aux questions du thème.
 
-- **Mastered** : les trois réponses sont justes et vous vous dites au moins à l'aise, ou une seule erreur avec un niveau déclaré avancé. Tous les cours de l'étape correspondante sont validés par positionnement.
-- **Partly known** : au plus une erreur et un niveau déclaré au moins « basique ». Seuls les cours d'introduction du thème sont validés (Python Basics et Data Structures in Python, Linear Algebra, Machine Learning Fundamentals).
-- **To learn** : sinon. Se déclarer avancé sans répondre juste ne valide rien.
+- **Mastered** : score d'au moins 80 %. Avec trois questions par thème, il faut donc les trois bonnes réponses (2 sur 3 = 66 %). Tous les cours du module correspondant (Python, Mathematics, Machine Learning ou Deep Learning) sont validés par positionnement.
+- **To learn** : score inférieur à 80 %. Rien n'est validé pour ce thème.
 
 Le niveau correspond au nombre de thèmes maîtrisés à la suite depuis le début de la roadmap. Les cours validés par positionnement comptent comme validés (ils débloquent l'étape suivante et entrent dans le pourcentage de progression) et restent consultables à tout moment ; sur la roadmap, leur pastille indique **Validated by placement**.
+
+### Ignorer le questionnaire
+
+Le questionnaire est facultatif. Sur la page d'introduction, cliquez sur **Skip and start with the first module** (ou, pendant le questionnaire, sur **Skip the questionnaire and start with the first module**) : aucune réponse n'est enregistrée, aucun cours n'est validé et vous arrivez sur la roadmap, où le premier module (Python) est ouvert. Vous pourrez passer le questionnaire plus tard depuis la roadmap ou votre profil.
 
 ### Refaire le questionnaire
 

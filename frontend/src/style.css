@@ -112,4 +112,6 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .placement-goal { margin-top: 1rem; }
 .placement-actions { display: flex; gap: 1rem; align-items: center; }
 .button-link { display: inline-block; background: #1e3a8a; color: #fff; text-decoration: none; border-radius: 4px; padding: 0.6rem 1.2rem; }
+.placement-skip { margin: 1rem 0 0; text-align: center; }
+.skip-button { width: auto; background: transparent; color: #475569; border: 0; padding: 0.2rem; text-decoration: underline; font-size: 0.9rem; }
 .secondary-button { width: auto; background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; }

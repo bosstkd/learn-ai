@@ -129,7 +129,7 @@ Collection `placement_results` (un document par apprenant, remplacé à chaque p
 | `questionnaireId` | string | Questionnaire utilisé |
 | `answers` | objet | Réponses : identifiant de question vers identifiant d'option |
 | `goalId`, `levelId`, `levelTitle` | string | Objectif choisi, niveau attribué |
-| `domains` | tableau | Par thème : `selfLevel`, `correctAnswers`, `knowledgeQuestions`, `mastery` (`NONE`, `PARTIAL`, `MASTERED`) |
+| `domains` | tableau | Par thème : `stepId`, `correctAnswers`, `knowledgeQuestions`, `scorePercent`, `mastery` (`NONE`, `MASTERED` ; `PARTIAL` et `selfLevel` sur les anciens résultats seulement) |
 | `placementCourses` | tableau | Cours validés par positionnement lors de ce passage (`id`, `title`) |
 | `startingPoint` | objet | Premier cours à suivre après positionnement |
 | `completedAt` | date | Date du passage |
@@ -167,12 +167,13 @@ Collection `steps` : champ supplémentaire `prerequisites` (tableau de slugs d'�
 
 ## Positionnement
 
-Règles (`PlacementRules`), pour chaque thème (programmation, maths, ML) : `self` = niveau déclaré de 0 à 3, `erreurs` = questions de connaissance ratées (sur 3).
+Banque de questions (`PlacementDefinition`) : une question d'objectif (non notée) puis, par thème (Python, maths, ML, deep learning), des questions de connaissance à choix unique ; chaque thème est rattaché à un module (`stepId`). Contraintes vérifiées au démarrage : 10 à 15 questions, durée estimée < 10 minutes, un thème par module, `levels` = nombre de thèmes + 1.
 
-- `MASTERED` : 0 erreur et `self >= 2`, ou 1 erreur et `self = 3` ; tous les cours de l'étape du thème sont validés par positionnement.
-- `PARTIAL` : sinon, au plus 1 erreur et `self >= 1` ; seuls les `partialCourses` du thème sont validés.
-- `NONE` : sinon.
-- Niveau de départ = nombre de thèmes `MASTERED` consécutifs depuis le premier (Beginner, Python programmer, Quantitative programmer, Machine learning practitioner).
+Règles (`PlacementRules`, fonctions pures), pour chaque thème : score = bonnes réponses / questions du thème (« I don't know » compte comme faux).
+
+- `MASTERED` : score ≥ 80 % (`MASTERY_THRESHOLD_PERCENT`, comparaison exacte en entiers `correct × 100 ≥ 80 × total`, sans arrondi) ; tous les cours du module du thème sont validés par positionnement. Avec 3 questions, il faut 3/3.
+- `NONE` : sinon ; rien n'est validé.
+- Niveau de départ = nombre de thèmes `MASTERED` consécutifs depuis le premier (Beginner, Python programmer, Quantitative programmer, Machine learning practitioner, Deep learning practitioner). Un thème maîtrisé après un thème non maîtrisé valide quand même son module.
 - Point de départ = premier cours non validé de la première étape non validée, après application.
 
 Application (`PlacementService.submit`) : réponses validées avant toute écriture (400 sinon) ; annulation des validations par positionnement précédentes (document supprimé, ou statut antérieur rétabli) ; puis validation des cours retenus, sauf ceux déjà validés par examen. Un cours validé par positionnement compte comme validé pour le déblocage et la progression, et reste accessible ; la roadmap le signale par `validatedByPlacement`. MongoDB n'est pas utilisé en transaction : une erreur au milieu de l'application laisserait un état partiel, corrigé en refaisant le questionnaire.

@@ -127,6 +127,7 @@ public class PlacementService {
         GoalView goal = d.goalQuestion().options().stream().filter(o -> o.id().equals(r.goalId())).findFirst()
                 .map(o -> new GoalView(o.id(), o.label(), o.focus()))
                 .orElse(new GoalView(r.goalId(), r.goalId(), ""));
-        return new PlacementResponse(level, goal, r.domains(), r.placementCourses(), r.startingPoint(), r.completedAt());
+        return new PlacementResponse(level, goal, r.domains(), r.placementCourses(), r.startingPoint(), r.completedAt(),
+                PlacementRules.MASTERY_THRESHOLD_PERCENT);
     }
 }

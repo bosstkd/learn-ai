@@ -13,13 +13,18 @@
     </p>
     <p v-else class="placement-start" data-test="placement-start">Every course of the roadmap is already validated.</p>
 
+    <p v-if="result.masteryThresholdPercent" class="hint" data-test="placement-threshold">
+      A module is validated when you score {{ result.masteryThresholdPercent }}% or more on its theme.
+    </p>
     <ul class="placement-domains" data-test="placement-domains">
       <li v-for="d in result.domains" :key="d.id" :data-test="`domain-${d.id}`">
         <span class="placement-domain-label">{{ d.label }}</span>
         <span class="badge badge--small" :class="`badge--${masteryCss(d.mastery)}`" data-test="domain-mastery">
           {{ masteryLabel(d.mastery) }}
         </span>
-        <span class="hint">{{ d.correctAnswers }} / {{ d.knowledgeQuestions }} correct answers</span>
+        <span class="hint" data-test="domain-score">
+          {{ d.scorePercent }}% ({{ d.correctAnswers }} / {{ d.knowledgeQuestions }} correct answers)
+        </span>
       </li>
     </ul>
 
@@ -43,6 +48,7 @@
 <script setup>
 defineProps({ result: { type: Object, required: true } })
 
+// PARTIAL : uniquement dans les résultats enregistrés avant le seuil de score.
 const MASTERY_LABELS = { MASTERED: 'Mastered', PARTIAL: 'Partly known', NONE: 'To learn' }
 const MASTERY_CSS = { MASTERED: 'validated', PARTIAL: 'in-progress', NONE: 'locked' }
 

@@ -163,7 +163,8 @@ Questions du positionnement, dans l'ordre de présentation, sans les bonnes rép
   "id": "ai-engineer-placement",
   "title": "Placement questionnaire",
   "totalQuestions": 13,
-  "estimatedMinutes": 4,
+  "estimatedMinutes": 5,
+  "masteryThresholdPercent": 80,
   "questions": [
     {
       "id": "goal", "domain": "goal", "domainLabel": "Your goal", "kind": "GOAL",
@@ -179,13 +180,13 @@ Questions du positionnement, dans l'ordre de présentation, sans les bonnes rép
 }
 ```
 
-`kind` : `GOAL`, `SELF_ASSESSMENT` ou `KNOWLEDGE`. `estimatedMinutes` : durée estimée totale, arrondie à la minute supérieure (le total exact reste sous 5 minutes).
+`kind` : `GOAL` (objectif, non noté) ou `KNOWLEDGE` (question notée). `domain` : `goal`, `programming`, `math`, `ml` ou `dl`. `estimatedMinutes` : durée estimée totale, arrondie à la minute supérieure (le total exact reste sous 10 minutes). `masteryThresholdPercent` : score à atteindre sur un thème pour valider son module.
 
 ## POST /api/placement
 
 Calcule le niveau de départ, marque les cours maîtrisés « validés par positionnement » et remplace le résultat précédent (les validations par positionnement précédentes sont d'abord annulées ; les validations par examen sont conservées). Jeton requis.
 
-Corps : `{ "answers": { "goal": "llm-apps", "programming-self": "advanced", "programming-len": "three", ... } }` (une réponse par question).
+Corps : `{ "answers": { "goal": "llm-apps", "programming-len": "three", "math-derivative": "idk", ... } }` (une réponse par question).
 
 | Code | Cas | Corps |
 |---|---|---|
@@ -201,17 +202,20 @@ Réponse :
   "level": { "id": "PROGRAMMER", "title": "Python programmer", "description": "Your Python skills are solid: ..." },
   "goal": { "id": "llm-apps", "label": "Build applications powered by large language models", "focus": "Move quickly ..." },
   "domains": [
-    { "id": "programming", "label": "Programming", "selfLevel": 3, "correctAnswers": 3, "knowledgeQuestions": 3, "mastery": "MASTERED" },
-    { "id": "math", "label": "Mathematics", "selfLevel": 1, "correctAnswers": 2, "knowledgeQuestions": 3, "mastery": "PARTIAL" },
-    { "id": "ml", "label": "Machine learning", "selfLevel": 0, "correctAnswers": 0, "knowledgeQuestions": 3, "mastery": "NONE" }
+    { "id": "programming", "label": "Programming", "stepId": "python", "correctAnswers": 3, "knowledgeQuestions": 3, "scorePercent": 100, "mastery": "MASTERED" },
+    { "id": "math", "label": "Mathematics", "stepId": "mathematics", "correctAnswers": 2, "knowledgeQuestions": 3, "scorePercent": 66, "mastery": "NONE" },
+    { "id": "ml", "label": "Machine learning", "stepId": "machine-learning", "correctAnswers": 0, "knowledgeQuestions": 3, "scorePercent": 0, "mastery": "NONE" },
+    { "id": "dl", "label": "Deep learning", "stepId": "deep-learning", "correctAnswers": 1, "knowledgeQuestions": 3, "scorePercent": 33, "mastery": "NONE" }
   ],
   "placementValidatedCourses": [ { "id": "python-basics", "title": "Python Basics" } ],
-  "startingPoint": { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-calculus", "courseTitle": "Calculus for ML" },
-  "completedAt": "2026-11-29T10:00:00Z"
+  "startingPoint": { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-linear-algebra", "courseTitle": "Linear Algebra" },
+  "completedAt": "2026-11-29T10:00:00Z",
+  "masteryThresholdPercent": 80
 }
 ```
 
-- `level.id` : `BEGINNER`, `PROGRAMMER`, `QUANTITATIVE` ou `PRACTITIONER` (règles dans `03-architecture.md`).
+- `level.id` : `BEGINNER`, `PROGRAMMER`, `QUANTITATIVE`, `PRACTITIONER` ou `DEEP_LEARNER` (règles dans `03-architecture.md`).
+- `domains[].scorePercent` : score du thème arrondi à l'entier inférieur ; `mastery` : `MASTERED` (score ≥ 80 %, tous les cours du module `stepId` validés) ou `NONE`. Les résultats enregistrés avant l'introduction du seuil peuvent contenir `PARTIAL`.
 - `placementValidatedCourses` : cours validés par ce passage, hors cours déjà validés par examen.
 - `startingPoint` : premier cours non validé de la première étape non validée ; `null` si tout est validé.
 

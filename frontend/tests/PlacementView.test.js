@@ -42,6 +42,37 @@ describe('PlacementView', () => {
     expect(options.credentials).toBe('same-origin')
     expect(wrapper.get('[data-test="placement-intro"]').text()).toContain('Answer 4 short questions')
     expect(wrapper.get('[data-test="placement-intro"]').text()).toContain('about 2 minutes')
+    expect(wrapper.get('[data-test="placement-intro"]').text()).toContain('deep learning')
+    expect(wrapper.get('[data-test="placement-rule"]').text()).toContain('Score 80% or more on a theme')
+  })
+
+  it('can be skipped from the introduction to start with the first module', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+    const { wrapper, router } = await openPlacement()
+    await wrapper.get('[data-test="skip"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('roadmap')
+    // Rien n'est envoyé au serveur : aucune validation par positionnement.
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/placement/questionnaire', '/api/roadmap'])
+  })
+
+  it('can be skipped in the middle of the questionnaire', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+    const { wrapper, router } = await openPlacement()
+    await wrapper.get('[data-test="start"]').trigger('click')
+    await answer(wrapper, 'llm-apps')
+    await wrapper.get('[data-test="skip"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(fetchMock.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false)
   })
 
   it('walks through the questions with a progress bar and back navigation', async () => {
@@ -76,26 +107,31 @@ describe('PlacementView', () => {
     await wrapper.get('[data-test="start"]').trigger('click')
 
     await answer(wrapper, 'llm-apps')
-    await answer(wrapper, 'advanced')
     await answer(wrapper, 'three')
+    await answer(wrapper, 'two-x')
     expect(wrapper.get('[data-test="next"]').text()).toBe('See my level')
-    await answer(wrapper, 'none')
+    await answer(wrapper, 'idk')
 
     const [url, options] = fetchMock.mock.calls[1]
     expect(url).toBe('/api/placement')
     expect(options.method).toBe('POST')
     expect(options.credentials).toBe('same-origin')
     expect(JSON.parse(options.body)).toEqual({
-      answers: { goal: 'llm-apps', 'programming-self': 'advanced', 'programming-len': 'three', 'math-self': 'none' }
+      answers: { goal: 'llm-apps', 'programming-len': 'three', 'math-derivative': 'two-x', 'dl-backprop': 'idk' }
     })
     // La roadmap est rechargée : les statuts tiennent compte des cours validés par positionnement.
     expect(fetchMock.mock.calls[2][0]).toBe('/api/roadmap')
 
     expect(wrapper.get('[data-test="placement-level"]').text()).toBe('Python programmer')
-    expect(wrapper.get('[data-test="placement-start"]').text()).toContain('Calculus for ML')
+    expect(wrapper.get('[data-test="placement-start"]').text()).toContain('Linear Algebra')
     expect(wrapper.get('[data-test="placement-courses"]').text()).toContain('Validated by placement')
-    expect(wrapper.findAll('[data-test="placement-courses"] li').map((li) => li.text())).toEqual(['Python Basics', 'Linear Algebra'])
-    expect(wrapper.get('[data-test="domain-math"] [data-test="domain-mastery"]').text()).toBe('Partly known')
+    expect(wrapper.findAll('[data-test="placement-courses"] li').map((li) => li.text())).toEqual(['Python Basics', 'Data Structures in Python'])
+    expect(wrapper.get('[data-test="placement-threshold"]').text()).toContain('80% or more')
+    expect(wrapper.get('[data-test="domain-programming"] [data-test="domain-mastery"]').text()).toBe('Mastered')
+    expect(wrapper.get('[data-test="domain-programming"] [data-test="domain-score"]').text()).toBe('100% (3 / 3 correct answers)')
+    expect(wrapper.get('[data-test="domain-math"] [data-test="domain-mastery"]').text()).toBe('To learn')
+    expect(wrapper.get('[data-test="domain-math"] [data-test="domain-score"]').text()).toContain('66%')
+    expect(wrapper.find('[data-test="domain-dl"]').exists()).toBe(true)
     expect(wrapper.get('[data-test="placement-goal"]').text()).toContain('Build LLM apps')
   })
 
@@ -106,10 +142,10 @@ describe('PlacementView', () => {
       .mockReturnValueOnce(jsonResponse(400, { message: 'Invalid placement answers.', errors: { 'programming-len': 'Unknown answer option.' } }))
     const { wrapper } = await openPlacement()
     await wrapper.get('[data-test="start"]').trigger('click')
-    for (const o of ['llm-apps', 'advanced', 'three', 'none']) await answer(wrapper, o)
+    for (const o of ['llm-apps', 'three', 'two-x', 'idk']) await answer(wrapper, o)
 
     expect(wrapper.get('[data-test="submit-error"]').text()).toBe('Invalid placement answers.')
-    expect(wrapper.get('[data-test="question-position"]').text()).toBe('Question 3 of 4')
+    expect(wrapper.get('[data-test="question-position"]').text()).toBe('Question 2 of 4')
   })
 
   it('can take the questionnaire again from the result', async () => {
@@ -120,7 +156,7 @@ describe('PlacementView', () => {
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper } = await openPlacement()
     await wrapper.get('[data-test="start"]').trigger('click')
-    for (const o of ['llm-apps', 'advanced', 'three', 'none']) await answer(wrapper, o)
+    for (const o of ['llm-apps', 'three', 'two-x', 'idk']) await answer(wrapper, o)
 
     await wrapper.get('[data-test="restart"]').trigger('click')
     expect(wrapper.get('[data-test="question-position"]').text()).toBe('Question 1 of 4')
