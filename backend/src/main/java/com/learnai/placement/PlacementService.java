@@ -6,7 +6,6 @@ import com.learnai.placement.PlacementResult.CourseRef;
 import com.learnai.placement.PlacementResult.StartingPoint;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.ProgressSource;
 import com.learnai.progress.ProgressStatus;
 import com.learnai.roadmap.Course;
 import com.learnai.roadmap.CourseRepository;
@@ -17,18 +16,21 @@ import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 /**
- * Passage du questionnaire de positionnement : calcule le niveau de départ, marque les cours maîtrisés
- * « validés par positionnement » et mémorise le résultat. Refaire le questionnaire annule d'abord les
- * validations par positionnement précédentes (les cours validés par examen ne sont jamais touchés).
+ * Passage du questionnaire de positionnement : calcule le niveau de départ et mémorise le résultat, qui porte
+ * la liste des cours « validés par positionnement ». Ces validations ne sont pas écrites dans
+ * {@code course_progress} : la roadmap les déduit du résultat ({@link RoadmapService#roadmapFor(String)}).
+ * Un passage = une seule écriture de document, donc atomique sans transaction MongoDB : refaire le
+ * questionnaire remplace d'un coup les validations précédentes (les cours validés par examen ne sont jamais
+ * touchés).
  */
 @Service
 public class PlacementService {
@@ -68,40 +70,25 @@ public class PlacementService {
         PlacementAssessment assessment = PlacementRules.evaluate(definition, answers, coursesByStep);
         Instant now = clock.instant();
 
-        revertPreviousPlacement(userId, now);
-        Map<String, CourseProgress> existing = progressRepository.findByUserId(userId).stream()
-                .collect(Collectors.toMap(CourseProgress::getCourseId, Function.identity(), (a, b) -> a));
+        // Cours maîtrisés, hors cours déjà validés par examen (ceux-là restent « validés par l'apprentissage »).
+        Set<String> validatedByExam = progressRepository.findByUserId(userId).stream()
+                .filter(p -> p.learningStatus() == ProgressStatus.VALIDATED)
+                .map(CourseProgress::getCourseId)
+                .collect(Collectors.toSet());
         Map<String, Course> courseById = courses.stream().collect(Collectors.toMap(Course::getId, Function.identity()));
-        List<CourseRef> validated = new ArrayList<>();
-        for (String courseId : assessment.coursesToValidate()) {
-            CourseProgress progress = existing.get(courseId);
-            if (progress != null && progress.getStatus() == ProgressStatus.VALIDATED) {
-                continue; // déjà validé par examen
-            }
-            if (progress == null) {
-                progress = new CourseProgress(userId, courseId, ProgressStatus.VALIDATED, now, ProgressSource.PLACEMENT);
-            } else {
-                progress.validateByPlacement(now);
-            }
-            progressRepository.save(progress);
-            validated.add(new CourseRef(courseId, courseById.get(courseId).getTitle()));
-        }
+        List<CourseRef> validated = assessment.coursesToValidate().stream()
+                .filter(courseId -> !validatedByExam.contains(courseId))
+                .map(courseId -> new CourseRef(courseId, courseById.get(courseId).getTitle()))
+                .toList();
+        Set<String> validatedIds = validated.stream().map(CourseRef::id).collect(Collectors.toSet());
 
         PlacementResult result = new PlacementResult(userId, definition.id(), Map.copyOf(answers),
                 assessment.goal().id(), assessment.level().id(), assessment.level().title(), assessment.domains(),
-                List.copyOf(validated), startingPoint(roadmapService.roadmapFor(userId)), now);
+                validated, startingPoint(roadmapService.roadmapFor(userId, validatedIds)), now);
+        // Unique écriture, atomique sans transaction : elle remplace le résultat précédent, donc à la fois les
+        // anciennes validations par positionnement et les nouvelles (elles sont déduites de ce document).
         resultRepository.save(result);
         return toResponse(result);
-    }
-
-    private void revertPreviousPlacement(String userId, Instant now) {
-        for (CourseProgress p : progressRepository.findByUserIdAndSource(userId, ProgressSource.PLACEMENT)) {
-            if (p.revertPlacement(now)) {
-                progressRepository.save(p);
-            } else {
-                progressRepository.delete(p);
-            }
-        }
     }
 
     /** Premier cours non validé de la première étape non validée (toujours accessible). */

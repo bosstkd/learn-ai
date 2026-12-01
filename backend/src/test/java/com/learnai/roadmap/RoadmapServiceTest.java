@@ -2,6 +2,8 @@ package com.learnai.roadmap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.learnai.progress.CourseProgress;
+import com.learnai.progress.ProgressSource;
 import com.learnai.progress.ProgressStatus;
 import java.util.List;
 import java.util.Map;
@@ -140,5 +142,25 @@ class RoadmapServiceTest {
         // Seul un cours VALIDATED peut porter la mention.
         assertThat(r.steps().get(1).courses().get(0).validatedByPlacement()).isFalse();
         assertThat(r.placement()).isNull();
+    }
+
+    @Test
+    void effectiveProgressDerivesPlacementValidationsFromThePlacementResult() {
+        java.time.Instant now = java.time.Instant.now();
+        CourseProgress exam = new CourseProgress("u", "c11", ProgressStatus.VALIDATED, now);
+        CourseProgress started = new CourseProgress("u", "c21", ProgressStatus.STARTED, now);
+        // Ancien format : validé par positionnement, sans progression avant => ne compte pas en apprentissage.
+        CourseProgress legacy = new CourseProgress("u", "c22", ProgressStatus.VALIDATED, now, ProgressSource.PLACEMENT);
+        RoadmapService.EffectiveProgress e = RoadmapService.effectiveProgress(List.of(exam, started, legacy),
+                java.util.Set.of("c11", "c12", "c21"));
+        assertThat(e.progress()).isEqualTo(Map.of("c11", ProgressStatus.VALIDATED, "c12", ProgressStatus.VALIDATED,
+                "c21", ProgressStatus.VALIDATED));
+        // c11 est validé par examen : il ne porte pas la mention « par positionnement ».
+        assertThat(e.validatedByPlacement()).containsExactlyInAnyOrder("c12", "c21");
+
+        RoadmapService.EffectiveProgress none = RoadmapService.effectiveProgress(List.of(exam, started, legacy),
+                java.util.Set.of());
+        assertThat(none.progress()).isEqualTo(Map.of("c11", ProgressStatus.VALIDATED, "c21", ProgressStatus.STARTED));
+        assertThat(none.validatedByPlacement()).isEmpty();
     }
 }

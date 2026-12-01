@@ -35,7 +35,7 @@ Ordre de démarrage : `mongo` (sain quand il répond à `ping`) → `backend` (s
   - `roadmap/` : documents `Roadmap`, `Step`, `Course` et leurs dépôts, `RoadmapService` (calcul des statuts et de la progression), `RoadmapController` (`GET /api/roadmap`), `RoadmapSeeder` (script d'initialisation lancé au démarrage) ; données de base dans `src/main/resources/roadmap/ai-engineer.json`.
   - `course/` : `CourseController` (`GET /api/courses/{id}`), `CourseService` (contrôle d'accès : 403 si le cours est verrouillé, 404 s'il est inconnu ; le contenu n'est lu qu'après ce contrôle), `CourseResponse`, exceptions `CourseLockedException` / `CourseNotFoundException`, document `CourseContent` (sections `CourseSection`) et son dépôt, `CourseMarkdown` (découpage en sections, comptage des mots, limite de 800 mots), `CourseContentSeeder` (chargement des fichiers `src/main/resources/courses/*.md` au démarrage).
   - `config/CourseAssetsConfig` : sert les images des cours (`src/main/resources/courses/assets/`) sous `/api/courses/assets/`.
-  - `progress/` : document `CourseProgress` (progression d'un apprenant sur un cours, avec son origine `ProgressSource` : `LEARNING` ou `PLACEMENT`) et son dépôt.
+  - `progress/` : document `CourseProgress` (progression d'apprentissage d'un apprenant sur un cours) et son dépôt, `ProgressService` (validation par examen), `LegacyPlacementProgressMigration` (conversion au démarrage des documents de l'ancien format, voir plus bas).
   - `placement/` : questionnaire de positionnement. `PlacementDefinition` (modèle du fichier `src/main/resources/placement/ai-engineer.json`, validé au démarrage par `PlacementQuestionnaire`), `PlacementRules` (règles d'attribution, fonctions pures), `PlacementService` (application des validations par positionnement, résultat, point de départ), `PlacementController` (`/api/placement`), document `PlacementResult`.
   - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError`.
   - `health/` : `HealthController` (`GET /api/health`, 200 ou 503 sans détail) et `MongoHealthConfig` (indicateur MongoDB fondé sur la commande `ping`, compatible avec toutes les versions de MongoDB et le serveur en mémoire des tests).
@@ -122,9 +122,11 @@ Collection `course_progress` (index unique `uk_progress_user_course` sur `userId
 |---|---|---|
 | `userId` | string | Apprenant |
 | `courseId` | string | Cours (slug) |
-| `status` | string | `STARTED` (commencé) ou `VALIDATED` (examen réussi ou validé par positionnement) |
-| `source` | string | `LEARNING` (absent sur les anciens documents) ou `PLACEMENT` (validé par positionnement) |
-| `statusBeforePlacement` | string | Statut antérieur d'un cours validé par positionnement (`STARTED`), rétabli si le questionnaire est refait |
+| `status` | string | `STARTED` (commencé) ou `VALIDATED` (examen réussi) |
+| `source` | string | `LEARNING` (ou absent). `PLACEMENT` n'existe que dans l'ancien format |
+| `statusBeforePlacement` | string | Ancien format uniquement |
+
+Les validations par positionnement ne sont pas stockées dans cette collection : elles sont déduites du résultat de positionnement (`placement_results.placementCourses`). Les documents de l'ancien format (`source = PLACEMENT`) sont convertis au démarrage (statut antérieur rétabli, ou document supprimé) ; en attendant, la lecture n'en retient que le statut antérieur.
 | `updatedAt` | date | Dernière mise à jour |
 
 Collection `placement_results` (un document par apprenant, remplacé à chaque passage) :
@@ -136,7 +138,7 @@ Collection `placement_results` (un document par apprenant, remplacé à chaque p
 | `answers` | objet | Réponses : identifiant de question vers identifiant d'option |
 | `goalId`, `levelId`, `levelTitle` | string | Objectif choisi, niveau attribué |
 | `domains` | tableau | Par thème : `stepId`, `correctAnswers`, `knowledgeQuestions`, `scorePercent`, `mastery` (`NONE`, `MASTERED` ; `PARTIAL` et `selfLevel` sur les anciens résultats seulement) |
-| `placementCourses` | tableau | Cours validés par positionnement lors de ce passage (`id`, `title`) |
+| `placementCourses` | tableau | Cours validés par positionnement lors de ce passage (`id`, `title`), hors cours déjà validés par examen ; seule source de ces validations |
 | `startingPoint` | objet | Premier cours à suivre après positionnement |
 | `completedAt` | date | Date du passage |
 
@@ -167,7 +169,7 @@ Un module est une étape de la roadmap. Chaque étape déclare dans `roadmap/ai-
 | `llm` | `deep-learning` |
 | `mlops` | `machine-learning` |
 
-Déblocage à la réussite d'un examen : `ProgressService.validateByExam(userId, courseId)` vérifie l'accès au cours (403/404), marque le cours `VALIDATED` (source `LEARNING`, y compris s'il était validé par positionnement ; il n'est plus retiré au repassage du questionnaire), puis compare la roadmap avant/après et renvoie `CourseValidation {courseId, stepId, stepValidated, unlockedSteps}`. Les statuts étant recalculés à chaque lecture, le déblocage est immédiat, sans autre écriture. Ce point d'entrée n'est pas encore exposé par un endpoint : l'examen fera l'objet d'une story dédiée.
+Déblocage à la réussite d'un examen : `ProgressService.validateByExam(userId, courseId)` vérifie l'accès au cours (403/404), marque le cours `VALIDATED` (source `LEARNING` ; s'il était validé par positionnement, il l'est désormais par l'examen et le reste au repassage du questionnaire), puis compare la roadmap avant/après et renvoie `CourseValidation {courseId, stepId, stepValidated, unlockedSteps}`. Les statuts étant recalculés à chaque lecture, le déblocage est immédiat, sans autre écriture. Ce point d'entrée n'est pas encore exposé par un endpoint : l'examen fera l'objet d'une story dédiée.
 
 Collection `steps` : champ supplémentaire `prerequisites` (tableau de slugs d'étapes, absent = étape précédente).
 
@@ -182,7 +184,9 @@ Règles (`PlacementRules`, fonctions pures), pour chaque thème : score = bonnes
 - Niveau de départ = nombre de thèmes `MASTERED` consécutifs depuis le premier (Beginner, Python programmer, Quantitative programmer, Machine learning practitioner, Deep learning practitioner). Un thème maîtrisé après un thème non maîtrisé valide quand même son module.
 - Point de départ = premier cours non validé de la première étape non validée, après application.
 
-Application (`PlacementService.submit`) : réponses validées avant toute écriture (400 sinon) ; annulation des validations par positionnement précédentes (document supprimé, ou statut antérieur rétabli) ; puis validation des cours retenus, sauf ceux déjà validés par examen. Un cours validé par positionnement compte comme validé pour le déblocage et la progression, et reste accessible ; la roadmap le signale par `validatedByPlacement`. MongoDB n'est pas utilisé en transaction : une erreur au milieu de l'application laisserait un état partiel, corrigé en refaisant le questionnaire.
+Application (`PlacementService.submit`) : réponses validées avant toute écriture (400 sinon) ; calcul des cours retenus (sauf ceux déjà validés par examen) et du point de départ (`RoadmapService.roadmapFor(userId, cours)`, roadmap simulée) ; puis **une seule écriture** : le document `placement_results` de l'apprenant est remplacé. La roadmap (`RoadmapService.effectiveProgress`, fonction pure) combine la progression d'apprentissage (`course_progress`) et les cours de ce document : un cours listé et non validé par examen est `VALIDATED` et signalé par `validatedByPlacement`. Il compte comme validé pour le déblocage et la progression, et reste accessible. Refaire le questionnaire remplace le document : les anciennes validations par positionnement disparaissent et le statut d'apprentissage (cours commencé, par exemple) réapparaît.
+
+Atomicité sans transaction : MongoDB est utilisé sans replica set (`mongo:4.4` autonome), donc sans transaction multi-documents. L'écriture d'un document étant atomique, un positionnement est appliqué entièrement ou pas du tout : en cas d'erreur, le résultat et les validations précédents restent intacts (testé par `PlacementAtomicityIntegrationTest`, qui simule l'échec de l'enregistrement).
 
 Performance : la roadmap est chargée en cinq requêtes indexées (roadmap, étapes, cours, progression et résultat de positionnement de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 100 cours (modules) ; un test Vitest vérifie de même l'affichage de 100 modules en moins de 2 secondes.
 

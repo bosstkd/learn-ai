@@ -1,5 +1,6 @@
 package com.learnai.roadmap;
 
+import com.learnai.placement.PlacementResult;
 import com.learnai.placement.PlacementResultRepository;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -44,24 +46,59 @@ public class RoadmapService {
 
     /** Charge la roadmap en 5 requêtes indexées, quel que soit le nombre d'étapes et de cours. */
     public RoadmapResponse roadmapFor(String userId) {
+        Optional<PlacementResult> placement = placementRepository.findById(userId);
+        Set<String> placementCourses = placement.map(RoadmapService::placementCourseIds).orElse(Set.of());
+        RoadmapResponse.PlacementSummary summary = placement
+                .map(r -> new RoadmapResponse.PlacementSummary(r.levelId(), r.levelTitle(), r.completedAt()))
+                .orElse(null);
+        return roadmapFor(userId, placementCourses).withPlacement(summary);
+    }
+
+    /**
+     * Roadmap de l'apprenant si les cours donnés étaient validés par positionnement (sans résumé de
+     * positionnement) : permet de calculer le point de départ d'un positionnement avant de l'enregistrer.
+     */
+    public RoadmapResponse roadmapFor(String userId, Set<String> placementCourses) {
         Roadmap roadmap = roadmapRepository.findById(DEFAULT_ROADMAP_ID).orElseThrow(RoadmapNotFoundException::new);
         List<Step> steps = stepRepository.findByRoadmapIdOrderByOrderAsc(roadmap.getId());
         Map<String, List<Course>> coursesByStep = courseRepository.findByRoadmapIdOrderByOrderAsc(roadmap.getId())
                 .stream()
                 .collect(Collectors.groupingBy(Course::getStepId));
+        EffectiveProgress effective = effectiveProgress(progressRepository.findByUserId(userId), placementCourses);
+        return build(roadmap, steps, coursesByStep, effective.progress(), effective.validatedByPlacement());
+    }
+
+    private static Set<String> placementCourseIds(PlacementResult result) {
+        return result.placementCourses() == null ? Set.of()
+                : result.placementCourses().stream().map(PlacementResult.CourseRef::id).collect(Collectors.toSet());
+    }
+
+    /** Progression effective : statuts par cours et cours dont la validation vient du positionnement. */
+    record EffectiveProgress(Map<String, ProgressStatus> progress, Set<String> validatedByPlacement) {
+    }
+
+    /**
+     * Combine (fonction pure) la progression d'apprentissage ({@code course_progress}) et les cours validés par
+     * le dernier positionnement ({@code placement_results}, un seul document écrit atomiquement) : un cours du
+     * positionnement est VALIDATED et marqué « par positionnement » sauf s'il est déjà validé par examen.
+     * Les documents de l'ancien format (source PLACEMENT) ne comptent que pour leur statut antérieur.
+     */
+    static EffectiveProgress effectiveProgress(List<CourseProgress> learning, Set<String> placementCourses) {
         Map<String, ProgressStatus> progress = new HashMap<>();
-        Set<String> byPlacement = new HashSet<>();
-        for (CourseProgress p : progressRepository.findByUserId(userId)) {
-            progress.merge(p.getCourseId(), p.getStatus(),
-                    (a, b) -> a == ProgressStatus.VALIDATED ? a : b);
-            if (p.isValidatedByPlacement()) {
-                byPlacement.add(p.getCourseId());
+        for (CourseProgress p : learning) {
+            ProgressStatus status = p.learningStatus();
+            if (status != null) {
+                progress.merge(p.getCourseId(), status, (a, b) -> a == ProgressStatus.VALIDATED ? a : b);
             }
         }
-        RoadmapResponse.PlacementSummary placement = placementRepository.findById(userId)
-                .map(r -> new RoadmapResponse.PlacementSummary(r.levelId(), r.levelTitle(), r.completedAt()))
-                .orElse(null);
-        return build(roadmap, steps, coursesByStep, progress, byPlacement).withPlacement(placement);
+        Set<String> byPlacement = new HashSet<>();
+        for (String courseId : placementCourses) {
+            if (progress.get(courseId) != ProgressStatus.VALIDATED) {
+                progress.put(courseId, ProgressStatus.VALIDATED);
+                byPlacement.add(courseId);
+            }
+        }
+        return new EffectiveProgress(progress, byPlacement);
     }
 
     static RoadmapResponse build(Roadmap roadmap, List<Step> steps, Map<String, List<Course>> coursesByStep,

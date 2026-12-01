@@ -21,10 +21,13 @@ public class CourseProgress {
 
     private Instant updatedAt;
 
-    /** {@code null} (anciens documents) équivaut à {@link ProgressSource#LEARNING}. */
+    /**
+     * {@code null} équivaut à {@link ProgressSource#LEARNING}. {@link ProgressSource#PLACEMENT} n'est plus écrit
+     * (ancien format, converti au démarrage).
+     */
     private ProgressSource source;
 
-    /** Statut avant la validation par positionnement (rétabli si le questionnaire est refait). */
+    /** Ancien format uniquement : statut avant la validation par positionnement. */
     private ProgressStatus statusBeforePlacement;
 
     protected CourseProgress() {
@@ -43,14 +46,6 @@ public class CourseProgress {
         this.source = source;
     }
 
-    /** Un cours commencé devient « validé par positionnement ». */
-    public void validateByPlacement(Instant at) {
-        this.statusBeforePlacement = status;
-        this.status = ProgressStatus.VALIDATED;
-        this.source = ProgressSource.PLACEMENT;
-        this.updatedAt = at;
-    }
-
     /** Examen réussi : le cours est validé par l'apprentissage, définitivement (le positionnement n'y touche plus). */
     public void validateByExam(Instant at) {
         this.status = ProgressStatus.VALIDATED;
@@ -60,7 +55,7 @@ public class CourseProgress {
     }
 
     /**
-     * Annule la validation par positionnement : rétablit le statut antérieur.
+     * Ancien format : annule la validation par positionnement en rétablissant le statut antérieur.
      *
      * @return {@code false} si le cours n'avait aucune progression avant (le document est alors à supprimer)
      */
@@ -99,7 +94,20 @@ public class CourseProgress {
         return source == null ? ProgressSource.LEARNING : source;
     }
 
+    /**
+     * Ancien format (avant la story #67) : cours validé par positionnement directement dans {@code course_progress}.
+     * Ces documents sont convertis au démarrage par {@code LegacyPlacementProgressMigration}.
+     */
     public boolean isValidatedByPlacement() {
         return status == ProgressStatus.VALIDATED && getSource() == ProgressSource.PLACEMENT;
+    }
+
+    /**
+     * Statut acquis par l'apprentissage seul ({@code null} = aucune progression). Pour un document de l'ancien
+     * format validé par positionnement, c'est le statut antérieur au positionnement : la validation par
+     * positionnement est désormais déduite du résultat de positionnement ({@code placement_results}).
+     */
+    public ProgressStatus learningStatus() {
+        return isValidatedByPlacement() ? statusBeforePlacement : status;
     }
 }

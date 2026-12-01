@@ -213,7 +213,7 @@ Questions du positionnement, dans l'ordre de présentation, sans les bonnes rép
 
 ## POST /api/placement
 
-Calcule le niveau de départ, marque les cours maîtrisés « validés par positionnement » et remplace le résultat précédent (les validations par positionnement précédentes sont d'abord annulées ; les validations par examen sont conservées). Jeton requis.
+Calcule le niveau de départ, marque les cours maîtrisés « validés par positionnement » et remplace le résultat précédent (les validations par positionnement précédentes disparaissent ; les validations par examen sont conservées). L'enregistrement est atomique : en cas d'erreur (500), rien n'est modifié et le résultat précédent reste en vigueur. Jeton requis.
 
 Corps : `{ "answers": { "goal": "llm-apps", "programming-len": "three", "math-derivative": "idk", ... } }` (une réponse par question).
 

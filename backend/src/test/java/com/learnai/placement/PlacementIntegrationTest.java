@@ -24,6 +24,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
+import com.learnai.progress.LegacyPlacementProgressMigration;
+import com.learnai.progress.ProgressService;
 import com.learnai.progress.ProgressSource;
 import com.learnai.progress.ProgressStatus;
 import com.learnai.support.InMemoryMongo;
@@ -76,6 +78,12 @@ class PlacementIntegrationTest {
 
     @Autowired
     private MongoTemplate mongoTemplate;
+
+    @Autowired
+    private ProgressService progressService;
+
+    @Autowired
+    private LegacyPlacementProgressMigration migration;
 
     private String userId;
     private String token;
@@ -222,10 +230,17 @@ class PlacementIntegrationTest {
                 .andExpect(jsonPath("$.level.id").value("QUANTITATIVE"))
                 .andExpect(jsonPath("$.placementValidatedCourses[*].id").value(not(hasItem("python-basics"))))
                 .andExpect(jsonPath("$.startingPoint.courseId").value("ml-fundamentals"));
+        // Le positionnement n'écrit rien dans course_progress : la progression d'apprentissage est intacte.
         Map<String, CourseProgress> after = progressByCourse();
-        assertThat(after).hasSize(8);
+        assertThat(after).containsOnlyKeys("python-basics", "python-oop-and-modules");
         assertThat(after.get("python-basics").getSource()).isEqualTo(ProgressSource.LEARNING);
-        assertThat(after.get("python-oop-and-modules").isValidatedByPlacement()).isTrue();
+        assertThat(after.get("python-oop-and-modules").getStatus()).isEqualTo(ProgressStatus.STARTED);
+        authGet("/api/roadmap")
+                .andExpect(jsonPath("$.progress.validatedCourses").value(8))
+                .andExpect(jsonPath("$.steps[0].courses[0].validatedByPlacement").value(false))
+                .andExpect(jsonPath("$.steps[0].courses[2].id").value("python-oop-and-modules"))
+                .andExpect(jsonPath("$.steps[0].courses[2].status").value("VALIDATED"))
+                .andExpect(jsonPath("$.steps[0].courses[2].validatedByPlacement").value(true));
 
         // Refait depuis le profil avec un niveau plus bas : les validations par positionnement sont annulées.
         submit(answers("ml-engineer", 0, 0, 0, 0))
@@ -239,7 +254,54 @@ class PlacementIntegrationTest {
         assertThat(retaken.get("python-oop-and-modules").getStatus()).isEqualTo(ProgressStatus.STARTED);
         assertThat(resultRepository.count()).isEqualTo(1);
         authGet("/api/placement").andExpect(jsonPath("$.level.id").value("BEGINNER"));
-        authGet("/api/roadmap").andExpect(jsonPath("$.steps[1].status").value("LOCKED"));
+        authGet("/api/roadmap")
+                .andExpect(jsonPath("$.steps[1].status").value("LOCKED"))
+                .andExpect(jsonPath("$.steps[0].courses[2].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.progress.validatedCourses").value(1));
+    }
+
+    @Test
+    void examValidationAfterPlacementKeepsTheCourseValidatedAfterARetake() throws Exception {
+        submit(answers("ml-engineer", 3, 0, 0, 0)).andExpect(status().isOk());
+        progressService.validateByExam(userId, "python-basics");
+        authGet("/api/roadmap")
+                .andExpect(jsonPath("$.steps[0].courses[0].validatedByPlacement").value(false))
+                .andExpect(jsonPath("$.steps[0].courses[1].validatedByPlacement").value(true));
+        submit(answers("ml-engineer", 0, 0, 0, 0)).andExpect(status().isOk());
+        authGet("/api/roadmap")
+                .andExpect(jsonPath("$.steps[0].courses[0].status").value("VALIDATED"))
+                .andExpect(jsonPath("$.steps[0].courses[1].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.progress.validatedCourses").value(1));
+    }
+
+    @Test
+    void legacyPlacementProgressIsConvertedWithoutChangingTheRoadmap() throws Exception {
+        // Ancien format : positionnement PROGRAMMER écrit dans course_progress (un cours était commencé avant).
+        submit(answers("llm-apps", 3, 0, 0, 0)).andExpect(status().isOk());
+        progressRepository.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now(),
+                ProgressSource.PLACEMENT));
+        mongoTemplate.getCollection("course_progress").insertOne(new Document("userId", userId)
+                .append("courseId", "python-data-structures").append("status", "VALIDATED")
+                .append("source", "PLACEMENT").append("statusBeforePlacement", "STARTED")
+                .append("updatedAt", new java.util.Date()));
+        String before = authGet("/api/roadmap").andReturn().getResponse().getContentAsString();
+
+        assertThat(migration.migrate()).isEqualTo(2);
+        assertThat(migration.migrate()).isZero();
+        Map<String, CourseProgress> converted = progressByCourse();
+        assertThat(converted).containsOnlyKeys("python-data-structures");
+        assertThat(converted.get("python-data-structures").getStatus()).isEqualTo(ProgressStatus.STARTED);
+        assertThat(converted.get("python-data-structures").getSource()).isEqualTo(ProgressSource.LEARNING);
+        assertThat(authGet("/api/roadmap").andReturn().getResponse().getContentAsString()).isEqualTo(before);
+        authGet("/api/roadmap")
+                .andExpect(jsonPath("$.steps[0].status").value("VALIDATED"))
+                .andExpect(jsonPath("$.steps[0].courses[*].validatedByPlacement").value(everyItem(org.hamcrest.Matchers.is(true))));
+
+        // Refaire le questionnaire rétablit le cours commencé.
+        submit(answers("llm-apps", 0, 0, 0, 0)).andExpect(status().isOk());
+        authGet("/api/roadmap")
+                .andExpect(jsonPath("$.steps[0].courses[1].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.progress.validatedCourses").value(0));
     }
 
     @Test
