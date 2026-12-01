@@ -18,19 +18,26 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginAttemptService loginAttempts;
+    private final EmailVerificationService verification;
     private final Clock clock;
     private volatile String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       JwtService jwtService, LoginAttemptService loginAttempts, Clock clock) {
+                       JwtService jwtService, LoginAttemptService loginAttempts,
+                       EmailVerificationService verification, Clock clock) {
         this.userRepository = userRepository;
+        this.verification = verification;
         this.loginAttempts = loginAttempts;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.clock = clock;
     }
 
-    public AuthResponse.Authenticated register(RegisterRequest request) {
+    /**
+     * Crée le compte, inactif tant que l'email n'est pas confirmé : aucune session n'est ouverte,
+     * un lien de vérification est envoyé par email.
+     */
+    public RegistrationResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
         if (request.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
             throw new InvalidPasswordException("Password is too long.");
@@ -46,7 +53,15 @@ public class AuthService {
             // Inscription concurrente : l'index unique fait foi.
             throw new EmailAlreadyUsedException();
         }
-        return toResponse(saved);
+        boolean sent = verification.start(saved);
+        return new RegistrationResponse(saved.getEmail(), true, sent);
+    }
+
+    /** Lien de vérification cliqué : l'email est confirmé et une session est ouverte. */
+    public AuthResponse.Authenticated verifyEmail(String token) {
+        User user = verification.confirm(token);
+        loginAttempts.recordSuccess(user.getEmail());
+        return toResponse(user);
     }
 
     /**
@@ -57,6 +72,7 @@ public class AuthService {
      * <p>Après {@code LOGIN_MAX_ATTEMPTS} échecs consécutifs, l'email est bloqué
      * ({@link AccountLockedException}) : pendant le blocage, le mot de passe n'est même pas vérifié.
      * Les emails inconnus sont comptés de la même façon (aucune différence observable).
+     * Compte dont l'email n'est pas confirmé : {@link EmailNotVerifiedException} (403).
      */
     public AuthResponse.Authenticated login(LoginRequest request) {
         String email = normalizeEmail(request.email());
@@ -78,6 +94,10 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
         loginAttempts.recordSuccess(email);
+        // Vérifié après le mot de passe : seul le titulaire du compte apprend qu'il est en attente.
+        if (!user.isEmailVerified()) {
+            throw new EmailNotVerifiedException();
+        }
         return toResponse(user);
     }
 

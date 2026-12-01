@@ -1,5 +1,7 @@
 package com.learnai.auth;
 
+import com.learnai.support.Accounts;
+import com.learnai.support.RecordingMailer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -47,6 +49,9 @@ class SessionExpiryIntegrationTest {
     private MockMvc mvc;
 
     @Autowired
+    private RecordingMailer mailer;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -57,10 +62,7 @@ class SessionExpiryIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         userRepository.deleteAll();
-        MvcResult registered = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret123456"))))
-                .andExpect(status().isCreated())
-                .andReturn();
+        MvcResult registered = Accounts.register(mvc, mailer, "ada@example.com", "secret123456");
         String body = registered.getResponse().getContentAsString();
         userId = objectMapper.readTree(body).get("user").get("id").asText();
     }

@@ -28,6 +28,31 @@ app:
     # Blocage temporaire après N échecs de connexion consécutifs.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
     lock-duration: ${LOGIN_LOCK_DURATION:PT15M}
+  verification:
+    # Vérification d'email obligatoire : lien à usage unique valable EMAIL_VERIFICATION_TTL.
+    token-ttl: ${EMAIL_VERIFICATION_TTL:P1D}
+    # Délai minimal entre deux envois de lien pour un même compte.
+    resend-cooldown: ${EMAIL_VERIFICATION_RESEND_COOLDOWN:PT1M}
+    # Adresse publique de l'interface (préfixe compris) utilisée dans le lien. URL absolue recommandée
+    # (https://exemple.fr/) ; un chemin (/test/learn-ai/) est complété par l'hôte de la requête.
+    public-url: ${APP_PUBLIC_URL:/}
+  mail:
+    # Serveur SMTP. MAIL_HOST vide => aucun envoi, le lien est écrit dans le journal (développement).
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    protocol: ${MAIL_PROTOCOL:smtp}
+    username: ${MAIL_USERNAME:}
+    # Secret : uniquement par variable d'environnement (.env non versionné).
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_ADDRESS:}
+    from-name: ${MAIL_FROM_NAME:learn AI}
+    auth: ${MAIL_AUTH:true}
+    # 587 : STARTTLS ; 465 : MAIL_SSL=true.
+    starttls: ${MAIL_STARTTLS:true}
+    ssl: ${MAIL_SSL:false}
+    # true => trace SMTP dans la sortie standard (contient l'authentification encodée : diagnostic uniquement).
+    debug: ${MAIL_DEBUG:false}
+    timeout: ${MAIL_TIMEOUT:PT10S}
   roadmap:
     # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
     seed-enabled: ${ROADMAP_SEED:true}

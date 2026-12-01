@@ -1,0 +1,76 @@
+package com.learnai.mail;
+
+import java.time.Duration;
+import java.util.Properties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+
+/**
+ * Serveur SMTP configuré par variables d'environnement (MAIL_*). Le {@code JavaMailSender} est
+ * construit ici plutôt que par l'auto-configuration {@code spring.mail.*} : pas d'indicateur de santé
+ * « mail » (un SMTP indisponible ne rend pas l'application « DOWN ») et repli journal si MAIL_HOST est vide.
+ */
+@Configuration
+public class MailConfig {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MailConfig.class);
+
+    @Bean
+    public VerificationMailer verificationMailer(
+            @Value("${app.mail.host:}") String host,
+            @Value("${app.mail.port:587}") int port,
+            @Value("${app.mail.protocol:smtp}") String protocol,
+            @Value("${app.mail.username:}") String username,
+            @Value("${app.mail.password:}") String password,
+            @Value("${app.mail.from:}") String from,
+            @Value("${app.mail.from-name:learn AI}") String fromName,
+            @Value("${app.mail.auth:true}") boolean auth,
+            @Value("${app.mail.starttls:true}") boolean starttls,
+            @Value("${app.mail.ssl:false}") boolean ssl,
+            @Value("${app.mail.debug:false}") boolean debug,
+            @Value("${app.mail.timeout:PT10S}") Duration timeout) {
+        if (host.isBlank()) {
+            LOG.warn("MAIL_HOST is not set: verification links are logged instead of being emailed.");
+            return new LoggingVerificationMailer();
+        }
+        String sender = from.isBlank() ? username : from;
+        if (sender.isBlank()) {
+            throw new IllegalStateException("MAIL_ADDRESS (sender address) is required when MAIL_HOST is set.");
+        }
+        return new SmtpVerificationMailer(
+                sender(host, port, protocol, username, password, auth, starttls, ssl, debug, timeout),
+                sender, fromName);
+    }
+
+    static JavaMailSenderImpl sender(String host, int port, String protocol, String username, String password,
+                                     boolean auth, boolean starttls, boolean ssl, boolean debug,
+                                     Duration timeout) {
+        JavaMailSenderImpl mail = new JavaMailSenderImpl();
+        mail.setHost(host.trim());
+        mail.setPort(port);
+        mail.setProtocol(protocol.trim());
+        mail.setDefaultEncoding("UTF-8");
+        if (!username.isBlank()) {
+            mail.setUsername(username);
+            mail.setPassword(password);
+        }
+        String p = "mail." + protocol.trim();
+        Properties props = mail.getJavaMailProperties();
+        props.put(p + ".auth", String.valueOf(auth));
+        // 587 : STARTTLS obligatoire (pas d'envoi en clair) ; 465 : TLS implicite (MAIL_SSL=true).
+        props.put(p + ".starttls.enable", String.valueOf(starttls && !ssl));
+        props.put(p + ".starttls.required", String.valueOf(starttls && !ssl));
+        props.put(p + ".ssl.enable", String.valueOf(ssl));
+        props.put(p + ".ssl.checkserveridentity", "true");
+        String millis = String.valueOf(timeout.toMillis());
+        props.put(p + ".connectiontimeout", millis);
+        props.put(p + ".timeout", millis);
+        props.put(p + ".writetimeout", millis);
+        props.put("mail.debug", String.valueOf(debug));
+        return mail;
+    }
+}

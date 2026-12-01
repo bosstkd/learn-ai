@@ -48,6 +48,34 @@ describe('LoginView', () => {
     expect(wrapper.get('[data-test="current-user"]').text()).toBe('ada@example.com')
   })
 
+  it('refuses an unconfirmed account and offers to resend the confirmation email', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(403, {
+        message: 'Please confirm your email address before signing in. Check your inbox for the verification link.',
+        errors: { email: 'Email address not verified.' }
+      }))
+      .mockReturnValueOnce(jsonResponse(202, null))
+    const { wrapper, router, auth } = await mountAt('/login')
+
+    await fill(wrapper, ' ada@example.com ', 'secret123456')
+
+    expect(wrapper.get('[data-test="global-error"]').text()).toContain('confirm your email address')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(auth.isAuthenticated).toBe(false)
+    await wrapper.get('[data-test="resend-form"]').trigger('submit')
+    await flushPromises()
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/resend-verification')
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ email: 'ada@example.com' })
+    expect(wrapper.get('[data-test="resend-done"]').exists()).toBe(true)
+  })
+
+  it('does not offer to resend the email after invalid credentials', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(401, { message: 'Invalid email or password.', errors: {} }))
+    const { wrapper } = await mountAt('/login')
+    await fill(wrapper, 'ada@example.com', 'wrongpass1234')
+    expect(wrapper.find('[data-test="resend-form"]').exists()).toBe(false)
+  })
+
   it('shows the dashboard (roadmap) less than 2 seconds after submitting', async () => {
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, authResponse()))

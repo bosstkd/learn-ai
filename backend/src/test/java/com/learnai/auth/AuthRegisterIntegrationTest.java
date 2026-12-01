@@ -8,7 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.support.Accounts;
 import com.learnai.support.InMemoryMongo;
+import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
@@ -49,6 +51,9 @@ class AuthRegisterIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private RecordingMailer mailer;
+
     @BeforeEach
     void cleanUp() {
         userRepository.deleteAll();
@@ -67,19 +72,28 @@ class AuthRegisterIntegrationTest {
     }
 
     @Test
-    void registersUserAndReturnsTokenThatAuthenticates() throws Exception {
+    void registersInactiveUserWithoutSessionThenVerificationLinkOpensSession() throws Exception {
         MvcResult result = register("Ada@Example.com ", "secret123456", 201);
 
         JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
-        assertThat(json.get("user").get("email").asText()).isEqualTo("ada@example.com");
-        assertThat(json.get("user").get("id").asText()).isNotBlank();
+        assertThat(json.get("email").asText()).isEqualTo("ada@example.com");
+        assertThat(json.get("verificationRequired").asBoolean()).isTrue();
+        assertThat(json.get("verificationEmailSent").asBoolean()).isTrue();
         assertThat(json.has("passwordHash")).isFalse();
-        assertThat(json.get("user").has("passwordHash")).isFalse();
         assertThat(json.has("token")).as("le JWT n'est jamais exposé au JavaScript").isFalse();
-        assertThat(json.get("expiresAt").asText()).isNotBlank();
-        String token = Sessions.token(result);
+        assertThat(json.has("user")).as("aucune session avant confirmation").isFalse();
+        assertThat(Sessions.token(result)).as("compte inactif : pas de cookie de session").isNull();
+        assertThat(userRepository.findByEmail("ada@example.com").orElseThrow().isEmailVerified()).isFalse();
+
+        MvcResult verified = Accounts.verify(mvc, mailer, "ada@example.com");
+        JsonNode session = objectMapper.readTree(verified.getResponse().getContentAsString());
+        assertThat(session.get("user").get("email").asText()).isEqualTo("ada@example.com");
+        assertThat(session.get("user").get("id").asText()).isNotBlank();
+        assertThat(session.get("expiresAt").asText()).isNotBlank();
+        assertThat(session.has("token")).isFalse();
+        String token = Sessions.token(verified);
         assertThat(token).isNotBlank();
-        assertThat(result.getResponse().getHeader("Set-Cookie")).contains("HttpOnly").contains("SameSite=Strict");
+        assertThat(verified.getResponse().getHeader("Set-Cookie")).contains("HttpOnly").contains("SameSite=Strict");
 
         mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())

@@ -33,6 +33,21 @@ services:
       LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-PT15M}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
+      # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
+      MAIL_HOST: ${MAIL_HOST:-smtp.ionos.fr}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_PROTOCOL: ${MAIL_PROTOCOL:-smtp}
+      MAIL_AUTH: ${MAIL_AUTH:-true}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
+      MAIL_SSL: ${MAIL_SSL:-false}
+      MAIL_USERNAME: ${MAIL_USERNAME:-Biolabexpert_Admin}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ADDRESS: ${MAIL_ADDRESS:-admin@biolabexpert.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-learn AI}
+      MAIL_DEBUG: ${MAIL_DEBUG:-false}
+      EMAIL_VERIFICATION_TTL: ${EMAIL_VERIFICATION_TTL:-P1D}
+      # Adresse publique de l'interface pour le lien (URL absolue recommandée, sinon hôte de la requête + chemin).
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-/test/learn-ai/}
     depends_on:
       mongo:
         condition: service_healthy

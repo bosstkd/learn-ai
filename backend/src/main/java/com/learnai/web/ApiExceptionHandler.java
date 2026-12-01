@@ -2,8 +2,10 @@ package com.learnai.web;
 
 import com.learnai.auth.AccountLockedException;
 import com.learnai.auth.EmailAlreadyUsedException;
+import com.learnai.auth.EmailNotVerifiedException;
 import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
+import com.learnai.auth.InvalidVerificationTokenException;
 import com.learnai.course.CourseLockedException;
 import com.learnai.course.CourseNotFoundException;
 import com.learnai.placement.InvalidPlacementAnswersException;
@@ -55,6 +57,18 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, e.getRetryAfter().toSeconds())))
                 .body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** 403 : identifiants corrects, email non confirmé ({@code errors.email} pour l'interface). */
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ApiError> handleEmailNotVerified(EmailNotVerifiedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiError(e.getMessage(), Map.of("email", "Email address not verified.")));
+    }
+
+    @ExceptionHandler(InvalidVerificationTokenException.class)
+    public ResponseEntity<ApiError> handleInvalidVerificationToken(InvalidVerificationTokenException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of("token", e.getMessage())));
     }
 
     @ExceptionHandler(EmailAlreadyUsedException.class)

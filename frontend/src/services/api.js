@@ -49,12 +49,28 @@ async function request(path, options = {}) {
   return data
 }
 
-/** Crée le compte et ouvre la session (cookie) ; renvoie {user, expiresAt}. */
+/**
+ * Crée le compte, inactif tant que l'email n'est pas confirmé (aucune session ouverte).
+ * Renvoie {email, verificationRequired, verificationEmailSent}.
+ */
 export function register(email, password) {
   return request('auth/register', { method: 'POST', body: JSON.stringify({ email, password }) })
 }
 
-/** Ouvre la session (cookie) ; 401 identifiants invalides, 429 compte bloqué. Renvoie {user, expiresAt}. */
+/** Confirme l'email avec le jeton du lien reçu et ouvre la session ; 400 si lien invalide/expiré. Renvoie {user, expiresAt}. */
+export function verifyEmail(token) {
+  return request('auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) })
+}
+
+/** Redemande un lien de vérification (202, même si l'email est inconnu ou déjà vérifié). */
+export function resendVerification(email) {
+  return request('auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) })
+}
+
+/**
+ * Ouvre la session (cookie) ; 401 identifiants invalides, 403 email non confirmé, 429 compte bloqué.
+ * Renvoie {user, expiresAt}.
+ */
 export function login(email, password) {
   return request('auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
 }

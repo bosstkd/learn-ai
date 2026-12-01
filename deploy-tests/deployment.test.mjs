@@ -56,6 +56,11 @@ function commonComposeChecks(file) {
   assert.match(services.web, /BASE_HREF:/)
   assert.match(services.web, /backend:\s+condition: service_healthy/)
   assert.doesNotMatch(yaml, /JWT_SECRET: \$\{JWT_SECRET:-[^}]/, 'aucun secret par défaut')
+  // Vérification d'email : SMTP configuré, mot de passe jamais versionné.
+  for (const name of ['MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_ADDRESS', 'APP_PUBLIC_URL']) {
+    assert.match(services.backend, new RegExp(`${name}: \\$\\{${name}:-`), `${name} transmis au backend`)
+  }
+  assert.match(services.backend, /MAIL_PASSWORD: \$\{MAIL_PASSWORD:-\}/, 'aucun mot de passe SMTP par défaut')
   return services
 }
 
@@ -66,6 +71,11 @@ describe('docker compose', () => {
     assert.match(services.web, /:8443"/, 'port HTTPS publié vers 8443')
     assert.match(services.web, /:8080"/, 'port HTTP publié (redirection)')
     assert.match(services.web, /- web-certs:\/etc\/nginx\/certs/)
+  })
+
+  test('le lien de vérification d\'email suit le préfixe de chaque environnement', () => {
+    assert.match(read('docker-compose.yml'), /APP_PUBLIC_URL: \$\{APP_PUBLIC_URL:-\/\}/)
+    assert.match(read('docker-compose.devpilot.yml'), /APP_PUBLIC_URL: \$\{APP_PUBLIC_URL:-\/test\/learn-ai\/\}/)
   })
 
   test('docker-compose.devpilot.yml : web en HTTP sur 8080 (expose), aucun port publié', () => {

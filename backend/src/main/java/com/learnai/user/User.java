@@ -20,6 +20,23 @@ public class User {
 
     private Instant createdAt;
 
+    /**
+     * Email confirmé par le lien de vérification. {@code null} = compte créé avant la vérification
+     * d'email (considéré comme vérifié) ; {@code false} = en attente de confirmation (connexion refusée).
+     */
+    private Boolean emailVerified;
+
+    private Instant emailVerifiedAt;
+
+    /** SHA-256 (hex) du jeton de vérification en cours ; le jeton en clair n'est jamais stocké. */
+    @Indexed(sparse = true, name = "ix_users_verification_token")
+    private String verificationTokenHash;
+
+    private Instant verificationExpiresAt;
+
+    /** Date du dernier envoi d'email de vérification (délai minimal entre deux envois). */
+    private Instant verificationSentAt;
+
     protected User() {
     }
 
@@ -43,5 +60,43 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isEmailVerified() {
+        return !Boolean.FALSE.equals(emailVerified);
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public String getVerificationTokenHash() {
+        return verificationTokenHash;
+    }
+
+    public Instant getVerificationExpiresAt() {
+        return verificationExpiresAt;
+    }
+
+    public Instant getVerificationSentAt() {
+        return verificationSentAt;
+    }
+
+    /** Compte en attente : nouveau jeton (haché) valable jusqu'à {@code expiresAt}. */
+    public void requireVerification(String tokenHash, Instant sentAt, Instant expiresAt) {
+        this.emailVerified = false;
+        this.emailVerifiedAt = null;
+        this.verificationTokenHash = tokenHash;
+        this.verificationSentAt = sentAt;
+        this.verificationExpiresAt = expiresAt;
+    }
+
+    /** Email confirmé : le jeton est consommé (usage unique). */
+    public void markEmailVerified(Instant at) {
+        this.emailVerified = true;
+        this.emailVerifiedAt = at;
+        this.verificationTokenHash = null;
+        this.verificationSentAt = null;
+        this.verificationExpiresAt = null;
     }
 }

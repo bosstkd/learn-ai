@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Inscription, connexion, déconnexion. Le JWT circule uniquement dans le cookie HttpOnly de session. */
+/** Inscription (avec vérification d'email), connexion, déconnexion. Le JWT circule uniquement dans le cookie HttpOnly de session. */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -20,18 +20,33 @@ public class AuthController {
     private final AuthService authService;
     private final SessionService sessionService;
     private final SessionCookies cookies;
+    private final EmailVerificationService verification;
 
-    public AuthController(AuthService authService, SessionService sessionService, SessionCookies cookies) {
+    public AuthController(AuthService authService, SessionService sessionService, SessionCookies cookies,
+                          EmailVerificationService verification) {
+        this.verification = verification;
         this.authService = authService;
         this.sessionService = sessionService;
         this.cookies = cookies;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request,
-                                                 HttpServletRequest http, HttpServletResponse response) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(open(authService.register(request), http, response));
+    public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    /** Confirme l'email (jeton du lien reçu) et ouvre la session. 400 si le lien est invalide/expiré. */
+    @PostMapping("/verify-email")
+    public AuthResponse verifyEmail(@Valid @RequestBody VerifyEmailRequest request,
+                                    HttpServletRequest http, HttpServletResponse response) {
+        return open(authService.verifyEmail(request.token()), http, response);
+    }
+
+    /** Renvoie un lien si le compte existe et n'est pas vérifié. Toujours 202 (pas d'énumération). */
+    @PostMapping("/resend-verification")
+    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+        verification.resend(request.email());
+        return ResponseEntity.accepted().build();
     }
 
     @PostMapping("/login")

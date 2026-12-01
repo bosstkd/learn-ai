@@ -1,5 +1,7 @@
 package com.learnai.auth;
 
+import com.learnai.support.Accounts;
+import com.learnai.support.RecordingMailer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -39,6 +41,9 @@ class LoginLockoutIntegrationTest {
     private MockMvc mvc;
 
     @Autowired
+    private RecordingMailer mailer;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -51,9 +56,7 @@ class LoginLockoutIntegrationTest {
     void setUp() throws Exception {
         userRepository.deleteAll();
         attempts.deleteAll();
-        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest(EMAIL, PASSWORD))))
-                .andExpect(status().isCreated());
+        Accounts.register(mvc, mailer, EMAIL, PASSWORD);
     }
 
     private ResultActions login(String email, String password) throws Exception {
@@ -138,9 +141,7 @@ class LoginLockoutIntegrationTest {
         fail(4, EMAIL);
         login(EMAIL, "x1").andExpect(status().isTooManyRequests());
 
-        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest("bob@example.com", PASSWORD))))
-                .andExpect(status().isCreated());
+        Accounts.register(mvc, mailer, "bob@example.com", PASSWORD);
         login("bob@example.com", PASSWORD).andExpect(status().isOk());
     }
 

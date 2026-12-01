@@ -4,6 +4,7 @@
     <p>Continue your AI engineer roadmap.</p>
 
     <div v-if="globalError" class="alert" role="alert" data-test="global-error">{{ globalError }}</div>
+    <ResendVerification v-if="unverifiedEmail" :email="unverifiedEmail" />
 
     <form novalidate @submit.prevent="submit">
       <div class="field">
@@ -45,6 +46,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ResendVerification from '../components/ResendVerification.vue'
 import { useAuthStore } from '../stores/auth'
 import { safeRedirect } from '../router'
 
@@ -56,9 +58,12 @@ const password = ref('')
 const errors = reactive({ email: null, password: null })
 const globalError = ref(null)
 const submitting = ref(false)
+/** Email du compte non confirmé (403) : proposer de renvoyer le lien. */
+const unverifiedEmail = ref(null)
 
 async function submit() {
   globalError.value = null
+  unverifiedEmail.value = null
   errors.email = email.value.trim() ? null : 'Email is required.'
   errors.password = password.value ? null : 'Password is required.'
   if (errors.email || errors.password) return
@@ -70,6 +75,7 @@ async function submit() {
   } catch (e) {
     // Message générique du serveur (401) : on ne désigne aucun champ en particulier.
     globalError.value = e.message
+    if (e.status === 403) unverifiedEmail.value = email.value.trim()
     password.value = ''
   } finally {
     submitting.value = false

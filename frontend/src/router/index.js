@@ -4,6 +4,7 @@ import RegisterView from '../views/RegisterView.vue'
 import RoadmapView from '../views/RoadmapView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import PlacementView from '../views/PlacementView.vue'
+import VerifyEmailView from '../views/VerifyEmailView.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { onSessionRenewed } from '../services/api'
@@ -15,6 +16,8 @@ export const routes = [
   { path: '/', redirect: { name: 'roadmap' } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
+  // Lien reçu par email : accessible connecté ou non (le jeton fait foi).
+  { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
   { path: '/placement', name: 'placement', component: PlacementView, meta: { requiresAuth: true } },

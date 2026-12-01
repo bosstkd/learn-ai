@@ -17,7 +17,16 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
    - au moins une lettre ;
    - au moins un chiffre.
 4. Cliquez sur **Create account**.
-5. Votre compte est créé, vous êtes automatiquement connecté et redirigé vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
+5. Votre compte est créé mais **pas encore actif** : la page affiche **Check your inbox** et un email intitulé **Confirm your email address - learn AI** est envoyé à l'adresse saisie.
+6. Ouvrez cet email et cliquez sur le lien qu'il contient (valable 24 heures, utilisable une seule fois). La page **Email confirmation** s'ouvre, confirme votre adresse, vous connecte automatiquement et vous redirige vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
+
+Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'adresse email garantit qu'elle vous appartient bien (personne ne peut créer de compte à votre nom) et qu'elle pourra servir à vous contacter.
+
+### Email non reçu ou lien expiré
+
+- Regardez dans le dossier des courriers indésirables (spam).
+- Cliquez sur **Resend the confirmation email** : ce bouton apparaît sur la page **Check your inbox**, sur la page **Log in** quand la connexion est refusée faute de confirmation, et sur la page **Email confirmation** si le lien est invalide ou expiré (saisissez alors votre email). Le message **If this account still needs to be confirmed, a new link is on its way.** s'affiche. Seul le dernier lien reçu est valable ; un nouvel envoi n'est possible qu'une fois par minute.
+- Si la page indique **we could not send the confirmation email**, le serveur d'envoi était indisponible : votre compte est bien créé, réessayez avec **Resend the confirmation email** un peu plus tard.
 
 ## Trouver son niveau de départ (questionnaire de positionnement)
 
@@ -143,6 +152,8 @@ Cas particuliers :
 | Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
 | Password must contain at least 12 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
+| Please confirm your email address before signing in. Check your inbox for the verification link. | Le mot de passe est correct mais l'adresse email n'a pas encore été confirmée. | Cliquer sur le lien reçu par email, ou sur **Resend the confirmation email**. |
+| This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
 | Too many failed login attempts. Your account is locked, try again in 15 minutes. | 5 tentatives de connexion ont échoué d'affilée : le compte est bloqué temporairement. | Attendre la durée indiquée, puis réessayer avec le bon mot de passe. |
 | Please answer this question. | Une question du positionnement est restée sans réponse. | Répondre à la question affichée puis cliquer de nouveau sur **See my level**. |
@@ -159,6 +170,8 @@ Les erreurs de saisie s'affichent sous le champ concerné dès que vous quittez 
 
 Si l'email ou le mot de passe est faux, le message **Invalid email or password.** s'affiche et le mot de passe est effacé. Pour des raisons de sécurité, l'application ne dit pas lequel des deux est incorrect : vérifiez les deux.
 
+Si votre adresse email n'est pas encore confirmée, la connexion est refusée avec le message **Please confirm your email address before signing in.** et le bouton **Resend the confirmation email** permet de recevoir un nouveau lien (voir « Créer un compte »).
+
 Après 5 tentatives échouées d'affilée, le compte est bloqué pendant 15 minutes : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro.
 
 Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
@@ -169,4 +182,4 @@ Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur
 
 ## Rester connecté
 
-Après connexion, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes (après une inscription, sur l'évaluation initiale). La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.
+Après connexion, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes (après la confirmation de votre email, sur l'évaluation initiale). La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.

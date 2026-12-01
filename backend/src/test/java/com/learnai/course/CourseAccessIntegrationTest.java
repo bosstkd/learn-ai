@@ -1,5 +1,7 @@
 package com.learnai.course;
 
+import com.learnai.support.Accounts;
+import com.learnai.support.RecordingMailer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -41,6 +43,9 @@ class CourseAccessIntegrationTest {
     private MockMvc mvc;
 
     @Autowired
+    private RecordingMailer mailer;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -56,10 +61,7 @@ class CourseAccessIntegrationTest {
     }
 
     private String[] registerLearner(String email) throws Exception {
-        MvcResult registered = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest(email, "secret123456"))))
-                .andExpect(status().isCreated())
-                .andReturn();
+        MvcResult registered = Accounts.register(mvc, mailer, email, "secret123456");
         String body = registered.getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(body);
         return new String[] {json.at("/user/id").asText(), Sessions.token(registered)};

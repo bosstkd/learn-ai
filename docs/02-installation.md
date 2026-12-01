@@ -27,6 +27,21 @@
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
 | `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : de 10 à 15 questions et moins de 10 minutes estimées, sinon le démarrage échoue. |
+| `MAIL_HOST` | vide | Serveur SMTP des emails de vérification (ex. `smtp.ionos.fr`). Vide : aucun email envoyé, le lien de vérification est écrit dans le journal du backend (développement uniquement). |
+| `MAIL_PORT` | `587` | Port SMTP (587 avec STARTTLS, 465 avec `MAIL_SSL=true`) |
+| `MAIL_PROTOCOL` | `smtp` | Protocole JavaMail |
+| `MAIL_USERNAME` | vide | Identifiant SMTP (chez IONOS, généralement l'adresse email complète de la boîte) |
+| `MAIL_PASSWORD` | vide | Mot de passe SMTP. Secret : uniquement dans `.env` ou les secrets de l'environnement, jamais dans le dépôt. |
+| `MAIL_ADDRESS` | vide | Adresse d'expédition (obligatoire si `MAIL_HOST` est renseigné, sinon `MAIL_USERNAME` est utilisé) |
+| `MAIL_FROM_NAME` | `learn AI` | Nom affiché de l'expéditeur |
+| `MAIL_AUTH` | `true` | Authentification SMTP |
+| `MAIL_STARTTLS` | `true` | STARTTLS obligatoire (port 587) |
+| `MAIL_SSL` | `false` | TLS implicite (port 465) ; remplace STARTTLS |
+| `MAIL_DEBUG` | `false` | Trace de la conversation SMTP dans la sortie du backend. **Diagnostic uniquement** : la trace contient l'authentification (encodée en Base64, donc lisible). |
+| `MAIL_TIMEOUT` | `PT10S` | Délai maximal de connexion/lecture/écriture SMTP |
+| `EMAIL_VERIFICATION_TTL` | `P1D` | Durée de validité d'un lien de vérification |
+| `EMAIL_VERIFICATION_RESEND_COOLDOWN` | `PT1M` | Délai minimal entre deux envois de lien pour un même compte |
+| `APP_PUBLIC_URL` | `/` | Adresse publique de l'interface, préfixe compris, utilisée dans le lien de vérification. URL absolue recommandée en production (ex. `https://learnai.example.org/`) ; un chemin (ex. `/test/learn-ai/`) est complété par le protocole et l'hôte de la requête d'inscription. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.
@@ -49,6 +64,10 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `COOKIE_SECURE` | `auto` | Transmis au backend (cookie de session `Secure`) |
 | `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_DURATION` | `5`, `PT15M` | Transmis au backend (blocage après échecs de connexion) |
 | `ROADMAP_SEED` | `true` | Transmis au backend (chargement de la roadmap de base) |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_ADDRESS` | `smtp.ionos.fr`, `587`, boîte IONOS du projet | Transmis au backend (envoi des emails de vérification) |
+| `MAIL_PASSWORD` | vide | Transmis au backend. **À définir dans `.env`** : sans lui, l'envoi échoue et aucun nouveau compte ne peut être activé. |
+| `MAIL_PROTOCOL`, `MAIL_AUTH`, `MAIL_STARTTLS`, `MAIL_SSL`, `MAIL_DEBUG`, `MAIL_FROM_NAME`, `EMAIL_VERIFICATION_TTL` | voir backend (`MAIL_DEBUG` : `false`) | Transmis au backend |
+| `APP_PUBLIC_URL` | `/` (recette), `/test/learn-ai/` (test) | Transmis au backend (base du lien de vérification) |
 | `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB (4.4 ne requiert pas l'instruction CPU AVX ; utiliser `mongo:7` sur un processeur compatible) |
 | `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
 | `MONGODB_DATABASE` | `learnai` | Recette uniquement : nom de la base |
@@ -151,7 +170,12 @@ Prérequis : Docker et Docker Compose v2, ports 80 et 443 libres (ou `HTTP_PORT`
 ```bash
 JWT_SECRET=<résultat de : openssl rand -base64 48>
 TLS_SERVER_NAME=recette.example.org
+APP_PUBLIC_URL=https://recette.example.org/
+# Boîte d'envoi des emails de vérification (hôte, port et adresse IONOS déjà par défaut)
+MAIL_PASSWORD=<mot de passe de la boîte d'envoi>
 ```
+
+Sans `MAIL_PASSWORD`, les inscriptions aboutissent mais l'email de vérification n'est pas envoyé (erreur dans le journal du backend) et les nouveaux comptes ne peuvent pas être activés.
 
 2. Démarrer toute l'application en une commande :
 
@@ -197,6 +221,8 @@ docker compose -f docker-compose.devpilot.yml up -d --build
 ```
 
 Même pile, mais `web` écoute en HTTP sur le port 8080 (déclaré avec `expose`, aucun port publié) : un reverse proxy HTTPS amont doit être placé devant. L'interface est construite pour le préfixe `/test/learn-ai/` ; le proxy doit retirer ce préfixe avant de transmettre la requête.
+
+Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (fichier `.env` ou variables de DevPilot) pour que les emails de vérification partent. Le lien envoyé vaut par défaut `<protocole et hôte de la requête>/test/learn-ai/verify-email?token=…` ; définir `APP_PUBLIC_URL` (URL absolue) si l'hôte vu par le backend n'est pas l'hôte public.
 
 ## Sauvegarde et restauration
 

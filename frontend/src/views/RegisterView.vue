@@ -3,9 +3,23 @@
     <h1>Create your account</h1>
     <p>Save your progress on the AI engineer roadmap.</p>
 
+    <div v-if="registered" data-test="check-inbox">
+      <h2>Check your inbox</h2>
+      <p v-if="registered.verificationEmailSent" data-test="email-sent">
+        We sent a confirmation link to <strong data-test="registered-email">{{ registered.email }}</strong>.
+        Click it to activate your account — you can log in once your email is confirmed.
+      </p>
+      <div v-else class="alert" role="alert" data-test="email-not-sent">
+        Your account was created, but we could not send the confirmation email to
+        <strong data-test="registered-email">{{ registered.email }}</strong>. Please try again.
+      </div>
+      <ResendVerification :email="registered.email" />
+      <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">Go to log in</RouterLink></p>
+    </div>
+
     <div v-if="globalError" class="alert" role="alert" data-test="global-error">{{ globalError }}</div>
 
-    <form novalidate @submit.prevent="submit">
+    <form v-if="!registered" novalidate @submit.prevent="submit">
       <div class="field">
         <label for="email">Email</label>
         <input
@@ -41,17 +55,16 @@
         {{ submitting ? 'Creating account…' : 'Create account' }}
       </button>
     </form>
-    <p class="switch">Already have an account? <RouterLink :to="{ name: 'login' }" data-test="to-login">Log in</RouterLink></p>
+    <p v-if="!registered" class="switch">Already have an account? <RouterLink :to="{ name: 'login' }" data-test="to-login">Log in</RouterLink></p>
   </section>
 </template>
 
 <script setup>
 import { reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import ResendVerification from '../components/ResendVerification.vue'
 import { useAuthStore } from '../stores/auth'
 import { EMAIL_TAKEN_MESSAGE, validateEmail, validatePassword } from '../validation'
 
-const router = useRouter()
 const auth = useAuthStore()
 const email = ref('')
 const password = ref('')
@@ -59,6 +72,8 @@ const errors = reactive({ email: null, password: null })
 const touched = reactive({ email: false, password: false })
 const globalError = ref(null)
 const submitting = ref(false)
+/** Réponse d'inscription : compte créé, en attente de confirmation de l'email. */
+const registered = ref(null)
 
 const validators = { email: () => validateEmail(email.value), password: () => validatePassword(password.value) }
 
@@ -79,9 +94,10 @@ async function submit() {
 
   submitting.value = true
   try {
-    await auth.register(email.value.trim(), password.value)
-    // Après l'inscription : évaluation initiale (questionnaire de positionnement).
-    await router.push({ name: 'placement' })
+    // Compte inactif tant que l'email n'est pas confirmé : pas de session, lien envoyé par email.
+    // L'évaluation initiale (/placement) suit le clic sur ce lien (VerifyEmailView).
+    registered.value = await auth.register(email.value.trim(), password.value)
+    password.value = ''
   } catch (e) {
     const fieldErrors = { ...(e.fieldErrors || {}) }
     if (e.status === 409) fieldErrors.email = EMAIL_TAKEN_MESSAGE

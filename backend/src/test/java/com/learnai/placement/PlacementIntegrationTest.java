@@ -1,5 +1,7 @@
 package com.learnai.placement;
 
+import com.learnai.support.Accounts;
+import com.learnai.support.RecordingMailer;
 import static com.learnai.placement.PlacementAnswers.answers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
@@ -58,6 +60,9 @@ class PlacementIntegrationTest {
     private MockMvc mvc;
 
     @Autowired
+    private RecordingMailer mailer;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -80,10 +85,7 @@ class PlacementIntegrationTest {
         userRepository.deleteAll();
         progressRepository.deleteAll();
         resultRepository.deleteAll();
-        MvcResult registered = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest("ada@example.com", "secret123456"))))
-                .andExpect(status().isCreated())
-                .andReturn();
+        MvcResult registered = Accounts.register(mvc, mailer, "ada@example.com", "secret123456");
         String body = registered.getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(body);
         userId = json.at("/user/id").asText();

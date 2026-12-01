@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { jsonResponse, mountAt, sampleQuestionnaire } from './helpers'
+import { jsonResponse, mountAt } from './helpers'
+
+const registered = (email = 'ada@example.com', sent = true) =>
+  ({ email, verificationRequired: true, verificationEmailSent: sent })
 
 async function fill(wrapper, email, password) {
   await wrapper.get('[data-test="email"]').setValue(email)
@@ -61,19 +64,15 @@ describe('RegisterView', () => {
   })
 
   it('accepts a 12-character password', async () => {
-    fetchMock
-      .mockReturnValueOnce(jsonResponse(201, { user: { id: 'u1', email: 'ada@example.com' }, expiresAt: '2999-01-01T00:00:00Z' }))
-      .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
+    fetchMock.mockReturnValueOnce(jsonResponse(201, registered()))
     const { wrapper } = await mountAt('/register')
     await fill(wrapper, 'ada@example.com', 'abcdefghijk1')
     expect(wrapper.find('[data-test="password-error"]').exists()).toBe(false)
     expect(fetchMock).toHaveBeenCalled()
   })
 
-  it('registers, opens the session and redirects to the initial assessment', async () => {
-    fetchMock
-      .mockReturnValueOnce(jsonResponse(201, { user: { id: 'u1', email: 'ada@example.com' }, expiresAt: '2999-01-01T00:00:00Z' }))
-      .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
+  it('registers without opening a session and asks to confirm the email', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(201, registered()))
     const { wrapper, router, auth } = await mountAt('/register')
 
     await fill(wrapper, ' ada@example.com ', 'secret123456')
@@ -82,15 +81,33 @@ describe('RegisterView', () => {
     expect(url).toBe('/api/auth/register')
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret123456' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    expect(router.currentRoute.value.name).toBe('placement')
-    expect(router.currentRoute.value.path).toBe('/placement')
-    expect(auth.isAuthenticated).toBe(true)
-    expect(JSON.parse(localStorage.getItem('learnai.session'))).toEqual({ user: { id: 'u1', email: 'ada@example.com' }, expiresAt: '2999-01-01T00:00:00Z' })
-    expect(wrapper.get('[data-test="current-user"]').text()).toBe('ada@example.com')
-    expect(fetchMock.mock.calls.filter(([u]) => u === '/api/auth/register')).toHaveLength(1)
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/placement/questionnaire')
-    expect(fetchMock.mock.calls[1][1].credentials).toBe('same-origin')
+    expect(router.currentRoute.value.name).toBe('register')
+    expect(auth.isAuthenticated).toBe(false)
+    expect(localStorage.getItem('learnai.session')).toBeNull()
+    expect(wrapper.get('[data-test="check-inbox"]').text()).toContain('Check your inbox')
+    expect(wrapper.get('[data-test="registered-email"]').text()).toBe('ada@example.com')
+    expect(wrapper.find('[data-test="email-sent"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="password"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="current-user"]').exists()).toBe(false)
+  })
+
+  it('warns when the confirmation email could not be sent and lets the user resend it', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(201, registered('ada@example.com', false)))
+      .mockReturnValueOnce(jsonResponse(202, null))
+    const { wrapper } = await mountAt('/register')
+    await fill(wrapper, 'ada@example.com', 'secret123456')
+
+    expect(wrapper.get('[data-test="email-not-sent"]').text()).toContain('could not send')
+    await wrapper.get('[data-test="resend-form"]').trigger('submit')
+    await flushPromises()
+
+    const [url, options] = fetchMock.mock.calls[1]
+    expect(url).toBe('/api/auth/resend-verification')
+    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com' })
+    expect(wrapper.get('[data-test="resend-done"]').text()).toContain('a new link is on its way')
   })
 
   it('displays an explicit message when the email is already used', async () => {

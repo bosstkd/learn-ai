@@ -46,8 +46,13 @@ export const useAuthStore = defineStore('auth', {
     async login(email, password) {
       this.startSession(await api.login(email, password))
     },
+    /** Crée le compte sans ouvrir de session (email à confirmer) ; renvoie la réponse du serveur. */
     async register(email, password) {
-      this.startSession(await api.register(email, password))
+      return api.register(email, password)
+    },
+    /** Lien de vérification cliqué : l'email est confirmé et la session ouverte. */
+    async verifyEmail(token) {
+      this.startSession(await api.verifyEmail(token))
     },
     /** Déconnexion : révocation côté serveur (cookie effacé), puis oubli local même si le serveur est injoignable. */
     async logout() {

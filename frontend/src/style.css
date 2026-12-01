@@ -115,3 +115,6 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .placement-skip { margin: 1rem 0 0; text-align: center; }
 .skip-button { width: auto; background: transparent; color: #475569; border: 0; padding: 0.2rem; text-decoration: underline; font-size: 0.9rem; }
 .secondary-button { width: auto; background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; }
+button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; margin-top: 0.5rem; }
+.notice { background: #dcfce7; color: #166534; padding: 0.75rem; border-radius: 4px; margin: 0.5rem 0; }
+.resend { margin: 1rem 0; }

@@ -8,7 +8,7 @@ Base : `/api`. Format JSON. Les erreurs suivent toujours le format :
 
 ## POST /api/auth/register
 
-Crée un compte apprenant et ouvre une session. Accès public.
+Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email contenant le lien de vérification `<APP_PUBLIC_URL>verify-email?token=…`. Aucune session n'est ouverte (pas de cookie). Accès public.
 
 Corps de la requête :
 
@@ -25,9 +25,37 @@ Réponses :
 
 | Code | Cas | Corps |
 |---|---|---|
-| 201 | Compte créé, session ouverte (cookie, voir « Authentification ») | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` |
+| 201 | Compte créé, en attente de confirmation de l'email | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` vaut `false` si le serveur SMTP a échoué (le compte existe, renvoi possible) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « Cet email est déjà associé à un compte ») |
+
+## POST /api/auth/verify-email
+
+Confirme l'adresse email avec le jeton du lien reçu et ouvre une session. Accès public.
+
+```json
+{ "token": "jeton reçu dans le lien" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Email confirmé, session ouverte | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session |
+| 400 | Jeton absent, inconnu, déjà utilisé, remplacé par un plus récent ou expiré (24 h, `EMAIL_VERIFICATION_TTL`) | `{ "message": "This verification link is invalid or has expired.", "errors": { "token": "..." } }` |
+
+Le jeton est à usage unique.
+
+## POST /api/auth/resend-verification
+
+Envoie un nouveau lien de vérification (le précédent devient invalide). Accès public.
+
+```json
+{ "email": "ada@example.com" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 202 | Toujours (compte inconnu, déjà confirmé, ou dernier envoi datant de moins d'une minute : aucun envoi, sans que la réponse le révèle) | vide |
+| 400 | Email absent ou invalide | `ApiError`, `errors.email` |
 
 ## POST /api/auth/login
 
@@ -46,6 +74,7 @@ L'email est normalisé (espaces retirés, minuscules) avant comparaison.
 | 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session |
 | 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
 | 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
+| 403 | Identifiants valides mais email non confirmé | `{ "message": "Please confirm your email address before signing in. Check your inbox for the verification link.", "errors": { "email": "Email address not verified." } }`, aucun cookie |
 | 429 | Compte bloqué (trop d'échecs) | `{ "message": "Too many failed login attempts. Your account is locked, try again in 15 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) |
 
 La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes).
@@ -62,9 +91,9 @@ Ferme la session. Accès public, sans corps. Si le cookie de session est valide,
 
 ## Authentification des routes protégées
 
-L'inscription et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `iat`, `exp`), valide 7 jours (`JWT_TTL`). Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
+La confirmation de l'email (`verify-email`) et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `iat`, `exp`), valide 7 jours (`JWT_TTL`). Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
 
-Toute route `/api/**` autre que `register`, `login`, `logout` et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé ou révoqué par une déconnexion, la réponse est :
+Toute route `/api/**` autre que `register`, `verify-email`, `resend-verification`, `login`, `logout` et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé ou révoqué par une déconnexion, la réponse est :
 
 | Code | Corps |
 |---|---|
