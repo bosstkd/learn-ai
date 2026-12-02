@@ -3,17 +3,17 @@
     <h1 data-test="roadmap-heading">{{ heading }}</h1>
 
     <div v-if="store.roadmaps.length > 1" class="roadmap-picker">
-      <label for="roadmap-select">Roadmap</label>
+      <label for="roadmap-select">{{ t('roadmap.picker') }}</label>
       <select id="roadmap-select" data-test="roadmap-select" :value="roadmap?.id ?? ''" @change="choose($event.target.value)">
         <option v-for="r in store.roadmaps" :key="r.id" :value="r.id">{{ r.title }}</option>
       </select>
     </div>
 
-    <p v-if="store.loading && !roadmap" data-test="loading">Loading your roadmap…</p>
+    <p v-if="store.loading && !roadmap" data-test="loading">{{ t('roadmap.loading') }}</p>
 
     <div v-else-if="store.error" class="alert" role="alert" data-test="roadmap-error">
       {{ store.error }}
-      <button type="button" class="retry-button" data-test="retry" @click="reload">Retry</button>
+      <button type="button" class="retry-button" data-test="retry" @click="reload">{{ t('common.retry') }}</button>
     </div>
 
     <template v-if="roadmap">
@@ -21,13 +21,13 @@
 
       <div class="overall-progress" data-test="overall-progress">
         <div class="overall-progress-label">
-          <span>Overall progress</span>
+          <span>{{ t('roadmap.overallProgress') }}</span>
           <strong data-test="progress-percent">{{ roadmap.progress.percent }}%</strong>
         </div>
         <div
           class="progress-bar"
           role="progressbar"
-          aria-label="Overall progress"
+          :aria-label="t('roadmap.overallProgress')"
           aria-valuemin="0"
           aria-valuemax="100"
           :aria-valuenow="roadmap.progress.percent"
@@ -35,28 +35,28 @@
           <div class="progress-bar-fill" :style="{ width: `${roadmap.progress.percent}%` }"></div>
         </div>
         <span class="hint" data-test="progress-count">
-          {{ roadmap.progress.validatedCourses }} of {{ roadmap.progress.totalCourses }} courses validated
+          {{ t('roadmap.progressCount', { validated: roadmap.progress.validatedCourses, total: roadmap.progress.totalCourses }) }}
         </span>
       </div>
 
       <p v-if="roadmap.placement" class="placement-banner" data-test="placement-summary">
-        Starting level: <strong>{{ roadmap.placement.levelTitle }}</strong>.
-        <RouterLink v-if="isDefault" :to="{ name: 'profile' }" class="course-link">Retake the placement questionnaire from your profile</RouterLink>
-        <RouterLink v-else :to="placementRoute" class="course-link" data-test="placement-retake">Retake the placement questionnaire</RouterLink>
+        {{ t('roadmap.startingLevel') }} <strong>{{ roadmap.placement.levelTitle }}</strong>.
+        <RouterLink v-if="isDefault" :to="{ name: 'profile' }" class="course-link">{{ t('roadmap.retakeFromProfile') }}</RouterLink>
+        <RouterLink v-else :to="placementRoute" class="course-link" data-test="placement-retake">{{ t('common.retakePlacement') }}</RouterLink>
       </p>
       <p v-else-if="roadmap.placementAvailable !== false && !roadmap.placementSkippedAt" class="placement-banner" data-test="placement-invite">
-        Already know some of this?
-        <RouterLink :to="placementRoute" class="course-link" data-test="placement-link">Take the 5-minute placement questionnaire</RouterLink>
-        to start at the right level.
+        {{ t('roadmap.invite.before') }}
+        <RouterLink :to="placementRoute" class="course-link" data-test="placement-link">{{ t('roadmap.invite.link') }}</RouterLink>
+        {{ t('roadmap.invite.after') }}
       </p>
 
       <section v-if="roadmap.reviews?.length" class="placement-banner reviews-due" data-test="reviews-due">
-        <h2>Time to review</h2>
-        <p class="hint">Spaced repetition: retake these exams now to anchor what you learned.</p>
+        <h2>{{ t('roadmap.reviews.title') }}</h2>
+        <p class="hint">{{ t('roadmap.reviews.intro') }}</p>
         <ul>
           <li v-for="r in roadmap.reviews" :key="r.courseId" :data-test="`review-${r.courseId}`">
             <RouterLink :to="{ name: 'exam', params: { courseId: r.courseId } }" class="course-link">{{ r.courseTitle }}</RouterLink>
-            <span class="hint"> (last score {{ r.lastScorePercent }}%, due since {{ formatDay(r.dueAt) }})</span>
+            <span class="hint"> ({{ t('roadmap.reviews.detail', { score: r.lastScorePercent, date: formatDay(r.dueAt) }) }})</span>
           </li>
         </ul>
       </section>
@@ -73,14 +73,13 @@ import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
 import { formatDay } from '../components/statuses'
 import { useRoadmapStore } from '../stores/roadmap'
-
-const DEFAULT_HEADING = 'Your AI engineer roadmap'
+import { t } from '../i18n'
 
 const store = useRoadmapStore()
 const roadmap = computed(() => store.roadmap)
 const defaultId = computed(() => store.roadmaps.find((r) => r.defaultRoadmap)?.id ?? 'ai-engineer')
 const isDefault = computed(() => !roadmap.value || roadmap.value.id === defaultId.value)
-const heading = computed(() => (isDefault.value ? DEFAULT_HEADING : roadmap.value.title))
+const heading = computed(() => (isDefault.value ? t('roadmap.defaultHeading') : roadmap.value.title))
 // Positionnement de la roadmap affichée (paramètre omis pour la roadmap par défaut).
 const placementRoute = computed(() =>
   isDefault.value ? { name: 'placement' } : { name: 'placement', query: { roadmap: roadmap.value.id } })

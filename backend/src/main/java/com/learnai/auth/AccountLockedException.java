@@ -8,7 +8,14 @@ import java.time.Duration;
  */
 public class AccountLockedException extends RuntimeException {
 
-    public enum Scope { ACCOUNT, NETWORK }
+    public enum Scope {
+        /** Email bloqué pour cette adresse IP (ou cet appareil de confiance). */
+        ACCOUNT,
+        /** Adresse IP bloquée, tous comptes confondus (appareils inconnus). */
+        NETWORK,
+        /** Compte attaqué depuis de nombreuses adresses : bloqué pour tout appareil inconnu. */
+        DISTRIBUTED
+    }
 
     private final Duration retryAfter;
     private final Scope scope;
@@ -38,8 +45,11 @@ public class AccountLockedException extends RuntimeException {
     static String message(Duration retryAfter, Scope scope) {
         long minutes = Math.max(1, (retryAfter.getSeconds() + 59) / 60);
         String delay = "try again in " + minutes + (minutes == 1 ? " minute." : " minutes.");
-        return scope == Scope.NETWORK
-                ? "Too many failed login attempts from your network, " + delay
-                : "Too many failed login attempts. Your account is locked, " + delay;
+        return switch (scope) {
+            case NETWORK -> "Too many failed login attempts from your network, " + delay;
+            case DISTRIBUTED -> "Too many failed login attempts on this account, " + delay
+                    + " You can still log in from a device you have already used.";
+            case ACCOUNT -> "Too many failed login attempts. Your account is locked, " + delay;
+        };
     }
 }

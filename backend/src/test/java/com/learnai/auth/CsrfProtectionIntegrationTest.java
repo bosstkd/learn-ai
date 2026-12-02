@@ -31,8 +31,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Jeton CSRF « double submit » : toute requête qui modifie l'état exige l'en-tête X-XSRF-TOKEN égal au cookie
- * XSRF-TOKEN. MockMvc construit ici SANS le jeton automatique des autres tests ({@code support/CsrfMockMvc}) et
+ * Jeton CSRF « double submit » signé et lié à la session : toute requête qui modifie l'état exige l'en-tête
+ * X-XSRF-TOKEN égal au cookie XSRF-TOKEN, et ce jeton doit être signé pour la session courante (ou anonyme). MockMvc construit ici SANS le jeton automatique des autres tests ({@code support/CsrfMockMvc}) et
  * contexte Spring dédié : le {@code csrf()} de spring-security-test remplace durablement le dépôt de jetons du
  * filtre CSRF partagé, il ne doit jamais être utilisé dans ce contexte (compte créé directement en base).
  */
@@ -118,21 +118,92 @@ class CsrfProtectionIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    /** Connexion avec le jeton anonyme : renvoie {session, jeton CSRF lié à cette session (cookie de la réponse)}. */
+    private Cookie[] login(String body) throws Exception {
+        Cookie csrf = csrfCookie();
+        MvcResult result = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(body).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+                .andExpect(status().isOk()).andReturn();
+        Cookie rotated = result.getResponse().getCookie("XSRF-TOKEN");
+        assertThat(rotated).isNotNull();
+        assertThat(rotated.getValue()).isNotEqualTo(csrf.getValue());
+        return new Cookie[] {Sessions.cookie(Sessions.token(result)), rotated};
+    }
+
     @Test
     void authenticatedChangesNeedTheTokenEvenWithAValidSessionCookie() throws Exception {
-        Cookie csrf = csrfCookie();
-        String session = Sessions.token(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content(LOGIN_BODY).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())).andReturn());
+        Cookie[] login = login(LOGIN_BODY);
+        Cookie session = login[0];
+        Cookie csrf = login[1];
 
         // Requête forgée par un autre site (cookie de session envoyé par un vieux navigateur, pas d'en-tête).
-        mvc.perform(post("/api/auth/logout-all").cookie(Sessions.cookie(session)))
+        mvc.perform(post("/api/auth/logout-all").cookie(session))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(session))).andExpect(status().isOk());
+        mvc.perform(get("/api/roadmap").cookie(session)).andExpect(status().isOk());
 
-        mvc.perform(post("/api/auth/logout-all").cookie(Sessions.cookie(session), csrf)
+        mvc.perform(post("/api/auth/logout-all").cookie(session, csrf)
                         .header("X-XSRF-TOKEN", csrf.getValue()))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(session))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/roadmap").cookie(session)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aCookieWrittenByAnotherOriginIsWorthlessEvenWhenTheHeaderMatchesIt() throws Exception {
+        // « Cookie tossing » : un sous-domaine compromis pose XSRF-TOKEN=valeur choisie et l'envoie en en-tête.
+        Cookie tossed = new Cookie("XSRF-TOKEN", "attacker-chosen-value");
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_BODY)
+                        .cookie(tossed).header("X-XSRF-TOKEN", tossed.getValue()))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string(JsonAccessDeniedHandler.CSRF_REJECTED_HEADER, "true"));
+
+        Cookie[] login = login(LOGIN_BODY);
+        Cookie session = login[0];
+        // Même avec un format plausible, ou un jeton anonyme valide obtenu par l'attaquant : refusé pour la session.
+        Cookie anonymous = csrfCookie();
+        Cookie fakeSigned = new Cookie("XSRF-TOKEN", "bm9uY2U.c2lnbmF0dXJl");
+        for (Cookie csrf : new Cookie[] {anonymous, fakeSigned}) {
+            mvc.perform(post("/api/auth/logout-all").cookie(session, csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+                    .andExpect(status().isForbidden())
+                    .andExpect(header().string(JsonAccessDeniedHandler.CSRF_REJECTED_HEADER, "true"));
+        }
+        mvc.perform(get("/api/roadmap").cookie(session)).andExpect(status().isOk());
+    }
+
+    @Test
+    void aTokenIsBoundToItsOwnSession() throws Exception {
+        users.save(new User("bob@example.com", encoder.encode("secret123456"), Instant.now()));
+        Cookie[] ada = login(LOGIN_BODY);
+        Cookie[] bob = login("{\"email\":\"bob@example.com\",\"password\":\"secret123456\"}");
+
+        // Jeton de la session de Bob (connu d'un attaquant) présenté avec la session d'Ada : refusé.
+        mvc.perform(post("/api/auth/logout-all").cookie(ada[0], bob[1]).header("X-XSRF-TOKEN", bob[1].getValue()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/auth/logout-all").cookie(ada[0], ada[1]).header("X-XSRF-TOKEN", ada[1].getValue()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void aRejectedTokenIsReplacedByOneBoundToTheCurrentSession() throws Exception {
+        Cookie session = login(LOGIN_BODY)[0];
+        Cookie stale = csrfCookie(); // jeton anonyme, d'avant la connexion
+        MvcResult rejected = mvc.perform(post("/api/auth/logout-all").cookie(session, stale)
+                        .header("X-XSRF-TOKEN", stale.getValue()))
+                .andExpect(status().isForbidden()).andReturn();
+        Cookie fresh = rejected.getResponse().getCookie("XSRF-TOKEN");
+        assertThat(fresh).isNotNull();
+        // Comme le front : nouvelle tentative avec le jeton reçu.
+        mvc.perform(post("/api/auth/logout-all").cookie(session, fresh).header("X-XSRF-TOKEN", fresh.getValue()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void theTokenEndpointReturnsATokenBoundToTheCurrentSession() throws Exception {
+        Cookie session = login(LOGIN_BODY)[0];
+        MvcResult result = mvc.perform(get("/api/auth/csrf").cookie(session)).andExpect(status().isOk()).andReturn();
+        String token = objectMapper.readTree(result.getResponse().getContentAsString()).path("token").asText();
+        mvc.perform(post("/api/auth/logout-all").cookie(session, new Cookie("XSRF-TOKEN", token))
+                        .header("X-XSRF-TOKEN", token))
+                .andExpect(status().isNoContent());
     }
 
     @Test

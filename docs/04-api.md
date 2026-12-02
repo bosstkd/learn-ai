@@ -10,7 +10,7 @@ Base : `/api`. Format JSON. Les erreurs suivent toujours le format :
 
 ## Jeton CSRF (requêtes POST, PUT, PATCH, DELETE)
 
-Toute requête qui modifie l'état, y compris les routes publiques (`register`, `login`, `logout`…), doit porter l'en-tête `X-XSRF-TOKEN` égal à la valeur du cookie `XSRF-TOKEN` (protection « double submit » : un autre site ne peut ni lire ce cookie ni poser cet en-tête). Le cookie est posé par la première réponse de l'API qui n'en reçoit pas (n'importe quelle requête, par exemple `GET /api/auth/csrf`) ; il est lisible par JavaScript, `SameSite=Strict`, même chemin (`SESSION_COOKIE_PATH`) et même attribut `Secure` que le cookie de session. Les requêtes GET n'en ont pas besoin.
+Toute requête qui modifie l'état, y compris les routes publiques (`register`, `login`, `logout`…), doit porter l'en-tête `X-XSRF-TOKEN` égal à la valeur du cookie `XSRF-TOKEN` (protection « double submit » : un autre site ne peut ni lire ce cookie ni poser cet en-tête). Le jeton est **signé et lié à la session** (`aléa.HMAC(clé serveur, identifiant de session|aléa)`, ou liaison « anonyme » sans session) : un cookie `XSRF-TOKEN` posé par un autre domaine (sous-domaine compromis) ou le jeton d'une autre session est refusé. Chaque ouverture de session (`login`, `verify-email`, `change-password`) pose un nouveau cookie `XSRF-TOKEN` lié à la nouvelle session ; après une déconnexion, la première requête qui modifie l'état est refusée (403 avec `X-CSRF-Rejected: true` et un nouveau cookie) et doit être rejouée avec le nouveau jeton. Le cookie est posé par la première réponse de l'API qui n'en reçoit pas (n'importe quelle requête, par exemple `GET /api/auth/csrf`) ; il est lisible par JavaScript, `SameSite=Strict`, même chemin (`SESSION_COOKIE_PATH`) et même attribut `Secure` que le cookie de session. Les requêtes GET n'en ont pas besoin.
 
 Sans en-tête, ou avec une valeur différente du cookie :
 
@@ -22,7 +22,7 @@ Ce contrôle passe avant l'authentification : un POST sans jeton reçoit 403 mê
 
 ## GET /api/auth/csrf
 
-Accès public. Renvoie le jeton CSRF et pose le cookie `XSRF-TOKEN` s'il est absent.
+Accès public. Renvoie le jeton CSRF de la session courante (ou anonyme) et pose le cookie `XSRF-TOKEN` s'il est absent ou ne correspond pas à la session.
 
 | Code | Corps |
 |---|---|
@@ -127,6 +127,10 @@ Blocage par compte **et par adresse IP** : après 5 échecs consécutifs (`LOGIN
 
 Blocage par adresse IP : au-delà de 20 échecs (`LOGIN_IP_MAX_FAILURES`), tous emails confondus, dans une fenêtre de 15 minutes (`LOGIN_IP_WINDOW`), l'adresse est bloquée 15 minutes pour toute connexion (essai d'une liste de comptes). Une connexion réussie ne remet pas ce compteur à zéro. L'adresse est celle vue par Nginx (`X-Forwarded-For` écrasé par le proxy).
 
+Blocage par compte, toutes adresses confondues (attaque répartie sur de nombreuses adresses IP) : au-delà de 20 échecs (`LOGIN_ACCOUNT_MAX_FAILURES`) sur un même email dans une fenêtre de 15 minutes (`LOGIN_ACCOUNT_WINDOW`), le compte est bloqué 15 minutes pour tout appareil inconnu : 429 `Too many failed login attempts on this account, try again in 15 minutes. You can still log in from a device you have already used.`
+
+Appareil de confiance : toute ouverture de session réussie (`login`, `verify-email`, `change-password`) pose le cookie HttpOnly `LEARNAI_DEVICE` (`SameSite=Strict`, même chemin et `Secure` que la session, valable `LOGIN_TRUSTED_DEVICE_TTL` = 90 jours), signé pour l'email du compte. Une tentative de connexion (ou de changement de mot de passe) qui le présente pour le même email n'est soumise qu'au compteur de cet appareil (5 échecs consécutifs => appareil bloqué 15 minutes) : ni le blocage de l'adresse IP (proxy ou NAT partagé), ni le blocage du compte ci-dessus ne s'y appliquent, et ses échecs n'alimentent pas ces compteurs. Le mot de passe reste toujours exigé. Un navigateur n'est de confiance que pour le dernier compte connecté.
+
 ## POST /api/auth/change-password
 
 Change le mot de passe à partir des identifiants actuels, ferme toutes les sessions existantes de l'utilisateur (tous appareils) et ouvre une nouvelle session. Accès public (les identifiants font foi). Seule façon de se connecter pour un compte dont le mot de passe ne respecte plus la règle actuelle (403 au login).
@@ -170,7 +174,7 @@ Toute route `/api/**` autre que `register`, `register-challenge`, `verify-email`
 |---|---|
 | 401 | `{ "message": "Authentication required.", "errors": {} }` |
 
-Une révocation (`logout`, `logout-all`) faite par le backend qui la reçoit est effective immédiatement ; le backend garde en mémoire, `SESSION_REVOCATION_CACHE_TTL` (30 s), l'état des sessions déjà vues. Avec plusieurs instances du backend, une révocation est prise en compte par les autres au plus tard après ce délai.
+Une révocation (`logout`, `logout-all`, `change-password`) faite par le backend qui la reçoit est effective immédiatement ; le backend garde en mémoire, `SESSION_REVOCATION_CACHE_TTL` (30 s), l'état des sessions déjà vues. Avec plusieurs instances du backend, chaque révocation incrémente un compteur partagé (collection `session_revocation_versions`) que chaque instance relit au plus toutes les `SESSION_REVOCATION_CHECK_INTERVAL` (1 s) : s'il a changé, son cache est vidé. Une révocation est donc prise en compte par les autres instances en 1 seconde au plus.
 
 Les réponses de l'API portent `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` : aucune donnée personnelle n'est réaffichée depuis le cache du navigateur.
 

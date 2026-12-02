@@ -1,12 +1,12 @@
 <template>
   <section class="card">
-    <h1>Email confirmation</h1>
-    <p v-if="state === 'pending'" data-test="verify-pending">Confirming your email address…</p>
+    <h1>{{ t('verify.title') }}</h1>
+    <p v-if="state === 'pending'" data-test="verify-pending">{{ t('verify.pending') }}</p>
     <template v-else-if="state === 'error'">
       <div class="alert" role="alert" data-test="verify-error">{{ error }}</div>
-      <p>Enter your email to receive a new confirmation link.</p>
+      <p>{{ t('verify.resendIntro') }}</p>
       <ResendVerification />
-      <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">Back to log in</RouterLink></p>
+      <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('common.backToLogin') }}</RouterLink></p>
     </template>
   </section>
 </template>
@@ -17,6 +17,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ResendVerification from '../components/ResendVerification.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
+import { t } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,7 +30,7 @@ onMounted(async () => {
   const token = typeof route.query.token === 'string' ? route.query.token : ''
   if (!token) {
     state.value = 'error'
-    error.value = 'This verification link is invalid or has expired.'
+    error.value = t('verify.invalidLink')
     return
   }
   try {

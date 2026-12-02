@@ -24,10 +24,15 @@ public class AuthController {
     private final EmailVerificationService verification;
     private final RegistrationRateLimiter registrationLimiter;
     private final RegistrationChallengeService registrationChallenges;
+    private final SessionBoundCsrfTokens csrfTokens;
+    private final TrustedDevices trustedDevices;
 
     public AuthController(AuthService authService, SessionService sessionService, SessionCookies cookies,
                           EmailVerificationService verification, RegistrationRateLimiter registrationLimiter,
-                          RegistrationChallengeService registrationChallenges) {
+                          RegistrationChallengeService registrationChallenges, SessionBoundCsrfTokens csrfTokens,
+                          TrustedDevices trustedDevices) {
+        this.csrfTokens = csrfTokens;
+        this.trustedDevices = trustedDevices;
         this.registrationChallenges = registrationChallenges;
         this.verification = verification;
         this.registrationLimiter = registrationLimiter;
@@ -71,7 +76,7 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request,
                               HttpServletRequest http, HttpServletResponse response) {
-        return open(authService.login(request, http.getRemoteAddr()), http, response);
+        return open(authService.login(request, client(http, request.email())), http, response);
     }
 
     /**
@@ -82,7 +87,7 @@ public class AuthController {
     @PostMapping("/change-password")
     public AuthResponse changePassword(@Valid @RequestBody ChangePasswordRequest request,
                                        HttpServletRequest http, HttpServletResponse response) {
-        return open(authService.changePassword(request, http.getRemoteAddr()), http, response);
+        return open(authService.changePassword(request, client(http, request.email())), http, response);
     }
 
     /** Révoque la session côté serveur et efface le cookie. Toujours 204 (idempotent, sans authentification). */
@@ -122,8 +127,20 @@ public class AuthController {
                 : ResponseEntity.ok(user);
     }
 
+    /** Client d'une tentative de connexion : adresse IP et appareil de confiance reconnu pour cet email. */
+    private LoginClient client(HttpServletRequest http, String email) {
+        return new LoginClient(http.getRemoteAddr(),
+                trustedDevices.recognise(http, AuthService.normalizeEmail(email)).orElse(null));
+    }
+
+    /**
+     * Session ouverte : cookie de session, jeton CSRF lié à la nouvelle session, et appareil de confiance pour ce
+     * compte (cookie {@link TrustedDevices#COOKIE_NAME}, voir {@link LoginAttemptService}).
+     */
     private AuthResponse open(AuthResponse.Authenticated auth, HttpServletRequest http, HttpServletResponse response) {
         cookies.write(http, response, auth.token());
+        csrfTokens.rotate(auth.token().sessionId(), http, response);
+        trustedDevices.remember(auth.user().email(), http, response);
         return auth.body();
     }
 }

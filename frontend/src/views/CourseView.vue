@@ -1,18 +1,18 @@
 <template>
   <section class="course-page">
-    <RouterLink :to="{ name: 'roadmap' }" class="back-link" data-test="back-to-roadmap">← Back to the roadmap</RouterLink>
+    <RouterLink :to="{ name: 'roadmap' }" class="back-link" data-test="back-to-roadmap">← {{ t('common.backToRoadmap') }}</RouterLink>
 
-    <p v-if="loading" data-test="loading">Loading the course…</p>
+    <p v-if="loading" data-test="loading">{{ t('course.loading') }}</p>
 
     <div v-else-if="error" class="alert" role="alert" data-test="course-error">
       <p class="alert-title">{{ error.message }}</p>
       <template v-if="error.status === 403">
-        <p>Validate these courses first:</p>
+        <p>{{ t('common.validateFirst') }}</p>
         <ul data-test="course-prerequisites">
           <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}<span v-if="!isEmptyStepPrerequisite(p)" class="hint"> ({{ p.stepTitle }})</span></li>
         </ul>
       </template>
-      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">Retry</button>
+      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
     </div>
 
     <template v-else-if="course">
@@ -22,20 +22,20 @@
         <p class="course-summary-text">{{ course.summary }}</p>
         <p class="course-facts">
           <!-- Durée = lecture + pratique (contenu) + examen : la même que dans la roadmap, détaillée ici. -->
-          <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ Estimated duration: {{ formatMinutes(course.durationMinutes) }}<span
+          <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ {{ t('course.duration', { duration: formatDuration(course.durationMinutes) }) }}<span
             v-if="breakdown" class="hint" data-test="course-duration-breakdown"> ({{ breakdown }})</span></span>
           <span v-if="sections.length" data-test="course-reading">
-            {{ sections.length }} {{ sections.length > 1 ? 'sections' : 'section' }}
+            {{ tn('course.sections', sections.length) }}
           </span>
         </p>
       </header>
 
       <p v-if="!sections.length" class="hint" data-test="course-empty">
-        The content of this course is being written. Please come back soon.
+        {{ t('course.empty') }}
       </p>
 
       <div v-else class="course-layout">
-        <nav class="course-toc" aria-label="Course sections" data-test="course-toc">
+        <nav class="course-toc" :aria-label="t('course.toc')" data-test="course-toc">
           <ol>
             <li v-for="(s, i) in sections" :key="s.order">
               <button
@@ -47,14 +47,14 @@
                 @click="goTo(i)"
               >
                 <span class="toc-title">{{ s.title }}</span>
-                <span class="toc-time">{{ s.readingMinutes }} min</span>
+                <span class="toc-time">{{ t('duration.minutes', { minutes: s.readingMinutes }) }}</span>
               </button>
             </li>
           </ol>
         </nav>
 
         <article ref="sectionEl" class="course-section" data-test="course-section" :aria-labelledby="`section-title-${current.order}`">
-          <p class="section-position" data-test="section-position">Section {{ index + 1 }} of {{ sections.length }} · {{ current.readingMinutes }} min read</p>
+          <p class="section-position" data-test="section-position">{{ t('course.position', { index: index + 1, total: sections.length, minutes: current.readingMinutes }) }}</p>
           <div class="section-progress" aria-hidden="true">
             <div class="section-progress-fill" :style="{ width: `${((index + 1) * 100) / sections.length}%` }"></div>
           </div>
@@ -62,18 +62,18 @@
           <MarkdownContent :source="current.markdown" />
 
           <div v-if="isLast" class="course-end" data-test="course-end">
-            <p>You reached the end of this course. Take a moment to recall the key takeaways before the exam.</p>
+            <p>{{ t('course.end') }}</p>
             <RouterLink :to="{ name: 'exam', params: { courseId: course.id } }" class="exam-link" data-test="take-exam">
-              {{ course.status === 'VALIDATED' ? 'Retake the exam' : 'Take the exam' }} →
+              {{ course.status === 'VALIDATED' ? t('course.retakeExam') : t('course.takeExam') }} →
             </RouterLink>
           </div>
 
           <div class="section-nav">
             <button type="button" class="nav-button" data-test="previous-section" :disabled="index === 0" @click="goTo(index - 1)">
-              ← Previous
+              ← {{ t('common.previous') }}
             </button>
             <button type="button" class="nav-button" data-test="next-section" :disabled="isLast" @click="goTo(index + 1)">
-              Next →
+              {{ t('common.next') }} →
             </button>
           </div>
         </article>
@@ -88,7 +88,8 @@ import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { durationBreakdown, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel } from '../components/statuses'
+import { durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel } from '../components/statuses'
+import { t, tn } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -109,13 +110,6 @@ const index = computed(() => {
 })
 const current = computed(() => sections.value[index.value])
 const isLast = computed(() => index.value === sections.value.length - 1)
-
-function formatMinutes(minutes) {
-  if (minutes < 60) return `${minutes} min`
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return m ? `${h} h ${m} min` : `${h} h`
-}
 
 async function goTo(i) {
   if (i < 0 || i >= sections.value.length || i === index.value) return

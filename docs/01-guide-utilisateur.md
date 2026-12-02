@@ -222,7 +222,11 @@ Lors de la mise en place de ce contrôle, les sessions déjà ouvertes des compt
 
 Après 5 tentatives échouées d'affilée depuis le même réseau, le compte est bloqué pendant 15 minutes **depuis ce réseau** : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro. Quelqu'un qui essaierait de deviner votre mot de passe depuis un autre réseau ne vous bloque pas : vous pouvez toujours vous connecter depuis chez vous.
 
-Si de très nombreuses connexions échouent depuis un même réseau (plusieurs comptes essayés), toutes les connexions depuis ce réseau sont suspendues 15 minutes avec le message **Too many failed login attempts from your network, try again in 15 minutes.**
+Si de très nombreuses connexions échouent depuis un même réseau (plusieurs comptes essayés), les connexions depuis ce réseau sont suspendues 15 minutes avec le message **Too many failed login attempts from your network, try again in 15 minutes.**
+
+Si quelqu'un essaie de deviner votre mot de passe depuis de nombreux réseaux différents, votre compte est suspendu 15 minutes pour les appareils inconnus, avec le message **Too many failed login attempts on this account, try again in 15 minutes. You can still log in from a device you have already used.**
+
+Dans ces deux cas, les appareils (navigateurs) depuis lesquels vous vous êtes déjà connecté avec succès au cours des 90 derniers jours restent utilisables : l'application les reconnaît et vous laisse vous connecter normalement, même si vous partagez le réseau bloqué (réseau d'entreprise, proxy).
 
 Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
 
@@ -231,6 +235,15 @@ Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
 Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur et effacée du navigateur, puis la page **Log in** s'affiche. Les autres onglets de l'application ouverts dans le même navigateur se déconnectent aussitôt eux aussi (ils affichent **Log in** sans attendre votre prochaine action) ; de même, une connexion faite dans un onglet est reprise par les autres. Le bouton **Retour** du navigateur ne réaffiche plus vos pages : il ramène à **Log in**. Vos sessions ouvertes sur d'autres appareils ne sont pas fermées. Pensez à vous déconnecter sur un ordinateur partagé.
 
 Pour fermer **toutes** vos sessions (appareil perdu, ordinateur partagé oublié) : ouvrez **Profile**, section **Security**, puis cliquez sur **Sign out on all devices**. Toutes vos sessions, sur tous vos appareils, sont fermées et la page **Log in** s'affiche ; reconnectez-vous pour continuer. En cas d'erreur (serveur injoignable), un message l'indique et rien n'est fermé : réessayez.
+
+## Changer son mot de passe
+
+1. Connectez-vous, puis ouvrez **Profile** (barre du haut).
+2. Dans la section **Security**, bloc **Change my password**, saisissez votre mot de passe actuel dans **Current password**.
+3. Saisissez le nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre, différent de l'actuel) dans **New password**, puis de nouveau dans **Confirm the new password**.
+4. Cliquez sur **Change my password**. Le message **Your password has been changed.** confirme l'opération : vous restez connecté sur cet appareil, mais toutes vos autres sessions (autres appareils, autres navigateurs) sont fermées.
+
+Si le mot de passe actuel est faux, le message **Invalid email or password.** s'affiche et rien n'est changé. Les erreurs de saisie (mot de passe trop court, confirmation différente) s'affichent sous le champ concerné. Les échecs comptent comme des échecs de connexion (blocage après 5 essais).
 
 ## Rester connecté
 

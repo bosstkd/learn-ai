@@ -1,49 +1,48 @@
 <template>
   <section class="exam-page">
-    <RouterLink :to="{ name: 'course', params: { courseId } }" class="back-link" data-test="back-to-course">← Back to the course</RouterLink>
+    <RouterLink :to="{ name: 'course', params: { courseId } }" class="back-link" data-test="back-to-course">← {{ t('exam.backToCourse') }}</RouterLink>
 
-    <p v-if="loading" data-test="loading">Loading the exam…</p>
+    <p v-if="loading" data-test="loading">{{ t('exam.loading') }}</p>
 
     <div v-else-if="error" class="alert" role="alert" data-test="exam-error">
-      <p class="alert-title">{{ error.status === 404 && error.message === 'Exam not found.' ? 'This course has no exam yet.' : error.message }}</p>
+      <p class="alert-title">{{ errorTitle }}</p>
       <template v-if="error.status === 403">
-        <p>Validate these courses first:</p>
+        <p>{{ t('common.validateFirst') }}</p>
         <ul data-test="exam-prerequisites">
           <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}<span v-if="!isEmptyStepPrerequisite(p)" class="hint"> ({{ p.stepTitle }})</span></li>
         </ul>
       </template>
-      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">Retry</button>
+      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
     </div>
 
     <template v-else-if="exam">
       <header class="course-header">
-        <p class="course-step">Exam</p>
+        <p class="course-step">{{ t('exam.kicker') }}</p>
         <h1 data-test="exam-heading">{{ exam.courseTitle }}</h1>
         <p class="hint">
-          {{ exam.questions.length }} questions · answer at least {{ exam.passThresholdPercent }}% correctly to validate the course.
-          Answer from memory first: recalling is what anchors knowledge.
+          {{ tn('exam.intro', exam.questions.length, { threshold: exam.passThresholdPercent }) }}
         </p>
         <p v-if="history?.attempts" class="hint" data-test="exam-history">
           <span data-test="exam-attempts">{{ attemptsSummary(history) }}</span>
           <template v-if="nextReviewLabel(history)"> · <span data-test="exam-next-review">{{ nextReviewLabel(history) }}</span></template>
         </p>
         <p v-if="!result && missedFirst" class="hint" data-test="exam-missed-first">
-          Questions you missed last time come first. The order of questions and answers changes at every attempt.
+          {{ t('exam.missedFirst') }}
         </p>
       </header>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
         <p class="alert-title" data-test="exam-score">
-          {{ result.passed ? 'Passed' : 'Not passed yet' }} — {{ result.correct }}/{{ result.total }} ({{ result.scorePercent }}%)
+          {{ result.passed ? t('exam.passed') : t('exam.notPassed') }} — {{ result.correct }}/{{ result.total }} ({{ result.scorePercent }}%)
         </p>
         <p v-if="result.passed && result.validation?.unlockedSteps?.length" data-test="unlocked-steps">
-          Unlocked: {{ result.validation.unlockedSteps.map((s) => s.title).join(', ') }}
+          {{ t('exam.unlocked', { steps: result.validation.unlockedSteps.map((s) => s.title).join(', ') }) }}
         </p>
-        <p v-else-if="result.passed">The course is validated.</p>
+        <p v-else-if="result.passed">{{ t('exam.validated') }}</p>
         <p v-if="result.passed && result.history?.nextReviewAt" data-test="exam-review-planned">
-          Retake this exam on {{ formatDay(result.history.nextReviewAt) }}: spaced reviews anchor it for good.
+          {{ t('exam.reviewPlanned', { date: formatDay(result.history.nextReviewAt) }) }}
         </p>
-        <p v-else>Review the explanations below, reread the course, then try again.</p>
+        <p v-else>{{ t('exam.tryAgainHint') }}</p>
       </div>
 
       <form novalidate @submit.prevent="submit">
@@ -66,20 +65,20 @@
             {{ o.label }}
           </label>
           <p v-if="correctionOf(q.id)" class="hint" :data-test="`correction-${q.id}`">
-            {{ correctionOf(q.id).correct ? '✓ Correct.' : '✗ Incorrect.' }} {{ correctionOf(q.id).explanation }}
+            {{ correctionOf(q.id).correct ? t('exam.correct') : t('exam.incorrect') }} {{ correctionOf(q.id).explanation }}
           </p>
         </fieldset>
 
         <div v-if="submitError" class="alert" role="alert" data-test="submit-error">{{ submitError }}</div>
 
         <button v-if="!result" type="submit" :disabled="submitting" data-test="exam-submit">
-          {{ submitting ? 'Checking…' : 'Submit my answers' }}
+          {{ submitting ? t('exam.checking') : t('exam.submit') }}
         </button>
       </form>
 
       <div v-if="result" class="section-nav">
-        <button v-if="!result.passed" type="button" class="nav-button" data-test="exam-retry" @click="retry">Try again</button>
-        <RouterLink :to="{ name: 'roadmap' }" data-test="exam-to-roadmap">Back to the roadmap</RouterLink>
+        <button v-if="!result.passed" type="button" class="nav-button" data-test="exam-retry" @click="retry">{{ t('exam.retry') }}</button>
+        <RouterLink :to="{ name: 'roadmap' }" data-test="exam-to-roadmap">{{ t('common.backToRoadmap') }}</RouterLink>
       </div>
     </template>
   </section>
@@ -93,7 +92,10 @@ import { useRoadmapStore } from '../stores/roadmap'
 import {
   attemptsSummary, formatDay, isEmptyStepPrerequisite, nextReviewLabel, prerequisiteKey, prerequisiteLabel
 } from '../components/statuses'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
+
+// Message du serveur pour un cours sans examen (comparé, jamais affiché tel quel).
+const EXAM_NOT_FOUND = 'Exam not found.'
 
 const route = useRoute()
 const roadmap = useRoadmapStore()
@@ -107,6 +109,8 @@ const result = ref(null)
 const submitting = ref(false)
 const submitError = ref(null)
 
+const errorTitle = computed(() =>
+  error.value?.status === 404 && error.value.message === EXAM_NOT_FOUND ? t('exam.noExam') : error.value?.message)
 // Historique des tentatives : celui de la correction (tentative comprise) sinon celui servi avec l'examen.
 const history = computed(() => result.value?.history ?? exam.value?.history ?? null)
 // Une tentative précédente a des erreurs : ces questions sont reposées en premier (ordre choisi par l'API).

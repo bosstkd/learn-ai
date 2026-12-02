@@ -2,6 +2,7 @@ package com.learnai.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.JwtService;
+import com.learnai.auth.SessionBoundCsrfTokens;
 import com.learnai.auth.SessionCookies;
 import com.learnai.auth.SessionService;
 import java.time.Clock;
@@ -14,7 +15,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 @Configuration
@@ -23,14 +23,16 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
                                                    SessionService sessionService, SessionCookies cookies,
+                                                   SessionBoundCsrfTokens csrfTokens,
                                                    ObjectMapper objectMapper) throws Exception {
         return http
                 // Défense en profondeur, en plus du cookie de session SameSite=Strict (ignoré par de vieux
-                // navigateurs) : jeton CSRF « double submit » exigé sur POST/PUT/PATCH/DELETE (routes publiques
-                // comprises, login inclus). Cookie lisible XSRF-TOKEN, recopié par le front dans X-XSRF-TOKEN ; un
-                // autre site ne peut ni lire le cookie ni poser l'en-tête.
+                // navigateurs) : jeton CSRF « double submit » signé et lié à la session (SessionBoundCsrfTokens),
+                // exigé sur POST/PUT/PATCH/DELETE (routes publiques comprises, login inclus). Cookie lisible
+                // XSRF-TOKEN, recopié par le front dans X-XSRF-TOKEN ; un autre site ne peut ni lire le cookie ni
+                // poser l'en-tête, et un cookie écrit par un sous-domaine ne porte pas la signature de la session.
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(csrfTokenRepository(cookies))
+                        .csrfTokenRepository(csrfTokens)
                         .csrfTokenRequestHandler(csrfRequestHandler()))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
@@ -51,20 +53,6 @@ public class SecurityConfig {
                         .accessDeniedHandler(new JsonAccessDeniedHandler(objectMapper)))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, sessionService, cookies), UsernamePasswordAuthenticationFilter.class)
                 .build();
-    }
-
-    /** Cookie XSRF-TOKEN : lisible par le JavaScript de l'application, SameSite=Strict, même chemin/Secure que la session. */
-    static CookieCsrfTokenRepository csrfTokenRepository(SessionCookies cookies) {
-        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        repository.setCookiePath(cookies.path());
-        Boolean forcedSecure = cookies.forcedSecure();
-        repository.setCookieCustomizer(cookie -> {
-            cookie.sameSite("Strict");
-            if (forcedSecure != null) {
-                cookie.secure(forcedSecure);
-            }
-        });
-        return repository;
     }
 
     /**

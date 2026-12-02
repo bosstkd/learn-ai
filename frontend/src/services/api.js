@@ -1,6 +1,7 @@
 // Client HTTP de l'API. Les chemins sont relatifs au préfixe de l'application (BASE_HREF).
 // Authentification : le JWT est dans un cookie HttpOnly posé par le backend, envoyé automatiquement
 // par le navigateur (même origine) ; il n'est jamais lisible ni stocké par le JavaScript.
+import { t } from '../i18n'
 
 export class ApiError extends Error {
   /**
@@ -79,7 +80,7 @@ async function send(path, options, csrfToken) {
   try {
     return await fetch(apiUrl(path), { ...options, credentials: 'same-origin', cache: 'no-store', headers })
   } catch {
-    throw new ApiError(0, 'Unable to reach the server. Please try again later.')
+    throw new ApiError(0, t('api.unreachable'))
   }
 }
 
@@ -99,7 +100,7 @@ async function request(path, options = {}) {
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      data?.message || 'An unexpected error occurred. Please try again.',
+      data?.message || t('api.unexpected'),
       data?.errors || {},
       Array.isArray(data?.missingPrerequisites) ? data.missingPrerequisites : []
     )

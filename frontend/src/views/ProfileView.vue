@@ -1,52 +1,81 @@
 <template>
   <section class="profile">
-    <h1>My profile</h1>
+    <h1>{{ t('profile.title') }}</h1>
     <div class="placement-card">
-      <p><strong>Email:</strong> <span data-test="profile-email">{{ auth.user?.email }}</span></p>
+      <p><strong>{{ t('profile.email') }}</strong> <span data-test="profile-email">{{ auth.user?.email }}</span></p>
     </div>
 
-    <h2>Placement</h2>
-    <p v-if="loading" data-test="loading">Loading your placement…</p>
+    <h2>{{ t('profile.placement') }}</h2>
+    <p v-if="loading" data-test="loading">{{ t('profile.loading') }}</p>
     <div v-else-if="error" class="alert" role="alert" data-test="profile-error">
       {{ error }}
-      <button type="button" class="retry-button" data-test="retry" @click="load">Retry</button>
+      <button type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
     </div>
     <div v-else class="placement-card">
       <template v-if="result">
         <PlacementResult :result="result" />
-        <p class="hint" data-test="placement-date">Taken on {{ formatDate(result.completedAt) }}.</p>
-        <RouterLink :to="{ name: 'placement' }" class="button-link" data-test="retake">Retake the placement questionnaire</RouterLink>
+        <p class="hint" data-test="placement-date">{{ t('profile.takenOn', { date: formatDay(result.completedAt) }) }}</p>
+        <RouterLink :to="{ name: 'placement' }" class="button-link" data-test="retake">{{ t('common.retakePlacement') }}</RouterLink>
       </template>
       <template v-else>
         <p data-test="no-placement">
-          You have not taken the placement questionnaire yet. In less than 5 minutes, it finds your starting level
-          and marks the courses you already master.
+          {{ t('profile.noPlacement') }}
         </p>
-        <RouterLink :to="{ name: 'placement' }" class="button-link" data-test="take">Take the placement questionnaire</RouterLink>
+        <RouterLink :to="{ name: 'placement' }" class="button-link" data-test="take">{{ t('profile.takePlacement') }}</RouterLink>
       </template>
     </div>
 
-    <h2>Security</h2>
+    <h2>{{ t('profile.security') }}</h2>
+    <div class="placement-card" data-test="password-section">
+      <h3>{{ t('profile.password.title') }}</h3>
+      <p>{{ t('profile.password.intro') }}</p>
+      <p v-if="passwordChanged" class="notice" role="status" data-test="password-changed">{{ t('profile.password.changed') }}</p>
+      <div v-if="passwordError" class="alert" role="alert" data-test="password-error">{{ passwordError }}</div>
+      <form novalidate data-test="password-form" @submit.prevent="changePassword">
+        <div class="field">
+          <label for="profile-current-password">{{ t('common.currentPassword') }}</label>
+          <input id="profile-current-password" v-model="password.current" type="password" autocomplete="current-password" data-test="current-password" />
+          <span v-if="passwordErrors.currentPassword" class="error" data-test="current-password-error">{{ passwordErrors.currentPassword }}</span>
+        </div>
+        <div class="field">
+          <label for="profile-new-password">{{ t('common.newPassword') }}</label>
+          <input id="profile-new-password" v-model="password.next" type="password" autocomplete="new-password" aria-describedby="profile-new-password-hint" data-test="new-password" />
+          <span id="profile-new-password-hint" class="hint">{{ t('common.passwordHint', { min: PASSWORD_MIN_LENGTH }) }}</span>
+          <span v-if="passwordErrors.newPassword" class="error" data-test="new-password-error">{{ passwordErrors.newPassword }}</span>
+        </div>
+        <div class="field">
+          <label for="profile-confirm-password">{{ t('common.confirmNewPassword') }}</label>
+          <input id="profile-confirm-password" v-model="password.confirm" type="password" autocomplete="new-password" data-test="confirm-password" />
+          <span v-if="passwordErrors.confirmPassword" class="error" data-test="confirm-password-error">{{ passwordErrors.confirmPassword }}</span>
+        </div>
+        <button type="submit" :disabled="changingPassword" data-test="change-password">
+          {{ changingPassword ? t('common.saving') : t('profile.password.submit') }}
+        </button>
+      </form>
+    </div>
+
     <div class="placement-card" data-test="security">
       <p>
-        Lost a device or signed in on a shared computer? Sign out everywhere: every session, on every device,
-        is closed and you will need to log in again.
+        {{ t('profile.logoutAll.intro') }}
       </p>
       <p v-if="logoutAllError" class="alert" role="alert" data-test="logout-all-error">{{ logoutAllError }}</p>
       <button type="button" class="retry-button" data-test="logout-all" :disabled="signingOut" @click="logoutEverywhere">
-        Sign out on all devices
+        {{ t('profile.logoutAll.submit') }}
       </button>
     </div>
   </section>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import PlacementResult from '../components/PlacementResult.vue'
+import { formatDay } from '../components/statuses'
 import * as api from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
+import { t } from '../i18n'
+import { PASSWORD_MIN_LENGTH, validatePassword } from '../validation'
 
 const auth = useAuthStore()
 const roadmap = useRoadmapStore()
@@ -56,6 +85,45 @@ const loading = ref(false)
 const error = ref(null)
 const signingOut = ref(false)
 const logoutAllError = ref(null)
+const password = reactive({ current: '', next: '', confirm: '' })
+const passwordErrors = reactive({ currentPassword: null, newPassword: null, confirmPassword: null })
+const passwordError = ref(null)
+const passwordChanged = ref(false)
+const changingPassword = ref(false)
+
+function validatePasswordForm() {
+  passwordErrors.currentPassword = password.current ? null : t('validation.currentPasswordRequired')
+  passwordErrors.newPassword = validatePassword(password.next)
+  if (!passwordErrors.newPassword && password.next === password.current) {
+    passwordErrors.newPassword = t('validation.passwordUnchanged')
+  }
+  passwordErrors.confirmPassword = password.confirm === password.next ? null : t('validation.passwordsDiffer')
+  return !Object.values(passwordErrors).some(Boolean)
+}
+
+/**
+ * Changement volontaire : même endpoint que le changement imposé à la connexion. Le serveur ferme toutes les
+ * sessions puis en ouvre une nouvelle pour cet appareil (le store la reprend).
+ */
+async function changePassword() {
+  passwordError.value = null
+  passwordChanged.value = false
+  if (!validatePasswordForm()) return
+  changingPassword.value = true
+  try {
+    await auth.changePassword(auth.user.email, password.current, password.next)
+    password.current = ''
+    password.next = ''
+    password.confirm = ''
+    passwordChanged.value = true
+  } catch (e) {
+    if (e.fieldErrors?.newPassword) passwordErrors.newPassword = e.fieldErrors.newPassword
+    else passwordError.value = e.message
+    password.current = ''
+  } finally {
+    changingPassword.value = false
+  }
+}
 
 async function logoutEverywhere() {
   signingOut.value = true
@@ -65,15 +133,10 @@ async function logoutEverywhere() {
     roadmap.clear()
     await router.push({ name: 'login' })
   } catch (e) {
-    logoutAllError.value = `Could not sign you out everywhere: ${e.message}`
+    logoutAllError.value = t('profile.logoutAll.error', { message: e.message })
   } finally {
     signingOut.value = false
   }
-}
-
-function formatDate(iso) {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 async function load() {

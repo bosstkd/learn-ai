@@ -74,12 +74,16 @@ public class SessionCookies {
         };
     }
 
-    private String build(HttpServletRequest request, String value, Duration maxAge) {
+    /** Attribut Secure des cookies de l'application pour cette requête ({@code COOKIE_SECURE}, sinon HTTPS). */
+    public boolean secure(HttpServletRequest request) {
         Boolean forced = forcedSecure();
-        boolean secure = forced != null ? forced : request.isSecure();
+        return forced != null ? forced : request.isSecure();
+    }
+
+    private String build(HttpServletRequest request, String value, Duration maxAge) {
         return ResponseCookie.from(NAME, value)
                 .httpOnly(true)
-                .secure(secure)
+                .secure(secure(request))
                 .sameSite("Strict")
                 .path(path)
                 .maxAge(maxAge)

@@ -29,7 +29,11 @@
 | `LOGIN_LOCK_DURATION` | `PT15M` | Durée d'un blocage (compte ou adresse IP, format ISO-8601) |
 | `LOGIN_IP_MAX_FAILURES` | `20` | Échecs de connexion d'une même adresse IP, tous emails confondus, avant blocage de l'adresse |
 | `LOGIN_IP_WINDOW` | `PT15M` | Fenêtre de comptage des échecs par adresse IP |
-| `SESSION_REVOCATION_CACHE_TTL` | `PT30S` | Durée pendant laquelle le backend garde en mémoire l'état (révoquée ou non) d'une session déjà vue ; avec plusieurs instances du backend, délai maximal de prise en compte d'une déconnexion faite sur une autre instance. `PT0S` : lecture MongoDB à chaque requête. |
+| `LOGIN_ACCOUNT_MAX_FAILURES` | `20` | Échecs de connexion sur un même compte, toutes adresses IP confondues (attaque répartie), avant blocage du compte pour les appareils inconnus |
+| `LOGIN_ACCOUNT_WINDOW` | `PT15M` | Fenêtre de comptage des échecs par compte, toutes adresses confondues |
+| `LOGIN_TRUSTED_DEVICE_TTL` | `P90D` | Durée de validité du cookie « appareil de confiance » posé après une connexion réussie : depuis cet appareil, les blocages d'adresse IP et de compte (attaque répartie) ne s'appliquent pas, seul un compteur propre à l'appareil (5 échecs) compte. `PT0S` : fonction désactivée. |
+| `SESSION_REVOCATION_CACHE_TTL` | `PT30S` | Durée pendant laquelle le backend garde en mémoire l'état (révoquée ou non) d'une session déjà vue. `PT0S` : lecture MongoDB à chaque requête. |
+| `SESSION_REVOCATION_CHECK_INTERVAL` | `PT1S` | Avec plusieurs instances du backend : intervalle maximal de relecture du compteur partagé de révocations (collection `session_revocation_versions`) ; une déconnexion faite sur une autre instance est prise en compte dans ce délai. `PT0S` : relecture à chaque requête authentifiée. |
 | `REGISTER_MAX_ATTEMPTS` | `10` | Inscriptions tentées au plus par adresse IP cliente et par fenêtre (au-delà : 429) |
 | `REGISTER_RATE_WINDOW` | `PT1H` | Durée de la fenêtre de limitation des inscriptions (format ISO-8601) |
 | `REGISTER_POW_DIFFICULTY` | `17` | Preuve de travail exigée à chaque inscription : nombre de bits à zéro en tête de l'empreinte SHA-256 à trouver par le navigateur (environ 2^n calculs ; +1 double le temps, 17 ≈ 0,5 s en moyenne sur un ordinateur récent). `0` = désactivée. Entre 0 et 30. |

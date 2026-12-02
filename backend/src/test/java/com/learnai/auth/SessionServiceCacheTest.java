@@ -119,4 +119,85 @@ class SessionServiceCacheTest {
         when(repository.findAllById(anyIterable())).thenReturn(List.of());
         assertThat(service.isRevoked(session)).isTrue();
     }
+
+    /** Compteur partagé en mémoire, vu par plusieurs instances. */
+    static final class SharedVersions implements RevocationVersions {
+        long version;
+        int reads;
+        boolean failing;
+
+        @Override
+        public long current() {
+            reads++;
+            if (failing) {
+                throw new IllegalStateException("MongoDB unavailable");
+            }
+            return version;
+        }
+
+        @Override
+        public long bump() {
+            return ++version;
+        }
+    }
+
+    @Test
+    void aLogoutOnAnotherInstanceIsSeenWithinTheCheckIntervalNotTheCacheTtl() {
+        SharedVersions shared = new SharedVersions();
+        SessionService here = new SessionService(repository, mock(JwtService.class), clock, Duration.ofSeconds(30),
+                shared, Duration.ofSeconds(1));
+        SessionService elsewhere = new SessionService(repository, mock(JwtService.class), clock,
+                Duration.ofSeconds(30), shared, Duration.ofSeconds(1));
+        assertThat(here.isRevoked(session)).isFalse();
+
+        // Autre instance : révocation écrite en base puis compteur incrémenté.
+        when(repository.findAllById(anyIterable()))
+                .thenReturn(List.of(new RevokedSession("sid-1", clock.now.plusSeconds(3600))));
+        elsewhere.revokeAll("someone-else");
+        assertThat(shared.version).isEqualTo(1);
+
+        clock.now = clock.now.plusMillis(500);
+        assertThat(here.isRevoked(session)).isFalse(); // compteur pas encore relu (intervalle de 1 s)
+        clock.now = clock.now.plusMillis(600);
+        assertThat(here.isRevoked(session)).isTrue(); // 1,1 s après, bien avant le TTL de 30 s
+        verify(repository, times(2)).findAllById(anyIterable());
+    }
+
+    @Test
+    void theSharedCounterIsReadAtMostOncePerIntervalAndUnchangedKeepsTheCache() {
+        SharedVersions shared = new SharedVersions();
+        SessionService service = new SessionService(repository, mock(JwtService.class), clock,
+                Duration.ofSeconds(30), shared, Duration.ofSeconds(1));
+        for (int i = 0; i < 10; i++) {
+            assertThat(service.isRevoked(session)).isFalse();
+        }
+        assertThat(shared.reads).isEqualTo(1);
+        clock.now = clock.now.plusSeconds(2);
+        assertThat(service.isRevoked(session)).isFalse();
+        assertThat(shared.reads).isEqualTo(2);
+        verify(repository, times(1)).findAllById(anyIterable());
+    }
+
+    @Test
+    void ownRevocationsDoNotEmptyTheLocalCache() {
+        SharedVersions shared = new SharedVersions();
+        SessionService service = new SessionService(repository, mock(JwtService.class), clock,
+                Duration.ofSeconds(30), shared, Duration.ZERO);
+        assertThat(service.isRevoked(session)).isFalse();
+        service.revokeAll("u1");
+        assertThat(service.isRevoked(session)).isTrue();
+        verify(repository, times(1)).findAllById(anyIterable());
+    }
+
+    @Test
+    void anUnreadableCounterEmptiesTheCache() {
+        SharedVersions shared = new SharedVersions();
+        SessionService service = new SessionService(repository, mock(JwtService.class), clock,
+                Duration.ofSeconds(30), shared, Duration.ZERO);
+        assertThat(service.isRevoked(session)).isFalse();
+        shared.failing = true;
+        when(repository.findAllById(anyIterable()))
+                .thenReturn(List.of(new RevokedSession("sid-1", clock.now.plusSeconds(3600))));
+        assertThat(service.isRevoked(session)).isTrue();
+    }
 }

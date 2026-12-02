@@ -1,14 +1,14 @@
 <template>
   <section class="card">
-    <h1>Log in</h1>
-    <p>Continue your AI engineer roadmap.</p>
+    <h1>{{ t('login.title') }}</h1>
+    <p>{{ t('login.intro') }}</p>
 
     <div v-if="globalError" class="alert" role="alert" data-test="global-error">{{ globalError }}</div>
     <ResendVerification v-if="unverifiedEmail" :email="unverifiedEmail" />
 
     <form novalidate @submit.prevent="submit">
       <div class="field">
-        <label for="email">Email</label>
+        <label for="email">{{ t('common.email') }}</label>
         <input
           id="email"
           v-model="email"
@@ -22,7 +22,7 @@
       </div>
 
       <div class="field">
-        <label for="password">Password</label>
+        <label for="password">{{ t('common.password') }}</label>
         <input
           id="password"
           v-model="password"
@@ -36,10 +36,10 @@
       </div>
 
       <button type="submit" :disabled="submitting" data-test="submit">
-        {{ submitting ? 'Logging in…' : 'Log in' }}
+        {{ submitting ? t('login.submitting') : t('login.submit') }}
       </button>
     </form>
-    <p class="switch">New here? <RouterLink :to="{ name: 'register' }" data-test="to-register">Create an account</RouterLink></p>
+    <p class="switch">{{ t('login.newHere') }} <RouterLink :to="{ name: 'register' }" data-test="to-register">{{ t('login.toRegister') }}</RouterLink></p>
   </section>
 </template>
 

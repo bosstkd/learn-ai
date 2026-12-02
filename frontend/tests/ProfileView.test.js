@@ -93,4 +93,63 @@ describe('ProfileView', () => {
     expect(auth.user).toBeNull()
     expect(wrapper.find('[data-test="profile-error"]').exists()).toBe(false)
   })
+  async function fillPasswordForm(wrapper, current, next, confirm = next) {
+    await wrapper.get('[data-test="current-password"]').setValue(current)
+    await wrapper.get('[data-test="new-password"]').setValue(next)
+    await wrapper.get('[data-test="confirm-password"]').setValue(confirm)
+    await wrapper.get('[data-test="password-form"]').trigger('submit')
+    await flushPromises()
+  }
+
+  it('lets the learner change their password from the profile', async () => {
+    loginAs()
+    fetchMock.mockReturnValueOnce(jsonResponse(404, { message: 'No placement result yet.', errors: {} }))
+    const { wrapper, router, auth } = await mountAt('/profile')
+    await flushPromises()
+    const before = auth.expiresAt
+
+    const renewed = { user: { id: 'u1', email: 'ada@example.com' }, expiresAt: new Date(Date.now() + 7 * 86400000).toISOString() }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, renewed))
+    await fillPasswordForm(wrapper, 'old password 1', 'brand new password 2')
+
+    const [url, options] = fetchMock.mock.calls[1]
+    expect(url).toBe('/api/auth/change-password')
+    expect(options.method).toBe('POST')
+    expect(JSON.parse(options.body)).toEqual({
+      email: 'ada@example.com', currentPassword: 'old password 1', newPassword: 'brand new password 2'
+    })
+    expect(wrapper.get('[data-test="password-changed"]').text()).toBe('Your password has been changed.')
+    expect(wrapper.get('[data-test="current-password"]').element.value).toBe('')
+    expect(auth.expiresAt).toBe(renewed.expiresAt)
+    expect(auth.expiresAt).not.toBe(before)
+    expect(router.currentRoute.value.name).toBe('profile')
+  })
+
+  it('checks the new password before calling the server', async () => {
+    loginAs()
+    fetchMock.mockReturnValueOnce(jsonResponse(404, { message: 'No placement result yet.', errors: {} }))
+    const { wrapper } = await mountAt('/profile')
+    await flushPromises()
+
+    await fillPasswordForm(wrapper, '', 'short', 'other')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-test="current-password-error"]').text()).toBe('Current password is required.')
+    expect(wrapper.get('[data-test="new-password-error"]').text()).toContain('at least 12 characters')
+    expect(wrapper.get('[data-test="confirm-password-error"]').text()).toBe('The two passwords do not match.')
+  })
+
+  it('keeps the session when the current password is wrong', async () => {
+    loginAs()
+    fetchMock.mockReturnValueOnce(jsonResponse(404, { message: 'No placement result yet.', errors: {} }))
+    const { wrapper, router, auth } = await mountAt('/profile')
+    await flushPromises()
+
+    fetchMock.mockReturnValueOnce(jsonResponse(401, { message: 'Invalid email or password.', errors: {} }))
+    await fillPasswordForm(wrapper, 'wrong password 1', 'brand new password 2')
+
+    expect(wrapper.get('[data-test="password-error"]').text()).toBe('Invalid email or password.')
+    expect(wrapper.find('[data-test="password-changed"]').exists()).toBe(false)
+    expect(auth.user).not.toBeNull()
+    expect(router.currentRoute.value.name).toBe('profile')
+  })
 })

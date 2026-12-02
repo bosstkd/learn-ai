@@ -1,18 +1,20 @@
 // Calcul d'affichage des statuts et durées de la roadmap (fonctions pures, testées dans statuses.test.js).
+// Les libellés viennent du catalogue i18n (src/i18n.js).
+import { t, tn } from '../i18n'
 
 /** Statuts renvoyés par l'API, dans l'ordre du parcours d'un module. */
 export const STATUSES = ['LOCKED', 'AVAILABLE', 'IN_PROGRESS', 'VALIDATED']
 
-// Libellés affichés pour les statuts renvoyés par l'API.
-export const STATUS_LABELS = {
-  LOCKED: 'Locked',
-  AVAILABLE: 'Available',
-  IN_PROGRESS: 'In progress',
-  VALIDATED: 'Validated'
+// Libellés affichés pour les statuts renvoyés par l'API (clés littérales : vérifiées par tests/i18n.test.js).
+const STATUS_LABELS = {
+  LOCKED: () => t('status.locked'),
+  AVAILABLE: () => t('status.available'),
+  IN_PROGRESS: () => t('status.inProgress'),
+  VALIDATED: () => t('status.validated')
 }
 
 export function statusLabel(status) {
-  return STATUS_LABELS[status] ?? status
+  return Object.hasOwn(STATUS_LABELS, status) ? STATUS_LABELS[status]() : status
 }
 
 /** Suffixe de classe CSS : IN_PROGRESS -> in-progress ; statut inconnu => locked (affichage prudent). */
@@ -22,7 +24,7 @@ export function statusClass(status) {
 
 /** Libellé du badge d'un module (cours) : distingue la validation par positionnement. */
 export function courseBadge(course) {
-  if (course.status === 'VALIDATED' && course.validatedByPlacement) return 'Validated by placement'
+  if (course.status === 'VALIDATED' && course.validatedByPlacement) return t('status.validatedByPlacement')
   return statusLabel(course.status)
 }
 
@@ -36,8 +38,8 @@ export function formatDuration(minutes) {
   const total = Math.max(0, Math.round(Number(minutes) || 0))
   const h = Math.floor(total / 60)
   const m = total % 60
-  if (h === 0) return `${m} min`
-  return m === 0 ? `${h} h` : `${h} h ${m} min`
+  if (h === 0) return t('duration.minutes', { minutes: m })
+  return m === 0 ? t('duration.hours', { hours: h }) : t('duration.hoursMinutes', { hours: h, minutes: m })
 }
 
 /** Durée estimée totale d'une étape et durée restante (modules non validés), en minutes. */
@@ -62,7 +64,7 @@ export function prerequisiteKey(p) {
 
 /** Libellé d'un prérequis manquant : titre du cours, ou mention explicite d'un module sans cours. */
 export function prerequisiteLabel(p) {
-  return isEmptyStepPrerequisite(p) ? `${p.stepTitle} has no course yet` : p.courseTitle
+  return isEmptyStepPrerequisite(p) ? t('prerequisite.emptyStep', { step: p.stepTitle }) : p.courseTitle
 }
 
 /**
@@ -72,13 +74,13 @@ export function prerequisiteLabel(p) {
 export function durationBreakdown(duration) {
   if (!duration) return ''
   const parts = [
-    [duration.readingMinutes, 'reading'],
-    [duration.practiceMinutes, 'practice'],
-    [duration.examMinutes, 'exam']
+    [duration.readingMinutes, (d) => t('duration.reading', { duration: d })],
+    [duration.practiceMinutes, (d) => t('duration.practice', { duration: d })],
+    [duration.examMinutes, (d) => t('duration.exam', { duration: d })]
   ]
   return parts
     .filter(([minutes]) => Number(minutes) > 0)
-    .map(([minutes, label]) => `${formatDuration(minutes)} ${label}`)
+    .map(([minutes, label]) => label(formatDuration(minutes)))
     .join(' · ')
 }
 
@@ -94,12 +96,15 @@ export function formatDay(iso) {
  */
 export function nextReviewLabel(history) {
   if (!history?.nextReviewAt) return null
-  return history.reviewDue ? 'Review due now' : `Next review: ${formatDay(history.nextReviewAt)}`
+  return history.reviewDue ? t('exam.reviewDue') : t('exam.nextReview', { date: formatDay(history.nextReviewAt) })
 }
 
 /** Résumé des tentatives : « 3 attempts · best 100% · last 75% » (null sans tentative). */
 export function attemptsSummary(history) {
   if (!history?.attempts) return null
-  const attempts = history.attempts === 1 ? '1 attempt' : `${history.attempts} attempts`
-  return `${attempts} · best ${history.bestScorePercent}% · last ${history.lastScorePercent}%`
+  return t('exam.attemptsSummary', {
+    attempts: tn('exam.attempts', history.attempts),
+    best: history.bestScorePercent,
+    last: history.lastScorePercent
+  })
 }

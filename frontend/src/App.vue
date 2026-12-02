@@ -1,11 +1,11 @@
 <template>
   <header class="topbar">
-    <span class="brand">Learn AI</span>
+    <span class="brand">{{ t('app.brand') }}</span>
     <nav v-if="auth.isAuthenticated" class="topbar-nav">
-      <RouterLink :to="{ name: 'roadmap' }" class="topbar-link" data-test="nav-roadmap">Roadmap</RouterLink>
-      <RouterLink :to="{ name: 'profile' }" class="topbar-link" data-test="nav-profile">Profile</RouterLink>
+      <RouterLink :to="{ name: 'roadmap' }" class="topbar-link" data-test="nav-roadmap">{{ t('nav.roadmap') }}</RouterLink>
+      <RouterLink :to="{ name: 'profile' }" class="topbar-link" data-test="nav-profile">{{ t('nav.profile') }}</RouterLink>
       <span class="topbar-user" data-test="current-user">{{ auth.user?.email }}</span>
-      <button type="button" class="link-button" data-test="logout" @click="logout">Log out</button>
+      <button type="button" class="link-button" data-test="logout" @click="logout">{{ t('nav.logout') }}</button>
     </nav>
   </header>
   <main class="content">
@@ -17,6 +17,7 @@
 import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useRoadmapStore } from './stores/roadmap'
+import { t } from './i18n'
 
 const auth = useAuthStore()
 const router = useRouter()

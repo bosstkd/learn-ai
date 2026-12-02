@@ -1,49 +1,46 @@
 <template>
   <section class="placement">
-    <RouterLink :to="{ name: 'profile' }" class="back-link">← Back to my profile</RouterLink>
-    <h1>Placement questionnaire</h1>
+    <RouterLink :to="{ name: 'profile' }" class="back-link">← {{ t('placement.backToProfile') }}</RouterLink>
+    <h1>{{ t('placement.title') }}</h1>
 
-    <p v-if="loading" data-test="loading">Loading the questionnaire…</p>
+    <p v-if="loading" data-test="loading">{{ t('placement.loading') }}</p>
     <div v-else-if="loadError" class="alert" role="alert" data-test="placement-error">
       {{ loadError }}
-      <button type="button" class="retry-button" data-test="retry" @click="load">Retry</button>
+      <button type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
     </div>
 
     <div v-else-if="result" class="placement-card">
       <PlacementResult :result="result" />
       <div class="placement-actions">
-        <RouterLink :to="{ name: 'roadmap' }" class="button-link" data-test="to-roadmap">Go to my roadmap</RouterLink>
-        <button type="button" class="secondary-button" data-test="restart" @click="restart">Take it again</button>
+        <RouterLink :to="{ name: 'roadmap' }" class="button-link" data-test="to-roadmap">{{ t('placement.toRoadmap') }}</RouterLink>
+        <button type="button" class="secondary-button" data-test="restart" @click="restart">{{ t('placement.restart') }}</button>
       </div>
     </div>
 
     <div v-else-if="questionnaire && !started" class="placement-card" data-test="placement-intro">
       <p>
-        Answer {{ questionnaire.totalQuestions }} short questions about Python, maths, machine learning, deep learning
-        and your goal. It takes about {{ questionnaire.estimatedMinutes }} minutes.
+        {{ t('placement.intro', { count: questionnaire.totalQuestions, minutes: questionnaire.estimatedMinutes }) }}
       </p>
       <p class="hint" data-test="placement-rule">
-        Score {{ questionnaire.masteryThresholdPercent }}% or more on a theme and its module is marked “Validated by
-        placement”: you start at the right level and can still open those courses at any time. If you don't know an
-        answer, choose “I don't know” rather than guessing.
+        {{ t('placement.rule', { threshold: questionnaire.masteryThresholdPercent }) }}
       </p>
       <div class="placement-actions">
-        <button type="button" data-test="start" @click="started = true">Start</button>
+        <button type="button" data-test="start" @click="started = true">{{ t('placement.start') }}</button>
         <button type="button" class="secondary-button" data-test="skip" :disabled="submitting || skipping" @click="skip">
-          Skip and start with the first module
+          {{ t('placement.skipFromIntro') }}
         </button>
       </div>
     </div>
 
     <form v-else-if="question" class="placement-card" novalidate @submit.prevent="next">
       <div class="placement-progress-label">
-        <span data-test="question-position">Question {{ index + 1 }} of {{ total }}</span>
+        <span data-test="question-position">{{ t('placement.position', { index: index + 1, total }) }}</span>
         <span class="hint">{{ question.domainLabel }}</span>
       </div>
       <div
         class="progress-bar"
         role="progressbar"
-        aria-label="Questionnaire progress"
+        :aria-label="t('placement.progress')"
         aria-valuemin="0"
         :aria-valuemax="total"
         :aria-valuenow="answeredCount"
@@ -71,15 +68,15 @@
 
       <div class="section-nav">
         <button type="button" class="nav-button secondary-button" data-test="previous" :disabled="index === 0" @click="previous">
-          Previous
+          {{ t('common.previous') }}
         </button>
         <button type="submit" class="nav-button" data-test="next" :disabled="!answers[question.id] || submitting">
-          {{ isLast ? (submitting ? 'Computing your level…' : 'See my level') : 'Next' }}
+          {{ isLast ? (submitting ? t('placement.computing') : t('placement.seeLevel')) : t('common.next') }}
         </button>
       </div>
       <p class="placement-skip">
         <button type="button" class="skip-button" data-test="skip" :disabled="submitting || skipping" @click="skip">
-          Skip the questionnaire and start with the first module
+          {{ t('placement.skip') }}
         </button>
       </p>
     </form>
@@ -92,6 +89,7 @@ import { useRoute, useRouter } from 'vue-router'
 import PlacementResult from '../components/PlacementResult.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
+import { t } from '../i18n'
 
 const roadmap = useRoadmapStore()
 const router = useRouter()

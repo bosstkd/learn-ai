@@ -3,11 +3,11 @@
     <div class="step-marker" aria-hidden="true">{{ step.status === 'VALIDATED' ? '✓' : step.order }}</div>
     <article class="step-body" :class="{ 'step-body--clickable': locked }" @click="toggle">
       <header class="step-header">
-        <h2 class="step-title" data-test="step-title">Step {{ step.order }} · {{ step.title }}</h2>
+        <h2 class="step-title" data-test="step-title">{{ t('step.title', { order: step.order, title: step.title }) }}</h2>
         <span class="badge" :class="`badge--${cssStatus}`" data-test="step-status">{{ statusLabel(step.status) }}</span>
       </header>
       <p v-if="requires.length" class="step-requires hint" data-test="step-requires">
-        Requires:
+        {{ t('step.requires') }}
         <template v-for="(r, i) in requires" :key="r.stepId"><template v-if="i > 0">, </template><span
           class="step-require"
           :class="{ 'step-require--done': r.validated }"
@@ -24,18 +24,18 @@
         :aria-controls="`prerequisites-${step.id}`"
         @click.stop="toggle"
       >
-        {{ showPrerequisites ? 'Hide prerequisites' : 'Why is this step locked?' }}
+        {{ showPrerequisites ? t('step.hidePrerequisites') : t('step.whyLocked') }}
       </button>
       <div
         v-if="locked && showPrerequisites"
         :id="`prerequisites-${step.id}`"
         class="prerequisites"
         role="region"
-        aria-label="Missing prerequisites"
+        :aria-label="t('step.missingPrerequisites')"
         data-test="prerequisites"
         @click.stop
       >
-        <p class="prerequisites-intro">Validate the exams of these courses to unlock this step:</p>
+        <p class="prerequisites-intro">{{ t('step.prerequisitesIntro') }}</p>
         <ul v-if="missing.length" class="prerequisites-list">
           <li
             v-for="p in missing"
@@ -44,21 +44,21 @@
             :data-test="isEmptyStepPrerequisite(p) ? `prerequisite-empty-${p.stepId}` : `prerequisite-${p.courseId}`"
           >
             <span class="prerequisite-course">{{ prerequisiteLabel(p) }}</span>
-            <span v-if="isEmptyStepPrerequisite(p)" class="prerequisite-step">This step cannot be validated until a course is added to it.</span>
-            <span v-else class="prerequisite-step">Step · {{ p.stepTitle }}</span>
+            <span v-if="isEmptyStepPrerequisite(p)" class="prerequisite-step">{{ t('step.emptyPrerequisite') }}</span>
+            <span v-else class="prerequisite-step">{{ t('step.prerequisiteStep', { title: p.stepTitle }) }}</span>
           </li>
         </ul>
-        <p v-else class="hint" data-test="prerequisites-empty">Validate every course of the required steps.</p>
+        <p v-else class="hint" data-test="prerequisites-empty">{{ t('step.prerequisitesEmpty') }}</p>
       </div>
       <p class="step-description" data-test="step-description">{{ step.description }}</p>
       <p class="step-progress" data-test="step-progress">
-        {{ step.progress.validatedCourses }} / {{ step.progress.totalCourses }} courses validated
+        {{ t('step.progress', { validated: step.progress.validatedCourses, total: step.progress.totalCourses }) }}
       </p>
       <p class="step-duration hint" data-test="step-duration">
-        Estimated duration: {{ formatDuration(duration.total) }}<template v-if="duration.remaining > 0 && duration.remaining < duration.total"> · {{ formatDuration(duration.remaining) }} left</template>
+        {{ t('step.duration', { duration: formatDuration(duration.total) }) }}<template v-if="duration.remaining > 0 && duration.remaining < duration.total"> · {{ t('step.durationLeft', { duration: formatDuration(duration.remaining) }) }}</template>
       </p>
       <p v-if="!step.courses?.length" class="step-empty hint" data-test="step-empty">
-        No course in this step yet: it cannot be validated, and the steps that require it stay locked.
+        {{ t('step.empty') }}
       </p>
       <ol class="course-list">
         <li
@@ -98,6 +98,7 @@ import {
   courseBadge, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   statusClass, statusLabel, stepDuration
 } from './statuses'
+import { t } from '../i18n'
 
 const props = defineProps({ step: { type: Object, required: true } })
 
@@ -122,7 +123,8 @@ const css = statusClass
 // Infobulle de la durée d'un cours : total + détail (lecture, pratique, examen).
 function durationTitle(course) {
   const detail = durationBreakdown(course.duration)
-  return `Estimated duration: ${formatDuration(course.durationMinutes)}${detail ? ` (${detail})` : ''}`
+  const total = formatDuration(course.durationMinutes)
+  return detail ? t('step.durationWithDetail', { duration: total, detail }) : t('step.duration', { duration: total })
 }
 
 const cssStatus = computed(() => css(props.step.status))

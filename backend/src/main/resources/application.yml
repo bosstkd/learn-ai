@@ -32,6 +32,9 @@ app:
     cookie-path: ${SESSION_COOKIE_PATH:/}
     # Cache mémoire de la liste des sessions révoquées (PT0S = lecture MongoDB à chaque requête authentifiée).
     revocation-cache-ttl: ${SESSION_REVOCATION_CACHE_TTL:PT30S}
+    # Plusieurs backends : intervalle max entre deux lectures du compteur partagé de révocations (vidage du cache
+    # s'il a changé) ; une déconnexion faite sur une autre instance est prise en compte au plus après ce délai.
+    revocation-check-interval: ${SESSION_REVOCATION_CHECK_INTERVAL:PT1S}
   registration:
     # Limite d'inscriptions par adresse IP cliente (anti-énumération et anti-création en masse).
     max-attempts: ${REGISTER_MAX_ATTEMPTS:10}
@@ -47,6 +50,11 @@ app:
     # Blocage d'une adresse IP après N échecs (tous emails confondus) dans une fenêtre fixe.
     ip-max-failures: ${LOGIN_IP_MAX_FAILURES:20}
     ip-window: ${LOGIN_IP_WINDOW:PT15M}
+    # Attaque répartie : blocage d'un compte pour les appareils inconnus après N échecs toutes IP confondues.
+    account-max-failures: ${LOGIN_ACCOUNT_MAX_FAILURES:20}
+    account-window: ${LOGIN_ACCOUNT_WINDOW:PT15M}
+    # Appareil de confiance (cookie posé à la connexion) : échappe aux blocages d'IP et de compte (PT0S = désactivé).
+    trusted-device-ttl: ${LOGIN_TRUSTED_DEVICE_TTL:P90D}
   verification:
     # Vérification d'email obligatoire : lien à usage unique valable EMAIL_VERIFICATION_TTL.
     token-ttl: ${EMAIL_VERIFICATION_TTL:P1D}

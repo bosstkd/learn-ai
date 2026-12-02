@@ -1,20 +1,20 @@
 <template>
   <div class="placement-result" data-test="placement-result">
-    <p class="placement-kicker">Your starting level</p>
+    <p class="placement-kicker">{{ t('placementResult.kicker') }}</p>
     <h2 class="placement-level" data-test="placement-level">{{ result.level.title }}</h2>
     <p data-test="placement-level-description">{{ result.level.description }}</p>
 
     <p v-if="result.startingPoint" class="placement-start" data-test="placement-start">
-      Start with
+      {{ t('placementResult.startWith') }}
       <RouterLink :to="{ name: 'course', params: { courseId: result.startingPoint.courseId } }" class="course-link">
         {{ result.startingPoint.courseTitle }}
       </RouterLink>
-      <span class="hint"> · Step {{ result.startingPoint.stepTitle }}</span>
+      <span class="hint"> · {{ t('placementResult.step', { title: result.startingPoint.stepTitle }) }}</span>
     </p>
-    <p v-else class="placement-start" data-test="placement-start">Every course of the roadmap is already validated.</p>
+    <p v-else class="placement-start" data-test="placement-start">{{ t('placementResult.allValidated') }}</p>
 
     <p v-if="result.masteryThresholdPercent" class="hint" data-test="placement-threshold">
-      A module is validated when you score {{ result.masteryThresholdPercent }}% or more on its theme.
+      {{ t('placementResult.threshold', { threshold: result.masteryThresholdPercent }) }}
     </p>
     <ul class="placement-domains" data-test="placement-domains">
       <li v-for="d in result.domains" :key="d.id" :data-test="`domain-${d.id}`">
@@ -23,36 +23,37 @@
           {{ masteryLabel(d.mastery) }}
         </span>
         <span class="hint" data-test="domain-score">
-          {{ d.scorePercent }}% ({{ d.correctAnswers }} / {{ d.knowledgeQuestions }} correct answers)
+          {{ t('placementResult.score', { score: d.scorePercent, correct: d.correctAnswers, total: d.knowledgeQuestions }) }}
         </span>
       </li>
     </ul>
 
     <div v-if="result.placementValidatedCourses.length" data-test="placement-courses">
       <p class="placement-subtitle">
-        {{ result.placementValidatedCourses.length }} course(s) marked “Validated by placement” — they stay open
-        whenever you want to review them:
+        {{ t('placementResult.courses', { count: result.placementValidatedCourses.length }) }}
       </p>
       <ul class="placement-course-list">
         <li v-for="c in result.placementValidatedCourses" :key="c.id">{{ c.title }}</li>
       </ul>
     </div>
-    <p v-else class="hint" data-test="placement-no-course">No course was validated by placement.</p>
+    <p v-else class="hint" data-test="placement-no-course">{{ t('placementResult.noCourse') }}</p>
 
     <p class="placement-goal" data-test="placement-goal">
-      <strong>Your goal:</strong> {{ result.goal.label }}. {{ result.goal.focus }}
+      <strong>{{ t('placementResult.goal') }}</strong> {{ result.goal.label }}. {{ result.goal.focus }}
     </p>
   </div>
 </template>
 
 <script setup>
+import { t } from '../i18n'
+
 defineProps({ result: { type: Object, required: true } })
 
-const MASTERY_LABELS = { MASTERED: 'Mastered', NONE: 'To learn' }
+const MASTERY_LABELS = { MASTERED: () => t('placementResult.mastered'), NONE: () => t('placementResult.toLearn') }
 const MASTERY_CSS = { MASTERED: 'validated', NONE: 'locked' }
 
 function masteryLabel(m) {
-  return MASTERY_LABELS[m] ?? m
+  return Object.hasOwn(MASTERY_LABELS, m) ? MASTERY_LABELS[m]() : m
 }
 function masteryCss(m) {
   return MASTERY_CSS[m] ?? 'locked'

@@ -85,8 +85,10 @@ public class AuthService {
      * produit la même exception, et un hash factice est vérifié quand l'email est inconnu
      * pour ne pas révéler son existence par le temps de réponse.
      *
-     * <p>Après {@code LOGIN_MAX_ATTEMPTS} échecs consécutifs depuis l'adresse {@code clientIp}, l'email est bloqué
-     * pour cette adresse ; au-delà de {@code LOGIN_IP_MAX_FAILURES} échecs, c'est l'adresse qui est bloquée
+     * <p>Après {@code LOGIN_MAX_ATTEMPTS} échecs consécutifs depuis l'adresse du client, l'email est bloqué
+     * pour cette adresse ; au-delà de {@code LOGIN_IP_MAX_FAILURES} échecs, c'est l'adresse qui est bloquée ; au-delà
+     * de {@code LOGIN_ACCOUNT_MAX_FAILURES} échecs toutes adresses confondues, le compte est bloqué pour les appareils
+     * inconnus. Un appareil de confiance ({@link TrustedDevices}) n'est soumis qu'à son propre compteur
      * ({@link AccountLockedException}, voir {@link LoginAttemptService}) : pendant le blocage, le mot de passe n'est
      * même pas vérifié.
      * Les emails inconnus sont comptés de la même façon (aucune différence observable).
@@ -94,7 +96,12 @@ public class AuthService {
      * non conforme à la règle actuelle : {@link PasswordChangeRequiredException} (403, voir {@link #changePassword}).
      */
     public AuthResponse.Authenticated login(LoginRequest request, String clientIp) {
-        User user = authenticate(request.email(), request.password(), clientIp);
+        return login(request, LoginClient.fromIp(clientIp));
+    }
+
+    /** Connexion depuis ce client (adresse IP et appareil de confiance éventuel, voir {@link LoginAttemptService}). */
+    public AuthResponse.Authenticated login(LoginRequest request, LoginClient client) {
+        User user = authenticate(request.email(), request.password(), client);
         // Compte créé avec une règle plus faible : pas de session tant que le mot de passe n'est pas changé.
         if (!PasswordPolicy.isCompliant(request.password())) {
             throw new PasswordChangeRequiredException();
@@ -117,10 +124,14 @@ public class AuthService {
      * @throws InvalidPasswordException nouveau mot de passe trop long ou identique à l'actuel (400, champ newPassword)
      */
     public AuthResponse.Authenticated changePassword(ChangePasswordRequest request, String clientIp) {
+        return changePassword(request, LoginClient.fromIp(clientIp));
+    }
+
+    public AuthResponse.Authenticated changePassword(ChangePasswordRequest request, LoginClient client) {
         if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
             throw new InvalidPasswordException("newPassword", "Password is too long.");
         }
-        User user = authenticate(request.email(), request.currentPassword(), clientIp);
+        User user = authenticate(request.email(), request.currentPassword(), client);
         if (request.newPassword().equals(request.currentPassword())) {
             throw new InvalidPasswordException("newPassword", "The new password must be different from the current one.");
         }
@@ -139,9 +150,9 @@ public class AuthService {
      * Vérifie les identifiants (voir {@link #login}) : blocage, hash factice si l'email est inconnu, compteur
      * d'échecs, puis email confirmé.
      */
-    private User authenticate(String rawEmail, String password, String clientIp) {
+    private User authenticate(String rawEmail, String password, LoginClient client) {
         String email = normalizeEmail(rawEmail);
-        loginAttempts.currentLock(email, clientIp).ifPresent(lock -> {
+        loginAttempts.currentLock(email, client).ifPresent(lock -> {
             throw lock;
         });
         User user = null;
@@ -152,12 +163,12 @@ public class AuthService {
             valid = passwordEncoder.matches(password, hash) && user != null;
         }
         if (!valid) {
-            loginAttempts.recordFailure(email, clientIp).ifPresent(lock -> {
+            loginAttempts.recordFailure(email, client).ifPresent(lock -> {
                 throw lock;
             });
             throw new InvalidCredentialsException();
         }
-        loginAttempts.recordSuccess(email, clientIp);
+        loginAttempts.recordSuccess(email, client);
         // Vérifié après le mot de passe : seul le titulaire du compte apprend qu'il est en attente.
         if (!user.isEmailVerified()) {
             throw new EmailNotVerifiedException();
