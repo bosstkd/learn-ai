@@ -1,0 +1,134 @@
+// Tests du script de démarrage Docker (scripts/docker-smoke-test.sh) SANS Docker : `docker` et `curl` sont
+// remplacés par des doubles (PATH) qui simulent une pile saine ou défaillante. Le script lui-même est exécuté
+// pour de vrai par le job CI « images » et peut l'être sur tout poste disposant de Docker.
+import { test, describe } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const SCRIPT = join(ROOT, 'scripts/docker-smoke-test.sh')
+const read = (path) => readFileSync(join(ROOT, path), 'utf8')
+
+// Double de `docker` : journalise ses arguments ; `exec ... wget` renvoie les réponses du conteneur web.
+const FAKE_DOCKER = `#!/usr/bin/env bash
+echo "docker $*" >> "$FAKE_LOG"
+case " $* " in
+  *" up "*) [ "\${FAKE_UP_FAILS:-0}" = "1" ] && exit 1 ;;
+esac
+case " $* " in
+  *" exec "*"/api/health"*) echo '{"status":"UP"}' ;;
+  *" exec "*"localhost:8080/ "*) echo '<script type="module" src="/test/learn-ai/assets/index-1.js"></script>' ;;
+esac
+exit 0
+`
+
+// Double de \`curl\` : réponses d'une pile saine, sauf scénario FAKE_SCENARIO.
+const FAKE_CURL = `#!/usr/bin/env bash
+echo "curl $*" >> "$FAKE_LOG"
+method=GET; body=/dev/null; headers=/dev/null; has_token=0; url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift 2 ;;
+    -o) body="$2"; shift 2 ;;
+    -D) headers="$2"; shift 2 ;;
+    -w|-d|-b) shift 2 ;;
+    -H) case "$2" in X-XSRF-TOKEN:*) has_token=1 ;; esac; shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+scenario="\${FAKE_SCENARIO:-ok}"
+reply() { printf '%s' "$3" > "$body"; printf 'HTTP/1.1 %s\\r\\n%b\\r\\n' "$1" "$2" > "$headers"; printf '%s' "$1"; }
+case "$method $url" in
+  "GET https://localhost:18443/api/health") reply 200 "Content-Type: application/json" '{"status":"UP"}' ;;
+  "GET https://localhost:18443/") reply 200 "Content-Type: text/html" '<div id="app"></div>' ;;
+  "GET http://localhost:18080/roadmap?x=1")
+    if [ "$scenario" = "no-redirect" ]; then reply 200 "Content-Type: text/html" 'plain http'
+    else reply 301 "Location: https://localhost:18443/roadmap?x=1" ''; fi ;;
+  "GET https://localhost:18443/api/auth/csrf")
+    secure="; Secure"; [ "$scenario" = "insecure-cookie" ] && secure=""
+    reply 200 "Set-Cookie: XSRF-TOKEN=abc; Path=/$secure; SameSite=Strict" '{"token":"abc"}' ;;
+  "POST https://localhost:18443/api/auth/login")
+    if [ "$has_token" = "1" ] || [ "$scenario" = "csrf-not-enforced" ]; then reply 401 "" '{}'
+    else reply 403 "X-CSRF-Rejected: true" '{}'; fi ;;
+  *) echo "unexpected request: $method $url" >&2; printf '000'; exit 7 ;;
+esac
+`
+
+function run(env = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'learnai-smoke-'))
+  try {
+    for (const [name, content] of [['docker', FAKE_DOCKER], ['curl', FAKE_CURL]]) {
+      writeFileSync(join(dir, name), content)
+      chmodSync(join(dir, name), 0o755)
+    }
+    const log = join(dir, 'calls.log')
+    writeFileSync(log, '')
+    const result = spawnSync('bash', [SCRIPT], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_LOG: log, SMOKE_HTTP_PORT: '', SMOKE_HTTPS_PORT: '', ...env }
+    })
+    return { ...result, calls: readFileSync(log, 'utf8') }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
+  test('pile saine : démarre les deux compose, contrôle HTTPS, redirection, CSRF puis nettoie', () => {
+    const r = run()
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.stdout, /tous les contrôles de démarrage sont passés/)
+    assert.match(r.calls, /docker compose -p learn-ai-smoke -f \S+docker-compose\.yml config --quiet/)
+    assert.match(r.calls, /docker compose -p learn-ai-smoke -f \S+docker-compose\.yml up -d --build --wait --wait-timeout 300/)
+    assert.match(r.calls, /docker compose -p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml up -d --build --wait/)
+    assert.match(r.calls, /exec -T web wget -qO- http:\/\/localhost:8080\/api\/health/)
+    assert.match(r.calls, /curl .*https:\/\/localhost:18443\/api\/health/)
+    // Volumes de test supprimés pour les deux projets.
+    assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml down -v/)
+    assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml down -v/)
+  })
+
+  test('échec si HTTP ne redirige pas vers HTTPS', () => {
+    const r = run({ FAKE_SCENARIO: 'no-redirect' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /HTTP -> HTTPS : HTTP 200 au lieu de 301/)
+    assert.match(r.calls, /down -v/)
+    assert.match(r.calls, /logs --no-color/, 'journaux affichés en cas d\'échec')
+  })
+
+  test('échec si le cookie CSRF n\'est pas Secure derrière HTTPS', () => {
+    const r = run({ FAKE_SCENARIO: 'insecure-cookie' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /sans Secure/)
+  })
+
+  test('échec si un POST sans jeton CSRF est accepté', () => {
+    const r = run({ FAKE_SCENARIO: 'csrf-not-enforced' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /POST sans jeton CSRF refusé : HTTP 401 au lieu de 403/)
+  })
+
+  test('échec si un conteneur ne devient pas healthy', () => {
+    const r = run({ FAKE_UP_FAILS: '1' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /démarrage \(healthcheck\) en échec/)
+    assert.doesNotMatch(r.calls, /curl/)
+  })
+
+  test('SMOKE_DEVPILOT=0 et SMOKE_KEEP=1 : recette seule, pile laissée démarrée', () => {
+    const r = run({ SMOKE_DEVPILOT: '0', SMOKE_KEEP: '1' })
+    assert.equal(r.status, 0, r.stderr)
+    assert.doesNotMatch(r.calls, /docker-compose\.devpilot\.yml up/)
+    assert.doesNotMatch(r.calls, /down -v/)
+  })
+
+  test('la CI (job images) exécute ce script', () => {
+    const ci = read('.github/workflows/ci.yml')
+    assert.match(ci, /scripts\/docker-smoke-test\.sh/)
+  })
+})

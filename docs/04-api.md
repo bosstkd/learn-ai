@@ -8,6 +8,26 @@ Base : `/api`. Format JSON. Les erreurs suivent toujours le format :
 
 `errors` est toujours présent (vide si l'erreur ne concerne aucun champ). Seul le 403 « cours verrouillé » ajoute un champ métier dédié, `missingPrerequisites` (voir `GET /api/courses/{courseId}`) ; il est absent des autres réponses d'erreur.
 
+## Jeton CSRF (requêtes POST, PUT, PATCH, DELETE)
+
+Toute requête qui modifie l'état, y compris les routes publiques (`register`, `login`, `logout`…), doit porter l'en-tête `X-XSRF-TOKEN` égal à la valeur du cookie `XSRF-TOKEN` (protection « double submit » : un autre site ne peut ni lire ce cookie ni poser cet en-tête). Le cookie est posé par la première réponse de l'API qui n'en reçoit pas (n'importe quelle requête, par exemple `GET /api/auth/csrf`) ; il est lisible par JavaScript, `SameSite=Strict`, même chemin (`SESSION_COOKIE_PATH`) et même attribut `Secure` que le cookie de session. Les requêtes GET n'en ont pas besoin.
+
+Sans en-tête, ou avec une valeur différente du cookie :
+
+| Code | Corps |
+|---|---|
+| 403 | `{ "message": "Invalid or missing CSRF token.", "errors": {} }`, en-tête `X-CSRF-Rejected: true` |
+
+Ce contrôle passe avant l'authentification : un POST sans jeton reçoit 403 même sans session. L'interface redemande alors un jeton et rejoue la requête une fois.
+
+## GET /api/auth/csrf
+
+Accès public. Renvoie le jeton CSRF et pose le cookie `XSRF-TOKEN` s'il est absent.
+
+| Code | Corps |
+|---|---|
+| 200 | `{ "headerName": "X-XSRF-TOKEN", "token": "…" }` |
+
 ## POST /api/auth/register
 
 Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email contenant le lien de vérification `<APP_PUBLIC_URL>verify-email?token=…`. Aucune session n'est ouverte (pas de cookie). Accès public.
@@ -81,11 +101,14 @@ L'email est normalisé (espaces retirés, minuscules) avant comparaison.
 | 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
 | 403 | Identifiants valides mais email non confirmé | `{ "message": "Please confirm your email address before signing in. Check your inbox for the verification link.", "errors": { "email": "Email address not verified." } }`, aucun cookie |
 | 403 | Identifiants valides mais mot de passe antérieur à la règle actuelle (moins de 12 caractères, ou sans lettre ou sans chiffre) | `{ "message": "Your password no longer meets our security rules. Please choose a new one to continue.", "errors": { "password": "Password change required." } }`, aucun cookie : utiliser `POST /api/auth/change-password` |
-| 429 | Compte bloqué (trop d'échecs) | `{ "message": "Too many failed login attempts. Your account is locked, try again in 15 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) |
+| 429 | Compte bloqué pour cette adresse IP (trop d'échecs) | `{ "message": "Too many failed login attempts. Your account is locked, try again in 15 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) |
+| 429 | Adresse IP bloquée (trop d'échecs, tous comptes confondus) | `{ "message": "Too many failed login attempts from your network, try again in 15 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) |
 
 La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes).
 
-Blocage : après 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) pour un même email, l'email est bloqué 15 minutes (`LOGIN_LOCK_DURATION`). Le 5e échec renvoie déjà 429 ; pendant le blocage, toute tentative (même avec le bon mot de passe) renvoie 429 avec le temps restant, arrondi à la minute supérieure. Une connexion réussie remet le compteur à zéro ; à la fin du blocage, l'apprenant dispose de nouveau de 5 essais. Les emails inconnus sont comptés et bloqués de la même façon (aucune différence observable).
+Blocage par compte **et par adresse IP** : après 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) pour un même email depuis une même adresse IP, cet email est bloqué 15 minutes (`LOGIN_LOCK_DURATION`) **pour cette adresse seulement** : connaître l'email d'un apprenant ne permet plus de l'empêcher de se connecter depuis chez lui. Le 5e échec renvoie déjà 429 ; pendant le blocage, toute tentative depuis cette adresse (même avec le bon mot de passe) renvoie 429 avec le temps restant, arrondi à la minute supérieure. Une connexion réussie remet le compteur de cette adresse à zéro ; la confirmation de l'email (`verify-email`) lève tous les blocages du compte. Les emails inconnus sont comptés et bloqués de la même façon (aucune différence observable).
+
+Blocage par adresse IP : au-delà de 20 échecs (`LOGIN_IP_MAX_FAILURES`), tous emails confondus, dans une fenêtre de 15 minutes (`LOGIN_IP_WINDOW`), l'adresse est bloquée 15 minutes pour toute connexion (essai d'une liste de comptes). Une connexion réussie ne remet pas ce compteur à zéro. L'adresse est celle vue par Nginx (`X-Forwarded-For` écrasé par le proxy).
 
 ## POST /api/auth/change-password
 
@@ -101,7 +124,7 @@ Change le mot de passe à partir des identifiants actuels, ferme toutes les sess
 | 400 | Nouveau mot de passe non conforme (12 à 72 caractères, une lettre et un chiffre) ou identique à l'actuel ; champ absent | `ApiError`, `errors.newPassword` (ou `errors.email`, `errors.currentPassword`) |
 | 401 | Email inconnu ou mot de passe actuel faux (compté comme un échec de connexion) | `{ "message": "Invalid email or password.", "errors": {} }` |
 | 403 | Email non confirmé | Comme le login |
-| 429 | Compte bloqué | Comme le login |
+| 429 | Compte ou adresse IP bloqués | Comme le login |
 
 ## POST /api/auth/logout
 
@@ -124,11 +147,13 @@ Déconnexion de tous les appareils (par exemple après la perte d'un appareil ou
 
 La confirmation de l'email (`verify-email`) et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `sat` = début de la session en millisecondes epoch, `iat`, `exp`), valide 7 jours (`JWT_TTL`) sans dépasser la durée maximale de la session. Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
 
-Toute route `/api/**` autre que `register`, `verify-email`, `resend-verification`, `login`, `logout` et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé, révoqué par une déconnexion (`logout` ou `logout-all`) ou dont la session a dépassé sa durée maximale (30 jours), la réponse est :
+Toute route `/api/**` autre que `register`, `verify-email`, `resend-verification`, `login`, `logout`, `change-password`, `csrf`, la santé et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé, révoqué par une déconnexion (`logout` ou `logout-all`) ou dont la session a dépassé sa durée maximale (30 jours), la réponse est :
 
 | Code | Corps |
 |---|---|
 | 401 | `{ "message": "Authentication required.", "errors": {} }` |
+
+Une révocation (`logout`, `logout-all`) faite par le backend qui la reçoit est effective immédiatement ; le backend garde en mémoire, `SESSION_REVOCATION_CACHE_TTL` (30 s), l'état des sessions déjà vues. Avec plusieurs instances du backend, une révocation est prise en compte par les autres au plus tard après ce délai.
 
 Les réponses de l'API portent `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` : aucune donnée personnelle n'est réaffichée depuis le cache du navigateur.
 

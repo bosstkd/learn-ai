@@ -72,6 +72,12 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- csrf() des requêtes MockMvc (jeton CSRF exigé sur POST/PUT/PATCH/DELETE). -->
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- Serveur MongoDB en mémoire (Java pur) pour les tests d'intégration, sans Docker. -->
             <groupId>de.bwaldvogel</groupId>
             <artifactId>mongo-java-server</artifactId>

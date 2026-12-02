@@ -76,24 +76,10 @@ jobs:
       MONGO_IMAGE: ${{ matrix.mongo }}
     steps:
       - uses: actions/checkout@v4
-      - name: Validation des fichiers compose
-        run: |
-          docker compose -f docker-compose.yml config --quiet
-          docker compose -f docker-compose.devpilot.yml config --quiet
-      - name: Construction des images
-        run: docker compose -f docker-compose.yml build
-      - name: Démarrage et contrôle de santé (HTTPS)
-        run: |
-          docker compose -f docker-compose.yml up -d --wait --wait-timeout 300
-          curl -fsSk https://localhost/api/health
-          curl -fsSk https://localhost/ -o /dev/null
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "301"
-      - name: Journaux en cas d'échec
-        if: failure()
-        run: docker compose -f docker-compose.yml logs
-      - name: Arrêt
-        if: always()
-        run: docker compose -f docker-compose.yml down -v
+      # Même script que sur un poste de développement : compose valides, démarrage jusqu'à « healthy », HTTPS,
+      # redirection 301, cookie CSRF Secure, POST sans jeton refusé, pile devpilot (préfixe), puis nettoyage.
+      - name: Démarrage et contrôles (HTTPS, redirection, CSRF, devpilot)
+        run: bash scripts/docker-smoke-test.sh
 
   # Critère « tableau de bord en moins de 2 s avec 100 modules » dans un vrai navigateur (Chromium), sur la pile
   # complète (Nginx HTTPS, backend, vrai MongoDB 7) : roadmap de 100 modules chargée par e2e/docker-compose.e2e.yml.

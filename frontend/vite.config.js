@@ -29,6 +29,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['tests/**/*.test.js']
+    include: ['tests/**/*.test.js'],
+    // Cookie CSRF déjà posé (comme après la première réponse de l'API) : pas d'appel GET /api/auth/csrf imprévu.
+    setupFiles: ['tests/setup.js']
   }
 })

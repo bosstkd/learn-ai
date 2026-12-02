@@ -173,7 +173,9 @@ Un cours verrouillé n'a pas d'examen accessible : la liste des cours à valider
 | Please confirm your email address before signing in. Check your inbox for the verification link. | Le mot de passe est correct mais l'adresse email n'a pas encore été confirmée. | Cliquer sur le lien reçu par email, ou sur **Resend the confirmation email**. |
 | This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
-| Too many failed login attempts. Your account is locked, try again in 15 minutes. | 5 tentatives de connexion ont échoué d'affilée : le compte est bloqué temporairement. | Attendre la durée indiquée, puis réessayer avec le bon mot de passe. |
+| Too many failed login attempts. Your account is locked, try again in 15 minutes. | 5 tentatives de connexion ont échoué d'affilée depuis ce réseau : le compte y est bloqué temporairement. | Attendre la durée indiquée, puis réessayer avec le bon mot de passe. |
+| Too many failed login attempts from your network, try again in 15 minutes. | Trop de connexions ont échoué depuis ce réseau, tous comptes confondus. | Attendre la durée indiquée. |
+| Invalid or missing CSRF token. | Le contrôle de sécurité d'une action a échoué (cookies du navigateur bloqués ou effacés). | Recharger la page ; autoriser les cookies pour l'application. |
 | Your password no longer meets our security rules. Please choose a new one to continue. | Votre mot de passe date d'avant la règle actuelle (12 caractères minimum). | Choisir un nouveau mot de passe sur la page qui s'ouvre (voir « Se connecter »). |
 | The two passwords do not match. | La confirmation du nouveau mot de passe diffère. | Saisir deux fois le même mot de passe. |
 | The new password must be different from the current one. | Le nouveau mot de passe est identique à l'ancien. | Choisir un autre mot de passe. |
@@ -200,13 +202,15 @@ Si votre compte a été créé avec un mot de passe plus court que la règle act
 2. Saisissez un nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre) dans **New password**, puis de nouveau dans **Confirm the new password**.
 3. Cliquez sur **Save and continue** : vous êtes connecté et arrivez sur la roadmap. Par sécurité, vos autres sessions ouvertes (autres appareils) sont fermées.
 
-Après 5 tentatives échouées d'affilée, le compte est bloqué pendant 15 minutes : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro.
+Après 5 tentatives échouées d'affilée depuis le même réseau, le compte est bloqué pendant 15 minutes **depuis ce réseau** : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro. Quelqu'un qui essaierait de deviner votre mot de passe depuis un autre réseau ne vous bloque pas : vous pouvez toujours vous connecter depuis chez vous.
+
+Si de très nombreuses connexions échouent depuis un même réseau (plusieurs comptes essayés), toutes les connexions depuis ce réseau sont suspendues 15 minutes avec le message **Too many failed login attempts from your network, try again in 15 minutes.**
 
 Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
 
 ## Se déconnecter
 
-Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur et effacée du navigateur, puis la page **Log in** s'affiche. Le bouton **Retour** du navigateur ne réaffiche plus vos pages : il ramène à **Log in**. Vos sessions ouvertes sur d'autres appareils ne sont pas fermées. Pensez à vous déconnecter sur un ordinateur partagé.
+Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur et effacée du navigateur, puis la page **Log in** s'affiche. Les autres onglets de l'application ouverts dans le même navigateur se déconnectent aussitôt eux aussi (ils affichent **Log in** sans attendre votre prochaine action) ; de même, une connexion faite dans un onglet est reprise par les autres. Le bouton **Retour** du navigateur ne réaffiche plus vos pages : il ramène à **Log in**. Vos sessions ouvertes sur d'autres appareils ne sont pas fermées. Pensez à vous déconnecter sur un ordinateur partagé.
 
 Pour fermer **toutes** vos sessions (appareil perdu, ordinateur partagé oublié) : ouvrez **Profile**, section **Security**, puis cliquez sur **Sign out on all devices**. Toutes vos sessions, sur tous vos appareils, sont fermées et la page **Log in** s'affiche ; reconnectez-vous pour continuer. En cas d'erreur (serveur injoignable), un message l'indique et rien n'est fermé : réessayez.
 

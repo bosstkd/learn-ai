@@ -6,7 +6,7 @@ import ProfileView from '../views/ProfileView.vue'
 import PlacementView from '../views/PlacementView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
 import ChangePasswordView from '../views/ChangePasswordView.vue'
-import { useAuthStore } from '../stores/auth'
+import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
 
@@ -35,7 +35,34 @@ export function safeRedirect(value) {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : null
 }
 
+let storageListener = null
+
+/**
+ * Déconnexion/connexion synchronisée entre onglets : le localStorage (STORAGE_KEY) est partagé, et l'événement
+ * `storage` prévient les AUTRES onglets de chaque modification. Un onglet resté ouvert sur une page protégée
+ * quitte aussitôt l'affichage de l'apprenant (au lieu d'attendre le 401 de sa prochaine requête).
+ */
+function syncSessionAcrossTabs(router, pinia) {
+  if (typeof window === 'undefined') return
+  if (storageListener) window.removeEventListener('storage', storageListener)
+  storageListener = (event) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return // null : localStorage.clear()
+    const change = useAuthStore(pinia).syncFromStorage()
+    const current = router.currentRoute.value
+    if (change === 'ended' || change === 'switched') useRoadmapStore(pinia).clear()
+    if (change === 'ended' && current.meta.requiresAuth) {
+      router.replace({ name: 'login', query: current.fullPath !== '/roadmap' ? { redirect: current.fullPath } : {} })
+    } else if (change === 'switched') {
+      router.replace({ name: 'roadmap' })
+    } else if (change === 'started' && current.meta.guestOnly) {
+      router.replace(safeRedirect(current.query.redirect) || { name: 'roadmap' })
+    }
+  }
+  window.addEventListener('storage', storageListener)
+}
+
 export function installGuards(router, pinia) {
+  syncSessionAcrossTabs(router, pinia)
   // Session glissante : le backend prolonge le cookie et indique la nouvelle expiration.
   onSessionRenewed((expiresAt) => useAuthStore(pinia).extendSession(expiresAt))
   // Tout 401 d'une requête authentifiée ferme la session locale et renvoie vers la connexion,

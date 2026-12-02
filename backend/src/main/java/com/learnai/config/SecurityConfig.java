@@ -14,6 +14,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 @Configuration
 public class SecurityConfig {
@@ -23,9 +25,13 @@ public class SecurityConfig {
                                                    SessionService sessionService, SessionCookies cookies,
                                                    ObjectMapper objectMapper) throws Exception {
         return http
-                // API stateless : JWT dans un cookie HttpOnly SameSite=Strict (jamais envoyé depuis un autre
-                // site) et corps JSON exigé (pas de formulaire cross-site) => pas de jeton CSRF.
-                .csrf(csrf -> csrf.disable())
+                // Défense en profondeur, en plus du cookie de session SameSite=Strict (ignoré par de vieux
+                // navigateurs) : jeton CSRF « double submit » exigé sur POST/PUT/PATCH/DELETE (routes publiques
+                // comprises, login inclus). Cookie lisible XSRF-TOKEN, recopié par le front dans X-XSRF-TOKEN ; un
+                // autre site ne peut ni lire le cookie ni poser l'en-tête.
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(csrfTokenRepository(cookies))
+                        .csrfTokenRequestHandler(csrfRequestHandler()))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -34,13 +40,40 @@ public class SecurityConfig {
                                 "/api/auth/logout", "/api/auth/verify-email", "/api/auth/resend-verification",
                                 "/api/auth/change-password").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, com.learnai.health.HealthController.PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, com.learnai.health.HealthController.PATH, "/api/auth/csrf")
+                        .permitAll()
                         // Images des cours : chargées par des balises <img>, qui n'envoient pas le jeton.
                         .requestMatchers(HttpMethod.GET, CourseAssetsConfig.URL_PATTERN).permitAll()
                         .anyRequest().authenticated())
-                .exceptionHandling(e -> e.authenticationEntryPoint(new JsonAuthenticationEntryPoint(objectMapper)))
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint(new JsonAuthenticationEntryPoint(objectMapper))
+                        .accessDeniedHandler(new JsonAccessDeniedHandler(objectMapper)))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, sessionService, cookies), UsernamePasswordAuthenticationFilter.class)
                 .build();
+    }
+
+    /** Cookie XSRF-TOKEN : lisible par le JavaScript de l'application, SameSite=Strict, même chemin/Secure que la session. */
+    static CookieCsrfTokenRepository csrfTokenRepository(SessionCookies cookies) {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookiePath(cookies.path());
+        Boolean forcedSecure = cookies.forcedSecure();
+        repository.setCookieCustomizer(cookie -> {
+            cookie.sameSite("Strict");
+            if (forcedSecure != null) {
+                cookie.secure(forcedSecure);
+            }
+        });
+        return repository;
+    }
+
+    /**
+     * Jeton brut (comparaison en-tête = cookie), chargé à chaque requête : le cookie est posé dès la première
+     * réponse de l'API (sinon via {@code GET /api/auth/csrf}).
+     */
+    static CsrfTokenRequestAttributeHandler csrfRequestHandler() {
+        CsrfTokenRequestAttributeHandler handler = new CsrfTokenRequestAttributeHandler();
+        handler.setCsrfRequestAttributeName(null);
+        return handler;
     }
 
     @Bean

@@ -5,26 +5,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.roadmap.RoadmapSeeder;
-import com.learnai.support.Accounts;
 import com.learnai.support.PerfRoadmap;
 import com.learnai.support.RealMongo;
-import com.learnai.support.RecordingMailer;
+import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
@@ -35,7 +34,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureMockMvc
 class RealDeploymentPerformanceIntegrationTest {
 
     static final int MODULES = 100;
@@ -50,11 +48,9 @@ class RealDeploymentPerformanceIntegrationTest {
     @LocalServerPort
     private int port;
 
+    /** Compte créé directement en base (vérifié) : pas de MockMvc, dont le csrf() altérerait le filtre CSRF réel. */
     @Autowired
-    private MockMvc mvc;
-
-    @Autowired
-    private RecordingMailer mailer;
+    private PasswordEncoder encoder;
 
     @Autowired
     private UserRepository users;
@@ -70,9 +66,8 @@ class RealDeploymentPerformanceIntegrationTest {
     @BeforeEach
     void seedHundredModules() throws Exception {
         users.deleteAll();
-        mailer.clear();
         seeder.load(PerfRoadmap.withCourses(seeder.readDefault(), MODULES)); // vide aussi le cache de structure
-        Accounts.register(mvc, mailer, EMAIL, PASSWORD);
+        users.save(new User(EMAIL, encoder.encode(PASSWORD), Instant.now()));
     }
 
     @AfterEach
@@ -88,13 +83,21 @@ class RealDeploymentPerformanceIntegrationTest {
     @Test
     void loginThenDashboardWithHundredModulesTakesLessThanTwoSecondsOnRealMongo() throws Exception {
         long start = System.nanoTime();
+        // Jeton CSRF (cookie XSRF-TOKEN + en-tête X-XSRF-TOKEN), comme le front avant sa première requête POST.
+        HttpResponse<String> csrf = http.send(HttpRequest.newBuilder(uri("/api/auth/csrf")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(csrf.statusCode()).isEqualTo(200);
+        String csrfToken = objectMapper.readTree(csrf.body()).path("token").asText();
         HttpResponse<String> login = http.send(HttpRequest.newBuilder(uri("/api/auth/login"))
                 .header("Content-Type", "application/json")
+                .header("Cookie", "XSRF-TOKEN=" + csrfToken)
+                .header("X-XSRF-TOKEN", csrfToken)
                 .POST(HttpRequest.BodyPublishers.ofString(
                         "{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .build(), HttpResponse.BodyHandlers.ofString());
         assertThat(login.statusCode()).isEqualTo(200);
-        String cookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+        String cookie = login.headers().allValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("LEARNAI_SESSION=")).findFirst().orElseThrow().split(";", 2)[0];
 
         HttpResponse<String> roadmap = http.send(HttpRequest.newBuilder(uri("/api/roadmap"))
                 .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());

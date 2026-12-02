@@ -25,8 +25,11 @@
 | `JWT_MAX_SESSION_AGE` | `P30D` | Durée maximale absolue d'une session depuis la connexion : au-delà, reconnexion obligatoire même si l'utilisateur est resté actif ; doit être au moins égale à `JWT_TTL` |
 | `COOKIE_SECURE` | `auto` | Attribut `Secure` du cookie de session : `auto` (si la requête d'origine est en HTTPS, d'après `X-Forwarded-Proto`), `true` ou `false` |
 | `SESSION_COOKIE_PATH` | `/` | Chemin du cookie de session (ex. `/test/learn-ai/` pour le restreindre au préfixe de l'application) |
-| `LOGIN_MAX_ATTEMPTS` | `5` | Échecs de connexion consécutifs avant blocage de l'email |
-| `LOGIN_LOCK_DURATION` | `PT15M` | Durée du blocage (format ISO-8601) |
+| `LOGIN_MAX_ATTEMPTS` | `5` | Échecs de connexion consécutifs avant blocage de l'email, pour l'adresse IP d'où viennent les échecs |
+| `LOGIN_LOCK_DURATION` | `PT15M` | Durée d'un blocage (compte ou adresse IP, format ISO-8601) |
+| `LOGIN_IP_MAX_FAILURES` | `20` | Échecs de connexion d'une même adresse IP, tous emails confondus, avant blocage de l'adresse |
+| `LOGIN_IP_WINDOW` | `PT15M` | Fenêtre de comptage des échecs par adresse IP |
+| `SESSION_REVOCATION_CACHE_TTL` | `PT30S` | Durée pendant laquelle le backend garde en mémoire l'état (révoquée ou non) d'une session déjà vue ; avec plusieurs instances du backend, délai maximal de prise en compte d'une déconnexion faite sur une autre instance. `PT0S` : lecture MongoDB à chaque requête. |
 | `REGISTER_MAX_ATTEMPTS` | `10` | Inscriptions tentées au plus par adresse IP cliente et par fenêtre (au-delà : 429) |
 | `REGISTER_RATE_WINDOW` | `PT1H` | Durée de la fenêtre de limitation des inscriptions (format ISO-8601) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
@@ -173,7 +176,8 @@ docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml down -v
 
   La surcharge `e2e/docker-compose.e2e.yml` charge une roadmap de 100 modules (vraie roadmap + cours supplémentaires) et vide `MAIL_HOST` (le lien de vérification est lu dans le journal du backend). Variables : `E2E_BASE_URL` (défaut `https://localhost`), `E2E_LOGS_CMD`. À ne pas utiliser sur une base de recette réelle (la roadmap est remplacée).
 - Interface seule : `cd frontend && npm test`.
-- Configuration de déploiement seule : `node --test deploy-tests/*.test.mjs` (fichiers compose, Dockerfiles, Nginx, script TLS ; `openssl` requis pour le test de génération de certificat, ignoré sinon).
+- Configuration de déploiement seule : `node --test deploy-tests/*.test.mjs` (fichiers compose, Dockerfiles, Nginx, script TLS ; `openssl` requis pour le test de génération de certificat, ignoré sinon ; logique du script de démarrage Docker avec `docker` et `curl` simulés).
+- Démarrage réel des conteneurs (Docker et Docker Compose v2 requis, ports 18080 et 18443 libres) : `scripts/docker-smoke-test.sh`, ou `DOCKER_SMOKE=1 ./devpilot-verify.sh` pour l'ajouter à la vérification complète. Le script valide les deux fichiers compose, construit et démarre la pile de recette (projet `learn-ai-smoke`, ports de test, volumes séparés de la recette) jusqu'à ce que tous les services soient « healthy », puis contrôle : `/api/health` en HTTPS (`{"status":"UP"}`), la page d'accueil, la redirection HTTP → HTTPS (301 avec la bonne adresse `Location`), le cookie CSRF (`Secure`, `SameSite=Strict`) et le refus d'un POST sans jeton (403) puis son acceptation avec jeton (401 pour un compte inconnu : en-têtes et cookies bien relayés par Nginx). Il démarre ensuite la pile DevPilot (projet `learn-ai-smoke-devpilot`) et vérifie depuis le conteneur `web` la santé et le préfixe `/test/learn-ai/`. Tout est arrêté et les volumes de test supprimés à la fin ; en cas d'échec, les journaux des conteneurs sont affichés et le code de sortie est non nul. Variables : `SMOKE_HTTP_PORT`, `SMOKE_HTTPS_PORT`, `SMOKE_PROJECT`, `SMOKE_DEVPILOT=0` (recette seule), `SMOKE_KEEP=1` (laisser les piles démarrées), `SMOKE_WAIT_TIMEOUT` (300 s), `MONGO_IMAGE`.
 
 ## Intégration continue
 
@@ -182,7 +186,7 @@ Le pipeline `.github/workflows/ci.yml` (GitHub Actions) s'exécute à chaque pus
 1. `backend` : `mvn -B verify` (tests JUnit ; les tests `Real*IntegrationTest` et `*RealMongoIntegrationTest` s'exécutent sur un vrai MongoDB 7 via Testcontainers), puis les mêmes tests sur MongoDB 4.4 ;
 2. `frontend` : `npm ci`, `npm test` (tests Vitest) puis build ;
 3. `deployment` : tests de la configuration de déploiement ;
-4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : validation des fichiers compose, construction des images, démarrage de la pile de recette, puis contrôle de `https://localhost/api/health` (200), de la page d'accueil en HTTPS et de la redirection HTTP → HTTPS ; la pile est ensuite arrêtée et ses volumes supprimés ;
+4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : exécution de `scripts/docker-smoke-test.sh` (le même script qu'en local, voir « Tests ») : validation des fichiers compose, construction et démarrage des piles de recette et DevPilot, contrôles HTTPS, redirection, CSRF et préfixe, puis arrêt et suppression des volumes ;
 5. `e2e` (après les trois premiers) : pile complète avec MongoDB 7 et une roadmap de 100 modules, puis test Playwright dans Chromium : connexion et affichage du tableau de bord en moins de 2 secondes.
 
 ## Déploiement en recette (HTTPS)

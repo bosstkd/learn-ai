@@ -40,17 +40,55 @@ export function apiUrl(path) {
   return `${import.meta.env.BASE_URL}api/${path.replace(/^\/+/, '')}`
 }
 
-async function request(path, options = {}) {
-  let response
+// Protection CSRF (« double submit ») : le backend pose le cookie lisible XSRF-TOKEN ; toute requête qui modifie
+// l'état doit en recopier la valeur dans l'en-tête X-XSRF-TOKEN (un autre site ne peut ni lire ce cookie ni
+// poser cet en-tête). Sans cookie (premier appel), le jeton est demandé à GET /api/auth/csrf.
+export const CSRF_COOKIE = 'XSRF-TOKEN'
+export const CSRF_HEADER = 'X-XSRF-TOKEN'
+/** En-tête du 403 « jeton CSRF absent ou faux » : le jeton est redemandé et la requête rejouée une fois. */
+export const CSRF_REJECTED_HEADER = 'X-CSRF-Rejected'
+const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS']
+
+export function readCookie(name) {
+  const prefix = `${name}=`
+  const entry = (typeof document === 'undefined' ? '' : document.cookie)
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix))
+  return entry ? decodeURIComponent(entry.slice(prefix.length)) : null
+}
+
+async function fetchCsrfToken() {
   try {
-    response = await fetch(apiUrl(path), {
-      ...options,
+    const response = await fetch(apiUrl('auth/csrf'), {
+      method: 'GET',
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(options.headers || {}) }
+      headers: { Accept: 'application/json' }
     })
+    const data = response.ok ? await response.json().catch(() => null) : null
+    return data?.token || readCookie(CSRF_COOKIE)
+  } catch {
+    return null
+  }
+}
+
+async function send(path, options, csrfToken) {
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(options.headers || {}) }
+  if (csrfToken) headers[CSRF_HEADER] = csrfToken
+  try {
+    return await fetch(apiUrl(path), { ...options, credentials: 'same-origin', cache: 'no-store', headers })
   } catch {
     throw new ApiError(0, 'Unable to reach the server. Please try again later.')
+  }
+}
+
+async function request(path, options = {}) {
+  const unsafe = !SAFE_METHODS.includes((options.method || 'GET').toUpperCase())
+  let response = await send(path, options, unsafe ? readCookie(CSRF_COOKIE) || await fetchCsrfToken() : null)
+  if (unsafe && response.status === 403 && response.headers?.get?.(CSRF_REJECTED_HEADER)) {
+    // Cookie effacé ou jeton périmé : nouveau jeton, puis une seule nouvelle tentative.
+    response = await send(path, options, await fetchCsrfToken())
   }
   const renewedUntil = response.headers?.get?.(SESSION_EXPIRES_HEADER)
   if (renewedUntil && response.ok && sessionRenewedListener) sessionRenewedListener(renewedUntil)

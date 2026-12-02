@@ -39,6 +39,11 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-auto}
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
       LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-PT15M}
+      # Échecs de connexion par adresse IP (tous comptes confondus) dans la fenêtre ; au-delà : IP bloquée.
+      LOGIN_IP_MAX_FAILURES: ${LOGIN_IP_MAX_FAILURES:-20}
+      LOGIN_IP_WINDOW: ${LOGIN_IP_WINDOW:-PT15M}
+      # Cache mémoire des sessions révoquées (délai de prise en compte entre plusieurs backends ; PT0S = sans cache).
+      SESSION_REVOCATION_CACHE_TTL: ${SESSION_REVOCATION_CACHE_TTL:-PT30S}
       # Inscriptions par adresse IP cliente et par fenêtre (au-delà : 429).
       REGISTER_MAX_ATTEMPTS: ${REGISTER_MAX_ATTEMPTS:-10}
       REGISTER_RATE_WINDOW: ${REGISTER_RATE_WINDOW:-PT1H}

@@ -81,6 +81,25 @@ export const useAuthStore = defineStore('auth', {
       }
       this.endSession()
     },
+    /**
+     * Session modifiée par un autre onglet (événement `storage` sur STORAGE_KEY) : relit le localStorage sans
+     * le réécrire. Renvoie 'ended' (déconnexion, y compris de tous les appareils), 'started' (connexion),
+     * 'switched' (autre utilisateur), 'renewed' (même utilisateur, expiration prolongée) ou 'unchanged'.
+     */
+    syncFromStorage() {
+      const saved = load()
+      const before = this.user
+      if (!saved) {
+        if (!before) return 'unchanged'
+        this.user = null
+        this.expiresAt = null
+        return 'ended'
+      }
+      this.user = saved.user
+      this.expiresAt = saved.expiresAt
+      if (!before) return 'started'
+      return before.id !== saved.user.id ? 'switched' : 'renewed'
+    },
     /** Oublie la session locale (session expirée ou refusée par le backend). */
     endSession() {
       this.user = null

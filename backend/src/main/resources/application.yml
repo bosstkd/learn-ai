@@ -30,14 +30,19 @@ app:
     # Cookie HttpOnly portant le JWT. auto = Secure si la requête arrive en HTTPS (X-Forwarded-Proto).
     cookie-secure: ${COOKIE_SECURE:auto}
     cookie-path: ${SESSION_COOKIE_PATH:/}
+    # Cache mémoire de la liste des sessions révoquées (PT0S = lecture MongoDB à chaque requête authentifiée).
+    revocation-cache-ttl: ${SESSION_REVOCATION_CACHE_TTL:PT30S}
   registration:
     # Limite d'inscriptions par adresse IP cliente (anti-énumération et anti-création en masse).
     max-attempts: ${REGISTER_MAX_ATTEMPTS:10}
     window: ${REGISTER_RATE_WINDOW:PT1H}
   login:
-    # Blocage temporaire après N échecs de connexion consécutifs.
+    # Blocage temporaire d'un email POUR UNE ADRESSE IP après N échecs consécutifs depuis cette adresse.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
     lock-duration: ${LOGIN_LOCK_DURATION:PT15M}
+    # Blocage d'une adresse IP après N échecs (tous emails confondus) dans une fenêtre fixe.
+    ip-max-failures: ${LOGIN_IP_MAX_FAILURES:20}
+    ip-window: ${LOGIN_IP_WINDOW:PT15M}
   verification:
     # Vérification d'email obligatoire : lien à usage unique valable EMAIL_VERIFICATION_TTL.
     token-ttl: ${EMAIL_VERIFICATION_TTL:P1D}

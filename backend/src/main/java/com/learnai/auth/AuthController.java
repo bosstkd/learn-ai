@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -57,7 +58,7 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request,
                               HttpServletRequest http, HttpServletResponse response) {
-        return open(authService.login(request), http, response);
+        return open(authService.login(request, http.getRemoteAddr()), http, response);
     }
 
     /**
@@ -68,7 +69,7 @@ public class AuthController {
     @PostMapping("/change-password")
     public AuthResponse changePassword(@Valid @RequestBody ChangePasswordRequest request,
                                        HttpServletRequest http, HttpServletResponse response) {
-        return open(authService.changePassword(request), http, response);
+        return open(authService.changePassword(request, http.getRemoteAddr()), http, response);
     }
 
     /** Révoque la session côté serveur et efface le cookie. Toujours 204 (idempotent, sans authentification). */
@@ -89,6 +90,15 @@ public class AuthController {
         sessionService.revokeAll(userId);
         cookies.clear(http, response);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Jeton CSRF (public) : aussi posé dans le cookie lisible {@code XSRF-TOKEN} ; à recopier dans l'en-tête
+     * {@code X-XSRF-TOKEN} de toute requête qui modifie l'état. Le front l'appelle quand le cookie est absent.
+     */
+    @GetMapping("/csrf")
+    public CsrfTokenResponse csrf(CsrfToken token) {
+        return new CsrfTokenResponse(token.getHeaderName(), token.getToken());
     }
 
     @GetMapping("/me")

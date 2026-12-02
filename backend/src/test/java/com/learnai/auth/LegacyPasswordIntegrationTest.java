@@ -138,7 +138,7 @@ class LegacyPasswordIntegrationTest {
     void wrongCurrentPasswordIsA401CountedAsAFailure() throws Exception {
         change("wrong-password-1", NEW).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Invalid email or password."));
-        assertThat(attempts.findById(EMAIL)).isPresent();
+        assertThat(attempts.findById(LoginAttemptService.accountKey(EMAIL, "127.0.0.1"))).isPresent();
         mvc.perform(post("/api/auth/change-password").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", "nobody@example.com",
                                 "currentPassword", SHORT, "newPassword", NEW))))

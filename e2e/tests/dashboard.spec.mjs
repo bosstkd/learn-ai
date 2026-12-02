@@ -26,9 +26,12 @@ function verificationToken(email) {
 
 test('login then dashboard with 100 modules in under 2 seconds (real browser, real MongoDB)', async ({ page, request }) => {
   const email = `e2e-${Date.now()}@example.com`
-  const register = await request.post('api/auth/register', { data: { email, password: PASSWORD } })
+  // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
+  const csrf = await (await request.get('api/auth/csrf')).json()
+  const headers = { [csrf.headerName]: csrf.token }
+  const register = await request.post('api/auth/register', { data: { email, password: PASSWORD }, headers })
   expect(register.status()).toBe(201)
-  const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) } })
+  const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) }, headers })
   expect(verify.ok()).toBeTruthy()
 
   await page.goto('login')

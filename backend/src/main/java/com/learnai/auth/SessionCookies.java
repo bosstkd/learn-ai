@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Cookie de session portant le JWT : HttpOnly (illisible par JavaScript), SameSite=Strict
- * (jamais envoyé par un autre site, protection CSRF), Secure si la requête arrive en HTTPS
+ * (jamais envoyé par un autre site ; en plus du jeton CSRF exigé par {@code SecurityConfig}), Secure si la requête arrive en HTTPS
  * (mode {@code auto}, en-têtes X-Forwarded-* pris en compte) ou si {@code COOKIE_SECURE=true}.
  */
 @Component
@@ -60,12 +60,23 @@ public class SessionCookies {
         response.addHeader(HttpHeaders.SET_COOKIE, build(request, "", Duration.ZERO));
     }
 
-    private String build(HttpServletRequest request, String value, Duration maxAge) {
-        boolean secure = switch (secureMode) {
-            case "true" -> true;
-            case "false" -> false;
-            default -> request.isSecure();
+    /** Chemin des cookies de l'application ({@code SESSION_COOKIE_PATH}). */
+    public String path() {
+        return path;
+    }
+
+    /** {@code COOKIE_SECURE} forcé (true/false), ou null en mode auto (Secure si la requête arrive en HTTPS). */
+    public Boolean forcedSecure() {
+        return switch (secureMode) {
+            case "true" -> Boolean.TRUE;
+            case "false" -> Boolean.FALSE;
+            default -> null;
         };
+    }
+
+    private String build(HttpServletRequest request, String value, Duration maxAge) {
+        Boolean forced = forcedSecure();
+        boolean secure = forced != null ? forced : request.isSecure();
         return ResponseCookie.from(NAME, value)
                 .httpOnly(true)
                 .secure(secure)
