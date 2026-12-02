@@ -115,7 +115,9 @@ class PlacementRulesTest {
         assertThat(PlacementDefinition.MIN_KNOWLEDGE_PER_DOMAIN).isEqualTo(5);
         int n = PlacementDefinition.MIN_KNOWLEDGE_PER_DOMAIN;
         assertThat(PlacementRules.mastery(n - 1, n)).isEqualTo(Mastery.MASTERED);
-        assertThat(PlacementRules.mastery(n - 2, n - 1)).isEqualTo(Mastery.NONE);
+        assertThat(PlacementRules.mastery(n - 2, n)).isEqualTo(Mastery.NONE);
+        // À 5 questions, la règle des 80 % et la tolérance d'une erreur coïncident.
+        assertThat(PlacementRules.MASTERY_THRESHOLD_PERCENT * n).isEqualTo(100 * (n - PlacementRules.TOLERATED_ERRORS_PER_DOMAIN));
         // Le questionnaire livré tolère donc une erreur par thème.
         DEFINITION.domains().forEach(d -> assertThat(PlacementRules.mastery(d.knowledge().size() - 1,
                 d.knowledge().size())).isEqualTo(Mastery.MASTERED));
@@ -140,13 +142,28 @@ class PlacementRulesTest {
 
     @ParameterizedTest(name = "{0}/{1} correct -> {2}")
     @CsvSource({
-            "0, 3, NONE", "1, 3, NONE", "2, 3, NONE", "3, 3, MASTERED",
-            "3, 4, NONE", "4, 4, MASTERED",
+            "0, 3, NONE", "1, 3, NONE", "2, 3, MASTERED", "3, 3, MASTERED",
+            "2, 4, NONE", "3, 4, MASTERED", "4, 4, MASTERED",
+            "0, 1, NONE", "1, 1, MASTERED", "1, 2, NONE", "2, 2, MASTERED",
             "3, 5, NONE", "4, 5, MASTERED", "5, 5, MASTERED",
             "7, 9, NONE", "8, 10, MASTERED", "79, 100, NONE", "80, 100, MASTERED",
             "0, 0, NONE"})
-    void moduleIsMasteredFrom80PercentIncluded(int correct, int total, Mastery expected) {
+    void moduleIsMasteredFrom80PercentOrWithOneMistakeFrom3Questions(int correct, int total, Mastery expected) {
         assertThat(PlacementRules.mastery(correct, total)).isEqualTo(expected);
+    }
+
+    @Test
+    void oneMistakeIsToleratedFrom3QuestionsOnly() {
+        assertThat(PlacementRules.isMastered(2, 3)).isTrue();
+        assertThat(PlacementRules.isMastered(1, 3)).isFalse();
+        assertThat(PlacementRules.isMastered(4, 5)).isTrue();
+        assertThat(PlacementRules.isMastered(3, 5)).isFalse();
+        // En dessous de 3 questions : règle des 80 % seule.
+        assertThat(PlacementRules.isMastered(1, 1)).isTrue();
+        assertThat(PlacementRules.isMastered(0, 1)).isFalse();
+        assertThat(PlacementRules.isMastered(2, 2)).isTrue();
+        assertThat(PlacementRules.isMastered(1, 2)).isFalse();
+        assertThat(PlacementRules.isMastered(0, 0)).isFalse();
     }
 
     @ParameterizedTest(name = "{0}/{1} -> {2} %")

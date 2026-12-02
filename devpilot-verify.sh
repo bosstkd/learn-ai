@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Compile le projet et lance tous les tests automatisés (sans Docker ni service externe).
 # DOCKER_SMOKE=1 : ajoute le contrôle de démarrage réel de la pile Docker (scripts/docker-smoke-test.sh).
+# DEPLOY_REAL_TOOLS=0 : saute les tests avec le vrai nginx / certbot / Pebble (sinon téléchargés une fois et exigés).
 # REAL_MONGO=1   : ajoute les tests sur un vrai MongoDB 4.4 sans Docker (scripts/real-mongo-tests.sh ;
 #                  télécharge mongod une fois dans .cache/mongodb). Sans Docker ni REAL_MONGO, ces tests sont ignorés.
 # E2E=1          : ajoute le test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules
@@ -13,9 +14,17 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 echo "== Backend : compilation + tests (Maven) =="
 (cd "$ROOT/backend" && mvn -B -q verify)
 
-echo "== Configuration de déploiement : compose (YAML), Dockerfiles, Nginx/TLS/HSTS, ACME (node:test) =="
+echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="
 npm ci --prefix "$ROOT/deploy-tests" --no-audit --no-fund
-node --test "$ROOT"/deploy-tests/*.test.mjs
+if [ "${DEPLOY_REAL_TOOLS:-1}" = "1" ]; then
+  # nginx (version de l'image web), certbot (version de l'image acme), Pebble : téléchargés une fois (SHA-256
+  # épinglés) dans .cache/deploy-tools, sans root. Absents => échec (REQUIRE_REAL_TOOLS=1).
+  eval "$(python3 "$ROOT/scripts/deploy-test-tools.py" --acme)"
+  REQUIRE_REAL_TOOLS=1 node --test "$ROOT"/deploy-tests/*.test.mjs
+else
+  echo "(DEPLOY_REAL_TOOLS=0 : tests avec le vrai nginx et le vrai certbot SAUTÉS)"
+  node --test "$ROOT"/deploy-tests/*.test.mjs
+fi
 
 echo "== Frontend : installation, tests (Vitest) et build (Vite) =="
 cd "$ROOT/frontend"

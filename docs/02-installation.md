@@ -109,8 +109,8 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `MONGODB_DATABASE` | `learnai` | Recette uniquement : nom de la base |
 | `HTTP_PORT` | `80` | Recette uniquement : port publié en HTTP (redirige vers HTTPS) |
 | `HTTPS_PORT` | `443` | Recette uniquement : port publié en HTTPS (utilisé aussi dans la redirection) |
-| `TLS_SERVER_NAME` | `localhost` | Recette uniquement : nom DNS du certificat autosigné généré si aucun certificat n'est fourni, et domaine du certificat Let's Encrypt (service `acme`) |
-| `TLS_HSTS`, `TLS_HSTS_MAX_AGE`, `TLS_WATCH_INTERVAL` | `auto`, `31536000`, `60` | Recette uniquement : transmis au conteneur web (voir ci-dessous) |
+| `TLS_SERVER_NAME` | `localhost` | Recette uniquement : nom couvert par le certificat de l'autorité locale (si aucun certificat n'est fourni), et domaine du certificat Let's Encrypt (service `acme`) |
+| `TLS_HSTS`, `TLS_HSTS_MAX_AGE`, `TLS_HSTS_INCLUDE_SUBDOMAINS`, `TLS_HSTS_PRELOAD`, `TLS_TRUSTED_CA_FILE`, `TLS_RENEW_BEFORE_DAYS`, `TLS_WATCH_INTERVAL` | `auto`, `31536000`, `false`, `false`, `/etc/nginx/certs/trusted-ca.pem`, `30`, `60` | Recette uniquement : transmis au conteneur web (voir ci-dessous) |
 | `COMPOSE_PROFILES` | vide | `acme` : démarre aussi le service `acme` (certificat Let's Encrypt automatique) |
 | `ACME_EMAIL` | vide | Service `acme` : adresse de contact de l'autorité (obligatoire avec le profil `acme`) |
 | `ACME_STAGING` | `false` | Service `acme` : `true` = autorité de test de Let's Encrypt (certificat non reconnu, pour valider la procédure sans atteindre les limites de l'autorité) |
@@ -124,13 +124,19 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 |---|---|---|
 | `TLS_ENABLED` | `false` | `true` : HTTPS sur le port 8443 du conteneur, le port 8080 redirige vers HTTPS. `false` : HTTP sur 8080 (TLS assuré par un proxy amont). Toute autre valeur empêche le démarrage. |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | `/etc/nginx/certs/tls.crt`, `/etc/nginx/certs/tls.key` | Certificat (chaîne complète) et clé privée au format PEM |
-| `TLS_SERVER_NAME` | `localhost` | Nom placé dans le certificat autosigné |
+| `TLS_SERVER_NAME` | `localhost` | Nom couvert par l'autorité locale et son certificat (`localhost` couvre aussi `127.0.0.1` ; une adresse IPv4 est acceptée) |
+| `TLS_LOCAL_CA_DIR` | `/etc/nginx/certs/local-ca` | Autorité locale (clé privée, droits 700) dans le volume `web-certs` ; son certificat public est copié dans `/etc/nginx/certs/learnai-local-ca.crt` et servi sur `https://<nom>/learnai-local-ca.crt` |
+| `TLS_LOCAL_CA_DAYS`, `TLS_LOCAL_CERT_DAYS` | `3650`, `365` | Durées de validité (jours) de l'autorité locale et du certificat qu'elle émet |
+| `TLS_RENEW_BEFORE_DAYS` | `30` | Certificat de l'autorité locale renouvelé automatiquement à moins de N jours de l'expiration ; certificat fourni (copié ou `acme`) : avertissement dans le journal du conteneur `web` (au démarrage puis une fois par jour), jamais remplacé |
 | `HTTPS_PUBLIC_PORT` | `443` | Port HTTPS vu par le navigateur, utilisé dans la redirection HTTP → HTTPS |
-| `TLS_HSTS` | `auto` | En-tête `Strict-Transport-Security` en HTTPS. `auto` : envoyé seulement si le certificat est reconnu par une autorité de `TLS_CA_BUNDLE` (jamais avec le certificat autosigné, sinon l'avertissement du navigateur ne pourrait plus être accepté). `true` : toujours (déconseillé sans vrai certificat). `false` : jamais. Toute autre valeur empêche le démarrage. Sans effet en HTTP (`TLS_ENABLED=false` : le proxy amont s'en charge). |
-| `TLS_HSTS_MAX_AGE` | `31536000` (1 an) | Durée `max-age` de HSTS, en secondes (pas de `includeSubDomains`) |
+| `TLS_HSTS` | `auto` | En-tête `Strict-Transport-Security` en HTTPS. `auto` : envoyé seulement si le certificat est reconnu par une autorité de `TLS_CA_BUNDLE` ou de `TLS_TRUSTED_CA_FILE` (jamais avec l'autorité locale, sinon l'avertissement du navigateur ne pourrait plus être accepté sur les postes où elle n'est pas installée). `true` : toujours (déconseillé sans vrai certificat). `false` : jamais. Toute autre valeur empêche le démarrage. Sans effet en HTTP (`TLS_ENABLED=false` : le proxy amont s'en charge). |
+| `TLS_HSTS_MAX_AGE` | `31536000` (1 an) | Durée `max-age` de HSTS, en secondes |
+| `TLS_HSTS_INCLUDE_SUBDOMAINS` | `false` | `true` : ajoute `includeSubDomains` (TOUS les sous-domaines devront alors être en HTTPS valide) |
+| `TLS_HSTS_PRELOAD` | `false` | `true` : ajoute `preload` (inscription possible sur hstspreload.org, quasi irréversible) ; exige `TLS_HSTS_INCLUDE_SUBDOMAINS=true` et `TLS_HSTS_MAX_AGE` ≥ 31536000, sinon le démarrage est refusé |
+| `TLS_TRUSTED_CA_FILE` | `/etc/nginx/certs/trusted-ca.pem` | Autorité interne d'entreprise (PEM), déployée sur tous les postes : un certificat qu'elle signe active HSTS en mode `auto`. Ignoré si absent |
 | `TRUSTED_PROXIES` | vide | Adresses ou plages CIDR (séparées par espaces ou virgules) des proxys amont de confiance. Pour une requête venant de l'un d'eux, Nginx prend comme adresse cliente la dernière adresse de `X-Forwarded-For` qui n'est pas un proxy de confiance (`real_ip_recursive`), puis la transmet seule au backend : les limites par IP (inscription, connexion) s'appliquent à chaque visiteur et non au proxy. Vide = conteneur exposé directement (l'en-tête du client est ignoré). Toute valeur qui n'est pas une adresse empêche le démarrage. |
-| `TLS_CA_BUNDLE` | `/etc/ssl/certs/ca-certificates.crt` | Autorités de confiance utilisées par `TLS_HSTS=auto` |
-| `TLS_WATCH_INTERVAL` | `60` | En HTTPS : toutes les N secondes, si `tls.crt`/`tls.key` ont changé, la configuration est régénérée (HSTS compris), validée par `nginx -t` puis Nginx est rechargé sans coupure. `0` : pas de surveillance (redémarrer `web` après un changement). |
+| `TLS_CA_BUNDLE` | `/etc/ssl/certs/ca-certificates.crt` | Autorités publiques de confiance utilisées par `TLS_HSTS=auto` |
+| `TLS_WATCH_INTERVAL` | `60` | En HTTPS : toutes les N secondes, entretien du certificat (renouvellement local, avertissement d'expiration) puis, si `tls.crt`/`tls.key` ont changé, la configuration est régénérée (HSTS compris), validée par `nginx -t` puis Nginx est rechargé sans coupure. `0` : pas de surveillance (redémarrer `web` après un changement). |
 
 ## Démarrage en développement
 
@@ -208,8 +214,16 @@ Le fichier est relu à chaque démarrage. Chaque contenu différent est une nouv
   - `E2E_STACK=docker` : pile Docker complète (Nginx HTTPS) avec la surcharge `e2e/docker-compose.e2e.yml` (roadmap de 100 modules, `MAIL_HOST` vide : le lien de vérification est lu dans le journal du backend), arrêtée et volumes supprimés à la fin. C'est le mode de la CI. À ne pas utiliser sur une base de recette réelle (la roadmap est remplacée).
   - Mesure : chaque passage ouvre un contexte de navigateur neuf (cache vide) et simule un client distant (latence ajoutée à chaque requête et débit limité par Chromium) ; un passage d'échauffement est écarté puis c'est la **médiane** de plusieurs passages qui doit rester sous 2 s, ce qui évite qu'une mesure ralentie par une machine chargée fasse échouer le test. Variables : `E2E_LATENCY_MS` (80), `E2E_DOWNLOAD_KBPS` (10000), `E2E_UPLOAD_KBPS` (5000), `E2E_RUNS` (5), `E2E_WARMUP` (1), `E2E_BASE_URL` (mode docker, défaut `https://localhost`).
 - Interface seule : `cd frontend && npm test`.
-- Configuration de déploiement seule : `npm ci --prefix deploy-tests && node --test deploy-tests/*.test.mjs` (fichiers compose lus par un vrai parseur YAML avec interpolation des variables, Dockerfiles, configuration Nginx analysée en arbre de directives, scripts TLS/HSTS, surveillance du certificat et service `acme` avec `nginx`/`certbot` simulés ; `openssl` requis pour les tests de certificats, ignorés sinon ; logique du script de démarrage Docker avec `docker` et `curl` simulés).
-- Démarrage réel des conteneurs (Docker et Docker Compose v2 requis, ports 18080 et 18443 libres) : `scripts/docker-smoke-test.sh`, ou `DOCKER_SMOKE=1 ./devpilot-verify.sh` pour l'ajouter à la vérification complète. Le script valide les deux fichiers compose, construit et démarre la pile de recette (projet `learn-ai-smoke`, ports de test, volumes séparés de la recette) jusqu'à ce que tous les services soient « healthy », puis contrôle : `/api/health` en HTTPS (`{"status":"UP"}`), la page d'accueil, la redirection HTTP → HTTPS (301 avec la bonne adresse `Location`), le cookie CSRF (`Secure`, `SameSite=Strict`) et le refus d'un POST sans jeton (403) puis son acceptation avec jeton (401 pour un compte inconnu : en-têtes et cookies bien relayés par Nginx). Il démarre ensuite la pile DevPilot (projet `learn-ai-smoke-devpilot`) et vérifie depuis le conteneur `web` la santé et le préfixe `/test/learn-ai/`. Tout est arrêté et les volumes de test supprimés à la fin ; en cas d'échec, les journaux des conteneurs sont affichés et le code de sortie est non nul. Variables : `SMOKE_HTTP_PORT`, `SMOKE_HTTPS_PORT`, `SMOKE_PROJECT`, `SMOKE_DEVPILOT=0` (recette seule), `SMOKE_KEEP=1` (laisser les piles démarrées), `SMOKE_WAIT_TIMEOUT` (300 s), `MONGO_IMAGE`.
+- Configuration de déploiement seule :
+
+```bash
+npm ci --prefix deploy-tests
+eval "$(python3 scripts/deploy-test-tools.py --acme)"
+REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
+```
+
+  `scripts/deploy-test-tools.py` télécharge une fois, sans root ni Docker, dans `.cache/deploy-tools` : le **vrai nginx** (paquet nginx.org de la version de l'image `web`), **certbot** (version de l'image `acme`, installé par pip en versions exactes) et **Pebble** (autorité ACME de test de Let's Encrypt) avec son serveur DNS de test ; empreintes SHA-256 épinglées. Couverture : fichiers compose (vrai parseur YAML, interpolation), Dockerfiles, configuration Nginx en arbre de directives ; `nginx -t` du vrai nginx sur les configurations produites par le vrai `40-learnai-site.sh` ; chaque règle de l'analyseur confrontée au vrai nginx ; site HTTPS servi pour de vrai et contrôlé par `scripts/smoke-checks.sh` (même script que le démarrage Docker) ; renouvellement du certificat local avec vrai rechargement ; service `acme` réel (certbot obtient un certificat de Pebble par défi HTTP-01 servi par nginx, crochet, surveillance, certificat servi et reconnu) ; logique de `scripts/docker-smoke-test.sh` avec `docker` simulé. Sans les outils (et sans `REQUIRE_REAL_TOOLS=1`), les tests réels sont sautés ; `DEPLOY_REAL_TOOLS=0 ./devpilot-verify.sh` les saute volontairement.
+- Démarrage réel des conteneurs (Docker et Docker Compose v2 requis, ports 18080 et 18443 libres) : `scripts/docker-smoke-test.sh`, ou `DOCKER_SMOKE=1 ./devpilot-verify.sh` pour l'ajouter à la vérification complète. Le script valide les deux fichiers compose, construit et démarre la pile de recette (projet `learn-ai-smoke`, ports de test, volumes séparés de la recette) jusqu'à ce que tous les services soient « healthy », puis contrôle avec `scripts/smoke-checks.sh` : autorité locale téléchargeable et certificat accepté sans `-k` une fois celle-ci installée, `/api/health` en HTTPS (`{"status":"UP"}`) sans HSTS, la page d'accueil, la redirection HTTP → HTTPS (301 avec la bonne adresse `Location`), le cookie CSRF (`Secure`, `SameSite=Strict`) et le refus d'un POST sans jeton (403) puis son acceptation avec jeton (401 pour un compte inconnu : en-têtes et cookies bien relayés par Nginx). Il démarre ensuite la pile DevPilot (projet `learn-ai-smoke-devpilot`) et vérifie depuis le conteneur `web` la santé et le préfixe `/test/learn-ai/`. Tout est arrêté et les volumes de test supprimés à la fin ; en cas d'échec, les journaux des conteneurs sont affichés et le code de sortie est non nul. Variables : `SMOKE_HTTP_PORT`, `SMOKE_HTTPS_PORT`, `SMOKE_PROJECT`, `SMOKE_DEVPILOT=0` (recette seule), `SMOKE_KEEP=1` (laisser les piles démarrées), `SMOKE_WAIT_TIMEOUT` (300 s), `MONGO_IMAGE`.
 
 ## Intégration continue
 
@@ -217,8 +231,8 @@ Le pipeline `.github/workflows/ci.yml` (GitHub Actions) s'exécute à chaque pus
 
 1. `backend` : `mvn -B verify` (tests JUnit ; les tests `Real*IntegrationTest` et `*RealMongoIntegrationTest` s'exécutent sur un vrai MongoDB 7 via Testcontainers), puis les mêmes tests sur MongoDB 4.4 sans Docker (`scripts/real-mongo-tests.sh`, la commande utilisable en local) ;
 2. `frontend` : `npm ci`, `npm test` (tests Vitest) puis build ;
-3. `deployment` : tests de la configuration de déploiement ;
-4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : exécution de `scripts/docker-smoke-test.sh` (le même script qu'en local, voir « Tests ») : validation des fichiers compose, construction et démarrage des piles de recette et DevPilot, contrôles HTTPS, redirection, CSRF et préfixe, puis arrêt et suppression des volumes ;
+3. `deployment` : tests de la configuration de déploiement, avec le vrai nginx, le vrai certbot et Pebble (`scripts/deploy-test-tools.py --acme`, outils exigés) ;
+4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : exécution de `scripts/docker-smoke-test.sh` (le même script qu'en local, voir « Tests ») : validation des fichiers compose, construction et démarrage des piles de recette et DevPilot, contrôles HTTPS, redirection, CSRF et préfixe, puis arrêt et suppression des volumes ; la sortie complète est conservée comme artefact `smoke-report-<n>` (trace de chaque exécution réelle, même en échec) ;
 5. `e2e` (après les trois premiers) : `E2E_STACK=docker scripts/e2e.sh` (le même script qu'en local) : pile complète avec MongoDB 7 et une roadmap de 100 modules, puis test Playwright dans Chromium : connexion et affichage du tableau de bord en moins de 2 secondes (médiane, client distant simulé).
 
 ## Déploiement en recette (HTTPS)
@@ -269,7 +283,17 @@ Services démarrés :
 
 ### Certificat TLS
 
-Au premier démarrage, si le volume `web-certs` ne contient pas de certificat, un certificat **autosigné** est généré pour `TLS_SERVER_NAME` : le navigateur affiche un avertissement (acceptable en recette sur `localhost`) et **aucun en-tête HSTS** n'est envoyé. Deux façons d'avoir un vrai certificat, sans redémarrage ni coupure (le conteneur `web` détecte le changement sous `TLS_WATCH_INTERVAL` secondes, vérifie la configuration avec `nginx -t`, active HSTS si le certificat est reconnu, puis se recharge) :
+Au premier démarrage, si le volume `web-certs` ne contient pas de certificat, le conteneur `web` crée une **autorité locale** propre à cette installation (conservée dans `web-certs`, limitée par contrainte de noms à `TLS_SERVER_NAME` : elle ne peut certifier aucun autre site) et lui fait émettre le certificat du site (1 an, **renouvelé automatiquement** 30 jours avant expiration, sans action ni redémarrage). Tant que cette autorité n'est pas installée sur un poste, le navigateur y affiche un avertissement et **aucun en-tête HSTS** n'est envoyé.
+
+Supprimer l'avertissement sans nom de domaine public (recette sur `localhost` ou réseau interne), une fois par poste :
+
+1. Télécharger l'autorité : `https://<TLS_SERVER_NAME>/learnai-local-ca.crt` (accepter une dernière fois l'avertissement), ou `docker compose cp web:/etc/nginx/certs/learnai-local-ca.crt .`.
+2. Comparer son empreinte avec celle du journal (`docker compose logs web | grep empreinte`, ou `openssl x509 -noout -fingerprint -sha256 -in learnai-local-ca.crt`).
+3. L'installer comme autorité racine de confiance : Windows (`certmgr.msc`, « Autorités de certification racines de confiance »), macOS (Trousseau « Système », « Toujours approuver »), Linux (`/usr/local/share/ca-certificates/` puis `sudo update-ca-certificates`), Firefox (Paramètres → Certificats → Autorités → Importer).
+
+Changer `TLS_SERVER_NAME` crée une nouvelle autorité (à réinstaller). Pour repartir de zéro : supprimer `tls.crt`, `tls.key` et le dossier `local-ca` du volume puis redémarrer `web`. Un ancien certificat autosigné généré par une version précédente (émetteur = sujet = `CN=<TLS_SERVER_NAME>`) est remplacé automatiquement au démarrage.
+
+Deux façons d'avoir un vrai certificat, sans redémarrage ni coupure (le conteneur `web` détecte le changement sous `TLS_WATCH_INTERVAL` secondes, vérifie la configuration avec `nginx -t`, active HSTS si le certificat est reconnu, puis se recharge) :
 
 1. **Automatique avec Let's Encrypt** (serveur joignable depuis Internet sur le port 80 sous un nom de domaine public). Dans `.env` :
 
@@ -288,9 +312,15 @@ Au premier démarrage, si le volume `web-certs` ne contient pas de certificat, u
    docker compose cp privkey.pem web:/etc/nginx/certs/tls.key
    ```
 
-   Pour une autorité interne, HSTS reste désactivé en mode `auto` (autorité inconnue du conteneur) : `TLS_HSTS=true` pour le forcer. Un certificat copié manuellement n'est pas renouvelé automatiquement.
+   Autorité interne d'entreprise (déjà installée sur les postes) : copier aussi son certificat racine pour que HSTS s'active en mode `auto` :
 
-Le certificat est conservé dans le volume `web-certs` entre les redémarrages. Pour revenir au certificat autosigné (et sans HSTS), supprimer ces deux fichiers puis redémarrer `web`. Attention : un navigateur qui a reçu HSTS refuse ensuite tout certificat non reconnu pour ce nom pendant `TLS_HSTS_MAX_AGE`.
+   ```bash
+   docker compose cp autorite-interne.pem web:/etc/nginx/certs/trusted-ca.pem
+   ```
+
+   Un certificat copié manuellement n'est pas renouvelé automatiquement : le journal du conteneur `web` l'annonce (« ATTENTION : le certificat fourni expire le … ») au démarrage puis une fois par jour, à moins de `TLS_RENEW_BEFORE_DAYS` jours de l'expiration.
+
+Le certificat est conservé dans le volume `web-certs` entre les redémarrages. Pour revenir au certificat de l'autorité locale (et sans HSTS), supprimer ces deux fichiers puis redémarrer `web`. Attention : un navigateur qui a reçu HSTS refuse ensuite tout certificat non reconnu pour ce nom pendant `TLS_HSTS_MAX_AGE`.
 
 ### Mise à jour
 

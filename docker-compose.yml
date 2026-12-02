@@ -87,14 +87,22 @@ services:
     image: learn-ai-web:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:
-      # HTTPS sur 8443 ; 8080 redirige vers HTTPS. Certificat absent du volume => autosigné (avertissement du
-      # navigateur) jusqu'à ce qu'un vrai certificat soit copié dans web-certs ou obtenu par le service acme.
+      # HTTPS sur 8443 ; 8080 redirige vers HTTPS. Certificat absent du volume => autorité locale (web-certs) qui
+      # émet le certificat et le renouvelle seule ; installer https://<nom>/learnai-local-ca.crt une fois dans le
+      # navigateur supprime l'avertissement. Vrai certificat : copié dans web-certs ou obtenu par le service acme.
       TLS_ENABLED: "true"
       TLS_SERVER_NAME: ${TLS_SERVER_NAME:-localhost}
       HTTPS_PUBLIC_PORT: ${HTTPS_PORT:-443}
       # HSTS : auto = seulement avec un certificat reconnu par une autorité de confiance (jamais l'autosigné).
       TLS_HSTS: ${TLS_HSTS:-auto}
       TLS_HSTS_MAX_AGE: ${TLS_HSTS_MAX_AGE:-31536000}
+      TLS_HSTS_INCLUDE_SUBDOMAINS: ${TLS_HSTS_INCLUDE_SUBDOMAINS:-false}
+      TLS_HSTS_PRELOAD: ${TLS_HSTS_PRELOAD:-false}
+      # Autorité interne d'entreprise (déployée sur les postes) : son certificat copié à ce chemin du volume
+      # web-certs compte comme autorité de confiance pour HSTS (auto).
+      TLS_TRUSTED_CA_FILE: ${TLS_TRUSTED_CA_FILE:-/etc/nginx/certs/trusted-ca.pem}
+      # Certificat local renouvelé, certificat fourni signalé dans le journal, N jours avant expiration.
+      TLS_RENEW_BEFORE_DAYS: ${TLS_RENEW_BEFORE_DAYS:-30}
       # Certificat remplacé (copie, renouvellement ACME) : Nginx rechargé sous TLS_WATCH_INTERVAL s (0 = jamais).
       TLS_WATCH_INTERVAL: ${TLS_WATCH_INTERVAL:-60}
       # Proxys amont de confiance (CIDR) dont X-Forwarded-For donne l'adresse cliente ; vide = exposé directement.

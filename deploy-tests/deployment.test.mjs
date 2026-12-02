@@ -94,6 +94,10 @@ describe('docker compose', () => {
     assert.equal(env.TLS_HSTS, 'auto', 'HSTS seulement avec un certificat de confiance')
     assert.equal(env.TLS_HSTS_MAX_AGE, '31536000')
     assert.equal(env.TLS_WATCH_INTERVAL, '60', 'certificat remplacé => rechargement automatique')
+    assert.equal(env.TLS_HSTS_INCLUDE_SUBDOMAINS, 'false')
+    assert.equal(env.TLS_HSTS_PRELOAD, 'false')
+    assert.equal(env.TLS_RENEW_BEFORE_DAYS, '30')
+    assert.ok(env.TLS_TRUSTED_CA_FILE.startsWith('/etc/nginx/certs/'), 'autorité interne déposée dans le volume web-certs')
     assert.deepEqual(services.web.ports, ['80:8080', '443:8443'])
     assert.deepEqual(compose('docker-compose.yml', { HTTP_PORT: '8081', HTTPS_PORT: '8444' }).config.services.web.ports,
       ['8081:8080', '8444:8443'])
@@ -460,7 +464,7 @@ describe('script de démarrage 40-learnai-site.sh', () => {
     assertNoHsts(site(box))
   }))
 
-  test('TLS sans certificat : autosigné généré, configuration HTTPS complète, SANS HSTS', { skip: !hasOpenssl && 'openssl absent' }, () => withBox((box) => {
+  test('TLS sans certificat : certificat de l\'autorité locale, configuration HTTPS complète, SANS HSTS', { skip: !hasOpenssl && 'openssl absent' }, () => withBox((box) => {
     const result = run(box, { TLS_ENABLED: 'true', TLS_SERVER_NAME: 'recette.example', HTTPS_PUBLIC_PORT: '8443' })
     assert.equal(result.status, 0, result.stderr)
     const conf = readFileSync(box.target, 'utf8')
@@ -470,7 +474,7 @@ describe('script de démarrage 40-learnai-site.sh', () => {
     assert.deepEqual(args(tls, 'ssl_certificate'), [join(box.certs, 'tls.crt')])
     assert.deepEqual(args(tls, 'ssl_certificate_key'), [join(box.certs, 'tls.key')])
     assert.deepEqual(args(location(serverOn(parsed, 8080), '/'), 'return'), ['301', 'https://$host:8443$request_uri'])
-    // Autosigné : HSTS empêcherait d'accepter l'avertissement du navigateur.
+    // Autorité locale non installée : HSTS empêcherait d'accepter l'avertissement du navigateur.
     assertNoHsts(parsed)
     assert.match(result.stdout, /HSTS désactivé/)
     const subject = spawnSync('openssl', ['x509', '-noout', '-subject', '-in', join(box.certs, 'tls.crt')], { encoding: 'utf8' })
@@ -534,6 +538,189 @@ describe('script de démarrage 40-learnai-site.sh', () => {
   }
 })
 
+const openssl = (...a) => spawnSync('openssl', a, { encoding: 'utf8' })
+const certText = (file) => openssl('x509', '-noout', '-text', '-in', file).stdout
+const verifies = (ca, crt) => openssl('verify', '-CAfile', ca, crt).status === 0
+
+/** Certificat autosigné quelconque (émetteur = sujet = /CN=<cn>), valable <days> jours. */
+function selfSigned(box, cn, days = 30) {
+  mkdirSync(box.certs, { recursive: true })
+  const r = openssl('req', '-x509', '-nodes', '-newkey', 'rsa:2048', '-days', String(days), '-subj', `/CN=${cn}`,
+    '-keyout', join(box.certs, 'tls.key'), '-out', join(box.certs, 'tls.crt'))
+  assert.equal(r.status, 0, r.stderr)
+  return readFileSync(join(box.certs, 'tls.crt'), 'utf8')
+}
+
+describe('autorité locale (aucun nom de domaine public)', { skip: !hasOpenssl && 'openssl absent' }, () => {
+  test('autorité persistante limitée au nom servi, certificat du site signé par elle, autorité servie en HTTPS', () => withBox((box) => {
+    const env = { TLS_ENABLED: 'true', TLS_SERVER_NAME: 'recette.example' }
+    const first = run(box, env)
+    assert.equal(first.status, 0, first.stderr)
+    const ca = join(box.certs, 'learnai-local-ca.crt')
+    const crt = join(box.certs, 'tls.crt')
+    assert.ok(verifies(ca, crt), 'certificat du site reconnu une fois l\'autorité installée')
+    const caText = certText(ca)
+    assert.match(caText, /CA:TRUE, pathlen:0/)
+    assert.match(caText, /Name Constraints: critical\s+Permitted:\s+DNS:recette\.example/)
+    const leaf = certText(crt)
+    assert.match(leaf, /DNS:recette\.example/)
+    assert.match(leaf, /TLS Web Server Authentication/)
+    assert.match(leaf, /CA:FALSE/)
+    assert.equal(statSync(join(box.certs, 'local-ca')).mode & 0o777, 0o700, 'clé de l\'autorité protégée')
+    assert.equal(statSync(join(box.certs, 'local-ca/ca.key')).mode & 0o777, 0o600)
+    assert.equal(statSync(ca).mode & 0o777, 0o644, 'copie publique lisible par les processus de Nginx')
+    assert.match(first.stdout, /installez https:\/\/recette\.example\/learnai-local-ca\.crt .*empreinte SHA-256 [0-9A-F:]{95}/)
+    const served = location(serverOn(site(box), 8443), '= /learnai-local-ca.crt')
+    assert.deepEqual(args(served, 'alias'), [ca])
+    assert.deepEqual(args(served, 'default_type'), ['application/x-x509-ca-cert'])
+    assert.equal(location(serverOn(site(box), 8080), '= /learnai-local-ca.crt'), undefined, 'jamais en clair')
+    // Redémarrage : rien n'est régénéré (autorité déjà installée par les utilisateurs).
+    const [caBefore, crtBefore] = [readFileSync(ca, 'utf8'), readFileSync(crt, 'utf8')]
+    assert.equal(run(box, env).status, 0)
+    assert.equal(readFileSync(ca, 'utf8'), caBefore)
+    assert.equal(readFileSync(crt, 'utf8'), crtBefore)
+  }))
+
+  test('localhost : 127.0.0.1 couvert ; l\'autorité ne peut pas certifier un autre nom (nameConstraints)', () => withBox((box) => {
+    assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
+    assert.match(certText(join(box.certs, 'tls.crt')), /DNS:localhost, IP Address:127\.0\.0\.1/)
+    assert.match(certText(join(box.certs, 'learnai-local-ca.crt')), /IP:127\.0\.0\.1\/255\.255\.255\.255/)
+    // Clé de l'autorité volée : un certificat pour un autre site est refusé par la vérification.
+    const dir = box.dir
+    writeFileSync(join(dir, 'other.cnf'), '[leaf]\nsubjectAltName = DNS:bank.example\n')
+    assert.equal(openssl('req', '-new', '-nodes', '-newkey', 'rsa:2048', '-subj', '/CN=bank.example',
+      '-keyout', join(dir, 'other.key'), '-out', join(dir, 'other.csr')).status, 0)
+    assert.equal(openssl('x509', '-req', '-in', join(dir, 'other.csr'), '-CA', join(box.certs, 'local-ca/ca.crt'),
+      '-CAkey', join(box.certs, 'local-ca/ca.key'), '-set_serial', '7', '-days', '5', '-extfile', join(dir, 'other.cnf'),
+      '-extensions', 'leaf', '-out', join(dir, 'other.crt')).status, 0)
+    const refused = openssl('verify', '-CAfile', join(box.certs, 'learnai-local-ca.crt'), join(dir, 'other.crt'))
+    assert.notEqual(refused.status, 0)
+    assert.match(refused.stdout + refused.stderr, /permitted subtree violation/)
+  }))
+
+  test('TLS_SERVER_NAME modifié : nouvelle autorité et nouveau certificat pour ce nom', () => withBox((box) => {
+    assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
+    const before = readFileSync(join(box.certs, 'learnai-local-ca.crt'), 'utf8')
+    const result = run(box, { TLS_ENABLED: 'true', TLS_SERVER_NAME: 'recette.example' })
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /TLS_SERVER_NAME modifié/)
+    assert.notEqual(readFileSync(join(box.certs, 'learnai-local-ca.crt'), 'utf8'), before)
+    assert.match(certText(join(box.certs, 'tls.crt')), /DNS:recette\.example/)
+    assert.ok(verifies(join(box.certs, 'learnai-local-ca.crt'), join(box.certs, 'tls.crt')))
+  }))
+
+  test('ancien autosigné généré (émetteur = sujet = CN du site) remplacé ; autosigné fourni pour un autre nom conservé', () => withBox((box) => {
+    selfSigned(box, 'localhost')
+    const replaced = run(box, { TLS_ENABLED: 'true' })
+    assert.equal(replaced.status, 0, replaced.stderr)
+    assert.match(replaced.stdout, /ancien certificat autosigné généré : remplacé/)
+    assert.ok(verifies(join(box.certs, 'learnai-local-ca.crt'), join(box.certs, 'tls.crt')))
+
+    rmSync(box.certs, { recursive: true })
+    const provided = selfSigned(box, 'autre.example')
+    assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
+    assert.equal(readFileSync(join(box.certs, 'tls.crt'), 'utf8'), provided)
+  }))
+
+  test('certificat fourni proche de l\'expiration : jamais remplacé, avertissement au démarrage puis une fois par jour', () => withBox((box) => {
+    const provided = selfSigned(box, 'fourni.example', 10)
+    const env = { TLS_ENABLED: 'true', TLS_RENEW_BEFORE_DAYS: '30' }
+    const start = run(box, env)
+    assert.equal(start.status, 0, start.stderr)
+    assert.match(start.stdout, /ATTENTION : le certificat fourni expire le .* n'est PAS\s+renouvelé automatiquement/)
+    const sameDay = watchOnce(box, env)
+    assert.equal(sameDay.status, 0)
+    assert.doesNotMatch(sameDay.stdout, /ATTENTION/, 'une seule alerte par jour')
+    writeFileSync(`${box.state}.expiry-warning`, '2000-01-01\n') // lendemain simulé
+    assert.match(watchOnce(box, env).stdout, /ATTENTION : le certificat fourni expire/)
+    assert.doesNotMatch(watchOnce(box, env).stdout, /ATTENTION/)
+    assert.equal(readFileSync(join(box.certs, 'tls.crt'), 'utf8'), provided)
+    assert.equal(box.nginxLog(), '', 'rien à recharger')
+  }))
+
+  test('surveillance : certificat local renouvelé avant expiration, validé (nginx -t) puis rechargé', () => withBox((box) => {
+    assert.equal(run(box, { TLS_ENABLED: 'true', TLS_LOCAL_CERT_DAYS: '2', TLS_RENEW_BEFORE_DAYS: '1' }).status, 0)
+    const before = readFileSync(join(box.certs, 'tls.crt'), 'utf8')
+    const result = watchOnce(box, { TLS_ENABLED: 'true' })
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.match(result.stdout, /renouvellement/)
+    assert.notEqual(readFileSync(join(box.certs, 'tls.crt'), 'utf8'), before)
+    assert.equal(box.nginxLog(), 'nginx -t\nnginx -s reload\n')
+  }))
+
+  test('surveillance : clé et certificat incohérents (copie en cours) => aucun renouvellement', () => withBox((box) => {
+    assert.equal(run(box, { TLS_ENABLED: 'true', TLS_LOCAL_CERT_DAYS: '2', TLS_RENEW_BEFORE_DAYS: '1' }).status, 0)
+    const before = readFileSync(join(box.certs, 'tls.crt'), 'utf8')
+    assert.equal(openssl('genpkey', '-algorithm', 'RSA', '-out', join(box.certs, 'tls.key')).status, 0)
+    const result = watchOnce(box, { TLS_ENABLED: 'true', FAKE_NGINX_T_FAILS: '1' })
+    assert.match(result.stdout, /incohérents/)
+    assert.equal(readFileSync(join(box.certs, 'tls.crt'), 'utf8'), before)
+  }))
+
+  for (const [name, env, message] of [
+    ['TLS_LOCAL_CERT_DAYS invalide', { TLS_LOCAL_CERT_DAYS: '0' }, /TLS_LOCAL_CERT_DAYS/],
+    ['TLS_RENEW_BEFORE_DAYS >= durée du certificat', { TLS_RENEW_BEFORE_DAYS: '365' }, /TLS_RENEW_BEFORE_DAYS doit être inférieur/],
+    ['certificat plus long que l\'autorité', { TLS_LOCAL_CERT_DAYS: '4000' }, /TLS_LOCAL_CERT_DAYS doit être inférieur/]
+  ]) {
+    test(`${name} : échec du démarrage`, () => withBox((box) => {
+      const result = run(box, { TLS_ENABLED: 'true', ...env })
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, message)
+    }))
+  }
+})
+
+describe('HSTS : autorité interne et options de l\'en-tête', { skip: !hasOpenssl && 'openssl absent' }, () => {
+  test('auto : certificat d\'une autorité interne déclarée (certs/trusted-ca.pem) => HSTS', () => withBox((box) => {
+    const cert = trustedCertificate(box.dir)
+    installCertificate(box, cert)
+    assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
+    assertNoHsts(site(box))
+    cpSync(cert.ca, join(box.certs, 'trusted-ca.pem'))
+    const result = run(box, { TLS_ENABLED: 'true' })
+    assert.equal(result.status, 0, result.stderr)
+    assertHstsEverywhere(serverOn(site(box), 8443), HSTS)
+    // Chemin explicite.
+    const elsewhere = join(box.dir, 'entreprise.pem')
+    cpSync(cert.ca, elsewhere)
+    rmSync(join(box.certs, 'trusted-ca.pem'))
+    assert.equal(run(box, { TLS_ENABLED: 'true', TLS_TRUSTED_CA_FILE: elsewhere }).status, 0)
+    assertHstsEverywhere(serverOn(site(box), 8443), HSTS)
+  }))
+
+  test('auto : jamais avec l\'autorité locale, même déclarée comme autorité interne', () => withBox((box) => {
+    assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
+    cpSync(join(box.certs, 'learnai-local-ca.crt'), join(box.certs, 'trusted-ca.pem'))
+    assert.equal(run(box, { TLS_ENABLED: 'true', TLS_CA_BUNDLE: join(box.certs, 'learnai-local-ca.crt') }).status, 0)
+    assertNoHsts(site(box))
+  }))
+
+  test('includeSubDomains et preload sur demande', () => withBox((box) => {
+    const cert = trustedCertificate(box.dir)
+    installCertificate(box, cert)
+    const env = { TLS_ENABLED: 'true', TLS_CA_BUNDLE: cert.ca }
+    assert.equal(run(box, { ...env, TLS_HSTS_INCLUDE_SUBDOMAINS: 'true' }).status, 0)
+    assertHstsEverywhere(serverOn(site(box), 8443), ['Strict-Transport-Security', 'max-age=31536000; includeSubDomains', 'always'])
+    assert.equal(run(box, { ...env, TLS_HSTS_INCLUDE_SUBDOMAINS: 'true', TLS_HSTS_PRELOAD: 'true' }).status, 0)
+    assertHstsEverywhere(serverOn(site(box), 8443),
+      ['Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload', 'always'])
+  }))
+
+  for (const [name, env, message] of [
+    ['preload sans includeSubDomains', { TLS_HSTS_PRELOAD: 'true' }, /TLS_HSTS_PRELOAD=true exige/],
+    ['preload avec max-age trop court', { TLS_HSTS_PRELOAD: 'true', TLS_HSTS_INCLUDE_SUBDOMAINS: 'true', TLS_HSTS_MAX_AGE: '600' }, /TLS_HSTS_PRELOAD=true exige/],
+    ['TLS_HSTS_INCLUDE_SUBDOMAINS invalide', { TLS_HSTS_INCLUDE_SUBDOMAINS: 'oui' }, /TLS_HSTS_INCLUDE_SUBDOMAINS/],
+    ['TLS_HSTS_PRELOAD invalide', { TLS_HSTS_PRELOAD: '1' }, /TLS_HSTS_PRELOAD/]
+  ]) {
+    test(`${name} : échec du démarrage`, () => withBox((box) => {
+      const result = run(box, { TLS_ENABLED: 'true', ...env })
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, message)
+      assert.ok(!existsSync(box.target))
+    }))
+  }
+})
+
 describe('surveillance du certificat (learnai-cert-watch.sh)', { skip: !hasOpenssl && 'openssl absent' }, () => {
   test('certificat inchangé : rien n\'est rechargé', () => withBox((box) => {
     assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
@@ -574,12 +761,13 @@ describe('surveillance du certificat (learnai-cert-watch.sh)', { skip: !hasOpens
     assert.equal(box.nginxLog(), 'nginx -t\nnginx -t\nnginx -s reload\n')
   }))
 
-  test('certificat supprimé : configuration conservée', () => withBox((box) => {
+  test('certificat supprimé : configuration conservée, aucune émission (copie manuelle en cours)', () => withBox((box) => {
     assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
     rmSync(join(box.certs, 'tls.crt'))
     const result = watchOnce(box, { TLS_ENABLED: 'true' })
     assert.equal(result.status, 0)
     assert.equal(box.nginxLog(), '')
+    assert.ok(!existsSync(join(box.certs, 'tls.crt')), 'la surveillance n\'émet jamais de certificat')
   }))
 })
 
@@ -707,5 +895,17 @@ describe('CI et vérification locale', () => {
     assert.ok(install >= 0 && tests > install, runs.join('\n'))
     const verify = read('devpilot-verify.sh')
     assert.ok(verify.indexOf('npm ci --prefix "$ROOT/deploy-tests"') < verify.indexOf('node --test "$ROOT"/deploy-tests'))
+  })
+
+  test('outils réels (nginx, certbot, Pebble) fournis et exigés en local comme en CI', () => {
+    const verify = read('devpilot-verify.sh')
+    assert.match(verify, /scripts\/deploy-test-tools\.py" --acme/)
+    assert.match(verify, /REQUIRE_REAL_TOOLS=1/)
+    const deployment = loadCompose(join(ROOT, '.github/workflows/ci.yml')).config.jobs.deployment.steps.map((s) => s.run ?? '').join('\n')
+    assert.match(deployment, /eval "\$\(python3 scripts\/deploy-test-tools\.py --acme\)"\n\s*REQUIRE_REAL_TOOLS=1 node --test/)
+    // Mêmes versions que les images.
+    const tools = read('scripts/deploy-test-tools.py')
+    assert.match(read('frontend/Dockerfile'), new RegExp(`FROM nginx:${/NGINX_VERSION = "(\d+\.\d+)/.exec(tools)[1].replace('.', '\\.')}-alpine`))
+    assert.match(read('acme/Dockerfile'), new RegExp(`certbot/certbot:v${/CERTBOT_VERSION = "([\d.]+)"/.exec(tools)[1].replaceAll('.', '\\.')}`))
   })
 })

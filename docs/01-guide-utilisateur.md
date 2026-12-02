@@ -4,7 +4,13 @@ L'interface de Learn AI est en anglais. Ce guide reprend les libellés tels qu'i
 
 ## Accéder à l'application
 
-L'application s'ouvre dans un navigateur web récent, à l'adresse communiquée par l'équipe (en recette, une adresse commençant par `https://`). La connexion est chiffrée : le navigateur affiche un cadenas. Si vous saisissez l'adresse avec `http://`, vous êtes automatiquement redirigé vers la version sécurisée. En recette, le navigateur peut signaler un certificat « non reconnu » : c'est normal tant que l'équipe n'a pas installé de certificat officiel ; acceptez l'avertissement uniquement sur l'adresse de recette indiquée par l'équipe.
+L'application s'ouvre dans un navigateur web récent, à l'adresse communiquée par l'équipe (en recette, une adresse commençant par `https://`). La connexion est chiffrée : le navigateur affiche un cadenas. Si vous saisissez l'adresse avec `http://`, vous êtes automatiquement redirigé vers la version sécurisée. En recette sans certificat officiel, le navigateur signale un certificat « non reconnu ». Pour ne plus voir cet avertissement :
+
+1. Ouvrez l'adresse de recette suivie de `/learnai-local-ca.crt` (par exemple `https://localhost/learnai-local-ca.crt`) et enregistrez le fichier.
+2. Vérifiez avec l'équipe que son « empreinte » est bien celle de votre installation.
+3. Installez-le comme autorité de confiance (Windows : double-clic, « Installer le certificat », magasin « Autorités de certification racines de confiance » ; macOS : Trousseau, « Toujours approuver » ; Firefox : Paramètres, Certificats, Autorités, Importer).
+
+Ce fichier ne permet de certifier que l'adresse de recette, aucun autre site. Sans l'installer, vous pouvez aussi accepter l'avertissement, uniquement sur l'adresse de recette indiquée par l'équipe.
 
 ## Créer un compte
 
@@ -64,7 +70,7 @@ Les niveaux possibles :
 
 Règle appliquée à chaque thème : votre score est le pourcentage de bonnes réponses aux questions du thème.
 
-- **Mastered** : score d'au moins 80 %. Avec cinq questions par thème, 4 bonnes réponses suffisent (une erreur ou un « I don't know » est toléré ; 3 sur 5 = 60 % ne suffit pas). Tous les cours du module correspondant (Python, Mathematics, Machine Learning ou Deep Learning) sont validés par positionnement.
+- **Mastered** : score d'au moins 80 %, ou une seule erreur dans le thème. Avec cinq questions par thème, 4 bonnes réponses suffisent (une erreur ou un « I don't know » est toléré ; 3 sur 5 = 60 % ne suffit pas). Si vous aviez passé l'ancien questionnaire (3 questions par thème), la même tolérance a été appliquée à votre résultat : 2 bonnes réponses sur 3 valident désormais le thème, et votre niveau a pu progresser. Tous les cours du module correspondant (Python, Mathematics, Machine Learning ou Deep Learning) sont validés par positionnement.
 - **To learn** : score inférieur à 80 %. Rien n'est validé pour ce thème.
 
 Le niveau correspond au nombre de thèmes maîtrisés à la suite depuis le début de la roadmap. Les cours validés par positionnement comptent comme validés (ils débloquent l'étape suivante et entrent dans le pourcentage de progression) et restent consultables à tout moment ; sur la roadmap, leur pastille indique **Validated by placement**.

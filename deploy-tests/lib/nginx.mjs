@@ -1,6 +1,7 @@
 // Parseur de configuration Nginx (sans dépendance) : découpage lexical (chaînes, commentaires, blocs), arbre
 // de directives, résolution des `include`, et contrôle des contextes autorisés pour chaque directive utilisée
-// par le projet (approximation de `nginx -t`, qui est lui exécuté dans le conteneur par la CI).
+// par le projet. Sert aux assertions structurées des tests ; la validation de référence est le VRAI `nginx -t`
+// (deploy-tests/real-nginx.test.mjs, binaire fourni par scripts/deploy-test-tools.py), qui vérifie aussi RULES.
 import { readFileSync } from 'node:fs'
 
 export class NginxSyntaxError extends Error {}
@@ -87,32 +88,37 @@ export function resolveIncludes(directives, resolve) {
 }
 
 // Contextes autorisés (documentation Nginx) et nombre d'arguments [min, max] des directives du projet.
-const RULES = {
-  map: { contexts: ['http'], args: [2, 2], block: true, opaque: true },
-  server: { contexts: ['http'], args: [0, 0], block: true },
-  location: { contexts: ['server', 'location'], args: [1, 2], block: true },
-  listen: { contexts: ['server'], args: [1, 4] },
-  server_name: { contexts: ['server'], args: [1, 10] },
-  http2: { contexts: ['http', 'server'], args: [1, 1], values: ['on', 'off'] },
-  ssl_certificate: { contexts: ['http', 'server'], args: [1, 1] },
-  ssl_certificate_key: { contexts: ['http', 'server'], args: [1, 1] },
-  ssl_protocols: { contexts: ['http', 'server'], args: [1, 4], values: ['TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3'] },
-  ssl_prefer_server_ciphers: { contexts: ['http', 'server'], args: [1, 1], values: ['on', 'off'] },
-  ssl_session_cache: { contexts: ['http', 'server'], args: [1, 2] },
-  ssl_session_timeout: { contexts: ['http', 'server'], args: [1, 1] },
-  root: { contexts: ['http', 'server', 'location'], args: [1, 1] },
-  try_files: { contexts: ['server', 'location'], args: [2, 10] },
-  expires: { contexts: ['http', 'server', 'location'], args: [1, 2] },
-  add_header: { contexts: ['http', 'server', 'location'], args: [2, 3] },
-  access_log: { contexts: ['http', 'server', 'location'], args: [1, 4] },
-  default_type: { contexts: ['http', 'server', 'location'], args: [1, 1] },
-  return: { contexts: ['server', 'location'], args: [1, 2] },
-  proxy_pass: { contexts: ['location'], args: [1, 1] },
-  proxy_set_header: { contexts: ['http', 'server', 'location'], args: [2, 2] },
-  include: { contexts: ['http', 'server', 'location'], args: [1, 1] },
-  set_real_ip_from: { contexts: ['http', 'server', 'location'], args: [1, 1] },
-  real_ip_header: { contexts: ['http', 'server', 'location'], args: [1, 1] },
-  real_ip_recursive: { contexts: ['http', 'server', 'location'], args: [1, 1], values: ['on', 'off'] }
+// `example` : occurrence valide, utilisée par deploy-tests/real-nginx.test.mjs pour vérifier CHAQUE règle contre le
+// vrai binaire nginx (même version que l'image) : acceptée dans chacun de ses contextes, refusée dans les autres.
+// Nouvelle directive dans la configuration => l'ajouter ici avec un exemple ; une règle fausse fait échouer ce test.
+// Marqueurs des exemples : __CERT__, __KEY__ (certificat de test), __FILE__ (fichier vide existant).
+export const RULES = {
+  map: { contexts: ['http'], args: [2, 2], block: true, opaque: true, example: 'map $uri $learnai_example { default 1; }' },
+  server: { contexts: ['http'], args: [0, 0], block: true, example: 'server { listen 127.0.0.1:18999; }' },
+  location: { contexts: ['server', 'location'], args: [1, 2], block: true, example: 'location /learnai-test/inner { }' },
+  listen: { contexts: ['server'], args: [1, 4], example: 'listen 127.0.0.1:18998;' },
+  server_name: { contexts: ['server'], args: [1, 10], example: 'server_name learnai.test;' },
+  http2: { contexts: ['http', 'server'], args: [1, 1], values: ['on', 'off'], example: 'http2 on;' },
+  ssl_certificate: { contexts: ['http', 'server'], args: [1, 1], example: 'ssl_certificate __CERT__; ssl_certificate_key __KEY__;' },
+  ssl_certificate_key: { contexts: ['http', 'server'], args: [1, 1], example: 'ssl_certificate_key __KEY__;' },
+  ssl_protocols: { contexts: ['http', 'server'], args: [1, 4], values: ['TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3'], example: 'ssl_protocols TLSv1.2 TLSv1.3;' },
+  ssl_prefer_server_ciphers: { contexts: ['http', 'server'], args: [1, 1], values: ['on', 'off'], example: 'ssl_prefer_server_ciphers off;' },
+  ssl_session_cache: { contexts: ['http', 'server'], args: [1, 2], example: 'ssl_session_cache shared:LEARNAI:1m;' },
+  ssl_session_timeout: { contexts: ['http', 'server'], args: [1, 1], example: 'ssl_session_timeout 1d;' },
+  root: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'root /tmp;' },
+  alias: { contexts: ['location'], args: [1, 1], example: 'alias __FILE__;' },
+  try_files: { contexts: ['server', 'location'], args: [2, 10], example: 'try_files $uri =404;' },
+  expires: { contexts: ['http', 'server', 'location'], args: [1, 2], example: 'expires 1y;' },
+  add_header: { contexts: ['http', 'server', 'location'], args: [2, 3], example: 'add_header X-Learnai "1" always;' },
+  access_log: { contexts: ['http', 'server', 'location'], args: [1, 4], example: 'access_log off;' },
+  default_type: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'default_type text/plain;' },
+  return: { contexts: ['server', 'location'], args: [1, 2], example: 'return 200 "ok";' },
+  proxy_pass: { contexts: ['location'], args: [1, 1], example: 'proxy_pass http://127.0.0.1:9;' },
+  proxy_set_header: { contexts: ['http', 'server', 'location'], args: [2, 2], example: 'proxy_set_header Host $host;' },
+  include: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'include __FILE__;' },
+  set_real_ip_from: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'set_real_ip_from 10.0.0.0/8;' },
+  real_ip_header: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'real_ip_header X-Forwarded-For;' },
+  real_ip_recursive: { contexts: ['http', 'server', 'location'], args: [1, 1], values: ['on', 'off'], example: 'real_ip_recursive on;' }
 }
 
 /** Erreurs de contexte / d'arité / de valeur (liste vide si la configuration est cohérente). */
@@ -121,7 +127,10 @@ export function lint(directives, context = 'http') {
   for (const d of directives) {
     const where = `${d.file}:${d.line} ${d.name}`
     const rule = RULES[d.name]
-    if (!rule) { errors.push(`${where} : directive inconnue`); continue }
+    if (!rule) {
+      errors.push(`${where} : directive inconnue (l'ajouter à RULES de deploy-tests/lib/nginx.mjs, avec un exemple vérifié par le vrai nginx)`)
+      continue
+    }
     if (!rule.contexts.includes(context)) errors.push(`${where} : interdite dans le contexte ${context}`)
     if (d.args.length < rule.args[0] || d.args.length > rule.args[1]) errors.push(`${where} : nombre d'arguments ${d.args.length}`)
     if (rule.values) d.args.filter((a) => !rule.values.includes(a)).forEach((a) => errors.push(`${where} : valeur ${a}`))

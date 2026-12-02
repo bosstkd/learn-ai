@@ -1,6 +1,7 @@
 // Tests du script de démarrage Docker (scripts/docker-smoke-test.sh) SANS Docker : `docker` et `curl` sont
 // remplacés par des doubles (PATH) qui simulent une pile saine ou défaillante. Le script lui-même est exécuté
-// pour de vrai par le job CI « images » et peut l'être sur tout poste disposant de Docker.
+// pour de vrai par le job CI « images » ; ses contrôles HTTP (scripts/smoke-checks.sh) tournent aussi pour de vrai
+// en local contre un vrai nginx (deploy-tests/real-nginx.test.mjs).
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
@@ -16,6 +17,7 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf8')
 // Double de `docker` : journalise ses arguments ; `exec ... wget` renvoie les réponses du conteneur web.
 const FAKE_DOCKER = `#!/usr/bin/env bash
 echo "docker $*" >> "$FAKE_LOG"
+[ "$1 $2" = "compose version" ] && [ "\${FAKE_NO_COMPOSE:-0}" = "1" ] && exit 1
 case " $* " in
   *" up "*) [ "\${FAKE_UP_FAILS:-0}" = "1" ] && exit 1 ;;
 esac
@@ -30,13 +32,14 @@ exit 0
 // Double de \`curl\` : réponses d'une pile saine, sauf scénario FAKE_SCENARIO.
 const FAKE_CURL = `#!/usr/bin/env bash
 echo "curl $*" >> "$FAKE_LOG"
-method=GET; body=/dev/null; headers=/dev/null; has_token=0; url=""
+method=GET; body=/dev/null; headers=/dev/null; has_token=0; url=""; verified=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -X) method="$2"; shift 2 ;;
     -o) body="$2"; shift 2 ;;
     -D) headers="$2"; shift 2 ;;
     -w|-d|-b) shift 2 ;;
+    --cacert) verified=1; shift 2 ;;
     -H) case "$2" in X-XSRF-TOKEN:*) has_token=1 ;; esac; shift 2 ;;
     -*) shift ;;
     *) url="$1"; shift ;;
@@ -45,7 +48,10 @@ done
 scenario="\${FAKE_SCENARIO:-ok}"
 reply() { printf '%s' "$3" > "$body"; printf 'HTTP/1.1 %s\\r\\n%b\\r\\n' "$1" "$2" > "$headers"; printf '%s' "$1"; }
 case "$method $url" in
+  "GET https://localhost:18443/learnai-local-ca.crt")
+    reply 200 "Content-Type: application/x-x509-ca-cert" '-----BEGIN CERTIFICATE-----' ;;
   "GET https://localhost:18443/api/health")
+    if [ "$verified" = "1" ] && [ "$scenario" = "untrusted-local-ca" ]; then printf '000'; exit 60; fi
     hsts=""; [ "$scenario" = "hsts-self-signed" ] && hsts="\\r\\nStrict-Transport-Security: max-age=31536000"
     reply 200 "Content-Type: application/json$hsts" '{"status":"UP"}' ;;
   "GET https://localhost:18443/") reply 200 "Content-Type: text/html" '<div id="app"></div>' ;;
@@ -97,7 +103,8 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     assert.match(r.calls, /docker-compose\.yml --profile acme config --quiet/)
     assert.match(r.calls, /--profile acme build acme/)
     assert.match(r.calls, /--profile acme run --rm --no-deps --entrypoint certbot acme --version/)
-    assert.match(r.stdout, /aucun en-tête HSTS avec le certificat autosigné/)
+    assert.match(r.stdout, /aucun en-tête HSTS avec le certificat de l'autorité locale/)
+    assert.match(r.calls, /curl -s --cacert \S+local-ca\.crt .*https:\/\/localhost:18443\/api\/health/)
     // Volumes de test supprimés pour les deux projets.
     assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml down -v/)
     assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml down -v/)
@@ -109,10 +116,23 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     assert.match(r.stderr, /nginx -t refuse la configuration/)
   })
 
-  test('échec si HSTS est envoyé avec le certificat autosigné', () => {
+  test('échec si HSTS est envoyé avec le certificat de l\'autorité locale', () => {
     const r = run({ FAKE_SCENARIO: 'hsts-self-signed' })
     assert.notEqual(r.status, 0)
-    assert.match(r.stderr, /HSTS envoyé avec le certificat autosigné/)
+    assert.match(r.stderr, /HSTS envoyé avec le certificat de l'autorité locale/)
+  })
+
+  test('échec si le certificat n\'est pas accepté une fois l\'autorité locale installée', () => {
+    const r = run({ FAKE_SCENARIO: 'untrusted-local-ca' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /accepté sans -k une fois l'autorité locale installée : HTTP 000 au lieu de 200/)
+  })
+
+  test('préflight : Docker sans compose v2 => échec explicite avant tout démarrage', () => {
+    const r = run({ FAKE_NO_COMPOSE: '1' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /plugin compose v2 est requis/)
+    assert.doesNotMatch(r.calls, / up /)
   })
 
   test('échec si HTTP ne redirige pas vers HTTPS', () => {
@@ -149,8 +169,14 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     assert.doesNotMatch(r.calls, /down -v/)
   })
 
-  test('la CI (job images) exécute ce script', () => {
+  test('la CI (job images) exécute ce script et conserve sa sortie (trace des exécutions réelles)', () => {
     const ci = read('.github/workflows/ci.yml')
-    assert.match(ci, /scripts\/docker-smoke-test\.sh/)
+    assert.match(ci, /bash scripts\/docker-smoke-test\.sh 2>&1 \| tee smoke-report\.txt/)
+    assert.match(ci, /name: smoke-report-/)
+  })
+
+  test('les contrôles HTTP sont ceux de scripts/smoke-checks.sh (exécutés aussi en local contre un vrai nginx)', () => {
+    assert.match(read('scripts/docker-smoke-test.sh'), /scripts\/smoke-checks\.sh/)
+    assert.match(read('deploy-tests/real-nginx.test.mjs'), /scripts\/smoke-checks\.sh/)
   })
 })

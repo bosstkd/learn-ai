@@ -64,8 +64,12 @@ jobs:
           cache-dependency-path: deploy-tests/package-lock.json
       - name: Dépendances des tests (parseur YAML)
         run: npm ci --prefix deploy-tests --no-audit --no-fund
-      - name: Tests de la configuration (compose, Nginx, TLS, ACME)
-        run: node --test deploy-tests/*.test.mjs
+      # Vrai nginx (nginx -t, site servi), vrai certbot contre Pebble (autorité ACME de test) : même commande
+      # qu'en local (devpilot-verify.sh) ; outils manquants = échec (REQUIRE_REAL_TOOLS=1).
+      - name: Tests de la configuration (compose, Nginx réel, TLS, ACME réel avec Pebble)
+        run: |
+          eval "$(python3 scripts/deploy-test-tools.py --acme)"
+          REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 
   images:
     name: Images Docker (${{ matrix.mongo }})
@@ -83,7 +87,15 @@ jobs:
       # Même script que sur un poste de développement : compose valides, démarrage jusqu'à « healthy », HTTPS,
       # redirection 301, cookie CSRF Secure, POST sans jeton refusé, pile devpilot (préfixe), puis nettoyage.
       - name: Démarrage et contrôles (HTTPS, redirection, CSRF, devpilot)
-        run: bash scripts/docker-smoke-test.sh
+        shell: bash
+        run: bash scripts/docker-smoke-test.sh 2>&1 | tee smoke-report.txt
+      # Trace de chaque exécution réelle du script (succès comme échec).
+      - name: Rapport du contrôle de démarrage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report-${{ strategy.job-index }}
+          path: smoke-report.txt
 
   # Critère « tableau de bord en moins de 2 s avec 100 modules » dans un vrai navigateur (Chromium), sur la pile
   # complète (Nginx HTTPS, backend, vrai MongoDB 7) : roadmap de 100 modules chargée par e2e/docker-compose.e2e.yml.
