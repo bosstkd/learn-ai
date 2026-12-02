@@ -41,11 +41,34 @@ public class ProgressService {
      * @throws com.learnai.course.CourseLockedException   cours verrouillé : son examen ne peut pas être validé
      */
     public CourseValidation validateByExam(String userId, String courseId) {
-        RoadmapResponse before = roadmapService.roadmapFor(userId);
+        RoadmapResponse before = roadmapService.roadmapForCourse(userId, courseId);
         CourseService.AccessibleCourse access = CourseService.requireAccessible(before, courseId);
         save(userId, courseId);
-        RoadmapResponse after = roadmapService.roadmapFor(userId);
+        RoadmapResponse after = roadmapService.roadmapFor(userId, before.id());
         return diff(before, after, courseId, access.step().id());
+    }
+
+    /**
+     * L'apprenant commence un cours (à l'ouverture de la page du cours) : un cours AVAILABLE devient STARTED
+     * ({@code IN_PROGRESS} sur la roadmap). Idempotent : un cours déjà commencé ou validé (par examen ou par
+     * positionnement) n'est pas modifié. Une seule écriture (insertion), sans jamais rétrograder un statut.
+     *
+     * @throws com.learnai.course.CourseNotFoundException cours inconnu
+     * @throws com.learnai.course.CourseLockedException   cours verrouillé
+     */
+    public CourseStart start(String userId, String courseId) {
+        RoadmapResponse roadmap = roadmapService.roadmapForCourse(userId, courseId);
+        CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap, courseId);
+        if (access.course().status() != Status.AVAILABLE) {
+            return new CourseStart(courseId, access.course().status(), false);
+        }
+        try {
+            progressRepository.insert(new CourseProgress(userId, courseId, ProgressStatus.STARTED, clock.instant()));
+        } catch (DuplicateKeyException e) {
+            // requête concurrente : le cours vient d'être commencé (ou validé), rien à faire
+            return new CourseStart(courseId, Status.IN_PROGRESS, false);
+        }
+        return new CourseStart(courseId, Status.IN_PROGRESS, true);
     }
 
     private void save(String userId, String courseId) {

@@ -121,7 +121,9 @@ Cookie de session requis.
 
 ## GET /api/roadmap
 
-Renvoie la roadmap AI engineer avec les statuts et la progression propres à l'apprenant connecté.
+Renvoie une roadmap avec les statuts et la progression propres à l'apprenant connecté. Sans paramètre, c'est la roadmap AI engineer (`ai-engineer`).
+
+Paramètre de requête facultatif : `roadmapId` (identifiant d'une roadmap, voir `GET /api/roadmaps`), par exemple `/api/roadmap?roadmapId=ai-engineer`. Vide ou absent : roadmap par défaut.
 
 Cookie de session requis.
 
@@ -129,7 +131,7 @@ Cookie de session requis.
 |---|---|---|
 | 200 | Session valide | Roadmap (ci-dessous) |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
-| 404 | Roadmap non initialisée (`ROADMAP_SEED=false` sur une base vide) | `{ "message": "Roadmap not found.", "errors": {} }` |
+| 404 | Roadmap inconnue, ou non initialisée (`ROADMAP_SEED=false` sur une base vide) | `{ "message": "Roadmap not found.", "errors": {} }` |
 
 Exemple de réponse (extrait) :
 
@@ -187,6 +189,18 @@ Exemple de réponse (extrait) :
 - `validatedByPlacement` : `true` si le cours est `VALIDATED` grâce au questionnaire de positionnement (et non par examen).
 - `placement` : niveau de départ attribué par le dernier positionnement, `null` s'il n'a jamais été passé.
 - `placementSkippedAt` : date à laquelle l'apprenant a choisi d'ignorer le questionnaire (`POST /api/placement/skip`), `null` sinon. L'interface n'affiche l'invitation au positionnement que si `placement` et `placementSkippedAt` sont tous deux `null`.
+
+## GET /api/roadmaps
+
+Liste les roadmaps disponibles, triées par identifiant. Cookie de session requis (401 sinon).
+
+```json
+[
+  { "id": "ai-engineer", "title": "AI Engineer Roadmap", "description": "...", "defaultRoadmap": true }
+]
+```
+
+`defaultRoadmap` : roadmap servie par `GET /api/roadmap` sans paramètre.
 
 ## GET /api/placement/questionnaire
 
@@ -268,7 +282,7 @@ Enregistre le choix de l'apprenant d'ignorer le questionnaire de positionnement.
 
 ## GET /api/courses/{courseId}
 
-Renvoie un cours de la roadmap et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. L'examen n'est pas encore exposé.
+Renvoie un cours et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. Le cours est cherché dans la roadmap qui le contient (quelle qu'elle soit). L'examen n'est pas encore exposé.
 
 Cookie de session requis.
 
@@ -309,6 +323,20 @@ Exemple de réponse 200 :
 - Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
 
 En cas de 403, `errors` liste les prérequis manquants (identifiant du cours vers son titre), dans l'ordre du parcours.
+
+## POST /api/courses/{courseId}/start
+
+Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `course_progress`) : le cours et son étape passent à `IN_PROGRESS` sur la roadmap. L'interface l'appelle à l'ouverture d'un cours `AVAILABLE`. Idempotent : un cours déjà commencé ou validé (par examen ou par positionnement) n'est pas modifié. Pas de corps de requête. Cookie de session requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Cours accessible | `{ "courseId": "python-basics", "status": "IN_PROGRESS", "started": true }` |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Cours verrouillé (rien n'est écrit) | Comme `GET /api/courses/{courseId}` |
+| 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
+
+- `status` : statut du cours sur la roadmap après l'appel (`IN_PROGRESS` ou `VALIDATED`).
+- `started` : `true` si cet appel a enregistré le début du cours (la roadmap a changé et doit être rechargée), `false` sinon.
 
 ## GET /api/courses/assets/{fichier}
 

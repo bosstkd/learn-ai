@@ -1,0 +1,58 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as api from '../src/services/api'
+import { jsonResponse } from './helpers'
+
+describe('api client', () => {
+  let fetchMock
+  let unauthorized
+
+  beforeEach(() => {
+    fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    unauthorized = vi.fn()
+    api.onUnauthorized(unauthorized)
+  })
+
+  afterEach(() => {
+    api.onUnauthorized(null)
+    vi.unstubAllGlobals()
+  })
+
+  it('serves the default roadmap without parameter and another one with roadmapId', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, {}))
+    await api.getRoadmap()
+    await api.getRoadmap('data engineer')
+    await api.getRoadmaps()
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      '/api/roadmap',
+      '/api/roadmap?roadmapId=data%20engineer',
+      '/api/roadmaps'
+    ])
+  })
+
+  it('starts a course with a POST', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, { courseId: 'python-basics', status: 'IN_PROGRESS', started: true }))
+    const result = await api.startCourse('python-basics')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/courses/python-basics/start')
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+    expect(result.started).toBe(true)
+  })
+
+  it('notifies a 401 on an authenticated endpoint, then rejects', async () => {
+    fetchMock.mockReturnValue(jsonResponse(401, { message: 'Authentication required.' }))
+    await expect(api.getRoadmaps()).rejects.toMatchObject({ status: 401 })
+    expect(unauthorized).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not treat a 401 from the auth endpoints as a refused session', async () => {
+    fetchMock.mockReturnValue(jsonResponse(401, { message: 'Invalid email or password.' }))
+    await expect(api.login('ada@example.com', 'wrong-password1')).rejects.toMatchObject({ status: 401 })
+    expect(unauthorized).not.toHaveBeenCalled()
+  })
+
+  it('does not notify other errors', async () => {
+    fetchMock.mockReturnValue(jsonResponse(403, { message: 'Forbidden' }))
+    await expect(api.startCourse('ml-fundamentals')).rejects.toMatchObject({ status: 403 })
+    expect(unauthorized).not.toHaveBeenCalled()
+  })
+})

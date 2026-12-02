@@ -20,6 +20,17 @@ export function onSessionRenewed(listener) {
   sessionRenewedListener = listener
 }
 
+let unauthorizedListener = null
+
+/**
+ * Enregistre la fonction appelée quand l'API répond 401 à une requête authentifiée (session expirée,
+ * révoquée ou jeton refusé, par exemple après un changement de clé de signature). Les routes `auth/*`
+ * (connexion, inscription…) sont exclues : leur 401 signifie « identifiants invalides ».
+ */
+export function onUnauthorized(listener) {
+  unauthorizedListener = listener
+}
+
 export function apiUrl(path) {
   return `${import.meta.env.BASE_URL}api/${path.replace(/^\/+/, '')}`
 }
@@ -39,6 +50,9 @@ async function request(path, options = {}) {
   const renewedUntil = response.headers?.get?.(SESSION_EXPIRES_HEADER)
   if (renewedUntil && response.ok && sessionRenewedListener) sessionRenewedListener(renewedUntil)
   const data = response.status === 204 ? null : await response.json().catch(() => null)
+  if (response.status === 401 && unauthorizedListener && !path.replace(/^\/+/, '').startsWith('auth/')) {
+    unauthorizedListener()
+  }
   if (!response.ok) {
     throw new ApiError(
       response.status,
@@ -80,9 +94,20 @@ export function logout() {
   return request('auth/logout', { method: 'POST' })
 }
 
-/** Roadmap AI engineer avec les statuts propres à l'apprenant authentifié. */
-export function getRoadmap() {
-  return request('roadmap', { method: 'GET' })
+/** Roadmap (par défaut AI engineer, sinon `roadmapId`) avec les statuts propres à l'apprenant ; 404 si inconnue. */
+export function getRoadmap(roadmapId) {
+  const query = roadmapId ? `?roadmapId=${encodeURIComponent(roadmapId)}` : ''
+  return request(`roadmap${query}`, { method: 'GET' })
+}
+
+/** Roadmaps disponibles : [{id, title, description, defaultRoadmap}]. */
+export function getRoadmaps() {
+  return request('roadmaps', { method: 'GET' })
+}
+
+/** Marque le cours comme commencé (idempotent) ; renvoie {courseId, status, started}. */
+export function startCourse(courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}/start`, { method: 'POST' })
 }
 
 /** Cours et ses sections Markdown ; 403 (ApiError.fieldErrors = prérequis manquants) si verrouillé, 404 s'il n'existe pas. */

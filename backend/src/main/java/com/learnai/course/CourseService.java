@@ -25,11 +25,13 @@ public class CourseService {
      * Renvoie le cours et ses sections s'il est accessible à l'apprenant (le contenu n'est lu qu'après le
      * contrôle d'accès).
      *
-     * @throws CourseNotFoundException cours inconnu de la roadmap
+     * Le cours est cherché dans la roadmap qui le contient ({@link RoadmapService#roadmapForCourse}).
+     *
+     * @throws CourseNotFoundException cours inconnu
      * @throws CourseLockedException   cours verrouillé (modules prérequis non validés)
      */
     public CourseResponse courseFor(String userId, String courseId) {
-        return find(roadmapService.roadmapFor(userId), courseId,
+        return find(roadmapService.roadmapForCourse(userId, courseId), courseId,
                 id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()));
     }
 

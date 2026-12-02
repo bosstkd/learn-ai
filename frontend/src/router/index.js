@@ -7,7 +7,7 @@ import PlacementView from '../views/PlacementView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
-import { onSessionRenewed } from '../services/api'
+import { onSessionRenewed, onUnauthorized } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
 const CourseView = () => import('../views/CourseView.vue')
@@ -33,6 +33,18 @@ export function safeRedirect(value) {
 export function installGuards(router, pinia) {
   // Session glissante : le backend prolonge le cookie et indique la nouvelle expiration.
   onSessionRenewed((expiresAt) => useAuthStore(pinia).extendSession(expiresAt))
+  // Tout 401 d'une requête authentifiée ferme la session locale et renvoie vers la connexion,
+  // quelle que soit la page qui a fait l'appel (jeton refusé par le serveur).
+  onUnauthorized(() => {
+    const auth = useAuthStore(pinia)
+    if (!auth.user) return
+    auth.endSession()
+    useRoadmapStore(pinia).clear()
+    const current = router.currentRoute.value
+    if (current.meta.requiresAuth) {
+      router.replace({ name: 'login', query: current.fullPath !== '/roadmap' ? { redirect: current.fullPath } : {} })
+    }
+  })
   // Chaque navigation (y compris retour arrière/avant du navigateur) repasse par cette garde :
   // après déconnexion, aucune page protégée n'est réaffichée.
   router.beforeEach((to) => {

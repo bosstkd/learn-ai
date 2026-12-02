@@ -110,6 +110,21 @@ class RealMongoIntegrationTest {
     }
 
     @Test
+    void compoundIndexesAreCreatedAndUsedByTheRoadmapQueries() {
+        assertThat(indexes("steps").get("ix_steps_roadmap_order").get("key", Document.class).keySet())
+                .containsExactly("roadmapId", "order");
+        assertThat(indexes("courses").get("ix_courses_roadmap_step_order").get("key", Document.class).keySet())
+                .containsExactly("roadmapId", "stepId", "order");
+        // Mêmes requêtes que StepRepository/CourseRepository.findByRoadmapIdOrderByOrderAsc.
+        Document steps = mongo.getCollection("steps").find(new Document("roadmapId", "ai-engineer"))
+                .sort(new Document("order", 1)).explain();
+        Document courses = mongo.getCollection("courses").find(new Document("roadmapId", "ai-engineer"))
+                .sort(new Document("order", 1)).explain();
+        assertThat(steps.toJson()).contains("IXSCAN").contains("ix_steps_roadmap_order");
+        assertThat(courses.toJson()).contains("IXSCAN").contains("ix_courses_roadmap_step_order");
+    }
+
+    @Test
     void fullSessionLifecycleWorksOnARealServer() throws Exception {
         String token = Sessions.token(Accounts.register(mvc, mailer, "ada@example.com", PASSWORD));
 

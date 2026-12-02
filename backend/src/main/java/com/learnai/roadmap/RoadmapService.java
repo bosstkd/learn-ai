@@ -49,15 +49,48 @@ public class RoadmapService {
         this.skipRepository = skipRepository;
     }
 
-    /** Charge la roadmap en 6 requêtes indexées, quel que soit le nombre d'étapes et de cours. */
+    /** Roadmap par défaut ({@link #DEFAULT_ROADMAP_ID}) de l'apprenant. */
     public RoadmapResponse roadmapFor(String userId) {
+        return roadmapFor(userId, DEFAULT_ROADMAP_ID);
+    }
+
+    /**
+     * Roadmap {@code roadmapId} de l'apprenant, chargée en 6 requêtes indexées quel que soit le nombre d'étapes
+     * et de cours. Les cours validés par positionnement sont identifiés par leur id : ils ne concernent que la
+     * roadmap qui les contient.
+     *
+     * @throws RoadmapNotFoundException roadmap inconnue
+     */
+    public RoadmapResponse roadmapFor(String userId, String roadmapId) {
         Optional<PlacementResult> placement = placementRepository.findById(userId);
         Set<String> placementCourses = placement.map(RoadmapService::placementCourseIds).orElse(Set.of());
         RoadmapResponse.PlacementSummary summary = placement
                 .map(r -> new RoadmapResponse.PlacementSummary(r.levelId(), r.levelTitle(), r.completedAt()))
                 .orElse(null);
         Instant skippedAt = skipRepository.findById(userId).map(PlacementSkip::skippedAt).orElse(null);
-        return roadmapFor(userId, placementCourses).withPlacement(summary, skippedAt);
+        return load(userId, roadmapId, placementCourses).withPlacement(summary, skippedAt);
+    }
+
+    /**
+     * Roadmap qui contient le cours {@code courseId} (roadmap par défaut si le cours est inconnu : l'appelant
+     * renverra alors 404 via {@code CourseService.requireAccessible}).
+     */
+    public RoadmapResponse roadmapForCourse(String userId, String courseId) {
+        String roadmapId = courseRepository.findById(courseId).map(Course::getRoadmapId).orElse(DEFAULT_ROADMAP_ID);
+        return roadmapFor(userId, roadmapId);
+    }
+
+    /** Identifiants, titres et descriptions des roadmaps disponibles (tri par id). */
+    public List<RoadmapSummary> roadmaps() {
+        return roadmapRepository.findAll().stream()
+                .map(r -> new RoadmapSummary(r.getId(), r.getTitle(), r.getDescription(),
+                        DEFAULT_ROADMAP_ID.equals(r.getId())))
+                .sorted(Comparator.comparing(RoadmapSummary::id))
+                .toList();
+    }
+
+    /** Élément de la liste des roadmaps ({@code defaultRoadmap} : celle servie sans paramètre). */
+    public record RoadmapSummary(String id, String title, String description, boolean defaultRoadmap) {
     }
 
     /**
@@ -65,7 +98,11 @@ public class RoadmapService {
      * positionnement) : permet de calculer le point de départ d'un positionnement avant de l'enregistrer.
      */
     public RoadmapResponse roadmapFor(String userId, Set<String> placementCourses) {
-        Roadmap roadmap = roadmapRepository.findById(DEFAULT_ROADMAP_ID).orElseThrow(RoadmapNotFoundException::new);
+        return load(userId, DEFAULT_ROADMAP_ID, placementCourses);
+    }
+
+    private RoadmapResponse load(String userId, String roadmapId, Set<String> placementCourses) {
+        Roadmap roadmap = roadmapRepository.findById(roadmapId).orElseThrow(RoadmapNotFoundException::new);
         List<Step> steps = stepRepository.findByRoadmapIdOrderByOrderAsc(roadmap.getId());
         Map<String, List<Course>> coursesByStep = courseRepository.findByRoadmapIdOrderByOrderAsc(roadmap.getId())
                 .stream()

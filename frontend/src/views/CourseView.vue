@@ -124,6 +124,7 @@ async function load() {
   course.value = null
   try {
     course.value = await api.getCourse(route.params.courseId)
+    if (course.value.status === 'AVAILABLE') markStarted(course.value.id)
   } catch (e) {
     if (e.status === 401) {
       auth.endSession()
@@ -134,6 +135,18 @@ async function load() {
     error.value = e
   } finally {
     loading.value = false
+  }
+}
+
+// Ouvrir un cours disponible l'enregistre comme commencé (course_progress), puis la roadmap est rechargée
+// pour afficher « In progress ». Un échec n'empêche pas la lecture (401 : géré par le client API).
+async function markStarted(courseId) {
+  try {
+    const result = await api.startCourse(courseId)
+    if (course.value?.id === courseId) course.value = { ...course.value, status: result.status }
+    if (result.started) await roadmap.load()
+  } catch {
+    // progression non enregistrée : sans effet sur l'affichage du cours
   }
 }
 

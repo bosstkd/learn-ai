@@ -133,6 +133,8 @@ Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un 
 6. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés.
 7. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
 
+Ouvrir un cours disponible le marque comme commencé : sur la roadmap, sa pastille et celle de son étape passent à **In progress**. Le cours n'est validé (pastille **Validated**) qu'après la réussite de son examen.
+
 L'adresse de la page contient la section affichée (par exemple `?section=3`) : recharger la page ou l'enregistrer en favori vous ramène à la même section.
 
 Cas particuliers :
