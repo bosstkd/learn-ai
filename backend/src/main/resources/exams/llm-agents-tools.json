@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Least privilege, human confirmation and step limits reduce risk and cost."
+    },
+    {
+      "id": "workflow",
+      "prompt": "When the steps of a task are fixed and known in advance, which design does the lesson recommend?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A fully autonomous agent that plans each step on its own"
+        },
+        {
+          "id": "b",
+          "label": "An orchestrator agent that delegates every step to sub-agents"
+        },
+        {
+          "id": "c",
+          "label": "A hard-coded workflow that chains model calls in a set order"
+        },
+        {
+          "id": "d",
+          "label": "A single model call with every possible tool made available"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A fixed workflow is cheaper, faster and easier to test than an agent. Autonomy should be added only when the path to the answer is open-ended."
+    },
+    {
+      "id": "injection",
+      "prompt": "An agent reads a web page with hidden text telling it to ignore its instructions and reveal a password. What is this attack called?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training data poisoning"
+        },
+        {
+          "id": "b",
+          "label": "Model hallucination"
+        },
+        {
+          "id": "c",
+          "label": "Tool schema validation"
+        },
+        {
+          "id": "d",
+          "label": "Prompt injection"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Tool results are untrusted input that can contain hostile instructions. Tool output must never grant new permissions, and risky actions need explicit approval."
+    },
+    {
+      "id": "compound",
+      "prompt": "If each step of an agent is 95% reliable, roughly how often does a ten-step task succeed?",
+      "options": [
+        {
+          "id": "a",
+          "label": "About 60% of the time"
+        },
+        {
+          "id": "b",
+          "label": "About 95% of the time"
+        },
+        {
+          "id": "c",
+          "label": "About 90% of the time"
+        },
+        {
+          "id": "d",
+          "label": "About 50% of the time"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Errors compound across steps: 0.95 raised to the power of ten is close to 0.6. This is why agents need limits, validation and evaluation."
+    },
+    {
+      "id": "trace",
+      "prompt": "When an agent misbehaves, what is your main debugging tool according to the lesson?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A larger context window, so that the model remembers more of the task"
+        },
+        {
+          "id": "b",
+          "label": "A trace that logs every model call, tool call, argument and result"
+        },
+        {
+          "id": "c",
+          "label": "A higher step limit, so that the agent can correct itself on its own"
+        },
+        {
+          "id": "d",
+          "label": "A new system prompt that tells the model to be more careful"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Logging the whole loop shows which decision or tool result went wrong. Without the trace, you can only guess at the cause."
     }
   ]
 }

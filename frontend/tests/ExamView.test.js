@@ -135,4 +135,57 @@ describe('ExamView', () => {
     expect(wrapper.get('[data-test="exam-attempts"]').text()).toBe('1 attempt · best 100% · last 100%')
     expect(wrapper.get('[data-test="exam-review-planned"]').text()).toContain('3 December 2026')
   })
+
+  // --- Banque de questions (story #88) ---
+
+  it('tells that the questions are drawn from a larger bank', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam({ questionBankSize: 8 })))
+    const { wrapper } = await openExam()
+    expect(wrapper.get('[data-test="exam-bank"]').text()).toContain('bank of 8')
+  })
+
+  it('does not mention a bank when every question is asked', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam({ questionBankSize: 2 })))
+    const { wrapper } = await openExam()
+    expect(wrapper.find('[data-test="exam-bank"]').exists()).toBe(false)
+  })
+
+  it('reloads a new draw when the submitted one is no longer current (409)', async () => {
+    const newDraw = sampleExam({ questions: [{ id: 'q7', prompt: 'Seventh?', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] }] })
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+      .mockReturnValueOnce(jsonResponse(409, { message: 'This exam is no longer current, please reload it.', errors: {} }))
+      .mockReturnValueOnce(jsonResponse(200, newDraw))
+    const { wrapper } = await openExam()
+
+    await answer(wrapper, { q1: 'a', q2: 'a' })
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/courses/python-basics/exam')
+    expect(wrapper.get('[data-test="exam-reloaded"]').text()).toContain('new set of questions')
+    expect(wrapper.find('[data-test="question-q1"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="question-q7"]').text()).toContain('Seventh?')
+    expect(wrapper.find('[data-test="submit-error"]').exists()).toBe(false)
+  })
+
+  it('shows inline code of prompts, options and explanations as code, without HTML injection', async () => {
+    const exam = sampleExam({
+      questions: [{ id: 'q1', prompt: 'What does `model.eval()` do?', options: [{ id: 'a', label: 'Uses `<b>x</b>`' }, { id: 'b', label: 'Nothing' }] }]
+    })
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, exam))
+      .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false, {
+        corrections: [{ questionId: 'q1', answer: 'b', correctOptionId: 'a', correct: false, explanation: 'Call `eval()` first.' }]
+      })))
+    const { wrapper } = await openExam()
+
+    const question = wrapper.get('[data-test="question-q1"]')
+    expect(question.get('legend code').text()).toBe('model.eval()')
+    expect(question.findAll('label code').map((c) => c.text())).toEqual(['<b>x</b>'])
+    expect(question.find('label b').exists()).toBe(false)
+
+    await answer(wrapper, { q1: 'b' })
+    expect(wrapper.get('[data-test="correction-q1"] code').text()).toBe('eval()')
+  })
 })

@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Regularisation penalises overly complex models."
+    },
+    {
+      "id": "hyperparameter",
+      "prompt": "Which of these is a hyperparameter rather than a learned parameter?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The weights of a linear regression model"
+        },
+        {
+          "id": "b",
+          "label": "The split thresholds learned inside a tree"
+        },
+        {
+          "id": "c",
+          "label": "The maximum depth of a decision tree"
+        },
+        {
+          "id": "d",
+          "label": "The bias term added by each neuron"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A hyperparameter is chosen before training and tuned on validation data, while weights, biases and split thresholds are learned during training."
+    },
+    {
+      "id": "regression-task",
+      "prompt": "Predicting tomorrow's temperature in degrees is which kind of task?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Regression"
+        },
+        {
+          "id": "b",
+          "label": "Classification"
+        },
+        {
+          "id": "c",
+          "label": "Clustering"
+        },
+        {
+          "id": "d",
+          "label": "Reinforcement learning"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The target is a continuous number learned from labelled examples, so it is regression; predicting a category such as hot or cold would be classification."
+    },
+    {
+      "id": "self-supervised",
+      "prompt": "How are large language models pre-trained?",
+      "options": [
+        {
+          "id": "a",
+          "label": "With reinforcement learning, from a reward given for each sentence"
+        },
+        {
+          "id": "b",
+          "label": "With clustering of sentences into groups of similar topics"
+        },
+        {
+          "id": "c",
+          "label": "With supervised learning on texts that people labelled by hand"
+        },
+        {
+          "id": "d",
+          "label": "With self-supervised learning, by predicting the next word of text"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Self-supervised learning creates the labels from the data itself: the next word of a sentence is the target, so huge amounts of unlabelled text can be used."
+    },
+    {
+      "id": "lambda",
+      "prompt": "What usually happens when you increase the regularisation strength lambda of ridge regression?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model gets more flexible: bias falls and variance rises"
+        },
+        {
+          "id": "b",
+          "label": "The model gets simpler: bias rises and variance falls"
+        },
+        {
+          "id": "c",
+          "label": "Bias and variance both fall, so the test error always drops"
+        },
+        {
+          "id": "d",
+          "label": "Only the irreducible noise of the data is reduced"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A larger penalty on the weights gives a smoother, simpler model, which trades some extra bias for lower variance; too large a lambda leads to underfitting."
     }
   ]
 }

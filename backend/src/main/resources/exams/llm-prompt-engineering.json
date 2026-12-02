@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Inputs from users or documents may contain instructions that hijack the model."
+    },
+    {
+      "id": "delimiters",
+      "prompt": "Why wrap the input data in delimiters such as tags or triple quotes?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To keep the model from confusing the data with the instructions"
+        },
+        {
+          "id": "b",
+          "label": "To reduce the number of tokens billed for the data on each call"
+        },
+        {
+          "id": "c",
+          "label": "To make the model treat the data as more important than the rules"
+        },
+        {
+          "id": "d",
+          "label": "To encrypt sensitive data so that the provider cannot read it"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Clear boundaries show where the instructions end and the data begins. They also help, without fully protecting, against instructions hidden in untrusted text."
+    },
+    {
+      "id": "step-by-step",
+      "prompt": "When does asking the model to reason through intermediate steps help most?",
+      "options": [
+        {
+          "id": "a",
+          "label": "On short extraction tasks with a strict JSON output format"
+        },
+        {
+          "id": "b",
+          "label": "On multistep reasoning tasks, such as maths problems or planning"
+        },
+        {
+          "id": "c",
+          "label": "On tasks where the cost per call must be as low as possible"
+        },
+        {
+          "id": "d",
+          "label": "On simple lookups, where the answer is a single word from the text"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chain-of-thought prompting gives the model room to work through intermediate steps before answering. The extra reasoning costs tokens, so ask for the final answer in a separate labelled part."
+    },
+    {
+      "id": "compare-prompts",
+      "prompt": "How should you check that a changed prompt really performs better?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Try it on one typical input and compare the two answers by eye"
+        },
+        {
+          "id": "b",
+          "label": "Ask the model whether it prefers the new prompt to the old one"
+        },
+        {
+          "id": "c",
+          "label": "Run both versions on the same evaluation set and compare the scores"
+        },
+        {
+          "id": "d",
+          "label": "Check that the new prompt is longer and gives more detailed instructions"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A single lucky example proves nothing; a set of realistic inputs with expected outputs measures the real effect. Change one thing at a time so that the cause stays clear."
+    },
+    {
+      "id": "json-mode",
+      "prompt": "What does a plain JSON mode guarantee about the output?",
+      "options": [
+        {
+          "id": "a",
+          "label": "That every field of your schema is present with the right type"
+        },
+        {
+          "id": "b",
+          "label": "That the values are factually correct and safe to use"
+        },
+        {
+          "id": "c",
+          "label": "That no prompt injection can reach the parsed result"
+        },
+        {
+          "id": "d",
+          "label": "Only that the output is syntactically valid JSON"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Matching a schema requires a structured output feature, and even then the content can be wrong. The code must still validate the result and plan for failures."
     }
   ]
 }

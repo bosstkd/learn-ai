@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import highlightLanguages from './highlightLanguages.mjs'
+import mathRules from './mathRules.mjs'
 
 // BASE_HREF : préfixe d'URL sous lequel l'interface est servie (ex. /test/learn-ai/). Défaut « / ».
 function normalizeBase(value) {
@@ -14,7 +15,7 @@ const apiProxy = { '/api': process.env.API_PROXY_TARGET || 'http://localhost:808
 
 export default defineConfig({
   base: normalizeBase(process.env.BASE_HREF),
-  plugins: [vue(), highlightLanguages()],
+  plugins: [vue(), highlightLanguages(), mathRules()],
   build: {
     rollupOptions: {
       output: {

@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Without the exact data, results cannot be explained or reproduced."
+    },
+    {
+      "id": "pointer",
+      "prompt": "How do data versioning tools such as DVC work together with Git?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They commit the full datasets to Git with stronger compression"
+        },
+        {
+          "id": "b",
+          "label": "They replace Git entirely for both the code and the data"
+        },
+        {
+          "id": "c",
+          "label": "They keep small pointer files in Git and store the data remotely"
+        },
+        {
+          "id": "d",
+          "label": "They delete the old datasets so that only the latest one is kept"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Git is not built for large binary files, so only a small pointer file is committed. The actual data is pushed to remote storage, such as object storage."
+    },
+    {
+      "id": "rollback",
+      "prompt": "How does a registry alias such as `champion` make rolling back a bad model easy?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It retrains the previous model automatically on the latest data"
+        },
+        {
+          "id": "b",
+          "label": "It keeps two copies of every model inside the serving container"
+        },
+        {
+          "id": "c",
+          "label": "It blocks any new version from being registered for a week"
+        },
+        {
+          "id": "d",
+          "label": "The alias is simply moved back to the previous model version"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The serving system loads whatever version the alias points to. Promotion and rollback therefore become a single, reviewed change instead of a code edit."
+    },
+    {
+      "id": "lineage",
+      "prompt": "What does lineage mean for a version stored in a model registry?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The link back to the run that created it, with its code, data and parameters"
+        },
+        {
+          "id": "b",
+          "label": "The list of users who downloaded the model from the registry last month"
+        },
+        {
+          "id": "c",
+          "label": "The order in which versions were promoted from staging to production"
+        },
+        {
+          "id": "d",
+          "label": "The family of model architectures that the version was derived from"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Each registered version points to its training run, and therefore to everything that built it. Auditors rely on this to know which data trained which model."
+    },
+    {
+      "id": "fixedset",
+      "prompt": "Why should every run be evaluated on the same fixed validation set?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Because a fixed set makes the training itself converge faster"
+        },
+        {
+          "id": "b",
+          "label": "Because it keeps the scores of different runs directly comparable"
+        },
+        {
+          "id": "c",
+          "label": "Because experiment trackers refuse metrics computed on other data"
+        },
+        {
+          "id": "d",
+          "label": "Because a fixed set removes the need to set random seeds at all"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "If each run used different validation data, a better score might only reflect an easier set. A fixed set isolates the effect of the changes being tested."
     }
   ]
 }

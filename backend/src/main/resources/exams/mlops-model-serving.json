@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Batch jobs are simple and cheap when latency does not matter."
+    },
+    {
+      "id": "skew",
+      "prompt": "What is training-serving skew?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A model that receives more traffic than its server can handle"
+        },
+        {
+          "id": "b",
+          "label": "A gap between training time and the date of the first deployment"
+        },
+        {
+          "id": "c",
+          "label": "Preprocessing in production that differs from the one used in training"
+        },
+        {
+          "id": "d",
+          "label": "A canary release that sends too much traffic to the new version"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Skew silently lowers quality because the model receives features it was not trained on. Packaging the preprocessing with the model, as one pipeline object, prevents it."
+    },
+    {
+      "id": "startup",
+      "prompt": "Why should a service load the model once at startup rather than inside the request handler?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Because the model file is deleted after the first prediction"
+        },
+        {
+          "id": "b",
+          "label": "Because loading at startup makes the predictions more accurate"
+        },
+        {
+          "id": "c",
+          "label": "Because FastAPI forbids reading files during a request"
+        },
+        {
+          "id": "d",
+          "label": "Because loading it for every request would make each call very slow"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Reading and deserialising a model takes far longer than a single prediction. Loading it once keeps latency low for every request that follows."
+    },
+    {
+      "id": "shadow",
+      "prompt": "In a shadow deployment, what happens to the answers of the new model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They are logged and compared, but never returned to users"
+        },
+        {
+          "id": "b",
+          "label": "They are returned to a small share of users, such as 5%"
+        },
+        {
+          "id": "c",
+          "label": "They replace the old answers as soon as the new model starts"
+        },
+        {
+          "id": "d",
+          "label": "They are shown to half of the users to measure business impact"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The new model receives a copy of live traffic without any risk to users. Its outputs can be checked against the current model before any real rollout."
+    },
+    {
+      "id": "idempotent",
+      "prompt": "What does it mean for a batch inference job to be idempotent?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It processes the whole dataset in one go to save memory"
+        },
+        {
+          "id": "b",
+          "label": "Running it twice for the same date gives the same, not duplicated, output"
+        },
+        {
+          "id": "c",
+          "label": "It only runs when a user explicitly asks for new predictions"
+        },
+        {
+          "id": "d",
+          "label": "It writes a new results file next to the old one on each run"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A job may be retried after a failure or rerun by mistake. Overwriting results for that date, rather than appending, keeps downstream tables correct."
     }
   ]
 }

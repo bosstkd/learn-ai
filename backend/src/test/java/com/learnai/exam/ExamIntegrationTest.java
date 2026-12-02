@@ -17,8 +17,12 @@ import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +70,9 @@ class ExamIntegrationTest {
     @Autowired
     private ExamAttemptRepository attempts;
 
+    @Autowired
+    private ExamDrawRepository draws;
+
     private String userId;
     private String token;
 
@@ -74,6 +81,7 @@ class ExamIntegrationTest {
         users.deleteAll();
         progress.deleteAll();
         attempts.deleteAll();
+        draws.deleteAll();
         MvcResult registered = Accounts.register(mvc, mailer, "ada@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
         token = Sessions.token(registered);
@@ -84,16 +92,38 @@ class ExamIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("answers", answers))));
     }
 
-    /** Réponses : les {@code correct} premières questions justes, les autres fausses. */
-    private Map<String, String> answers(String courseId, int correct) {
-        Map<String, String> answers = new HashMap<>();
+    /** Charge l'examen (nouveau tirage) et renvoie les identifiants des questions tirées, dans l'ordre affiché. */
+    private List<String> load(String courseId) throws Exception {
+        MvcResult loaded = mvc.perform(get("/api/courses/" + courseId + "/exam").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn();
+        List<String> ids = new ArrayList<>();
+        json.readTree(loaded.getResponse().getContentAsString()).get("questions")
+                .forEach(q -> ids.add(q.get("id").asText()));
+        return ids;
+    }
+
+    /** Charge l'examen puis répond aux questions tirées : les {@code correct} premières justes, les autres fausses. */
+    private Map<String, String> answers(String courseId, int correct) throws Exception {
+        return answersFor(courseId, load(courseId), correct);
+    }
+
+    private Map<String, String> answersFor(String courseId, List<String> questionIds, int correct) {
+        Map<String, String> answers = new LinkedHashMap<>();
         int i = 0;
-        for (ExamDefinition.Question q : catalog.find(courseId).orElseThrow().questions()) {
+        for (String id : questionIds) {
+            ExamDefinition.Question q = catalog.find(courseId).orElseThrow().questions().stream()
+                    .filter(x -> x.id().equals(id)).findFirst().orElseThrow();
             String wrong = q.options().stream().map(ExamDefinition.Option::id)
-                    .filter(id -> !id.equals(q.correctOptionId())).findFirst().orElseThrow();
+                    .filter(o -> !o.equals(q.correctOptionId())).findFirst().orElseThrow();
             answers.put(q.id(), i++ < correct ? q.correctOptionId() : wrong);
         }
         return answers;
+    }
+
+    /** Réponses justes aux premières questions de la banque, SANS charger l'examen (cours verrouillé). */
+    private Map<String, String> unloadedAnswers(String courseId) {
+        return answersFor(courseId, catalog.find(courseId).orElseThrow().questions().stream()
+                .limit(ExamDefinition.QUESTIONS_PER_ATTEMPT).map(ExamDefinition.Question::id).toList(), 4);
     }
 
     @Test
@@ -118,7 +148,9 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.courseId").value("python-basics"))
                 .andExpect(jsonPath("$.courseTitle").isNotEmpty())
                 .andExpect(jsonPath("$.passThresholdPercent").value(ExamService.PASS_THRESHOLD_PERCENT))
-                .andExpect(jsonPath("$.questions", Matchers.hasSize(4)))
+                .andExpect(jsonPath("$.questions", Matchers.hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT)))
+                .andExpect(jsonPath("$.questionBankSize").value(
+                        catalog.find("python-basics").orElseThrow().questions().size()))
                 .andExpect(jsonPath("$.questions[0].options[0].label").isNotEmpty())
                 .andExpect(jsonPath("$.questions[0].correctOptionId").doesNotExist())
                 .andExpect(jsonPath("$.questions[0].explanation").doesNotExist());
@@ -129,7 +161,7 @@ class ExamIntegrationTest {
         mvc.perform(get("/api/courses/ml-fundamentals/exam").cookie(Sessions.cookie(token)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.missingPrerequisites").isNotEmpty());
-        submit("ml-fundamentals", answers("ml-fundamentals", 4)).andExpect(status().isForbidden());
+        submit("ml-fundamentals", unloadedAnswers("ml-fundamentals")).andExpect(status().isForbidden());
         mvc.perform(get("/api/courses/nope/exam").cookie(Sessions.cookie(token)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Course not found."));
@@ -222,20 +254,75 @@ class ExamIntegrationTest {
 
     @Test
     void invalidOrLockedSubmissionsAreNotRecorded() throws Exception {
-        submit("ml-fundamentals", answers("ml-fundamentals", 4)).andExpect(status().isForbidden());
+        submit("ml-fundamentals", unloadedAnswers("ml-fundamentals")).andExpect(status().isForbidden());
+        load("python-basics");
         submit("python-basics", Map.of("x", "y")).andExpect(status().isBadRequest());
         assertThat(attempts.findAll()).isEmpty();
     }
 
     @Test
     void questionsMissedLastTimeComeFirst() throws Exception {
-        submit("python-basics", answers("python-basics", 3)).andExpect(status().isOk()); // dernière question ratée
-        String missed = catalog.find("python-basics").orElseThrow().questions().get(3).id();
+        List<String> first = load("python-basics");
+        submit("python-basics", answersFor("python-basics", first, 3)).andExpect(status().isOk()); // 4e ratée
+        String missed = first.get(3);
         for (int i = 0; i < 5; i++) {
             mvc.perform(get("/api/courses/python-basics/exam").cookie(Sessions.cookie(token)))
                     .andExpect(jsonPath("$.questions[0].id").value(missed))
                     .andExpect(jsonPath("$.questions", Matchers.hasSize(4)));
         }
+    }
+
+    // --- Banque de questions : tirage conservé, envoi lié au tirage (story #88) ---
+
+    @Test
+    void successiveAttemptsDrawFromTheWholeBank() throws Exception {
+        int bank = catalog.find("python-basics").orElseThrow().questions().size();
+        assertThat(bank).isGreaterThanOrEqualTo(ExamDefinition.MIN_BANK_SIZE);
+        Set<String> seen = new HashSet<>();
+        for (int attempt = 0; attempt < bank / ExamDefinition.QUESTIONS_PER_ATTEMPT; attempt++) {
+            List<String> drawn = load("python-basics");
+            assertThat(drawn).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT).doesNotHaveDuplicates();
+            assertThat(seen).as("all-correct attempts never repeat a question before the bank is used up")
+                    .doesNotContainAnyElementsOf(drawn);
+            seen.addAll(drawn);
+            submit("python-basics", answersFor("python-basics", drawn, 4)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(ExamDefinition.QUESTIONS_PER_ATTEMPT));
+        }
+        assertThat(seen).hasSize(bank);
+        assertThat(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, "python-basics"))
+                .allSatisfy(a -> assertThat(a.questionIds()).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT));
+    }
+
+    @Test
+    void aSubmissionMustAnswerTheLatestDrawOnlyOnce() throws Exception {
+        // Jamais chargé : 409.
+        submit("python-basics", unloadedAnswers("python-basics")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("This exam is no longer current, please reload it."));
+        // Rechargé ailleurs (autre onglet) : l'ancien tirage n'est plus valable si les questions diffèrent.
+        List<String> first = load("python-basics");
+        List<String> second = load("python-basics");
+        for (int i = 0; i < 50 && Set.copyOf(second).equals(Set.copyOf(first)); i++) {
+            second = load("python-basics"); // tirage au hasard : on veut un autre ensemble de questions
+        }
+        assertThat(Set.copyOf(second)).isNotEqualTo(Set.copyOf(first));
+        submit("python-basics", answersFor("python-basics", first, 4)).andExpect(status().isConflict());
+        // Le dernier tirage se corrige une seule fois.
+        submit("python-basics", answersFor("python-basics", second, 4)).andExpect(status().isOk());
+        submit("python-basics", answersFor("python-basics", second, 4)).andExpect(status().isConflict());
+        assertThat(attempts.findAll()).hasSize(1);
+        assertThat(draws.findAll()).isEmpty();
+    }
+
+    @Test
+    void answeringAnUndrawnQuestionIsRejected() throws Exception {
+        List<String> drawn = load("python-basics");
+        String other = catalog.find("python-basics").orElseThrow().questions().stream()
+                .map(ExamDefinition.Question::id).filter(id -> !drawn.contains(id)).findFirst().orElseThrow();
+        Map<String, String> answers = answersFor("python-basics", drawn.subList(0, 3), 3);
+        answers.putAll(answersFor("python-basics", List.of(other), 1));
+        submit("python-basics", answers).andExpect(status().isConflict());
+        assertThat(attempts.findAll()).isEmpty();
+        assertThat(draws.findAll()).hasSize(1); // le tirage reste valable
     }
 
     @Test

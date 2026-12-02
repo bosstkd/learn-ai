@@ -23,7 +23,10 @@ const katex = only('katex-', '.js')
 const entry = files.find((f) => /^index-.*\.js$/.test(f) && readFileSync(join(dir, f), 'utf8').includes('CourseView-'))
 if (course) {
   const code = readFileSync(join(dir, course), 'utf8')
-  if (code.includes('katex-error') || code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
+  // Le code d'analyse du plugin @vscode/markdown-it-katex (quelques ko) y est, sans KaTeX, pour détecter les
+  // formules (frontend/mathRules.mjs) ; la bibliothèque KaTeX elle-même (« KaTeX parse error ») ne doit pas y être.
+  if (code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
+  if (!code.includes('math_inline')) errors.push(`${course} does not contain the formula detection rules`)
   if (code.includes('nonlocal')) errors.push(`${course} embeds the Python highlighting language`)
   const size = gzipKb(course)
   if (size > LIMITS.courseViewGzipKb) errors.push(`${course} is ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb})`)

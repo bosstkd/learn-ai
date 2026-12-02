@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  durationBreakdown,
+  durationBreakdown, inlineCodeParts,
   isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   STATUSES, courseBadge, formatDuration, isCourseOpenable, statusClass, statusLabel, stepDuration
 } from '../src/components/statuses'
@@ -91,5 +91,18 @@ describe('spaced review labels', () => {
     expect(nextReviewLabel({ nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: true })).toBe('Review due now')
     expect(nextReviewLabel({ nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: false })).toBe('Next review: 3 December 2026')
     expect(formatDay('nope')).toBe('nope')
+  })
+})
+
+describe('inlineCodeParts', () => {
+  it('splits text and inline code between backticks', () => {
+    expect(inlineCodeParts('Call `f()` then `g`.')).toEqual([
+      { text: 'Call ', code: false }, { text: 'f()', code: true }, { text: ' then ', code: false },
+      { text: 'g', code: true }, { text: '.', code: false }
+    ])
+    expect(inlineCodeParts('No code')).toEqual([{ text: 'No code', code: false }])
+    expect(inlineCodeParts('A lone ` stays')).toEqual([{ text: 'A lone ` stays', code: false }])
+    expect(inlineCodeParts('``')).toEqual([])
+    expect(inlineCodeParts(null)).toEqual([])
   })
 })

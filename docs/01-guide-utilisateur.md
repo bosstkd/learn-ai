@@ -164,14 +164,15 @@ Cas particuliers :
 
 ## Passer l'examen d'un cours
 
-Chaque cours se termine par un court examen (4 questions à choix unique, en anglais) qui confirme vos compétences.
+Chaque cours se termine par un court examen (4 questions à choix unique, en anglais) qui confirme vos compétences. Les 4 questions sont tirées d'une banque de 8 questions par cours : chaque nouveau passage vous pose d'abord les questions ratées la fois précédente, puis celles que vous n'avez pas encore vues. La page l'indique (**Questions are drawn from a bank of 8…**).
 
 1. À la fin du cours, cliquez sur **Take the exam →**.
 2. La page **Exam** rappelle le titre du cours et la règle de réussite : au moins 75 % de bonnes réponses (3 sur 4). Essayez de répondre de mémoire avant de relire le cours : c'est l'effort de rappel qui ancre les connaissances.
 3. Cochez une réponse pour chaque question, puis cliquez sur **Submit my answers**. Si une question est restée sans réponse, le message **Please answer every question.** s'affiche.
 4. Le résultat s'affiche aussitôt, avec votre score (par exemple **Passed — 4/4 (100%)**). Sous chaque question, la bonne réponse est surlignée en vert (votre réponse en rouge si elle était fausse) et une courte explication rappelle l'essentiel.
 5. Examen réussi : le cours passe à **Validated** sur la roadmap. Si c'était le dernier cours d'une étape, les étapes débloquées sont indiquées (**Unlocked: Mathematics**, par exemple).
-6. Examen non réussi (**Not passed yet**) : lisez les explications, relisez le cours si besoin, puis cliquez sur **Try again**. Vous pouvez repasser l'examen autant de fois que nécessaire.
+6. Examen non réussi (**Not passed yet**) : lisez les explications, relisez le cours si besoin, puis cliquez sur **Try again** : un nouveau tirage de questions s'affiche. Vous pouvez repasser l'examen autant de fois que nécessaire.
+7. Si vous avez ouvert l'examen dans deux onglets, seul le dernier ouvert peut être corrigé : en envoyant l'autre, un nouveau tirage s'affiche avec le message **This exam was reloaded in another tab or already checked…** ; répondez simplement aux nouvelles questions.
 
 À chaque passage, l'ordre des questions et celui des réponses changent : il faut se souvenir de la notion, pas de la position de la bonne réponse. Les questions ratées la fois précédente sont posées en premier (message **Questions you missed last time come first.**).
 

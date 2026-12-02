@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "pip install downloads and installs a package into the active environment."
+    },
+    {
+      "id": "main-guard",
+      "prompt": "What does the guard `if __name__ == '__main__':` achieve?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The block runs only when the file is run directly"
+        },
+        {
+          "id": "b",
+          "label": "The block runs only the first time the module is imported"
+        },
+        {
+          "id": "c",
+          "label": "It marks the file as the entry point of its package"
+        },
+        {
+          "id": "d",
+          "label": "It makes the functions of the file private to the module"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Top-level code runs on every import, and `__name__` equals `'__main__'` only when the file is executed as a script."
+    },
+    {
+      "id": "package",
+      "prompt": "Which file turns a folder of modules into a package in the layout shown in the lesson?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`setup.py`"
+        },
+        {
+          "id": "b",
+          "label": "`requirements.txt`"
+        },
+        {
+          "id": "c",
+          "label": "`main.py`"
+        },
+        {
+          "id": "d",
+          "label": "`__init__.py`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "A folder containing an `__init__.py` file is a package, which lets you write imports such as `from data.loaders import load_csv`."
+    },
+    {
+      "id": "requirements",
+      "prompt": "Which command recreates a teammate's environment from `requirements.txt`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`pip freeze > requirements.txt`"
+        },
+        {
+          "id": "b",
+          "label": "`pip install requirements.txt`"
+        },
+        {
+          "id": "c",
+          "label": "`pip install -r requirements.txt`"
+        },
+        {
+          "id": "d",
+          "label": "`python -m venv requirements.txt`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The `-r` flag tells pip to read the package list from the file; `pip freeze` only writes the current versions into it."
+    },
+    {
+      "id": "inheritance",
+      "prompt": "If `class Classifier(Model)` defines only `predict`, what does a `Classifier` instance get from `Model`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Nothing, it must redefine every method"
+        },
+        {
+          "id": "b",
+          "label": "Its `__init__` and `train` methods"
+        },
+        {
+          "id": "c",
+          "label": "Only the attributes, not the methods"
+        },
+        {
+          "id": "d",
+          "label": "Only the `__init__` method"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A subclass inherits every method of its parent and can add or override some, just as PyTorch networks reuse `torch.nn.Module`."
     }
   ]
 }

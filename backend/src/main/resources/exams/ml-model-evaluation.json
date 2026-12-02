@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Recall = true positives / all actual positives."
+    },
+    {
+      "id": "leakage",
+      "prompt": "Why should a scaler be fitted on the training set only?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Scaling the test set would change the labels of the test examples"
+        },
+        {
+          "id": "b",
+          "label": "Fitting it on all the data leaks test information into training"
+        },
+        {
+          "id": "c",
+          "label": "A scaler fitted on more data makes training much slower"
+        },
+        {
+          "id": "d",
+          "label": "The test set must stay in its original units to be readable"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Statistics such as the mean and spread of the test rows would shape the preprocessing and silently inflate the score; a scikit-learn `Pipeline` fits it on the training folds only."
+    },
+    {
+      "id": "time-split",
+      "prompt": "Which split strategy suits a model that forecasts next month's sales?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Train on past periods and test on later ones"
+        },
+        {
+          "id": "b",
+          "label": "Shuffle all the rows randomly, then split them 80/20"
+        },
+        {
+          "id": "c",
+          "label": "Use stratified k-fold to keep the class ratios equal"
+        },
+        {
+          "id": "d",
+          "label": "Group rows by product and keep each group apart"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Shuffling time series lets the model see the future, so splitting by time (or using `TimeSeriesSplit`) mirrors how the forecast will really be used."
+    },
+    {
+      "id": "precision",
+      "prompt": "A spam filter must rarely send genuine emails to the spam folder. Which metric matters most?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Recall"
+        },
+        {
+          "id": "b",
+          "label": "Accuracy"
+        },
+        {
+          "id": "c",
+          "label": "R squared"
+        },
+        {
+          "id": "d",
+          "label": "Precision"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Precision is TP / (TP + FP): of the emails flagged as spam, how many really are, so it is the metric to watch when false alarms are costly."
+    },
+    {
+      "id": "rmse",
+      "prompt": "Which regression metric punishes large errors more heavily?",
+      "options": [
+        {
+          "id": "a",
+          "label": "MAE"
+        },
+        {
+          "id": "b",
+          "label": "R squared"
+        },
+        {
+          "id": "c",
+          "label": "RMSE"
+        },
+        {
+          "id": "d",
+          "label": "Mean error"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "RMSE squares each error before averaging, so one large miss weighs far more than in MAE, which is less sensitive to outliers."
     }
   ]
 }

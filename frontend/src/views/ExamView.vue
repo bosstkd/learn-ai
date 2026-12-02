@@ -22,6 +22,10 @@
         <p class="hint">
           {{ tn('exam.intro', exam.questions.length, { threshold: exam.passThresholdPercent }) }}
         </p>
+        <p v-if="exam.questionBankSize > exam.questions.length" class="hint" data-test="exam-bank">
+          {{ t('exam.bank', { bank: exam.questionBankSize }) }}
+        </p>
+        <p v-if="reloaded && !result" class="alert" role="status" data-test="exam-reloaded">{{ t('exam.reloaded') }}</p>
         <p v-if="history?.attempts" class="hint" data-test="exam-history">
           <span data-test="exam-attempts">{{ attemptsSummary(history) }}</span>
           <template v-if="nextReviewLabel(history)"> · <span data-test="exam-next-review">{{ nextReviewLabel(history) }}</span></template>
@@ -53,7 +57,7 @@
           :data-test="`question-${q.id}`"
           :disabled="Boolean(result)"
         >
-          <legend>{{ i + 1 }}. {{ q.prompt }}</legend>
+          <legend>{{ i + 1 }}. <InlineText :text="q.prompt" /></legend>
           <label v-for="o in q.options" :key="o.id" class="exam-option" :class="optionClass(q.id, o.id)">
             <input
               v-model="answers[q.id]"
@@ -62,10 +66,10 @@
               :value="o.id"
               :data-test="`option-${q.id}-${o.id}`"
             />
-            {{ o.label }}
+            <InlineText :text="o.label" />
           </label>
           <p v-if="correctionOf(q.id)" class="hint" :data-test="`correction-${q.id}`">
-            {{ correctionOf(q.id).correct ? t('exam.correct') : t('exam.incorrect') }} {{ correctionOf(q.id).explanation }}
+            {{ correctionOf(q.id).correct ? t('exam.correct') : t('exam.incorrect') }} <InlineText :text="correctionOf(q.id).explanation" />
           </p>
         </fieldset>
 
@@ -93,6 +97,7 @@ import {
   attemptsSummary, formatDay, isEmptyStepPrerequisite, nextReviewLabel, prerequisiteKey, prerequisiteLabel
 } from '../components/statuses'
 import { t, tn } from '../i18n'
+import InlineText from '../components/InlineText.vue'
 
 // Message du serveur pour un cours sans examen (comparé, jamais affiché tel quel).
 const EXAM_NOT_FOUND = 'Exam not found.'
@@ -108,6 +113,8 @@ const answers = reactive({})
 const result = ref(null)
 const submitting = ref(false)
 const submitError = ref(null)
+// Examen rechargé parce que l'envoi ne correspondait plus au dernier tirage (409 : autre onglet, déjà corrigé).
+const reloaded = ref(false)
 
 const errorTitle = computed(() =>
   error.value?.status === 404 && error.value.message === EXAM_NOT_FOUND ? t('exam.noExam') : error.value?.message)
@@ -137,7 +144,8 @@ function reset() {
 }
 
 // 401 : géré par le client API (fin de session et retour à la connexion).
-async function load() {
+async function load({ afterConflict = false } = {}) {
+  reloaded.value = afterConflict
   loading.value = true
   error.value = null
   exam.value = null
@@ -163,13 +171,19 @@ async function submit() {
     // Cours validé : statuts et modules débloqués à jour sur la roadmap.
     if (result.value.passed) await roadmap.load()
   } catch (e) {
+    if (e.status === 409) {
+      // Les questions tirées ont changé (examen rechargé ailleurs ou déjà corrigé) : nouveau tirage.
+      submitting.value = false
+      await load({ afterConflict: true })
+      return
+    }
     submitError.value = e.message
   } finally {
     submitting.value = false
   }
 }
 
-// Nouvelle tentative : l'examen est rechargé (nouvel ordre, questions ratées en premier).
+// Nouvelle tentative : l'examen est rechargé (nouveau tirage dans la banque, questions ratées en premier).
 function retry() {
   load()
 }

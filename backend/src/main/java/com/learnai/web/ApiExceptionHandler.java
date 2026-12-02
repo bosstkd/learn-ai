@@ -92,6 +92,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
     }
 
+    /** 409 : l'envoi ne correspond pas au dernier tirage de l'examen ; l'interface le recharge. */
+    @ExceptionHandler(com.learnai.exam.StaleExamException.class)
+    public ResponseEntity<ApiError> handleStaleExam(com.learnai.exam.StaleExamException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
     /** 400 : {@code errors} associe chaque question en défaut à son message. */
     @ExceptionHandler(InvalidExamAnswersException.class)
     public ResponseEntity<ApiError> handleInvalidExamAnswers(InvalidExamAnswersException e) {

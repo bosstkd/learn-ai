@@ -38,7 +38,8 @@ class DataMigrationRunnerIntegrationTest {
         assertThat(runner.known()).containsExactly(PlacementResultStepIdMigration.ID,
                 PlacementResultVersionMigration.ID, com.learnai.auth.UncheckedPasswordSessionsMigration.ID,
                 OutboxLinkSealingMigration.ID, com.learnai.placement.PlacementResultErrorToleranceMigration.ID,
-                com.learnai.placement.PlacementKeyMigration.ID);
+                com.learnai.placement.PlacementKeyMigration.ID,
+                com.learnai.placement.PlacementResultExactVersionMigration.ID);
         assertThat(runner.known()).as("migration 005 retirée (story #90)")
                 .doesNotContain(com.learnai.progress.LegacyProgressFormatGuard.REMOVED_MIGRATION);
         assertThat(runner.applied()).containsAll(runner.known());

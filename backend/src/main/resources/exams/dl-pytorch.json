@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "c",
       "explanation": "optimizer.step() applies the update rule using the gradients."
+    },
+    {
+      "id": "logits",
+      "prompt": "Why should the last layer output raw logits when you use `nn.CrossEntropyLoss`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Logits use far less GPU memory than probabilities do"
+        },
+        {
+          "id": "b",
+          "label": "The loss expects one-hot targets, which need raw scores"
+        },
+        {
+          "id": "c",
+          "label": "A softmax layer cannot be placed inside `nn.Sequential`"
+        },
+        {
+          "id": "d",
+          "label": "The loss already applies `log_softmax` internally"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Adding your own softmax would apply it twice and distort the loss and its gradients. The targets are class indices of type `int64`, not one-hot vectors."
+    },
+    {
+      "id": "eval",
+      "prompt": "What does `model.eval()` change before validation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It switches dropout and batch normalisation to inference behaviour"
+        },
+        {
+          "id": "b",
+          "label": "It turns off gradient tracking to save memory during inference"
+        },
+        {
+          "id": "c",
+          "label": "It computes the accuracy of the model on the validation set"
+        },
+        {
+          "id": "d",
+          "label": "It freezes the weights so that `optimizer.step()` cannot change them"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Some layers behave differently in training and inference, and forgetting `eval()` gives noisy validation scores. Gradient tracking is a separate matter handled by `torch.no_grad()`."
+    },
+    {
+      "id": "nograd",
+      "prompt": "Why wrap evaluation code in `with torch.no_grad():`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It resets the gradients stored during the last training step"
+        },
+        {
+          "id": "b",
+          "label": "It switches dropout off so that predictions become deterministic"
+        },
+        {
+          "id": "c",
+          "label": "It stops recording the computational graph, saving memory and time"
+        },
+        {
+          "id": "d",
+          "label": "It moves every tensor to the CPU before computing predictions"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Evaluation never calls `backward()`, so recording operations for autograd would only waste memory and time. Resetting gradients is the job of `optimizer.zero_grad()`."
+    },
+    {
+      "id": "overfit",
+      "prompt": "What does it mean if a model cannot overfit a single small batch?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model generalises well and is ready for a long training run"
+        },
+        {
+          "id": "b",
+          "label": "There is a bug in the model, the loss or the data pipeline"
+        },
+        {
+          "id": "c",
+          "label": "The learning rate scheduler needs a longer warm-up phase"
+        },
+        {
+          "id": "d",
+          "label": "The batch is too small, so more epochs will fix it"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A working network should drive the loss close to zero on a few examples after a few hundred steps. If it cannot, longer training will not help, so fix the bug before any long run."
     }
   ]
 }

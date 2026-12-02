@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Too large steps jump over the minimum and the loss can explode."
+    },
+    {
+      "id": "partial",
+      "prompt": "What is the partial derivative of x squared times y plus 3y with respect to x?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2xy"
+        },
+        {
+          "id": "b",
+          "label": "x squared plus 3"
+        },
+        {
+          "id": "c",
+          "label": "2x"
+        },
+        {
+          "id": "d",
+          "label": "2xy plus 3"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "To differentiate with respect to x you treat y as a constant, so the x squared y term gives 2xy and the 3y term, which has no x, contributes 0."
+    },
+    {
+      "id": "finite-difference",
+      "prompt": "How can you check a handwritten gradient function numerically?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Check that the gradient is zero at the starting point of training"
+        },
+        {
+          "id": "b",
+          "label": "Compare it with a finite difference computed with a tiny step h"
+        },
+        {
+          "id": "c",
+          "label": "Verify that the loss decreases after every single training step"
+        },
+        {
+          "id": "d",
+          "label": "Run the forward pass twice and check that both outputs are equal"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A finite difference such as (f(x + h) - f(x - h)) / 2h approximates the derivative directly from the function, so a large gap reveals a bug in the handwritten gradient."
+    },
+    {
+      "id": "backprop",
+      "prompt": "What does backpropagation do in a neural network?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It tries random weights and keeps the ones with the lowest loss"
+        },
+        {
+          "id": "b",
+          "label": "It runs the network backwards to rebuild the original inputs"
+        },
+        {
+          "id": "c",
+          "label": "It applies the chain rule from the loss back to every weight"
+        },
+        {
+          "id": "d",
+          "label": "It lowers the learning rate whenever the loss stops falling"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Backpropagation multiplies local derivatives along the network and reuses intermediate results, so the whole gradient costs about as much as one forward pass."
+    },
+    {
+      "id": "sgd",
+      "prompt": "Why does stochastic gradient descent compute each step on a small mini-batch?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It gives the exact gradient of the loss on the full dataset"
+        },
+        {
+          "id": "b",
+          "label": "It guarantees reaching the global minimum of the loss"
+        },
+        {
+          "id": "c",
+          "label": "It removes the need to choose a learning rate at all"
+        },
+        {
+          "id": "d",
+          "label": "Each step is much cheaper than using the whole dataset"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "A mini-batch gives a noisier but far cheaper estimate of the gradient, and that noise can even help the optimiser escape poor regions of the loss surface."
     }
   ]
 }

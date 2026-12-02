@@ -1,9 +1,11 @@
 package com.learnai.placement;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.data.annotation.PersistenceCreator;
 
 /**
  * Questionnaire de positionnement (fichier JSON du classpath) : une question d'objectif, puis la banque de
@@ -33,8 +35,31 @@ public record PlacementDefinition(String id, String title, GoalQuestion goalQues
     public record GoalOption(String id, String label, String focus) {
     }
 
-    /** Thème : ses questions de connaissance ; maîtrisé, il valide tous les cours de l'étape {@code stepId}. */
-    public record Domain(String id, String label, String stepId, List<KnowledgeQuestion> knowledge) {
+    /**
+     * Thème : ses questions de connaissance ; maîtrisé, il valide tous les cours de l'étape {@code stepId}.
+     * {@code partialCourses} et {@code selfAssessment} : champs du PREMIER format (story #34 : auto-évaluation
+     * notée et maîtrise partielle), présents seulement dans l'historique ({@code placement-history/}) pour que les
+     * résultats de cette époque retrouvent leur questionnaire exact (story #88) ; refusés dans un questionnaire en
+     * service ; absents du JSON quand ils sont nuls (empreinte des versions actuelles inchangée).
+     */
+    public record Domain(String id, String label, String stepId, List<KnowledgeQuestion> knowledge,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) List<String> partialCourses,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) SelfAssessment selfAssessment) {
+
+        @PersistenceCreator
+        public Domain {
+        }
+
+        public Domain(String id, String label, String stepId, List<KnowledgeQuestion> knowledge) {
+            this(id, label, stepId, knowledge, null, null);
+        }
+    }
+
+    /** Question d'auto-évaluation du premier format (historique seulement) : {@code level} 0 à 3 par option. */
+    public record SelfAssessment(String id, String prompt, int estimatedSeconds, List<SelfOption> options) {
+    }
+
+    public record SelfOption(String id, String label, int level) {
     }
 
     public record KnowledgeQuestion(String id, String prompt, int estimatedSeconds, String correctOptionId,
@@ -57,11 +82,14 @@ public record PlacementDefinition(String id, String title, GoalQuestion goalQues
                 .sum();
     }
 
-    /** Identifiants de toutes les questions, dans l'ordre de présentation. */
+    /** Identifiants de toutes les questions, dans l'ordre de présentation (auto-évaluation d'un ancien format comprise). */
     public List<String> questionIds() {
         List<String> ids = new ArrayList<>();
         ids.add(goalQuestion.id());
         for (Domain d : domains) {
+            if (d.selfAssessment() != null) {
+                ids.add(d.selfAssessment().id());
+            }
             d.knowledge().forEach(k -> ids.add(k.id()));
         }
         return ids;
@@ -84,6 +112,8 @@ public record PlacementDefinition(String id, String title, GoalQuestion goalQues
         requireUnique(domains.stream().map(Domain::stepId).toList(), "domains (one domain per step)");
         for (Domain d : domains) {
             require(d.stepId() != null, "domain " + d.id() + " needs a stepId");
+            require(d.partialCourses() == null && d.selfAssessment() == null, "domain " + d.id()
+                    + ": partialCourses and selfAssessment belong to the first format (placement-history only)");
             require(d.knowledge() != null && d.knowledge().size() >= MIN_KNOWLEDGE_PER_DOMAIN, "domain " + d.id()
                     + " needs at least " + MIN_KNOWLEDGE_PER_DOMAIN + " knowledge questions (one mistake tolerated at "
                     + PlacementRules.MASTERY_THRESHOLD_PERCENT + " %)");

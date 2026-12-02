@@ -1,5 +1,6 @@
-// Cohérence du test navigateur de bout en bout (e2e/, lancé par scripts/e2e.sh : en local sans Docker avec
-// E2E=1 ./devpilot-verify.sh, ou sur la pile Docker par la CI) : vérifiable sans Docker ni navigateur.
+// Cohérence du test navigateur de bout en bout (e2e/, lancé par scripts/e2e.sh : en local sans Docker par
+// ./devpilot-verify.sh dès que la machine le permet (E2E=auto), ou sur la pile Docker par la CI) : vérifiable sans
+// Docker ni navigateur.
 // Lancement : node --test deploy-tests/*.test.mjs
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,6 +11,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { withCourses, SOURCE, TARGET } from '../e2e/generate-roadmap.mjs'
 import { median } from '../e2e/stats.mjs'
+import { chromiumTable } from '../e2e/browser-deps.mjs'
 import { loadCompose, environmentOf } from './lib/compose.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -88,7 +90,6 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.match(script, /scripts\/e2e-browser-libs\.py/)
     assert.match(read('frontend/vite.config.js'), /preview: \{ proxy: apiProxy \}/)
     assert.match(read('frontend/vite.config.js'), /process\.env\.API_PROXY_TARGET/)
-    assert.match(read('devpilot-verify.sh'), /if \[ "\$\{E2E:-0\}" = "1" \]; then\n.*\n  bash "\$ROOT\/scripts\/e2e\.sh"/)
     const libs = read('scripts/e2e-browser-libs.py')
     assert.match(libs, /gpgv/, 'InRelease Debian vérifié')
     assert.match(libs, /hashlib\.sha256\(data\)\.hexdigest\(\) != fields\["SHA256"\]/, 'chaque .deb vérifié')
@@ -132,5 +133,126 @@ sleep 30 & echo $! > "$pidfile"
     assert.match(ci, /E2E_STACK: docker/)
     assert.match(ci, /run: bash scripts\/e2e\.sh/)
     assert.match(ci, /MONGO_IMAGE: mongo:7/)
+  })
+
+  // --- Story #88 : exécuté par défaut là où c'est possible ; bibliothèques de Chromium sans table à la main ---
+
+  test('devpilot-verify.sh lance le test navigateur par défaut (E2E=auto) dès que la plate-forme le permet', () => {
+    const verify = read('devpilot-verify.sh')
+    assert.match(verify, /case "\$\{E2E:-auto\}" in/)
+    assert.match(verify, /auto\)\n {4}if E2E_REASON="\$\(bash "\$ROOT\/scripts\/e2e\.sh" --supported 2>&1\)"; then\n.*\n {6}bash "\$ROOT\/scripts\/e2e\.sh"/)
+    assert.match(verify, /1\)\n.*\n {4}bash "\$ROOT\/scripts\/e2e\.sh" ;;/)
+    assert.match(verify, /0\) echo "\(E2E=0 : test navigateur SAUTÉ\)" ;;/)
+    assert.match(verify, /\*\) echo "E2E doit valoir auto, 1 ou 0/)
+  })
+
+  test('scripts/e2e.sh --supported : Linux x86_64 Debian/Ubuntu ou macOS, sinon la raison', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'learnai-e2e-supported-'))
+    try {
+      const release = (content) => {
+        const file = join(dir, `os-release-${Math.random()}`)
+        writeFileSync(file, content)
+        return file
+      }
+      const run = (env) => spawnSync('bash', [join(ROOT, 'scripts/e2e.sh'), '--supported'], {
+        encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir, ...env }
+      })
+      const tools = ['java', 'python3', 'curl', 'node', 'gpgv', 'dpkg-deb', 'dpkg-query', 'ldd']
+      const bin = join(dir, 'bin')
+      spawnSync('mkdir', ['-p', bin])
+      for (const tool of tools) {
+        writeFileSync(join(bin, tool), '#!/bin/sh\nexit 0\n')
+        chmodSync(join(bin, tool), 0o755)
+      }
+      const path = `${bin}:/usr/bin:/bin`
+      const debian = release('PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nID=debian\nVERSION_ID="12"\n')
+      const ubuntu = release('NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n')
+      const fedora = release('NAME="Fedora Linux"\nID=fedora\n')
+      const linux = { PATH: path, E2E_UNAME_S: 'Linux', E2E_UNAME_M: 'x86_64' }
+      assert.equal(run({ ...linux, E2E_OS_RELEASE: debian }).status, 0)
+      assert.equal(run({ ...linux, E2E_OS_RELEASE: ubuntu }).status, 0)
+      const other = run({ ...linux, E2E_OS_RELEASE: fedora })
+      assert.equal(other.status, 1)
+      assert.match(other.stderr, /distribution fedora/)
+      assert.match(other.stderr, /playwright install-deps/)
+      assert.equal(run({ ...linux, E2E_OS_RELEASE: fedora, E2E_BROWSER_LIBS: 'off' }).status, 0, 'dépendances déjà installées')
+      assert.equal(run({ PATH: path, E2E_UNAME_S: 'Darwin', E2E_UNAME_M: 'arm64' }).status, 0)
+      const arm = run({ ...linux, E2E_UNAME_M: 'aarch64', E2E_OS_RELEASE: debian })
+      assert.equal(arm.status, 1)
+      assert.match(arm.stderr, /architecture aarch64/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('la table des bibliothèques de Chromium vient du Playwright installé (e2e/browser-deps.mjs)', () => {
+    const deps = {
+      'debian12-x64': { chromium: ['libnss3', 'libgbm1'], lib2package: { 'libnss3.so': 'libnss3', 'libgbm.so.1': 'libgbm1' } },
+      'debian12-arm64': { chromium: [] }
+    }
+    assert.deepEqual(chromiumTable('debian12-x64', deps), {
+      key: 'debian12-x64', packages: ['libnss3', 'libgbm1'], lib2package: { 'libnss3.so': 'libnss3', 'libgbm.so.1': 'libgbm1' }
+    })
+    assert.equal(chromiumTable('fedora40-x64', deps), null)
+    assert.equal(chromiumTable('debian12-arm64', deps), null, 'sans lib2package')
+    const libs = read('scripts/e2e-browser-libs.py')
+    assert.doesNotMatch(libs, /"libatk-1\.0\.so\.0":/, 'plus aucune table maintenue à la main')
+    assert.match(libs, /e2e", "browser-deps\.mjs"/)
+  })
+
+  test('avec Playwright installé (e2e/node_modules) : sa table couvre Debian 12 et Ubuntu 24.04', (t) => {
+    const r = spawnSync(process.execPath, [join(ROOT, 'e2e/browser-deps.mjs'), 'debian12-x64'], { encoding: 'utf8' })
+    if (r.status !== 0 && /Cannot find|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/.test(r.stderr)) {
+      t.skip('Playwright non installé (npm ci --prefix e2e)')
+      return
+    }
+    assert.equal(r.status, 0, r.stderr)
+    const table = JSON.parse(r.stdout)
+    assert.ok(table.packages.includes('libnss3'))
+    assert.equal(table.lib2package['libnss3.so'], 'libnss3')
+    const unknown = spawnSync(process.execPath, [join(ROOT, 'e2e/browser-deps.mjs'), 'plan9-x64'], { encoding: 'utf8' })
+    assert.equal(unknown.status, 2)
+    assert.match(unknown.stderr, /no dependency table for "plan9-x64"/)
+  })
+
+  test('e2e-browser-libs.py : table de Playwright, sinon index Contents, sinon échec clair', () => {
+    const script = `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("libs", sys.argv[1])
+libs = importlib.util.module_from_spec(spec); spec.loader.exec_module(libs)
+table = {"key": "debian12-x64", "lib2package": {"libnss3.so": "libnss3"}}
+calls = []
+def lookup(missing):
+    calls.append(list(missing))
+    return {"libnew.so.1": "libnew1"}
+out = {}
+out["table"] = libs.packages_for(["libnss3.so"], table, lookup)
+out["tableCalls"] = list(calls)
+out["contents"] = libs.packages_for(["libnss3.so", "libnew.so.1"], table, lookup)
+out["contentsCalls"] = calls
+try:
+    libs.packages_for(["libnone.so.9"], table, lambda m: {})
+except SystemExit as e:
+    out["error"] = str(e)
+lines = ["usr/lib/x86_64-linux-gnu/libnew.so.1                     libs/libnew1,libs/libnew1-dbg\\n",
+         "usr/share/doc/libnew1/copyright                          doc/libnew1\\n",
+         "lib/x86_64-linux-gnu/libold.so.2                         oldlibs/libold2\\n"]
+out["lookup"] = libs.contents_lookup(lines, {"usr/lib/x86_64-linux-gnu/libnew.so.1": "libnew.so.1",
+                                             "lib/x86_64-linux-gnu/libold.so.2": "libold.so.2"})
+out["release"] = libs.os_release('ID=debian\\nVERSION_ID="12"\\nVERSION_CODENAME=bookworm\\n')
+out["key"] = [libs.playwright_key("debian", "12", "x86_64"), libs.playwright_key("ubuntu", "24.04", "aarch64")]
+print(json.dumps(out))
+`
+    const r = spawnSync('python3', ['-I', '-c', script, join(ROOT, 'scripts/e2e-browser-libs.py')], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    const out = JSON.parse(r.stdout)
+    assert.deepEqual(out.table, ['libnss3'])
+    assert.deepEqual(out.tableCalls, [], 'index Contents seulement si la table ne suffit pas')
+    assert.deepEqual(out.contents, ['libnew1', 'libnss3'])
+    assert.deepEqual(out.contentsCalls, [['libnew.so.1']])
+    assert.match(out.error, /no package provides \['libnone\.so\.9'\]/)
+    assert.deepEqual(out.lookup, { 'libnew.so.1': 'libnew1', 'libold.so.2': 'libold2' })
+    assert.deepEqual(out.release, ['debian', '12', 'bookworm'])
+    assert.deepEqual(out.key, ['debian12-x64', 'ubuntu24.04-arm64'])
   })
 })

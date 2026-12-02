@@ -4,9 +4,11 @@
 #   E2E_STACK=local (défaut)  SANS Docker : vrai MongoDB 4.4 local (scripts/real-mongo-tests.sh, REAL_MONGO_CMD),
 #                             backend (jar Spring Boot) et interface (build Vite servi par « vite preview », /api relayé).
 #   E2E_STACK=docker          pile docker compose complète (Nginx HTTPS) + e2e/docker-compose.e2e.yml, comme la CI.
-# Chromium : « npx playwright install chromium » (dans ~/.cache/ms-playwright) ; sous Debian sans sudo, les
-# bibliothèques système manquantes sont extraites dans .cache/e2e-browser-libs (scripts/e2e-browser-libs.py,
-# E2E_BROWSER_LIBS=off pour ne pas le faire).
+# Chromium : « npx playwright install chromium » (dans ~/.cache/ms-playwright) ; sous Debian ou Ubuntu sans sudo,
+# les bibliothèques système manquantes sont extraites dans .cache/e2e-browser-libs (scripts/e2e-browser-libs.py,
+# paquets tirés de la table du Playwright installé ; E2E_BROWSER_LIBS=off pour ne pas le faire).
+# « e2e.sh --supported » : code 0 si la pile locale peut tourner ici (sinon la raison sur la sortie d'erreur) ;
+# utilisé par devpilot-verify.sh (E2E=auto, défaut).
 # Autres variables : E2E_PORT / E2E_API_PORT (local, défaut 18090/18091), E2E_RUNS, E2E_WARMUP, E2E_LATENCY_MS,
 # E2E_DOWNLOAD_KBPS, E2E_UPLOAD_KBPS (voir le scénario). Appelé par « E2E=1 ./devpilot-verify.sh » et par la CI.
 set -euo pipefail
@@ -81,6 +83,39 @@ local_stack() {
     exit 1
   fi
 }
+
+# Plateformes de la pile locale : Linux x86_64 Debian/Ubuntu (bibliothèques de Chromium extraites sans sudo) ou
+# déjà équipé (E2E_BROWSER_LIBS=off : dépendances installées par l'administrateur), macOS ; Java, Python 3, curl.
+supported() {
+  local os arch distro=""
+  os="${E2E_UNAME_S:-$(uname -s)}"
+  arch="${E2E_UNAME_M:-$(uname -m)}"
+  for tool in java python3 curl node; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "e2e: $tool introuvable" >&2; return 1; }
+  done
+  case "$os" in
+    Darwin) return 0 ;;
+    Linux) ;;
+    *) echo "e2e: système $os non pris en charge" >&2; return 1 ;;
+  esac
+  [ "$arch" = "x86_64" ] || { echo "e2e: architecture $arch non prise en charge (Chromium headless shell linux64)" >&2; return 1; }
+  [ "${E2E_BROWSER_LIBS:-auto}" = "off" ] && return 0
+  distro="$(sed -n 's/^ID=//p' "${E2E_OS_RELEASE:-/etc/os-release}" 2>/dev/null | tr -d '"')"
+  case "$distro" in
+    debian|ubuntu)
+      for tool in gpgv dpkg-deb dpkg-query ldd; do
+        command -v "$tool" >/dev/null 2>&1 || { echo "e2e: $tool introuvable" >&2; return 1; }
+      done
+      return 0 ;;
+    *) echo "e2e: distribution ${distro:-inconnue} : bibliothèques de Chromium non extraites automatiquement (installer « npx playwright install-deps chromium » puis E2E_BROWSER_LIBS=off E2E=1)" >&2
+       return 1 ;;
+  esac
+}
+
+if [ "${1:-}" = "--supported" ]; then
+  supported
+  exit $?
+fi
 
 if [ "${1:-}" = "--local-stack" ]; then
   local_stack

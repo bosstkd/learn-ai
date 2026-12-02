@@ -477,7 +477,7 @@ Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `cou
 
 Examen de fin de cours (questions à choix unique, en anglais), sans les bonnes réponses ni les explications. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`) ; 404 `Exam not found.` si le cours n'a pas d'examen. Cookie de session requis.
 
-L'ordre des questions et celui des options changent à chaque appel ; les questions ratées à la tentative précédente viennent en premier. Les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction.
+Chaque appel TIRE 4 questions dans la banque de l'examen (8 questions par cours) : d'abord celles ratées à la tentative précédente, puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
 
 ```json
 {
@@ -490,15 +490,17 @@ L'ordre des questions et celui des options changent à chaque appel ; les questi
   ],
   "history": { "attempts": 0, "passedAttempts": 0, "bestScorePercent": null, "lastScorePercent": null,
     "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
-    "reviewDue": false, "recent": [] }
+    "reviewDue": false, "recent": [] },
+  "questionBankSize": 8
 }
 ```
 
 - `history` : historique des tentatives de l'apprenant (voir `GET .../exam/history`).
+- `questionBankSize` : nombre de questions de la banque dans laquelle `questions` a été tiré.
 
 ## POST /api/courses/{courseId}/exam
 
-Corrige l'examen. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 3 bonnes réponses sur 4), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions ratées) ; l'examen peut être repassé sans limite. Un envoi refusé (400, 403, 404) n'enregistre rien. Cookie de session requis.
+Corrige l'examen. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 3 bonnes réponses sur 4), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Seules les questions du dernier tirage (`GET .../exam`) sont corrigées (`total` = 4). Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions posées et ratées) ; le tirage est alors oublié (un même tirage ne se corrige qu'une fois) et l'examen peut être repassé sans limite après un nouveau `GET`. Un envoi refusé (400, 403, 404, 409) n'enregistre rien. Cookie de session requis.
 
 Si l'apprenant a refait son questionnaire de positionnement pendant la correction et que le cours est de ce fait redevenu verrouillé, la validation est annulée et la réponse est un 403 avec `missingPrerequisites` (comme pour un cours verrouillé).
 
@@ -511,6 +513,7 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
 | 200 | Examen corrigé | Résultat (ci-dessous) |
 | 400 | Question sans réponse, réponse hors des options ou question inconnue | `{ "message": "Invalid exam answers.", "errors": { "range": "Please choose one of the options." } }` |
 | 401, 403, 404 | Comme `GET .../exam` | |
+| 409 | L'envoi ne correspond pas au dernier tirage : examen jamais chargé, rechargé depuis (autre onglet), déjà corrigé, ou réponse à une question de la banque non tirée | `{ "message": "This exam is no longer current, please reload it.", "errors": {} }` (l'interface recharge l'examen) |
 
 ```json
 {

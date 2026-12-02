@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "a",
       "explanation": "Parallel training on large datasets made Transformers far more efficient."
+    },
+    {
+      "id": "scaling",
+      "prompt": "Why are attention scores divided by the square root of the key dimension?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To keep the scores small enough that the softmax does not saturate"
+        },
+        {
+          "id": "b",
+          "label": "To make the attention weights of each row add up to exactly one"
+        },
+        {
+          "id": "c",
+          "label": "To reduce the memory cost of attention from quadratic to linear"
+        },
+        {
+          "id": "d",
+          "label": "To give nearby tokens a higher score than tokens far away"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Large dot products push the softmax towards a single weight of 1, where gradients vanish. Making the weights sum to one is the job of the softmax itself."
+    },
+    {
+      "id": "causal-mask",
+      "prompt": "What does the causal mask in a decoder-only Transformer do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It removes padding tokens so that batches of different lengths can be mixed"
+        },
+        {
+          "id": "b",
+          "label": "It hides the encoder output from the decoder during text generation"
+        },
+        {
+          "id": "c",
+          "label": "It stops each token from attending to the tokens that come after it"
+        },
+        {
+          "id": "d",
+          "label": "It randomly drops some attention weights to reduce overfitting"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Scores of future positions are set to minus infinity before the softmax, so they get a weight of 0. This lets the model learn to generate text one token at a time."
+    },
+    {
+      "id": "positions",
+      "prompt": "Why do Transformers add positional information to the token embeddings?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Without it, the softmax would give every token exactly the same weight"
+        },
+        {
+          "id": "b",
+          "label": "It lets the model read sequences longer than its context window"
+        },
+        {
+          "id": "c",
+          "label": "It tells each attention head which pattern it should specialise in"
+        },
+        {
+          "id": "d",
+          "label": "Attention treats its input as a set, so it has no built-in sense of order"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Without positions, shuffling the tokens would give the same result. Fixed sinusoidal patterns or learned and rotary encodings restore the notion of order."
+    },
+    {
+      "id": "quadratic",
+      "prompt": "How does the cost of self-attention grow with the sequence length?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It grows linearly, so doubling the length doubles the cost"
+        },
+        {
+          "id": "b",
+          "label": "It grows quadratically, so doubling the length roughly quadruples it"
+        },
+        {
+          "id": "c",
+          "label": "It stays constant, since all positions are processed in parallel"
+        },
+        {
+          "id": "d",
+          "label": "It grows exponentially, so every additional token doubles the total cost"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Every token is compared with every other token, which gives a cost in the square of the length. This is why long prompts are slower and context windows are limited."
     }
   ]
 }

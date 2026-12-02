@@ -60,9 +60,16 @@ class ExamQualityTest {
             assertThat(inExam * 2).as(exam.courseId() + ": correct answer is the longest option too often")
                     .isLessThanOrEqualTo(exam.questions().size());
         }
-        assertThat(total).isGreaterThanOrEqualTo(100);
+        assertThat(total).isGreaterThanOrEqualTo(200);
         assertThat(longest.size() * 100).as("correct answer is the longest option in " + longest)
                 .isLessThanOrEqualTo(MAX_LONGEST_CORRECT_PERCENT * total);
+    }
+
+    @Test
+    void everyExamIsABankLargerThanOneAttempt() {
+        assertThat(exams).isNotEmpty();
+        exams.values().forEach(exam -> assertThat(exam.questions().size()).as(exam.courseId())
+                .isGreaterThanOrEqualTo(ExamDefinition.MIN_BANK_SIZE));
     }
 
     @Test

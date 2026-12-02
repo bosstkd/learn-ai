@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "a",
       "explanation": "df.mean() aggregates each column by default."
+    },
+    {
+      "id": "axis",
+      "prompt": "For an array `X` of shape `(2, 3)`, what is the shape of `X.mean(axis=0)`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(2,)`"
+        },
+        {
+          "id": "b",
+          "label": "`(3,)`"
+        },
+        {
+          "id": "c",
+          "label": "`(2, 3)`"
+        },
+        {
+          "id": "d",
+          "label": "`(6,)`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "With `axis=0` the mean is taken down the rows, which leaves one value per column, so three values."
+    },
+    {
+      "id": "filter",
+      "prompt": "Which expression keeps only the rows of `df` whose `accuracy` is above `0.85`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`df['accuracy'] > 0.85`"
+        },
+        {
+          "id": "b",
+          "label": "`df.sort_values('accuracy')`"
+        },
+        {
+          "id": "c",
+          "label": "`df.filter('accuracy' > 0.85)`"
+        },
+        {
+          "id": "d",
+          "label": "`df[df['accuracy'] > 0.85]`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The comparison alone builds a boolean `Series`; passing it inside `df[...]` selects the rows where it is `True`."
+    },
+    {
+      "id": "dot-product",
+      "prompt": "With `x = np.array([1.0, 2.0, 3.0])` and `w = np.array([0.5, -1.0, 2.0])`, what does `x @ w` return?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`[0.5, -2.0, 6.0]`"
+        },
+        {
+          "id": "b",
+          "label": "`[1.5, 1.0, 5.0]`"
+        },
+        {
+          "id": "c",
+          "label": "`4.5`"
+        },
+        {
+          "id": "d",
+          "label": "`-4.5`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The `@` operator computes the dot product: the element-wise products `0.5`, `-2.0` and `6.0` are summed into a single number."
+    },
+    {
+      "id": "series",
+      "prompt": "What type of object is a single column of a pandas `DataFrame`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A `Series`"
+        },
+        {
+          "id": "b",
+          "label": "A Python `list`"
+        },
+        {
+          "id": "c",
+          "label": "A NumPy `ndarray`"
+        },
+        {
+          "id": "d",
+          "label": "A `tuple` of values"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Each column is a labelled `Series` that shares the index of the table, which is why it keeps the row labels when you select it."
     }
   ]
 }

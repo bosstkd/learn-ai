@@ -33,7 +33,10 @@ import org.springframework.stereotype.Component;
  * courante (mêmes questions que les réponses, objectif, niveau (titre compris) et thèmes connus ; à égalité,
  * la plus récente mise en service avant le passage). Si aucune ne correspond, une version FIGÉE est créée :
  * questionnaire courant complété du niveau (titre stocké) et de l'objectif du résultat, soit exactement
- * l'affichage d'avant, mais désormais résolu comme toute version. Les versions utilisées sont enregistrées dans
+ * l'affichage d'avant, mais désormais résolu comme toute version. Depuis la story #88, l'historique contient
+ * TOUTES les versions servies avant le versionnement (premier format de la story #34 compris) : une version figée
+ * ne concerne plus qu'un résultat qu'aucun questionnaire livré n'a pu produire (donnée modifiée à la main), et
+ * {@link PlacementResultExactVersionMigration} a remplacé les versions figées déjà attribuées. Les versions utilisées sont enregistrées dans
  * {@code placement_questionnaires} ; une écriture par résultat, conditionnée par {@code completedAt} et par
  * l'absence de version (un résultat remplacé entre-temps n'est pas écrasé). Idempotente, exécutée une fois.
  */
@@ -90,7 +93,7 @@ public class PlacementResultVersionMigration implements DataMigration {
                 continue;
             }
             LegacyResult legacy = legacyResult(result);
-            Candidate chosen = choose(candidates(roadmapId, current.get()), legacy).orElse(null);
+            Candidate chosen = choose(candidates(history, roadmapId, current.get()), legacy).orElse(null);
             if (chosen == null) {
                 PlacementDefinition definition = frozen(current.get().definition(), legacy);
                 chosen = new Candidate(PlacementQuestionnaire.versionOf(objectMapper, definition), definition, null);
@@ -109,7 +112,8 @@ public class PlacementResultVersionMigration implements DataMigration {
         return changed;
     }
 
-    private List<Candidate> candidates(String roadmapId, PlacementQuestionnaire current) {
+    static List<Candidate> candidates(PlacementQuestionnaireHistory history, String roadmapId,
+                                      PlacementQuestionnaire current) {
         List<Candidate> candidates = new ArrayList<>();
         for (PlacementQuestionnaireHistory.Entry entry : history.of(roadmapId)) {
             candidates.add(new Candidate(entry.version(), entry.definition(), entry.since()));

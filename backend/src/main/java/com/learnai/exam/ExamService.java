@@ -8,7 +8,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -22,9 +25,15 @@ import org.springframework.stereotype.Service;
  * inconnu, 403 cours verrouillé) ; un examen réussi valide le cours ({@link ProgressService#validateByExam}),
  * sur le même instantané de roadmap que le contrôle d'accès (2 lectures + 1 écriture).
  * <p>
+ * Banque de questions (story #88) : chaque chargement TIRE {@link ExamDefinition#questionsPerAttempt()} questions
+ * ({@link #draw}) : d'abord celles ratées à la dernière tentative, puis celles jamais posées à l'apprenant, puis
+ * les moins récemment posées. Le tirage est conservé ({@link ExamDraw}, collection {@code exam_draws}) : l'envoi
+ * doit répondre exactement à ces questions (sinon 409 {@link StaleExamException}), et il est oublié après la
+ * correction.
+ * <p>
  * Chaque envoi corrigé est conservé ({@link ExamAttempt}, collection {@code exam_attempts}) : historique des
- * scores, statistiques et répétition espacée ({@link ExamHistory}). Les questions ratées à la dernière tentative
- * sont reposées en premier ; l'ordre des questions et des options est mélangé à chaque chargement.
+ * scores, statistiques et répétition espacée ({@link ExamHistory}). L'ordre des questions tirées et de leurs
+ * options est mélangé à chaque chargement.
  */
 @Service
 public class ExamService {
@@ -36,21 +45,23 @@ public class ExamService {
     private final RoadmapService roadmapService;
     private final ProgressService progressService;
     private final ExamAttemptRepository attempts;
+    private final ExamDrawRepository draws;
     private final Clock clock;
     private final RandomGenerator random;
 
     @Autowired
     public ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
-                       ExamAttemptRepository attempts, Clock clock) {
-        this(catalog, roadmapService, progressService, attempts, clock, new Random());
+                       ExamAttemptRepository attempts, ExamDrawRepository draws, Clock clock) {
+        this(catalog, roadmapService, progressService, attempts, draws, clock, new Random());
     }
 
     ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
-                ExamAttemptRepository attempts, Clock clock, RandomGenerator random) {
+                ExamAttemptRepository attempts, ExamDrawRepository draws, Clock clock, RandomGenerator random) {
         this.catalog = catalog;
         this.roadmapService = roadmapService;
         this.progressService = progressService;
         this.attempts = attempts;
+        this.draws = draws;
         this.clock = clock;
         this.random = random;
     }
@@ -60,9 +71,13 @@ public class ExamService {
         CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap.current(), courseId);
         ExamDefinition exam = catalog.find(courseId).orElseThrow(ExamNotFoundException::new);
         List<ExamAttempt> previous = attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId);
-        return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT,
-                presentationOrder(exam.questions(), Set.copyOf(ExamHistory.missedLastTime(previous)), random),
-                ExamHistory.of(previous, clock.instant()));
+        List<ExamResponse.QuestionView> questions = presentationOrder(
+                draw(exam.questions(), previous, exam.questionsPerAttempt(), random),
+                Set.copyOf(ExamHistory.missedLastTime(previous)), random);
+        draws.save(new ExamDraw(ExamDraw.key(userId, courseId), userId, courseId,
+                questions.stream().map(ExamResponse.QuestionView::id).toList(), clock.instant()));
+        return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT, questions,
+                ExamHistory.of(previous, clock.instant()), exam.questions().size());
     }
 
     /** Historique des tentatives de l'apprenant sur l'examen du cours (sans contrôle d'accès : ses propres données). */
@@ -76,7 +91,8 @@ public class ExamService {
         RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
         CourseService.requireAccessible(roadmap.current(), courseId);
         ExamDefinition exam = catalog.find(courseId).orElseThrow(ExamNotFoundException::new);
-        ExamResult graded = grade(exam, answers);
+        ExamDraw drawn = draws.findById(ExamDraw.key(userId, courseId)).orElseThrow(StaleExamException::new);
+        ExamResult graded = grade(exam, drawn.questionIds(), answers);
         // Validation d'abord : une tentative réussie n'est enregistrée que si le cours a bien été validé
         // (403 si un nouveau positionnement vient de le verrouiller).
         CourseValidation validation = graded.passed()
@@ -84,11 +100,37 @@ public class ExamService {
         Instant now = clock.instant();
         attempts.insert(new ExamAttempt(null, userId, courseId, now, graded.correct(), graded.total(),
                 graded.scorePercent(), graded.passed(), graded.corrections().stream()
-                        .filter(c -> !c.correct()).map(ExamResult.Correction::questionId).toList()));
+                        .filter(c -> !c.correct()).map(ExamResult.Correction::questionId).toList(),
+                List.copyOf(drawn.questionIds())));
+        draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
         ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 now);
         return new ExamResult(graded.courseId(), graded.correct(), graded.total(), graded.scorePercent(),
                 graded.passThresholdPercent(), graded.passed(), graded.corrections(), validation, history);
+    }
+
+    /**
+     * Tirage (fonction pure pour un générateur donné) de {@code count} questions de la banque : d'abord celles
+     * ratées à la dernière tentative (rappel actif), puis celles jamais posées, puis les moins récemment posées ;
+     * à priorité égale, au hasard. Ainsi les passages successifs parcourent toute la banque avant de reposer une
+     * question réussie. Une tentative antérieure à la banque ({@code questionIds} {@code null}) ne compte que
+     * pour ses questions ratées.
+     */
+    static List<ExamDefinition.Question> draw(List<ExamDefinition.Question> bank, List<ExamAttempt> previous,
+                                              int count, RandomGenerator random) {
+        Set<String> missed = Set.copyOf(ExamHistory.missedLastTime(previous));
+        Map<String, Instant> lastAsked = new HashMap<>();
+        for (ExamAttempt a : previous) {
+            List<String> asked = a.questionIds() != null ? a.questionIds()
+                    : a.missedQuestionIds() != null ? a.missedQuestionIds() : List.of();
+            asked.forEach(id -> lastAsked.merge(id, a.attemptedAt(), (x, y) -> x.isAfter(y) ? x : y));
+        }
+        List<ExamDefinition.Question> candidates = new ArrayList<>(bank);
+        shuffle(candidates, random); // départage aléatoire, le tri suivant étant stable
+        candidates.sort(Comparator
+                .comparing((ExamDefinition.Question q) -> !missed.contains(q.id()))
+                .thenComparing(q -> lastAsked.get(q.id()), Comparator.nullsFirst(Comparator.naturalOrder())));
+        return List.copyOf(candidates.subList(0, Math.min(count, candidates.size())));
     }
 
     /**
@@ -127,17 +169,36 @@ public class ExamService {
     }
 
     /**
-     * Correction (fonction pure). Chaque question doit avoir une réponse parmi ses options et aucune question
-     * inconnue n'est acceptée.
+     * Correction (fonction pure) de toutes les questions de l'examen (examen sans tirage).
      *
      * @throws InvalidExamAnswersException réponses manquantes, inconnues ou hors des options
      */
     static ExamResult grade(ExamDefinition exam, Map<String, String> answers) {
+        return grade(exam, exam.questions().stream().map(ExamDefinition.Question::id).toList(), answers);
+    }
+
+    /**
+     * Correction (fonction pure) des questions tirées {@code asked}. Chaque question tirée doit avoir une réponse
+     * parmi ses options et aucune autre question n'est acceptée ; total = nombre de questions tirées.
+     *
+     * @throws StaleExamException une réponse porte sur une question de la banque qui n'a pas été tirée, ou une
+     *                            question tirée n'existe plus (examen rechargé ailleurs ou modifié)
+     * @throws InvalidExamAnswersException réponses manquantes, inconnues ou hors des options
+     */
+    static ExamResult grade(ExamDefinition exam, List<String> asked, Map<String, String> answers) {
         Map<String, String> given = answers == null ? Map.of() : answers;
+        Map<String, ExamDefinition.Question> bank = new LinkedHashMap<>();
+        exam.questions().forEach(q -> bank.put(q.id(), q));
+        Set<String> drawn = new LinkedHashSet<>(asked);
+        if (!bank.keySet().containsAll(drawn)
+                || given.keySet().stream().anyMatch(id -> bank.containsKey(id) && !drawn.contains(id))) {
+            throw new StaleExamException();
+        }
         Map<String, String> errors = new LinkedHashMap<>();
         List<ExamResult.Correction> corrections = new ArrayList<>();
         int correct = 0;
-        for (ExamDefinition.Question q : exam.questions()) {
+        for (String id : drawn) {
+            ExamDefinition.Question q = bank.get(id);
             String answer = given.get(q.id());
             if (answer == null || q.options().stream().noneMatch(o -> o.id().equals(answer))) {
                 errors.put(q.id(), "Please choose one of the options.");
@@ -148,14 +209,14 @@ public class ExamService {
             corrections.add(new ExamResult.Correction(q.id(), answer, q.correctOptionId(), ok, q.explanation()));
         }
         for (String id : given.keySet()) {
-            if (exam.questions().stream().noneMatch(q -> q.id().equals(id))) {
+            if (!bank.containsKey(id)) {
                 errors.put(id, "Unknown question.");
             }
         }
         if (!errors.isEmpty()) {
             throw new InvalidExamAnswersException(errors);
         }
-        int total = exam.questions().size();
+        int total = drawn.size();
         boolean passed = correct * 100 >= PASS_THRESHOLD_PERCENT * total;
         return new ExamResult(exam.courseId(), correct, total, correct * 100 / total, PASS_THRESHOLD_PERCENT,
                 passed, corrections, null);

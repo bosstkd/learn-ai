@@ -12,6 +12,11 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SCRIPT = join(ROOT, 'scripts', 'course-review.py')
 
+const question = (id) => ({
+  id, prompt: `Prompt ${id}?`, correctOptionId: 'b', explanation: `Because ${id}.`,
+  options: [{ id: 'a', label: `Wrong ${id}` }, { id: 'b', label: `Right ${id}` }]
+})
+
 function withRepo(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'learnai-review-'))
   try {
@@ -20,7 +25,7 @@ function withRepo(fn) {
     mkdirSync(join(dir, 'backend/src/test/resources'), { recursive: true })
     writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\r\n\r\n## One\r\n\r\nText.\r\n')
     writeFileSync(join(dir, 'backend/src/main/resources/exams/intro.json'),
-      JSON.stringify({ courseId: 'intro', questions: [{ id: 'q1' }, { id: 'q2' }] }))
+      JSON.stringify({ courseId: 'intro', questions: [question('q1'), question('q2')] }))
     writeFileSync(join(dir, 'backend/src/test/resources/course-reviews.json'), JSON.stringify({ courses: {} }))
     fn(dir)
   } finally {
@@ -76,5 +81,29 @@ describe('scripts/course-review.py', () => {
     assert.notEqual(refused.status, 0)
     assert.match(refused.stderr, /human reviewer/)
     assert.deepEqual(register(dir).courses, {})
+  }))
+
+  test('sheet writes one review sheet per course for the human expert (every exam question)', () => withRepo((dir) => {
+    const out = join(dir, 'sheets')
+    const sheet = run(dir, 'sheet', '--out', out)
+    assert.equal(sheet.status, 0, sheet.stderr)
+    assert.match(sheet.stdout, /1 review sheet\(s\) written/)
+    const text = readFileSync(join(out, 'intro.md'), 'utf8')
+    assert.match(text, /^# Review sheet: intro$/m)
+    assert.equal(text.match(/^# /gm).length, 1, 'un seul titre de niveau 1')
+    assert.match(text, /- \[ \] technical-accuracy: /)
+    assert.match(text, /### 1\. `q1`: Prompt q1\?/)
+    assert.match(text, /### 2\. `q2`: Prompt q2\?/)
+    assert.match(text, /- b\) Right q1 \(\*\*correct\*\*\)/)
+    assert.match(text, /- a\) Wrong q1 \(distractor\)/)
+    assert.match(text, /Explanation: Because q2\./)
+    assert.match(text, /record intro --kind human --reviewer/)
+
+    // --pending : un cours déjà relu par un humain n'a plus de fiche.
+    run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok')
+    const pending = run(dir, 'sheet', '--pending', '--out', join(dir, 'pending'))
+    assert.equal(pending.status, 0, pending.stderr)
+    assert.match(pending.stdout, /0 review sheet\(s\) written/)
+    assert.notEqual(run(dir, 'sheet', 'nope').status, 0)
   }))
 })

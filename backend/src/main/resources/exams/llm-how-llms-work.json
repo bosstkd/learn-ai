@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "a",
       "explanation": "Higher temperature flattens the probabilities, so less likely tokens are picked more often."
+    },
+    {
+      "id": "letters",
+      "prompt": "Why can an LLM struggle to count the letters in a word?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It sees token IDs for pieces of words, not the individual characters"
+        },
+        {
+          "id": "b",
+          "label": "Its vocabulary holds whole words only, so letters are never stored"
+        },
+        {
+          "id": "c",
+          "label": "Counting needs a higher temperature than the default sampling setting"
+        },
+        {
+          "id": "d",
+          "label": "Its training data was cleaned of all text that spells words letter by letter"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Subword tokenisation turns a word into one or a few IDs, so the characters inside them are never seen directly. Reversing a string is hard for the same reason."
+    },
+    {
+      "id": "assistant",
+      "prompt": "What do instruction tuning and preference tuning add to a pre-trained base model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Fresh knowledge about the events that happened after the cutoff date"
+        },
+        {
+          "id": "b",
+          "label": "A larger context window for long conversations"
+        },
+        {
+          "id": "c",
+          "label": "The behaviour of a helpful assistant that follows requests"
+        },
+        {
+          "id": "d",
+          "label": "A tokeniser that can handle words never seen in training"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A base model is only a text completer; training on instructions with good answers, then on human preferences, turns it into an assistant. Its knowledge cutoff does not change."
+    },
+    {
+      "id": "window-budget",
+      "prompt": "Which tokens count towards the context window of a single call?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only the system instructions and the latest user message"
+        },
+        {
+          "id": "b",
+          "label": "Only the generated output, since the input is cached"
+        },
+        {
+          "id": "c",
+          "label": "The input tokens only, because the output is produced afterwards"
+        },
+        {
+          "id": "d",
+          "label": "The whole input, history included, plus the generated output"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The window must hold both the prompt and the answer, so a long prompt leaves less room for output. Past turns are only visible if they are sent again."
+    },
+    {
+      "id": "kv-cache",
+      "prompt": "What is the KV cache used for during generation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Storing earlier conversations so that the model remembers them between calls"
+        },
+        {
+          "id": "b",
+          "label": "Reusing the keys and values of earlier tokens so each new one is cheaper"
+        },
+        {
+          "id": "c",
+          "label": "Caching the final answers to frequent prompts to skip the model entirely"
+        },
+        {
+          "id": "d",
+          "label": "Keeping the vocabulary in memory so that tokenisation runs faster"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Keys and values of past positions do not change, so only the attention of the new position has to be computed. It does not give the model any memory between calls."
     }
   ]
 }

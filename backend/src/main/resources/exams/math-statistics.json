@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "a",
       "explanation": "The 95% refers to the procedure that builds the interval."
+    },
+    {
+      "id": "sqrt-n",
+      "prompt": "How much more data do you need to halve the standard error of a mean?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Twice as much"
+        },
+        {
+          "id": "b",
+          "label": "Sixteen times as much"
+        },
+        {
+          "id": "c",
+          "label": "Four times as much"
+        },
+        {
+          "id": "d",
+          "label": "Three times as much"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The standard error is s divided by the square root of n, so precision only grows with the square root of the sample size and halving the error needs four times the data."
+    },
+    {
+      "id": "bootstrap",
+      "prompt": "How does the bootstrap build a confidence interval for a statistic such as the median?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It splits the data into k folds and averages the statistic computed on each fold"
+        },
+        {
+          "id": "b",
+          "label": "It applies the mean plus or minus 1.96 times the standard error formula"
+        },
+        {
+          "id": "c",
+          "label": "It removes the outliers and recomputes the statistic on the remaining data"
+        },
+        {
+          "id": "d",
+          "label": "It resamples the data with replacement and takes percentiles of the results"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Recomputing the statistic on many resamples drawn with replacement approximates its sampling distribution, so it works even when no formula for the interval is available."
+    },
+    {
+      "id": "type-one",
+      "prompt": "What is a Type I error in hypothesis testing?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Rejecting a null hypothesis that is actually true"
+        },
+        {
+          "id": "b",
+          "label": "Failing to detect an effect that really exists"
+        },
+        {
+          "id": "c",
+          "label": "Choosing a significance level that is far too strict"
+        },
+        {
+          "id": "d",
+          "label": "Collecting a sample that is not representative"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A Type I error is a false positive and its rate equals the significance level alpha, whereas missing a real effect is a Type II error."
+    },
+    {
+      "id": "multiple-tests",
+      "prompt": "You test 20 metrics at a significance level of 0.05 and exactly one comes out significant. What should you conclude?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The effect is proven to be real, since its p-value is below 0.05"
+        },
+        {
+          "id": "b",
+          "label": "About one such result is expected by chance alone with 20 tests"
+        },
+        {
+          "id": "c",
+          "label": "The other 19 metrics prove that their null hypotheses are true"
+        },
+        {
+          "id": "d",
+          "label": "The test had too much power and must be rerun with less data"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Even with no real effect, 20 tests at 0.05 produce about one false positive, so a correction such as Bonferroni (here p below 0.0025) is needed before trusting it."
     }
   ]
 }

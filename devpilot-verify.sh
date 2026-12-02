@@ -9,10 +9,12 @@
 #                  exige Docker et AVX ; toujours exécutée par la CI).
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
 #                  version actuelle (registre backend/src/test/resources/course-reviews.json, scripts/course-review.py).
-# E2E=1          : ajoute le test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules
-#                  en moins de 2 s (médiane, client distant simulé), SANS Docker (vrai MongoDB 4.4 local, backend,
-#                  vite preview) ; télécharge Chromium (et sous Debian ses bibliothèques, sans sudo) une fois.
-#                  E2E_STACK=docker : même scénario sur la pile Docker complète (comme la CI).
+# E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
+#                  moins de 2 s (médiane, client distant simulé), SANS Docker (vrai MongoDB 4.4 local, backend,
+#                  vite preview) ; télécharge une fois Chromium, mongod et (Debian/Ubuntu, sans sudo) les bibliothèques
+#                  de Chromium. Exécuté dès que la machine le permet (« scripts/e2e.sh --supported » : Linux x86_64
+#                  Debian/Ubuntu ou macOS), sinon sauté avec la raison. E2E=1 : exigé (échec si impossible) ;
+#                  E2E=0 : sauté. E2E_STACK=docker : même scénario sur la pile Docker complète (comme la CI).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
@@ -57,10 +59,20 @@ if [ "${MONGO_UPGRADE_TEST:-0}" = "1" ]; then
   bash "$ROOT/scripts/mongo-upgrade-test.sh"
 fi
 
-if [ "${E2E:-0}" = "1" ]; then
-  echo "== Test navigateur de bout en bout : 100 modules < 2 s, client distant simulé (E2E=1) =="
-  bash "$ROOT/scripts/e2e.sh"
-fi
+case "${E2E:-auto}" in
+  1)
+    echo "== Test navigateur de bout en bout : 100 modules < 2 s, client distant simulé (E2E=1) =="
+    bash "$ROOT/scripts/e2e.sh" ;;
+  auto)
+    if E2E_REASON="$(bash "$ROOT/scripts/e2e.sh" --supported 2>&1)"; then
+      echo "== Test navigateur de bout en bout : 100 modules < 2 s, client distant simulé (E2E=auto) =="
+      bash "$ROOT/scripts/e2e.sh"
+    else
+      echo "(test navigateur SAUTÉ, plate-forme non prise en charge : $E2E_REASON ; il tourne dans la CI)"
+    fi ;;
+  0) echo "(E2E=0 : test navigateur SAUTÉ)" ;;
+  *) echo "E2E doit valoir auto, 1 ou 0 (reçu : $E2E)" >&2; exit 2 ;;
+esac
 
 if [ "${DOCKER_SMOKE:-0}" = "1" ]; then
   echo "== Démarrage Docker réel : HTTPS, redirection, CSRF, devpilot (DOCKER_SMOKE=1) =="

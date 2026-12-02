@@ -32,4 +32,9 @@ final class PlacementFixtures {
     static PlacementDefinition historicalDefinition() {
         return read("placement-history/ai-engineer/2026-11-30.json");
     }
+
+    /** Premier questionnaire (story #34, en service le 2026-11-29) : auto-évaluation notée, 3 thèmes. */
+    static PlacementDefinition firstDefinition() {
+        return read("placement-history/ai-engineer/2026-11-29.json");
+    }
 }

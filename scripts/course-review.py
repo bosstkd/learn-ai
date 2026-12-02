@@ -8,6 +8,12 @@ Commandes :
                               (empreintes SHA-256, date, relecteur, six points vérifiés, questions de l'examen)
   check [--require-human]     code 1 si une entrée manque ou n'est plus à jour ; avec --require-human (diffusion
                               publique), aussi si un cours n'a pas été relu par un humain
+  sheet [<courseId>...] [--out DOSSIER] [--pending]
+                              fiche de relecture Markdown par cours pour l'expert humain (défaut : review-sheets/,
+                              ignoré par git) : empreintes de la version relue, les six points, puis CHAQUE question
+                              de l'examen (options, bonne réponse, explication) avec ses cases à cocher, et la
+                              commande « record --kind human » à lancer une fois la relecture faite ; --pending :
+                              seulement les cours sans relecture humaine à jour
 
 Options communes : --root <dépôt> (défaut : dossier parent de scripts/).
 Même calcul d'empreinte que CourseReviewRegisterTest (UTF-8, fins de ligne normalisées en LF).
@@ -22,6 +28,20 @@ import sys
 from pathlib import Path
 
 CHECKLIST = ["english", "technical-accuracy", "fit-with-summary", "anchoring", "exam", "originality"]
+CHECK_HELP = {
+    "english": "British English, spelling, grammar, clear and consistent tone",
+    "technical-accuracy": "definitions, formulas and runnable code examples are correct",
+    "fit-with-summary": "the content matches the course summary and its place in the roadmap",
+    "anchoring": "key terms in bold, Key takeaways section with self-check questions",
+    "exam": "every question below has been reviewed one by one",
+    "originality": "original text, no copied material",
+}
+QUESTION_CHECKS = [
+    "The answer marked correct is the only correct one",
+    "Every distractor is wrong but plausible (a real learner mistake), of comparable length",
+    "No option depends on its position (options are shuffled)",
+    "The explanation is exact and consistent with the course",
+]
 KINDS = ("human", "ai-assisted")
 # Un relecteur humain est nommé : pas de mention d'une IA (« IA », « AI », « assistée »...).
 AI_MENTION = re.compile(r"\b(IA|AI|assist[ée]e?|assisted|LLM|GPT|Claude)\b", re.IGNORECASE)
@@ -81,6 +101,45 @@ class Register:
             "examQuestionsReviewed": questions,
         }
 
+    def sheet(self, course_id):
+        """Fiche de relecture (Markdown) de la version actuelle du cours et de son examen."""
+        course, exam_sha, questions = self.current(course_id)
+        exam = json.loads((self.exams / f"{course_id}.json").read_text(encoding="utf-8"))
+        state, kind = self.state(course_id)
+        lines = [
+            f"# Review sheet: {course_id}",
+            "",
+            f"- Course file: `backend/src/main/resources/courses/{course_id}.md` (SHA-256 `{course}`)",
+            f"- Exam file: `backend/src/main/resources/exams/{course_id}.json` (SHA-256 `{exam_sha}`)",
+            f"- Current register entry: {state} ({kind or 'none'})",
+            f"- Exam bank: {len(questions)} questions (4 are drawn at each attempt)",
+            "",
+            "## Course checklist",
+            "",
+        ]
+        lines += [f"- [ ] {item}: {CHECK_HELP[item]}" for item in CHECKLIST]
+        lines += ["", "## Exam questions", ""]
+        for number, q in enumerate(exam["questions"], 1):
+            lines += [f"### {number}. `{q['id']}`: {q['prompt']}", ""]
+            for o in q["options"]:
+                mark = "**correct**" if o["id"] == q["correctOptionId"] else "distractor"
+                lines.append(f"- {o['id']}) {o['label']} ({mark})")
+            lines += ["", f"Explanation: {q['explanation']}", ""]
+            lines += [f"- [ ] {item}" for item in QUESTION_CHECKS]
+            lines += ["- Comments:", ""]
+        lines += [
+            "## Recording the review",
+            "",
+            "Once every box is ticked (and the files corrected if needed, which changes their SHA-256), run:",
+            "",
+            "```bash",
+            f"python3 scripts/course-review.py record {course_id} --kind human --reviewer \"<your name>\" "
+            "--notes \"<what you checked and corrected>\"",
+            "```",
+            "",
+        ]
+        return "\n".join(lines)
+
     def save(self):
         ordered = {"courses": dict(sorted(self.data["courses"].items()))}
         self.file.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -100,9 +159,26 @@ def main(argv):
     rec.add_argument("--append-notes", action="store_true", help="ajoute --notes aux notes existantes")
     chk = sub.add_parser("check")
     chk.add_argument("--require-human", action="store_true")
+    sht = sub.add_parser("sheet")
+    sht.add_argument("course_ids", nargs="*")
+    sht.add_argument("--out", default=None, help="dossier de sortie (défaut : <dépôt>/review-sheets)")
+    sht.add_argument("--pending", action="store_true", help="seulement les cours sans relecture humaine à jour")
     args = parser.parse_args(argv)
 
     register = Register(args.root)
+    if args.command == "sheet":
+        ids = args.course_ids or register.course_ids()
+        for course_id in ids:
+            if course_id not in register.course_ids():
+                raise SystemExit(f"Unknown course: {course_id}")
+        if args.pending:
+            ids = [c for c in ids if register.state(c) != ("up-to-date", "human")]
+        out = Path(args.out) if args.out else Path(args.root) / "review-sheets"
+        out.mkdir(parents=True, exist_ok=True)
+        for course_id in ids:
+            (out / f"{course_id}.md").write_text(register.sheet(course_id), encoding="utf-8")
+        print(f"{len(ids)} review sheet(s) written to {out}.")
+        return 0
     if args.command == "record":
         for course_id in args.course_ids:
             register.record(course_id, args.reviewer, args.kind, args.notes, args.date, args.append_notes)

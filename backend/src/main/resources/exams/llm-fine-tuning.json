@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "A separate evaluation set shows whether the fine-tuning really helped."
+    },
+    {
+      "id": "overfitting",
+      "prompt": "Which sign in the training curves suggests overfitting?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training loss keeps falling while validation loss starts to rise"
+        },
+        {
+          "id": "b",
+          "label": "Training and validation losses both fall steadily at the same pace"
+        },
+        {
+          "id": "c",
+          "label": "Training loss stays high from the first epoch to the last one"
+        },
+        {
+          "id": "d",
+          "label": "Validation loss falls faster than the training loss during an epoch"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The model is memorising the training examples instead of learning the task. Fewer epochs, more data or a lower learning rate usually help."
+    },
+    {
+      "id": "forgetting",
+      "prompt": "What is catastrophic forgetting after fine-tuning?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model forgets the examples of the test set it was evaluated on"
+        },
+        {
+          "id": "b",
+          "label": "The model loses its fine-tuned behaviour after a few days in production"
+        },
+        {
+          "id": "c",
+          "label": "The model improves on the task but gets worse at general abilities"
+        },
+        {
+          "id": "d",
+          "label": "The model can no longer read prompts longer than its training examples"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Training on a narrow task can damage general skills or safety behaviour learned earlier. Testing a few general prompts alongside the task metrics reveals it."
+    },
+    {
+      "id": "qlora",
+      "prompt": "What does QLoRA add to LoRA?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It trains every weight, but in 4-bit precision to save memory"
+        },
+        {
+          "id": "b",
+          "label": "It loads the frozen base model in 4-bit precision"
+        },
+        {
+          "id": "c",
+          "label": "It quantises the adapter so that it ends up larger than the base model"
+        },
+        {
+          "id": "d",
+          "label": "It replaces the low-rank update with a full-rank one"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Only the small low-rank adapter is trained, as in LoRA, while the quantised base stays frozen. This cuts memory further, so large models fit on modest GPUs."
+    },
+    {
+      "id": "leakage",
+      "prompt": "Why can data leakage make a fine-tuned model look better than it is?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Personal data in the training set makes the model answer more confidently"
+        },
+        {
+          "id": "b",
+          "label": "A lower learning rate hides the errors made on the validation set"
+        },
+        {
+          "id": "c",
+          "label": "Synthetic examples always score higher than examples written by people"
+        },
+        {
+          "id": "d",
+          "label": "Test examples that also appear in training let the model recall answers"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The score then measures memory rather than real ability on new inputs. Keeping the held-out test set strictly separate from the training data avoids this."
     }
   ]
 }

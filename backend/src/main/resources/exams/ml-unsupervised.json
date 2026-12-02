@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "a",
       "explanation": "Anomaly detection flags points that do not look like the rest."
+    },
+    {
+      "id": "scaling",
+      "prompt": "Why should you standardise features before running k-means?",
+      "options": [
+        {
+          "id": "a",
+          "label": "k-means only accepts input values between 0 and 1"
+        },
+        {
+          "id": "b",
+          "label": "Scaling tells k-means how many clusters it should create"
+        },
+        {
+          "id": "c",
+          "label": "Features with large units would otherwise dominate every distance"
+        },
+        {
+          "id": "d",
+          "label": "Standardised features make all the clusters perfectly spherical"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "k-means assigns points by distance, so a column such as income in euros would outweigh age in years. Standardising gives each feature a comparable influence."
+    },
+    {
+      "id": "dbscan",
+      "prompt": "When is DBSCAN a better choice than k-means?",
+      "options": [
+        {
+          "id": "a",
+          "label": "When you already know the exact number of clusters you need in advance"
+        },
+        {
+          "id": "b",
+          "label": "When every cluster is round and of a similar size"
+        },
+        {
+          "id": "c",
+          "label": "When the data comes with a label for every example"
+        },
+        {
+          "id": "d",
+          "label": "When clusters have irregular shapes and some points are noise"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "DBSCAN groups points in dense regions, so it finds clusters of any shape without needing k and labels isolated points as noise. k-means assumes roughly spherical clusters of similar size."
+    },
+    {
+      "id": "isolation",
+      "prompt": "Why does Isolation Forest give anomalies a high anomaly score?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They are isolated after very few random splits"
+        },
+        {
+          "id": "b",
+          "label": "They need many random splits before they end up alone"
+        },
+        {
+          "id": "c",
+          "label": "They are closest to the centroid of the largest cluster"
+        },
+        {
+          "id": "d",
+          "label": "They have the largest reconstruction error in the trees"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Anomalies are few and different, so random thresholds separate them quickly. A short average path length in the trees therefore signals an unusual point."
+    },
+    {
+      "id": "tsne",
+      "prompt": "What is the right use of t-SNE and UMAP?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Compressing features before every supervised model in production"
+        },
+        {
+          "id": "b",
+          "label": "Visualising complex data such as embeddings in two dimensions"
+        },
+        {
+          "id": "c",
+          "label": "Measuring the true distance between far-apart clusters"
+        },
+        {
+          "id": "d",
+          "label": "Reversing a projection to recover the original features"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "These non-linear methods place similar points close together in a 2D plot, which is useful for exploration. Distances between distant clusters are not reliable, so they are not a general preprocessing step."
     }
   ]
 }

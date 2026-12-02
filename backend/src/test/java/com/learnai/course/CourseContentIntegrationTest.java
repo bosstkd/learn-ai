@@ -108,7 +108,8 @@ class CourseContentIntegrationTest {
                 CourseContent content = contentRepository.findById(course.get("id").asText()).orElseThrow();
                 int reading = content.getSections().stream().mapToInt(CourseSection::readingMinutes).sum();
                 int practice = CourseMarkdown.practiceMinutes(content.getSections());
-                int exam = examCatalog.find(content.getId()).orElseThrow().questions().size()
+                // Un passage pose questionsPerAttempt() questions tirées de la banque (story #88), pas toute la banque.
+                int exam = examCatalog.find(content.getId()).orElseThrow().questionsPerAttempt()
                         * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION;
                 com.fasterxml.jackson.databind.JsonNode duration = course.get("duration");
                 assertThat(duration.get("readingMinutes").asInt()).as(content.getId()).isEqualTo(reading).isPositive();

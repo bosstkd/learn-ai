@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "c",
       "explanation": "The normal (Gaussian) distribution is the bell curve."
+    },
+    {
+      "id": "density",
+      "prompt": "What is true of the probability density function of a continuous variable?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Its value at a point is the probability of that exact value"
+        },
+        {
+          "id": "b",
+          "label": "Its values must always stay between 0 and 1 everywhere"
+        },
+        {
+          "id": "c",
+          "label": "Probabilities are areas under its curve, and its value can exceed 1"
+        },
+        {
+          "id": "d",
+          "label": "It is only used for variables that can take a countable set of values"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "For a continuous variable, the probability of an interval is the integral of the density over that interval, so only areas are probabilities and a narrow peak can rise above 1."
+    },
+    {
+      "id": "linearity",
+      "prompt": "When does the expectation of `aX + bY` equal `a E[X] + b E[Y]`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only when X and Y are independent of each other"
+        },
+        {
+          "id": "b",
+          "label": "Only when X and Y both follow a normal distribution"
+        },
+        {
+          "id": "c",
+          "label": "Only when the constants `a` and `b` are both positive"
+        },
+        {
+          "id": "d",
+          "label": "Always, even when X and Y are dependent"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Linearity of expectation holds for any random variables, which is why it simplifies so many derivations; it is variance, not expectation, that needs independence to add up."
+    },
+    {
+      "id": "base-rate",
+      "prompt": "A disease affects 1% of people and a test gives false positives for 5% of healthy people. Why is a positive result often a false alarm?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The test detects the disease in only a small share of sick people"
+        },
+        {
+          "id": "b",
+          "label": "Healthy people are so numerous that their false positives dominate"
+        },
+        {
+          "id": "c",
+          "label": "A positive result is equally likely for sick and healthy people"
+        },
+        {
+          "id": "d",
+          "label": "Bayes' theorem ignores the prior once the evidence is strong enough"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "With a prior of only 1%, the 5% of the many healthy people outweighs the 99% of the few sick ones, so the posterior is only about 17%; ignoring this is the base rate fallacy."
+    },
+    {
+      "id": "softmax",
+      "prompt": "Which distribution does a softmax output layer parameterise?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Categorical"
+        },
+        {
+          "id": "b",
+          "label": "Binomial"
+        },
+        {
+          "id": "c",
+          "label": "Poisson"
+        },
+        {
+          "id": "d",
+          "label": "Normal (Gaussian)"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A softmax turns raw scores into K probabilities that sum to 1, which are exactly the parameters of a categorical distribution over K classes, and cross-entropy is the matching loss."
     }
   ]
 }

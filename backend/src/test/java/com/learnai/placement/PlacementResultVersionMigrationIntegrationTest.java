@@ -79,22 +79,63 @@ class PlacementResultVersionMigrationIntegrationTest {
                 .append("placementCourses", List.of()).append("completedAt", Date.from(Instant.parse(completedAt))));
     }
 
+    /**
+     * Empreintes SHA-256 des fichiers de questionnaire livrés AVANT le versionnement (contenu exact de
+     * {@code placement/ai-engineer.json} aux commits des stories #34 et #52) : l'historique doit les contenir
+     * tous, sans modification, pour qu'aucun ancien résultat ne reçoive de version reconstituée (story #88).
+     */
+    static final java.util.Map<String, String> SHIPPED_BEFORE_VERSIONING = java.util.Map.of(
+            "2026-11-29", "9a57a24769a00ae754edc16cf0c1ff8e8d1450612c1e16601095851c0d61f939",
+            "2026-11-30", "fd3b5f4eb5335605261b3bee4a467d395f5f4345b86555b2f063da4b1dce4782");
+
     @Test
-    void theHistoryHoldsTheQuestionnaireInServiceBeforeVersioning() {
+    void theHistoryHoldsEveryQuestionnaireServedBeforeVersioning() throws Exception {
         List<PlacementQuestionnaireHistory.Entry> entries = history.of("ai-engineer");
-        assertThat(entries).hasSize(1);
-        PlacementQuestionnaireHistory.Entry entry = entries.get(0);
-        assertThat(entry.since()).isEqualTo(LocalDate.parse("2026-11-30"));
-        assertThat(entry.definition()).isEqualTo(PlacementFixtures.historicalDefinition());
-        assertThat(entry.version()).matches("[0-9a-f]{16}")
-                .isNotEqualTo(questionnaires.defaultQuestionnaire().version());
-        assertThat(entry.definition().domains().get(0).knowledge()).hasSize(3);
+        assertThat(entries).extracting(e -> e.since().toString())
+                .containsExactlyElementsOf(new java.util.TreeSet<>(SHIPPED_BEFORE_VERSIONING.keySet()));
+        for (var shipped : SHIPPED_BEFORE_VERSIONING.entrySet()) {
+            byte[] file = new org.springframework.core.io.ClassPathResource(
+                    "placement-history/ai-engineer/" + shipped.getKey() + ".json").getContentAsByteArray();
+            assertThat(java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256").digest(file)))
+                    .as("placement-history/ai-engineer/%s.json must stay the file shipped then", shipped.getKey())
+                    .isEqualTo(shipped.getValue());
+        }
+        PlacementQuestionnaireHistory.Entry first = entries.get(0);
+        assertThat(first.definition()).isEqualTo(PlacementFixtures.firstDefinition());
+        assertThat(first.definition().domains()).hasSize(3)
+                .allSatisfy(d -> assertThat(d.selfAssessment()).isNotNull());
+        assertThat(first.definition().questionIds()).contains("programming-self", "math-self", "ml-self")
+                .hasSize(13);
+        PlacementQuestionnaireHistory.Entry second = entries.get(1);
+        assertThat(second.definition()).isEqualTo(PlacementFixtures.historicalDefinition());
+        assertThat(second.definition().domains().get(0).knowledge()).hasSize(3);
+        assertThat(entries).extracting(PlacementQuestionnaireHistory.Entry::version).doesNotHaveDuplicates()
+                .allMatch(v -> v.matches("[0-9a-f]{16}"))
+                .doesNotContain(questionnaires.defaultQuestionnaire().version());
+    }
+
+    @Test
+    void aResultOfTheFirstQuestionnaireGetsItsExactVersionNotAReconstructedOne() {
+        PlacementQuestionnaireHistory.Entry first = history.of("ai-engineer").get(0);
+        insertLegacy(OLD_USER, first.definition(), "PRACTITIONER", "Machine learning practitioner", "understand",
+                "2026-11-29T21:00:00Z");
+
+        assertThat(migration.migrate()).isEqualTo(1);
+        assertThat(results.findById(OLD_USER).orElseThrow().questionnaireVersion()).isEqualTo(first.version());
+        assertThat(registry.definition(first.version())).contains(first.definition());
+
+        assertThat(keys.migrate()).isEqualTo(1);
+        PlacementResponse view = placementService.resultFor(OLD_USER, null);
+        assertThat(view.level().title()).isEqualTo("Machine learning practitioner");
+        assertThat(view.level().description()).isEqualTo(first.definition().levels().get(3).description());
+        assertThat(view.goal().focus()).isEqualTo(first.definition().goalQuestion().options().get(3).focus());
     }
 
     @Test
     void everyLegacyResultGetsTheVersionItWasTakenWithOrAFrozenOne() {
         PlacementQuestionnaire current = questionnaires.defaultQuestionnaire();
-        PlacementQuestionnaireHistory.Entry old = history.of("ai-engineer").get(0);
+        PlacementQuestionnaireHistory.Entry old = history.of("ai-engineer").get(1);
         insertLegacy(OLD_USER, old.definition(), "PROGRAMMER", "Python programmer", "ml-engineer", "2026-12-01T10:00:00Z");
         insertLegacy(RECENT_USER, current.definition(), "BEGINNER", "Beginner", "llm-apps", "2026-12-02T10:00:00Z");
         insertLegacy(ODD_USER, current.definition(), "GONE", "Stored title", "gone-goal", "2026-12-02T10:00:00Z");

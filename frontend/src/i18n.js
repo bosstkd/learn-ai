@@ -173,6 +173,8 @@ export const messages = {
     'exam.intro.one': '{count} question · answer at least {threshold}% correctly to validate the course. Answer from memory first: recalling is what anchors knowledge.',
     'exam.intro.other': '{count} questions · answer at least {threshold}% correctly to validate the course. Answer from memory first: recalling is what anchors knowledge.',
     'exam.missedFirst': 'Questions you missed last time come first. The order of questions and answers changes at every attempt.',
+    'exam.bank': 'Questions are drawn from a bank of {bank}: each attempt asks a new selection, starting with those you have not seen yet.',
+    'exam.reloaded': 'This exam was reloaded in another tab or already checked, so a new set of questions was drawn. Please answer them.',
     'exam.passed': 'Passed',
     'exam.notPassed': 'Not passed yet',
     'exam.unlocked': 'Unlocked: {steps}',

@@ -108,3 +108,23 @@ export function attemptsSummary(history) {
     last: history.lastScorePercent
   })
 }
+
+/**
+ * Texte d'examen découpé en morceaux de texte et de code en ligne (entre accents graves, comme dans les cours) :
+ * [{ text, code }]. Un accent grave sans fermeture reste du texte. Rendu par InlineText.vue sans v-html.
+ */
+export function inlineCodeParts(text) {
+  const source = String(text ?? '')
+  const parts = []
+  let rest = source
+  for (;;) {
+    const open = rest.indexOf('`')
+    const close = open === -1 ? -1 : rest.indexOf('`', open + 1)
+    if (close === -1) break
+    if (open > 0) parts.push({ text: rest.slice(0, open), code: false })
+    if (close > open + 1) parts.push({ text: rest.slice(open + 1, close), code: true })
+    rest = rest.slice(close + 1)
+  }
+  if (rest) parts.push({ text: rest, code: false })
+  return parts
+}

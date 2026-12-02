@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Cosine similarity divides the dot product by the product of the norms."
+    },
+    {
+      "id": "norm",
+      "prompt": "What is the length (norm) of the vector `(3, 4)`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`7`"
+        },
+        {
+          "id": "b",
+          "label": "`25`"
+        },
+        {
+          "id": "c",
+          "label": "`5`"
+        },
+        {
+          "id": "d",
+          "label": "`12`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The norm is the square root of the sum of squared components: `sqrt(9 + 16) = 5`."
+    },
+    {
+      "id": "order",
+      "prompt": "Which statement about the matrix product `AB` is true in general?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`AB` equals `BA` for any square matrices"
+        },
+        {
+          "id": "b",
+          "label": "`AB` is defined whenever both matrices have the same number of entries"
+        },
+        {
+          "id": "c",
+          "label": "`AB` is the element-wise product of `A` and `B`"
+        },
+        {
+          "id": "d",
+          "label": "`AB` and `BA` can differ, so order matters"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Matrix multiplication is not commutative, and `BA` may even be undefined when the shapes do not match."
+    },
+    {
+      "id": "transpose",
+      "prompt": "Which identity holds for the transpose of a product of two matrices?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(AB)^T = B^T A^T`"
+        },
+        {
+          "id": "b",
+          "label": "`(AB)^T = A^T B^T`"
+        },
+        {
+          "id": "c",
+          "label": "`(AB)^T = AB`"
+        },
+        {
+          "id": "d",
+          "label": "`(AB)^T = BA`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Transposing a product reverses the order of the factors, which keeps the inner dimensions compatible."
+    },
+    {
+      "id": "matrix-vector",
+      "prompt": "With `W = [[1, 2], [0, 1]]` and `x = [3, 4]`, what is `W @ x`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`[3, 10]`"
+        },
+        {
+          "id": "b",
+          "label": "`[11, 4]`"
+        },
+        {
+          "id": "c",
+          "label": "`[3, 8]`"
+        },
+        {
+          "id": "d",
+          "label": "`[11, 10]`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Each entry is the dot product of one row of `W` with `x`: `1*3 + 2*4 = 11` and `0*3 + 1*4 = 4`."
     }
   ]
 }

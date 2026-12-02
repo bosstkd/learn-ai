@@ -8,7 +8,7 @@ import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js/lib/core'
 import { LOADERS, ALIASES } from 'virtual:highlight-languages'
 import { apiUrl } from './services/api'
-import { containsMath } from './mathDetection'
+import { containsMath, KATEX_OPTIONS } from './mathDetection'
 
 // Langages de coloration : TOUS ceux du highlight.js installé (module virtuel généré par highlightLanguages.mjs),
 // chargés à la demande, un morceau chacun.
@@ -108,7 +108,7 @@ function loadMath() {
       .then(([module]) => {
         // Paquet CommonJS : selon l'outil (Vite ou Node), le plugin est l'export par défaut ou son champ « default ».
         const plugin = module.default?.default ?? module.default ?? module
-        withMath = createRenderer().use(plugin, { throwOnError: false })
+        withMath = createRenderer().use(plugin, { ...KATEX_OPTIONS })
       })
       .catch((e) => {
         mathLoading = null // nouvel essai au prochain rendu

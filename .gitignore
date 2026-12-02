@@ -26,3 +26,6 @@ e2e/playwright-report/
 
 # Binaires MongoDB (scripts/real-mongo-tests.sh) et bibliothèques de Chromium (scripts/e2e.sh) téléchargés
 .cache/
+
+# Fiches de relecture générées pour les experts (scripts/course-review.py sheet)
+review-sheets/

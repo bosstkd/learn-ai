@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Actionable alerts avoid fatigue and lead to a response."
+    },
+    {
+      "id": "concept",
+      "prompt": "Fraudsters adapt their tactics, so patterns that once signalled fraud no longer do. What is this called?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Data drift, because the inputs follow a new distribution"
+        },
+        {
+          "id": "b",
+          "label": "Training-serving skew, because features are built differently"
+        },
+        {
+          "id": "c",
+          "label": "Concept drift, because the link between inputs and target changes"
+        },
+        {
+          "id": "d",
+          "label": "A data quality issue, because an upstream pipeline is broken"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "In concept drift the inputs may look the same while their meaning for the target changes. Input drift checks alone can therefore miss it, so quality must also be measured."
+    },
+    {
+      "id": "psi",
+      "prompt": "A feature has a Population Stability Index of 0.3. How does the common rule of thumb read this value?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The distribution is stable and needs no attention"
+        },
+        {
+          "id": "b",
+          "label": "There is a moderate shift that is worth watching"
+        },
+        {
+          "id": "c",
+          "label": "The value is invalid, because PSI must stay below 0.25"
+        },
+        {
+          "id": "d",
+          "label": "There is a significant shift that should be investigated"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "By the usual rule, below 0.1 is stable, 0.1 to 0.25 is moderate and above 0.25 is significant. Drift is still a signal, so investigate before retraining."
+    },
+    {
+      "id": "outputs",
+      "prompt": "Why monitor the distribution of predictions when true labels are not yet available?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Because it replaces the need for labels in all future evaluations"
+        },
+        {
+          "id": "b",
+          "label": "Because a sudden change, such as flagging 30% instead of 8%, reveals a problem early"
+        },
+        {
+          "id": "c",
+          "label": "Because the prediction distribution directly gives the accuracy of the model"
+        },
+        {
+          "id": "d",
+          "label": "Because it measures the latency of the service for each user"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Labels such as churn or loan default can take weeks or months to arrive. A shift in outputs is an early warning that something upstream or in the world has changed."
+    },
+    {
+      "id": "cost",
+      "prompt": "Which lever reduces the cost of an LLM feature without changing its quality much?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Routing easy requests to a smaller model and hard ones to a larger model"
+        },
+        {
+          "id": "b",
+          "label": "Sending every request to the largest model available to avoid mistakes"
+        },
+        {
+          "id": "c",
+          "label": "Removing the logs of predictions so that less storage is used"
+        },
+        {
+          "id": "d",
+          "label": "Raising the maximum output length so that answers are never cut"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Most requests are easy and do not need the largest model. Caching, batching and shorter prompts are other levers the lesson lists."
     }
   ]
 }

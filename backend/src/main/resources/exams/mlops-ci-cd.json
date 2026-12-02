@@ -96,6 +96,102 @@
       ],
       "correctOptionId": "b",
       "explanation": "Pipelines can retrain on a schedule or on events."
+    },
+    {
+      "id": "invariance",
+      "prompt": "What does an invariance test check for a model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "That the model gives the same score on every run with any seed"
+        },
+        {
+          "id": "b",
+          "label": "That a meaningful change moves the prediction in the right direction"
+        },
+        {
+          "id": "c",
+          "label": "That the training data contains no missing values or wrong types"
+        },
+        {
+          "id": "d",
+          "label": "That an irrelevant change, such as a customer's name, leaves the prediction unchanged"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Invariance tests catch models that rely on features that should not matter. They are behavioural tests, run on known examples rather than on a whole test set."
+    },
+    {
+      "id": "directional",
+      "prompt": "Which check is a directional test for a loan default model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Changing the applicant's name must not change the predicted risk"
+        },
+        {
+          "id": "b",
+          "label": "The model must reach an AUC above 0.80 on the fixed test set"
+        },
+        {
+          "id": "c",
+          "label": "Raising the applicant's debt must not lower the predicted default risk"
+        },
+        {
+          "id": "d",
+          "label": "The serving API must answer within 150 milliseconds at p95"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A directional test changes one meaningful input and checks that the prediction moves the expected way. It encodes domain knowledge that a single accuracy score can hide."
+    },
+    {
+      "id": "champion",
+      "prompt": "Why should a quality gate compare the candidate with the champion instead of only using a fixed threshold?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Because a fixed threshold cannot be written in a CI pipeline"
+        },
+        {
+          "id": "b",
+          "label": "Because a candidate can pass the threshold yet be worse than the model in production"
+        },
+        {
+          "id": "c",
+          "label": "Because the champion is always retrained before each comparison"
+        },
+        {
+          "id": "d",
+          "label": "Because comparing with the champion makes the training run faster"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Good enough is not the goal: the candidate must be at least as good as the current model on the same test set. Otherwise, each release could slowly lower quality."
+    },
+    {
+      "id": "fastci",
+      "prompt": "How should training be handled in the checks that run on every pull request?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Use small samples and fixed seeds, and leave full training to a scheduled pipeline"
+        },
+        {
+          "id": "b",
+          "label": "Run the full training on all the data so that every result is final"
+        },
+        {
+          "id": "c",
+          "label": "Skip all model tests and only check the formatting of the code"
+        },
+        {
+          "id": "d",
+          "label": "Retrain the production model and deploy it if the tests pass"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Fast pull request checks give quick feedback without blocking developers. Expensive full training belongs in a separate, scheduled continuous training pipeline."
     }
   ]
 }
