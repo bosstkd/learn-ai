@@ -56,6 +56,16 @@ function commonComposeChecks(file) {
   assert.match(services.web, /BASE_HREF:/)
   assert.match(services.web, /backend:\s+condition: service_healthy/)
   assert.doesNotMatch(yaml, /JWT_SECRET: \$\{JWT_SECRET:-[^}]/, 'aucun secret par défaut')
+  // Secret JWT persistant : généré dans un fichier sur un volume nommé si JWT_SECRET est vide.
+  assert.match(services.backend, /JWT_SECRET_FILE: \$\{JWT_SECRET_FILE-\/var\/lib\/learnai\/jwt-secret\}/)
+  assert.match(services.backend, /- backend-secrets:\/var\/lib\/learnai/)
+  // Limitation de débit de l'inscription configurable.
+  assert.match(services.backend, /REGISTER_MAX_ATTEMPTS: \$\{REGISTER_MAX_ATTEMPTS:-\d+\}/)
+  assert.match(services.backend, /REGISTER_RATE_WINDOW: \$\{REGISTER_RATE_WINDOW:-PT1H\}/)
+  // MongoDB : image surchargeable (cible mongo:7), contrôle de santé valable pour mongo (4.4) et mongosh (>= 6).
+  assert.match(services.mongo, /image: \$\{MONGO_IMAGE:-mongo:4\.4\}/)
+  assert.match(services.mongo, /command -v mongosh/)
+  assert.match(services.mongo, /mongo --quiet/)
   // Vérification d'email : SMTP configuré, mot de passe jamais versionné.
   for (const name of ['MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_ADDRESS', 'APP_PUBLIC_URL']) {
     assert.match(services.backend, new RegExp(`${name}: \\$\\{${name}:-`), `${name} transmis au backend`)
@@ -115,6 +125,15 @@ describe('Dockerfiles multi-stage', () => {
   })
 })
 
+describe('image backend', () => {
+  test('exige un secret JWT en production et prépare le dossier du secret généré', () => {
+    const dockerfile = read('backend/Dockerfile')
+    assert.match(dockerfile, /ENV JWT_SECRET_REQUIRED=true/)
+    assert.match(dockerfile, /mkdir -p \/var\/lib\/learnai && chown app \/var\/lib\/learnai/)
+    assert.doesNotMatch(dockerfile, /JWT_SECRET=/, 'aucun secret dans l\'image')
+  })
+})
+
 describe('Nginx', () => {
   const locations = readFileSync(join(NGINX_DIR, 'locations.conf'), 'utf8')
 
@@ -122,6 +141,9 @@ describe('Nginx', () => {
     assert.match(locations, /root \/usr\/share\/nginx\/html;/)
     assert.match(locations, /location \/api\/ \{\s+proxy_pass http:\/\/backend:8080;/)
     assert.match(locations, /proxy_set_header X-Forwarded-Proto \$forwarded_proto;/)
+    // Adresse cliente non falsifiable (limite d'inscription par IP) : jamais $proxy_add_x_forwarded_for.
+    assert.match(locations, /proxy_set_header X-Forwarded-For \$remote_addr;/)
+    assert.doesNotMatch(locations, /\$proxy_add_x_forwarded_for/)
     assert.match(locations, /try_files \$uri \$uri\/ \/index\.html;/)
   })
 

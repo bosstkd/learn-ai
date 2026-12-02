@@ -1,0 +1,65 @@
+package com.learnai.auth;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.stereotype.Service;
+
+/**
+ * Limitation de débit de {@code POST /api/auth/register} : au plus {@code maxAttempts} tentatives
+ * (10 par défaut) par adresse IP et par fenêtre fixe {@code window} (1 heure par défaut), réussies ou
+ * non (un 409 « email déjà utilisé » compte : c'est ce qui limite l'énumération des comptes).
+ * Compteur partagé entre instances (MongoDB, incrément atomique).
+ */
+@Service
+public class RegistrationRateLimiter {
+
+    private final MongoTemplate mongo;
+    private final Clock clock;
+    private final int maxAttempts;
+    private final Duration window;
+
+    public RegistrationRateLimiter(MongoTemplate mongo, Clock clock,
+                                   @Value("${app.registration.max-attempts:10}") int maxAttempts,
+                                   @Value("${app.registration.window:PT1H}") Duration window) {
+        if (maxAttempts < 1 || window.isNegative() || window.isZero()) {
+            throw new IllegalStateException("REGISTER_MAX_ATTEMPTS and REGISTER_RATE_WINDOW must be positive.");
+        }
+        this.mongo = mongo;
+        this.clock = clock;
+        this.maxAttempts = maxAttempts;
+        this.window = window;
+    }
+
+    /** Compte une tentative pour ce client ; lève {@link RegistrationRateLimitedException} au-delà de la limite. */
+    public void acquire(String clientKey) {
+        Instant now = Instant.now(clock);
+        RegistrationAttempt attempt = increment(clientKey, now);
+        if (attempt.getCount() > maxAttempts) {
+            Duration remaining = Duration.between(now, attempt.getExpiresAt());
+            throw new RegistrationRateLimitedException(remaining.isNegative() ? Duration.ZERO : remaining);
+        }
+    }
+
+    private RegistrationAttempt increment(String clientKey, Instant now) {
+        // Fenêtre écoulée (l'index TTL ne passe qu'environ toutes les minutes) : on repart de zéro.
+        mongo.remove(Query.query(Criteria.where("_id").is(clientKey).and("expiresAt").lte(now)),
+                RegistrationAttempt.class);
+        Query query = Query.query(Criteria.where("_id").is(clientKey));
+        Update update = new Update().inc("count", 1).setOnInsert("expiresAt", now.plus(window));
+        FindAndModifyOptions options = FindAndModifyOptions.options().upsert(true).returnNew(true);
+        try {
+            return mongo.findAndModify(query, update, options, RegistrationAttempt.class);
+        } catch (DuplicateKeyException e) {
+            // Deux premières tentatives simultanées : l'une a créé le document, l'autre l'incrémente.
+            return mongo.findAndModify(query, update, options, RegistrationAttempt.class);
+        }
+    }
+}

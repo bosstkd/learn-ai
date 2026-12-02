@@ -152,6 +152,7 @@ Cas particuliers :
 | Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
 | Password must contain at least 12 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
+| Too many sign-up attempts from your network. Please try again in N minutes. | Trop de créations de compte ont été tentées depuis votre réseau (10 par heure au plus). | Attendre le délai indiqué, puis recommencer. |
 | Please confirm your email address before signing in. Check your inbox for the verification link. | Le mot de passe est correct mais l'adresse email n'a pas encore été confirmée. | Cliquer sur le lien reçu par email, ou sur **Resend the confirmation email**. |
 | This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |

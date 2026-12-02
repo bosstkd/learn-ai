@@ -4,8 +4,6 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,8 +11,6 @@ import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.SecretKey;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -29,7 +25,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
-    private static final Logger LOG = LoggerFactory.getLogger(JwtService.class);
     static final Duration DEFAULT_RENEW_AFTER = Duration.ofHours(1);
 
     /**
@@ -50,34 +45,26 @@ public class JwtService {
 
     @Autowired
     public JwtService(@Value("${app.jwt.secret:}") String secret,
+                      @Value("${app.jwt.secret-file:}") String secretFile,
+                      @Value("${app.jwt.secret-required:false}") boolean secretRequired,
                       @Value("${app.jwt.ttl:P7D}") Duration ttl,
                       @Value("${app.jwt.renew-after:PT1H}") Duration renewAfter,
                       Clock clock) {
         if (ttl.isNegative() || ttl.isZero() || renewAfter.isNegative() || renewAfter.compareTo(ttl) >= 0) {
             throw new IllegalStateException("JWT_TTL must be positive and greater than JWT_RENEW_AFTER.");
         }
-        this.key = buildKey(secret);
+        this.key = Keys.hmacShaKeyFor(JwtSecrets.resolve(secret, secretFile, secretRequired));
         this.ttl = ttl;
         this.renewAfter = renewAfter;
         this.clock = clock;
     }
 
-    public JwtService(String secret, Duration ttl, Clock clock) {
-        this(secret, ttl, ttl.compareTo(DEFAULT_RENEW_AFTER) > 0 ? DEFAULT_RENEW_AFTER : Duration.ZERO, clock);
+    public JwtService(String secret, Duration ttl, Duration renewAfter, Clock clock) {
+        this(secret, null, false, ttl, renewAfter, clock);
     }
 
-    private static SecretKey buildKey(String secret) {
-        if (secret == null || secret.isBlank()) {
-            LOG.warn("JWT_SECRET is not set: using a random key; tokens will not survive a restart.");
-            byte[] random = new byte[32];
-            new SecureRandom().nextBytes(random);
-            return Keys.hmacShaKeyFor(random);
-        }
-        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length < 32) {
-            throw new IllegalStateException("JWT_SECRET must be at least 32 bytes long.");
-        }
-        return Keys.hmacShaKeyFor(bytes);
+    public JwtService(String secret, Duration ttl, Clock clock) {
+        this(secret, ttl, ttl.compareTo(DEFAULT_RENEW_AFTER) > 0 ? DEFAULT_RENEW_AFTER : Duration.ZERO, clock);
     }
 
     public Duration ttl() {

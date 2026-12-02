@@ -28,6 +28,9 @@ Réponses :
 | 201 | Compte créé, en attente de confirmation de l'email | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` vaut `false` si le serveur SMTP a échoué (le compte existe, renvoi possible) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « Cet email est déjà associé à un compte ») |
+| 429 | Trop d'inscriptions depuis la même adresse IP | `{ "message": "Too many sign-up attempts from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
+
+Limitation de débit : au plus 10 tentatives (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), réussies ou non (un 409 compte aussi). Les requêtes rejetées en 400 (validation) ne sont pas comptées.
 
 ## POST /api/auth/verify-email
 

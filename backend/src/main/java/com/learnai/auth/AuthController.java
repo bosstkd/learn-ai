@@ -21,17 +21,22 @@ public class AuthController {
     private final SessionService sessionService;
     private final SessionCookies cookies;
     private final EmailVerificationService verification;
+    private final RegistrationRateLimiter registrationLimiter;
 
     public AuthController(AuthService authService, SessionService sessionService, SessionCookies cookies,
-                          EmailVerificationService verification) {
+                          EmailVerificationService verification, RegistrationRateLimiter registrationLimiter) {
         this.verification = verification;
+        this.registrationLimiter = registrationLimiter;
         this.authService = authService;
         this.sessionService = sessionService;
         this.cookies = cookies;
     }
 
+    /** 429 au-delà de REGISTER_MAX_ATTEMPTS tentatives par IP et par REGISTER_RATE_WINDOW. */
     @PostMapping("/register")
-    public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request,
+                                                         HttpServletRequest http) {
+        registrationLimiter.acquire(http.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 

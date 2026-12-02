@@ -34,6 +34,16 @@ describe('auth store', () => {
     expect('token' in auth.$state).toBe(false)
   })
 
+  it('drops any token field a response might contain (nothing readable by an XSS)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse(200, {
+      user: { id: 'u1', email: 'a@b.co' }, expiresAt: expiresIn(), token: 'eyJhbGciOiJIUzI1NiJ9.leaked.sig'
+    })))
+    const auth = useAuthStore()
+    await auth.login('a@b.co', 'secret123456')
+    expect(localStorage.getItem('learnai.session')).not.toContain('leaked')
+    expect(JSON.stringify(auth.$state)).not.toContain('leaked')
+  })
+
   it('extends the session only while logged in', () => {
     const auth = useAuthStore()
     auth.extendSession(expiresIn())

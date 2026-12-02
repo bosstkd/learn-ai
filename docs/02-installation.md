@@ -17,13 +17,17 @@
 | `MONGODB_PORT` | `27017` | Port MongoDB |
 | `MONGODB_DATABASE` | `learnai` | Nom de la base |
 | `SPRING_DATA_MONGODB_URI` | — | Alternative : URI MongoDB complète (remplace hôte/port/base) |
-| `JWT_SECRET` | vide | Secret de signature des jetons de session, au moins 32 caractères. Vide : clé aléatoire générée au démarrage (les sessions sont perdues à chaque redémarrage). |
+| `JWT_SECRET` | vide | Secret de signature des jetons de session, au moins 32 caractères. Prioritaire sur `JWT_SECRET_FILE`. |
+| `JWT_SECRET_FILE` | vide | Fichier contenant le secret (au moins 32 caractères). S'il n'existe pas, un secret aléatoire y est généré au premier démarrage (droits 600) puis réutilisé : les sessions survivent aux redémarrages. À placer sur un stockage persistant. |
+| `JWT_SECRET_REQUIRED` | `false` (`true` dans l'image Docker) | `true` : le backend refuse de démarrer si ni `JWT_SECRET` ni `JWT_SECRET_FILE` ne sont fournis. `false` (développement, tests) : clé aléatoire à chaque démarrage, sessions perdues au redémarrage. |
 | `JWT_TTL` | `P7D` | Durée d'inactivité au-delà de laquelle une session expire (format ISO-8601) |
 | `JWT_RENEW_AFTER` | `PT1H` | Ancienneté à partir de laquelle un jeton est renouvelé à la requête suivante ; doit être inférieure à `JWT_TTL` |
 | `COOKIE_SECURE` | `auto` | Attribut `Secure` du cookie de session : `auto` (si la requête d'origine est en HTTPS, d'après `X-Forwarded-Proto`), `true` ou `false` |
 | `SESSION_COOKIE_PATH` | `/` | Chemin du cookie de session (ex. `/test/learn-ai/` pour le restreindre au préfixe de l'application) |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Échecs de connexion consécutifs avant blocage de l'email |
 | `LOGIN_LOCK_DURATION` | `PT15M` | Durée du blocage (format ISO-8601) |
+| `REGISTER_MAX_ATTEMPTS` | `10` | Inscriptions tentées au plus par adresse IP cliente et par fenêtre (au-delà : 429) |
+| `REGISTER_RATE_WINDOW` | `PT1H` | Durée de la fenêtre de limitation des inscriptions (format ISO-8601) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
 | `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : de 10 à 15 questions et moins de 10 minutes estimées, sinon le démarrage échoue. |
@@ -46,6 +50,8 @@
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.
 
+Secret JWT en production : l'image Docker du backend définit `JWT_SECRET_REQUIRED=true`, elle ne démarre donc jamais avec une clé éphémère. Les fichiers compose fournissent `JWT_SECRET_FILE` (secret généré et conservé dans le volume `backend-secrets`) ; un `JWT_SECRET` défini dans `.env` est prioritaire. Changer de secret (ou supprimer le volume) déconnecte toutes les sessions.
+
 ### Interface (build)
 
 | Argument / variable | Défaut | Description |
@@ -58,7 +64,9 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 
 | Variable | Défaut | Description |
 |---|---|---|
-| `JWT_SECRET` | vide | Transmis au backend (à définir en recette) |
+| `JWT_SECRET` | vide | Transmis au backend (recommandé en recette, dans `.env`) |
+| `JWT_SECRET_FILE` | `/var/lib/learnai/jwt-secret` | Transmis au backend : secret généré au premier démarrage dans le volume nommé `backend-secrets` si `JWT_SECRET` est vide. Définir `JWT_SECRET_FILE=` (vide) dans `.env` pour exiger `JWT_SECRET`. |
+| `REGISTER_MAX_ATTEMPTS`, `REGISTER_RATE_WINDOW` | `10` (recette), `30` (test), `PT1H` | Transmis au backend (limitation des inscriptions par IP) |
 | `JWT_TTL` | `P7D` | Transmis au backend (expiration des sessions après inactivité) |
 | `JWT_RENEW_AFTER` | `PT1H` | Transmis au backend (délai de renouvellement des jetons) |
 | `COOKIE_SECURE` | `auto` | Transmis au backend (cookie de session `Secure`) |
@@ -68,7 +76,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `MAIL_PASSWORD` | vide | Transmis au backend. **À définir dans `.env`** : sans lui, l'envoi échoue et aucun nouveau compte ne peut être activé. |
 | `MAIL_PROTOCOL`, `MAIL_AUTH`, `MAIL_STARTTLS`, `MAIL_SSL`, `MAIL_DEBUG`, `MAIL_FROM_NAME`, `EMAIL_VERIFICATION_TTL` | voir backend (`MAIL_DEBUG` : `false`) | Transmis au backend |
 | `APP_PUBLIC_URL` | `/` (recette), `/test/learn-ai/` (test) | Transmis au backend (base du lien de vérification) |
-| `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB (4.4 ne requiert pas l'instruction CPU AVX ; utiliser `mongo:7` sur un processeur compatible) |
+| `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB. 4.4 n'est plus maintenue mais ne requiert pas l'instruction CPU AVX ; **cible : `mongo:7`** sur un processeur compatible (voir « Passer à MongoDB 7 »). |
 | `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
 | `MONGODB_DATABASE` | `learnai` | Recette uniquement : nom de la base |
 | `HTTP_PORT` | `80` | Recette uniquement : port publié en HTTP (redirige vers HTTPS) |
@@ -149,6 +157,7 @@ Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la c
 
 - Tout : `./devpilot-verify.sh` à la racine (compilation, tests backend, tests de la configuration de déploiement, tests Vitest, build de l'interface). Aucun service externe ni Docker n'est requis : les tests d'intégration utilisent un serveur MongoDB en mémoire.
 - Backend seul : `cd backend && mvn test`.
+- Tests sur un vrai MongoDB (Docker requis, ignorés sinon) : `cd backend && mvn test -Dtest=RealMongoIntegrationTest -Dlearnai.test.mongo-image=mongo:7` (image au choix, défaut `mongo:7`).
 - Interface seule : `cd frontend && npm test`.
 - Configuration de déploiement seule : `node --test deploy-tests/*.test.mjs` (fichiers compose, Dockerfiles, Nginx, script TLS ; `openssl` requis pour le test de génération de certificat, ignoré sinon).
 
@@ -156,10 +165,10 @@ Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la c
 
 Le pipeline `.github/workflows/ci.yml` (GitHub Actions) s'exécute à chaque push sur `main` et sur chaque pull request :
 
-1. `backend` : `mvn -B verify` (tests JUnit) ;
+1. `backend` : `mvn -B verify` (tests JUnit ; `RealMongoIntegrationTest` s'exécute sur un vrai MongoDB 7 via Testcontainers), puis le même test sur MongoDB 4.4 ;
 2. `frontend` : `npm ci`, `npm test` (tests Vitest) puis build ;
 3. `deployment` : tests de la configuration de déploiement ;
-4. `images` (seulement si les trois précédents réussissent) : validation des fichiers compose, construction des images, démarrage de la pile de recette, puis contrôle de `https://localhost/api/health` (200), de la page d'accueil en HTTPS et de la redirection HTTP → HTTPS ; la pile est ensuite arrêtée et ses volumes supprimés.
+4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : validation des fichiers compose, construction des images, démarrage de la pile de recette, puis contrôle de `https://localhost/api/health` (200), de la page d'accueil en HTTPS et de la redirection HTTP → HTTPS ; la pile est ensuite arrêtée et ses volumes supprimés.
 
 ## Déploiement en recette (HTTPS)
 
@@ -168,7 +177,10 @@ Prérequis : Docker et Docker Compose v2, ports 80 et 443 libres (ou `HTTP_PORT`
 1. Créer à la racine un fichier `.env` (jamais versionné) :
 
 ```bash
+# Facultatif : sinon un secret est généré et conservé dans le volume backend-secrets
 JWT_SECRET=<résultat de : openssl rand -base64 48>
+# Sur un processeur avec AVX (cible) :
+MONGO_IMAGE=mongo:7
 TLS_SERVER_NAME=recette.example.org
 APP_PUBLIC_URL=https://recette.example.org/
 # Boîte d'envoi des emails de vérification (hôte, port et adresse IONOS déjà par défaut)
@@ -190,7 +202,7 @@ Services démarrés :
 | Service | Rôle |
 |---|---|
 | `mongo` | Base MongoDB, données dans le volume nommé `mongo-data` |
-| `backend` | API Spring Boot (port 8080 interne, non publié) |
+| `backend` | API Spring Boot (port 8080 interne, non publié) ; secret JWT généré dans le volume `backend-secrets` |
 | `web` | Nginx : HTTPS (port 443 → 8443), HTTP (port 80 → 8080, redirection permanente vers HTTPS) ; sert l'interface et relaie `/api/` vers `backend` |
 
 ### Certificat TLS
@@ -212,7 +224,16 @@ git pull
 docker compose up -d --build
 ```
 
-Les données (volume `mongo-data`) et le certificat (volume `web-certs`) sont conservés ; la roadmap et le contenu des cours sont rechargés au démarrage du backend. `docker compose down -v` supprime les volumes, donc **toutes les données**.
+Les données (volume `mongo-data`), le secret JWT (volume `backend-secrets`) et le certificat (volume `web-certs`) sont conservés ; la roadmap et le contenu des cours sont rechargés au démarrage du backend. `docker compose down -v` supprime les volumes, donc **toutes les données**.
+
+### Passer à MongoDB 7
+
+`mongo:4.4` n'est plus maintenu ; il reste l'image par défaut uniquement parce que MongoDB 5 et plus exigent l'instruction CPU AVX. Vérifier la machine : `grep -c avx /proc/cpuinfo` (résultat non nul = compatible). Au démarrage, le backend écrit un avertissement dans son journal si la version de MongoDB est antérieure à 7.
+
+- Nouvelle installation : `MONGO_IMAGE=mongo:7` dans `.env`, puis `docker compose up -d --build`.
+- Installation existante (données en 4.4) : les fichiers de données ne peuvent pas être ouverts directement par MongoDB 7. Le plus simple est de passer par une sauvegarde : `mongodump` (voir « Sauvegarde et restauration ») avec l'image 4.4, `docker compose down`, suppression du volume `mongo-data` (`docker volume rm learn-ai_mongo-data`), `MONGO_IMAGE=mongo:7` dans `.env`, `docker compose up -d`, puis `mongorestore`. La montée de version en place (4.4 → 5.0 → 6.0 → 7.0 avec `setFeatureCompatibilityVersion` à chaque étape) est aussi possible.
+
+Le contrôle de santé du conteneur `mongo` fonctionne avec les deux versions (`mongosh` si présent, sinon `mongo`). La CI construit et démarre la pile avec les deux images.
 
 ## Environnement de test (DevPilot)
 

@@ -15,13 +15,13 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
 
 | Élément | Fichier | Rôle |
 |---|---|---|
-| Image backend | `backend/Dockerfile` | Deux étapes : compilation Maven puis JRE 17 seul ; utilisateur non root ; contrôle de santé sur `/api/health` |
+| Image backend | `backend/Dockerfile` | Deux étapes : compilation Maven puis JRE 17 seul ; utilisateur non root ; contrôle de santé sur `/api/health` ; `JWT_SECRET_REQUIRED=true` (secret JWT obligatoire) et dossier `/var/lib/learnai` (secret généré) |
 | Image web | `frontend/Dockerfile` | Deux étapes : build Vite (argument `BASE_HREF`) puis Nginx avec la configuration de `frontend/nginx/` |
 | Configuration Nginx | `frontend/nginx/` | `locations.conf` (interface, fallback SPA, relais `/api/`), `http.conf` (HTTP 8080), `https.conf` (HTTPS 8443 + redirection 8080 → HTTPS) |
 | Choix HTTP/HTTPS | `frontend/nginx/40-learnai-site.sh` | Exécuté au démarrage du conteneur : selon `TLS_ENABLED`, installe `http.conf` ou `https.conf` ; génère un certificat autosigné si aucun n'est fourni |
-| Recette | `docker-compose.yml` | `mongo` + `backend` + `web` en HTTPS, ports 80/443 publiés, volumes nommés `mongo-data` et `web-certs` |
+| Recette | `docker-compose.yml` | `mongo` + `backend` + `web` en HTTPS, ports 80/443 publiés, volumes nommés `mongo-data`, `backend-secrets` et `web-certs` |
 | Environnement de test | `docker-compose.devpilot.yml` | Même pile en HTTP (port 8080 exposé, sans port publié), derrière le proxy HTTPS de la plateforme, interface sous `/test/learn-ai/` |
-| Intégration continue | `.github/workflows/ci.yml` | Tests JUnit, Vitest et de configuration de déploiement, puis construction des images et démarrage de contrôle (HTTPS + santé) |
+| Intégration continue | `.github/workflows/ci.yml` | Tests JUnit (dont vrai MongoDB 7 et 4.4 via Testcontainers), Vitest et de configuration de déploiement, puis construction des images et démarrage de contrôle (HTTPS + santé) avec `mongo:4.4` et `mongo:7` |
 
 Ordre de démarrage : `mongo` (sain quand il répond à `ping`) → `backend` (sain quand `/api/health` renvoie 200) → `web`.
 
@@ -29,7 +29,7 @@ Ordre de démarrage : `mongo` (sain quand il répond à `ping`) → `backend` (s
 
 - `backend/src/main/java/com/learnai/`
   - `user/` : document `User` et `UserRepository`.
-  - `auth/` : `AuthController`, `AuthService`, DTO (`RegisterRequest`, `LoginRequest`, `AuthResponse`), exceptions métier, `JwtService`, `PasswordPolicy`, `SessionCookies` (cookie HttpOnly), `SessionService` (révocation à la déconnexion), `LoginAttemptService` (blocage après échecs), `EmailVerificationService` (jeton de vérification d'email : création, renvoi, confirmation), DTO `RegistrationResponse`, `VerifyEmailRequest`, `ResendVerificationRequest`.
+  - `auth/` : `AuthController`, `AuthService`, DTO (`RegisterRequest`, `LoginRequest`, `AuthResponse`), exceptions métier, `JwtService`, `PasswordPolicy`, `SessionCookies` (cookie HttpOnly), `SessionService` (révocation à la déconnexion), `LoginAttemptService` (blocage après échecs), `RegistrationRateLimiter` (limite d'inscriptions par IP), `JwtSecrets` (choix de la clé de signature), `EmailVerificationService` (jeton de vérification d'email : création, renvoi, confirmation), DTO `RegistrationResponse`, `VerifyEmailRequest`, `ResendVerificationRequest`.
   - `mail/` : `VerificationMailer` (interface d'envoi du lien), `SmtpVerificationMailer` (JavaMail), `LoggingVerificationMailer` (repli sans SMTP : lien dans le journal), `VerificationEmail` (texte de l'email, en anglais), `MailConfig` (construction du client SMTP à partir des variables `MAIL_*`).
   - `config/` : `SecurityConfig` (chaîne de sécurité stateless, encodeur BCrypt), `JwtAuthenticationFilter` (lit le JWT du cookie de session, refuse les sessions révoquées, renouvelle le cookie), `JsonAuthenticationEntryPoint` (réponse 401 JSON).
   - `roadmap/` : documents `Roadmap`, `Step`, `Course` et leurs dépôts, `RoadmapService` (calcul des statuts et de la progression), `RoadmapController` (`GET /api/roadmap`), `RoadmapSeeder` (script d'initialisation lancé au démarrage) ; données de base dans `src/main/resources/roadmap/ai-engineer.json`.
@@ -74,6 +74,14 @@ Collection `login_attempts` (compteur d'échecs de connexion, un document par em
 | `expiresAt` | date | Nettoyage automatique (index TTL `ttl_login_attempts`) 1 jour après le dernier échec ou la fin du blocage |
 
 Le document est supprimé à la première connexion réussie.
+
+Collection `registration_attempts` (limitation des inscriptions, un document par adresse IP cliente) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Adresse IP cliente |
+| `count` | entier | Tentatives d'inscription depuis le début de la fenêtre |
+| `expiresAt` | date | Fin de la fenêtre ; nettoyage automatique (index TTL `ttl_registration_attempts`). Une fenêtre échue est remise à zéro à la tentative suivante même si l'index TTL ne l'a pas encore supprimée. |
 
 Collection `revoked_sessions` (sessions fermées par une déconnexion) :
 
@@ -197,7 +205,7 @@ Règles (`PlacementRules`, fonctions pures), pour chaque thème : score = bonnes
 
 Application (`PlacementService.submit`) : réponses validées avant toute écriture (400 sinon) ; calcul des cours retenus (sauf ceux déjà validés par examen) et du point de départ (`RoadmapService.roadmapFor(userId, cours)`, roadmap simulée) ; puis **une seule écriture** : le document `placement_results` de l'apprenant est remplacé. La roadmap (`RoadmapService.effectiveProgress`, fonction pure) combine la progression d'apprentissage (`course_progress`) et les cours de ce document : un cours listé et non validé par examen est `VALIDATED` et signalé par `validatedByPlacement`. Il compte comme validé pour le déblocage et la progression, et reste accessible. Refaire le questionnaire remplace le document : les anciennes validations par positionnement disparaissent et le statut d'apprentissage (cours commencé, par exemple) réapparaît.
 
-Atomicité sans transaction : MongoDB est utilisé sans replica set (`mongo:4.4` autonome), donc sans transaction multi-documents. L'écriture d'un document étant atomique, un positionnement est appliqué entièrement ou pas du tout : en cas d'erreur, le résultat et les validations précédents restent intacts (testé par `PlacementAtomicityIntegrationTest`, qui simule l'échec de l'enregistrement).
+Atomicité sans transaction : MongoDB est utilisé sans replica set (serveur autonome, 4.4 ou 7), donc sans transaction multi-documents. L'écriture d'un document étant atomique, un positionnement est appliqué entièrement ou pas du tout : en cas d'erreur, le résultat et les validations précédents restent intacts (testé par `PlacementAtomicityIntegrationTest`, qui simule l'échec de l'enregistrement).
 
 Performance : la roadmap est chargée en cinq requêtes indexées (roadmap, étapes, cours, progression et résultat de positionnement de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 100 cours (modules) ; un test Vitest vérifie de même l'affichage de 100 modules en moins de 2 secondes.
 
@@ -215,6 +223,8 @@ Affichage côté interface : `components/statuses.js` regroupe les fonctions pur
 - Protection CSRF : pas de jeton CSRF ; le cookie `SameSite=Strict` n'est jamais envoyé par une requête venant d'un autre site, et l'API n'accepte que du JSON.
 - Expiration glissante (7 jours d'inactivité) : le filtre `JwtAuthenticationFilter` repose le cookie avec un nouveau jeton de la même session dès que le jeton présenté a plus de `JWT_RENEW_AFTER` (1 h) d'ancienneté, et indique la nouvelle échéance dans l'en-tête `X-Session-Expires`, que le client API transmet au store d'authentification. Sans requête pendant 7 jours, le jeton expire. La précision de l'inactivité est donc de 1 h.
 - Déconnexion (`POST /api/auth/logout`) : le `sid` de la session est inscrit dans `revoked_sessions` jusqu'à l'expiration maximale de ses jetons, et le cookie est effacé. Le filtre refuse ensuite tout jeton de cette session (même copié ou renouvelé) ; les autres appareils restent connectés. Le filtre consulte cette collection à chaque requête authentifiée (lecture par clé primaire).
+- Clé de signature des JWT (`JwtSecrets`) : `JWT_SECRET`, sinon fichier `JWT_SECRET_FILE` (généré aléatoirement au premier démarrage puis réutilisé), sinon refus de démarrer si `JWT_SECRET_REQUIRED=true` (valeur fixée dans l'image Docker) ; la clé aléatoire éphémère n'existe plus qu'en développement et en test.
+- Limitation des inscriptions (`RegistrationRateLimiter`) : au plus `REGISTER_MAX_ATTEMPTS` (10) appels à `POST /api/auth/register` par adresse IP cliente et par fenêtre fixe `REGISTER_RATE_WINDOW` (1 h), qu'ils réussissent ou non : les réponses 409 comptent, ce qui freine l'énumération des comptes et la création en masse. Compteur dans la collection `registration_attempts` (`_id` = IP, `count`, `expiresAt` + index TTL), incrément atomique `findAndModify` avec upsert, partagé entre instances. Au-delà : 429 + `Retry-After`. L'adresse cliente vient de `X-Forwarded-For`, que Nginx **écrase** avec `$remote_addr` (un client ne peut pas la forger). Derrière un autre proxy (environnement de test), tous les utilisateurs partagent l'adresse du proxy : la limite y est relevée à 30.
 - Blocage après échecs (`LoginAttemptService`) : 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) bloquent l'email 15 minutes (`LOGIN_LOCK_DURATION`), réponse 429. Incrément atomique (`findAndModify`). Pendant le blocage, le mot de passe n'est pas vérifié. Les emails inconnus sont traités à l'identique, pour ne pas révéler l'existence d'un compte.
 - Toutes les routes API exigent la session, sauf l'inscription, la vérification d'email et son renvoi, la connexion, la déconnexion, les images des cours (`/api/courses/assets/**`) et les sondes de santé (`/api/health`, `/actuator/health`) ; sinon 401 JSON. Les réponses de l'API sont marquées `no-store` (en-têtes par défaut de Spring Security), comme la page `index.html` servie par Nginx, pour qu'aucune page protégée ne soit restaurée depuis le cache après déconnexion.
 - Côté interface, le store ne garde que l'utilisateur et l'échéance (`expiresAt`) ; une échéance dépassée est traitée comme une déconnexion. Les gardes du routeur (`requiresAuth`) s'appliquent à chaque navigation, y compris le retour arrière : après déconnexion, toute page protégée renvoie vers `/login` sans requête à l'API. Une réponse 401 ferme aussi la session locale.
@@ -226,7 +236,7 @@ Affichage côté interface : `components/statuses.js` regroupe les fonctions pur
 - **Ancrage de l'information** : sections courtes (5 minutes au plus), encadrés « Remember » / moyens mnémotechniques et « Key takeaways » en fin de section, rappel des points clés à la fin du cours.
 
 - **Préfixe d'URL** : l'interface est construite avec `BASE_HREF` (base Vite et historique du routeur) et appelle l'API relativement à ce préfixe, ce qui permet de la servir sous un sous-chemin.
-- **Tests** : Vitest + Vue Test Utils pour l'interface ; tests d'intégration `@SpringBootTest` + MockMvc pour l'API, sur un serveur MongoDB en mémoire (mongo-java-server) afin de ne dépendre ni de Docker ni d'un service externe.
+- **Tests** : Vitest + Vue Test Utils pour l'interface ; tests d'intégration `@SpringBootTest` + MockMvc pour l'API, sur un serveur MongoDB en mémoire (mongo-java-server) afin de ne dépendre ni de Docker ni d'un service externe. mongo-java-server n'étant qu'une simulation (pas d'index TTL actif, concurrence et commandes serveur différentes), `RealMongoIntegrationTest` rejoue sur un vrai MongoDB (Testcontainers, `mongo:7` par défaut, 4.4 aussi en CI) les points sensibles : index uniques et TTL, cycle inscription → vérification → roadmap → déconnexion (révocation), santé, atomicité du compteur d'inscriptions sous concurrence. Il est ignoré automatiquement sans Docker (`devpilot-verify.sh`) et exécuté par la CI GitHub.
 - **TLS terminé par Nginx** en recette (TLS 1.2 et 1.3) : le backend reçoit `X-Forwarded-Proto: https` et pose un cookie de session `Secure`. Le même conteneur sait fonctionner en HTTP simple (`TLS_ENABLED=false`) lorsqu'un proxy amont assure déjà HTTPS.
 - **Tests de la configuration de déploiement** (`deploy-tests/`, runner `node:test`, sans dépendance) : structure des fichiers compose (volumes nommés, ordre de démarrage), Dockerfiles multi-étapes, configuration Nginx et script de choix HTTP/HTTPS (exécuté réellement, génération du certificat comprise). Docker n'étant pas requis, le démarrage réel des conteneurs est contrôlé par la CI.
-- **MongoDB 4.4 en conteneur** : choisi par défaut car les versions 5 et plus exigent l'instruction CPU AVX ; remplaçable via `MONGO_IMAGE`.
+- **MongoDB** : cible `mongo:7` (testée en CI) ; `mongo:4.4`, plus maintenu, reste l'image par défaut uniquement pour les machines sans AVX (MongoDB 5 et plus l'exigent), remplaçable via `MONGO_IMAGE`. `MongoVersionCheck` journalise un avertissement au démarrage si la version est antérieure à 7. Le driver Java utilisé supporte les deux versions.

@@ -1,0 +1,154 @@
+package com.learnai;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.learnai.auth.RegistrationRateLimitedException;
+import com.learnai.auth.RegistrationRateLimiter;
+import com.learnai.health.MongoVersionCheck;
+import com.learnai.support.Accounts;
+import com.learnai.support.RealMongo;
+import com.learnai.support.RecordingMailer;
+import com.learnai.support.Sessions;
+import com.learnai.user.User;
+import com.learnai.user.UserRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.bson.Document;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/**
+ * Dette « base de test simulée » : parcours et comportements propres au serveur vérifiés sur un VRAI
+ * MongoDB (Testcontainers, {@code mongo:7} par défaut). Ignoré si Docker n'est pas disponible (poste
+ * de développement, devpilot-verify.sh) ; exécuté par la CI GitHub (Docker présent).
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest
+@AutoConfigureMockMvc
+class RealMongoIntegrationTest {
+
+    private static final String PASSWORD = "secret123456";
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        RealMongo.register(registry);
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private MongoTemplate mongo;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private RecordingMailer mailer;
+
+    @Autowired
+    private MongoVersionCheck versionCheck;
+
+    @BeforeEach
+    void cleanUp() {
+        users.deleteAll();
+        mailer.clear();
+    }
+
+    private Map<String, Document> indexes(String collection) {
+        Map<String, Document> byName = new HashMap<>();
+        for (Document index : mongo.getCollection(collection).listIndexes()) {
+            byName.put(index.getString("name"), index);
+        }
+        return byName;
+    }
+
+    @Test
+    void serverVersionIsTheExpectedOne() {
+        assertThat(versionCheck.serverVersion()).isNotBlank();
+        String expectedMajor = RealMongo.IMAGE.replaceAll("^mongo:(\\d+).*$", "$1");
+        if (expectedMajor.matches("\\d+")) {
+            assertThat(versionCheck.serverVersion()).startsWith(expectedMajor + ".");
+        }
+    }
+
+    @Test
+    void uniqueAndTtlIndexesAreCreatedByTheServer() {
+        assertThat(indexes("users").get("uk_users_email").getBoolean("unique")).isTrue();
+        for (String[] ttl : new String[][] {{"revoked_sessions", "ttl_revoked_sessions"},
+                {"login_attempts", "ttl_login_attempts"}, {"registration_attempts", "ttl_registration_attempts"}}) {
+            Document index = indexes(ttl[0]).get(ttl[1]);
+            assertThat(index).as(ttl[1]).isNotNull();
+            assertThat(((Number) index.get("expireAfterSeconds")).longValue()).isZero();
+        }
+        users.save(new User("dup@example.com", "hash", java.time.Instant.now()));
+        assertThatThrownBy(() -> users.save(new User("dup@example.com", "hash", java.time.Instant.now())))
+                .isInstanceOf(DuplicateKeyException.class);
+    }
+
+    @Test
+    void fullSessionLifecycleWorksOnARealServer() throws Exception {
+        String token = Sessions.token(Accounts.register(mvc, mailer, "ada@example.com", PASSWORD));
+
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("ai-engineer"));
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ada@example.com\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isConflict());
+
+        mvc.perform(post("/api/auth/logout").cookie(Sessions.cookie(token))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/health")).andExpect(status().isOk());
+    }
+
+    @Test
+    void registrationLimiterIsAtomicUnderConcurrency() throws Exception {
+        RegistrationRateLimiter limiter = new RegistrationRateLimiter(mongo, Clock.systemUTC(), 10, Duration.ofHours(1));
+        String client = "198.51.100." + System.nanoTime() % 200;
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Callable<Boolean>> calls = new ArrayList<>();
+            for (int i = 0; i < 25; i++) {
+                calls.add(() -> {
+                    try {
+                        limiter.acquire(client);
+                        return true;
+                    } catch (RegistrationRateLimitedException e) {
+                        return false;
+                    }
+                });
+            }
+            int accepted = 0;
+            for (Future<Boolean> result : pool.invokeAll(calls)) {
+                accepted += result.get() ? 1 : 0;
+            }
+            assertThat(accepted).isEqualTo(10);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+}

@@ -21,9 +21,13 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+      # Docker est disponible sur le runner : RealMongoIntegrationTest s'exécute sur un vrai MongoDB 7 (Testcontainers).
       - name: Tests et packaging
         working-directory: backend
         run: mvn -B verify
+      - name: Tests sur vrai MongoDB 4.4 (image par défaut des machines sans AVX)
+        working-directory: backend
+        run: mvn -B test -Dtest=RealMongoIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false -Dlearnai.test.mongo-image=mongo:4.4
 
   frontend:
     name: Frontend (Vitest)
@@ -57,9 +61,16 @@ jobs:
         run: node --test deploy-tests/*.test.mjs
 
   images:
-    name: Images Docker
+    name: Images Docker (${{ matrix.mongo }})
     needs: [backend, frontend, deployment]
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 4.4 : défaut (machines sans AVX) ; 7 : cible sur infrastructure compatible.
+        mongo: ["mongo:4.4", "mongo:7"]
+    env:
+      MONGO_IMAGE: ${{ matrix.mongo }}
     steps:
       - uses: actions/checkout@v4
       - name: Validation des fichiers compose

@@ -15,8 +15,12 @@ spring:
 app:
   jwt:
     # Expiration glissante : la session expire après JWT_TTL sans requête authentifiée.
-    # Secret HMAC (>= 32 octets) fourni par variable d'environnement. Vide => clé aléatoire au démarrage.
+    # Secret HMAC (>= 32 octets) fourni par variable d'environnement (prioritaire).
     secret: ${JWT_SECRET:}
+    # Sinon : fichier lu au démarrage, généré aléatoirement s'il n'existe pas (à placer sur un volume persistant).
+    secret-file: ${JWT_SECRET_FILE:}
+    # true (image Docker) => démarrage refusé sans JWT_SECRET ni JWT_SECRET_FILE ; false => clé aléatoire (dev).
+    secret-required: ${JWT_SECRET_REQUIRED:false}
     ttl: ${JWT_TTL:P7D}
     # Ancienneté au-delà de laquelle un jeton est renouvelé à chaque requête authentifiée.
     renew-after: ${JWT_RENEW_AFTER:PT1H}
@@ -24,6 +28,10 @@ app:
     # Cookie HttpOnly portant le JWT. auto = Secure si la requête arrive en HTTPS (X-Forwarded-Proto).
     cookie-secure: ${COOKIE_SECURE:auto}
     cookie-path: ${SESSION_COOKIE_PATH:/}
+  registration:
+    # Limite d'inscriptions par adresse IP cliente (anti-énumération et anti-création en masse).
+    max-attempts: ${REGISTER_MAX_ATTEMPTS:10}
+    window: ${REGISTER_RATE_WINDOW:PT1H}
   login:
     # Blocage temporaire après N échecs de connexion consécutifs.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}

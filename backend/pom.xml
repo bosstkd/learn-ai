@@ -78,6 +78,17 @@
             <version>${mongo-java-server.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <!-- Tests sur un vrai MongoDB (conteneur Docker) ; ignorés si Docker est absent. Version gérée par Spring Boot. -->
+            <groupId>org.testcontainers</groupId>
+            <artifactId>mongodb</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

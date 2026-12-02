@@ -6,6 +6,7 @@ import com.learnai.auth.EmailNotVerifiedException;
 import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
 import com.learnai.auth.InvalidVerificationTokenException;
+import com.learnai.auth.RegistrationRateLimitedException;
 import com.learnai.course.CourseLockedException;
 import com.learnai.course.CourseNotFoundException;
 import com.learnai.placement.InvalidPlacementAnswersException;
@@ -56,6 +57,14 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleAccountLocked(AccountLockedException e) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, e.getRetryAfter().toSeconds())))
+                .body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(RegistrationRateLimitedException.class)
+    public ResponseEntity<ApiError> handleRegistrationRateLimited(RegistrationRateLimitedException e) {
+        long seconds = (e.getRetryAfter().toMillis() + 999) / 1000; // arrondi supérieur
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, seconds)))
                 .body(new ApiError(e.getMessage(), Map.of()));
     }
 

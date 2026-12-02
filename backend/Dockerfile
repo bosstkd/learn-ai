@@ -8,8 +8,11 @@ RUN mvn -B -q -DskipTests package
 
 # Étape 2 : exécution
 FROM eclipse-temurin:17-jre
-RUN useradd --system --uid 1001 app
+RUN useradd --system --uid 1001 app \
+    && mkdir -p /var/lib/learnai && chown app /var/lib/learnai && chmod 700 /var/lib/learnai
 WORKDIR /app
+# Production : refus de démarrer sans secret JWT (JWT_SECRET, ou JWT_SECRET_FILE généré sur un volume).
+ENV JWT_SECRET_REQUIRED=true
 COPY --from=build /build/target/learn-ai-backend-*.jar /app/app.jar
 USER app
 EXPOSE 8080

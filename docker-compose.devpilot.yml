@@ -2,13 +2,15 @@
 # Recette en HTTPS : voir docker-compose.yml.
 services:
   mongo:
-    # MongoDB 4.4 : ne requiert pas AVX (MongoDB >= 5 l'exige). Surchargeable via MONGO_IMAGE.
+    # MongoDB 4.4 (plus maintenu) par défaut car il ne requiert pas AVX (MongoDB >= 5 l'exige).
+    # Sur une machine AVX : MONGO_IMAGE=mongo:7 (cible ; version testée en CI, voir docs/02-installation.md).
     image: ${MONGO_IMAGE:-mongo:4.4}
     restart: unless-stopped
     volumes:
       - mongo-data:/data/db
     healthcheck:
-      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      # mongosh (MongoDB >= 6) ou mongo (4.4) : même contrôle quelle que soit l'image.
+      test: ["CMD-SHELL", "if command -v mongosh >/dev/null 2>&1; then mongosh --quiet --eval 'db.adminCommand({ping: 1}).ok'; else mongo --quiet --eval 'db.adminCommand({ping: 1}).ok'; fi | grep -q 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -21,8 +23,11 @@ services:
       MONGODB_HOST: mongo
       MONGODB_PORT: "27017"
       MONGODB_DATABASE: learnai
-      # Fournir un secret >= 32 caractères ; vide => clé aléatoire à chaque démarrage.
+      # Secret >= 32 caractères (openssl rand -base64 48) dans .env ; sinon secret généré au premier
+      # démarrage dans JWT_SECRET_FILE (volume backend-secrets) : sessions conservées au redémarrage.
+      # Sans l'un ni l'autre, l'image refuse de démarrer (JWT_SECRET_REQUIRED=true).
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_SECRET_FILE: ${JWT_SECRET_FILE-/var/lib/learnai/jwt-secret}
       # Session expirée après JWT_TTL d'inactivité (jeton renouvelé au-delà de JWT_RENEW_AFTER).
       JWT_TTL: ${JWT_TTL:-P7D}
       JWT_RENEW_AFTER: ${JWT_RENEW_AFTER:-PT1H}
@@ -31,6 +36,9 @@ services:
       # Blocage du compte après N échecs de connexion consécutifs.
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
       LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-PT15M}
+      # Inscriptions par adresse IP cliente et par fenêtre (au-delà : 429).
+      REGISTER_MAX_ATTEMPTS: ${REGISTER_MAX_ATTEMPTS:-30}
+      REGISTER_RATE_WINDOW: ${REGISTER_RATE_WINDOW:-PT1H}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
@@ -48,6 +56,8 @@ services:
       EMAIL_VERIFICATION_TTL: ${EMAIL_VERIFICATION_TTL:-P1D}
       # Adresse publique de l'interface pour le lien (URL absolue recommandée, sinon hôte de la requête + chemin).
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-/test/learn-ai/}
+    volumes:
+      - backend-secrets:/var/lib/learnai
     depends_on:
       mongo:
         condition: service_healthy
@@ -71,3 +81,4 @@ services:
 
 volumes:
   mongo-data:
+  backend-secrets:

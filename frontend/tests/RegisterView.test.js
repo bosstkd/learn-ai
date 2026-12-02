@@ -125,6 +125,19 @@ describe('RegisterView', () => {
     expect(auth.user).toBeNull()
   })
 
+  it('displays the rate-limit message when too many sign-ups come from the same network', async () => {
+    const message = 'Too many sign-up attempts from your network. Please try again in 60 minutes.'
+    fetchMock.mockReturnValue(jsonResponse(429, { message, errors: {} }, { 'Retry-After': '3600' }))
+    const { wrapper, router, auth } = await mountAt('/register')
+
+    await fill(wrapper, 'ada@example.com', 'secret123456')
+
+    expect(wrapper.get('[data-test="global-error"]').text()).toBe(message)
+    expect(wrapper.find('[data-test="email-error"]').exists()).toBe(false)
+    expect(router.currentRoute.value.name).toBe('register')
+    expect(auth.user).toBeNull()
+  })
+
   it('displays a global message when the server is unreachable', async () => {
     fetchMock.mockRejectedValue(new TypeError('network'))
     const { wrapper } = await mountAt('/register')
