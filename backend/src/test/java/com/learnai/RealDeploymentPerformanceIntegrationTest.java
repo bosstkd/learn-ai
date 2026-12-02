@@ -24,15 +24,15 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.condition.EnabledIf;
 
 /**
  * Critère « tableau de bord en moins de 2 s avec 100 modules » mesuré sans simulation : vrai serveur HTTP
  * (Tomcat sur un port réel, client {@link HttpClient}, cookies et sérialisation compris) et VRAI MongoDB
- * (Testcontainers), cache de structure vide au départ. Ignoré sans Docker ; exécuté par la CI.
+ * (Testcontainers), cache de structure vide au départ. Ignoré sans Docker ni serveur externe (LEARNAI_TEST_MONGO) ; exécuté par la CI et par scripts/real-mongo-tests.sh.
  * Le test navigateur correspondant est {@code e2e/tests/dashboard.spec.mjs} (Playwright, pile Docker complète).
  */
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("com.learnai.support.RealMongo#available")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class RealDeploymentPerformanceIntegrationTest {
 

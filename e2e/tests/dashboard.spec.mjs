@@ -2,6 +2,7 @@
 // relié par Nginx (HTTPS) au backend et à un vrai MongoDB (pile docker compose + e2e/docker-compose.e2e.yml).
 import { test, expect } from '@playwright/test'
 import { execSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -11,6 +12,20 @@ const LOGS_CMD = process.env.E2E_LOGS_CMD
 const MODULES = 100
 const MAX_MS = 2000
 const PASSWORD = 'e2e-password-' + Date.now()
+
+/** Preuve de travail d'inscription (comme le navigateur) : SHA-256(challenge:nonce) avec `difficulty` bits à zéro. */
+function solve(challenge, difficulty) {
+  for (let nonce = 0; ; nonce++) {
+    const hash = createHash('sha256').update(`${challenge}:${nonce}`).digest()
+    let bits = 0
+    for (const byte of hash) {
+      if (byte === 0) { bits += 8; continue }
+      bits += Math.clz32(byte) - 24
+      break
+    }
+    if (bits >= difficulty) return String(nonce)
+  }
+}
 
 /** Jeton du lien de vérification écrit dans le journal du backend (MAIL_HOST vide). */
 function verificationToken(email) {
@@ -29,7 +44,9 @@ test('login then dashboard with 100 modules in under 2 seconds (real browser, re
   // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
   const csrf = await (await request.get('api/auth/csrf')).json()
   const headers = { [csrf.headerName]: csrf.token }
-  const register = await request.post('api/auth/register', { data: { email, password: PASSWORD }, headers })
+  const { challenge, difficulty } = await (await request.get('api/auth/register-challenge')).json()
+  const proof = { challenge, nonce: solve(challenge, difficulty) }
+  const register = await request.post('api/auth/register', { data: { email, password: PASSWORD, proof }, headers })
   expect(register.status()).toBe(201)
   const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) }, headers })
   expect(verify.ok()).toBeTruthy()

@@ -44,8 +44,10 @@ services:
       # Cache mémoire des sessions révoquées (délai de prise en compte entre plusieurs backends ; PT0S = sans cache).
       SESSION_REVOCATION_CACHE_TTL: ${SESSION_REVOCATION_CACHE_TTL:-PT30S}
       # Inscriptions par adresse IP cliente et par fenêtre (au-delà : 429).
-      REGISTER_MAX_ATTEMPTS: ${REGISTER_MAX_ATTEMPTS:-30}
+      REGISTER_MAX_ATTEMPTS: ${REGISTER_MAX_ATTEMPTS:-10}
       REGISTER_RATE_WINDOW: ${REGISTER_RATE_WINDOW:-PT1H}
+      # Preuve de travail exigée à chaque inscription (~2^n empreintes SHA-256 dans le navigateur ; 0 = désactivée).
+      REGISTER_POW_DIFFICULTY: ${REGISTER_POW_DIFFICULTY:-17}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
@@ -80,6 +82,9 @@ services:
     environment:
       # HTTP sur 8080 : le TLS est assuré par le proxy amont de l'environnement de test.
       TLS_ENABLED: "false"
+      # web n'est joignable que par le proxy amont (aucun port publié) : son X-Forwarded-For donne l'adresse
+      # réelle de chaque visiteur (limites par IP), au lieu de l'adresse du proxy partagée par tous.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}
     depends_on:
       backend:
         condition: service_healthy

@@ -3,6 +3,7 @@ package com.learnai.web;
 import com.learnai.auth.AccountLockedException;
 import com.learnai.auth.EmailAlreadyUsedException;
 import com.learnai.auth.EmailNotVerifiedException;
+import com.learnai.auth.InvalidRegistrationProofException;
 import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
 import com.learnai.auth.InvalidVerificationTokenException;
@@ -100,6 +101,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidVerificationTokenException.class)
     public ResponseEntity<ApiError> handleInvalidVerificationToken(InvalidVerificationTokenException e) {
         return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of("token", e.getMessage())));
+    }
+
+    @ExceptionHandler(InvalidRegistrationProofException.class)
+    public ResponseEntity<ApiError> handleInvalidRegistrationProof(InvalidRegistrationProofException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of()));
     }
 
     @ExceptionHandler(EmailAlreadyUsedException.class)

@@ -38,14 +38,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.condition.EnabledIf;
 
 /**
  * Dette « base de test simulée » : parcours et comportements propres au serveur vérifiés sur un VRAI
- * MongoDB (Testcontainers, {@code mongo:7} par défaut). Ignoré si Docker n'est pas disponible (poste
- * de développement, devpilot-verify.sh) ; exécuté par la CI GitHub (Docker présent).
+ * MongoDB (Testcontainers, {@code mongo:7} par défaut). Ignoré sans Docker ni serveur externe ;
+ * exécuté par la CI GitHub et en local sans Docker par {@code scripts/real-mongo-tests.sh} (mongod 4.4).
  */
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("com.learnai.support.RealMongo#available")
 @SpringBootTest
 @AutoConfigureMockMvc
 class RealMongoIntegrationTest {
@@ -89,8 +89,8 @@ class RealMongoIntegrationTest {
     @Test
     void serverVersionIsTheExpectedOne() {
         assertThat(versionCheck.serverVersion()).isNotBlank();
-        String expectedMajor = RealMongo.IMAGE.replaceAll("^mongo:(\\d+).*$", "$1");
-        if (expectedMajor.matches("\\d+")) {
+        String expectedMajor = RealMongo.expectedMajor();
+        if (expectedMajor != null) {
             assertThat(versionCheck.serverVersion()).startsWith(expectedMajor + ".");
         }
     }

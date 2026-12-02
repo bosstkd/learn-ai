@@ -8,6 +8,8 @@
 #                        Surveillance du certificat (TLS_WATCH_INTERVAL s, 0 = off) : tout changement régénère la
 #                        configuration (HSTS compris) et recharge Nginx (learnai-cert-watch.sh).
 #   TLS_ENABLED=false -> HTTP sur 8080 (défaut ; TLS et HSTS assurés par un proxy amont).
+# TRUSTED_PROXIES : adresses/plages (CIDR, séparées par espaces ou virgules) des proxys amont de confiance ;
+#   leur X-Forwarded-For donne l'adresse cliente réelle (limites par IP du backend). Vide = aucun (défaut).
 # LEARNAI_SITE_RENDER_ONLY=1 : régénère seulement la configuration (appel par la surveillance).
 set -eu
 
@@ -27,6 +29,8 @@ WATCH_INTERVAL="${TLS_WATCH_INTERVAL:-60}"
 WATCH_STATE="${TLS_WATCH_STATE:-/var/run/learnai-cert.sum}"
 WATCHER="${LEARNAI_CERT_WATCHER:-/usr/local/bin/learnai-cert-watch.sh}"
 RENDER_ONLY="${LEARNAI_SITE_RENDER_ONLY:-0}"
+REAL_IP_CONF="${LEARNAI_REAL_IP_CONF:-/etc/nginx/learnai-real-ip.conf}"
+TRUSTED_PROXIES="${TRUSTED_PROXIES:-}"
 
 log() { echo "learnai-site: $*"; }
 die() { log "$*" >&2; exit 1; }
@@ -48,6 +52,30 @@ write_headers() { # write_headers on|off
       > "$HEADERS_CONF"
   fi
 }
+
+# Proxys amont de confiance : Nginx remplace $remote_addr par l'adresse la plus à droite de X-Forwarded-For
+# qui n'est pas un proxy de confiance (real_ip_recursive) ; une valeur forgée par le client reste ignorée.
+write_real_ip() {
+  proxies=$(printf '%s' "$TRUSTED_PROXIES" | tr ',' ' ')
+  {
+    echo "# Généré par 40-learnai-site.sh à partir de TRUSTED_PROXIES."
+    if [ -n "$(printf '%s' "$proxies" | tr -d ' ')" ]; then
+      for proxy in $proxies; do
+        case "$proxy" in
+          *[!0-9A-Fa-f.:/]*) die "valeur invalide dans TRUSTED_PROXIES : $proxy (adresse IP ou plage CIDR attendue)" ;;
+        esac
+        echo "set_real_ip_from $proxy;"
+      done
+      echo "real_ip_header X-Forwarded-For;"
+      echo "real_ip_recursive on;"
+    fi
+  } > "$REAL_IP_CONF.tmp" || exit 1
+  mv "$REAL_IP_CONF.tmp" "$REAL_IP_CONF"
+  if grep -q set_real_ip_from "$REAL_IP_CONF"; then
+    log "adresse cliente lue dans X-Forwarded-For des proxys de confiance : $proxies"
+  fi
+}
+write_real_ip
 
 case "$TLS_ENABLED" in
   true|TRUE|1|yes)

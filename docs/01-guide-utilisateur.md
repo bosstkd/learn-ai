@@ -16,7 +16,7 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
    - au moins 12 caractères (72 au plus) ;
    - au moins une lettre ;
    - au moins un chiffre.
-4. Cliquez sur **Create account**.
+4. Cliquez sur **Create account**. Avant d'envoyer le formulaire, votre navigateur effectue automatiquement un court calcul de vérification (en général moins d'une seconde, quelques secondes sur un appareil lent) : il protège l'application contre la création de comptes en masse, vous n'avez rien à faire. Si le message **The sign-up check failed or expired. Please try again.** s'affiche, cliquez simplement à nouveau sur **Create account**.
 5. Votre compte est créé mais **pas encore actif** : la page affiche **Check your inbox** et un email intitulé **Confirm your email address - learn AI** est envoyé à l'adresse saisie.
 6. Ouvrez cet email et cliquez sur le lien qu'il contient (valable 24 heures, utilisable une seule fois). La page **Email confirmation** s'ouvre, confirme votre adresse, vous connecte automatiquement et vous redirige vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
 

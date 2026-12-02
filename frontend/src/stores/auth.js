@@ -3,6 +3,7 @@
 // afficher l'interface et protéger les routes sans appel réseau. Le backend reste seul juge (401).
 import { defineStore } from 'pinia'
 import * as api from '../services/api'
+import { solveChallenge } from '../proofOfWork'
 
 export const STORAGE_KEY = 'learnai.session'
 
@@ -46,9 +47,14 @@ export const useAuthStore = defineStore('auth', {
     async login(email, password) {
       this.startSession(await api.login(email, password))
     },
-    /** Crée le compte sans ouvrir de session (email à confirmer) ; renvoie la réponse du serveur. */
+    /**
+     * Crée le compte sans ouvrir de session (email à confirmer) ; renvoie la réponse du serveur.
+     * Résout d'abord la preuve de travail demandée par le serveur (anti-création de comptes en masse).
+     */
     async register(email, password) {
-      return api.register(email, password)
+      const { challenge, difficulty } = await api.getRegisterChallenge()
+      const proof = difficulty > 0 ? { challenge, nonce: await solveChallenge(challenge, difficulty) } : null
+      return api.register(email, password, proof)
     },
     /** Mot de passe changé (identifiants actuels requis) : la session est ouverte. */
     async changePassword(email, currentPassword, newPassword) {

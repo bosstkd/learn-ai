@@ -22,6 +22,7 @@ const WATCH_SCRIPT = join(NGINX_DIR, 'learnai-cert-watch.sh')
 const ACME_SCRIPT = join(ROOT, 'acme/learnai-acme.sh')
 const ACME_HOOK = join(ROOT, 'acme/learnai-acme-deploy-hook.sh')
 const HEADERS_PATH = '/etc/nginx/learnai-security-headers.conf'
+const REAL_IP_PATH = '/etc/nginx/learnai-real-ip.conf'
 const hasOpenssl = spawnSync('openssl', ['version']).status === 0
 
 const compose = (file, env = {}) => loadCompose(join(ROOT, file), env)
@@ -156,6 +157,11 @@ describe('docker compose', () => {
     assert.deepEqual(services.web.expose, ['8080'])
     assert.equal(environmentOf(services.web).TLS_ENABLED, 'false')
     assert.equal(services.web.build.args.BASE_HREF, '/test/learn-ai/')
+    // Derrière le proxy amont de l'environnement de test (web n'est joignable que par lui) : adresse réelle
+    // lue dans X-Forwarded-For, donc limite d'inscription par visiteur, à sa valeur normale.
+    assert.equal(environmentOf(services.web).TRUSTED_PROXIES, '10.0.0.0/8 172.16.0.0/12 192.168.0.0/16')
+    assert.equal(environmentOf(services.backend).REGISTER_MAX_ATTEMPTS, '10')
+    assert.equal(environmentOf(services.backend).REGISTER_POW_DIFFICULTY, '17')
   })
 })
 
@@ -209,9 +215,14 @@ describe('image backend', () => {
 // --- Nginx ------------------------------------------------------------------------------------------------
 
 /** Configuration de site parsée, includes résolus (gabarits du dépôt + fichier d'en-têtes donné). */
-function loadSite(text, file, headersFile) {
+/** Fichier généré par 40-learnai-site.sh sans proxy de confiance (TRUSTED_PROXIES vide). */
+const NO_REAL_IP = join(mkdtempSync(join(tmpdir(), 'learnai-real-ip-')), 'real-ip.conf')
+writeFileSync(NO_REAL_IP, '# aucun proxy de confiance\n')
+
+function loadSite(text, file, headersFile, realIpFile = NO_REAL_IP) {
   const resolve = (path) => {
     if (path === HEADERS_PATH) return headersFile
+    if (path === REAL_IP_PATH) return realIpFile
     if (path.startsWith('/etc/nginx/learnai/')) return join(NGINX_DIR, path.slice('/etc/nginx/learnai/'.length))
     return null
   }
@@ -326,6 +337,7 @@ function sandbox() {
     templates,
     target: join(dir, 'default.conf'),
     headers: join(dir, 'security-headers.conf'),
+    realIp: join(dir, 'real-ip.conf'),
     certs: join(dir, 'certs'),
     state: join(dir, 'cert.sum'),
     nginxLog: () => (existsSync(join(dir, 'nginx.log')) ? readFileSync(join(dir, 'nginx.log'), 'utf8') : '')
@@ -338,6 +350,7 @@ function boxEnv(box, env) {
     LEARNAI_NGINX_DIR: box.templates,
     NGINX_SITE_CONF: box.target,
     LEARNAI_HEADERS_CONF: box.headers,
+    LEARNAI_REAL_IP_CONF: box.realIp,
     TLS_CERT_DIR: box.certs,
     TLS_WATCH_STATE: box.state,
     TLS_WATCH_INTERVAL: '0',
@@ -349,7 +362,7 @@ function boxEnv(box, env) {
 
 const run = (box, env) => spawnSync('sh', [SITE_SCRIPT], { encoding: 'utf8', env: boxEnv(box, env) })
 const watchOnce = (box, env) => spawnSync('sh', [WATCH_SCRIPT, '--once'], { encoding: 'utf8', env: boxEnv(box, env) })
-const site = (box) => loadSite(readFileSync(box.target, 'utf8'), box.target, box.headers)
+const site = (box) => loadSite(readFileSync(box.target, 'utf8'), box.target, box.headers, box.realIp)
 
 function withBox(fn) {
   const box = sandbox()
@@ -379,6 +392,39 @@ function installCertificate(box, { crt, key }) {
 }
 
 const HSTS = ['Strict-Transport-Security', 'max-age=31536000', 'always']
+
+describe('adresse cliente réelle derrière un proxy de confiance (TRUSTED_PROXIES)', () => {
+  test('par défaut : aucun proxy de confiance, $remote_addr = pair TCP', () => withBox((box) => {
+    const result = run(box, {})
+    assert.equal(result.status, 0, result.stderr)
+    const server = serverOn(site(box), 8080)
+    assert.equal(all(server, 'set_real_ip_from').length, 0)
+    assert.equal(all(server, 'real_ip_header').length, 0)
+  }))
+
+  test('plages listées : X-Forwarded-For lu seulement depuis ces proxys, récursivement (HTTP et HTTPS)', { skip: !hasOpenssl && 'openssl absent' }, () => {
+    for (const tls of ['false', 'true']) {
+      withBox((box) => {
+        const result = run(box, { TLS_ENABLED: tls, TRUSTED_PROXIES: '10.0.0.0/8, 172.16.0.0/12 192.168.0.0/16 fd00::/8' })
+        assert.equal(result.status, 0, result.stderr)
+        const server = serverOn(site(box), tls === 'true' ? 8443 : 8080)
+        assert.deepEqual(all(server, 'set_real_ip_from').map((d) => d.args[0]),
+          ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fd00::/8'])
+        assert.deepEqual(args(server, 'real_ip_header'), ['X-Forwarded-For'])
+        assert.deepEqual(args(server, 'real_ip_recursive'), ['on'])
+        // Le backend reçoit toujours l'adresse calculée par Nginx, jamais la liste fournie par le client.
+        const headers = Object.fromEntries(all(location(server, '/api/'), 'proxy_set_header').map((d) => d.args))
+        assert.equal(headers['X-Forwarded-For'], '$remote_addr')
+      })
+    }
+  })
+
+  test('valeur invalide (injection de directive) : démarrage refusé', () => withBox((box) => {
+    const result = run(box, { TRUSTED_PROXIES: '10.0.0.0/8; return 200' })
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /TRUSTED_PROXIES/)
+  }))
+})
 
 describe('script de démarrage 40-learnai-site.sh', () => {
   test('par défaut : configuration HTTP, aucun HSTS (assuré par le proxy amont)', () => withBox((box) => {

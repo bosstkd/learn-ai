@@ -9,13 +9,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.condition.EnabledIf;
 
 /**
  * Validations par examen et débuts de cours simultanés sur un VRAI MongoDB (upserts concurrents sur l'index unique
- * user+course) : aucune erreur, un seul document VALIDATED. Ignoré sans Docker ; exécuté par la CI.
+ * user+course) : aucune erreur, un seul document VALIDATED. Ignoré sans Docker ni serveur externe (LEARNAI_TEST_MONGO) ; exécuté par la CI et par scripts/real-mongo-tests.sh.
  */
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("com.learnai.support.RealMongo#available")
 @SpringBootTest
 class ExamValidationConcurrencyRealMongoIntegrationTest {
 

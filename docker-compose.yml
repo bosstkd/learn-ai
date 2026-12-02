@@ -47,6 +47,8 @@ services:
       # Inscriptions par adresse IP cliente et par fenêtre (au-delà : 429).
       REGISTER_MAX_ATTEMPTS: ${REGISTER_MAX_ATTEMPTS:-10}
       REGISTER_RATE_WINDOW: ${REGISTER_RATE_WINDOW:-PT1H}
+      # Preuve de travail exigée à chaque inscription (~2^n empreintes SHA-256 dans le navigateur ; 0 = désactivée).
+      REGISTER_POW_DIFFICULTY: ${REGISTER_POW_DIFFICULTY:-17}
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
       MAIL_HOST: ${MAIL_HOST:-smtp.ionos.fr}
@@ -89,6 +91,8 @@ services:
       TLS_HSTS_MAX_AGE: ${TLS_HSTS_MAX_AGE:-31536000}
       # Certificat remplacé (copie, renouvellement ACME) : Nginx rechargé sous TLS_WATCH_INTERVAL s (0 = jamais).
       TLS_WATCH_INTERVAL: ${TLS_WATCH_INTERVAL:-60}
+      # Proxys amont de confiance (CIDR) dont X-Forwarded-For donne l'adresse cliente ; vide = exposé directement.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
       # Certificat TLS (tls.crt / tls.key) persistant ; y copier le certificat de recette (ou service acme).
       - web-certs:/etc/nginx/certs

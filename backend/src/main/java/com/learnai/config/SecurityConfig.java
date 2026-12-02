@@ -40,7 +40,8 @@ public class SecurityConfig {
                                 "/api/auth/logout", "/api/auth/verify-email", "/api/auth/resend-verification",
                                 "/api/auth/change-password").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, com.learnai.health.HealthController.PATH, "/api/auth/csrf")
+                        .requestMatchers(HttpMethod.GET, com.learnai.health.HealthController.PATH, "/api/auth/csrf",
+                                "/api/auth/register-challenge")
                         .permitAll()
                         // Images des cours : chargées par des balises <img>, qui n'envoient pas le jeton.
                         .requestMatchers(HttpMethod.GET, CourseAssetsConfig.URL_PATTERN).permitAll()

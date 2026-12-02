@@ -111,8 +111,13 @@ async function request(path, options = {}) {
  * Crée le compte, inactif tant que l'email n'est pas confirmé (aucune session ouverte).
  * Renvoie {email, verificationRequired, verificationEmailSent}.
  */
-export function register(email, password) {
-  return request('auth/register', { method: 'POST', body: JSON.stringify({ email, password }) })
+export function register(email, password, proof = null) {
+  return request('auth/register', { method: 'POST', body: JSON.stringify({ email, password, proof }) })
+}
+
+/** Défi de preuve de travail à résoudre avant l'inscription : {challenge, difficulty, expiresAt} (0 = désactivé). */
+export function getRegisterChallenge() {
+  return request('auth/register-challenge')
 }
 
 /** Confirme l'email avec le jeton du lien reçu et ouvre la session ; 400 si lien invalide/expiré. Renvoie {user, expiresAt}. */

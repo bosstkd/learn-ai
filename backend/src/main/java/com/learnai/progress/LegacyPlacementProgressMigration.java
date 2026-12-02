@@ -2,11 +2,7 @@ package com.learnai.progress;
 
 import java.time.Clock;
 import java.time.Instant;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
+import com.learnai.migration.DataMigration;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,13 +10,12 @@ import org.springframework.stereotype.Component;
  * validation par positionnement est désormais déduite de {@code placement_results}, qui liste déjà ces cours.
  * Chaque document est traité indépendamment et l'opération est idempotente : une interruption est sans effet
  * sur les statuts affichés (la lecture ignore déjà ces validations, voir {@link CourseProgress#learningStatus()})
- * et la conversion reprend au démarrage suivant.
+ * et la conversion reprend au démarrage suivant. Exécutée une fois par base ({@code migration.DataMigrationRunner}).
  */
 @Component
-@Order(3)
-public class LegacyPlacementProgressMigration implements ApplicationRunner {
+public class LegacyPlacementProgressMigration implements DataMigration {
 
-    private static final Logger log = LoggerFactory.getLogger(LegacyPlacementProgressMigration.class);
+    public static final String ID = "001-progress-placement-source";
 
     private final CourseProgressRepository progressRepository;
     private final Clock clock;
@@ -31,14 +26,12 @@ public class LegacyPlacementProgressMigration implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments args) {
-        int converted = migrate();
-        if (converted > 0) {
-            log.info("Converted {} legacy placement progress document(s).", converted);
-        }
+    public String id() {
+        return ID;
     }
 
     /** @return nombre de documents convertis */
+    @Override
     public int migrate() {
         Instant now = clock.instant();
         int converted = 0;

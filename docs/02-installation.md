@@ -32,6 +32,8 @@
 | `SESSION_REVOCATION_CACHE_TTL` | `PT30S` | Durée pendant laquelle le backend garde en mémoire l'état (révoquée ou non) d'une session déjà vue ; avec plusieurs instances du backend, délai maximal de prise en compte d'une déconnexion faite sur une autre instance. `PT0S` : lecture MongoDB à chaque requête. |
 | `REGISTER_MAX_ATTEMPTS` | `10` | Inscriptions tentées au plus par adresse IP cliente et par fenêtre (au-delà : 429) |
 | `REGISTER_RATE_WINDOW` | `PT1H` | Durée de la fenêtre de limitation des inscriptions (format ISO-8601) |
+| `REGISTER_POW_DIFFICULTY` | `17` | Preuve de travail exigée à chaque inscription : nombre de bits à zéro en tête de l'empreinte SHA-256 à trouver par le navigateur (environ 2^n calculs ; +1 double le temps, 17 ≈ 0,5 s en moyenne sur un ordinateur récent). `0` = désactivée. Entre 0 et 30. |
+| `REGISTER_CHALLENGE_TTL` | `PT10M` | Durée de validité d'un défi d'inscription (usage unique) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
 | `ROADMAP_CACHE_TTL` | `PT5M` | Durée de vie du cache mémoire de la structure des roadmaps (format ISO-8601). Vidé à chaque chargement ; une modification faite directement en base est prise en compte au plus tard après ce délai. `PT0S` désactive le cache. |
@@ -72,7 +74,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 |---|---|---|
 | `JWT_SECRET` | vide | Transmis au backend (recommandé en recette, dans `.env`) |
 | `JWT_SECRET_FILE` | `/var/lib/learnai/jwt-secret` | Transmis au backend : secret généré au premier démarrage dans le volume nommé `backend-secrets` si `JWT_SECRET` est vide. Définir `JWT_SECRET_FILE=` (vide) dans `.env` pour exiger `JWT_SECRET`. |
-| `REGISTER_MAX_ATTEMPTS`, `REGISTER_RATE_WINDOW` | `10` (recette), `30` (test), `PT1H` | Transmis au backend (limitation des inscriptions par IP) |
+| `REGISTER_MAX_ATTEMPTS`, `REGISTER_RATE_WINDOW`, `REGISTER_POW_DIFFICULTY` | `10`, `PT1H`, `17` | Transmis au backend (limitation des inscriptions par IP) |
 | `JWT_TTL` | `P7D` | Transmis au backend (expiration des sessions après inactivité) |
 | `JWT_RENEW_AFTER` | `PT1H` | Transmis au backend (délai de renouvellement des jetons) |
 | `JWT_MAX_SESSION_AGE` | `P30D` | Transmis au backend (durée maximale absolue d'une session) |
@@ -83,7 +85,8 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `MAIL_PASSWORD` | vide | Transmis au backend. **À définir dans `.env`** : sans lui, l'envoi échoue et aucun nouveau compte ne peut être activé. |
 | `MAIL_PROTOCOL`, `MAIL_AUTH`, `MAIL_STARTTLS`, `MAIL_SSL`, `MAIL_DEBUG`, `MAIL_FROM_NAME`, `EMAIL_VERIFICATION_TTL` | voir backend (`MAIL_DEBUG` : `false`) | Transmis au backend |
 | `APP_PUBLIC_URL` | `/` (recette), `/test/learn-ai/` (test) | Transmis au backend (base du lien de vérification) |
-| `MONGO_IMAGE` | `mongo:4.4` | Image MongoDB. 4.4 n'est plus maintenue mais ne requiert pas l'instruction CPU AVX ; **cible : `mongo:7`** sur un processeur compatible (voir « Passer à MongoDB 7 »). |
+| `TRUSTED_PROXIES` | vide (recette), `10.0.0.0/8 172.16.0.0/12 192.168.0.0/16` (test) | Transmis au conteneur web (adresse cliente réelle derrière un proxy amont) |
+| `MONGO_IMAGE` | `mongo:4.4` (choisie automatiquement par `scripts/deploy.sh`) | Image MongoDB. 4.4 n'est plus maintenue mais ne requiert pas l'instruction CPU AVX ; **cible : `mongo:7`** sur un processeur compatible (voir « Passer à MongoDB 7 »). |
 | `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
 | `MONGODB_DATABASE` | `learnai` | Recette uniquement : nom de la base |
 | `HTTP_PORT` | `80` | Recette uniquement : port publié en HTTP (redirige vers HTTPS) |
@@ -107,6 +110,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `HTTPS_PUBLIC_PORT` | `443` | Port HTTPS vu par le navigateur, utilisé dans la redirection HTTP → HTTPS |
 | `TLS_HSTS` | `auto` | En-tête `Strict-Transport-Security` en HTTPS. `auto` : envoyé seulement si le certificat est reconnu par une autorité de `TLS_CA_BUNDLE` (jamais avec le certificat autosigné, sinon l'avertissement du navigateur ne pourrait plus être accepté). `true` : toujours (déconseillé sans vrai certificat). `false` : jamais. Toute autre valeur empêche le démarrage. Sans effet en HTTP (`TLS_ENABLED=false` : le proxy amont s'en charge). |
 | `TLS_HSTS_MAX_AGE` | `31536000` (1 an) | Durée `max-age` de HSTS, en secondes (pas de `includeSubDomains`) |
+| `TRUSTED_PROXIES` | vide | Adresses ou plages CIDR (séparées par espaces ou virgules) des proxys amont de confiance. Pour une requête venant de l'un d'eux, Nginx prend comme adresse cliente la dernière adresse de `X-Forwarded-For` qui n'est pas un proxy de confiance (`real_ip_recursive`), puis la transmet seule au backend : les limites par IP (inscription, connexion) s'appliquent à chaque visiteur et non au proxy. Vide = conteneur exposé directement (l'en-tête du client est ignoré). Toute valeur qui n'est pas une adresse empêche le démarrage. |
 | `TLS_CA_BUNDLE` | `/etc/ssl/certs/ca-certificates.crt` | Autorités de confiance utilisées par `TLS_HSTS=auto` |
 | `TLS_WATCH_INTERVAL` | `60` | En HTTPS : toutes les N secondes, si `tls.crt`/`tls.key` ont changé, la configuration est régénérée (HSTS compris), validée par `nginx -t` puis Nginx est rechargé sans coupure. `0` : pas de surveillance (redémarrer `web` après un changement). |
 
@@ -174,7 +178,9 @@ Le fichier est relu à chaque démarrage. Chaque contenu différent est une nouv
 
 - Tout : `./devpilot-verify.sh` à la racine (compilation, tests backend, tests de la configuration de déploiement, tests Vitest, build de l'interface). Aucun service externe ni Docker n'est requis : les tests d'intégration utilisent un serveur MongoDB en mémoire.
 - Backend seul : `cd backend && mvn test`.
-- Tests sur un vrai MongoDB (Docker requis, ignorés sinon) : `cd backend && mvn test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' -Dlearnai.test.mongo-image=mongo:7` (image au choix, défaut `mongo:7`) ; comprend le délai réel connexion + roadmap de 100 modules.
+- Tests sur un vrai MongoDB (index TTL, concurrence, plans d'exécution, délai réel connexion + roadmap de 100 modules), ignorés par défaut :
+  - **sans Docker** : `scripts/real-mongo-tests.sh` (ou `REAL_MONGO=1 ./devpilot-verify.sh`) télécharge une fois MongoDB 4.4 (Linux x86_64, sans AVX ; empreinte SHA-256 vérifiée ; bibliothèque OpenSSL 1.1 ajoutée si le système ne l'a pas) dans `.cache/mongodb`, démarre un `mongod` sur une base jetable (port `REAL_MONGO_PORT`, 27099) et lance ces tests contre lui. Variables : `LEARNAI_TEST_MONGO=hôte:port` (serveur déjà démarré, toute version ; `LEARNAI_TEST_MONGO_MAJOR` pour vérifier sa version), `MONGOD` (binaire existant) ;
+  - avec Docker : `cd backend && mvn test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' -Dlearnai.test.mongo-image=mongo:7` (Testcontainers, image au choix, défaut `mongo:7`).
 - Test navigateur de bout en bout (Docker et accès Internet requis ; exécuté par la CI) :
 
 ```bash
@@ -193,7 +199,7 @@ docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml down -v
 
 Le pipeline `.github/workflows/ci.yml` (GitHub Actions) s'exécute à chaque push sur `main` et sur chaque pull request :
 
-1. `backend` : `mvn -B verify` (tests JUnit ; les tests `Real*IntegrationTest` et `*RealMongoIntegrationTest` s'exécutent sur un vrai MongoDB 7 via Testcontainers), puis les mêmes tests sur MongoDB 4.4 ;
+1. `backend` : `mvn -B verify` (tests JUnit ; les tests `Real*IntegrationTest` et `*RealMongoIntegrationTest` s'exécutent sur un vrai MongoDB 7 via Testcontainers), puis les mêmes tests sur MongoDB 4.4 sans Docker (`scripts/real-mongo-tests.sh`, la commande utilisable en local) ;
 2. `frontend` : `npm ci`, `npm test` (tests Vitest) puis build ;
 3. `deployment` : tests de la configuration de déploiement ;
 4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : exécution de `scripts/docker-smoke-test.sh` (le même script qu'en local, voir « Tests ») : validation des fichiers compose, construction et démarrage des piles de recette et DevPilot, contrôles HTTPS, redirection, CSRF et préfixe, puis arrêt et suppression des volumes ;
@@ -208,8 +214,6 @@ Prérequis : Docker et Docker Compose v2, ports 80 et 443 libres (ou `HTTP_PORT`
 ```bash
 # Facultatif : sinon un secret est généré et conservé dans le volume backend-secrets
 JWT_SECRET=<résultat de : openssl rand -base64 48>
-# Sur un processeur avec AVX (cible) :
-MONGO_IMAGE=mongo:7
 TLS_SERVER_NAME=recette.example.org
 APP_PUBLIC_URL=https://recette.example.org/
 # Boîte d'envoi des emails de vérification (hôte, port et adresse IONOS déjà par défaut)
@@ -221,8 +225,10 @@ Sans `MAIL_PASSWORD`, les inscriptions aboutissent mais l'email de vérification
 2. Démarrer toute l'application en une commande :
 
 ```bash
-docker compose up -d --build
+scripts/deploy.sh
 ```
+
+`scripts/deploy.sh` lance `docker compose up -d --build` avec l'image MongoDB adaptée au processeur (`mongo:7` s'il dispose de l'instruction AVX, sinon `mongo:4.4` ; `MONGO_IMAGE` dans `.env` reste prioritaire) et refuse de passer directement des données 4.4 à MongoDB 7 (voir « Passer à MongoDB 7 »). `docker compose up -d --build` fonctionne aussi (image `MONGO_IMAGE`, défaut `mongo:4.4`).
 
 3. Vérifier : `docker compose ps` doit afficher les trois services `healthy`, puis `curl -k https://localhost/api/health` doit répondre `{"status":"UP"}` (code 200).
 
@@ -273,8 +279,11 @@ Les données (volume `mongo-data`), le secret JWT (volume `backend-secrets`) et 
 
 `mongo:4.4` n'est plus maintenu ; il reste l'image par défaut uniquement parce que MongoDB 5 et plus exigent l'instruction CPU AVX. Vérifier la machine : `grep -c avx /proc/cpuinfo` (résultat non nul = compatible). Au démarrage, le backend écrit un avertissement dans son journal si la version de MongoDB est antérieure à 7.
 
-- Nouvelle installation : `MONGO_IMAGE=mongo:7` dans `.env`, puis `docker compose up -d --build`.
-- Installation existante (données en 4.4) : les fichiers de données ne peuvent pas être ouverts directement par MongoDB 7. Le plus simple est de passer par une sauvegarde : `mongodump` (voir « Sauvegarde et restauration ») avec l'image 4.4, `docker compose down`, suppression du volume `mongo-data` (`docker volume rm learn-ai_mongo-data`), `MONGO_IMAGE=mongo:7` dans `.env`, `docker compose up -d`, puis `mongorestore`. La montée de version en place (4.4 → 5.0 → 6.0 → 7.0 avec `setFeatureCompatibilityVersion` à chaque étape) est aussi possible.
+Le choix est automatique : `scripts/mongo-image.sh` affiche l'image adaptée à la machine (`MONGO_IMAGE` si défini, sinon `mongo:7` avec AVX, sinon `mongo:4.4`) et `scripts/deploy.sh` l'utilise.
+
+- Nouvelle installation sur une machine AVX : `scripts/deploy.sh` démarre directement `mongo:7`.
+- Installation existante (données en 4.4) : MongoDB 7 ne peut pas ouvrir directement des données 4.4 ; `scripts/deploy.sh` le détecte (image du conteneur `mongo` existant) et s'arrête en l'indiquant. Faire une sauvegarde (voir « Sauvegarde et restauration »), puis `scripts/mongo-upgrade.sh --yes` : la pile est arrêtée et le volume `mongo-data` passe successivement par `mongo:5.0`, `mongo:6.0` et `mongo:7.0` (`setFeatureCompatibilityVersion` relevée à chaque étape, arrêt à la première erreur). Lancer ensuite `scripts/deploy.sh`. Variables : `MONGO_VOLUME` (défaut `<projet>_mongo-data`), `COMPOSE_PROJECT_NAME`. Autre possibilité : `mongodump` en 4.4, suppression du volume, démarrage en 7 puis `mongorestore`.
+- Rester volontairement en 4.4 : `MONGO_IMAGE=mongo:4.4` dans `.env`.
 
 Le contrôle de santé du conteneur `mongo` fonctionne avec les deux versions (`mongosh` si présent, sinon `mongo`). La CI construit et démarre la pile avec les deux images.
 

@@ -28,6 +28,20 @@ Accès public. Renvoie le jeton CSRF et pose le cookie `XSRF-TOKEN` s'il est abs
 |---|---|
 | 200 | `{ "headerName": "X-XSRF-TOKEN", "token": "…" }` |
 
+## Démarrage du serveur
+
+Tant que le backend exécute ses tâches de démarrage (migrations de données, chargement de la roadmap, des cours et du questionnaire), toute route `/api/**`, santé comprise, répond `503` avec l'en-tête `Retry-After: 5` et le corps `{ "message": "The service is starting, please retry in a few seconds.", "errors": {} }`. Les requêtes ne sont jamais exécutées sur des données pas encore migrées.
+
+## GET /api/auth/register-challenge
+
+Défi de « preuve de travail » à résoudre avant l'inscription (protection contre la création de comptes en masse, sans service tiers). Accès public, sans état côté serveur.
+
+```json
+{ "challenge": "q3V...Zw.1764672000.17.mJ0...8c", "difficulty": 17, "expiresAt": "2026-12-02T10:10:00Z" }
+```
+
+Le client cherche un `nonce` (entier décimal, 32 caractères au plus) tel que l'empreinte SHA-256 de la chaîne UTF-8 `challenge + ":" + nonce` commence par `difficulty` bits à zéro (environ 2^difficulty essais, moins d'une seconde dans un navigateur récent pour 17), puis l'envoie avec l'inscription. Le défi est signé (HMAC, clé dérivée du secret JWT), valable 10 minutes (`REGISTER_CHALLENGE_TTL`) et utilisable une seule fois. `difficulty = 0` (`REGISTER_POW_DIFFICULTY=0`) : contrôle désactivé, `proof` facultatif.
+
 ## POST /api/auth/register
 
 Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email contenant le lien de vérification `<APP_PUBLIC_URL>verify-email?token=…`. Aucune session n'est ouverte (pas de cookie). Accès public.
@@ -35,13 +49,14 @@ Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email con
 Corps de la requête :
 
 ```json
-{ "email": "ada@example.com", "password": "secret1234" }
+{ "email": "ada@example.com", "password": "secret1234", "proof": { "challenge": "q3V...8c", "nonce": "48213" } }
 ```
 
 | Champ | Contraintes |
 |---|---|
 | `email` | Obligatoire, format email, 254 caractères maximum. Normalisé (espaces retirés, minuscules). |
 | `password` | Obligatoire, 12 à 72 caractères (72 octets maximum), au moins une lettre et un chiffre. |
+| `proof` | Obligatoire si la preuve de travail est active : défi reçu de `GET /api/auth/register-challenge` et `nonce` trouvé. |
 
 Réponses :
 
@@ -49,10 +64,11 @@ Réponses :
 |---|---|---|
 | 201 | Compte créé, en attente de confirmation de l'email | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` vaut `false` si le serveur SMTP a échoué (le compte existe, renvoi possible) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
+| 400 | Preuve de travail absente, incorrecte, expirée, déjà utilisée ou émise avant une hausse de la difficulté | `{ "message": "The sign-up check failed or expired. Please try again.", "errors": {} }` ; aucun compte créé |
 | 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « This email is already associated with an account. ») |
 | 429 | Trop d'inscriptions depuis la même adresse IP | `{ "message": "Too many sign-up attempts from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
 
-Limitation de débit : au plus 10 tentatives (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), réussies ou non (un 409 compte aussi). Les requêtes rejetées en 400 (validation) ne sont pas comptées.
+Limitation de débit : au plus 10 tentatives (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), réussies ou non (un 409 ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail.
 
 ## POST /api/auth/verify-email
 
@@ -147,7 +163,7 @@ Déconnexion de tous les appareils (par exemple après la perte d'un appareil ou
 
 La confirmation de l'email (`verify-email`) et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `sat` = début de la session en millisecondes epoch, `iat`, `exp`), valide 7 jours (`JWT_TTL`) sans dépasser la durée maximale de la session. Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
 
-Toute route `/api/**` autre que `register`, `verify-email`, `resend-verification`, `login`, `logout`, `change-password`, `csrf`, la santé et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé, révoqué par une déconnexion (`logout` ou `logout-all`) ou dont la session a dépassé sa durée maximale (30 jours), la réponse est :
+Toute route `/api/**` autre que `register`, `register-challenge`, `verify-email`, `resend-verification`, `login`, `logout`, `change-password`, `csrf`, la santé et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé, révoqué par une déconnexion (`logout` ou `logout-all`) ou dont la session a dépassé sa durée maximale (30 jours), la réponse est :
 
 | Code | Corps |
 |---|---|

@@ -16,13 +16,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.api.condition.EnabledIf;
 
 /**
  * Envois simultanés du questionnaire sur un VRAI MongoDB (upserts concurrents du même {@code _id}) : aucune
  * erreur, un seul résultat. Ignoré sans Docker ; exécuté par la CI (mongo:7 et mongo:4.4).
  */
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("com.learnai.support.RealMongo#available")
 @SpringBootTest
 class PlacementConcurrencyRealMongoIntegrationTest {
 

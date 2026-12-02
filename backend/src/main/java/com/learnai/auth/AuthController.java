@@ -23,9 +23,12 @@ public class AuthController {
     private final SessionCookies cookies;
     private final EmailVerificationService verification;
     private final RegistrationRateLimiter registrationLimiter;
+    private final RegistrationChallengeService registrationChallenges;
 
     public AuthController(AuthService authService, SessionService sessionService, SessionCookies cookies,
-                          EmailVerificationService verification, RegistrationRateLimiter registrationLimiter) {
+                          EmailVerificationService verification, RegistrationRateLimiter registrationLimiter,
+                          RegistrationChallengeService registrationChallenges) {
+        this.registrationChallenges = registrationChallenges;
         this.verification = verification;
         this.registrationLimiter = registrationLimiter;
         this.authService = authService;
@@ -33,11 +36,21 @@ public class AuthController {
         this.cookies = cookies;
     }
 
-    /** 429 au-delà de REGISTER_MAX_ATTEMPTS tentatives par IP et par REGISTER_RATE_WINDOW. */
+    /** Défi de preuve de travail à résoudre avant l'inscription (public, sans état). */
+    @GetMapping("/register-challenge")
+    public RegistrationChallengeResponse registerChallenge() {
+        return registrationChallenges.issue();
+    }
+
+    /**
+     * 429 au-delà de REGISTER_MAX_ATTEMPTS tentatives par IP et par REGISTER_RATE_WINDOW (comptée avant la
+     * preuve) ; 400 si la preuve de travail ({@code proof}) est absente, invalide, expirée ou rejouée.
+     */
     @PostMapping("/register")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request,
                                                          HttpServletRequest http) {
         registrationLimiter.acquire(http.getRemoteAddr());
+        registrationChallenges.verify(request.proof());
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 

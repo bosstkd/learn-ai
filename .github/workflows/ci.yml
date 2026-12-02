@@ -25,9 +25,9 @@ jobs:
       - name: Tests et packaging
         working-directory: backend
         run: mvn -B verify
-      - name: Tests sur vrai MongoDB 4.4 (image par défaut des machines sans AVX)
-        working-directory: backend
-        run: mvn -B test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false -Dlearnai.test.mongo-image=mongo:4.4
+      # Même commande qu'en local sans Docker : mongod 4.4 téléchargé (SHA-256 vérifié) et démarré par le script.
+      - name: Tests sur vrai MongoDB 4.4 (image par défaut des machines sans AVX), sans Docker
+        run: bash scripts/real-mongo-tests.sh
 
   frontend:
     name: Frontend (Vitest)

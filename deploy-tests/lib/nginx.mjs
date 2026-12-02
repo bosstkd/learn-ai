@@ -109,7 +109,10 @@ const RULES = {
   return: { contexts: ['server', 'location'], args: [1, 2] },
   proxy_pass: { contexts: ['location'], args: [1, 1] },
   proxy_set_header: { contexts: ['http', 'server', 'location'], args: [2, 2] },
-  include: { contexts: ['http', 'server', 'location'], args: [1, 1] }
+  include: { contexts: ['http', 'server', 'location'], args: [1, 1] },
+  set_real_ip_from: { contexts: ['http', 'server', 'location'], args: [1, 1] },
+  real_ip_header: { contexts: ['http', 'server', 'location'], args: [1, 1] },
+  real_ip_recursive: { contexts: ['http', 'server', 'location'], args: [1, 1], values: ['on', 'off'] }
 }
 
 /** Erreurs de contexte / d'arité / de valeur (liste vide si la configuration est cohérente). */

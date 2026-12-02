@@ -48,6 +48,20 @@ public class JwtService {
         }
     }
 
+    /**
+     * Clé dérivée du secret JWT pour un autre usage (HMAC-SHA256(secret, purpose)) : partagée par toutes les
+     * instances, sans réutiliser la clé des sessions telle quelle.
+     */
+    public byte[] derivedKey(String purpose) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+            return mac.doFinal(purpose.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Jeton émis et sa date d'expiration. */
     public record IssuedToken(String token, Instant expiresAt, String sessionId) {
     }

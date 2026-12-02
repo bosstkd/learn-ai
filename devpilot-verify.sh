@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Compile le projet et lance tous les tests automatisés (sans Docker ni service externe).
 # DOCKER_SMOKE=1 : ajoute le contrôle de démarrage réel de la pile Docker (scripts/docker-smoke-test.sh).
+# REAL_MONGO=1   : ajoute les tests sur un vrai MongoDB 4.4 sans Docker (scripts/real-mongo-tests.sh ;
+#                  télécharge mongod une fois dans .cache/mongodb). Sans Docker ni REAL_MONGO, ces tests sont ignorés.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
@@ -17,6 +19,11 @@ npm ci --no-audit --no-fund
 npm test
 BASE_HREF=/test/learn-ai/ npm run build
 npm run check:bundle
+
+if [ "${REAL_MONGO:-0}" = "1" ]; then
+  echo "== Tests sur vrai MongoDB 4.4 (mongod local, sans Docker) (REAL_MONGO=1) =="
+  bash "$ROOT/scripts/real-mongo-tests.sh"
+fi
 
 if [ "${DOCKER_SMOKE:-0}" = "1" ]; then
   echo "== Démarrage Docker réel : HTTPS, redirection, CSRF, devpilot (DOCKER_SMOKE=1) =="

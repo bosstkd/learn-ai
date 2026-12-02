@@ -36,6 +36,10 @@ app:
     # Limite d'inscriptions par adresse IP cliente (anti-énumération et anti-création en masse).
     max-attempts: ${REGISTER_MAX_ATTEMPTS:10}
     window: ${REGISTER_RATE_WINDOW:PT1H}
+    # Preuve de travail exigée à l'inscription (bits à zéro en tête de SHA-256 ; ~2^n calculs dans le navigateur).
+    # 0 = désactivée. Défi à usage unique, valable REGISTER_CHALLENGE_TTL.
+    pow-difficulty: ${REGISTER_POW_DIFFICULTY:17}
+    challenge-ttl: ${REGISTER_CHALLENGE_TTL:PT10M}
   login:
     # Blocage temporaire d'un email POUR UNE ADRESSE IP après N échecs consécutifs depuis cette adresse.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
