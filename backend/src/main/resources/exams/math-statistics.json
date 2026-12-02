@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "The null hypothesis is proven true"
+          "label": "The null hypothesis is proven to be false"
         },
         {
           "id": "b",
@@ -63,11 +63,11 @@
         },
         {
           "id": "c",
-          "label": "The effect is large"
+          "label": "The probability that the null hypothesis is true is below 5%"
         },
         {
           "id": "d",
-          "label": "The sample is too small"
+          "label": "The effect is large enough to matter in practice"
         }
       ],
       "correctOptionId": "b",
@@ -79,19 +79,19 @@
       "options": [
         {
           "id": "a",
-          "label": "A range built so that 95% of such intervals contain the true value"
+          "label": "A range built so that 95% of such ranges contain the true value"
         },
         {
           "id": "b",
-          "label": "The range of 95% of the data points"
+          "label": "The range that contains 95% of the individual data points of the sample"
         },
         {
           "id": "c",
-          "label": "The error of a single prediction"
+          "label": "The error of a single prediction, with 95% certainty"
         },
         {
           "id": "d",
-          "label": "The accuracy of a model"
+          "label": "The accuracy of a model on 95% of the test set"
         }
       ],
       "correctOptionId": "a",

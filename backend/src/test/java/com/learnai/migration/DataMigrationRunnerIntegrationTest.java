@@ -36,7 +36,8 @@ class DataMigrationRunnerIntegrationTest {
     @Test
     void migrationsRanAtStartupAreJournaledAndNotRunAgain() {
         assertThat(runner.known()).containsExactly(LegacyPlacementProgressMigration.ID,
-                PlacementResultStepIdMigration.ID, PlacementResultVersionMigration.ID);
+                PlacementResultStepIdMigration.ID, PlacementResultVersionMigration.ID,
+                com.learnai.auth.UncheckedPasswordSessionsMigration.ID);
         assertThat(runner.applied()).containsAll(runner.known());
         assertThat(runner.runPending()).isEmpty();
 

@@ -35,7 +35,7 @@
         },
         {
           "id": "b",
-          "label": "Any real number"
+          "label": "Any real number, positive or negative"
         },
         {
           "id": "c",
@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "By averaging all training labels"
+          "label": "By averaging the labels of all training examples"
         },
         {
           "id": "b",
@@ -83,7 +83,7 @@
         },
         {
           "id": "b",
-          "label": "All models are trained independently"
+          "label": "All models are trained independently on random samples of the data"
         },
         {
           "id": "c",

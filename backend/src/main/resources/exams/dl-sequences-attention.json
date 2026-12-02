@@ -7,19 +7,19 @@
       "options": [
         {
           "id": "a",
-          "label": "They cannot process sequences"
+          "label": "They cannot process sequences of different lengths"
         },
         {
           "id": "b",
-          "label": "They struggle with long-range dependencies and are hard to parallelise"
+          "label": "They struggle with long-range dependencies and parallel training"
         },
         {
           "id": "c",
-          "label": "They have no parameters"
+          "label": "They need a separate set of weights for every position of the sequence"
         },
         {
           "id": "d",
-          "label": "They only work on images"
+          "label": "They can only read text, never audio or time series"
         }
       ],
       "correctOptionId": "b",
@@ -31,7 +31,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Ignore all other tokens"
+          "label": "Ignore every token except the previous one"
         },
         {
           "id": "b",
@@ -39,11 +39,11 @@
         },
         {
           "id": "c",
-          "label": "Change its own vocabulary"
+          "label": "Replace its embedding with a random vector"
         },
         {
           "id": "d",
-          "label": "Skip training"
+          "label": "Look up its meaning in a fixed dictionary of synonyms"
         }
       ],
       "correctOptionId": "b",
@@ -63,11 +63,11 @@
         },
         {
           "id": "c",
-          "label": "Losses with gradients"
+          "label": "Keys with the loss"
         },
         {
           "id": "d",
-          "label": "Inputs with outputs"
+          "label": "Values with the position of each token"
         }
       ],
       "correctOptionId": "a",
@@ -83,15 +83,15 @@
         },
         {
           "id": "b",
-          "label": "They have fewer layers"
+          "label": "They have far fewer parameters than recurrent networks"
         },
         {
           "id": "c",
-          "label": "They do not need data"
+          "label": "They no longer need large training datasets"
         },
         {
           "id": "d",
-          "label": "They cannot overfit"
+          "label": "They cannot overfit, whatever the data"
         }
       ],
       "correctOptionId": "a",

@@ -58,4 +58,40 @@ class ExamServiceTest {
         assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"))).validate("c"))
                 .hasMessageContaining("questions");
     }
+
+    @Test
+    void theOrderChangesBetweenAttemptsButNeverTheContent() {
+        java.util.Set<List<String>> orders = new java.util.HashSet<>();
+        java.util.Set<List<String>> optionOrders = new java.util.HashSet<>();
+        for (long seed = 0; seed < 30; seed++) {
+            List<ExamResponse.QuestionView> views = ExamService.presentationOrder(EXAM.questions(),
+                    java.util.Set.of(), new java.util.Random(seed));
+            assertThat(views).extracting(ExamResponse.QuestionView::id)
+                    .containsExactlyInAnyOrder("q1", "q2", "q3", "q4");
+            views.forEach(v -> assertThat(v.options()).extracting(Option::id).containsExactlyInAnyOrder("a", "b"));
+            orders.add(views.stream().map(ExamResponse.QuestionView::id).toList());
+            optionOrders.add(views.get(0).options().stream().map(Option::id).toList());
+        }
+        assertThat(orders).hasSizeGreaterThan(5);
+        assertThat(optionOrders).hasSize(2);
+    }
+
+    @Test
+    void questionsMissedLastTimeArePresentedFirst() {
+        for (long seed = 0; seed < 10; seed++) {
+            List<String> ids = ExamService.presentationOrder(EXAM.questions(), java.util.Set.of("q2", "q4"),
+                    new java.util.Random(seed)).stream().map(ExamResponse.QuestionView::id).toList();
+            assertThat(ids.subList(0, 2)).containsExactlyInAnyOrder("q2", "q4");
+        }
+    }
+
+    @Test
+    void theMissedQuestionsOfTheLastAttemptAreRemembered() {
+        java.time.Instant t = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        List<ExamAttempt> attempts = List.of(
+                new ExamAttempt(null, "u", "c", t.plusSeconds(60), 3, 4, 75, true, List.of("q3")),
+                new ExamAttempt(null, "u", "c", t, 1, 4, 25, false, List.of("q1", "q2", "q3")));
+        assertThat(ExamHistory.missedLastTime(attempts)).containsExactly("q3");
+        assertThat(ExamHistory.missedLastTime(List.of())).isEmpty();
+    }
 }

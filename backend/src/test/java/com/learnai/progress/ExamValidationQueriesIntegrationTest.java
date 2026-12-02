@@ -1,6 +1,9 @@
 package com.learnai.progress;
 
+import com.learnai.roadmap.ProgressStatus;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
@@ -101,6 +104,72 @@ class ExamValidationQueriesIntegrationTest {
         CourseValidation validation = progressService.validateByExam(USER, "python-basics");
         assertThat(validation.unlockedSteps()).isEmpty();
         assertThat(roadmapService.roadmapFor(USER).steps().get(0).courses().get(0).validatedByPlacement()).isFalse();
+    }
+
+    private static final List<String> PYTHON = List.of("python-basics", "python-data-structures",
+            "python-oop-and-modules", "python-numpy-pandas");
+
+    private PlacementResult placementValidating(List<String> courses) {
+        return new PlacementResult(USER, "q", null, Map.of(), "goal", "PROGRAMMER", "Programmer", List.of(),
+                courses.stream().map(c -> new PlacementResult.CourseRef(c, c)).toList(), null, Instant.now(), null);
+    }
+
+    /**
+     * Course avec un nouveau positionnement : l'accès au cours de mathématiques ne tient qu'au positionnement
+     * (module Python validé) ; l'apprenant repasse le questionnaire entre le contrôle d'accès et l'écriture de la
+     * validation. La validation est annulée et le cours reste verrouillé.
+     */
+    @Test
+    void aValidationRacingWithANewPlacementThatLocksTheCourseIsRolledBack() {
+        placements.save(placementValidating(PYTHON));
+        RoadmapService.LearnerRoadmap snapshot = roadmapService.learnerRoadmapForCourse(USER, "math-linear-algebra");
+        placements.save(placementValidating(List.of())); // nouveau positionnement, plus rien de validé
+
+        assertThatThrownBy(() -> progressService.validateByExam(USER, snapshot, "math-linear-algebra"))
+                .isInstanceOf(com.learnai.course.CourseLockedException.class);
+        assertThat(progress.findByUserIdAndCourseId(USER, "math-linear-algebra")).isEmpty();
+        assertThat(roadmapService.roadmapFor(USER).steps().get(1).status().name()).isEqualTo("LOCKED");
+    }
+
+    @Test
+    void aRolledBackValidationRestoresThePreviousDocument() {
+        placements.save(placementValidating(PYTHON));
+        RoadmapService.LearnerRoadmap snapshot = roadmapService.learnerRoadmapForCourse(USER, "math-linear-algebra");
+        placements.save(placementValidating(List.of()));
+        // Document antérieur (ancien format) relu par la validation : il doit être rétabli tel quel.
+        CourseProgress legacy = new CourseProgress(USER, "math-linear-algebra", ProgressStatus.VALIDATED,
+                Instant.parse("2026-01-01T00:00:00Z"), ProgressSource.PLACEMENT);
+        progress.save(legacy);
+
+        assertThatThrownBy(() -> progressService.validateByExam(USER, snapshot, "math-linear-algebra"))
+                .isInstanceOf(com.learnai.course.CourseLockedException.class);
+        CourseProgress restored = progress.findByUserIdAndCourseId(USER, "math-linear-algebra").orElseThrow();
+        assertThat(restored.getSource()).isEqualTo(ProgressSource.PLACEMENT);
+        assertThat(restored.getUpdatedAt()).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
+        assertThat(restored.learningStatus()).isNull();
+    }
+
+    @Test
+    void aNewPlacementThatKeepsTheCourseAccessibleKeepsTheValidation() {
+        placements.save(placementValidating(PYTHON));
+        RoadmapService.LearnerRoadmap snapshot = roadmapService.learnerRoadmapForCourse(USER, "math-linear-algebra");
+        placements.save(placementValidating(List.of("python-basics", "python-data-structures",
+                "python-oop-and-modules", "python-numpy-pandas", "math-calculus")));
+        clearInvocations(placements);
+
+        CourseValidation validation = progressService.validateByExam(USER, snapshot, "math-linear-algebra");
+        assertThat(validation.stepId()).isEqualTo("mathematics");
+        verify(placements, times(1)).findById(USER); // relecture après l'écriture
+        assertThat(progress.findByUserIdAndCourseId(USER, "math-linear-algebra").orElseThrow().getStatus())
+                .isEqualTo(ProgressStatus.VALIDATED);
+    }
+
+    @Test
+    void theRecheckIsSkippedWhenAccessDoesNotDependOnThePlacement() {
+        placements.save(placementValidating(List.of("math-calculus")));
+        clearInvocations(placements);
+        progressService.validateByExam(USER, "python-basics");
+        verify(placements, times(1)).findById(USER); // lecture initiale seulement
     }
 
     @Test

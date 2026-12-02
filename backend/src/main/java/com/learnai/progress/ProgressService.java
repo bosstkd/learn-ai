@@ -1,5 +1,8 @@
 package com.learnai.progress;
 
+import com.learnai.roadmap.ProgressStatus;
+
+import com.learnai.course.CourseLockedException;
 import com.learnai.course.CourseService;
 import com.learnai.progress.CourseValidation.UnlockedStep;
 import com.learnai.roadmap.RoadmapResponse;
@@ -7,11 +10,15 @@ import com.learnai.roadmap.RoadmapResponse.StepView;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -43,7 +50,8 @@ public class ProgressService {
     /**
      * Validation par examen réussi : marque le cours VALIDATED (origine LEARNING, y compris s'il était validé
      * par positionnement) et renvoie les modules débloqués. 2 lectures (progression, positionnement) + 1 écriture
-     * atomique : l'état « après » est calculé en mémoire.
+     * atomique (+ 1 relecture du positionnement si l'accès au cours en dépend) : l'état « après » est calculé en
+     * mémoire.
      *
      * @throws com.learnai.course.CourseNotFoundException cours inconnu
      * @throws com.learnai.course.CourseLockedException   cours verrouillé : son examen ne peut pas être validé
@@ -55,12 +63,65 @@ public class ProgressService {
     /**
      * Variante sans relecture pour l'appelant qui a déjà chargé la roadmap de l'apprenant (endpoint d'examen :
      * contrôle d'accès, correction puis validation sur le même instantané).
+     * <p>
+     * Course avec un nouveau positionnement (pas de transaction MongoDB) : si l'accès au cours dépend de cours
+     * validés par positionnement, le positionnement est relu APRÈS l'écriture (1 requête). S'il a changé et que le
+     * cours est désormais verrouillé, la validation est annulée (écriture conditionnelle qui rétablit le document
+     * précédent) et {@link CourseLockedException} est levée : la validation n'est conservée que si elle précède
+     * le nouveau positionnement (un positionnement enregistré après la relecture garde la validation, comme
+     * tout cours validé par examen).
      */
     public CourseValidation validateByExam(String userId, RoadmapService.LearnerRoadmap roadmap, String courseId) {
         RoadmapResponse before = roadmap.current();
         CourseService.AccessibleCourse access = CourseService.requireAccessible(before, courseId);
-        markValidated(userId, courseId);
-        return diff(before, roadmap.withCourseValidated(courseId), courseId, access.step().id());
+        boolean dependsOnPlacement = !roadmap.placementCourses().isEmpty()
+                && !isAccessible(roadmap.withPlacementCourses(Set.of()).current(), courseId);
+        Instant at = clock.instant().truncatedTo(ChronoUnit.MILLIS); // précision des dates BSON
+        CourseProgress previous = markValidated(userId, courseId, at);
+        RoadmapService.LearnerRoadmap snapshot = roadmap;
+        if (dependsOnPlacement) {
+            Set<String> placementNow = roadmapService.placementCoursesForCourse(userId, courseId);
+            if (!placementNow.equals(roadmap.placementCourses())) {
+                snapshot = roadmap.withPlacementCourses(placementNow);
+                try {
+                    access = CourseService.requireAccessible(snapshot.current(), courseId);
+                } catch (CourseLockedException e) {
+                    revertValidation(userId, courseId, at, previous);
+                    throw e;
+                }
+            }
+        }
+        return diff(snapshot.current(), snapshot.withCourseValidated(courseId), courseId, access.step().id());
+    }
+
+    private static boolean isAccessible(RoadmapResponse roadmap, String courseId) {
+        try {
+            CourseService.requireAccessible(roadmap, courseId);
+            return true;
+        } catch (CourseLockedException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Annule la validation écrite à {@code at} : rétablit le document précédent (supprimé s'il n'existait pas),
+     * seulement s'il n'a pas été réécrit depuis (condition sur {@code updatedAt}).
+     */
+    private void revertValidation(String userId, String courseId, Instant at, CourseProgress previous) {
+        Query ours = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId)
+                .and("status").is(ProgressStatus.VALIDATED).and("updatedAt").is(at));
+        if (previous == null) {
+            mongo.remove(ours, CourseProgress.class);
+            return;
+        }
+        Update restore = new Update()
+                .set("status", previous.getStatus())
+                .set("source", previous.getSource())
+                .set("updatedAt", previous.getUpdatedAt());
+        if (previous.getStatusBeforePlacement() != null) {
+            restore.set("statusBeforePlacement", previous.getStatusBeforePlacement());
+        }
+        mongo.updateFirst(ours, restore, CourseProgress.class);
     }
 
     /**
@@ -90,23 +151,26 @@ public class ProgressService {
      * Écriture atomique (upsert conditionnel côté serveur, sans lecture préalable du document) : le résultat ne
      * dépend pas d'une écriture concurrente (début du cours, autre validation). Deux upserts simultanés peuvent
      * tenter d'insérer le même couple (index unique) : le perdant refait l'opération, qui devient une mise à jour.
+     *
+     * @return document avant l'écriture ({@code null} s'il n'existait pas), pour une éventuelle annulation
      */
-    private void markValidated(String userId, String courseId) {
+    private CourseProgress markValidated(String userId, String courseId, Instant at) {
         try {
-            upsertValidated(userId, courseId);
+            return upsertValidated(userId, courseId, at);
         } catch (DuplicateKeyException e) {
-            upsertValidated(userId, courseId);
+            return upsertValidated(userId, courseId, at);
         }
     }
 
-    private void upsertValidated(String userId, String courseId) {
+    private CourseProgress upsertValidated(String userId, String courseId, Instant at) {
         Query query = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId));
         Update update = new Update()
                 .set("status", ProgressStatus.VALIDATED)
                 .set("source", ProgressSource.LEARNING)
-                .set("updatedAt", clock.instant())
+                .set("updatedAt", at)
                 .unset("statusBeforePlacement");
-        mongo.upsert(query, update, CourseProgress.class);
+        return mongo.findAndModify(query, update, FindAndModifyOptions.options().upsert(true).returnNew(false),
+                CourseProgress.class);
     }
 
     /** Modules verrouillés avant la validation et accessibles après (fonction pure). */

@@ -71,6 +71,7 @@ describe('ExamView', () => {
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, sampleExam()))
       .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      .mockReturnValueOnce(jsonResponse(200, sampleExam()))
     const { wrapper } = await openExam()
 
     await answer(wrapper, { q1: 'a', q2: 'b' })
@@ -81,6 +82,9 @@ describe('ExamView', () => {
 
     await wrapper.get('[data-test="exam-retry"]').trigger('click')
     await flushPromises()
+    // Nouvelle tentative : l'examen est rechargé (nouvel ordre, questions ratées en premier).
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/courses/python-basics/exam')
     expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="option-q1-a"]').element.checked).toBe(false)
   })
@@ -100,5 +104,35 @@ describe('ExamView', () => {
     fetchMock.mockReturnValue(jsonResponse(404, { message: 'Exam not found.', errors: {} }))
     const { wrapper } = await openExam()
     expect(wrapper.get('[data-test="exam-error"]').text()).toContain('This course has no exam yet.')
+  })
+
+  it('shows the previous attempts and the next spaced review', async () => {
+    const history = {
+      attempts: 2, passedAttempts: 1, bestScorePercent: 100, lastScorePercent: 50, averageScorePercent: 75,
+      reviewLevel: 0, nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: false,
+      recent: [{ attemptedAt: '2026-12-02T10:00:00Z', correct: 1, total: 2, scorePercent: 50, passed: false }]
+    }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam({ history })))
+    const { wrapper } = await openExam()
+
+    expect(wrapper.get('[data-test="exam-attempts"]').text()).toBe('2 attempts · best 100% · last 50%')
+    expect(wrapper.get('[data-test="exam-next-review"]').text()).toBe('Next review: 3 December 2026')
+    expect(wrapper.find('[data-test="exam-missed-first"]').exists()).toBe(true)
+  })
+
+  it('shows no history before the first attempt, then the planned review after a pass', async () => {
+    const planned = { attempts: 1, passedAttempts: 1, bestScorePercent: 100, lastScorePercent: 100,
+      reviewLevel: 1, nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: false, recent: [] }
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleExam({ history: { attempts: 0, recent: [] } })))
+      .mockReturnValueOnce(jsonResponse(200, sampleExamResult(true, { history: planned })))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
+    const { wrapper } = await openExam()
+    expect(wrapper.find('[data-test="exam-history"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="exam-missed-first"]').exists()).toBe(false)
+
+    await answer(wrapper, { q1: 'a', q2: 'a' })
+    expect(wrapper.get('[data-test="exam-attempts"]').text()).toBe('1 attempt · best 100% · last 100%')
+    expect(wrapper.get('[data-test="exam-review-planned"]').text()).toContain('3 December 2026')
   })
 })

@@ -1,4 +1,4 @@
-package com.learnai.progress;
+package com.learnai.roadmap;
 
 /** Avancement d'un apprenant sur un cours. */
 public enum ProgressStatus {

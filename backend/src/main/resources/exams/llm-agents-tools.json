@@ -11,15 +11,15 @@
         },
         {
           "id": "b",
-          "label": "It answers faster"
+          "label": "It answers faster because it skips the model"
         },
         {
           "id": "c",
-          "label": "It has no model"
+          "label": "It is trained from scratch for each user"
         },
         {
           "id": "d",
-          "label": "It only uses images"
+          "label": "It always follows a fixed script written in advance"
         }
       ],
       "correctOptionId": "a",
@@ -31,7 +31,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Its weights"
+          "label": "The weights of the function it calls"
         },
         {
           "id": "b",
@@ -39,11 +39,11 @@
         },
         {
           "id": "c",
-          "label": "The user's password"
+          "label": "The source code of the tool, to run it itself"
         },
         {
           "id": "d",
-          "label": "A new tokeniser"
+          "label": "Direct access to the database and the file system of the server"
         }
       ],
       "correctOptionId": "b",
@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "The model itself"
+          "label": "The model itself, inside its weights"
         },
         {
           "id": "b",
@@ -63,11 +63,11 @@
         },
         {
           "id": "c",
-          "label": "The user's browser always"
+          "label": "The user's browser, in every case"
         },
         {
           "id": "d",
-          "label": "Nobody"
+          "label": "The provider of the model, on its servers"
         }
       ],
       "correctOptionId": "b",
@@ -79,19 +79,19 @@
       "options": [
         {
           "id": "a",
-          "label": "Giving them every permission"
+          "label": "Giving them every permission so that they never get stuck"
         },
         {
           "id": "b",
-          "label": "Limiting permissions and asking for confirmation before risky actions"
+          "label": "Limiting permissions and confirming risky actions"
         },
         {
           "id": "c",
-          "label": "Removing logs"
+          "label": "Hiding their logs so that attackers learn nothing"
         },
         {
           "id": "d",
-          "label": "Running without a step limit"
+          "label": "Removing the step limit so that they finish every task"
         }
       ],
       "correctOptionId": "b",

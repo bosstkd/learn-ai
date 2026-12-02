@@ -26,7 +26,8 @@ Exécutés par `mvn verify` (donc par `devpilot-verify.sh` et la CI) :
 | Au moins 3 sections par cours, aucune section vide ni de plus de 800 mots | `CourseContentIntegrationTest`, `CourseMarkdown` (au démarrage) |
 | Langue de la prose (hors code, formules et liens) des cours, des examens et de la roadmap : aucune lettre accentuée, aucun mot-outil français, espagnol, italien, portugais ou allemand, au moins 15 % de mots-outils anglais | `EnglishText` |
 | Fautes d'anglais fréquentes : faute d'orthographe connue (« recieve », « seperate »…), mot répété (« the the »), article incohérent (« a example », « an model » ; les sigles comme « an LLM » sont ignorés), mélange d'orthographes britannique et américaine dans un même texte (« normalise » et « normalize », « colour » et « color ») | `EnglishText` |
-| Chaque cours et son examen ont été relus dans leur version actuelle | `CourseReviewRegisterTest` (registre ci-dessous) |
+| Chaque cours et son examen ont été relus dans leur version actuelle, chaque question de l'examen figurant dans le registre | `CourseReviewRegisterTest` (registre ci-dessous) |
+| Examens : la bonne réponse n'est pas la plus longue option dans plus de 25 % des questions (ni dans plus de la moitié d'un examen) ; aucune option ne dépend de sa position (« all of the above », « option b »…), car l'ordre est mélangé à l'affichage ; intitulés de questions distincts, explication différente de la question ; options d'une question distinctes (aussi au démarrage) | `ExamQualityTest`, `ExamDefinition.validate` |
 | Tout langage de bloc de code employé par un cours est coloré dans l'interface | `frontend/tests/markdown.test.js` |
 
 Ces contrôles détectent un passage rédigé dans une autre langue, des fautes courantes ou un cours non relu ; ils ne remplacent pas la relecture (ils ne jugent ni le style ni l'exactitude technique).
@@ -49,7 +50,7 @@ Avant d'intégrer un cours nouveau ou modifié (fichier `.md` ou examen `.json`)
 2. L'exactitude technique (`technical-accuracy`) : définitions, formules, code exécutable avec les bibliothèques citées (imports, signatures, résultats indiqués en commentaire) ; les exemples créent leurs données (par exemple `make_classification`) ou utilisent des variables d'un exemple précédent du même cours.
 3. L'adéquation (`fit-with-summary`) au titre et au résumé du cours dans la roadmap.
 4. Les éléments d'ancrage (`anchoring`) : termes clés en gras, section « Key takeaways » avec des questions d'auto-évaluation (« Self-check questions »).
-5. L'examen (`exam`) : la bonne réponse de chaque question est la seule correcte, les autres sont clairement fausses, l'explication est exacte et cohérente avec le cours.
+5. L'examen (`exam`), **question par question** : la bonne réponse est la seule correcte ; les autres options sont fausses mais plausibles (erreurs ou confusions réelles d'un apprenant, pas de réponse absurde ou humoristique qui se devine) et de longueur comparable à la bonne réponse ; aucune option ne dépend de sa position (questions et options sont mélangées à chaque passage) ; l'explication est exacte et cohérente avec le cours.
 6. L'originalité (`originality`) : aucun contenu protégé copié depuis une autre source.
 
 ### Registre de relecture
@@ -65,12 +66,13 @@ Chaque relecture est inscrite dans `backend/src/test/resources/course-reviews.js
       "reviewedAt": "2026-12-02",
       "reviewer": "Nom du relecteur",
       "checked": ["english", "technical-accuracy", "fit-with-summary", "anchoring", "exam", "originality"],
-      "notes": "Corrections faites ou points restant à surveiller."
+      "notes": "Corrections faites ou points restant à surveiller.",
+      "examQuestionsReviewed": ["types", "range", "return", "why"]
     }
   }
 }
 ```
 
-`CourseReviewRegisterTest` échoue si un cours n'a pas d'entrée, si l'un des six points manque, ou si le cours ou son examen a changé depuis sa relecture (empreinte SHA-256 différente, fins de ligne normalisées) : le message d'échec donne la nouvelle empreinte à recopier une fois la relecture faite. La relecture est aussi visible dans la demande de fusion (pull request) qui modifie le fichier : un relecteur autre que l'auteur l'approuve.
+`examQuestionsReviewed` liste les identifiants des questions relues une à une : il doit correspondre exactement aux questions de l'examen actuel. `CourseReviewRegisterTest` échoue si un cours n'a pas d'entrée, si l'un des six points manque, si une question de l'examen n'est pas listée, ou si le cours ou son examen a changé depuis sa relecture (empreinte SHA-256 différente, fins de ligne normalisées) : le message d'échec donne la nouvelle empreinte à recopier une fois la relecture faite. La relecture est aussi visible dans la demande de fusion (pull request) qui modifie le fichier : un relecteur autre que l'auteur l'approuve.
 
-État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Une relecture par un expert humain reste recommandée avant une diffusion publique ; elle se trace de la même façon (mettre à jour `reviewer`, `reviewedAt` et `notes`).
+État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Les 100 questions ont ensuite été relues une à une (même jour) : les distracteurs absurdes ou trop faciles à écarter ont été réécrits en erreurs plausibles, et la bonne réponse, qui était l'option la plus longue dans 69 questions sur 100, ne l'est plus que dans 1 (code de même forme). Une relecture par un expert humain reste recommandée avant une diffusion publique ; elle se trace de la même façon (mettre à jour `reviewer`, `reviewedAt` et `notes`).

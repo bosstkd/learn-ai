@@ -7,19 +7,19 @@
       "options": [
         {
           "id": "a",
-          "label": "To teach new facts that change every day"
+          "label": "To teach facts that change every day"
         },
         {
           "id": "b",
-          "label": "To make a model follow a consistent style or format on a specific task"
+          "label": "To make a model follow a consistent style or format on a task"
         },
         {
           "id": "c",
-          "label": "When you have no data at all"
+          "label": "When you have no example data at all"
         },
         {
           "id": "d",
-          "label": "To reduce the context window"
+          "label": "To give the model a much larger context window for long documents"
         }
       ],
       "correctOptionId": "b",
@@ -31,7 +31,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Its size only"
+          "label": "Its size: more examples are always better"
         },
         {
           "id": "b",
@@ -39,11 +39,11 @@
         },
         {
           "id": "c",
-          "label": "Using random text"
+          "label": "Variety: random text from many sources"
         },
         {
           "id": "d",
-          "label": "Including the test set"
+          "label": "Including the test set, so nothing is wasted"
         }
       ],
       "correctOptionId": "b",
@@ -55,19 +55,19 @@
       "options": [
         {
           "id": "a",
-          "label": "Trains a small set of extra parameters while freezing the base model"
+          "label": "Trains small added matrices while the base model stays frozen"
         },
         {
           "id": "b",
-          "label": "Retrains every weight"
+          "label": "Retrains every weight of the model with a lower learning rate"
         },
         {
           "id": "c",
-          "label": "Removes layers"
+          "label": "Removes the layers that contribute least to the output"
         },
         {
           "id": "d",
-          "label": "Shrinks the vocabulary"
+          "label": "Shrinks the vocabulary to speed up generation"
         }
       ],
       "correctOptionId": "a",
@@ -79,7 +79,7 @@
       "options": [
         {
           "id": "a",
-          "label": "On the training examples"
+          "label": "On the same training examples it was fine-tuned on"
         },
         {
           "id": "b",
@@ -87,11 +87,11 @@
         },
         {
           "id": "c",
-          "label": "By its file size"
+          "label": "By the size of the saved model file"
         },
         {
           "id": "d",
-          "label": "It does not need evaluation"
+          "label": "By the training loss at the last step only"
         }
       ],
       "correctOptionId": "b",

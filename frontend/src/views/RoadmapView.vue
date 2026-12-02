@@ -50,6 +50,17 @@
         to start at the right level.
       </p>
 
+      <section v-if="roadmap.reviews?.length" class="placement-banner reviews-due" data-test="reviews-due">
+        <h2>Time to review</h2>
+        <p class="hint">Spaced repetition: retake these exams now to anchor what you learned.</p>
+        <ul>
+          <li v-for="r in roadmap.reviews" :key="r.courseId" :data-test="`review-${r.courseId}`">
+            <RouterLink :to="{ name: 'exam', params: { courseId: r.courseId } }" class="course-link">{{ r.courseTitle }}</RouterLink>
+            <span class="hint"> (last score {{ r.lastScorePercent }}%, due since {{ formatDay(r.dueAt) }})</span>
+          </li>
+        </ul>
+      </section>
+
       <ol class="step-path" data-test="steps">
         <RoadmapStep v-for="step in roadmap.steps" :key="step.id" :step="step" />
       </ol>
@@ -60,6 +71,7 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
+import { formatDay } from '../components/statuses'
 import { useRoadmapStore } from '../stores/roadmap'
 
 const DEFAULT_HEADING = 'Your AI engineer roadmap'

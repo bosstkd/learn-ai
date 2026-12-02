@@ -11,15 +11,15 @@
         },
         {
           "id": "b",
-          "label": "A compressed image"
+          "label": "A compressed copy of the text, used to save space"
         },
         {
           "id": "c",
-          "label": "A database index type"
+          "label": "A type of database index sorted alphabetically"
         },
         {
           "id": "d",
-          "label": "A prompt template"
+          "label": "A prompt template with slots for the user's data"
         }
       ],
       "correctOptionId": "a",
@@ -31,7 +31,7 @@
       "options": [
         {
           "id": "a",
-          "label": "By exact keyword matching only"
+          "label": "By exact keyword matching on every word of the query"
         },
         {
           "id": "b",
@@ -39,11 +39,11 @@
         },
         {
           "id": "c",
-          "label": "By sorting by date"
+          "label": "By sorting the documents by date, newest first"
         },
         {
           "id": "d",
-          "label": "By random sampling"
+          "label": "By asking the LLM to read every document"
         }
       ],
       "correctOptionId": "b",
@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "More parameters"
+          "label": "More parameters, trained on the documents"
         },
         {
           "id": "b",
@@ -63,11 +63,11 @@
         },
         {
           "id": "c",
-          "label": "A larger vocabulary"
+          "label": "A larger vocabulary built from the documents"
         },
         {
           "id": "d",
-          "label": "Faster tokenisation"
+          "label": "A second model that checks each answer for spelling mistakes"
         }
       ],
       "correctOptionId": "b",
@@ -83,15 +83,15 @@
         },
         {
           "id": "b",
-          "label": "To delete old content"
+          "label": "To delete the parts of the documents that are out of date"
         },
         {
           "id": "c",
-          "label": "To avoid embeddings"
+          "label": "So that no embedding needs to be computed at all"
         },
         {
           "id": "d",
-          "label": "To translate them"
+          "label": "To translate each part of the documents into English before indexing"
         }
       ],
       "correctOptionId": "a",

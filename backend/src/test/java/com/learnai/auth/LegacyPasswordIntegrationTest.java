@@ -62,12 +62,26 @@ class LegacyPasswordIntegrationTest {
     @Autowired
     private LoginAttemptRepository attempts;
 
+    @Autowired
+    private UncheckedPasswordSessionsMigration migration;
+
+    @Autowired
+    private SessionService sessionService;
+
+    @Autowired
+    private RevokedSessionRepository revoked;
+
+    @Autowired
+    private com.learnai.support.RecordingMailer mailer;
+
     private User user;
 
     @BeforeEach
     void setUp() {
         users.deleteAll();
         attempts.deleteAll();
+        revoked.deleteAll();
+        sessionService.clearCache();
         // Compte antérieur à la règle des 12 caractères (emailVerified absent = vérifié).
         user = users.save(new User(EMAIL, encoder.encode(SHORT), Instant.now()));
     }
@@ -144,5 +158,48 @@ class LegacyPasswordIntegrationTest {
                                 "currentPassword", SHORT, "newPassword", NEW))))
                 .andExpect(status().isUnauthorized());
         login(SHORT).andExpect(status().isForbidden()); // rien n'a changé
+    }
+
+    // --- Sessions ouvertes avant la règle : fermées par la migration 004 ---
+
+    @Test
+    void sessionsOfAccountsWhosePasswordWasNeverCheckedAreClosedByTheMigration() throws Exception {
+        String legacyToken = jwtService.issue(user.getId(), EMAIL, "legacy-session").token();
+        User checked = new User("checked@example.com", encoder.encode(NEW), Instant.now());
+        checked.markPasswordPolicyChecked(PasswordPolicy.VERSION);
+        checked = users.save(checked);
+        String checkedToken = jwtService.issue(checked.getId(), checked.getEmail(), "checked-session").token();
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(legacyToken))).andExpect(status().isOk());
+
+        assertThat(migration.migrate()).isEqualTo(1);
+
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(legacyToken))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(checkedToken))).andExpect(status().isOk());
+        // Le titulaire doit se reconnecter : mot de passe court => changement imposé.
+        login(SHORT).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aCompliantLoginMarksTheAccountSoTheMigrationLeavesItsSessionsOpen() throws Exception {
+        String compliant = "abcdefghijk1";
+        user.changePassword(encoder.encode(compliant), Instant.now());
+        users.save(user);
+        assertThat(users.findByEmail(EMAIL).orElseThrow().getPasswordPolicyVersion()).isZero();
+
+        String token = Sessions.token(login(compliant).andExpect(status().isOk()).andReturn());
+        assertThat(users.findByEmail(EMAIL).orElseThrow().getPasswordPolicyVersion())
+                .isEqualTo(PasswordPolicy.VERSION);
+        assertThat(migration.migrate()).isZero();
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token))).andExpect(status().isOk());
+    }
+
+    @Test
+    void registrationAndPasswordChangeRecordTheCheckedPolicy() throws Exception {
+        change(SHORT, NEW).andExpect(status().isOk());
+        assertThat(users.findByEmail(EMAIL).orElseThrow().getPasswordPolicyVersion())
+                .isEqualTo(PasswordPolicy.VERSION);
+        com.learnai.support.Accounts.register(mvc, mailer, "fresh@example.com", NEW);
+        assertThat(users.findByEmail("fresh@example.com").orElseThrow().getPasswordPolicyVersion())
+                .isEqualTo(PasswordPolicy.VERSION);
     }
 }

@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "It needs labelled data"
+          "label": "It needs every example to be labelled"
         },
         {
           "id": "b",
@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Classification"
+          "label": "Classification of labelled examples"
         },
         {
           "id": "b",

@@ -80,3 +80,16 @@ describe('duration breakdown', () => {
     expect(durationBreakdown({ readingMinutes: 0, practiceMinutes: 0, examMinutes: 0 })).toBe('')
   })
 })
+
+describe('spaced review labels', () => {
+  it('summarises the attempts and the next review', async () => {
+    const { attemptsSummary, nextReviewLabel, formatDay } = await import('../src/components/statuses')
+    expect(attemptsSummary(null)).toBeNull()
+    expect(attemptsSummary({ attempts: 0 })).toBeNull()
+    expect(attemptsSummary({ attempts: 3, bestScorePercent: 100, lastScorePercent: 75 })).toBe('3 attempts · best 100% · last 75%')
+    expect(nextReviewLabel({ attempts: 1, nextReviewAt: null })).toBeNull()
+    expect(nextReviewLabel({ nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: true })).toBe('Review due now')
+    expect(nextReviewLabel({ nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: false })).toBe('Next review: 3 December 2026')
+    expect(formatDay('nope')).toBe('nope')
+  })
+})

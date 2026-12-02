@@ -40,6 +40,7 @@
 | `ROADMAP_CACHE_CHECK_INTERVAL` | `PT10S` | Intervalle de relecture de la version partagée de la structure (collection `structure_versions`) : un rechargement fait par une autre instance du backend vide le cache de celle-ci dans ce délai. `PT0S` : relecture à chaque accès. |
 | `PLACEMENT_PATTERN` | `classpath*:placement/*.json` | Questionnaires de positionnement, un par roadmap (`<roadmapId>.json` ; celui de `ai-engineer` est obligatoire). Vérifiés au démarrage : de 10 à 21 questions, au moins 5 questions par thème et moins de 10 minutes estimées, sinon le démarrage échoue. L'ancien nom `PLACEMENT_FILE` (un seul fichier) reste accepté. |
 | `PLACEMENT_HISTORY_PATTERN` | `classpath*:placement-history/*/*.json` | Versions passées des questionnaires (`<roadmapId>/<AAAA-MM-JJ>.json`), utilisées une fois pour versionner les résultats de positionnement enregistrés avant le versionnement. |
+| `PLACEMENT_VERSION_RETENTION` | `P30D` | Durée ISO-8601 de conservation d'une version du questionnaire qui n'est plus courante (collection `placement_questionnaires`) : au-delà, elle est supprimée au démarrage si aucun résultat ne la référence (`P0D` = dès le démarrage suivant). |
 | `MAIL_HOST` | vide | Serveur SMTP des emails de vérification (ex. `smtp.ionos.fr`). Vide : aucun email envoyé, le lien de vérification est écrit dans le journal du backend (développement uniquement). |
 | `MAIL_PORT` | `587` | Port SMTP (587 avec STARTTLS, 465 avec `MAIL_SSL=true`) |
 | `MAIL_PROTOCOL` | `smtp` | Protocole JavaMail |

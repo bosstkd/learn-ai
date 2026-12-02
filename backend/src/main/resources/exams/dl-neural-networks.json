@@ -7,19 +7,19 @@
       "options": [
         {
           "id": "a",
-          "label": "To make training slower"
+          "label": "They make each layer faster to compute on a GPU"
         },
         {
           "id": "b",
-          "label": "Without them, stacked layers collapse into a single linear model"
+          "label": "Stacked linear layers would collapse into one linear model"
         },
         {
           "id": "c",
-          "label": "To reduce memory usage"
+          "label": "They keep the weights small and prevent overfitting"
         },
         {
           "id": "d",
-          "label": "To normalise the inputs"
+          "label": "They scale the inputs to zero mean and unit variance before training"
         }
       ],
       "correctOptionId": "b",
@@ -59,15 +59,15 @@
         },
         {
           "id": "b",
-          "label": "The predictions"
+          "label": "The predictions of the network for a whole batch of inputs"
         },
         {
           "id": "c",
-          "label": "The training data"
+          "label": "The best learning rate for the next epoch"
         },
         {
           "id": "d",
-          "label": "The learning rate"
+          "label": "The updated weights, without any gradient"
         }
       ],
       "correctOptionId": "a",
@@ -79,7 +79,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Mean squared error only"
+          "label": "Mean squared error"
         },
         {
           "id": "b",
@@ -91,7 +91,7 @@
         },
         {
           "id": "d",
-          "label": "Median"
+          "label": "Median absolute error"
         }
       ],
       "correctOptionId": "b",

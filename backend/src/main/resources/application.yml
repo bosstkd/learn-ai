@@ -95,6 +95,9 @@ app:
     # Versions passées des questionnaires (<roadmapId>/<AAAA-MM-JJ>.json, date de mise en service) : servent à
     # versionner les résultats enregistrés avant le versionnement (migration 003).
     history-pattern: ${PLACEMENT_HISTORY_PATTERN:classpath*:placement-history/*/*.json}
+    # Versions du questionnaire (placement_questionnaires) qui ne sont plus courantes : supprimées au démarrage
+    # après ce délai si aucun résultat ne les référence.
+    version-retention: ${PLACEMENT_VERSION_RETENTION:P30D}
 
 management:
   endpoints:

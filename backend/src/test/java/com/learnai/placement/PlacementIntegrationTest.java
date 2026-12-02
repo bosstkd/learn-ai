@@ -27,7 +27,7 @@ import com.learnai.progress.CourseProgressRepository;
 import com.learnai.progress.LegacyPlacementProgressMigration;
 import com.learnai.progress.ProgressService;
 import com.learnai.progress.ProgressSource;
-import com.learnai.progress.ProgressStatus;
+import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.InMemoryMongo;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;

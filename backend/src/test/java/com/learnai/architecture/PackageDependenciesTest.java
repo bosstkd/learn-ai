@@ -20,8 +20,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Dépendances entre packages de domaine, lues dans les sources ({@code import} et noms qualifiés) : la roadmap
- * ne connaît pas le positionnement (elle passe par {@code roadmap.LearnerPlacements}), le positionnement
- * dépend de la roadmap, sans cycle.
+ * ne connaît ni le positionnement ({@code roadmap.LearnerPlacements}) ni la progression
+ * ({@code roadmap.LearnerProgress}) ; le cours ne connaît pas la progression ; aucun cycle entre packages.
  */
 class PackageDependenciesTest {
 
@@ -87,5 +87,23 @@ class PackageDependenciesTest {
                 assertThat(deps).as(pkg).doesNotContain("placement");
             }
         });
+    }
+
+    @Test
+    void roadmapDoesNotDependOnProgress() {
+        assertThat(dependencies.get("roadmap")).doesNotContain("progress");
+        assertThat(dependencies.get("progress")).contains("roadmap");
+    }
+
+    @Test
+    void courseDoesNotDependOnProgress() {
+        assertThat(dependencies.get("course")).doesNotContain("progress");
+        assertThat(reachableFrom("course")).doesNotContain("progress");
+    }
+
+    @Test
+    void noPackageDependsOnItselfThroughOthers() {
+        assertThat(dependencies.keySet()).allSatisfy(pkg ->
+                assertThat(reachableFrom(pkg)).as("cycle through " + pkg + " " + dependencies).doesNotContain(pkg));
     }
 }

@@ -23,6 +23,13 @@
           {{ exam.questions.length }} questions · answer at least {{ exam.passThresholdPercent }}% correctly to validate the course.
           Answer from memory first: recalling is what anchors knowledge.
         </p>
+        <p v-if="history?.attempts" class="hint" data-test="exam-history">
+          <span data-test="exam-attempts">{{ attemptsSummary(history) }}</span>
+          <template v-if="nextReviewLabel(history)"> · <span data-test="exam-next-review">{{ nextReviewLabel(history) }}</span></template>
+        </p>
+        <p v-if="!result && missedFirst" class="hint" data-test="exam-missed-first">
+          Questions you missed last time come first. The order of questions and answers changes at every attempt.
+        </p>
       </header>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
@@ -33,6 +40,9 @@
           Unlocked: {{ result.validation.unlockedSteps.map((s) => s.title).join(', ') }}
         </p>
         <p v-else-if="result.passed">The course is validated.</p>
+        <p v-if="result.passed && result.history?.nextReviewAt" data-test="exam-review-planned">
+          Retake this exam on {{ formatDay(result.history.nextReviewAt) }}: spaced reviews anchor it for good.
+        </p>
         <p v-else>Review the explanations below, reread the course, then try again.</p>
       </div>
 
@@ -80,7 +90,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel } from '../components/statuses'
+import {
+  attemptsSummary, formatDay, isEmptyStepPrerequisite, nextReviewLabel, prerequisiteKey, prerequisiteLabel
+} from '../components/statuses'
 import { t } from '../i18n'
 
 const route = useRoute()
@@ -94,6 +106,14 @@ const answers = reactive({})
 const result = ref(null)
 const submitting = ref(false)
 const submitError = ref(null)
+
+// Historique des tentatives : celui de la correction (tentative comprise) sinon celui servi avec l'examen.
+const history = computed(() => result.value?.history ?? exam.value?.history ?? null)
+// Une tentative précédente a des erreurs : ces questions sont reposées en premier (ordre choisi par l'API).
+const missedFirst = computed(() => {
+  const last = exam.value?.history?.recent?.[0]
+  return Boolean(last && last.correct < last.total)
+})
 
 function correctionOf(questionId) {
   return result.value?.corrections?.find((c) => c.questionId === questionId) ?? null
@@ -145,8 +165,9 @@ async function submit() {
   }
 }
 
+// Nouvelle tentative : l'examen est rechargé (nouvel ordre, questions ratées en premier).
 function retry() {
-  reset()
+  load()
 }
 
 watch(courseId, (id) => id && load(), { immediate: true })

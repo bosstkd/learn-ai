@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Only the code"
+          "label": "Only the code: it fully defines the result of the training run"
         },
         {
           "id": "b",
@@ -15,11 +15,11 @@
         },
         {
           "id": "c",
-          "label": "Only the final model"
+          "label": "Only the final model file"
         },
         {
           "id": "d",
-          "label": "The name of the developer"
+          "label": "The name of the developer and the date of the run"
         }
       ],
       "correctOptionId": "b",
@@ -35,15 +35,15 @@
         },
         {
           "id": "b",
-          "label": "Only the source code"
+          "label": "Only the source code of the training script"
         },
         {
           "id": "c",
-          "label": "User passwords"
+          "label": "The web traffic of the deployed model in real time"
         },
         {
           "id": "d",
-          "label": "Web traffic"
+          "label": "The hardware temperature of the training machine"
         }
       ],
       "correctOptionId": "a",
@@ -55,19 +55,19 @@
       "options": [
         {
           "id": "a",
-          "label": "Storing training data"
+          "label": "Storing the raw training data"
         },
         {
           "id": "b",
-          "label": "Managing model versions and their stage, for example staging or production"
+          "label": "Managing model versions and their stage, such as production"
         },
         {
           "id": "c",
-          "label": "Writing code"
+          "label": "Writing and reviewing the training code together"
         },
         {
           "id": "d",
-          "label": "Labelling images"
+          "label": "Labelling the images and texts before they are used for training"
         }
       ],
       "correctOptionId": "b",
@@ -79,7 +79,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Data never changes"
+          "label": "Data never changes once collected"
         },
         {
           "id": "b",
@@ -87,11 +87,11 @@
         },
         {
           "id": "c",
-          "label": "To save disk space"
+          "label": "Versioned files take much less disk space than the raw ones"
         },
         {
           "id": "d",
-          "label": "To speed up inference"
+          "label": "Versioned data makes inference faster"
         }
       ],
       "correctOptionId": "b",

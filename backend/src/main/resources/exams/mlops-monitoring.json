@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "The code changes by itself"
+          "label": "The code changes by itself after deployment"
         },
         {
           "id": "b",
@@ -15,11 +15,11 @@
         },
         {
           "id": "c",
-          "label": "The GPU gets tired"
+          "label": "The GPU wears out and computes less precisely"
         },
         {
           "id": "d",
-          "label": "Metrics are never computed"
+          "label": "The model forgets what it learned after many predictions"
         }
       ],
       "correctOptionId": "b",
@@ -35,11 +35,11 @@
         },
         {
           "id": "b",
-          "label": "A memory leak"
+          "label": "A memory leak that slows the server over time"
         },
         {
           "id": "c",
-          "label": "A slow network"
+          "label": "A slow network between the users and the model"
         },
         {
           "id": "d",
@@ -59,15 +59,15 @@
         },
         {
           "id": "b",
-          "label": "Predictions are secret"
+          "label": "Predictions are encrypted and cannot be read"
         },
         {
           "id": "c",
-          "label": "Models have no output"
+          "label": "Models do not return any output in production"
         },
         {
           "id": "d",
-          "label": "Logs are forbidden"
+          "label": "Logging predictions is forbidden by law"
         }
       ],
       "correctOptionId": "a",
@@ -79,7 +79,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Fire on every small change"
+          "label": "Fire on every small change, to be safe"
         },
         {
           "id": "b",
@@ -87,11 +87,11 @@
         },
         {
           "id": "c",
-          "label": "Be ignored"
+          "label": "Be sent to the whole company, so that someone always reacts"
         },
         {
           "id": "d",
-          "label": "Replace monitoring dashboards"
+          "label": "Replace the monitoring dashboards entirely"
         }
       ],
       "correctOptionId": "b",

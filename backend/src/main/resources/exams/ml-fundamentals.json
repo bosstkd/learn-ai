@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Grouping customers without labels"
+          "label": "Grouping customers into segments without labels"
         },
         {
           "id": "b",
@@ -15,11 +15,11 @@
         },
         {
           "id": "c",
-          "label": "Compressing images"
+          "label": "Compressing images into fewer dimensions"
         },
         {
           "id": "d",
-          "label": "Finding outliers without labels"
+          "label": "Finding unusual transactions without any labels"
         }
       ],
       "correctOptionId": "b",

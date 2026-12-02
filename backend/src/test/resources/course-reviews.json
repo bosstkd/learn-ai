@@ -2,7 +2,7 @@
   "courses": {
     "dl-cnn": {
       "courseSha256": "7abe3bd5d7767a91d72412c58c374b5a95899e8c9c7f716318d76a14fdf32775",
-      "examSha256": "40b6620f40a6c67aebf04929abbb4431b2690f3cbb63199a5d1c4b1c073f5d6c",
+      "examSha256": "0af65a6657313bb47c648a22310e57b616d0b42714454b828c5bb17f91db7be0",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -13,11 +13,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Question d'auto-évaluation 4 précisée (augmentation aléatoire hors mesure sur le test) ; examen : « pretrained » homogénéisé. Bonnes réponses de l'examen vérifiées."
+      "notes": "Question d'auto-évaluation 4 précisée (augmentation aléatoire hors mesure sur le test) ; examen : « pretrained » homogénéisé. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "why",
+        "pooling",
+        "filter",
+        "transfer"
+      ]
     },
     "dl-neural-networks": {
       "courseSha256": "39b1fddc84dcb5430b0ca12fba9f16931ef78350ddae801f6ec90664fdf04e2b",
-      "examSha256": "52114b8bba6b57da4384604ba74ec7d36a44973a2b1336ac1a2ef85ba9142e08",
+      "examSha256": "05e4b823054ac34062494e031fe264c37210ec1787523314bf31921e2ce23827",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -28,11 +34,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Leaky ReLU n'est pas lisse (seule GELU l'est) ; coût de la rétropropagation corrigé (facteur constant, environ deux fois la passe avant). Bonnes réponses de l'examen vérifiées."
+      "notes": "Leaky ReLU n'est pas lisse (seule GELU l'est) ; coût de la rétropropagation corrigé (facteur constant, environ deux fois la passe avant). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "activation",
+        "relu",
+        "backprop",
+        "loss"
+      ]
     },
     "dl-pytorch": {
       "courseSha256": "28963b83a0ea9a9fb6b12f8b4b0b13c8d15dffd110c71ae4de8cd9283e8500c3",
-      "examSha256": "a66d166d781b4442a4671fc44b81940247c0c45272f5f43cfb4ee3f4f7ed4a15",
+      "examSha256": "49c7e1b8225c2d0e742710fc1f6fdcb5a4c371cd6f05ae313e74cff852328840",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -43,11 +55,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Question d'auto-évaluation 3 reformulée (model.eval() coupe le dropout, torch.no_grad() économise la mémoire). Bonnes réponses de l'examen vérifiées."
+      "notes": "Question d'auto-évaluation 3 reformulée (model.eval() coupe le dropout, torch.no_grad() économise la mémoire). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "tensor",
+        "autograd",
+        "zero",
+        "step"
+      ]
     },
     "dl-sequences-attention": {
       "courseSha256": "69d2229d59f7f4a04cf18cb522baf1dd5c3a447a60860e103ab96db8994a7797",
-      "examSha256": "bbc893909a8eab8de514ceb6d232e283e31040aa092e41be60211bc0cf4d60ac",
+      "examSha256": "b441ac0a5666da64735478a10de90c36e1c621a2c75939ace35458217a4a9849",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -58,11 +76,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Chemin dans un RNN : « jusqu'à n étapes » au lieu de « n étapes ». Bonnes réponses de l'examen vérifiées."
+      "notes": "Chemin dans un RNN : « jusqu'à n étapes » au lieu de « n étapes ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "rnn",
+        "attention",
+        "qkv",
+        "won"
+      ]
     },
     "llm-agents-tools": {
       "courseSha256": "e9342c5155e4631a8a317a622de1ae47fc507e6b9ef86ec8c22dac673cbc8681",
-      "examSha256": "ffc677c048a0a17d90a71ad8033a7987b80a316f21ac52e207def9a6c5006f0d",
+      "examSha256": "5edfd8a2bce3e329212dba144096460e3b4b5bdac6092312dc3d9dccb760213e",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -73,11 +97,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées."
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "agent",
+        "tool",
+        "loop",
+        "safety"
+      ]
     },
     "llm-embeddings-rag": {
       "courseSha256": "1ccef29a35829dba07754d4534cdf3df72c14720b5d736fa5a2dcae782291476",
-      "examSha256": "ab32ee46a2fb164589a365be387e545ebf5abbdfb42997b6109e9c2d2b5216ee",
+      "examSha256": "96e4908aaf9e7716f348794e002228a6b9e88c0bee282fc958d0b649ad6c977f",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -88,11 +118,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Grammaire : « almost no words in common ». Bonnes réponses de l'examen vérifiées."
+      "notes": "Grammaire : « almost no words in common ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "embedding",
+        "search",
+        "rag",
+        "chunk"
+      ]
     },
     "llm-fine-tuning": {
       "courseSha256": "f72c7cd1cb9744214eba8b131d637a88b63365188a2f033707d00aa0fb8b276a",
-      "examSha256": "9334712bdd8931f59cfdc29d5710b65596bba84e1b7b0d9bd6e508cd4d4eaa69",
+      "examSha256": "4f33a64c3c8463f06e5ca26e7d09564c4e2800fa00c5b3da64442fa8e053c38f",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -103,11 +139,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "when",
+        "data",
+        "lora",
+        "eval"
+      ]
     },
     "llm-how-llms-work": {
       "courseSha256": "2da5970b75a8f8b8c304d70799e907edd2748079ee733023ba0f3b6a475ee8d2",
-      "examSha256": "f4fd860c00500cff1b95c5fcdf9eb796051361929547827a05c0d50df0f3c1ee",
+      "examSha256": "ec0f8e6f6bbe27021a84af2331045d4d61251601b5f2012e3e1c0e3d04266135",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -118,11 +160,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Pré-entraînement : les étiquettes sont les jetons suivants (tokens), pas les mots. Bonnes réponses de l'examen vérifiées."
+      "notes": "Pré-entraînement : les étiquettes sont les jetons suivants (tokens), pas les mots. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "token",
+        "pretrain",
+        "context",
+        "temperature"
+      ]
     },
     "llm-prompt-engineering": {
       "courseSha256": "c7cd56c2ddbfa4057bef36e47f889a5bcf5827170f342e29b8530965d5462477",
-      "examSha256": "650932a75db932f4978fc97c2363f3066cae2bc9fd1ba2e70eb519e333370e6c",
+      "examSha256": "074f51c7f6e529e1e87888f2f05276314b96c15146dd491968b0d505ccb35eef",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -133,11 +181,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Distinction sortie structurée (schéma garanti) / mode JSON (JSON valide seulement). Bonnes réponses de l'examen vérifiées."
+      "notes": "Distinction sortie structurée (schéma garanti) / mode JSON (JSON valide seulement). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "clear",
+        "fewshot",
+        "structured",
+        "injection"
+      ]
     },
     "math-calculus": {
       "courseSha256": "9c9cdba009a3488c86d8682cecdd9450d53e5fcb09ec7a604cae3d25c825fb98",
-      "examSha256": "4c2f2fde40857ae516989393d016f150b41f59b92b82ec1032fa4562e75d5b6c",
+      "examSha256": "1294e141e5612b1dc4844b766f80ca427f3c2cace86b7f35cab046ab19a73c0d",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -148,11 +202,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "deriv",
+        "gradient",
+        "chain",
+        "lr"
+      ]
     },
     "math-linear-algebra": {
       "courseSha256": "d9ab924492ae423576bc1f417e634d1dd1bae84da7d8504f6895470b4d111c9c",
-      "examSha256": "cf72c586e9a8dd130f35b27b5dbb108bc997adaa460a08e2b6e874bb9450f608",
+      "examSha256": "ead1a83900d4db4975d8fdce011308e63fce73a99a4b32095b1a4c79a44dd1ea",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -163,11 +223,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "dot",
+        "orth",
+        "shape",
+        "cosine"
+      ]
     },
     "math-probability": {
       "courseSha256": "a9750d1d699c0ed6f55c08142d420056b3ca8bc4e9d164ee69243c05e0c94c02",
-      "examSha256": "3c10035165774dd21f246b69996846cc20d7d17dacb78d9e03459ab45ff9934c",
+      "examSha256": "c1cf62d82b18dbdeaa198b009421f8e80adb698f6603c64d4b152b668594bd79",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -178,11 +244,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Théorème central limite : hypothèse de variance finie ajoutée. Bonnes réponses de l'examen vérifiées."
+      "notes": "Théorème central limite : hypothèse de variance finie ajoutée. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "coin",
+        "expect",
+        "bayes",
+        "normal"
+      ]
     },
     "math-statistics": {
       "courseSha256": "1c114e5e7bca08f573b86712568131accf29aac14d3d57e529db639dc107893d",
-      "examSha256": "b95824d51f87330974e91e85f4300311cd99a02431396e408c7896f326e43070",
+      "examSha256": "5c81bbe27b8fd386f714569e4a26232ea9514f18800f17b9447413ec7d51ee70",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -193,11 +265,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Notation beta du taux d'erreur de type II introduite avant la puissance 1 - beta. Bonnes réponses de l'examen vérifiées."
+      "notes": "Notation beta du taux d'erreur de type II introduite avant la puissance 1 - beta. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "median",
+        "sample",
+        "pvalue",
+        "ci"
+      ]
     },
     "ml-fundamentals": {
       "courseSha256": "05dd97276b3c37eb2b0377b9adfa83b996925318a37be6fbb590cb7d4ca072b2",
-      "examSha256": "0b62292bd74a36ef1f5001b8c21e4cfa60113895d26de2c022c56b32d3532e71",
+      "examSha256": "39030c78d6224db107c9ad46133272b4b189ab83715dcb65f04669e424509a58",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -208,11 +286,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Données créées dans les exemples scikit-learn (make_regression, données courbes) pour qu'ils s'exécutent. Bonnes réponses de l'examen vérifiées."
+      "notes": "Données créées dans les exemples scikit-learn (make_regression, données courbes) pour qu'ils s'exécutent. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "supervised",
+        "overfit",
+        "bias",
+        "regularisation"
+      ]
     },
     "ml-model-evaluation": {
       "courseSha256": "a3028ae98264519fe97fb0a6974350ca404deea98a2b93f50a108b5c6f27c89e",
-      "examSha256": "0526bc8df20c3bb235d18c97debd66fe6a84b5bc4e9d35b5904f1f46316ce82e",
+      "examSha256": "d0e67fb388617e2b0e07735c00c10649a60c1e7a47c8960597649cd64caf8cd3",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -223,11 +307,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Données d'exemple ajoutées (make_classification déséquilibré) ; MAE « moins sensible » aux valeurs aberrantes ; fit après cross_val_score. Bonnes réponses de l'examen vérifiées."
+      "notes": "Données d'exemple ajoutées (make_classification déséquilibré) ; MAE « moins sensible » aux valeurs aberrantes ; fit après cross_val_score. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "test",
+        "cv",
+        "imbalanced",
+        "recall"
+      ]
     },
     "ml-regression-classification": {
       "courseSha256": "506c41b1ceb7eba3ccf12883c6c773480ba43425ddf849e94ca7b84f33585a81",
-      "examSha256": "6f430fb258dfae67e6761d366994de43b959c1021a39b5588b5d62c3a8516e69",
+      "examSha256": "c879af90eeb41702ec6d9cad1d71ba2d68d0a735ff80e7b627add7a21afef45e",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -238,11 +328,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Convexité formulée correctement ; données ajoutées aux exemples ; calibration « généralement bonne » ; encodage des catégories pour les arbres scikit-learn. Bonnes réponses de l'examen vérifiées."
+      "notes": "Convexité formulée correctement ; données ajoutées aux exemples ; calibration « généralement bonne » ; encodage des catégories pour les arbres scikit-learn. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "linear",
+        "logistic",
+        "tree",
+        "boosting"
+      ]
     },
     "ml-unsupervised": {
       "courseSha256": "fd4950b219233fc101289529ecac028aa16e7f7df8b8075831fafaec34385d75",
-      "examSha256": "a9d87963200d1c0fecf900c56bd32ee6ed2ee64eb7a4041d1250608b9675349b",
+      "examSha256": "831d08a63f892774e6ccd4904951a34c23f01df08ab4ea94634c3f6dc2c26029",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -253,11 +349,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Données make_blobs ajoutées au premier exemple. Bonnes réponses de l'examen vérifiées."
+      "notes": "Données make_blobs ajoutées au premier exemple. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "labels",
+        "kmeans",
+        "pca",
+        "anomaly"
+      ]
     },
     "mlops-ci-cd": {
       "courseSha256": "5adeb53d40ee7415d73271cfdab6c1fa4171b407f7252a445ff424e5c79ac290",
-      "examSha256": "795ad611cdccfbf0a708dc2a01bc87bc75c37e6ba6c6f7ae0a9f48eb9ccb2ce5",
+      "examSha256": "ad2487f1713d50514a7e8397baf473eb72f263630c435b627396ad2723347623",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -268,11 +370,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Orthographe britannique (artefact) ; tolérance sur la comparaison champion/candidat ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées."
+      "notes": "Orthographe britannique (artefact) ; tolérance sur la comparaison champion/candidat ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "why",
+        "datatest",
+        "gate",
+        "auto"
+      ]
     },
     "mlops-experiment-tracking": {
       "courseSha256": "4d77d25532295c17d6ed20433418122e57318b6644edae9feb7f98fe8500e59c",
-      "examSha256": "170175c27357fdc9e75902a4c05f35d9872fc6248b699e80d54efdddfef21d3f",
+      "examSha256": "24f0539f55d73a5a3b28641f4eb4e8fbb59d2a7c0af6f56501c5857516e293e1",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -283,11 +391,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Commande DVC corrigée (data/.gitignore) ; orthographe britannique (artefact) ; termes clés en gras. Bonnes réponses de l'examen vérifiées."
+      "notes": "Commande DVC corrigée (data/.gitignore) ; orthographe britannique (artefact) ; termes clés en gras. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "repro",
+        "tracking",
+        "registry",
+        "data"
+      ]
     },
     "mlops-model-serving": {
       "courseSha256": "f4b0bf0fc4aa950930f3efa6027ff3e53c943925efcccba82466b0ca7035af4a",
-      "examSha256": "72b6e4fc360438f2b0067e786c0727d51d4c1d00042fc89918a18c4514fbe58a",
+      "examSha256": "26005626271a29fb2bbae0102ea8462e30275b1ebe0160fb0c84ddf22faa0343",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -298,11 +412,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées."
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "online",
+        "container",
+        "canary",
+        "batch"
+      ]
     },
     "mlops-monitoring": {
       "courseSha256": "cc098a5eebde2256023e6c97d7521fb5da189084ae96e2f45ce6a57aafb5b112",
-      "examSha256": "dc8affc350d8f460d471357909b3ab8c0708c0f34e11f4bb6c2a45d438a82306",
+      "examSha256": "82a68bf38e8760f9e229306985c24ce65911d438cc966680d599d664a6ecd124",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -313,11 +433,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Formule du PSI explicitée ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées."
+      "notes": "Formule du PSI explicitée ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "degrade",
+        "drift",
+        "labels",
+        "alert"
+      ]
     },
     "python-basics": {
       "courseSha256": "ca861580c5d6e50cef07b56ccd8a9e750e07a834bfc062cceb515a77fb588539",
-      "examSha256": "5a0f5455f5ab7251d0677e3a23aee61a5f18adff0e0db01339d3ea20f9524369",
+      "examSha256": "2d0a2cbc21b62a4c21612356878938a9aeaba30b3f3a03ee5462bb0a6dce9e00",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -328,11 +454,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "types",
+        "range",
+        "return",
+        "why"
+      ]
     },
     "python-data-structures": {
       "courseSha256": "1b110cfdb265e2f75db8403457ccf90019654a0509586810a2a618646b74f699",
-      "examSha256": "4f63a8ab3389c57668276dc79cdad15d70cfda8cd68d8f326890e11b462e4278",
+      "examSha256": "09dab113d63e5d9b4dd0d175a8ebb1790400d84167e5125bd2c21f6c63fef4cb",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -343,11 +475,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "tuple",
+        "dict",
+        "set",
+        "comprehension"
+      ]
     },
     "python-numpy-pandas": {
       "courseSha256": "fc66781dd91a0c836f6abe0143a2f49fe0c519b8dcf82c485b82c21a6bed7790",
-      "examSha256": "0bebc7c0e0e9795a6189243c5318f72725b01d40a8f17975ea2d09cbfd92d817",
+      "examSha256": "a46ff101c4beb68950c235970ec56ff89cdd8f3568e3fed65ce92a26c3e3cb9f",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -358,11 +496,17 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "vector",
+        "broadcast",
+        "dataframe",
+        "mean"
+      ]
     },
     "python-oop-and-modules": {
       "courseSha256": "071ba9af2397b69111de7ae89cb6a6fafe82f2229a2ac327b8147710eb177ea3",
-      "examSha256": "3bb6d688823c2eeb63ee25fc79dcefa459aa9c22c720fb1e33f5abf5ec81d097",
+      "examSha256": "9d8a24e5d3e46d0df0656a74d3291e7362db4d427f3ab6c890eec30efb7a2935",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "checked": [
@@ -373,7 +517,13 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "examQuestionsReviewed": [
+        "venv",
+        "init",
+        "self",
+        "pip"
+      ]
     }
   }
 }

@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.ProgressStatus;
 import com.learnai.roadmap.RoadmapDefinition.CourseDefinition;
 import com.learnai.roadmap.RoadmapDefinition.StepDefinition;
 import com.learnai.support.InMemoryMongo;

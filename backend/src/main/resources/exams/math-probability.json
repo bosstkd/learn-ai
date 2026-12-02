@@ -39,7 +39,7 @@
         },
         {
           "id": "c",
-          "label": "4"
+          "label": "4.5"
         },
         {
           "id": "d",
@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "The mean of a sample"
+          "label": "The mean of a sample drawn from a population"
         },
         {
           "id": "b",
@@ -63,11 +63,11 @@
         },
         {
           "id": "c",
-          "label": "The derivative of a probability"
+          "label": "The derivative of a probability density function"
         },
         {
           "id": "d",
-          "label": "The number of outcomes"
+          "label": "The number of possible outcomes of an experiment"
         }
       ],
       "correctOptionId": "b",

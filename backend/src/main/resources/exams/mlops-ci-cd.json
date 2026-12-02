@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Manual deployments"
+          "label": "Manual deployments with a checklist"
         },
         {
           "id": "b",
@@ -15,11 +15,11 @@
         },
         {
           "id": "c",
-          "label": "Larger models"
+          "label": "Larger models trained on more GPUs"
         },
         {
           "id": "d",
-          "label": "More data"
+          "label": "A guarantee that models never degrade in production"
         }
       ],
       "correctOptionId": "b",
@@ -35,15 +35,15 @@
         },
         {
           "id": "b",
-          "label": "Checking the colour of the website"
+          "label": "Checking that every function has a docstring"
         },
         {
           "id": "c",
-          "label": "Counting lines of code"
+          "label": "Counting the lines of code changed in each commit"
         },
         {
           "id": "d",
-          "label": "Testing the keyboard"
+          "label": "Measuring the response time of the web pages after each release"
         }
       ],
       "correctOptionId": "a",
@@ -59,7 +59,7 @@
         },
         {
           "id": "b",
-          "label": "A firewall"
+          "label": "A firewall that filters the requests sent to the model in production"
         },
         {
           "id": "c",
@@ -67,7 +67,7 @@
         },
         {
           "id": "d",
-          "label": "A code formatter"
+          "label": "A code formatter that runs before each commit"
         }
       ],
       "correctOptionId": "a",
@@ -79,7 +79,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Only a manual click"
+          "label": "Only a manual click from the data science team"
         },
         {
           "id": "b",

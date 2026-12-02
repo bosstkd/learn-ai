@@ -9,6 +9,13 @@ public final class PasswordPolicy {
     public static final int MIN_LENGTH = 12;
     /** Limite de BCrypt : seuls les 72 premiers octets sont pris en compte. */
     public static final int MAX_BYTES = 72;
+    /**
+     * Version de la règle, enregistrée sur le compte quand un mot de passe est reconnu conforme
+     * ({@code User.passwordPolicyVersion}) : 1 = ancienne règle (10 caractères), 2 = règle actuelle (story #49).
+     * Toute règle plus stricte doit incrémenter cette version ET ajouter une migration qui ferme les sessions des
+     * comptes non revérifiés (voir {@link UncheckedPasswordSessionsMigration}).
+     */
+    public static final int VERSION = 2;
 
     private static final java.util.regex.Pattern COMPILED = java.util.regex.Pattern.compile(REGEX);
 

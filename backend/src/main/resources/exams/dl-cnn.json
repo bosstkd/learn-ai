@@ -7,19 +7,19 @@
       "options": [
         {
           "id": "a",
-          "label": "They ignore local patterns"
+          "label": "They ignore where a pattern appears by flattening the image first"
         },
         {
           "id": "b",
-          "label": "They share weights and detect local patterns anywhere in the image"
+          "label": "They share weights and detect local patterns anywhere"
         },
         {
           "id": "c",
-          "label": "They need more parameters than dense layers"
+          "label": "They connect every pixel to every neuron of the next layer"
         },
         {
           "id": "d",
-          "label": "They only work on text"
+          "label": "They need fewer training images than any other model"
         }
       ],
       "correctOptionId": "b",
@@ -31,7 +31,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Increases the resolution"
+          "label": "Doubles the resolution of each feature map by interpolation"
         },
         {
           "id": "b",
@@ -39,11 +39,11 @@
         },
         {
           "id": "c",
-          "label": "Adds colour channels"
+          "label": "Adds a learned bias to every pixel of the feature map"
         },
         {
           "id": "d",
-          "label": "Normalises the labels"
+          "label": "Picks the filter with the highest weight and drops the others"
         }
       ],
       "correctOptionId": "b",
@@ -59,15 +59,15 @@
         },
         {
           "id": "b",
-          "label": "The final classification layer"
+          "label": "A fixed edge detector chosen by hand before training"
         },
         {
           "id": "c",
-          "label": "A data augmentation method"
+          "label": "The layer that outputs the class probabilities"
         },
         {
           "id": "d",
-          "label": "An optimiser"
+          "label": "A random crop applied to augment the data"
         }
       ],
       "correctOptionId": "a",
@@ -79,7 +79,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Training from scratch every time"
+          "label": "Training the same model again from random weights on more data"
         },
         {
           "id": "b",
@@ -87,11 +87,11 @@
         },
         {
           "id": "c",
-          "label": "Moving data between servers"
+          "label": "Copying the training data to a faster server"
         },
         {
           "id": "d",
-          "label": "Converting images to text"
+          "label": "Averaging the predictions of several independent models"
         }
       ],
       "correctOptionId": "b",

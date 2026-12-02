@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Whole sentences"
+          "label": "Whole sentences, one at a time"
         },
         {
           "id": "b",
@@ -15,11 +15,11 @@
         },
         {
           "id": "c",
-          "label": "Pixels"
+          "label": "Individual letters only"
         },
         {
           "id": "d",
-          "label": "Audio frames"
+          "label": "Pixels of the rendered text"
         }
       ],
       "correctOptionId": "b",

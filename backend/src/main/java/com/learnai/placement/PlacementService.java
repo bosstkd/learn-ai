@@ -6,7 +6,7 @@ import com.learnai.placement.PlacementResult.CourseRef;
 import com.learnai.placement.PlacementResult.StartingPoint;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.ProgressStatus;
+import com.learnai.roadmap.ProgressStatus;
 import com.learnai.roadmap.Course;
 import com.learnai.roadmap.CourseRepository;
 import com.learnai.roadmap.RoadmapResponse;

@@ -312,4 +312,24 @@ describe('RoadmapView — roadmap selector and refused session', () => {
     expect(wrapper.find('[data-test="roadmap-error"]').exists()).toBe(false)
     expect(useRoadmapStore().roadmap).toBeNull()
   })
+
+  it('lists the exams due for a spaced review, with a link to each exam', async () => {
+    loginAs()
+    const reviews = [{ courseId: 'python-basics', courseTitle: 'Python Basics', dueAt: '2026-12-01T10:00:00Z', lastScorePercent: 100 }]
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ reviews })))
+    const { wrapper, router } = await openRoadmap()
+
+    const item = wrapper.get('[data-test="reviews-due"] [data-test="review-python-basics"]')
+    expect(item.text()).toContain('Python Basics')
+    expect(item.text()).toContain('last score 100%, due since 1 December 2026')
+    expect(item.get('a').attributes('href')).toBe(router.resolve({ name: 'exam', params: { courseId: 'python-basics' } }).href)
+  })
+
+  it('shows no review section when nothing is due', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ reviews: [] })))
+    const { wrapper } = await openRoadmap()
+    expect(wrapper.find('[data-test="reviews-due"]').exists()).toBe(false)
+  })
 })
+

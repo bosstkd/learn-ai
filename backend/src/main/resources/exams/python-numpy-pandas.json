@@ -11,15 +11,15 @@
         },
         {
           "id": "b",
-          "label": "They use more memory"
+          "label": "They use more memory to cache the results"
         },
         {
           "id": "c",
-          "label": "They skip some elements"
+          "label": "They skip the elements that are equal to zero"
         },
         {
           "id": "d",
-          "label": "They run on the GPU by default"
+          "label": "They always run on the GPU when one is available"
         }
       ],
       "correctOptionId": "a",
@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "A plotting library"
+          "label": "A plotting library built on top of NumPy"
         },
         {
           "id": "b",

@@ -41,6 +41,13 @@ public class User {
     private Instant passwordChangedAt;
 
     /**
+     * Version de la règle de mot de passe ({@code PasswordPolicy.VERSION}) que le mot de passe actuel respecte,
+     * constatée à l'inscription, au changement de mot de passe ou à une connexion ; {@code null} = jamais vérifiée
+     * (compte antérieur : la longueur d'un mot de passe ne se lit pas dans son hash BCrypt).
+     */
+    private Integer passwordPolicyVersion;
+
+    /**
      * Dernier envoi de l'avis « un compte existe déjà » (tentative d'inscription avec l'email d'un compte
      * vérifié) : délai minimal entre deux avis.
      */
@@ -112,6 +119,16 @@ public class User {
 
     public void markAccountNoticeSent(Instant at) {
         this.accountNoticeSentAt = at;
+    }
+
+    /** Version de la règle de mot de passe vérifiée (0 = jamais vérifiée). */
+    public int getPasswordPolicyVersion() {
+        return passwordPolicyVersion == null ? 0 : passwordPolicyVersion;
+    }
+
+    /** Le mot de passe actuel respecte la règle de cette version (constaté sur le mot de passe en clair). */
+    public void markPasswordPolicyChecked(int version) {
+        this.passwordPolicyVersion = version;
     }
 
     public Instant getPasswordChangedAt() {

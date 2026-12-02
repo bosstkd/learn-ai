@@ -15,7 +15,7 @@
         },
         {
           "id": "c",
-          "label": "str"
+          "label": "complex"
         },
         {
           "id": "d",
@@ -83,15 +83,15 @@
         },
         {
           "id": "b",
-          "label": "Its ecosystem of libraries such as NumPy, pandas and PyTorch"
+          "label": "Its libraries, such as NumPy, pandas and PyTorch"
         },
         {
           "id": "c",
-          "label": "It cannot run on servers"
+          "label": "It is the only language that runs on GPUs"
         },
         {
           "id": "d",
-          "label": "It has no dynamic typing"
+          "label": "Its programs are compiled to machine code before they run"
         }
       ],
       "correctOptionId": "b",

@@ -39,11 +39,11 @@
         },
         {
           "id": "c",
-          "label": "The direction of zero change"
+          "label": "The direction in which the function does not change"
         },
         {
           "id": "d",
-          "label": "The origin"
+          "label": "The origin of the coordinate system"
         }
       ],
       "correctOptionId": "a",
@@ -87,11 +87,11 @@
         },
         {
           "id": "c",
-          "label": "The gradient becomes zero"
+          "label": "The gradient becomes exactly zero after one step"
         },
         {
           "id": "d",
-          "label": "Nothing changes"
+          "label": "Nothing changes, only the training time"
         }
       ],
       "correctOptionId": "b",

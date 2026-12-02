@@ -79,7 +79,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Euclidean norm"
+          "label": "Euclidean distance between their end points"
         },
         {
           "id": "b",
@@ -87,7 +87,7 @@
         },
         {
           "id": "c",
-          "label": "Sum of elements"
+          "label": "Sum of their elements"
         },
         {
           "id": "d",

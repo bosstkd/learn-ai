@@ -25,6 +25,12 @@ public class ExamController {
         return examService.exam(userId, courseId);
     }
 
+    /** Tentatives précédentes (10 dernières), statistiques et prochaine révision espacée ; 404 examen inconnu. */
+    @GetMapping("/history")
+    public ExamHistory history(@AuthenticationPrincipal String userId, @PathVariable String courseId) {
+        return examService.history(userId, courseId);
+    }
+
     /** Corrige les réponses ; si l'examen est réussi, le cours est validé (modules débloqués renvoyés). */
     @PostMapping
     public ExamResult submit(@AuthenticationPrincipal String userId, @PathVariable String courseId,

@@ -62,4 +62,11 @@ class RoadmapIndexesIntegrationTest {
         assertThat(index.get("key", Document.class).keySet()).containsExactly("userId", "courseId");
         assertThat(index.getBoolean("unique")).isTrue();
     }
+
+    @Test
+    void examAttemptsAreIndexedByUserCourseThenDate() {
+        Document index = indexes("exam_attempts").get("ix_exam_attempts_user_course_date");
+        assertThat(index).isNotNull();
+        assertThat(index.get("key", Document.class).keySet()).containsExactly("userId", "courseId", "attemptedAt");
+    }
 }

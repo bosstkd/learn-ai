@@ -180,14 +180,19 @@ export function getCourse(courseId) {
   return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET' })
 }
 
-/** Examen du cours, sans les bonnes réponses : {courseId, courseTitle, passThresholdPercent, questions}. 403/404 comme le cours. */
+/**
+ * Examen du cours, sans les bonnes réponses : {courseId, courseTitle, passThresholdPercent, questions, history}
+ * (questions ratées la dernière fois en premier, ordre mélangé ; history = tentatives et prochaine révision).
+ * 403/404 comme le cours.
+ */
 export function getExam(courseId) {
   return request(`courses/${encodeURIComponent(courseId)}/exam`, { method: 'GET' })
 }
 
 /**
  * Envoie les réponses ({questionId: optionId}) ; renvoie {correct, total, scorePercent, passed, corrections,
- * validation} (validation = {stepValidated, unlockedSteps} si l'examen est réussi, sinon null).
+ * validation, history} (validation = {stepValidated, unlockedSteps} si l'examen est réussi, sinon null ;
+ * history = tentatives, cette tentative comprise, et prochaine révision espacée). Chaque envoi corrigé est conservé.
  */
 export function submitExam(courseId, answers) {
   return request(`courses/${encodeURIComponent(courseId)}/exam`, { method: 'POST', body: JSON.stringify({ answers }) })
@@ -216,4 +221,12 @@ export function skipPlacement(roadmapId) {
 /** Envoie les réponses ({questionId: optionId}) et renvoie le niveau de départ attribué. */
 export function submitPlacement(answers, roadmapId) {
   return request(withRoadmap('placement', roadmapId), { method: 'POST', body: JSON.stringify({ answers }) })
+}
+
+/**
+ * Historique des tentatives d'examen d'un cours : {attempts, passedAttempts, bestScorePercent, lastScorePercent,
+ * averageScorePercent, lastAttemptAt, reviewLevel, nextReviewAt, reviewDue, recent[]}. 404 si pas d'examen.
+ */
+export function getExamHistory(courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}/exam/history`, { method: 'GET' })
 }

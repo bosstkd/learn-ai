@@ -10,7 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.course.EnglishText;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.ProgressStatus;
+import com.learnai.roadmap.ProgressStatus;
 import com.learnai.roadmap.CourseRepository;
 import com.learnai.support.Accounts;
 import com.learnai.support.InMemoryMongo;
@@ -63,6 +63,9 @@ class ExamIntegrationTest {
     @Autowired
     private ExamCatalog catalog;
 
+    @Autowired
+    private ExamAttemptRepository attempts;
+
     private String userId;
     private String token;
 
@@ -70,6 +73,7 @@ class ExamIntegrationTest {
     void setUp() throws Exception {
         users.deleteAll();
         progress.deleteAll();
+        attempts.deleteAll();
         MvcResult registered = Accounts.register(mvc, mailer, "ada@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
         token = Sessions.token(registered);
@@ -182,5 +186,75 @@ class ExamIntegrationTest {
         submit("python-numpy-pandas", answers("python-numpy-pandas", 4))
                 .andExpect(jsonPath("$.validation.stepValidated").value(true))
                 .andExpect(jsonPath("$.validation.unlockedSteps[*].id", Matchers.contains("mathematics")));
+    }
+
+    // --- Tentatives conservées, historique, répétition espacée ---
+
+    @Test
+    void everyGradedSubmissionIsRecordedAndReturnedWithTheHistory() throws Exception {
+        submit("python-basics", answers("python-basics", 1)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(false))
+                .andExpect(jsonPath("$.history.attempts").value(1))
+                .andExpect(jsonPath("$.history.nextReviewAt").doesNotExist());
+        submit("python-basics", answers("python-basics", 4)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(true))
+                .andExpect(jsonPath("$.history.attempts").value(2))
+                .andExpect(jsonPath("$.history.passedAttempts").value(1))
+                .andExpect(jsonPath("$.history.bestScorePercent").value(100))
+                .andExpect(jsonPath("$.history.lastScorePercent").value(100))
+                .andExpect(jsonPath("$.history.averageScorePercent").value(62))
+                .andExpect(jsonPath("$.history.reviewLevel").value(1))
+                .andExpect(jsonPath("$.history.nextReviewAt").isNotEmpty())
+                .andExpect(jsonPath("$.history.reviewDue").value(false))
+                .andExpect(jsonPath("$.history.recent[0].scorePercent").value(100))
+                .andExpect(jsonPath("$.history.recent[1].scorePercent").value(25));
+
+        assertThat(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, "python-basics"))
+                .extracting(ExamAttempt::passed).containsExactly(false, true);
+        mvc.perform(get("/api/courses/python-basics/exam/history").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attempts").value(2));
+        mvc.perform(get("/api/courses/python-basics/exam").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.history.attempts").value(2));
+        mvc.perform(get("/api/courses/nope/exam/history").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void invalidOrLockedSubmissionsAreNotRecorded() throws Exception {
+        submit("ml-fundamentals", answers("ml-fundamentals", 4)).andExpect(status().isForbidden());
+        submit("python-basics", Map.of("x", "y")).andExpect(status().isBadRequest());
+        assertThat(attempts.findAll()).isEmpty();
+    }
+
+    @Test
+    void questionsMissedLastTimeComeFirst() throws Exception {
+        submit("python-basics", answers("python-basics", 3)).andExpect(status().isOk()); // dernière question ratée
+        String missed = catalog.find("python-basics").orElseThrow().questions().get(3).id();
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(get("/api/courses/python-basics/exam").cookie(Sessions.cookie(token)))
+                    .andExpect(jsonPath("$.questions[0].id").value(missed))
+                    .andExpect(jsonPath("$.questions", Matchers.hasSize(4)));
+        }
+    }
+
+    @Test
+    void aDueReviewIsListedOnTheRoadmap() throws Exception {
+        java.time.Instant longAgo = java.time.Instant.now().minus(java.time.Duration.ofDays(5));
+        progress.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, longAgo));
+        attempts.insert(new ExamAttempt(null, userId, "python-basics", longAgo, 4, 4, 100, true, java.util.List.of()));
+
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviews", Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.reviews[0].courseId").value("python-basics"))
+                .andExpect(jsonPath("$.reviews[0].courseTitle").value("Python Basics"))
+                .andExpect(jsonPath("$.reviews[0].lastScorePercent").value(100));
+
+        // Révision faite : plus rien à réviser avant 3 jours.
+        submit("python-basics", answers("python-basics", 4)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.history.reviewLevel").value(2));
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.reviews", Matchers.hasSize(0)));
     }
 }

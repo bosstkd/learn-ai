@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Tuning hyperparameters"
+          "label": "Tuning the hyperparameters of the model"
         },
         {
           "id": "b",
@@ -15,11 +15,11 @@
         },
         {
           "id": "c",
-          "label": "Training the model"
+          "label": "Training the model on more examples"
         },
         {
           "id": "d",
-          "label": "Cleaning the data"
+          "label": "Choosing which features to keep after each experiment"
         }
       ],
       "correctOptionId": "b",
@@ -35,11 +35,11 @@
         },
         {
           "id": "b",
-          "label": "Trains on the test set"
+          "label": "Trains on the test set k times to average the noise"
         },
         {
           "id": "c",
-          "label": "Splits features into k groups"
+          "label": "Splits the features into k groups and trains one model per group"
         },
         {
           "id": "d",
@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "It cannot be computed"
+          "label": "It cannot be computed when classes are imbalanced"
         },
         {
           "id": "b",

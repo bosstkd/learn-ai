@@ -6,9 +6,17 @@ import java.util.List;
 /**
  * Correction d'un examen. {@code validation} : cours validé et modules débloqués si l'examen est réussi,
  * {@code null} sinon. {@code corrections} : bonne réponse et explication de chaque question (rappel actif).
+ * {@code history} : historique des tentatives, cette tentative comprise, et prochaine révision ({@code null}
+ * pour une correction pure, non enregistrée).
  */
 public record ExamResult(String courseId, int correct, int total, int scorePercent, int passThresholdPercent,
-                         boolean passed, List<Correction> corrections, CourseValidation validation) {
+                         boolean passed, List<Correction> corrections, CourseValidation validation,
+                         ExamHistory history) {
+
+    public ExamResult(String courseId, int correct, int total, int scorePercent, int passThresholdPercent,
+                      boolean passed, List<Correction> corrections, CourseValidation validation) {
+        this(courseId, correct, total, scorePercent, passThresholdPercent, passed, corrections, validation, null);
+    }
 
     public record Correction(String questionId, String answer, String correctOptionId, boolean correct,
                              String explanation) {

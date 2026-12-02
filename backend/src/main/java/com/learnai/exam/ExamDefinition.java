@@ -40,9 +40,12 @@ public record ExamDefinition(String courseId, List<Question> questions) {
             require(notBlank(q.explanation()), "question " + q.id() + ": explanation is required");
             require(q.options() != null && q.options().size() >= 2, "question " + q.id() + ": 2 options or more");
             Set<String> optionIds = new HashSet<>();
+            Set<String> labels = new HashSet<>();
             for (Option o : q.options()) {
                 require(notBlank(o.id()) && optionIds.add(o.id()) && notBlank(o.label()),
                         "question " + q.id() + ": option ids must be unique, labels not blank");
+                require(labels.add(o.label().trim().toLowerCase(java.util.Locale.ROOT)),
+                        "question " + q.id() + ": option labels must be unique");
             }
             require(optionIds.contains(q.correctOptionId()),
                     "question " + q.id() + ": correctOptionId must be one of the options");

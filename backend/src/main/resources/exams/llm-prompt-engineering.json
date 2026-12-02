@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Summarise."
+          "label": "Summarise the following email, thanks a lot in advance for your help!"
         },
         {
           "id": "b",
@@ -31,19 +31,19 @@
       "options": [
         {
           "id": "a",
-          "label": "Examples of the expected input and output included in the prompt"
+          "label": "Sample inputs with their expected outputs, shown in the prompt"
         },
         {
           "id": "b",
-          "label": "A way to train the model weights"
+          "label": "A way to update the model weights with a few examples"
         },
         {
           "id": "c",
-          "label": "A shorter context window"
+          "label": "A setting that limits the answer to a few short sentences"
         },
         {
           "id": "d",
-          "label": "A security filter"
+          "label": "A security filter that blocks short prompts written by attackers"
         }
       ],
       "correctOptionId": "a",
@@ -55,7 +55,7 @@
       "options": [
         {
           "id": "a",
-          "label": "To make the answer longer"
+          "label": "To make the answer longer and more detailed"
         },
         {
           "id": "b",
@@ -63,11 +63,11 @@
         },
         {
           "id": "c",
-          "label": "To hide the answer"
+          "label": "To hide the answer from the end user"
         },
         {
           "id": "d",
-          "label": "To lower the cost to zero"
+          "label": "Because JSON answers are always free of factual errors"
         }
       ],
       "correctOptionId": "b",
@@ -79,7 +79,7 @@
       "options": [
         {
           "id": "a",
-          "label": "A faster tokeniser"
+          "label": "A trick that speeds up tokenisation of long prompts"
         },
         {
           "id": "b",
@@ -87,7 +87,7 @@
         },
         {
           "id": "c",
-          "label": "A fine-tuning method"
+          "label": "A fine-tuning method that injects new knowledge into the weights"
         },
         {
           "id": "d",

@@ -39,7 +39,7 @@
         },
         {
           "id": "c",
-          "label": "d(name)"
+          "label": "d.get[name]"
         },
         {
           "id": "d",

@@ -81,3 +81,25 @@ export function durationBreakdown(duration) {
     .map(([minutes, label]) => `${formatDuration(minutes)} ${label}`)
     .join(' · ')
 }
+
+/** Date courte en anglais (« 3 December 2026 ») ; valeur illisible renvoyée telle quelle. */
+export function formatDay(iso) {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+/**
+ * Prochaine révision espacée d'un examen (historique renvoyé par l'API) : null si aucune n'est prévue (jamais
+ * réussi), « Review due now » si elle est échue, sinon « Next review: <date> ».
+ */
+export function nextReviewLabel(history) {
+  if (!history?.nextReviewAt) return null
+  return history.reviewDue ? 'Review due now' : `Next review: ${formatDay(history.nextReviewAt)}`
+}
+
+/** Résumé des tentatives : « 3 attempts · best 100% · last 75% » (null sans tentative). */
+export function attemptsSummary(history) {
+  if (!history?.attempts) return null
+  const attempts = history.attempts === 1 ? '1 attempt' : `${history.attempts} attempts`
+  return `${attempts} · best ${history.bestScorePercent}% · last ${history.lastScorePercent}%`
+}

@@ -1,5 +1,7 @@
 package com.learnai.progress;
 
+import com.learnai.roadmap.ProgressStatus;
+
 import com.learnai.support.Accounts;
 import com.learnai.support.RecordingMailer;
 import static org.assertj.core.api.Assertions.assertThat;

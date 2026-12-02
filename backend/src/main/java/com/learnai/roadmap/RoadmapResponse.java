@@ -10,9 +10,17 @@ import java.util.List;
  * questionnaire ({@code null} s'il ne l'a jamais ignoré) ; l'interface n'affiche plus l'invitation.
  * {@code placementAvailable} : cette roadmap a un questionnaire de positionnement ({@code GET
  * /api/placement/questionnaire?roadmapId=}) ; sinon l'interface n'invite pas à le passer.
+ * {@code reviews} : révisions espacées dues (examens de cours validés à repasser), de la plus ancienne à la plus
+ * récente ; vide si aucune.
  */
 public record RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
-                              PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable) {
+                              PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable,
+                              List<DueReview> reviews) {
+
+    public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
+                           PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable) {
+        this(id, title, description, progress, steps, placement, placementSkippedAt, placementAvailable, List.of());
+    }
 
     public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
                            PlacementSummary placement, Instant placementSkippedAt) {
@@ -25,7 +33,16 @@ public record RoadmapResponse(String id, String title, String description, Progr
     }
 
     public RoadmapResponse withPlacement(PlacementSummary summary, Instant skippedAt, boolean available) {
-        return new RoadmapResponse(id, title, description, progress, steps, summary, skippedAt, available);
+        return new RoadmapResponse(id, title, description, progress, steps, summary, skippedAt, available, reviews);
+    }
+
+    public RoadmapResponse withReviews(List<DueReview> dueReviews) {
+        return new RoadmapResponse(id, title, description, progress, steps, placement, placementSkippedAt,
+                placementAvailable, List.copyOf(dueReviews));
+    }
+
+    /** Révision espacée due : repasser l'examen du cours (validé) pour ancrer durablement ses notions. */
+    public record DueReview(String courseId, String courseTitle, Instant dueAt, int lastScorePercent) {
     }
 
     public record PlacementSummary(String levelId, String levelTitle, Instant completedAt) {

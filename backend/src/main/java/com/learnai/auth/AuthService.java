@@ -56,8 +56,10 @@ public class AuthService {
             return alreadyRegistered(existing);
         }
         User saved;
+        User created = new User(email, passwordHash, Instant.now(clock));
+        created.markPasswordPolicyChecked(PasswordPolicy.VERSION); // règle vérifiée par la validation de la requête
         try {
-            saved = userRepository.save(new User(email, passwordHash, Instant.now(clock)));
+            saved = userRepository.save(created);
         } catch (DuplicateKeyException e) {
             // Inscription concurrente : l'index unique fait foi, le compte gagnant est traité comme existant.
             return alreadyRegistered(userRepository.findByEmail(email).orElseThrow(() -> e));
@@ -97,6 +99,12 @@ public class AuthService {
         if (!PasswordPolicy.isCompliant(request.password())) {
             throw new PasswordChangeRequiredException();
         }
+        if (user.getPasswordPolicyVersion() < PasswordPolicy.VERSION) {
+            // Conformité constatée sur le mot de passe en clair : ses prochaines sessions ne seront plus fermées
+            // par une migration de la règle (une seule écriture par compte).
+            user.markPasswordPolicyChecked(PasswordPolicy.VERSION);
+            userRepository.save(user);
+        }
         return toResponse(user);
     }
 
@@ -117,6 +125,7 @@ public class AuthService {
             throw new InvalidPasswordException("newPassword", "The new password must be different from the current one.");
         }
         user.changePassword(passwordEncoder.encode(request.newPassword()), Instant.now(clock));
+        user.markPasswordPolicyChecked(PasswordPolicy.VERSION);
         userRepository.save(user);
         // Les sessions ouvertes avec l'ancien mot de passe sont fermées ; la nouvelle commence juste après.
         Instant revokedBefore = sessionService.revokeAll(user.getId());

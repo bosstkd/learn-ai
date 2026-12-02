@@ -1,8 +1,5 @@
 package com.learnai.roadmap;
 
-import com.learnai.progress.CourseProgress;
-import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.ProgressStatus;
 import com.learnai.roadmap.RoadmapResponse.CourseView;
 import com.learnai.roadmap.RoadmapResponse.Prerequisite;
 import com.learnai.roadmap.RoadmapResponse.Progress;
@@ -28,15 +25,17 @@ public class RoadmapService {
     public static final String DEFAULT_ROADMAP_ID = "ai-engineer";
 
     private final RoadmapRepository roadmapRepository;
-    private final CourseProgressRepository progressRepository;
+    private final LearnerProgress learnerProgress;
     private final LearnerPlacements placements;
+    private final LearnerReviews reviews;
     private final RoadmapCatalog catalog;
 
-    public RoadmapService(RoadmapRepository roadmapRepository, CourseProgressRepository progressRepository,
-                          LearnerPlacements placements, RoadmapCatalog catalog) {
+    public RoadmapService(RoadmapRepository roadmapRepository, LearnerProgress learnerProgress,
+                          LearnerPlacements placements, LearnerReviews reviews, RoadmapCatalog catalog) {
+        this.reviews = reviews;
         this.roadmapRepository = roadmapRepository;
         this.catalog = catalog;
-        this.progressRepository = progressRepository;
+        this.learnerProgress = learnerProgress;
         this.placements = placements;
     }
 
@@ -51,8 +50,8 @@ public class RoadmapService {
     }
 
     /**
-     * Roadmap {@code roadmapId} de l'apprenant : 3 requêtes par utilisateur (progression, positionnement,
-     * « Skip ») + la structure de la roadmap, en cache ({@link RoadmapCatalog}, 3 requêtes si absente), quel que
+     * Roadmap {@code roadmapId} de l'apprenant : 4 requêtes par utilisateur (progression, positionnement,
+     * « Skip », révisions dues) + la structure de la roadmap, en cache ({@link RoadmapCatalog}, 3 requêtes si absente), quel que
      * soit le nombre d'étapes et de cours. Le positionnement et le « Skip » lus sont ceux de cette roadmap.
      *
      * @throws RoadmapNotFoundException roadmap inconnue
@@ -63,8 +62,30 @@ public class RoadmapService {
         Set<String> placementCourses = placement.map(LearnerPlacements.Placement::courseIds).orElse(Set.of());
         RoadmapResponse.PlacementSummary summary = placement.map(LearnerPlacements.Placement::summary).orElse(null);
         Instant skippedAt = placements.skippedAt(userId, roadmapId);
-        return load(userId, structure, placementCourses)
+        RoadmapResponse roadmap = load(userId, structure, placementCourses)
                 .withPlacement(summary, skippedAt, placements.questionnaireAvailable(roadmapId));
+        return roadmap.withReviews(dueReviews(roadmap, reviews.dueReviews(userId)));
+    }
+
+    /**
+     * Révisions dues des cours de cette roadmap qui sont validés (fonction pure), triées par date prévue puis
+     * ordre du parcours.
+     */
+    static List<RoadmapResponse.DueReview> dueReviews(RoadmapResponse roadmap, List<LearnerReviews.Review> due) {
+        Map<String, LearnerReviews.Review> byCourse = new HashMap<>();
+        due.forEach(r -> byCourse.put(r.courseId(), r));
+        List<RoadmapResponse.DueReview> result = new ArrayList<>();
+        for (StepView step : roadmap.steps()) {
+            for (CourseView course : step.courses()) {
+                LearnerReviews.Review review = byCourse.get(course.id());
+                if (review != null && course.status() == Status.VALIDATED) {
+                    result.add(new RoadmapResponse.DueReview(course.id(), course.title(), review.dueAt(),
+                            review.lastScorePercent()));
+                }
+            }
+        }
+        result.sort(Comparator.comparing(RoadmapResponse.DueReview::dueAt)); // tri stable : ordre du parcours
+        return result;
     }
 
     /**
@@ -82,33 +103,64 @@ public class RoadmapService {
      * validation d'un cours ({@link LearnerRoadmap#withCourseValidated}) sans relire la base.
      */
     public LearnerRoadmap learnerRoadmapForCourse(String userId, String courseId) {
-        String roadmapId = catalog.roadmapIdOfCourse(courseId).orElse(DEFAULT_ROADMAP_ID);
-        Set<String> placementCourses = placements.placementOf(userId, roadmapId)
-                .map(LearnerPlacements.Placement::courseIds).orElse(Set.of());
+        String roadmapId = roadmapIdOfCourse(courseId);
+        Set<String> placementCourses = placementCoursesOf(userId, roadmapId);
         RoadmapCatalog.Structure structure = catalog.structure(roadmapId);
-        EffectiveProgress effective = effectiveProgress(progressRepository.findByUserId(userId), placementCourses);
-        return new LearnerRoadmap(structure, effective);
+        return new LearnerRoadmap(structure, learnerProgress.learningStatuses(userId), placementCourses);
     }
 
     /**
-     * Instantané de la roadmap d'un apprenant (structure + progression effective, lues une seule fois) :
-     * {@link #current()} = statuts actuels ; {@link #withCourseValidated} = statuts si le cours était validé par
-     * examen (calcul pur, aucune requête).
+     * Cours validés par le dernier positionnement de l'apprenant sur la roadmap du cours : une requête au plus.
+     * Sert à vérifier, après une écriture, que le positionnement n'a pas changé entre-temps.
+     */
+    public Set<String> placementCoursesForCourse(String userId, String courseId) {
+        return placementCoursesOf(userId, roadmapIdOfCourse(courseId));
+    }
+
+    private String roadmapIdOfCourse(String courseId) {
+        return catalog.roadmapIdOfCourse(courseId).orElse(DEFAULT_ROADMAP_ID);
+    }
+
+    private Set<String> placementCoursesOf(String userId, String roadmapId) {
+        return placements.placementOf(userId, roadmapId)
+                .map(LearnerPlacements.Placement::courseIds).orElse(Set.of());
+    }
+
+    /**
+     * Instantané de la roadmap d'un apprenant (structure, statuts d'apprentissage et cours du positionnement, lus
+     * une seule fois) : {@link #current()} = statuts actuels ; {@link #withCourseValidated} = statuts si le cours
+     * était validé par examen ; {@link #withPlacementCourses} = même apprentissage avec un autre positionnement
+     * (calculs purs, aucune requête).
      */
     public static final class LearnerRoadmap {
 
         private final RoadmapCatalog.Structure structure;
+        private final Map<String, ProgressStatus> learning;
+        private final Set<String> placementCourses;
         private final EffectiveProgress effective;
         private final RoadmapResponse current;
 
-        LearnerRoadmap(RoadmapCatalog.Structure structure, EffectiveProgress effective) {
+        LearnerRoadmap(RoadmapCatalog.Structure structure, Map<String, ProgressStatus> learning,
+                       Set<String> placementCourses) {
             this.structure = structure;
-            this.effective = effective;
+            this.learning = Map.copyOf(learning);
+            this.placementCourses = Set.copyOf(placementCourses);
+            this.effective = effectiveProgress(this.learning, this.placementCourses);
             this.current = build(effective);
         }
 
         public RoadmapResponse current() {
             return current;
+        }
+
+        /** Cours validés par le positionnement lu dans cet instantané. */
+        public Set<String> placementCourses() {
+            return placementCourses;
+        }
+
+        /** Même apprentissage, autre positionnement (vide = sans positionnement). */
+        public LearnerRoadmap withPlacementCourses(Set<String> courses) {
+            return new LearnerRoadmap(structure, learning, courses);
         }
 
         public RoadmapResponse withCourseValidated(String courseId) {
@@ -150,7 +202,7 @@ public class RoadmapService {
     }
 
     private RoadmapResponse load(String userId, RoadmapCatalog.Structure structure, Set<String> placementCourses) {
-        EffectiveProgress effective = effectiveProgress(progressRepository.findByUserId(userId), placementCourses);
+        EffectiveProgress effective = effectiveProgress(learnerProgress.learningStatuses(userId), placementCourses);
         return build(structure.roadmap(), structure.steps(), structure.coursesByStep(), effective.progress(),
                 effective.validatedByPlacement());
     }
@@ -163,16 +215,10 @@ public class RoadmapService {
      * Combine (fonction pure) la progression d'apprentissage ({@code course_progress}) et les cours validés par
      * le dernier positionnement ({@code placement_results}, un seul document écrit atomiquement) : un cours du
      * positionnement est VALIDATED et marqué « par positionnement » sauf s'il est déjà validé par examen.
-     * Les documents de l'ancien format (source PLACEMENT) ne comptent que pour leur statut antérieur.
+     * {@code learning} : statuts d'apprentissage ({@link LearnerProgress#learningStatuses}).
      */
-    static EffectiveProgress effectiveProgress(List<CourseProgress> learning, Set<String> placementCourses) {
-        Map<String, ProgressStatus> progress = new HashMap<>();
-        for (CourseProgress p : learning) {
-            ProgressStatus status = p.learningStatus();
-            if (status != null) {
-                progress.merge(p.getCourseId(), status, (a, b) -> a == ProgressStatus.VALIDATED ? a : b);
-            }
-        }
+    static EffectiveProgress effectiveProgress(Map<String, ProgressStatus> learning, Set<String> placementCourses) {
+        Map<String, ProgressStatus> progress = new HashMap<>(learning);
         Set<String> byPlacement = new HashSet<>();
         for (String courseId : placementCourses) {
             if (progress.get(courseId) != ProgressStatus.VALIDATED) {

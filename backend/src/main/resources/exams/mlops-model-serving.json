@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Batch scoring once a month"
+          "label": "Batch scoring once a month on all customers"
         },
         {
           "id": "b",
@@ -15,11 +15,11 @@
         },
         {
           "id": "c",
-          "label": "Manual predictions"
+          "label": "Manual predictions by an analyst"
         },
         {
           "id": "d",
-          "label": "Retraining at each request"
+          "label": "Retraining the model at each request"
         }
       ],
       "correctOptionId": "b",
@@ -31,7 +31,7 @@
       "options": [
         {
           "id": "a",
-          "label": "To make it slower"
+          "label": "To make the model faster than on a plain server"
         },
         {
           "id": "b",
@@ -39,11 +39,11 @@
         },
         {
           "id": "c",
-          "label": "To hide its predictions"
+          "label": "To hide the predictions from the users"
         },
         {
           "id": "d",
-          "label": "To avoid testing"
+          "label": "To avoid writing tests"
         }
       ],
       "correctOptionId": "b",
@@ -59,15 +59,15 @@
         },
         {
           "id": "b",
-          "label": "Deleting the old model immediately"
+          "label": "Deleting the old model as soon as the new one is ready"
         },
         {
           "id": "c",
-          "label": "Training on production data"
+          "label": "Training the new model on live production data"
         },
         {
           "id": "d",
-          "label": "A logging format"
+          "label": "A logging format that records each prediction request and response"
         }
       ],
       "correctOptionId": "a",
@@ -79,19 +79,19 @@
       "options": [
         {
           "id": "a",
-          "label": "When results are needed instantly"
+          "label": "When each result is needed instantly, for every request"
         },
         {
           "id": "b",
-          "label": "When predictions can be computed in advance on many records"
+          "label": "When predictions can be computed in advance"
         },
         {
           "id": "c",
-          "label": "Never"
+          "label": "Never: online serving is always better"
         },
         {
           "id": "d",
-          "label": "Only for images"
+          "label": "Only when the inputs are images"
         }
       ],
       "correctOptionId": "b",

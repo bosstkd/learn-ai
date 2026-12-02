@@ -11,15 +11,15 @@
         },
         {
           "id": "b",
-          "label": "A plotting function"
+          "label": "A plotting helper that draws the training curves of a model"
         },
         {
           "id": "c",
-          "label": "A training dataset"
+          "label": "A dataset class that loads batches from disk"
         },
         {
           "id": "d",
-          "label": "A file format"
+          "label": "A file format for saving trained models"
         }
       ],
       "correctOptionId": "a",
@@ -31,7 +31,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Deletes the model"
+          "label": "Applies the update rule to every weight"
         },
         {
           "id": "b",
@@ -39,11 +39,11 @@
         },
         {
           "id": "c",
-          "label": "Updates the data"
+          "label": "Resets the gradients stored in each parameter"
         },
         {
           "id": "d",
-          "label": "Saves the model"
+          "label": "Saves the model weights to disk"
         }
       ],
       "correctOptionId": "b",
@@ -59,15 +59,15 @@
         },
         {
           "id": "b",
-          "label": "To reset the weights"
+          "label": "To reset the weights to their initial values"
         },
         {
           "id": "c",
-          "label": "To stop training"
+          "label": "To stop training when the loss stops falling"
         },
         {
           "id": "d",
-          "label": "To load the data"
+          "label": "To free the GPU memory used by the data"
         }
       ],
       "correctOptionId": "a",

@@ -77,6 +77,8 @@ Le questionnaire est facultatif. Sur la page d'introduction, cliquez sur **Skip 
 
 Le nouveau résultat remplace l'ancien : les cours validés par le positionnement précédent sont d'abord annulés (un cours que vous aviez commencé redevient « en cours »), puis les nouvelles règles s'appliquent. Les cours validés par examen ne sont jamais retirés.
 
+Cas rare : si vous refaites le questionnaire (par exemple dans un autre onglet) pendant que l'examen d'un cours est corrigé, et que ce nouveau résultat verrouille de nouveau ce cours, l'examen n'est pas validé : la page d'examen affiche alors les cours à valider d'abord.
+
 Ce remplacement se fait d'un seul coup : en cas de panne pendant l'enregistrement, votre résultat précédent reste entièrement en place, sans état intermédiaire. Si vous envoyez vos réponses deux fois (double clic, deux onglets), les deux envois aboutissent et le dernier est retenu. Si le questionnaire est modifié par l'équipe pédagogique, votre résultat reste affiché avec les intitulés (niveau, objectif) de la version que vous avez passée.
 
 ## Consulter la roadmap
@@ -162,6 +164,16 @@ Chaque cours se termine par un court examen (4 questions à choix unique, en ang
 5. Examen réussi : le cours passe à **Validated** sur la roadmap. Si c'était le dernier cours d'une étape, les étapes débloquées sont indiquées (**Unlocked: Mathematics**, par exemple).
 6. Examen non réussi (**Not passed yet**) : lisez les explications, relisez le cours si besoin, puis cliquez sur **Try again**. Vous pouvez repasser l'examen autant de fois que nécessaire.
 
+À chaque passage, l'ordre des questions et celui des réponses changent : il faut se souvenir de la notion, pas de la position de la bonne réponse. Les questions ratées la fois précédente sont posées en premier (message **Questions you missed last time come first.**).
+
+### Historique et révisions espacées
+
+Chaque tentative est conservée. Sous le titre de l'examen, une ligne résume vos passages (par exemple **3 attempts · best 100% · last 75%**) et la date de la prochaine révision (**Next review: 3 December 2026**, ou **Review due now** si elle est arrivée).
+
+Après une réussite, l'application vous propose de repasser l'examen plus tard (**Retake this exam on …**) : c'est la répétition espacée, qui ancre durablement ce que vous avez appris. Chaque révision réussie à la date prévue espace la suivante : 1 jour, puis 3, 7, 14, 30, 60 et enfin 120 jours. Repasser l'examen avant la date prévue ne compte pas comme une révision. Une révision ratée vous fait repartir au début : nouvelle révision le lendemain (le cours reste validé).
+
+Quand des révisions sont dues, la roadmap affiche en haut une section **Time to review** : chaque cours concerné y figure avec votre dernier score et un lien direct vers son examen.
+
 Un cours verrouillé n'a pas d'examen accessible : la liste des cours à valider d'abord s'affiche.
 
 ## Messages d'erreur possibles
@@ -205,6 +217,8 @@ Si votre compte a été créé avec un mot de passe plus court que la règle act
 1. Votre email est prérempli ; saisissez votre mot de passe actuel dans **Current password**.
 2. Saisissez un nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre) dans **New password**, puis de nouveau dans **Confirm the new password**.
 3. Cliquez sur **Save and continue** : vous êtes connecté et arrivez sur la roadmap. Par sécurité, vos autres sessions ouvertes (autres appareils) sont fermées.
+
+Lors de la mise en place de ce contrôle, les sessions déjà ouvertes des comptes dont le mot de passe n'avait encore jamais été vérifié par une connexion ont été fermées une fois : leurs titulaires ont dû se reconnecter (et changer leur mot de passe s'il était trop court). Après une connexion réussie avec un mot de passe conforme, ce n'est plus nécessaire.
 
 Après 5 tentatives échouées d'affilée depuis le même réseau, le compte est bloqué pendant 15 minutes **depuis ce réseau** : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro. Quelqu'un qui essaierait de deviner votre mot de passe depuis un autre réseau ne vous bloque pas : vous pouvez toujours vous connecter depuis chez vous.
 

@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "Running Python in a browser"
+          "label": "Running Python code inside a web browser"
         },
         {
           "id": "b",
@@ -15,11 +15,11 @@
         },
         {
           "id": "c",
-          "label": "Speeding up the interpreter"
+          "label": "Speeding up the interpreter by compiling the code ahead of time"
         },
         {
           "id": "d",
-          "label": "Encrypting the source code"
+          "label": "Encrypting the source code before sharing it"
         }
       ],
       "correctOptionId": "b",
@@ -59,7 +59,7 @@
         },
         {
           "id": "b",
-          "label": "The module"
+          "label": "The module where the class is defined"
         },
         {
           "id": "c",
@@ -91,7 +91,7 @@
         },
         {
           "id": "d",
-          "label": "pip get requests"
+          "label": "python -m install requests"
         }
       ],
       "correctOptionId": "b",

@@ -1,5 +1,7 @@
 package com.learnai.progress;
 
+import com.learnai.roadmap.ProgressStatus;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.learnai.support.RealMongo;

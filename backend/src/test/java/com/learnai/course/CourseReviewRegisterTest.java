@@ -94,4 +94,18 @@ class CourseReviewRegisterTest {
             assertThat(review.path("notes").asText()).as(id + " notes").isNotBlank();
         });
     }
+
+    /** Relecture question par question : chaque question de l'examen actuel figure dans {@code examQuestionsReviewed}. */
+    @Test
+    void everyExamQuestionWasReviewedIndividually() throws IOException {
+        ObjectMapper mapper = new ObjectMapper();
+        for (String id : courseIds) {
+            List<String> questions = new ArrayList<>();
+            mapper.readTree(EXAMS.resolve(id + ".json").toFile()).path("questions")
+                    .forEach(q -> questions.add(q.path("id").asText()));
+            List<String> reviewed = new ArrayList<>();
+            reviews.path(id).path("examQuestionsReviewed").forEach(q -> reviewed.add(q.asText()));
+            assertThat(reviewed).as(id + " examQuestionsReviewed").containsExactlyInAnyOrderElementsOf(questions);
+        }
+    }
 }

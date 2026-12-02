@@ -1,5 +1,7 @@
 package com.learnai.progress;
 
+import com.learnai.roadmap.ProgressStatus;
+
 import java.time.Instant;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
@@ -80,6 +82,11 @@ public class CourseProgress {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    /** Ancien format uniquement ({@code null} sinon). */
+    public ProgressStatus getStatusBeforePlacement() {
+        return statusBeforePlacement;
     }
 
     public ProgressSource getSource() {

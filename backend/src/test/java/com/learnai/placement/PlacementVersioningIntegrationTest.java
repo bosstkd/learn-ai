@@ -28,6 +28,7 @@ class PlacementVersioningIntegrationTest {
 
     private static final String USER = "0123456789abcdef0123abcd";
     private static final String OLD_VERSION = "0000000000000001";
+    private static final String OTHER_VERSION = "0000000000000002";
 
     @DynamicPropertySource
     static void mongoProperties(DynamicPropertyRegistry registry) {
@@ -59,6 +60,7 @@ class PlacementVersioningIntegrationTest {
         questionnaire = questionnaires.defaultQuestionnaire();
         results.deleteAll();
         versions.deleteById(OLD_VERSION);
+        versions.deleteById(OTHER_VERSION);
         registry.registerCurrent();
     }
 
@@ -121,5 +123,52 @@ class PlacementVersioningIntegrationTest {
 
         results.save(result("ffffffffffffffff", "GONE", "Stored title", "gone-goal"));
         assertThat(placementService.resultFor(USER, null).level().title()).isEqualTo("Stored title");
+    }
+
+    // --- Purge des versions inutilisées ---
+
+    private static final Instant LONG_AGO = Instant.now().minus(java.time.Duration.ofDays(400));
+
+    @Test
+    void aVersionRetiredLongAgoAndReferencedByNoResultIsPurged() {
+        versions.insert(new PlacementQuestionnaireVersion(OLD_VERSION, oldDefinition(), LONG_AGO, LONG_AGO));
+
+        assertThat(registry.purgeUnused()).isEqualTo(1);
+        assertThat(versions.existsById(OLD_VERSION)).isFalse();
+        assertThat(versions.existsById(questionnaire.version())).isTrue();
+    }
+
+    @Test
+    void aVersionStillReferencedByAResultIsKept() {
+        versions.insert(new PlacementQuestionnaireVersion(OLD_VERSION, oldDefinition(), LONG_AGO, LONG_AGO));
+        results.save(result(OLD_VERSION, "OLD-LEVEL", "Stored title", "old-goal"));
+
+        assertThat(registry.purgeUnused()).isZero();
+        assertThat(versions.existsById(OLD_VERSION)).isTrue();
+        assertThat(placementService.resultFor(USER, null).level().title()).isEqualTo("Old level title");
+    }
+
+    @Test
+    void aVersionThatJustStoppedBeingCurrentIsMarkedRetiredAndKeptDuringTheRetention() {
+        versions.insert(new PlacementQuestionnaireVersion(OLD_VERSION, oldDefinition(), LONG_AGO));
+
+        assertThat(registry.purgeUnused()).isZero();
+        PlacementQuestionnaireVersion retired = versions.findById(OLD_VERSION).orElseThrow();
+        assertThat(retired.retiredAt()).isNotNull().isAfter(LONG_AGO);
+        // La date de retrait n'est pas repoussée par un nouveau démarrage.
+        registry.purgeUnused();
+        assertThat(versions.findById(OLD_VERSION).orElseThrow().retiredAt()).isEqualTo(retired.retiredAt());
+    }
+
+    @Test
+    void theCurrentVersionIsNeverPurgedAndLosesItsRetiredMark() {
+        versions.deleteById(questionnaire.version());
+        versions.insert(new PlacementQuestionnaireVersion(questionnaire.version(), questionnaire.definition(),
+                LONG_AGO, LONG_AGO));
+        versions.insert(new PlacementQuestionnaireVersion(OTHER_VERSION, oldDefinition(), LONG_AGO, LONG_AGO));
+
+        assertThat(registry.purgeUnused()).isEqualTo(1);
+        assertThat(versions.findById(questionnaire.version()).orElseThrow().retiredAt()).isNull();
+        assertThat(versions.existsById(OTHER_VERSION)).isFalse();
     }
 }

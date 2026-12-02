@@ -215,6 +215,9 @@ Exemple de réponse (extrait) :
   "progress": { "validatedCourses": 4, "totalCourses": 25, "percent": 16 },
   "placement": { "levelId": "PROGRAMMER", "levelTitle": "Python programmer", "completedAt": "2026-11-29T10:00:00Z" },
   "placementSkippedAt": null,
+  "reviews": [
+    { "courseId": "python-basics", "courseTitle": "Python Basics", "dueAt": "2026-12-01T10:00:00Z", "lastScorePercent": 100 }
+  ],
   "steps": [
     {
       "id": "python",
@@ -265,6 +268,7 @@ Exemple de réponse (extrait) :
 - `placement`, `placementSkippedAt` et `placementAvailable` concernent la roadmap renvoyée (un positionnement par roadmap).
 - `placementSkippedAt` : date à laquelle l'apprenant a choisi d'ignorer le questionnaire de cette roadmap (`POST /api/placement/skip`), `null` sinon.
 - `placementAvailable` : `true` si la roadmap a un questionnaire de positionnement. L'interface n'affiche l'invitation au positionnement que si `placementAvailable` est vrai et que `placement` et `placementSkippedAt` sont tous deux `null`.
+- `reviews` : révisions espacées dues maintenant (examens de cours validés de cette roadmap à repasser, voir `GET /api/courses/{courseId}/exam/history`), de la plus ancienne échéance à la plus récente ; `[]` si aucune.
 
 ## GET /api/roadmaps
 
@@ -424,6 +428,8 @@ Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `cou
 
 Examen de fin de cours (questions à choix unique, en anglais), sans les bonnes réponses ni les explications. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`) ; 404 `Exam not found.` si le cours n'a pas d'examen. Cookie de session requis.
 
+L'ordre des questions et celui des options changent à chaque appel ; les questions ratées à la tentative précédente viennent en premier. Les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction.
+
 ```json
 {
   "courseId": "python-basics",
@@ -431,14 +437,21 @@ Examen de fin de cours (questions à choix unique, en anglais), sans les bonnes 
   "passThresholdPercent": 75,
   "questions": [
     { "id": "types", "prompt": "What is the type of the value 3.0 in Python?",
-      "options": [{ "id": "a", "label": "int" }, { "id": "b", "label": "float" }] }
-  ]
+      "options": [{ "id": "b", "label": "float" }, { "id": "a", "label": "int" }] }
+  ],
+  "history": { "attempts": 0, "passedAttempts": 0, "bestScorePercent": null, "lastScorePercent": null,
+    "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
+    "reviewDue": false, "recent": [] }
 }
 ```
 
+- `history` : historique des tentatives de l'apprenant (voir `GET .../exam/history`).
+
 ## POST /api/courses/{courseId}/exam
 
-Corrige l'examen. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 3 bonnes réponses sur 4), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Un échec n'écrit rien ; l'examen peut être repassé sans limite. Cookie de session requis.
+Corrige l'examen. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 3 bonnes réponses sur 4), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions ratées) ; l'examen peut être repassé sans limite. Un envoi refusé (400, 403, 404) n'enregistre rien. Cookie de session requis.
+
+Si l'apprenant a refait son questionnaire de positionnement pendant la correction et que le cours est de ce fait redevenu verrouillé, la validation est annulée et la réponse est un 403 avec `missingPrerequisites` (comme pour un cours verrouillé).
 
 ```json
 { "answers": { "types": "b", "range": "c", "return": "c", "why": "b" } }
@@ -457,12 +470,25 @@ Corrige l'examen. S'il est réussi (`correct * 100 >= passThresholdPercent * tot
     { "questionId": "types", "answer": "b", "correctOptionId": "b", "correct": true,
       "explanation": "A number written with a decimal point is a float, even when its fractional part is zero." }
   ],
-  "validation": { "courseId": "python-basics", "stepId": "python", "stepValidated": false, "unlockedSteps": [] }
+  "validation": { "courseId": "python-basics", "stepId": "python", "stepValidated": false, "unlockedSteps": [] },
+  "history": { "attempts": 2, "passedAttempts": 1, "bestScorePercent": 100, "lastScorePercent": 100,
+    "averageScorePercent": 62, "lastAttemptAt": "2026-12-02T10:00:00Z", "reviewLevel": 1,
+    "nextReviewAt": "2026-12-03T10:00:00Z", "reviewDue": false,
+    "recent": [{ "attemptedAt": "2026-12-02T10:00:00Z", "correct": 4, "total": 4, "scorePercent": 100, "passed": true }] }
 }
 ```
 
 - `corrections` : pour chaque question, la réponse donnée, la bonne réponse et une explication (rappel immédiat, ancrage).
 - `validation` : `null` si l'examen n'est pas réussi ; sinon `stepValidated` (le module du cours est entièrement validé) et `unlockedSteps` (`[{id, title}]`, modules débloqués par cette validation, dans l'ordre du parcours).
+
+## GET /api/courses/{courseId}/exam/history
+
+Historique des tentatives de l'apprenant connecté sur l'examen du cours, statistiques et prochaine révision espacée. Pas de contrôle d'accès au cours (ce sont les données de l'apprenant) ; 404 `Exam not found.` si le cours n'a pas d'examen. Cookie de session requis. Même objet que le champ `history` ci-dessus :
+
+- `attempts`, `passedAttempts` : nombre de tentatives et de réussites ; `bestScorePercent`, `lastScorePercent`, `averageScorePercent` (moyenne entière), `lastAttemptAt` : `null` sans tentative.
+- `recent` : les 10 dernières tentatives, de la plus récente à la plus ancienne.
+- `reviewLevel` (0 à 7) et `nextReviewAt` : répétition espacée. Une réussite faite à l'échéance (ou la première) fait monter d'un niveau et programme la révision suivante 1, 3, 7, 14, 30, 60 puis 120 jours plus tard ; repasser l'examen avant l'échéance ne change rien ; un échec après une réussite ramène au niveau 0 et programme une révision le lendemain. `nextReviewAt` est `null` tant que l'examen n'a jamais été réussi.
+- `reviewDue` : `true` si `nextReviewAt` est passée (le cours figure alors dans `reviews` de `GET /api/roadmap`).
 
 ## GET /api/courses/assets/{fichier}
 

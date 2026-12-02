@@ -1,0 +1,99 @@
+package com.learnai.exam;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
+/**
+ * Contrôles éditoriaux automatiques des examens (complètent la relecture humaine, docs/05-redaction-des-cours.md) :
+ * indices involontaires et options incompatibles avec le mélange de l'ordre à l'affichage.
+ */
+class ExamQualityTest {
+
+    /** Au-delà, deviner « la réponse la plus longue » rapporterait des points (hasard : 25 % avec 4 options). */
+    static final int MAX_LONGEST_CORRECT_PERCENT = 25;
+
+    /** Options qui dépendent de leur position ou des autres options (l'ordre est mélangé). */
+    private static final Pattern POSITIONAL = Pattern.compile(
+            "(?i)\\b(all|none|both) of (the )?(above|these|them|the options)\\b|\\b(options?|answers?) [a-d]\\b"
+                    + "|\\b(above|previous|following) (option|answer)s?\\b");
+
+    private static Map<String, ExamDefinition> exams;
+
+    @BeforeAll
+    static void read() throws IOException {
+        exams = new ExamCatalog(new ObjectMapper(), new PathMatchingResourcePatternResolver(),
+                "classpath*:exams/*.json").all();
+    }
+
+    private static boolean correctIsStrictlyLongest(ExamDefinition.Question q) {
+        int correct = q.options().stream().filter(o -> o.id().equals(q.correctOptionId()))
+                .findFirst().orElseThrow().label().length();
+        return q.options().stream().filter(o -> !o.id().equals(q.correctOptionId()))
+                .allMatch(o -> o.label().length() < correct);
+    }
+
+    @Test
+    void theCorrectAnswerIsNotGivenAwayByItsLength() {
+        int total = 0;
+        List<String> longest = new ArrayList<>();
+        for (ExamDefinition exam : exams.values()) {
+            int inExam = 0;
+            for (ExamDefinition.Question q : exam.questions()) {
+                total++;
+                if (correctIsStrictlyLongest(q)) {
+                    longest.add(exam.courseId() + "/" + q.id());
+                    inExam++;
+                }
+            }
+            assertThat(inExam * 2).as(exam.courseId() + ": correct answer is the longest option too often")
+                    .isLessThanOrEqualTo(exam.questions().size());
+        }
+        assertThat(total).isGreaterThanOrEqualTo(100);
+        assertThat(longest.size() * 100).as("correct answer is the longest option in " + longest)
+                .isLessThanOrEqualTo(MAX_LONGEST_CORRECT_PERCENT * total);
+    }
+
+    @Test
+    void noOptionDependsOnItsPosition() {
+        exams.values().forEach(exam -> exam.questions().forEach(q -> q.options().forEach(o ->
+                assertThat(POSITIONAL.matcher(o.label()).find())
+                        .as(exam.courseId() + "/" + q.id() + ": " + o.label()).isFalse())));
+        assertThat(POSITIONAL.matcher("All of the above").find()).isTrue();
+        assertThat(POSITIONAL.matcher("Answer b").find()).isTrue();
+        assertThat(POSITIONAL.matcher("Metrics fall below a threshold").find()).isFalse();
+    }
+
+    @Test
+    void promptsAreDistinctAndExplanationsAddSomething() {
+        exams.values().forEach(exam -> {
+            Set<String> prompts = new HashSet<>();
+            exam.questions().forEach(q -> {
+                assertThat(prompts.add(q.prompt().toLowerCase(Locale.ROOT)))
+                        .as(exam.courseId() + "/" + q.id() + " duplicate prompt").isTrue();
+                assertThat(q.explanation().trim()).as(exam.courseId() + "/" + q.id())
+                        .isNotEqualToIgnoringCase(q.prompt().trim());
+            });
+        });
+    }
+
+    @Test
+    void duplicateOptionLabelsAreRejectedAtStartup() {
+        ExamDefinition.Question q = new ExamDefinition.Question("q", "P?", List.of(
+                new ExamDefinition.Option("a", "Same"), new ExamDefinition.Option("b", "same ")), "a", "E");
+        ExamDefinition exam = new ExamDefinition("c", List.of(q, q, q));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> exam.validate("c"))
+                .hasMessageContaining("labels must be unique");
+    }
+}
