@@ -136,4 +136,35 @@ class MultipleRoadmapsIntegrationTest {
         mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
                 .andExpect(jsonPath("$.steps[0].status").value("AVAILABLE"));
     }
+
+    /** Dette « Roadmap retirée non supprimée » : au démarrage, une roadmap sans fichier est supprimée. */
+    @Test
+    void aRoadmapWhoseFileDisappearedIsRemovedAtStartupButLearnerProgressIsKept() throws Exception {
+        mvc.perform(post("/api/courses/de-sql-basics/start").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk());
+
+        seeder.run(null); // démarrage : seuls les fichiers de src/main/resources/roadmap existent
+
+        org.assertj.core.api.Assertions.assertThat(roadmaps.existsById(OTHER)).isFalse();
+        org.assertj.core.api.Assertions.assertThat(steps.findAll()).noneMatch(s -> OTHER.equals(s.getRoadmapId()));
+        org.assertj.core.api.Assertions.assertThat(courses.findAll()).noneMatch(c -> OTHER.equals(c.getRoadmapId()));
+        org.assertj.core.api.Assertions.assertThat(progress.findAll()).anyMatch(p -> "de-sql-basics".equals(p.getCourseId()));
+        mvc.perform(get("/api/roadmap").param("roadmapId", OTHER).cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/courses/de-sql-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/roadmaps").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$[*].id").value(Matchers.contains("ai-engineer")));
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(RoadmapService.DEFAULT_ROADMAP_ID));
+    }
+
+    @Test
+    void theDefaultRoadmapIsNeverPruned() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> seeder.pruneRemoved(java.util.Set.of(OTHER)))
+                .hasMessageContaining("default roadmap");
+        org.assertj.core.api.Assertions.assertThat(roadmaps.existsById(RoadmapService.DEFAULT_ROADMAP_ID)).isTrue();
+        org.assertj.core.api.Assertions.assertThat(roadmaps.existsById(OTHER)).isTrue();
+    }
 }

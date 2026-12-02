@@ -18,6 +18,9 @@
 #   TLS_ENABLED=false -> HTTP sur 8080 (défaut ; TLS et HSTS assurés par un proxy amont).
 # TRUSTED_PROXIES : adresses/plages (CIDR, séparées par espaces ou virgules) des proxys amont de confiance ;
 #   leur X-Forwarded-For donne l'adresse cliente réelle (limites par IP du backend). Vide = aucun (défaut).
+#   Requête d'un de ces proxys SANS X-Forwarded-For : l'adresse vue est celle du proxy, commune à tous les
+#   visiteurs ; Nginx le signale au backend (en-tête X-LearnAI-Shared-Address: 1, fichier généré
+#   learnai-client-address.conf) qui applique alors des limites adaptées au lieu de bloquer tout le monde.
 # LEARNAI_SITE_RENDER_ONLY=1 : régénère seulement la configuration (appel par la surveillance).
 # LEARNAI_SITE_MODE=certificate : seulement l'entretien du certificat (renouvellement local, alerte d'expiration),
 #   jamais d'émission si absent (appel périodique par la surveillance).
@@ -52,6 +55,7 @@ WATCHER="${LEARNAI_CERT_WATCHER:-/usr/local/bin/learnai-cert-watch.sh}"
 RENDER_ONLY="${LEARNAI_SITE_RENDER_ONLY:-0}"
 MODE="${LEARNAI_SITE_MODE:-full}"
 REAL_IP_CONF="${LEARNAI_REAL_IP_CONF:-/etc/nginx/learnai-real-ip.conf}"
+CLIENT_ADDRESS_CONF="${LEARNAI_CLIENT_ADDRESS_CONF:-/etc/nginx/learnai-client-address.conf}"
 TRUSTED_PROXIES="${TRUSTED_PROXIES:-}"
 
 log() { echo "learnai-site: $*"; }
@@ -260,6 +264,22 @@ write_real_ip() {
     fi
   } > "$REAL_IP_CONF.tmp" || exit 1
   mv "$REAL_IP_CONF.tmp" "$REAL_IP_CONF"
+  # Niveau http : $learnai_shared_address = 1 si le pair TCP est un proxy de confiance et n'a pas envoyé
+  # X-Forwarded-For (adresse commune à tous les visiteurs), 0 sinon (toujours 0 sans proxy de confiance).
+  {
+    echo "# Généré par 40-learnai-site.sh à partir de TRUSTED_PROXIES."
+    echo "geo \$realip_remote_addr \$learnai_trusted_peer {"
+    echo "    default 0;"
+    for proxy in $proxies; do
+      echo "    $proxy 1;"
+    done
+    echo "}"
+    echo "map \"\$learnai_trusted_peer:\$http_x_forwarded_for\" \$learnai_shared_address {"
+    echo "    default 0;"
+    echo "    \"1:\" 1;"
+    echo "}"
+  } > "$CLIENT_ADDRESS_CONF.tmp" || exit 1
+  mv "$CLIENT_ADDRESS_CONF.tmp" "$CLIENT_ADDRESS_CONF"
   if grep -q set_real_ip_from "$REAL_IP_CONF"; then
     log "adresse cliente lue dans X-Forwarded-For des proxys de confiance : $proxies"
   fi

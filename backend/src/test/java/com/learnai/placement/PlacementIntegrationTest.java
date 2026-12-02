@@ -90,6 +90,9 @@ class PlacementIntegrationTest {
     @Autowired
     private PlacementResultStepIdMigration stepIds;
 
+    @Autowired
+    private LegacyPlacementResultRecovery recovery;
+
     private String userId;
     private String token;
 
@@ -286,18 +289,66 @@ class PlacementIntegrationTest {
                 .andExpect(jsonPath("$.steps[0].courses[0].validatedByPlacement").value(true));
     }
 
-    @Test
-    void aResultInThePreThresholdFormatStopsTheMigrationWithAnExplicitMessage() {
-        Document partial = new Document("_id", "math").append("label", "Mathematics").append("selfLevel", 2)
+    private static Document preThresholdMath() {
+        return new Document("_id", "math").append("label", "Mathematics").append("selfLevel", 2)
                 .append("correctAnswers", 2).append("knowledgeQuestions", 3).append("mastery", "PARTIAL");
-        mongoTemplate.getCollection("placement_results").insertOne(legacyResult(partial));
-        try {
-            org.assertj.core.api.Assertions.assertThatThrownBy(stepIds::migrate)
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("before the score threshold");
-        } finally {
-            resultRepository.deleteAll();
-        }
+    }
+
+    private static Document preThresholdProgramming() {
+        return new Document("_id", "programming").append("label", "Programming").append("stepId", "python")
+                .append("correctAnswers", 3).append("knowledgeQuestions", 3).append("mastery", "MASTERED");
+    }
+
+    /** Dette « Anciens résultats au format d'avant le seuil » : convertis sans version antérieure de l'application. */
+    @Test
+    void aResultInThePreThresholdFormatIsConvertedByTheMigrationThenReadable() throws Exception {
+        mongoTemplate.getCollection("placement_results")
+                .insertOne(legacyResult(preThresholdProgramming(), preThresholdMath()));
+
+        assertThat(stepIds.migrate()).isEqualTo(1);
+        assertThat(stepIds.migrate()).isZero();
+
+        Document stored = mongoTemplate.getCollection("placement_results").find().first();
+        List<Document> domains = stored.getList("domains", Document.class);
+        assertThat(domains).extracting(d -> d.get("mastery")).containsExactly("MASTERED", "NONE");
+        assertThat(domains).extracting(d -> d.get("scorePercent")).containsExactly(100, 66);
+        assertThat(domains).extracting(d -> d.get("stepId")).containsExactly("python", "mathematics");
+        assertThat(domains).noneMatch(d -> d.containsKey("selfLevel"));
+        assertThat(recovery.legacyResults()).isZero();
+        authGet("/api/placement")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.domains[1].id").value("math"))
+                .andExpect(jsonPath("$.domains[1].scorePercent").value(66));
+    }
+
+    /**
+     * Ancienne sauvegarde restaurée alors que les migrations sont déjà au journal : le démarrage rejoue les
+     * migrations du positionnement (conversion, version, tolérance d'une erreur => 2/3 maîtrisé).
+     */
+    @Test
+    void aPreThresholdResultRestoredAfterTheMigrationsIsRecoveredAtStartup() throws Exception {
+        mongoTemplate.getCollection("placement_results")
+                .insertOne(legacyResult(preThresholdProgramming(), preThresholdMath()));
+        assertThat(recovery.legacyResults()).isEqualTo(1);
+
+        recovery.run(null);
+
+        assertThat(recovery.legacyResults()).isZero();
+        Document stored = mongoTemplate.getCollection("placement_results").find().first();
+        assertThat(stored.getString("questionnaireVersion")).isNotBlank();
+        List<Document> domains = stored.getList("domains", Document.class);
+        assertThat(domains).extracting(d -> d.get("mastery")).containsExactly("MASTERED", "MASTERED");
+        assertThat(domains).extracting(d -> d.get("scorePercent")).containsExactly(100, 66);
+        authGet("/api/placement")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.domains[1].mastery").value("MASTERED"));
+        assertThat(recovery.recover()).isZero();
+    }
+
+    @Test
+    void currentResultsAreNotSeenAsPreThreshold() throws Exception {
+        submit(answers("llm-apps", 3, 2, 0, 0)).andExpect(status().isOk());
+        assertThat(recovery.legacyResults()).isZero();
     }
 
     @Test

@@ -72,6 +72,9 @@ class RealMongoIntegrationTest {
     @Autowired
     private MongoVersionCheck versionCheck;
 
+    @Autowired
+    private com.learnai.placement.LegacyPlacementResultRecovery legacyPlacement;
+
     @BeforeEach
     void cleanUp() {
         users.deleteAll();
@@ -164,6 +167,28 @@ class RealMongoIntegrationTest {
             assertThat(accepted).isEqualTo(10);
         } finally {
             pool.shutdownNow();
+        }
+    }
+
+    /** Filtre des résultats au format antérieur au seuil ($elemMatch sur null = champ absent) sur le vrai serveur. */
+    @Test
+    void preThresholdPlacementResultsAreFoundByTheRecoveryQuery() {
+        var results = mongo.getCollection("placement_results");
+        results.deleteMany(new org.bson.Document());
+        try {
+            org.bson.Document current = new org.bson.Document("_id", "math").append("scorePercent", 66)
+                    .append("mastery", "NONE");
+            results.insertOne(new org.bson.Document("_id", "current").append("domains", java.util.List.of(current)));
+            org.assertj.core.api.Assertions.assertThat(legacyPlacement.legacyResults()).isZero();
+            results.insertOne(new org.bson.Document("_id", "no-score").append("domains", java.util.List.of(current,
+                    new org.bson.Document("_id", "ml").append("mastery", "NONE"))));
+            results.insertOne(new org.bson.Document("_id", "partial").append("domains", java.util.List.of(
+                    new org.bson.Document("_id", "ml").append("mastery", "PARTIAL").append("scorePercent", 33))));
+            results.insertOne(new org.bson.Document("_id", "self-level").append("domains", java.util.List.of(
+                    new org.bson.Document(current).append("selfLevel", 2))));
+            org.assertj.core.api.Assertions.assertThat(legacyPlacement.legacyResults()).isEqualTo(3);
+        } finally {
+            results.deleteMany(new org.bson.Document());
         }
     }
 }

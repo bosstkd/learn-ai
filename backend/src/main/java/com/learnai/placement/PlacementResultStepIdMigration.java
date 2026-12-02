@@ -24,15 +24,19 @@ import org.springframework.stereotype.Component;
  * inconnu de ce questionnaire est laissé tel quel. Une écriture par document, conditionnée par son
  * {@code completedAt} (un résultat remplacé entre-temps n'est pas écrasé). Exécutée une fois par base.
  * <p>
- * L'ancienne conversion du format antérieur au seuil (PARTIAL, {@code scorePercent} absent, {@code selfLevel})
- * a été retirée : tous les environnements l'ont exécutée. Si une base en contient encore (restauration d'une
- * ancienne sauvegarde), le démarrage est refusé avec un message explicite au lieu de répondre 500 plus tard.
+ * Convertit aussi, dans la même écriture, les thèmes au format antérieur au seuil de score (restauration d'une
+ * très ancienne sauvegarde) : {@code mastery = PARTIAL} devient {@code NONE} (un thème partiellement connu ne
+ * validait pas son module, {@code placementCourses} inchangé), {@code scorePercent} absent est calculé
+ * ({@link PlacementRules#scorePercent}) et l'ancien champ {@code selfLevel} est retiré. Si la base contient de tels
+ * résultats alors que cette migration est déjà au journal, {@link LegacyPlacementResultRecovery} la rejoue.
  */
 @Component
 public class PlacementResultStepIdMigration implements DataMigration {
 
     public static final String ID = "002-placement-result-step-ids";
     static final String STEP_ID = "stepId";
+    static final String LEGACY_PARTIAL = "PARTIAL";
+    static final String LEGACY_SELF_LEVEL = "selfLevel";
 
     private static final Logger LOG = LoggerFactory.getLogger(PlacementResultStepIdMigration.class);
 
@@ -63,10 +67,9 @@ public class PlacementResultStepIdMigration implements DataMigration {
             if (domains == null) {
                 continue;
             }
-            if (domains.stream().anyMatch(PlacementResultStepIdMigration::isPreThresholdFormat)) {
-                throw new IllegalStateException("placement_results contains a result saved in the format used "
-                        + "before the score threshold (user " + result.get("_id") + "). This release no longer "
-                        + "converts it: start a release older than story #79 once to migrate it, then this one.");
+            boolean legacy = domains.stream().anyMatch(PlacementResultStepIdMigration::isPreThresholdFormat);
+            if (legacy) {
+                domains = domains.stream().map(PlacementResultStepIdMigration::upgradePreThreshold).toList();
             }
             String version = result.getString("questionnaireVersion");
             Map<String, String> steps = stepsByVersion.computeIfAbsent(String.valueOf(version),
@@ -74,7 +77,10 @@ public class PlacementResultStepIdMigration implements DataMigration {
                             .orElseGet(() -> questionnaires.defaultQuestionnaire().definition())));
             List<Document> upgraded = withStepIds(domains, steps);
             if (upgraded == null) {
-                continue;
+                if (!legacy) {
+                    continue;
+                }
+                upgraded = domains;
             }
             Bson unchanged = Filters.and(Filters.eq("_id", result.get("_id")),
                     Filters.eq("completedAt", result.get("completedAt")));
@@ -83,7 +89,7 @@ public class PlacementResultStepIdMigration implements DataMigration {
             }
         }
         if (changed > 0) {
-            LOG.info("Completed the stepId of {} placement result(s).", changed);
+            LOG.info("Converted or completed the stepId of {} placement result(s).", changed);
         }
         return changed;
     }
@@ -114,9 +120,37 @@ public class PlacementResultStepIdMigration implements DataMigration {
 
     /** Thème enregistré avant le seuil de score (que le modèle Java ne sait pas lire). */
     static boolean isPreThresholdFormat(Document domain) {
-        return "PARTIAL".equals(domain.get("mastery"))
+        return LEGACY_PARTIAL.equals(domain.get("mastery"))
                 || !(domain.get("scorePercent") instanceof Number)
-                || domain.containsKey("selfLevel");
+                || domain.containsKey(LEGACY_SELF_LEVEL);
+    }
+
+    /**
+     * Filtre des résultats ayant au moins un thème au format antérieur au seuil (même règle que
+     * {@link #isPreThresholdFormat} : PARTIAL, {@code selfLevel} présent, {@code scorePercent} absent ou nul).
+     */
+    static Bson preThresholdFilter() {
+        return Filters.or(Filters.eq("domains.mastery", LEGACY_PARTIAL),
+                Filters.exists("domains." + LEGACY_SELF_LEVEL),
+                Filters.elemMatch("domains", Filters.eq("scorePercent", null)));
+    }
+
+    /** Copie du thème au format courant (le document reçu n'est pas modifié). */
+    static Document upgradePreThreshold(Document domain) {
+        Document d = new Document(domain);
+        d.remove(LEGACY_SELF_LEVEL);
+        if (LEGACY_PARTIAL.equals(d.get("mastery"))) {
+            d.put("mastery", Mastery.NONE.name());
+        }
+        if (!(d.get("scorePercent") instanceof Number)) {
+            d.put("scorePercent", PlacementRules.scorePercent(intValue(d.get("correctAnswers")),
+                    intValue(d.get("knowledgeQuestions"))));
+        }
+        return d;
+    }
+
+    private static int intValue(Object value) {
+        return value instanceof Number n ? n.intValue() : 0;
     }
 
     private static boolean isBlank(Object value) {

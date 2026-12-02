@@ -2,8 +2,11 @@
 # Compile le projet et lance tous les tests automatisés (sans Docker ni service externe).
 # DOCKER_SMOKE=1 : ajoute le contrôle de démarrage réel de la pile Docker (scripts/docker-smoke-test.sh).
 # DEPLOY_REAL_TOOLS=0 : saute les tests avec le vrai nginx / certbot / Pebble (sinon téléchargés une fois et exigés).
-# REAL_MONGO=1   : ajoute les tests sur un vrai MongoDB 4.4 sans Docker (scripts/real-mongo-tests.sh ;
-#                  télécharge mongod une fois dans .cache/mongodb). Sans Docker ni REAL_MONGO, ces tests sont ignorés.
+# REAL_MONGO=1   : ajoute les tests sur un vrai MongoDB sans Docker (scripts/real-mongo-tests.sh : 7.0 si le
+#                  processeur le permet (AVX), sinon 4.4 ; REAL_MONGO_VERSION pour imposer ; Linux x86_64/aarch64 et
+#                  macOS ; télécharge mongod une fois dans .cache/mongodb). Sans Docker ni REAL_MONGO, ces tests sont ignorés.
+# MONGO_UPGRADE_TEST=1 : ajoute la montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh ;
+#                  exige Docker et AVX ; toujours exécutée par la CI).
 # E2E=1          : ajoute le test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules
 #                  en moins de 2 s (médiane, client distant simulé), SANS Docker (vrai MongoDB 4.4 local, backend,
 #                  vite preview) ; télécharge Chromium (et sous Debian ses bibliothèques, sans sudo) une fois.
@@ -34,8 +37,13 @@ BASE_HREF=/test/learn-ai/ npm run build
 npm run check:bundle
 
 if [ "${REAL_MONGO:-0}" = "1" ]; then
-  echo "== Tests sur vrai MongoDB 4.4 (mongod local, sans Docker) (REAL_MONGO=1) =="
+  echo "== Tests sur vrai MongoDB (mongod local 7.0 ou 4.4 selon le processeur, sans Docker) (REAL_MONGO=1) =="
   bash "$ROOT/scripts/real-mongo-tests.sh"
+fi
+
+if [ "${MONGO_UPGRADE_TEST:-0}" = "1" ]; then
+  echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=1) =="
+  bash "$ROOT/scripts/mongo-upgrade-test.sh"
 fi
 
 if [ "${E2E:-0}" = "1" ]; then

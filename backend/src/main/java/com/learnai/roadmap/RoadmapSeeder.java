@@ -28,8 +28,10 @@ import org.springframework.stereotype.Component;
  * Avant toute écriture, l'ensemble est vérifié : roadmap par défaut présente, identifiants de roadmap, d'étape et
  * de cours uniques sur l'ensemble des fichiers (ce sont les {@code _id} des documents).
  * Idempotent : les documents sont insérés ou mis à jour par leur slug ; les étapes et cours retirés d'un fichier
- * sont supprimés ; une roadmap dont le fichier a disparu n'est pas supprimée (journalisé). La progression des
- * apprenants (référencée par slug de cours) est conservée. Désactivable avec {@code ROADMAP_SEED=false}.
+ * sont supprimés ; une roadmap dont le fichier a disparu est supprimée avec ses étapes et ses cours
+ * ({@link #pruneRemoved}, {@code ROADMAP_PRUNE_REMOVED=false} = conservée avec un avertissement). La progression
+ * des apprenants (référencée par slug de cours : progression, tentatives d'examen, positionnement) est conservée :
+ * elle réapparaît si la roadmap est remise. Désactivable avec {@code ROADMAP_SEED=false}.
  */
 @Component
 @Order(1)
@@ -45,12 +47,14 @@ public class RoadmapSeeder implements ApplicationRunner {
     private final ResourcePatternResolver resolver;
     private final String pattern;
     private final boolean enabled;
+    private final boolean pruneRemoved;
 
     public RoadmapSeeder(RoadmapRepository roadmapRepository, StepRepository stepRepository,
                          CourseRepository courseRepository, ObjectMapper objectMapper, RoadmapCatalog catalog,
                          ResourcePatternResolver resolver,
                          @Value("${app.roadmap.seed-pattern}") String pattern,
-                         @Value("${app.roadmap.seed-enabled}") boolean enabled) {
+                         @Value("${app.roadmap.seed-enabled}") boolean enabled,
+                         @Value("${app.roadmap.prune-removed:true}") boolean pruneRemoved) {
         this.roadmapRepository = roadmapRepository;
         this.stepRepository = stepRepository;
         this.courseRepository = courseRepository;
@@ -59,6 +63,7 @@ public class RoadmapSeeder implements ApplicationRunner {
         this.resolver = resolver;
         this.pattern = pattern;
         this.enabled = enabled;
+        this.pruneRemoved = pruneRemoved;
     }
 
     @Override
@@ -74,8 +79,42 @@ public class RoadmapSeeder implements ApplicationRunner {
                     definition.steps().stream().mapToInt(s -> s.courses().size()).sum());
         }
         Set<String> loaded = definitions.stream().map(RoadmapDefinition::id).collect(Collectors.toSet());
-        roadmapRepository.findAll().stream().map(Roadmap::getId).filter(id -> !loaded.contains(id)).forEach(id ->
-                log.warn("Roadmap '{}' is in the database but in no seed file: kept as is.", id));
+        if (pruneRemoved) {
+            pruneRemoved(loaded).forEach(id ->
+                    log.warn("Roadmap '{}' is in no seed file any more: removed with its steps and courses.", id));
+        } else {
+            removedRoadmaps(loaded).forEach(id -> log.warn("Roadmap '{}' is in the database but in no seed file: "
+                    + "kept as is (ROADMAP_PRUNE_REMOVED=false).", id));
+        }
+    }
+
+    /** Roadmaps présentes en base mais absentes de {@code kept} (triées). */
+    List<String> removedRoadmaps(Set<String> kept) {
+        return roadmapRepository.findAll().stream().map(Roadmap::getId).filter(id -> !kept.contains(id))
+                .sorted().toList();
+    }
+
+    /**
+     * Supprime les roadmaps absentes de {@code kept} (leurs cours, leurs étapes, puis la roadmap : une interruption
+     * laisse une roadmap reprise au démarrage suivant). La roadmap par défaut n'est jamais supprimée. Les données
+     * des apprenants ne sont pas touchées.
+     * @return identifiants des roadmaps supprimées
+     */
+    public List<String> pruneRemoved(Set<String> kept) {
+        if (!kept.contains(RoadmapService.DEFAULT_ROADMAP_ID)) {
+            throw new IllegalArgumentException("Refusing to remove roadmaps: the default roadmap '"
+                    + RoadmapService.DEFAULT_ROADMAP_ID + "' is not among the kept ones.");
+        }
+        List<String> removed = removedRoadmaps(kept);
+        for (String id : removed) {
+            courseRepository.deleteByRoadmapIdAndIdNotIn(id, List.of());
+            stepRepository.deleteByRoadmapIdAndIdNotIn(id, List.of());
+            roadmapRepository.deleteById(id);
+        }
+        if (!removed.isEmpty()) {
+            catalog.evict(); // la structure en cache est périmée (toutes instances)
+        }
+        return removed;
     }
 
     /**

@@ -26,11 +26,13 @@ public class AuthController {
     private final RegistrationChallengeService registrationChallenges;
     private final SessionBoundCsrfTokens csrfTokens;
     private final TrustedDevices trustedDevices;
+    private final ClientAddresses clientAddresses;
 
     public AuthController(AuthService authService, SessionService sessionService, SessionCookies cookies,
                           EmailVerificationService verification, RegistrationRateLimiter registrationLimiter,
                           RegistrationChallengeService registrationChallenges, SessionBoundCsrfTokens csrfTokens,
-                          TrustedDevices trustedDevices) {
+                          TrustedDevices trustedDevices, ClientAddresses clientAddresses) {
+        this.clientAddresses = clientAddresses;
         this.csrfTokens = csrfTokens;
         this.trustedDevices = trustedDevices;
         this.registrationChallenges = registrationChallenges;
@@ -54,7 +56,7 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request,
                                                          HttpServletRequest http) {
-        registrationLimiter.acquire(http.getRemoteAddr());
+        registrationLimiter.acquire(clientAddresses.of(http));
         registrationChallenges.verify(request.proof());
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
@@ -73,7 +75,7 @@ public class AuthController {
     @PostMapping("/resend-verification")
     public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request,
                                                    HttpServletRequest http) {
-        registrationLimiter.acquire(http.getRemoteAddr());
+        registrationLimiter.acquire(clientAddresses.of(http));
         verification.resend(request.email());
         return ResponseEntity.accepted().build();
     }
@@ -134,8 +136,9 @@ public class AuthController {
 
     /** Client d'une tentative de connexion : adresse IP et appareil de confiance reconnu pour cet email. */
     private LoginClient client(HttpServletRequest http, String email) {
-        return new LoginClient(http.getRemoteAddr(),
-                trustedDevices.recognise(http, AuthService.normalizeEmail(email)).orElse(null));
+        ClientAddress address = clientAddresses.of(http);
+        return new LoginClient(address.ip(),
+                trustedDevices.recognise(http, AuthService.normalizeEmail(email)).orElse(null), address.shared());
     }
 
     /**

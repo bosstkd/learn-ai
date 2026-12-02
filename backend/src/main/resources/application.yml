@@ -40,10 +40,23 @@ app:
     # emails ; anti-énumération, anti-création en masse et anti-envoi massif).
     max-attempts: ${REGISTER_MAX_ATTEMPTS:10}
     window: ${REGISTER_RATE_WINDOW:PT1H}
+    # Adresse PARTAGÉE (proxy de confiance sans X-Forwarded-For, signalé par Nginx) : compteur distinct, limite plus
+    # haute (sinon tous les visiteurs seraient bloqués ensemble après REGISTER_MAX_ATTEMPTS requêtes).
+    shared-max-attempts: ${REGISTER_SHARED_MAX_ATTEMPTS:200}
     # Preuve de travail exigée à l'inscription (bits à zéro en tête de SHA-256 ; ~2^n calculs dans le navigateur).
     # 0 = désactivée. Défi à usage unique, valable REGISTER_CHALLENGE_TTL.
     pow-difficulty: ${REGISTER_POW_DIFFICULTY:17}
     challenge-ttl: ${REGISTER_CHALLENGE_TTL:PT10M}
+    # Difficulté adaptative (vague d'inscriptions, toutes IP confondues) : +1 bit (coût x2) dès
+    # REGISTER_POW_ADAPTIVE_THRESHOLD inscriptions sur la fenêtre glissante REGISTER_POW_ADAPTIVE_WINDOW, puis +1 bit
+    # à chaque doublement, au plus REGISTER_POW_MAX_EXTRA_BITS bits (0 = difficulté fixe).
+    pow-adaptive-threshold: ${REGISTER_POW_ADAPTIVE_THRESHOLD:50}
+    pow-adaptive-window: ${REGISTER_POW_ADAPTIVE_WINDOW:PT1H}
+    pow-max-extra-bits: ${REGISTER_POW_MAX_EXTRA_BITS:6}
+  client:
+    # true UNIQUEMENT si le backend n'est joignable qu'au travers du Nginx du projet (images Docker) : l'en-tête
+    # X-LearnAI-Shared-Address (proxy de confiance sans X-Forwarded-For), toujours écrasé par Nginx, est alors cru.
+    trust-shared-address-header: ${TRUST_SHARED_ADDRESS_HEADER:false}
   login:
     # Blocage temporaire d'un email POUR UNE ADRESSE IP après N échecs consécutifs depuis cette adresse.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
@@ -108,6 +121,9 @@ app:
     # ROADMAP_SEED_FILE (ancien nom, un seul fichier) reste accepté.
     seed-enabled: ${ROADMAP_SEED:true}
     seed-pattern: ${ROADMAP_SEED_PATTERN:${ROADMAP_SEED_FILE:classpath*:roadmap/*.json}}
+    # Roadmap en base dont le fichier a disparu : supprimée avec ses étapes et cours (la progression des apprenants
+    # est conservée) ; false = conservée avec un avertissement dans le journal.
+    prune-removed: ${ROADMAP_PRUNE_REMOVED:true}
     # Durée de vie du cache mémoire de la structure des roadmaps (vidé à chaque chargement ; PT0S = désactivé).
     cache-ttl: ${ROADMAP_CACHE_TTL:PT5M}
     # Intervalle de relecture de la version partagée de la structure (collection structure_versions) : une

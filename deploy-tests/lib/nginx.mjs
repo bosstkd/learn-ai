@@ -94,6 +94,7 @@ export function resolveIncludes(directives, resolve) {
 // Marqueurs des exemples : __CERT__, __KEY__ (certificat de test), __FILE__ (fichier vide existant).
 export const RULES = {
   map: { contexts: ['http'], args: [2, 2], block: true, opaque: true, example: 'map $uri $learnai_example { default 1; }' },
+  geo: { contexts: ['http'], args: [1, 2], block: true, opaque: true, example: 'geo $realip_remote_addr $learnai_geo_example { default 0; 10.0.0.0/8 1; }' },
   server: { contexts: ['http'], args: [0, 0], block: true, example: 'server { listen 127.0.0.1:18999; }' },
   location: { contexts: ['server', 'location'], args: [1, 2], block: true, example: 'location /learnai-test/inner { }' },
   listen: { contexts: ['server'], args: [1, 4], example: 'listen 127.0.0.1:18998;' },

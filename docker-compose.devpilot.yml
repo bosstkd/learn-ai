@@ -48,6 +48,13 @@ services:
       REGISTER_RATE_WINDOW: ${REGISTER_RATE_WINDOW:-PT1H}
       # Preuve de travail exigée à chaque inscription (~2^n empreintes SHA-256 dans le navigateur ; 0 = désactivée).
       REGISTER_POW_DIFFICULTY: ${REGISTER_POW_DIFFICULTY:-17}
+      # Vague d'inscriptions (toutes IP) : +1 bit dès N inscriptions/heure puis par doublement, au plus 6 bits.
+      REGISTER_POW_ADAPTIVE_THRESHOLD: ${REGISTER_POW_ADAPTIVE_THRESHOLD:-50}
+      REGISTER_POW_MAX_EXTRA_BITS: ${REGISTER_POW_MAX_EXTRA_BITS:-6}
+      # Proxy de confiance sans X-Forwarded-For (adresse commune à tous) : limite d'inscription distincte.
+      REGISTER_SHARED_MAX_ATTEMPTS: ${REGISTER_SHARED_MAX_ATTEMPTS:-200}
+      # Le backend n'est joignable que par le Nginx du projet, qui écrase X-LearnAI-Shared-Address : en-tête cru.
+      TRUST_SHARED_ADDRESS_HEADER: "true"
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.

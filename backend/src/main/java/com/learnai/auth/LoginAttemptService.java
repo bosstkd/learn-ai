@@ -104,7 +104,9 @@ public class LoginAttemptService {
             scopes.put(deviceKey(client.trustedDevice(), email), AccountLockedException.Scope.ACCOUNT);
         } else {
             scopes.put(accountKey(email, client.ip()), AccountLockedException.Scope.ACCOUNT);
-            scopes.put(ipKey(client.ip()), AccountLockedException.Scope.NETWORK);
+            if (!client.sharedAddress()) {
+                scopes.put(ipKey(client.ip()), AccountLockedException.Scope.NETWORK);
+            }
             scopes.put(accountWideKey(email), AccountLockedException.Scope.DISTRIBUTED);
         }
         AccountLockedException lock = null;
@@ -135,7 +137,9 @@ public class LoginAttemptService {
                     : Optional.empty();
         }
         boolean accountLocked = recordConsecutiveFailure(accountKey(email, client.ip()), email, now);
-        boolean ipLocked = recordWindowFailure(ipKey(client.ip()), null, ipMaxFailures, ipWindow, now);
+        // Adresse partagée par tous les visiteurs (proxy sans X-Forwarded-For) : pas de blocage de l'adresse.
+        boolean ipLocked = !client.sharedAddress()
+                && recordWindowFailure(ipKey(client.ip()), null, ipMaxFailures, ipWindow, now);
         boolean distributedLocked = recordWindowFailure(accountWideKey(email), email, accountMaxFailures,
                 accountWindow, now);
         if (accountLocked) {
