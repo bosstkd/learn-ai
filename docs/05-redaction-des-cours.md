@@ -24,18 +24,53 @@ Exécutés par `mvn verify` (donc par `devpilot-verify.sh` et la CI) :
 |---|---|
 | Chaque cours de la roadmap a un fichier, et chaque fichier correspond à un cours | `CourseContentIntegrationTest.everyCourseOfTheRoadmapHasWrittenContent` |
 | Au moins 3 sections par cours, aucune section vide ni de plus de 800 mots | `CourseContentIntegrationTest`, `CourseMarkdown` (au démarrage) |
-| Langue de la prose (hors code, formules et liens) : aucune lettre accentuée, aucun mot-outil français, espagnol, italien, portugais ou allemand, au moins 15 % de mots-outils anglais | `EnglishText`, appliqué à chaque cours et aux textes de la roadmap |
+| Langue de la prose (hors code, formules et liens) des cours, des examens et de la roadmap : aucune lettre accentuée, aucun mot-outil français, espagnol, italien, portugais ou allemand, au moins 15 % de mots-outils anglais | `EnglishText` |
+| Fautes d'anglais fréquentes : faute d'orthographe connue (« recieve », « seperate »…), mot répété (« the the »), article incohérent (« a example », « an model » ; les sigles comme « an LLM » sont ignorés), mélange d'orthographes britannique et américaine dans un même texte (« normalise » et « normalize », « colour » et « color ») | `EnglishText` |
+| Chaque cours et son examen ont été relus dans leur version actuelle | `CourseReviewRegisterTest` (registre ci-dessous) |
+| Tout langage de bloc de code employé par un cours est coloré dans l'interface | `frontend/tests/markdown.test.js` |
 
-Ces contrôles détectent un passage rédigé dans une autre langue ou un cours manquant ; ils ne jugent ni la qualité de l'anglais ni l'exactitude technique.
+Ces contrôles détectent un passage rédigé dans une autre langue, des fautes courantes ou un cours non relu ; ils ne remplacent pas la relecture (ils ne jugent ni le style ni l'exactitude technique).
+
+### Mot signalé à tort
+
+Si un cours emploie légitimement un mot signalé (nom propre, citation, terme technique qui ressemble à un mot étranger ou à une faute connue), ne modifiez pas les listes du contrôle, qui valent pour tous les cours : déclarez une exception pour ce cours seulement dans `backend/src/test/resources/english-exceptions.properties` :
+
+```properties
+ml-fundamentals=cours
+```
+
+Le mot est alors ignoré pour ce cours et son examen. Une exception qui ne sert plus (mot absent du cours) fait échouer `CourseContentIntegrationTest.everyEnglishExceptionIsStillUsed` : supprimez-la. Les locutions latines usuelles en anglais (« et al. », « vice versa », « per se », « a priori », « de facto », « ad hoc ») sont acceptées sans exception.
 
 ## Relecture éditoriale
 
-Avant d'intégrer un cours nouveau ou modifié, un relecteur vérifie :
+Avant d'intégrer un cours nouveau ou modifié (fichier `.md` ou examen `.json`), un relecteur vérifie :
 
-1. L'anglais : orthographe, grammaire, ton clair et homogène (anglais britannique ou américain, sans mélange au sein d'un cours).
-2. L'exactitude technique : définitions, formules, code exécutable tel quel avec les bibliothèques citées.
-3. L'adéquation au résumé et à la durée estimée du cours dans la roadmap.
-4. La présence des éléments d'ancrage (termes en gras, « Key takeaways », questions d'auto-évaluation).
-5. L'absence de contenu protégé copié depuis une autre source.
+1. L'anglais (`english`) : orthographe, grammaire, ton clair et homogène. Les cours actuels sont en **anglais britannique** (« behaviour », « normalise », « modelling », « artefact ») ; les identifiants de code et noms d'API gardent leur orthographe (`normalize`, `tokenizer`).
+2. L'exactitude technique (`technical-accuracy`) : définitions, formules, code exécutable avec les bibliothèques citées (imports, signatures, résultats indiqués en commentaire) ; les exemples créent leurs données (par exemple `make_classification`) ou utilisent des variables d'un exemple précédent du même cours.
+3. L'adéquation (`fit-with-summary`) au titre et au résumé du cours dans la roadmap.
+4. Les éléments d'ancrage (`anchoring`) : termes clés en gras, section « Key takeaways » avec des questions d'auto-évaluation (« Self-check questions »).
+5. L'examen (`exam`) : la bonne réponse de chaque question est la seule correcte, les autres sont clairement fausses, l'explication est exacte et cohérente avec le cours.
+6. L'originalité (`originality`) : aucun contenu protégé copié depuis une autre source.
 
-La relecture est tracée dans la demande de fusion (pull request) qui modifie le fichier : un relecteur autre que l'auteur l'approuve.
+### Registre de relecture
+
+Chaque relecture est inscrite dans `backend/src/test/resources/course-reviews.json`, une entrée par cours :
+
+```json
+{
+  "courses": {
+    "python-basics": {
+      "courseSha256": "<empreinte du fichier .md>",
+      "examSha256": "<empreinte du fichier d'examen>",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "Nom du relecteur",
+      "checked": ["english", "technical-accuracy", "fit-with-summary", "anchoring", "exam", "originality"],
+      "notes": "Corrections faites ou points restant à surveiller."
+    }
+  }
+}
+```
+
+`CourseReviewRegisterTest` échoue si un cours n'a pas d'entrée, si l'un des six points manque, ou si le cours ou son examen a changé depuis sa relecture (empreinte SHA-256 différente, fins de ligne normalisées) : le message d'échec donne la nouvelle empreinte à recopier une fois la relecture faite. La relecture est aussi visible dans la demande de fusion (pull request) qui modifie le fichier : un relecteur autre que l'auteur l'approuve.
+
+État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Une relecture par un expert humain reste recommandée avant une diffusion publique ; elle se trace de la même façon (mettre à jour `reviewer`, `reviewedAt` et `notes`).

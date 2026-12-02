@@ -63,7 +63,7 @@ public class CourseService {
         CourseView course = access.course();
         List<CourseSection> sections = sectionsOf.apply(course.id());
         return new CourseResponse(course.id(), step.id(), step.title(), course.order(), course.title(),
-                course.summary(), course.durationMinutes(), course.status(), sections);
+                course.summary(), course.durationMinutes(), course.status(), sections, course.duration());
     }
 
     /** Cours accessible et l'étape (module) qui le contient. */

@@ -229,9 +229,10 @@ Exemple de réponse (extrait) :
           "order": 1,
           "title": "Python Basics",
           "summary": "Variables, types, control flow and functions.",
-          "durationMinutes": 6,
+          "durationMinutes": 12,
           "status": "VALIDATED",
-          "validatedByPlacement": true
+          "validatedByPlacement": true,
+          "duration": { "readingMinutes": 6, "practiceMinutes": 2, "examMinutes": 4 }
         }
       ],
       "missingPrerequisites": [],
@@ -242,7 +243,7 @@ Exemple de réponse (extrait) :
       "order": 3,
       "status": "LOCKED",
       "missingPrerequisites": [
-        { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-statistics", "courseTitle": "Statistics" }
+        { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-statistics", "courseTitle": "Statistics", "emptyStep": false }
       ],
       "prerequisites": [
         { "stepId": "python", "title": "Python", "validated": true },
@@ -256,7 +257,8 @@ Exemple de réponse (extrait) :
 - `steps` est trié par `order` croissant, `courses` aussi à l'intérieur de chaque étape.
 - `status` (étape et cours) : `LOCKED`, `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED` (règles dans `03-architecture.md`).
 - `percent` : entier de 0 à 100, arrondi à l'inférieur.
-- `missingPrerequisites` : cours à valider pour débloquer l'étape, dans l'ordre du parcours ; toujours vide si l'étape n'est pas `LOCKED`.
+- `missingPrerequisites` : cours à valider pour débloquer l'étape, dans l'ordre du parcours ; toujours vide si l'étape n'est pas `LOCKED`, jamais vide si elle l'est. Une étape requise qui n'a encore aucun cours (elle ne peut pas être validée) y figure sous la forme `{ "stepId", "stepTitle", "courseId": null, "courseTitle": null, "emptyStep": true }` ; `emptyStep` vaut `false` pour un cours manquant.
+- `durationMinutes` (cours) : durée estimée totale = `duration.readingMinutes` (lecture des sections) + `duration.practiceMinutes` (2 minutes par exemple de code à reproduire, hors blocs de texte brut) + `duration.examMinutes` (1 minute par question de l'examen).
 - `prerequisites` : étapes (modules) requises directement pour débloquer l'étape ; `validated` indique si chacune est déjà validée. Vide pour une étape sans prérequis.
 - `validatedByPlacement` : `true` si le cours est `VALIDATED` grâce au questionnaire de positionnement (et non par examen).
 - `placement` : niveau de départ attribué par le dernier positionnement, `null` s'il n'a jamais été passé.
@@ -370,7 +372,7 @@ Cookie de session requis.
 |---|---|---|
 | 200 | Cours accessible (statut `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED`) | Cours (ci-dessous) |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
-| 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": {}, "missingPrerequisites": [{ "stepId": "python", "stepTitle": "Python", "courseId": "python-numpy-pandas", "courseTitle": "NumPy and pandas" }] }` |
+| 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": {}, "missingPrerequisites": [{ "stepId": "python", "stepTitle": "Python", "courseId": "python-numpy-pandas", "courseTitle": "NumPy and pandas", "emptyStep": false }] }` |
 | 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
 
 Exemple de réponse 200 :
@@ -383,7 +385,8 @@ Exemple de réponse 200 :
   "order": 1,
   "title": "Python Basics",
   "summary": "Variables, types, control flow and functions.",
-  "durationMinutes": 6,
+  "durationMinutes": 12,
+  "duration": { "readingMinutes": 6, "practiceMinutes": 2, "examMinutes": 4 },
   "status": "AVAILABLE",
   "sections": [
     {
@@ -397,11 +400,11 @@ Exemple de réponse 200 :
 }
 ```
 
-- `durationMinutes` : durée estimée du cours, calculée à partir de son contenu (somme des `readingMinutes` des sections, 0 sans contenu) ; c'est la même valeur que `durationMinutes` dans `GET /api/roadmap` (source unique).
-- `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `durationMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
+- `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (2 minutes par exemple de code, blocs `text`/`plaintext` exclus), `examMinutes` (1 minute par question de l'examen du cours, 0 sans examen).
+- `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `duration.readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
 - Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
 
-En cas de 403, `missingPrerequisites` liste les cours prérequis manquants (étape et cours, identifiants et titres), dans l'ordre du parcours ; `errors` reste vide (il est réservé aux erreurs par champ).
+En cas de 403, `missingPrerequisites` liste les cours prérequis manquants (étape et cours, identifiants et titres), dans l'ordre du parcours, ainsi que les étapes requises sans aucun cours (`emptyStep: true`, `courseId` et `courseTitle` à `null`) ; `errors` reste vide (il est réservé aux erreurs par champ).
 
 ## POST /api/courses/{courseId}/start
 

@@ -122,8 +122,8 @@ standard recipe:
 Two kinds of mistakes are possible:
 
 - **Type I error** (false positive): rejecting a true $H_0$. Its rate is $\alpha$.
-- **Type II error** (false negative): missing a real effect. The **power** of a test, $1 - \beta$,
-  grows with sample size and effect size.
+- **Type II error** (false negative): missing a real effect. Its rate is written $\beta$, and the
+  **power** of a test, $1 - \beta$, grows with sample size and effect size.
 
 An **A/B test** comparing two variants is a typical use case:
 

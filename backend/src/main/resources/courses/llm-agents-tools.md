@@ -116,14 +116,14 @@ and cost. An agent that is slightly less clever but predictable and cheap is usu
 
 ## Key takeaways
 
-- Tool use lets a model request actions; your code executes them and returns the results.
-- An agent is a loop: model decides, tool acts, observation feeds the next decision.
-- Clear tool names, descriptions and schemas matter as much as the prompt.
-- Prefer a fixed workflow when steps are known; use agents when the path is open-ended.
-- Always add limits, validation, least privilege and human approval for risky actions.
-- Treat tool output as untrusted: prompt injection is a real attack.
+- **Tool use** lets a model request actions; your code executes them and returns the results.
+- An **agent** is a loop: model decides, tool acts, **observation** feeds the next decision.
+- Clear tool names, descriptions and **schemas** matter as much as the prompt.
+- Prefer a fixed **workflow** when steps are known; use agents when the path is open-ended.
+- Always add **guardrails**: limits, validation, **least privilege** and human approval for risky actions.
+- Treat tool output as untrusted: **prompt injection** is a real attack.
 
-Self-check:
+Self-check questions:
 
 1. Who actually executes a tool call: the model or your application?
 2. Why does reliability drop as the number of agent steps grows?

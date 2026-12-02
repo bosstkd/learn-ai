@@ -79,6 +79,9 @@ app:
     seed-pattern: ${ROADMAP_SEED_PATTERN:${ROADMAP_SEED_FILE:classpath*:roadmap/*.json}}
     # Durée de vie du cache mémoire de la structure des roadmaps (vidé à chaque chargement ; PT0S = désactivé).
     cache-ttl: ${ROADMAP_CACHE_TTL:PT5M}
+    # Intervalle de relecture de la version partagée de la structure (collection structure_versions) : une
+    # modification faite par une autre instance vide le cache de celle-ci dans ce délai (PT0S = à chaque accès).
+    cache-check-interval: ${ROADMAP_CACHE_CHECK_INTERVAL:PT10S}
   courses:
     # Un fichier Markdown par cours (nom = identifiant du cours), chargé avec la roadmap.
     content-pattern: ${COURSE_CONTENT_PATTERN:classpath*:courses/*.md}

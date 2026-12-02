@@ -18,6 +18,16 @@ public final class CourseMarkdown {
     /** Vitesse de lecture retenue pour un texte technique en anglais. */
     public static final int WORDS_PER_MINUTE = 200;
 
+    /**
+     * Temps de pratique estimé par exemple de code : le reproduire, l'exécuter et le modifier. Les blocs de
+     * texte brut ({@link #NON_PRACTICE_LANGUAGES} : sortie de console, schéma...) ne comptent pas.
+     */
+    public static final int PRACTICE_MINUTES_PER_CODE_BLOCK = 2;
+
+    /** Langages de bloc qui ne sont pas des exemples à pratiquer. */
+    static final java.util.Set<String> NON_PRACTICE_LANGUAGES = java.util.Set.of("", "text", "txt", "plaintext", "output");
+
+    private static final Pattern FENCE_INFO = Pattern.compile("^\\s{0,3}(`{3,}|~{3,})\\s*([^\\s`{]*)");
     private static final Pattern SECTION_HEADING = Pattern.compile("^##\\s+(.+?)\\s*#*\\s*$");
     private static final Pattern FENCE = Pattern.compile("^\\s{0,3}(`{3,}|~{3,})");
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]");
@@ -75,11 +85,41 @@ public final class CourseMarkdown {
     }
 
     /**
-     * Durée estimée d'un cours = somme des temps de lecture de ses sections (0 sans contenu). C'est la seule
-     * source de la durée affichée dans la roadmap et sur la page du cours.
+     * Temps de lecture d'un cours = somme des temps de lecture de ses sections (0 sans contenu). C'est la part
+     * « lecture » de la durée affichée dans la roadmap et sur la page du cours.
      */
     public static int totalMinutes(List<CourseSection> sections) {
         return sections.stream().mapToInt(CourseSection::readingMinutes).sum();
+    }
+
+    /**
+     * Temps de pratique d'un cours = {@link #PRACTICE_MINUTES_PER_CODE_BLOCK} par exemple de code (bloc délimité
+     * dont le langage n'est pas du texte brut), toutes sections confondues.
+     */
+    public static int practiceMinutes(List<CourseSection> sections) {
+        return sections.stream().mapToInt(s -> codeExamples(s.markdown())).sum() * PRACTICE_MINUTES_PER_CODE_BLOCK;
+    }
+
+    /** Nombre de blocs de code délimités à pratiquer dans un texte Markdown. */
+    static int codeExamples(String markdown) {
+        int count = 0;
+        String fence = null;
+        for (String line : markdown.replace("\r\n", "\n").split("\n", -1)) {
+            Matcher m = FENCE_INFO.matcher(line);
+            if (!m.find()) {
+                continue;
+            }
+            String marker = m.group(1);
+            if (fence == null) {
+                fence = marker;
+                if (!NON_PRACTICE_LANGUAGES.contains(m.group(2).toLowerCase(java.util.Locale.ROOT))) {
+                    count++;
+                }
+            } else if (marker.charAt(0) == fence.charAt(0) && marker.length() >= fence.length()) {
+                fence = null;
+            }
+        }
+        return count;
     }
 
     public static int readingMinutes(int words) {

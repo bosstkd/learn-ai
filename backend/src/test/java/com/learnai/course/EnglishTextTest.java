@@ -41,4 +41,45 @@ class EnglishTextTest {
         String unknown = "## Daten\n\n" + "Wort ".repeat(40);
         assertThat(EnglishText.problems(unknown)).anySatisfy(p -> assertThat(p).startsWith("too few English"));
     }
+
+    private static java.util.List<String> problemsOf(String sentence) {
+        return EnglishText.problems(ENGLISH + "\n" + sentence + "\n");
+    }
+
+    @Test
+    void commonEnglishMistakesAreDetected() {
+        assertThat(problemsOf("We recieve the data and seperate it.")).anySatisfy(p -> assertThat(p)
+                .startsWith("misspelt words").contains("recieve -> receive", "seperate -> separate"));
+        assertThat(problemsOf("The model learns the the weights.")).anySatisfy(p -> assertThat(p)
+                .startsWith("repeated word").contains("the the"));
+        assertThat(problemsOf("It is a example of an model.")).anySatisfy(p -> assertThat(p)
+                .startsWith("article mismatch").contains("a example", "an model"));
+        assertThat(problemsOf("We normalise the inputs, then the outputs are normalized.")).anySatisfy(p -> assertThat(p)
+                .startsWith("mixed British/American spelling").contains("normalise/normalize"));
+        assertThat(problemsOf("The colour of a point and the color of a line.")).anySatisfy(p -> assertThat(p)
+                .contains("colour/color"));
+    }
+
+    @Test
+    void correctEnglishIsNotFlagged() {
+        String text = "An hour is enough to train a unique model on a user dataset: an n-gram model, a k-fold split, "
+                + "an LLM and a GPU. The exercise is precise and otherwise wise; we normalise inputs and optimise the "
+                + "loss. Results are shown in Smith et al. and vice versa. I know that that works. "
+                + "A one-hot vector is an `int` array, and an `__init__.py` file marks a package.";
+        assertThat(problemsOf(text)).isEmpty();
+    }
+
+    @Test
+    void declaredExceptionsAreIgnoredForThatTextOnly() {
+        String text = ENGLISH + "\nThe Paris school calls this the cours magistral, a lecture format.\n";
+        assertThat(EnglishText.problems(text)).anySatisfy(p -> assertThat(p).contains("cours"));
+        assertThat(EnglishText.problems(text, java.util.Set.of("cours"))).isEmpty();
+        assertThat(EnglishText.problems(ENGLISH + "\nWe recieve it.\n", java.util.Set.of("Recieve"))).isEmpty();
+    }
+
+    @Test
+    void exceptionsFileIsReadPerCourse() {
+        assertThat(EnglishText.exceptionsFor("no-such-course")).isEmpty();
+        assertThat(EnglishText.exceptions()).allSatisfy((course, words) -> assertThat(words).isNotEmpty());
+    }
 }

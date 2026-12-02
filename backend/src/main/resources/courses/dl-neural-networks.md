@@ -50,7 +50,8 @@ Common choices:
 - **Tanh** maps to $(-1, 1)$ and is zero-centred, but saturates the same way.
 - **ReLU** $\text{ReLU}(z) = \max(0, z)$ is the default for hidden layers: cheap, and its gradient is 1
   for positive inputs, so signals flow well through many layers. Units can "die" if they always receive
-  negative inputs; **Leaky ReLU** and **GELU** (used in Transformers) are smooth variants.
+  negative inputs; **Leaky ReLU** (small slope for negatives) and **GELU** (a smooth variant used in
+  Transformers) avoid this.
 - **Softmax** turns a vector of scores (logits) into a probability distribution for multi-class output:
 
 $$
@@ -118,7 +119,7 @@ $$
 $$
 
 The last term is passed on to the previous layer, and the process repeats. Each gradient is reused, so
-the whole backward pass costs about as much as the forward pass.
+the whole backward pass costs only a small constant factor more than the forward pass (roughly twice).
 
 ```python
 # One sigmoid neuron, squared error, single example

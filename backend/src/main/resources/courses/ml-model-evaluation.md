@@ -26,13 +26,15 @@ information from it. Data that has influenced your choices can no longer give an
 
 The simplest protocol splits the data into three disjoint parts:
 
-- **Training set** (often 60–80%): used to fit model parameters.
+- **Training set** (often 60 to 80%): used to fit model parameters.
 - **Validation set**: used to compare models and tune hyperparameters.
 - **Test set**: touched only once, at the very end, to report the final score.
 
 ```python
+from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
 
+X, y = make_classification(n_samples=2000, weights=[0.9], random_state=0)  # 10% positives
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
@@ -100,12 +102,14 @@ true negatives (TN) and false negatives (FN).
 
 For **regression**:
 
-- **MAE** $= \frac{1}{n}\sum |y_i - \hat{y}_i|$, in the units of the target, robust to outliers.
+- **MAE** $= \frac{1}{n}\sum |y_i - \hat{y}_i|$, in the units of the target, less sensitive to outliers.
 - **RMSE** $= \sqrt{\frac{1}{n}\sum (y_i - \hat{y}_i)^2}$, punishes large errors more.
 - **$R^2$**: share of variance explained; 1 is perfect, 0 equals predicting the mean.
 
 ```python
 from sklearn.metrics import classification_report
+
+model.fit(X_train, y_train)  # cross_val_score trains copies and leaves the model unfitted
 print(classification_report(y_val, model.predict(X_val)))
 ```
 

@@ -37,9 +37,15 @@
       >
         <p class="prerequisites-intro">Validate the exams of these courses to unlock this step:</p>
         <ul v-if="missing.length" class="prerequisites-list">
-          <li v-for="p in missing" :key="p.courseId" :data-test="`prerequisite-${p.courseId}`">
-            <span class="prerequisite-course">{{ p.courseTitle }}</span>
-            <span class="prerequisite-step">Step · {{ p.stepTitle }}</span>
+          <li
+            v-for="p in missing"
+            :key="prerequisiteKey(p)"
+            :class="{ 'prerequisite--empty': isEmptyStepPrerequisite(p) }"
+            :data-test="isEmptyStepPrerequisite(p) ? `prerequisite-empty-${p.stepId}` : `prerequisite-${p.courseId}`"
+          >
+            <span class="prerequisite-course">{{ prerequisiteLabel(p) }}</span>
+            <span v-if="isEmptyStepPrerequisite(p)" class="prerequisite-step">This step cannot be validated until a course is added to it.</span>
+            <span v-else class="prerequisite-step">Step · {{ p.stepTitle }}</span>
           </li>
         </ul>
         <p v-else class="hint" data-test="prerequisites-empty">Validate every course of the required steps.</p>
@@ -50,6 +56,9 @@
       </p>
       <p class="step-duration hint" data-test="step-duration">
         Estimated duration: {{ formatDuration(duration.total) }}<template v-if="duration.remaining > 0 && duration.remaining < duration.total"> · {{ formatDuration(duration.remaining) }} left</template>
+      </p>
+      <p v-if="!step.courses?.length" class="step-empty hint" data-test="step-empty">
+        No course in this step yet: it cannot be validated, and the steps that require it stay locked.
       </p>
       <ol class="course-list">
         <li
@@ -72,7 +81,7 @@
             <span class="course-summary">{{ course.summary }}</span>
           </div>
           <span class="course-meta">
-            <span class="course-duration" data-test="course-duration" :title="`Estimated duration: ${formatDuration(course.durationMinutes)}`">{{ formatDuration(course.durationMinutes) }}</span>
+            <span class="course-duration" data-test="course-duration" :title="durationTitle(course)">{{ formatDuration(course.durationMinutes) }}</span>
             <span class="badge badge--small" :class="`badge--${css(course.status)}`" data-test="course-status">
               {{ courseBadge(course) }}
             </span>
@@ -85,7 +94,10 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { courseBadge, formatDuration, isCourseOpenable, statusClass, statusLabel, stepDuration } from './statuses'
+import {
+  courseBadge, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
+  statusClass, statusLabel, stepDuration
+} from './statuses'
 
 const props = defineProps({ step: { type: Object, required: true } })
 
@@ -106,6 +118,12 @@ watch(locked, (isLocked) => {
 })
 
 const css = statusClass
+
+// Infobulle de la durée d'un cours : total + détail (lecture, pratique, examen).
+function durationTitle(course) {
+  const detail = durationBreakdown(course.duration)
+  return `Estimated duration: ${formatDuration(course.durationMinutes)}${detail ? ` (${detail})` : ''}`
+}
 
 const cssStatus = computed(() => css(props.step.status))
 </script>

@@ -97,7 +97,7 @@ Pipelines, Prefect, or the CI system itself). A typical training pipeline:
 4. Register the candidate model in the model registry.
 
 The CD part then takes over: build the serving image, deploy it to **staging**, run integration and smoke
-tests, and promote it to **production**, often with a canary rollout. Every artifact is tagged with the
+tests, and promote it to **production**, often with a canary rollout. Every artefact is tagged with the
 Git commit and model version so any deployment can be traced and rolled back.
 
 ## Quality gates and governance
@@ -107,7 +107,7 @@ blocks promotion when a condition fails. Common gates for ML:
 
 - **Absolute threshold**: the candidate must reach a minimum score (for example AUC above 0.80).
 - **Champion comparison**: the candidate must be at least as good as the current production model on the
-  same test set, not just "good enough".
+  same test set (within a small tolerance), not just "good enough".
 - **Slice checks**: performance must not drop for important segments (regions, device types, user groups),
   which also helps detect unfair behaviour.
 - **Operational checks**: model size, latency and memory must stay within budget.
@@ -126,14 +126,14 @@ model to its data, code, pipeline run and approver.
 
 ## Key takeaways
 
-- ML CI/CD must handle three moving parts: code, data and models.
-- Test in layers: unit tests, data validation, model and behavioural tests, integration tests.
-- Keep pull request checks fast; run full training in scheduled continuous training pipelines.
-- Deploy through staging with traceable versions and gradual rollouts.
-- Quality gates compare the candidate with the champion and block bad models automatically.
+- ML CI/CD must handle three moving parts: **code**, **data** and **models**.
+- Test in layers: unit tests, **data validation**, model and **behavioural tests**, integration tests.
+- Keep pull request checks fast; run full training in scheduled **continuous training** pipelines.
+- Deploy through **staging** with traceable versions and gradual rollouts.
+- **Quality gates** compare the candidate with the **champion** and block bad models automatically.
 - Keep secrets in the CI secret manager and trace every deployment to its commit and model version.
 
-Self-check:
+Self-check questions:
 
 1. Give one example of a directional test for a loan default model.
 2. Why compare a candidate with the champion instead of only using a fixed threshold?

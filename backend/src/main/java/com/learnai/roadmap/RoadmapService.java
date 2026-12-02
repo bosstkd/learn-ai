@@ -202,8 +202,9 @@ public class RoadmapService {
      * Les cours d'une étape verrouillée sont LOCKED, sauf s'ils ont déjà une progression.
      * <p>
      * Prérequis manquants d'une étape verrouillée : pour chaque module prérequis non validé, ses cours non
-     * validés et (s'il est lui-même verrouillé) ses propres prérequis manquants ; sans doublon, dans l'ordre du
-     * parcours. Vide pour une étape non verrouillée.
+     * validés (ou, s'il n'a aucun cours, une entrée « module sans cours » : {@link Prerequisite#emptyStep}) et
+     * (s'il est lui-même verrouillé) ses propres prérequis manquants ; sans doublon, dans l'ordre du parcours.
+     * Jamais vide pour une étape verrouillée ; vide pour une étape non verrouillée.
      * <p>
      * {@code validatedByPlacement} : cours validés par le questionnaire de positionnement ; ils comptent comme
      * validés (déblocage, progression) et restent accessibles.
@@ -228,6 +229,9 @@ public class RoadmapService {
             for (Course c : courses) {
                 rank.put(c.getId(), rank.size());
             }
+            if (courses.isEmpty()) {
+                rank.put(Prerequisite.emptyStepKey(step.getId()), rank.size());
+            }
             int validated = (int) courses.stream()
                     .filter(c -> progress.get(c.getId()) == ProgressStatus.VALIDATED).count();
             boolean touched = courses.stream().anyMatch(c -> progress.containsKey(c.getId()));
@@ -251,16 +255,16 @@ public class RoadmapService {
                     .map(c -> new CourseView(c.getId(), c.getOrder(), c.getTitle(), c.getSummary(),
                             c.getDurationMinutes(), courseStatus(progress.get(c.getId()), status),
                             progress.get(c.getId()) == ProgressStatus.VALIDATED
-                                    && validatedByPlacement.contains(c.getId())))
+                                    && validatedByPlacement.contains(c.getId()), c.getDuration()))
                     .toList();
             List<Prerequisite> missing = List.of();
             if (status == Status.LOCKED) {
                 Map<String, Prerequisite> union = new LinkedHashMap<>();
                 for (String id : required) {
-                    blockingById.getOrDefault(id, List.of()).forEach(p -> union.putIfAbsent(p.courseId(), p));
+                    blockingById.getOrDefault(id, List.of()).forEach(p -> union.putIfAbsent(p.key(), p));
                 }
                 missing = union.values().stream()
-                        .sorted(Comparator.comparingInt(p -> rank.get(p.courseId()))).toList();
+                        .sorted(Comparator.comparingInt(p -> rank.get(p.key()))).toList();
             }
             List<RequiredStep> requiredSteps = required.stream()
                     .map(id -> new RequiredStep(id, stepsById.get(id).getTitle(),
@@ -275,6 +279,10 @@ public class RoadmapService {
                         .filter(c -> progress.get(c.getId()) != ProgressStatus.VALIDATED)
                         .map(c -> new Prerequisite(step.getId(), step.getTitle(), c.getId(), c.getTitle()))
                         .forEach(blocking::add);
+                if (courses.isEmpty()) {
+                    // Module sans cours : il bloque ses suivants, il doit donc figurer parmi les manquants.
+                    blocking.add(Prerequisite.emptyStep(step.getId(), step.getTitle()));
+                }
                 blockingById.put(step.getId(), List.copyOf(blocking));
             }
 

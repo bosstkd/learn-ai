@@ -160,5 +160,6 @@ and switch to `model.eval()` before making predictions. For speed on modern GPUs
 
 1. Why should the last layer output raw logits when using `nn.CrossEntropyLoss`?
 2. What happens if you forget `optimizer.zero_grad()`?
-3. Which two calls switch dropout off during validation and save memory?
+3. During validation, which call switches dropout off, and which one saves memory by disabling
+   gradient tracking?
 4. How do you move a model and a batch of data onto the GPU?

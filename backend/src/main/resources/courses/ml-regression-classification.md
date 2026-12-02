@@ -19,12 +19,17 @@ $$
 $$
 
 For linear regression there is a closed-form solution (the normal equation), but large problems use
-gradient descent. Both reach the same answer because the MSE of a linear model is **convex**: it has
-a single minimum.
+gradient descent. Both reach the same answer because the MSE of a linear model is **convex**: every
+local minimum is a global minimum.
 
 ```python
+from sklearn.datasets import make_regression
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error
+from sklearn.model_selection import train_test_split
+
+X, y = make_regression(n_samples=500, n_features=4, noise=10, random_state=0)
+X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
 model = LinearRegression().fit(X_train, y_train)
 print(model.coef_, model.intercept_)
@@ -66,7 +71,12 @@ For more than two classes, **softmax regression** (multinomial logistic regressi
 probability per class, and the probabilities sum to 1.
 
 ```python
+from sklearn.datasets import make_classification
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+
+X, y = make_classification(n_samples=1000, n_features=10, random_state=0)
+X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
 clf = LogisticRegression(max_iter=1000).fit(X_train, y_train)
 probas = clf.predict_proba(X_test)[:, 1]
@@ -74,7 +84,7 @@ predictions = (probas >= 0.3).astype(int)  # lower threshold: more recall
 ```
 
 Moving the threshold trades **precision** for **recall**: a fraud detector may accept more false
-alarms to miss fewer frauds. Logistic regression is fast, well calibrated and interpretable, which
+alarms to miss fewer frauds. Logistic regression is fast, usually well calibrated and interpretable, which
 makes it the go-to **baseline** for classification. A logistic regression is also exactly a neural
 network with a single neuron and a sigmoid activation.
 
@@ -98,7 +108,8 @@ alternative. For regression, splits minimise the variance of the target in each 
 Strengths of trees:
 
 - Easy to visualise and explain to non-experts.
-- Handle numerical and categorical features, with no need for scaling.
+- Handle numerical and categorical features (scikit-learn still expects categories encoded as
+  numbers), with no need for scaling.
 - Capture non-linear relationships and interactions automatically.
 
 Their big weakness is **overfitting**: an unrestricted tree keeps splitting until each leaf contains
@@ -107,7 +118,13 @@ different tree (high variance). Control complexity with hyperparameters such as 
 `min_samples_leaf` or pruning.
 
 ```python
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier, export_text
+
+data = load_breast_cancer()
+feature_names = data.feature_names
+X_train, X_test, y_train, y_test = train_test_split(data.data, data.target, random_state=0)
 
 tree = DecisionTreeClassifier(max_depth=3, random_state=0).fit(X_train, y_train)
 print(export_text(tree, feature_names=list(feature_names)))
@@ -139,7 +156,12 @@ trees, learning rate, depth) and can overfit if run too long, so use **early sto
 validation set.
 
 ```python
+from sklearn.datasets import make_classification
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+from sklearn.model_selection import train_test_split
+
+X, y = make_classification(n_samples=2000, n_features=20, random_state=0)
+X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
 forest = RandomForestClassifier(n_estimators=300, random_state=0).fit(X_train, y_train)
 boost = HistGradientBoostingClassifier(learning_rate=0.1, early_stopping=True).fit(X_train, y_train)

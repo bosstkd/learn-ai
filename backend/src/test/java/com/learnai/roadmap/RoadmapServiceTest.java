@@ -130,6 +130,8 @@ class RoadmapServiceTest {
                 Map.of("s2", List.of(course("c21", "s2", 1))), Map.of());
         assertThat(stepStatuses(r)).containsExactly(Status.AVAILABLE, Status.LOCKED);
         assertThat(r.steps().get(1).courses()).allMatch(c -> c.status() == Status.LOCKED);
+        assertThat(r.steps().get(1).missingPrerequisites())
+                .containsExactly(RoadmapResponse.Prerequisite.emptyStep("s1", "Empty"));
     }
 
     @Test
@@ -178,8 +180,40 @@ class RoadmapServiceTest {
         assertThat(r.steps().get(2).prerequisites())
                 .containsExactly(new RoadmapResponse.RequiredStep("s2", "Second", false));
         assertThat(r.steps().get(2).courses()).allMatch(c -> c.status() == Status.LOCKED);
+        // Le module vide est désigné explicitement parmi les prérequis manquants (plus de liste vide).
+        assertThat(r.steps().get(2).missingPrerequisites())
+                .containsExactly(RoadmapResponse.Prerequisite.emptyStep("s2", "Second"));
+        assertThat(r.steps().get(2).missingPrerequisites().get(0).isEmptyStep()).isTrue();
 
         RoadmapResponse fresh = RoadmapService.build(ROADMAP, STEPS, courses, Map.of());
         assertThat(stepStatuses(fresh)).containsExactly(Status.AVAILABLE, Status.LOCKED, Status.LOCKED);
+        // Ordre du parcours : cours manquant de s1, puis le module vide s2.
+        assertThat(fresh.steps().get(2).missingPrerequisites()).containsExactly(
+                new RoadmapResponse.Prerequisite("s1", "First", "c11", "Course c11"),
+                RoadmapResponse.Prerequisite.emptyStep("s2", "Second"));
+    }
+
+    @Test
+    void lockedStepAlwaysExplainsWhatIsMissing() {
+        // Quelle que soit la combinaison de modules vides, une étape LOCKED a au moins un prérequis manquant.
+        Map<String, List<Course>> onlyLast = Map.of("s3", List.of(course("c31", "s3", 1)));
+        RoadmapResponse r = RoadmapService.build(ROADMAP, STEPS, onlyLast, Map.of());
+        assertThat(r.steps()).filteredOn(s -> s.status() == Status.LOCKED)
+                .isNotEmpty()
+                .allSatisfy(s -> assertThat(s.missingPrerequisites()).isNotEmpty());
+        assertThat(r.steps().get(2).missingPrerequisites()).extracting(RoadmapResponse.Prerequisite::stepId)
+                .containsExactly("s1", "s2");
+    }
+
+    @Test
+    void emptyStepPrerequisiteIsSerialisedWithAnExplicitFlag() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var json = mapper.readTree(mapper.writeValueAsString(RoadmapResponse.Prerequisite.emptyStep("s2", "Second")));
+        assertThat(json.get("emptyStep").asBoolean()).isTrue();
+        assertThat(json.get("courseId").isNull()).isTrue();
+        assertThat(json.get("stepTitle").asText()).isEqualTo("Second");
+        var course = mapper.readTree(mapper.writeValueAsString(
+                new RoadmapResponse.Prerequisite("s1", "First", "c11", "Course c11")));
+        assertThat(course.get("emptyStep").asBoolean()).isFalse();
     }
 }

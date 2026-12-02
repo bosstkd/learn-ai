@@ -1,13 +1,14 @@
 package com.learnai.course;
 
 import com.learnai.course.CourseContentRepository.DurationOnly;
+import com.learnai.roadmap.CourseDuration;
 import com.learnai.roadmap.CourseDurations;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** Durée des cours calculée à partir de leur contenu (une requête par projection). */
+/** Parts « lecture » et « pratique » de la durée des cours, calculées à partir de leur contenu (une requête par projection). */
 @Component
 public class ContentCourseDurations implements CourseDurations {
 
@@ -18,14 +19,18 @@ public class ContentCourseDurations implements CourseDurations {
     }
 
     @Override
-    public Map<String, Integer> minutesByCourse(Collection<String> courseIds) {
-        Map<String, Integer> minutes = new HashMap<>();
+    public Map<String, CourseDuration> durationsByCourse(Collection<String> courseIds) {
+        Map<String, CourseDuration> durations = new HashMap<>();
         for (DurationOnly content : repository.findByIdIn(courseIds)) {
-            Integer stored = content.getDurationMinutes();
-            // Document antérieur au champ (base non rechargée) : calcul à partir des sections.
-            minutes.put(content.getId(), stored != null ? stored
-                    : repository.findById(content.getId()).map(CourseContent::getDurationMinutes).orElse(0));
+            if (content.getDurationMinutes() != null && content.getPracticeMinutes() != null) {
+                durations.put(content.getId(),
+                        CourseDuration.content(content.getDurationMinutes(), content.getPracticeMinutes()));
+            } else {
+                // Document antérieur aux champs (base non rechargée) : calcul à partir des sections.
+                repository.findById(content.getId()).ifPresent(full -> durations.put(full.getId(),
+                        CourseDuration.content(full.getDurationMinutes(), full.getPracticeMinutes())));
+            }
         }
-        return minutes;
+        return durations;
     }
 }

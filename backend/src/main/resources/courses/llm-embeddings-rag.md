@@ -9,7 +9,7 @@ meaning get vectors that point in similar directions, even when they share no wo
 - "How do I reset my password?"
 - "I forgot my login credentials."
 
-These two sentences have almost no word in common, yet their embeddings are close. This is what makes
+These two sentences have almost no words in common, yet their embeddings are close. This is what makes
 **semantic search** possible, as opposed to keyword search.
 
 Embeddings typically have a few hundred to a few thousand dimensions. Similarity is usually measured

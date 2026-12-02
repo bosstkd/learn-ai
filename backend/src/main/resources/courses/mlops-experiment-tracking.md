@@ -35,7 +35,7 @@ approaches:
 
 ```bash
 dvc add data/train.csv          # creates data/train.csv.dvc, a small pointer file
-git add data/train.csv.dvc .gitignore
+git add data/train.csv.dvc data/.gitignore
 git commit -m "Track training data v3"
 dvc push                        # uploads the data to remote storage
 ```
@@ -56,7 +56,7 @@ With code, data and configuration versioned, a model becomes the output of a wel
 
 ## Tracking experiments
 
-An **experiment tracker** records every training run: its parameters, metrics, artifacts and context.
+An **experiment tracker** records every training run: its parameters, metrics, artefacts and context.
 Popular open-source and hosted options include MLflow, Weights & Biases and Neptune; the concepts are the
 same across tools.
 
@@ -64,7 +64,7 @@ For each **run** you typically log:
 
 - **Parameters**: learning rate, model type, dataset version, Git commit.
 - **Metrics**: loss and accuracy per epoch, final validation scores.
-- **Artifacts**: the trained model file, plots, confusion matrices, sample predictions.
+- **Artefacts**: the trained model file, plots, confusion matrices, sample predictions.
 - **Environment**: library versions, hardware, duration.
 
 Here is a minimal example with MLflow:
@@ -113,14 +113,14 @@ model can and cannot do.
 
 ## Key takeaways
 
-- A model is defined by code, data and configuration: version all three.
-- Record the Git commit, dataset version and seed with every run.
-- Use an experiment tracker to log parameters, metrics and artifacts automatically.
-- Compare runs on a fixed validation set, and keep failed runs too.
-- A model registry stores versions with lineage and stages; aliases make promotion and rollback easy.
-- Attach a model card to each version so its intended use and limits are documented.
+- A model is defined by **code**, **data** and **configuration**: version all three.
+- Record the **Git commit**, **dataset version** and **seed** with every run.
+- Use an **experiment tracker** to log parameters, metrics and artefacts automatically.
+- Compare runs on a **fixed validation set**, and keep failed runs too.
+- A **model registry** stores versions with **lineage** and stages; **aliases** make promotion and rollback easy.
+- Attach a **model card** to each version so its intended use and limits are documented.
 
-Self-check:
+Self-check questions:
 
 1. Why is Git alone not enough to version a 50 GB dataset?
 2. What four kinds of information should you log for each training run?

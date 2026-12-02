@@ -13,6 +13,14 @@ public record ExamDefinition(String courseId, List<Question> questions) {
     public static final int MIN_QUESTIONS = 3;
     public static final int MAX_QUESTIONS = 10;
 
+    /** Temps estimé pour répondre à une question (lecture, réflexion, relecture de la correction). */
+    public static final int MINUTES_PER_QUESTION = 1;
+
+    /** Durée estimée de l'examen (minutes). */
+    public int estimatedMinutes() {
+        return questions == null ? 0 : questions.size() * MINUTES_PER_QUESTION;
+    }
+
     public record Question(String id, String prompt, List<Option> options, String correctOptionId,
                            String explanation) {
     }

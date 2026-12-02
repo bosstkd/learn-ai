@@ -24,7 +24,10 @@ If one column is income in euros and another is age in years, income will domina
 Standardise first:
 
 ```python
+from sklearn.datasets import make_blobs
 from sklearn.preprocessing import StandardScaler
+
+X, _ = make_blobs(n_samples=500, centers=4, n_features=5, random_state=0)  # labels ignored
 X_scaled = StandardScaler().fit_transform(X)
 ```
 

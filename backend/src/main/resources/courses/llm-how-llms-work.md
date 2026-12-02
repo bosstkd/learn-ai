@@ -40,7 +40,7 @@ $$
 \mathcal{L} = -\sum_{t} \log P_\theta(x_t \mid x_1, \dots, x_{t-1})
 $$
 
-This stage is called **pre-training**. It is **self-supervised**: the labels are just the next words of
+This stage is called **pre-training**. It is **self-supervised**: the labels are just the next tokens of
 the text itself, so no human annotation is needed and trillions of tokens can be used. To predict well,
 the model must implicitly learn grammar, facts, reasoning patterns and coding conventions.
 

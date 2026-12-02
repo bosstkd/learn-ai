@@ -73,7 +73,7 @@ def attention(Q, K, V):
 
 When queries, keys and values all come from the same sequence, this is called **self-attention**:
 every token can directly "see" every other token, whatever the distance between them. The path between
-two distant words is one step long instead of $n$ steps in an RNN.
+two distant words is one step long instead of up to $n$ steps in an RNN.
 
 ## The Transformer architecture
 

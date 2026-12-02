@@ -140,4 +140,4 @@ Transformers now compete with CNNs on large datasets, but CNNs remain efficient,
 1. How many parameters does `nn.Conv2d(3, 16, 3)` have, and why does it not depend on image size?
 2. What is the output width of a 32-pixel input with $k=5$, $p=0$, $s=1$?
 3. Why do skip connections help very deep networks?
-4. Why must data augmentation never be applied to the test set?
+4. Why should random data augmentation not be applied to the test set when measuring performance?

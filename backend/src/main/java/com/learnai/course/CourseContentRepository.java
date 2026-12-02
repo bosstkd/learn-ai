@@ -14,6 +14,9 @@ public interface CourseContentRepository extends MongoRepository<CourseContent, 
     interface DurationOnly {
         String getId();
 
+        /** Temps de lecture. */
         Integer getDurationMinutes();
+
+        Integer getPracticeMinutes();
     }
 }

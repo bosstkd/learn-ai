@@ -9,7 +9,7 @@
       <template v-if="error.status === 403">
         <p>Validate these courses first:</p>
         <ul data-test="exam-prerequisites">
-          <li v-for="p in error.missingPrerequisites" :key="p.courseId">{{ p.courseTitle }} <span class="hint">({{ p.stepTitle }})</span></li>
+          <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}<span v-if="!isEmptyStepPrerequisite(p)" class="hint"> ({{ p.stepTitle }})</span></li>
         </ul>
       </template>
       <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">Retry</button>
@@ -80,6 +80,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
+import { isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel } from '../components/statuses'
 import { t } from '../i18n'
 
 const route = useRoute()

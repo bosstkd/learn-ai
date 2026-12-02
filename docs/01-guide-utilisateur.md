@@ -93,7 +93,7 @@ Choisir une roadmap : lorsque l'application propose plusieurs roadmaps, une list
    4. Deep Learning
    5. Large Language Models
    6. MLOps
-3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée = temps de lecture de son contenu, par exemple **6 min**).
+3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée, par exemple **12 min** : lecture, pratique des exemples de code et examen ; le détail s'affiche au survol de la durée). Une étape qui ne contient encore aucun cours l'indique : **No course in this step yet** ; elle ne peut pas être validée, donc les étapes qui en dépendent restent verrouillées.
 4. Sous la progression, un encadré invite à passer le questionnaire de positionnement ; une fois celui-ci passé, il rappelle votre niveau de départ (**Starting level**).
 5. Une pastille indique le statut de chaque étape et de chaque cours :
 
@@ -123,7 +123,8 @@ Après Machine Learning, Deep Learning et MLOps se débloquent donc en même tem
 1. Cliquez sur une étape marquée **Locked** (ou sur son bouton **Why is this step locked?**).
 2. Un encadré **Validate the exams of these courses to unlock this step** s'ouvre : il liste les cours qu'il vous reste à valider, avec le nom de l'étape à laquelle chacun appartient, dans l'ordre du parcours.
 3. Si une étape requise est elle-même verrouillée, la liste comprend aussi les cours qui la débloquent ; chaque cours n'apparaît qu'une fois.
-4. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
+4. Si une étape requise ne contient encore aucun cours, elle apparaît dans la liste sous la forme **<étape> has no course yet** (**This step cannot be validated until a course is added to it.**) : il n'y a rien à faire de votre côté, l'étape se débloquera quand des cours y seront ajoutés.
+5. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
 
 Le titre d'un cours débloqué est un lien : cliquez dessus pour l'ouvrir (voir « Suivre un cours »). Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
 
@@ -132,7 +133,7 @@ Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un 
 ## Suivre un cours
 
 1. Sur la roadmap, cliquez sur le titre d'un cours dont la pastille n'est pas **Locked**.
-2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **6 min**) et le nombre de sections. La durée estimée correspond au temps de lecture du cours, calculé à partir de son contenu : c'est la même valeur que dans la roadmap.
+2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **12 min**) et le nombre de sections. La durée estimée additionne le temps de lecture, le temps de pratique (environ 2 minutes par exemple de code à reproduire) et le temps de l'examen (environ 1 minute par question) ; son détail est affiché entre parenthèses, par exemple **(6 min reading · 2 min practice · 4 min exam)**. C'est la même valeur que dans la roadmap.
 3. Le cours est rédigé en anglais et découpé en sections courtes, chacune lisible en 5 minutes au plus. La mention **Section 2 of 4 · 2 min read** indique où vous en êtes et le temps de lecture de la section ; une fine barre de progression la complète.
 4. Pour avancer, cliquez sur **Next →** ; pour revenir en arrière, sur **← Previous**. Le sommaire (à gauche, ou au-dessus sur un petit écran) liste toutes les sections avec leur durée : cliquez sur l'une d'elles pour y aller directement. Les sections déjà parcourues y sont marquées en vert.
 5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas, ainsi que des encadrés « Remember » et des points clés (« Key takeaways ») pour retenir l'essentiel rapidement.
@@ -147,7 +148,7 @@ Cas particuliers :
 
 - Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider, chacun suivi de son étape entre parenthèses (par exemple **NumPy and pandas (Python)**).
 - Cours inconnu : message **Course not found.**
-- Cours dont le contenu n'est pas encore rédigé (cas d'un cours nouvellement ajouté ; tous les cours actuels sont rédigés) : message **The content of this course is being written. Please come back soon.** (aucune durée n'est affichée : elle est calculée à partir du contenu).
+- Cours dont le contenu n'est pas encore rédigé (cas d'un cours nouvellement ajouté ; tous les cours actuels sont rédigés) : message **The content of this course is being written. Please come back soon.** (la durée affichée ne compte alors que l'examen).
 - Problème de connexion au serveur : un bouton **Retry** permet de réessayer. Si la session a expiré, vous êtes renvoyé vers **Log in**, puis ramené au cours après connexion.
 
 ## Passer l'examen d'un cours

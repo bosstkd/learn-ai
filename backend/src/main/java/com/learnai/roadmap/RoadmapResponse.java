@@ -57,12 +57,50 @@ public record RoadmapResponse(String id, String title, String description, Progr
     public record RequiredStep(String stepId, String title, boolean validated) {
     }
 
-    /** Cours non encore validé qui conditionne le déblocage d'une étape. */
+    /**
+     * Cours non encore validé qui conditionne le déblocage d'une étape, ou module prérequis qui n'a encore aucun
+     * cours ({@code courseId} et {@code courseTitle} {@code null}, {@link #emptyStep}) : un tel module ne peut pas
+     * être validé, il bloque donc ses suivants jusqu'à ce qu'un cours y soit ajouté.
+     */
     public record Prerequisite(String stepId, String stepTitle, String courseId, String courseTitle) {
+
+        /** Entrée « module sans cours ». */
+        public static Prerequisite emptyStep(String stepId, String stepTitle) {
+            return new Prerequisite(stepId, stepTitle, null, null);
+        }
+
+        static String emptyStepKey(String stepId) {
+            return "step:" + stepId;
+        }
+
+        /** Vrai si l'entrée désigne un module sans cours. */
+        @com.fasterxml.jackson.annotation.JsonProperty("emptyStep")
+        public boolean isEmptyStep() {
+            return courseId == null;
+        }
+
+        /** Clé de dédoublonnage : le cours, ou le module s'il est vide. */
+        String key() {
+            return courseId != null ? courseId : emptyStepKey(stepId);
+        }
     }
 
-    /** {@code validatedByPlacement} : cours VALIDATED par le questionnaire de positionnement (et non par examen). */
+    /**
+     * {@code validatedByPlacement} : cours VALIDATED par le questionnaire de positionnement (et non par examen).
+     * {@code durationMinutes} : durée estimée totale = somme des parts de {@code duration} (lecture, pratique,
+     * examen).
+     */
     public record CourseView(String id, int order, String title, String summary, int durationMinutes,
-                             Status status, boolean validatedByPlacement) {
+                             Status status, boolean validatedByPlacement, CourseDuration duration) {
+
+        public CourseView {
+            duration = duration == null ? CourseDuration.content(durationMinutes, 0) : duration;
+        }
+
+        /** Durée de lecture seule (tests). */
+        public CourseView(String id, int order, String title, String summary, int durationMinutes, Status status,
+                          boolean validatedByPlacement) {
+            this(id, order, title, summary, durationMinutes, status, validatedByPlacement, null);
+        }
     }
 }

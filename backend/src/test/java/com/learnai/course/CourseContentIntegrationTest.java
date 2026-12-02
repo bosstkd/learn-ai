@@ -67,6 +67,9 @@ class CourseContentIntegrationTest {
     @Autowired
     private RoadmapSeeder roadmapSeeder;
 
+    @Autowired
+    private com.learnai.exam.ExamCatalog examCatalog;
+
     private String token;
 
     @BeforeEach
@@ -93,8 +96,9 @@ class CourseContentIntegrationTest {
     }
 
     @Test
-    void courseDurationIsComputedFromItsContentOnly() throws Exception {
-        // Une seule source : la somme des temps de lecture des sections, identique dans la roadmap et le cours.
+    void courseDurationAddsReadingPracticeAndExam() throws Exception {
+        // Durée = lecture (sections) + pratique (exemples de code) + examen (questions), identique dans la roadmap
+        // et sur la page du cours.
         String roadmap = mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
                 .andReturn().getResponse().getContentAsString();
         com.fasterxml.jackson.databind.JsonNode steps = new ObjectMapper().readTree(roadmap).get("steps");
@@ -102,15 +106,28 @@ class CourseContentIntegrationTest {
         for (com.fasterxml.jackson.databind.JsonNode step : steps) {
             for (com.fasterxml.jackson.databind.JsonNode course : step.get("courses")) {
                 CourseContent content = contentRepository.findById(course.get("id").asText()).orElseThrow();
-                int expected = content.getSections().stream().mapToInt(CourseSection::readingMinutes).sum();
-                assertThat(course.get("durationMinutes").asInt()).as(content.getId()).isEqualTo(expected).isPositive();
+                int reading = content.getSections().stream().mapToInt(CourseSection::readingMinutes).sum();
+                int practice = CourseMarkdown.practiceMinutes(content.getSections());
+                int exam = examCatalog.find(content.getId()).orElseThrow().questions().size()
+                        * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION;
+                com.fasterxml.jackson.databind.JsonNode duration = course.get("duration");
+                assertThat(duration.get("readingMinutes").asInt()).as(content.getId()).isEqualTo(reading).isPositive();
+                assertThat(duration.get("practiceMinutes").asInt()).as(content.getId()).isEqualTo(practice);
+                assertThat(duration.get("examMinutes").asInt()).as(content.getId()).isEqualTo(exam).isPositive();
+                assertThat(course.get("durationMinutes").asInt()).as(content.getId()).isEqualTo(reading + practice + exam);
                 checked++;
             }
         }
         assertThat(checked).isEqualTo(25);
-        int pythonBasics = contentRepository.findById("python-basics").orElseThrow().getDurationMinutes();
+        CourseContent pythonBasics = contentRepository.findById("python-basics").orElseThrow();
+        assertThat(pythonBasics.getPracticeMinutes()).as("python-basics has code examples").isPositive();
+        int total = pythonBasics.getDurationMinutes() + pythonBasics.getPracticeMinutes()
+                + examCatalog.find("python-basics").orElseThrow().estimatedMinutes();
         mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
-                .andExpect(jsonPath("$.durationMinutes").value(pythonBasics));
+                .andExpect(jsonPath("$.durationMinutes").value(total))
+                .andExpect(jsonPath("$.duration.readingMinutes").value(pythonBasics.getDurationMinutes()))
+                .andExpect(jsonPath("$.duration.practiceMinutes").value(pythonBasics.getPracticeMinutes()))
+                .andExpect(jsonPath("$.duration.examMinutes").value(4));
     }
 
     @Test
@@ -135,7 +152,8 @@ class CourseContentIntegrationTest {
                 "python-numpy-pandas", "math-linear-algebra");
         for (Map.Entry<String, String> file : files.entrySet()) {
             assertThat(courseRepository.existsById(file.getKey())).as(file.getKey()).isTrue();
-            assertThat(EnglishText.problems(file.getValue())).as("%s is in English", file.getKey()).isEmpty();
+            assertThat(EnglishText.problems(file.getValue(), EnglishText.exceptionsFor(file.getKey())))
+                    .as("%s is in English", file.getKey()).isEmpty();
         }
         for (CourseContent content : contentRepository.findAll()) {
             assertThat(content.getSections()).isNotEmpty().allSatisfy(s -> {
@@ -143,6 +161,22 @@ class CourseContentIntegrationTest {
                 assertThat(s.readingMinutes()).isBetween(1, 5);
             });
         }
+    }
+
+    @Test
+    void everyEnglishExceptionIsStillUsed() throws Exception {
+        // Une exception de langue (english-exceptions.properties) vise un cours existant et un mot de sa prose.
+        Map<String, String> files = seeder.readDefault();
+        EnglishText.exceptions().forEach((courseId, words) -> {
+            assertThat(files).as("exception for unknown course " + courseId).containsKey(courseId);
+            StringBuilder text = new StringBuilder(files.get(courseId));
+            examCatalog.find(courseId).ifPresent(exam -> exam.questions().forEach(q -> {
+                text.append('\n').append(q.prompt()).append('\n').append(q.explanation());
+                q.options().forEach(o -> text.append('\n').append(o.label()));
+            }));
+            List<String> used = EnglishText.words(EnglishText.prose(text.toString()));
+            assertThat(used).as("exceptions of " + courseId + " still used").containsAll(words);
+        });
     }
 
     @Test
@@ -180,10 +214,12 @@ class CourseContentIntegrationTest {
             assertThat(contentRepository.findAll()).extracting(CourseContent::getId).containsExactly("python-basics");
             mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                     .andExpect(jsonPath("$.sections.length()").value(1))
-                    .andExpect(jsonPath("$.durationMinutes").value(1));
+                    .andExpect(jsonPath("$.duration.readingMinutes").value(1))
+                    .andExpect(jsonPath("$.duration.practiceMinutes").value(0))
+                    .andExpect(jsonPath("$.durationMinutes").value(1 + 4)); // + examen de 4 questions
             // Le cache de structure est vidé : la roadmap affiche la nouvelle durée.
             mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
-                    .andExpect(jsonPath("$.steps[0].courses[0].durationMinutes").value(1));
+                    .andExpect(jsonPath("$.steps[0].courses[0].durationMinutes").value(5));
         } finally {
             seeder.load(defaults);
         }
@@ -200,7 +236,9 @@ class CourseContentIntegrationTest {
             mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.sections").isEmpty())
-                    .andExpect(jsonPath("$.durationMinutes").value(0));
+                    .andExpect(jsonPath("$.duration.readingMinutes").value(0))
+                    .andExpect(jsonPath("$.duration.examMinutes").value(4))
+                    .andExpect(jsonPath("$.durationMinutes").value(4)); // seul l'examen reste à estimer
         } finally {
             seeder.load(defaults);
         }

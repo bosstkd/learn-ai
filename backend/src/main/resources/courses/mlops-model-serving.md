@@ -130,14 +130,14 @@ rate and cost per thousand predictions.
 
 ## Key takeaways
 
-- Choose the pattern first: online for low latency, batch for large scheduled scoring, streaming for events.
-- Reuse the exact training preprocessing to avoid training-serving skew.
+- Choose the pattern first: **online** for low latency, **batch** for large scheduled scoring, **streaming** for events.
+- Reuse the exact training preprocessing to avoid **training-serving skew**.
 - Load the model once, validate inputs, return the model version and expose a health check.
-- Containers make serving reproducible; tag images with real versions.
-- Roll out new models gradually with shadow, canary or blue-green strategies.
-- Make batch jobs idempotent and watch p95 and p99 latency, not just the average.
+- **Containers** make serving reproducible; tag images with real versions.
+- Roll out new models gradually with **shadow**, **canary** or **blue-green** strategies.
+- Make batch jobs **idempotent** and watch **p95** and p99 latency, not just the average.
 
-Self-check:
+Self-check questions:
 
 1. Would you serve nightly email recommendations online or in batch? Why?
 2. What is training-serving skew, and how do you prevent it?

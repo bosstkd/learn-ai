@@ -49,3 +49,35 @@ export function stepDuration(step) {
     remaining: courses.filter((c) => c.status !== 'VALIDATED').reduce((sum, c) => sum + minutes(c), 0)
   }
 }
+
+/** Prérequis manquant désignant un module sans cours (aucun cours à valider : le module ne peut pas l'être). */
+export function isEmptyStepPrerequisite(p) {
+  return Boolean(p?.emptyStep) || p?.courseId == null
+}
+
+/** Clé unique d'un prérequis manquant (cours, ou module s'il est vide). */
+export function prerequisiteKey(p) {
+  return isEmptyStepPrerequisite(p) ? `step:${p.stepId}` : p.courseId
+}
+
+/** Libellé d'un prérequis manquant : titre du cours, ou mention explicite d'un module sans cours. */
+export function prerequisiteLabel(p) {
+  return isEmptyStepPrerequisite(p) ? `${p.stepTitle} has no course yet` : p.courseTitle
+}
+
+/**
+ * Détail lisible de la durée d'un cours (`duration` de l'API) : « 12 min reading · 6 min practice · 4 min exam »
+ * (parts nulles omises) ; chaîne vide si l'API ne le fournit pas.
+ */
+export function durationBreakdown(duration) {
+  if (!duration) return ''
+  const parts = [
+    [duration.readingMinutes, 'reading'],
+    [duration.practiceMinutes, 'practice'],
+    [duration.examMinutes, 'exam']
+  ]
+  return parts
+    .filter(([minutes]) => Number(minutes) > 0)
+    .map(([minutes, label]) => `${formatDuration(minutes)} ${label}`)
+    .join(' · ')
+}

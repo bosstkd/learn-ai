@@ -9,7 +9,7 @@
       <template v-if="error.status === 403">
         <p>Validate these courses first:</p>
         <ul data-test="course-prerequisites">
-          <li v-for="p in error.missingPrerequisites" :key="p.courseId">{{ p.courseTitle }} <span class="hint">({{ p.stepTitle }})</span></li>
+          <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}<span v-if="!isEmptyStepPrerequisite(p)" class="hint"> ({{ p.stepTitle }})</span></li>
         </ul>
       </template>
       <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">Retry</button>
@@ -21,8 +21,9 @@
         <h1 data-test="course-heading">{{ course.title }}</h1>
         <p class="course-summary-text">{{ course.summary }}</p>
         <p class="course-facts">
-          <!-- Durée calculée à partir du contenu (somme des sections) : la même que dans la roadmap. -->
-          <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ Estimated duration: {{ formatMinutes(course.durationMinutes) }}</span>
+          <!-- Durée = lecture + pratique (contenu) + examen : la même que dans la roadmap, détaillée ici. -->
+          <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ Estimated duration: {{ formatMinutes(course.durationMinutes) }}<span
+            v-if="breakdown" class="hint" data-test="course-duration-breakdown"> ({{ breakdown }})</span></span>
           <span v-if="sections.length" data-test="course-reading">
             {{ sections.length }} {{ sections.length > 1 ? 'sections' : 'section' }}
           </span>
@@ -87,6 +88,7 @@ import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
+import { durationBreakdown, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel } from '../components/statuses'
 
 const route = useRoute()
 const router = useRouter()
@@ -98,6 +100,7 @@ const error = ref(null)
 const sectionEl = ref(null)
 
 const sections = computed(() => course.value?.sections ?? [])
+const breakdown = computed(() => durationBreakdown(course.value?.duration))
 
 // La section affichée est portée par l'URL (?section=2) : rechargement et partage gardent la position.
 const index = computed(() => {

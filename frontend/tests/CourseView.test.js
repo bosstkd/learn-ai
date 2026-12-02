@@ -38,6 +38,8 @@ describe('CourseView', () => {
     const header = wrapper.get('[data-test="course-header"]')
     expect(header.get('[data-test="course-heading"]').text()).toBe('Python Basics')
     expect(header.get('[data-test="course-duration"]').text()).toContain('Estimated duration: 1 h 15 min')
+    // Durée détaillée : lecture, pratique des exemples et examen.
+    expect(header.get('[data-test="course-duration-breakdown"]').text()).toBe('(6 min reading · 2 min practice · 4 min exam)')
     expect(header.get('[data-test="course-reading"]').text()).toBe('3 sections')
     expect(header.text()).toContain('Python')
   })
@@ -97,7 +99,7 @@ describe('CourseView', () => {
 
   it('tells the learner when the course content is not written yet', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ sections: [], durationMinutes: 0 })))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ sections: [], durationMinutes: 0, duration: null })))
     const { wrapper } = await openCourse()
 
     expect(wrapper.find('[data-test="course-empty"]').exists()).toBe(true)
@@ -122,6 +124,19 @@ describe('CourseView', () => {
     const items = error.findAll('[data-test="course-prerequisites"] li').map((li) => li.text())
     expect(items).toEqual(['Modules, Packages and OOP (Python)', 'NumPy and pandas (Python)'])
     expect(wrapper.find('[data-test="course-section"]').exists()).toBe(false)
+  })
+
+  it('names a required step that has no course yet', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(403, {
+      message: 'This course is locked. Validate its prerequisite modules first.',
+      errors: {},
+      missingPrerequisites: [{ stepId: 'math', stepTitle: 'Mathematics', courseId: null, courseTitle: null, emptyStep: true }]
+    }))
+    const { wrapper } = await openCourse('/courses/ml-fundamentals')
+
+    const item = wrapper.get('[data-test="missing-step:math"]')
+    expect(item.text()).toBe('Mathematics has no course yet')
   })
 
   it('shows a not found message for an unknown course', async () => {

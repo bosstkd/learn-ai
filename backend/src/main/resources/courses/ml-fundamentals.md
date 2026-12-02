@@ -57,8 +57,12 @@ In code, scikit-learn exposes the same interface for both families: `fit` learns
 `transform` applies.
 
 ```python
+from sklearn.datasets import make_regression
 from sklearn.linear_model import LinearRegression
 from sklearn.cluster import KMeans
+
+X, y = make_regression(n_samples=200, n_features=3, noise=5, random_state=0)
+X_train, X_test, y_train = X[:150], X[150:], y[:150]
 
 reg = LinearRegression().fit(X_train, y_train)   # supervised: needs y
 predictions = reg.predict(X_test)
@@ -99,6 +103,11 @@ from sklearn.preprocessing import PolynomialFeatures
 from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import make_pipeline
 
+rng = np.random.default_rng(0)
+X = rng.uniform(-3, 3, size=(40, 1))
+y = np.cos(X).ravel() + rng.normal(scale=0.2, size=40)  # curved relationship
+X_train, X_test, y_train, y_test = X[:20], X[20:], y[:20], y[20:]
+
 for degree in [1, 4, 15]:
     model = make_pipeline(PolynomialFeatures(degree), LinearRegression())
     model.fit(X_train, y_train)
@@ -138,8 +147,11 @@ Hyperparameters like $\lambda$ must be tuned on a **validation set** or with cro
 on the test set.
 
 ```python
+from sklearn.datasets import make_regression
 from sklearn.linear_model import Ridge
 from sklearn.model_selection import cross_val_score
+
+X_train, y_train = make_regression(n_samples=200, n_features=20, noise=10, random_state=0)
 
 for alpha in [0.01, 1, 100]:
     scores = cross_val_score(Ridge(alpha=alpha), X_train, y_train, cv=5)

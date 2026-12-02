@@ -90,8 +90,8 @@ def parse_ticket(raw: str) -> Ticket | None:
 Good practices:
 
 - Describe every field, its type and allowed values in the prompt, ideally with one example.
-- Use the provider's **structured output** or **JSON mode** feature when available: the decoding is
-  constrained so the output always matches the schema.
+- Use the provider's **structured output** feature when available: the decoding is constrained so
+  the output matches your schema. A plain **JSON mode** only guarantees syntactically valid JSON.
 - **Function calling** (or tool use) is a related feature: you describe functions with a JSON schema,
   and the model returns the name and arguments of the function to call. Your code executes it.
 - Always validate, and plan a strategy for failures: retry with the error message, or fall back to a

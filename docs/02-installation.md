@@ -36,7 +36,8 @@
 | `REGISTER_CHALLENGE_TTL` | `PT10M` | Durée de validité d'un défi d'inscription (usage unique) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) les roadmaps au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_PATTERN` | `classpath*:roadmap/*.json` | Fichiers JSON des roadmaps à charger, un par roadmap (ex. `file:/chemin/roadmaps/*.json`). La roadmap par défaut `ai-engineer` doit en faire partie. L'ancien nom `ROADMAP_SEED_FILE` (un seul fichier) reste accepté. |
-| `ROADMAP_CACHE_TTL` | `PT5M` | Durée de vie du cache mémoire de la structure des roadmaps (format ISO-8601). Vidé à chaque chargement ; une modification faite directement en base est prise en compte au plus tard après ce délai. `PT0S` désactive le cache. |
+| `ROADMAP_CACHE_TTL` | `PT5M` | Durée de vie du cache mémoire de la structure des roadmaps (format ISO-8601). Vidé à chaque chargement, sur toutes les instances (voir la ligne suivante) ; filet de sécurité : une modification faite directement en base sans incrémenter la version partagée est prise en compte au plus tard après ce délai. `PT0S` désactive le cache. |
+| `ROADMAP_CACHE_CHECK_INTERVAL` | `PT10S` | Intervalle de relecture de la version partagée de la structure (collection `structure_versions`) : un rechargement fait par une autre instance du backend vide le cache de celle-ci dans ce délai. `PT0S` : relecture à chaque accès. |
 | `PLACEMENT_PATTERN` | `classpath*:placement/*.json` | Questionnaires de positionnement, un par roadmap (`<roadmapId>.json` ; celui de `ai-engineer` est obligatoire). Vérifiés au démarrage : de 10 à 21 questions, au moins 5 questions par thème et moins de 10 minutes estimées, sinon le démarrage échoue. L'ancien nom `PLACEMENT_FILE` (un seul fichier) reste accepté. |
 | `MAIL_HOST` | vide | Serveur SMTP des emails de vérification (ex. `smtp.ionos.fr`). Vide : aucun email envoyé, le lien de vérification est écrit dans le journal du backend (développement uniquement). |
 | `MAIL_PORT` | `587` | Port SMTP (587 avec STARTTLS, 465 avec `MAIL_SSL=true`) |
@@ -163,7 +164,9 @@ Règles d'écriture :
 - Images : placées dans `backend/src/main/resources/courses/assets/` et référencées par un chemin relatif, ex. `![Description](assets/vector-addition.svg)`. Elles sont servies publiquement par l'API sous `/api/courses/assets/`.
 - Le HTML brut n'est pas interprété (il est affiché tel quel, par sécurité).
 
-La durée estimée d'un cours est calculée à partir de son contenu, seule source de vérité : somme des temps de lecture de ses sections (200 mots par minute, arrondi à la minute supérieure par section). La même valeur est affichée dans la roadmap et en en-tête du cours. Le fichier de roadmap ne doit donc pas contenir de `durationMinutes` : un fichier qui en déclare est refusé au chargement.
+La durée estimée d'un cours est calculée, jamais saisie : lecture (somme des temps de lecture des sections, 200 mots par minute, arrondi à la minute supérieure par section) + pratique (2 minutes par exemple de code, hors blocs `text`/`plaintext`) + examen (1 minute par question de l'examen du cours). La même valeur est affichée dans la roadmap et en en-tête du cours (avec son détail). Le fichier de roadmap ne doit donc pas contenir de `durationMinutes` : un fichier qui en déclare est refusé au chargement.
+
+Avant d'intégrer un cours nouveau ou modifié, il doit être relu et sa relecture inscrite dans le registre `backend/src/test/resources/course-reviews.json` (procédure dans `05-redaction-des-cours.md`) : sinon les tests échouent.
 
 ## Questionnaire de positionnement
 

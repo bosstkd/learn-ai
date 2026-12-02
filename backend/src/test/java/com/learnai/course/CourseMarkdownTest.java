@@ -80,4 +80,42 @@ class CourseMarkdownTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Empty");
     }
+
+    @Test
+    void practiceTimeCountsCodeExamplesButNotPlainTextBlocks() {
+        String md = """
+                # Course
+
+                ## One
+
+                Text.
+
+                ```python
+                print("a")
+                ```
+
+                ```text
+                a
+                ```
+
+                ## Two
+
+                ~~~bash
+                ```python
+                echo "a fence inside another one is not a block"
+                ```
+                ~~~
+
+                ```
+                untagged output
+                ```
+                """;
+        var sections = CourseMarkdown.split("c", md);
+        assertThat(CourseMarkdown.codeExamples(sections.get(0).markdown())).isEqualTo(1);
+        assertThat(CourseMarkdown.codeExamples(sections.get(1).markdown())).isEqualTo(1);
+        assertThat(CourseMarkdown.practiceMinutes(sections)).isEqualTo(2 * CourseMarkdown.PRACTICE_MINUTES_PER_CODE_BLOCK);
+        CourseContent content = new CourseContent("c", sections);
+        assertThat(content.getPracticeMinutes()).isEqualTo(4);
+        assertThat(content.getDurationMinutes()).isEqualTo(CourseMarkdown.totalMinutes(sections));
+    }
 }

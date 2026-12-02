@@ -5,6 +5,8 @@ import {
   resolveAssetUrl, SUPPORTED_LANGUAGES
 } from '../src/markdown'
 import MarkdownContent from '../src/components/MarkdownContent.vue'
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 async function render(source) {
   const div = document.createElement('div')
@@ -141,5 +143,37 @@ describe('MarkdownContent', () => {
     const wrapper = mount(MarkdownContent, { props: { source: '```py\ny = 2\n```' } })
     expect(wrapper.find('.hljs-number').exists()).toBe(true)
     expect(loadedFeatures().languages).toContain('python')
+  })
+})
+
+// Cours réels (backend) : tout langage de bloc de code utilisé doit être coloré (ex. dockerfile de mlops-model-serving).
+const COURSES_DIR = resolve(process.cwd(), '../backend/src/main/resources/courses') + '/'
+const courseFiles = readdirSync(COURSES_DIR).filter((f) => f.endsWith('.md'))
+const FENCE_LANGUAGE = /^ {0,3}(?:`{3,}|~{3,})[ \t]*([^\s`{]+)/gm
+
+describe('highlighting of the real courses', () => {
+  it('finds the course files', () => {
+    expect(courseFiles.length).toBeGreaterThanOrEqual(25)
+  })
+
+  it('supports every language used by a fenced code block of a course', () => {
+    const unsupported = []
+    for (const file of courseFiles) {
+      const source = readFileSync(COURSES_DIR + file, 'utf8')
+      for (const [, lang] of source.matchAll(FENCE_LANGUAGE)) {
+        if (!canonicalLanguage(lang)) unsupported.push(`${file}: ${lang}`)
+      }
+    }
+    expect(unsupported).toEqual([])
+  })
+
+  it('highlights the Dockerfile of the model serving course', async () => {
+    const source = readFileSync(COURSES_DIR + 'mlops-model-serving.md', 'utf8')
+    expect(languagesOf(source)).toContain('dockerfile')
+    const html = await render(source)
+    const code = html.querySelector('pre.hljs code.language-dockerfile')
+    expect(code).not.toBeNull()
+    const keywords = [...code.querySelectorAll('.hljs-keyword')].map((k) => k.textContent)
+    expect(keywords).toEqual(expect.arrayContaining(['FROM', 'WORKDIR', 'RUN', 'CMD']))
   })
 })

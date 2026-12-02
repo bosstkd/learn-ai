@@ -87,7 +87,8 @@ p(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp\left(-\frac{(x - \mu)^2}{2\sigma^2}\righ
 $$
 
 The normal distribution is everywhere because of the **central limit theorem**: the average of many
-independent random variables tends to be normally distributed, whatever their original distribution.
+independent random variables with finite variance tends to be normally distributed, whatever their
+original distribution.
 About 68% of the values lie within one standard deviation of the mean, and about 95% within two.
 
 ```python

@@ -1,0 +1,379 @@
+{
+  "courses": {
+    "dl-cnn": {
+      "courseSha256": "7abe3bd5d7767a91d72412c58c374b5a95899e8c9c7f716318d76a14fdf32775",
+      "examSha256": "40b6620f40a6c67aebf04929abbb4431b2690f3cbb63199a5d1c4b1c073f5d6c",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Question d'auto-évaluation 4 précisée (augmentation aléatoire hors mesure sur le test) ; examen : « pretrained » homogénéisé. Bonnes réponses de l'examen vérifiées."
+    },
+    "dl-neural-networks": {
+      "courseSha256": "39b1fddc84dcb5430b0ca12fba9f16931ef78350ddae801f6ec90664fdf04e2b",
+      "examSha256": "52114b8bba6b57da4384604ba74ec7d36a44973a2b1336ac1a2ef85ba9142e08",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Leaky ReLU n'est pas lisse (seule GELU l'est) ; coût de la rétropropagation corrigé (facteur constant, environ deux fois la passe avant). Bonnes réponses de l'examen vérifiées."
+    },
+    "dl-pytorch": {
+      "courseSha256": "28963b83a0ea9a9fb6b12f8b4b0b13c8d15dffd110c71ae4de8cd9283e8500c3",
+      "examSha256": "a66d166d781b4442a4671fc44b81940247c0c45272f5f43cfb4ee3f4f7ed4a15",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Question d'auto-évaluation 3 reformulée (model.eval() coupe le dropout, torch.no_grad() économise la mémoire). Bonnes réponses de l'examen vérifiées."
+    },
+    "dl-sequences-attention": {
+      "courseSha256": "69d2229d59f7f4a04cf18cb522baf1dd5c3a447a60860e103ab96db8994a7797",
+      "examSha256": "bbc893909a8eab8de514ceb6d232e283e31040aa092e41be60211bc0cf4d60ac",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Chemin dans un RNN : « jusqu'à n étapes » au lieu de « n étapes ». Bonnes réponses de l'examen vérifiées."
+    },
+    "llm-agents-tools": {
+      "courseSha256": "e9342c5155e4631a8a317a622de1ae47fc507e6b9ef86ec8c22dac673cbc8681",
+      "examSha256": "ffc677c048a0a17d90a71ad8033a7987b80a316f21ac52e207def9a6c5006f0d",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées."
+    },
+    "llm-embeddings-rag": {
+      "courseSha256": "1ccef29a35829dba07754d4534cdf3df72c14720b5d736fa5a2dcae782291476",
+      "examSha256": "ab32ee46a2fb164589a365be387e545ebf5abbdfb42997b6109e9c2d2b5216ee",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Grammaire : « almost no words in common ». Bonnes réponses de l'examen vérifiées."
+    },
+    "llm-fine-tuning": {
+      "courseSha256": "f72c7cd1cb9744214eba8b131d637a88b63365188a2f033707d00aa0fb8b276a",
+      "examSha256": "9334712bdd8931f59cfdc29d5710b65596bba84e1b7b0d9bd6e508cd4d4eaa69",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+    },
+    "llm-how-llms-work": {
+      "courseSha256": "2da5970b75a8f8b8c304d70799e907edd2748079ee733023ba0f3b6a475ee8d2",
+      "examSha256": "f4fd860c00500cff1b95c5fcdf9eb796051361929547827a05c0d50df0f3c1ee",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Pré-entraînement : les étiquettes sont les jetons suivants (tokens), pas les mots. Bonnes réponses de l'examen vérifiées."
+    },
+    "llm-prompt-engineering": {
+      "courseSha256": "c7cd56c2ddbfa4057bef36e47f889a5bcf5827170f342e29b8530965d5462477",
+      "examSha256": "650932a75db932f4978fc97c2363f3066cae2bc9fd1ba2e70eb519e333370e6c",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Distinction sortie structurée (schéma garanti) / mode JSON (JSON valide seulement). Bonnes réponses de l'examen vérifiées."
+    },
+    "math-calculus": {
+      "courseSha256": "9c9cdba009a3488c86d8682cecdd9450d53e5fcb09ec7a604cae3d25c825fb98",
+      "examSha256": "4c2f2fde40857ae516989393d016f150b41f59b92b82ec1032fa4562e75d5b6c",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+    },
+    "math-linear-algebra": {
+      "courseSha256": "d9ab924492ae423576bc1f417e634d1dd1bae84da7d8504f6895470b4d111c9c",
+      "examSha256": "cf72c586e9a8dd130f35b27b5dbb108bc997adaa460a08e2b6e874bb9450f608",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+    },
+    "math-probability": {
+      "courseSha256": "a9750d1d699c0ed6f55c08142d420056b3ca8bc4e9d164ee69243c05e0c94c02",
+      "examSha256": "3c10035165774dd21f246b69996846cc20d7d17dacb78d9e03459ab45ff9934c",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Théorème central limite : hypothèse de variance finie ajoutée. Bonnes réponses de l'examen vérifiées."
+    },
+    "math-statistics": {
+      "courseSha256": "1c114e5e7bca08f573b86712568131accf29aac14d3d57e529db639dc107893d",
+      "examSha256": "b95824d51f87330974e91e85f4300311cd99a02431396e408c7896f326e43070",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Notation beta du taux d'erreur de type II introduite avant la puissance 1 - beta. Bonnes réponses de l'examen vérifiées."
+    },
+    "ml-fundamentals": {
+      "courseSha256": "05dd97276b3c37eb2b0377b9adfa83b996925318a37be6fbb590cb7d4ca072b2",
+      "examSha256": "0b62292bd74a36ef1f5001b8c21e4cfa60113895d26de2c022c56b32d3532e71",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Données créées dans les exemples scikit-learn (make_regression, données courbes) pour qu'ils s'exécutent. Bonnes réponses de l'examen vérifiées."
+    },
+    "ml-model-evaluation": {
+      "courseSha256": "a3028ae98264519fe97fb0a6974350ca404deea98a2b93f50a108b5c6f27c89e",
+      "examSha256": "0526bc8df20c3bb235d18c97debd66fe6a84b5bc4e9d35b5904f1f46316ce82e",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Données d'exemple ajoutées (make_classification déséquilibré) ; MAE « moins sensible » aux valeurs aberrantes ; fit après cross_val_score. Bonnes réponses de l'examen vérifiées."
+    },
+    "ml-regression-classification": {
+      "courseSha256": "506c41b1ceb7eba3ccf12883c6c773480ba43425ddf849e94ca7b84f33585a81",
+      "examSha256": "6f430fb258dfae67e6761d366994de43b959c1021a39b5588b5d62c3a8516e69",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Convexité formulée correctement ; données ajoutées aux exemples ; calibration « généralement bonne » ; encodage des catégories pour les arbres scikit-learn. Bonnes réponses de l'examen vérifiées."
+    },
+    "ml-unsupervised": {
+      "courseSha256": "fd4950b219233fc101289529ecac028aa16e7f7df8b8075831fafaec34385d75",
+      "examSha256": "a9d87963200d1c0fecf900c56bd32ee6ed2ee64eb7a4041d1250608b9675349b",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Données make_blobs ajoutées au premier exemple. Bonnes réponses de l'examen vérifiées."
+    },
+    "mlops-ci-cd": {
+      "courseSha256": "5adeb53d40ee7415d73271cfdab6c1fa4171b407f7252a445ff424e5c79ac290",
+      "examSha256": "795ad611cdccfbf0a708dc2a01bc87bc75c37e6ba6c6f7ae0a9f48eb9ccb2ce5",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Orthographe britannique (artefact) ; tolérance sur la comparaison champion/candidat ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées."
+    },
+    "mlops-experiment-tracking": {
+      "courseSha256": "4d77d25532295c17d6ed20433418122e57318b6644edae9feb7f98fe8500e59c",
+      "examSha256": "170175c27357fdc9e75902a4c05f35d9872fc6248b699e80d54efdddfef21d3f",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Commande DVC corrigée (data/.gitignore) ; orthographe britannique (artefact) ; termes clés en gras. Bonnes réponses de l'examen vérifiées."
+    },
+    "mlops-model-serving": {
+      "courseSha256": "f4b0bf0fc4aa950930f3efa6027ff3e53c943925efcccba82466b0ca7035af4a",
+      "examSha256": "72b6e4fc360438f2b0067e786c0727d51d4c1d00042fc89918a18c4514fbe58a",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées."
+    },
+    "mlops-monitoring": {
+      "courseSha256": "cc098a5eebde2256023e6c97d7521fb5da189084ae96e2f45ce6a57aafb5b112",
+      "examSha256": "dc8affc350d8f460d471357909b3ab8c0708c0f34e11f4bb6c2a45d438a82306",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Formule du PSI explicitée ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées."
+    },
+    "python-basics": {
+      "courseSha256": "ca861580c5d6e50cef07b56ccd8a9e750e07a834bfc062cceb515a77fb588539",
+      "examSha256": "5a0f5455f5ab7251d0677e3a23aee61a5f18adff0e0db01339d3ea20f9524369",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+    },
+    "python-data-structures": {
+      "courseSha256": "1b110cfdb265e2f75db8403457ccf90019654a0509586810a2a618646b74f699",
+      "examSha256": "4f63a8ab3389c57668276dc79cdad15d70cfda8cd68d8f326890e11b462e4278",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+    },
+    "python-numpy-pandas": {
+      "courseSha256": "fc66781dd91a0c836f6abe0143a2f49fe0c519b8dcf82c485b82c21a6bed7790",
+      "examSha256": "0bebc7c0e0e9795a6189243c5318f72725b01d40a8f17975ea2d09cbfd92d817",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+    },
+    "python-oop-and-modules": {
+      "courseSha256": "071ba9af2397b69111de7ae89cb6a6fafe82f2229a2ac327b8147710eb177ea3",
+      "examSha256": "3bb6d688823c2eeb63ee25fc79dcefa459aa9c22c720fb1e33f5abf5ec81d097",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées."
+    }
+  }
+}

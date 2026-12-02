@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  durationBreakdown,
+  isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   STATUSES, courseBadge, formatDuration, isCourseOpenable, statusClass, statusLabel, stepDuration
 } from '../src/components/statuses'
 
@@ -52,5 +54,29 @@ describe('duration display', () => {
     expect(stepDuration(step)).toEqual({ total: 135, remaining: 90 })
     expect(stepDuration({ courses: [] })).toEqual({ total: 0, remaining: 0 })
     expect(stepDuration({})).toEqual({ total: 0, remaining: 0 })
+  })
+})
+
+describe('missing prerequisites display', () => {
+  it('distinguishes a step without course from a missing course', () => {
+    const course = { stepId: 'python', stepTitle: 'Python', courseId: 'python-basics', courseTitle: 'Python Basics' }
+    const empty = { stepId: 'math', stepTitle: 'Mathematics', courseId: null, courseTitle: null, emptyStep: true }
+    expect(isEmptyStepPrerequisite(course)).toBe(false)
+    expect(isEmptyStepPrerequisite(empty)).toBe(true)
+    expect(isEmptyStepPrerequisite({ stepId: 'x', stepTitle: 'X' })).toBe(true) // ancien client : courseId absent
+    expect(prerequisiteKey(course)).toBe('python-basics')
+    expect(prerequisiteKey(empty)).toBe('step:math')
+    expect(prerequisiteLabel(course)).toBe('Python Basics')
+    expect(prerequisiteLabel(empty)).toBe('Mathematics has no course yet')
+  })
+})
+
+describe('duration breakdown', () => {
+  it('details reading, practice and exam time, omitting empty parts', () => {
+    expect(durationBreakdown({ readingMinutes: 12, practiceMinutes: 6, examMinutes: 4 }))
+      .toBe('12 min reading · 6 min practice · 4 min exam')
+    expect(durationBreakdown({ readingMinutes: 75, practiceMinutes: 0, examMinutes: 5 })).toBe('1 h 15 min reading · 5 min exam')
+    expect(durationBreakdown(undefined)).toBe('')
+    expect(durationBreakdown({ readingMinutes: 0, practiceMinutes: 0, examMinutes: 0 })).toBe('')
   })
 })

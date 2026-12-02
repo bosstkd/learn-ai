@@ -37,7 +37,8 @@ For numerical features, common measures are:
 - **Summary statistics**: mean, standard deviation, percentiles, share of missing values.
 - **Kolmogorov-Smirnov test**: a statistical test that measures the largest gap between two cumulative
   distributions.
-- **Population Stability Index (PSI)**: bins both distributions and sums the differences. A common rule
+- **Population Stability Index (PSI)**: bins both distributions and sums $(c_i - r_i)\ln(c_i / r_i)$ over
+  the bins, where $r_i$ and $c_i$ are the reference and current shares of bin $i$. A common rule
   of thumb: below 0.1 is stable, 0.1 to 0.25 is a moderate shift, above 0.25 is a significant shift.
 
 For categorical features, compare category frequencies and watch for **new, unseen categories**.
@@ -110,14 +111,14 @@ same problem is caught earlier next time.
 
 ## Key takeaways
 
-- Models degrade because the world changes: data drift, concept drift and quality issues.
-- Monitor in layers: system health, input data, predictions, then business quality.
-- Compare production windows with a reference using statistics such as PSI or the KS test.
-- Labels arrive late: combine delayed evaluation, proxy metrics, human review and A/B tests.
-- Log every prediction with its model version; track cost per request and tokens for LLMs.
-- Alerts must be actionable and feed back into retraining, fixes or rollback.
+- Models degrade because the world changes: **data drift**, **concept drift** and quality issues.
+- **Monitor in layers**: system health, input data, predictions, then business quality.
+- Compare production windows with a reference using statistics such as **PSI** or the **KS test**.
+- Labels arrive late: combine **delayed evaluation**, **proxy metrics**, human review and A/B tests.
+- **Log every prediction** with its model version; track cost per request and tokens for LLMs.
+- **Alerts** must be actionable and close the **feedback loop**: retraining, fixes or rollback.
 
-Self-check:
+Self-check questions:
 
 1. What is the difference between data drift and concept drift?
 2. Why can the prediction distribution warn you before labels are available?

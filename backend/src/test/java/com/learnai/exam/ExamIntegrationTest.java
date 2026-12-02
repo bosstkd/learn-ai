@@ -102,7 +102,8 @@ class ExamIntegrationTest {
                 text.append(q.prompt()).append('\n').append(q.explanation()).append('\n');
                 q.options().forEach(o -> text.append(o.label()).append('\n'));
             });
-            assertThat(EnglishText.problems(text.toString())).as("exam of " + c.getId()).isEmpty();
+            assertThat(EnglishText.problems(text.toString(), EnglishText.exceptionsFor(c.getId())))
+                    .as("exam of " + c.getId()).isEmpty();
         });
     }
 
