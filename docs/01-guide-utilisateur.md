@@ -66,7 +66,7 @@ Le niveau correspond au nombre de thèmes maîtrisés à la suite depuis le déb
 
 ### Ignorer le questionnaire
 
-Le questionnaire est facultatif. Sur la page d'introduction, cliquez sur **Skip and start with the first module** (ou, pendant le questionnaire, sur **Skip the questionnaire and start with the first module**) : aucune réponse n'est enregistrée, aucun cours n'est validé et vous arrivez sur la roadmap, où le premier module (Python) est ouvert. Vous pourrez passer le questionnaire plus tard depuis la roadmap ou votre profil.
+Le questionnaire est facultatif. Sur la page d'introduction, cliquez sur **Skip and start with the first module** (ou, pendant le questionnaire, sur **Skip the questionnaire and start with the first module**) : aucune réponse n'est enregistrée, aucun cours n'est validé et vous arrivez sur la roadmap, où le premier module (Python) est ouvert. Votre choix est mémorisé : la roadmap n'affiche plus l'invitation à passer le questionnaire, même après une reconnexion ou sur un autre appareil. Vous pourrez toujours le passer plus tard depuis votre profil (**Profile**, puis **Take the placement questionnaire**) ; votre niveau de départ s'affichera alors sur la roadmap.
 
 ### Refaire le questionnaire
 

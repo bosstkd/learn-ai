@@ -29,7 +29,7 @@
       </p>
       <div class="placement-actions">
         <button type="button" data-test="start" @click="started = true">Start</button>
-        <button type="button" class="secondary-button" data-test="skip" @click="skip">
+        <button type="button" class="secondary-button" data-test="skip" :disabled="submitting || skipping" @click="skip">
           Skip and start with the first module
         </button>
       </div>
@@ -78,7 +78,7 @@
         </button>
       </div>
       <p class="placement-skip">
-        <button type="button" class="skip-button" data-test="skip" :disabled="submitting" @click="skip">
+        <button type="button" class="skip-button" data-test="skip" :disabled="submitting || skipping" @click="skip">
           Skip the questionnaire and start with the first module
         </button>
       </p>
@@ -106,6 +106,7 @@ const started = ref(false)
 const index = ref(0)
 const answers = reactive({})
 const submitting = ref(false)
+const skipping = ref(false)
 const submitError = ref(null)
 const result = ref(null)
 
@@ -165,8 +166,20 @@ async function next() {
   }
 }
 
-/** Ignorer le questionnaire : rien n'est validé, l'apprenant commence au premier module de la roadmap. */
+/**
+ * Ignorer le questionnaire : le choix est enregistré côté serveur (la roadmap n'affiche plus l'invitation) ;
+ * rien n'est validé, l'apprenant commence au premier module. Une erreur d'enregistrement (hors session expirée)
+ * n'empêche pas d'aller à la roadmap : l'invitation y reste simplement affichée.
+ */
 async function skip() {
+  skipping.value = true
+  try {
+    await api.skipPlacement()
+  } catch (e) {
+    if (e.status === 401) return sessionExpired()
+  } finally {
+    skipping.value = false
+  }
   await router.push({ name: 'roadmap' })
 }
 

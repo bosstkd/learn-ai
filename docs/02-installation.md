@@ -143,7 +143,7 @@ Le questionnaire est décrit dans `backend/src/main/resources/placement/ai-engin
 - `levels` : niveaux de départ, un par nombre de thèmes maîtrisés à la suite (0 à nombre de thèmes).
 - `estimatedSeconds` : durée estimée de chaque question ; le total doit rester sous 10 minutes et le nombre de questions (objectif compris) entre 10 et 15.
 
-Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la collection `placement_results`.
+Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la collection `placement_results` ; le choix d'ignorer le questionnaire dans `placement_skips`.
 
 ## Tests
 

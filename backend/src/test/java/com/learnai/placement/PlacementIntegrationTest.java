@@ -77,6 +77,9 @@ class PlacementIntegrationTest {
     private PlacementResultRepository resultRepository;
 
     @Autowired
+    private PlacementSkipRepository skipRepository;
+
+    @Autowired
     private MongoTemplate mongoTemplate;
 
     @Autowired
@@ -93,6 +96,7 @@ class PlacementIntegrationTest {
         userRepository.deleteAll();
         progressRepository.deleteAll();
         resultRepository.deleteAll();
+        skipRepository.deleteAll();
         MvcResult registered = Accounts.register(mvc, mailer, "ada@example.com", "secret123456");
         String body = registered.getResponse().getContentAsString();
         JsonNode json = objectMapper.readTree(body);
@@ -121,6 +125,7 @@ class PlacementIntegrationTest {
         mvc.perform(get("/api/placement")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/placement").contentType(MediaType.APPLICATION_JSON).content("{\"answers\":{}}"))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/placement/skip")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -151,6 +156,40 @@ class PlacementIntegrationTest {
                 .andExpect(jsonPath("$.steps[1].status").value("LOCKED"))
                 .andExpect(jsonPath("$.progress.validatedCourses").value(0));
         authGet("/api/courses/python-basics").andExpect(status().isOk());
+    }
+
+    @Test
+    void skippingIsStoredOnTheServerSoTheRoadmapNoLongerInvites() throws Exception {
+        authGet("/api/roadmap").andExpect(jsonPath("$.placementSkippedAt").doesNotExist());
+
+        mvc.perform(post("/api/placement/skip").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.skippedAt").isNotEmpty());
+        // Idempotent : ignorer de nouveau ne crée pas de second document.
+        mvc.perform(post("/api/placement/skip").cookie(Sessions.cookie(token))).andExpect(status().isOk());
+        assertThat(skipRepository.count()).isEqualTo(1);
+        assertThat(skipRepository.findById(userId)).isPresent();
+
+        // Rien n'est validé ni enregistré comme résultat : on commence au premier module.
+        authGet("/api/roadmap")
+                .andExpect(jsonPath("$.placementSkippedAt").isNotEmpty())
+                .andExpect(jsonPath("$.placement").doesNotExist())
+                .andExpect(jsonPath("$.steps[0].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.progress.validatedCourses").value(0));
+        authGet("/api/placement").andExpect(status().isNotFound());
+        assertThat(progressRepository.findByUserId(userId)).isEmpty();
+
+        // Le questionnaire reste disponible ensuite (profil) : son résultat s'affiche.
+        submit(answers("llm-apps", 3, 0, 0, 0)).andExpect(status().isOk());
+        authGet("/api/roadmap").andExpect(jsonPath("$.placement.levelId").value("PROGRAMMER"));
+    }
+
+    @Test
+    void skippingIsRecordedPerLearner() throws Exception {
+        mvc.perform(post("/api/placement/skip").cookie(Sessions.cookie(token))).andExpect(status().isOk());
+        MvcResult other = Accounts.register(mvc, mailer, "grace@example.com", "secret123456");
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(Sessions.token(other))))
+                .andExpect(jsonPath("$.placementSkippedAt").doesNotExist());
     }
 
     @Test

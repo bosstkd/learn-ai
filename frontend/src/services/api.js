@@ -100,6 +100,11 @@ export function getPlacement() {
   return request('placement', { method: 'GET' })
 }
 
+/** Enregistre côté serveur le choix d'ignorer le questionnaire (l'invitation disparaît de la roadmap). */
+export function skipPlacement() {
+  return request('placement/skip', { method: 'POST' })
+}
+
 /** Envoie les réponses ({questionId: optionId}) et renvoie le niveau de départ attribué. */
 export function submitPlacement(answers) {
   return request('placement', { method: 'POST', body: JSON.stringify({ answers }) })

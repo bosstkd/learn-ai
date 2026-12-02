@@ -137,6 +137,7 @@ Exemple de réponse (extrait) :
   "description": "A step-by-step path ...",
   "progress": { "validatedCourses": 4, "totalCourses": 25, "percent": 16 },
   "placement": { "levelId": "PROGRAMMER", "levelTitle": "Python programmer", "completedAt": "2026-11-29T10:00:00Z" },
+  "placementSkippedAt": null,
   "steps": [
     {
       "id": "python",
@@ -182,6 +183,7 @@ Exemple de réponse (extrait) :
 - `prerequisites` : étapes (modules) requises directement pour débloquer l'étape ; `validated` indique si chacune est déjà validée. Vide pour une étape sans prérequis.
 - `validatedByPlacement` : `true` si le cours est `VALIDATED` grâce au questionnaire de positionnement (et non par examen).
 - `placement` : niveau de départ attribué par le dernier positionnement, `null` s'il n'a jamais été passé.
+- `placementSkippedAt` : date à laquelle l'apprenant a choisi d'ignorer le questionnaire (`POST /api/placement/skip`), `null` sinon. L'interface n'affiche l'invitation au positionnement que si `placement` et `placementSkippedAt` sont tous deux `null`.
 
 ## GET /api/placement/questionnaire
 
@@ -251,6 +253,15 @@ Réponse :
 ## GET /api/placement
 
 Dernier résultat de positionnement de l'apprenant (même format que la réponse de `POST /api/placement`). Jeton requis. 404 `{ "message": "No placement result yet.", "errors": {} }` si le questionnaire n'a jamais été passé.
+
+## POST /api/placement/skip
+
+Enregistre le choix de l'apprenant d'ignorer le questionnaire de positionnement. Jeton requis, sans corps. Idempotent : un nouvel appel remplace la date. Aucun cours n'est validé, aucun résultat n'est créé (`GET /api/placement` reste en 404) ; l'apprenant peut toujours passer le questionnaire ensuite.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Choix enregistré | `{ "skippedAt": "2026-12-01T10:00:00Z" }` |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
 
 ## GET /api/courses/{courseId}
 

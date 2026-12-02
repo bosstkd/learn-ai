@@ -2,6 +2,8 @@ package com.learnai.roadmap;
 
 import com.learnai.placement.PlacementResult;
 import com.learnai.placement.PlacementResultRepository;
+import com.learnai.placement.PlacementSkip;
+import com.learnai.placement.PlacementSkipRepository;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
 import com.learnai.progress.ProgressStatus;
@@ -10,6 +12,7 @@ import com.learnai.roadmap.RoadmapResponse.Prerequisite;
 import com.learnai.roadmap.RoadmapResponse.Progress;
 import com.learnai.roadmap.RoadmapResponse.RequiredStep;
 import com.learnai.roadmap.RoadmapResponse.StepView;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -33,25 +36,28 @@ public class RoadmapService {
     private final CourseRepository courseRepository;
     private final CourseProgressRepository progressRepository;
     private final PlacementResultRepository placementRepository;
+    private final PlacementSkipRepository skipRepository;
 
     public RoadmapService(RoadmapRepository roadmapRepository, StepRepository stepRepository,
                           CourseRepository courseRepository, CourseProgressRepository progressRepository,
-                          PlacementResultRepository placementRepository) {
+                          PlacementResultRepository placementRepository, PlacementSkipRepository skipRepository) {
         this.roadmapRepository = roadmapRepository;
         this.stepRepository = stepRepository;
         this.courseRepository = courseRepository;
         this.progressRepository = progressRepository;
         this.placementRepository = placementRepository;
+        this.skipRepository = skipRepository;
     }
 
-    /** Charge la roadmap en 5 requêtes indexées, quel que soit le nombre d'étapes et de cours. */
+    /** Charge la roadmap en 6 requêtes indexées, quel que soit le nombre d'étapes et de cours. */
     public RoadmapResponse roadmapFor(String userId) {
         Optional<PlacementResult> placement = placementRepository.findById(userId);
         Set<String> placementCourses = placement.map(RoadmapService::placementCourseIds).orElse(Set.of());
         RoadmapResponse.PlacementSummary summary = placement
                 .map(r -> new RoadmapResponse.PlacementSummary(r.levelId(), r.levelTitle(), r.completedAt()))
                 .orElse(null);
-        return roadmapFor(userId, placementCourses).withPlacement(summary);
+        Instant skippedAt = skipRepository.findById(userId).map(PlacementSkip::skippedAt).orElse(null);
+        return roadmapFor(userId, placementCourses).withPlacement(summary, skippedAt);
     }
 
     /**

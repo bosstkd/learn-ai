@@ -142,6 +142,15 @@ Collection `placement_results` (un document par apprenant, remplacé à chaque p
 | `startingPoint` | objet | Premier cours à suivre après positionnement |
 | `completedAt` | date | Date du passage |
 
+Collection `placement_skips` (un document par apprenant ayant choisi d'ignorer le questionnaire, document `PlacementSkip`) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Identifiant de l'apprenant |
+| `skippedAt` | date | Date du dernier choix d'ignorer (remplacée si l'apprenant ignore de nouveau) |
+
+Ce document n'a aucun effet sur la progression : il sert uniquement à ne plus afficher l'invitation au positionnement sur la roadmap (`RoadmapResponse.placementSkippedAt`). Un résultat de positionnement, s'il existe, reste prioritaire à l'affichage.
+
 ## Statuts et progression
 
 Calculés à chaque appel de `GET /api/roadmap`, pour l'utilisateur du jeton :

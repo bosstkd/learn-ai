@@ -6,13 +6,19 @@ import java.util.List;
 /**
  * Roadmap telle que vue par un apprenant : étapes ordonnées, statuts et progression.
  * {@code placement} : niveau de départ attribué par le questionnaire de positionnement ({@code null} s'il n'a
- * pas encore été passé).
+ * pas encore été passé). {@code placementSkippedAt} : date à laquelle l'apprenant a choisi d'ignorer le
+ * questionnaire ({@code null} s'il ne l'a jamais ignoré) ; l'interface n'affiche plus l'invitation.
  */
 public record RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
-                              PlacementSummary placement) {
+                              PlacementSummary placement, Instant placementSkippedAt) {
 
-    public RoadmapResponse withPlacement(PlacementSummary summary) {
-        return new RoadmapResponse(id, title, description, progress, steps, summary);
+    public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
+                           PlacementSummary placement) {
+        this(id, title, description, progress, steps, placement, null);
+    }
+
+    public RoadmapResponse withPlacement(PlacementSummary summary, Instant skippedAt) {
+        return new RoadmapResponse(id, title, description, progress, steps, summary, skippedAt);
     }
 
     public record PlacementSummary(String levelId, String levelTitle, Instant completedAt) {

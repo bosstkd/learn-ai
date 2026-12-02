@@ -164,6 +164,27 @@ describe('RoadmapView — placement', () => {
     expect(wrapper.get('[data-test="placement-link"]').attributes('href')).toBe('/placement')
   })
 
+  it('no longer invites a learner who chose to skip the questionnaire', async () => {
+    localStorage.clear()
+    loginAs()
+    const roadmap = sampleRoadmap({ placement: null, placementSkippedAt: '2026-12-01T10:00:00Z' })
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(jsonResponse(200, roadmap)))
+    const { wrapper } = await openRoadmap()
+    expect(wrapper.find('[data-test="placement-invite"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="placement-summary"]').exists()).toBe(false)
+    expect(wrapper.findAll('.step')).toHaveLength(3)
+  })
+
+  it('shows the starting level of a learner who took the questionnaire after skipping it', async () => {
+    localStorage.clear()
+    loginAs()
+    const placement = { levelId: 'PROGRAMMER', levelTitle: 'Python programmer', completedAt: '2026-12-02T10:00:00Z' }
+    const roadmap = sampleRoadmap({ placement, placementSkippedAt: '2026-12-01T10:00:00Z' })
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(jsonResponse(200, roadmap)))
+    const { wrapper } = await openRoadmap()
+    expect(wrapper.get('[data-test="placement-summary"]').text()).toContain('Python programmer')
+  })
+
   it('shows the starting level and the courses validated by placement', async () => {
     localStorage.clear()
     loginAs()

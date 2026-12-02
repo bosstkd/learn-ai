@@ -37,16 +37,18 @@ public class PlacementService {
 
     private final PlacementQuestionnaire questionnaire;
     private final PlacementResultRepository resultRepository;
+    private final PlacementSkipRepository skipRepository;
     private final CourseProgressRepository progressRepository;
     private final CourseRepository courseRepository;
     private final RoadmapService roadmapService;
     private final Clock clock;
 
     public PlacementService(PlacementQuestionnaire questionnaire, PlacementResultRepository resultRepository,
-                            CourseProgressRepository progressRepository, CourseRepository courseRepository,
+                            PlacementSkipRepository skipRepository, CourseProgressRepository progressRepository, CourseRepository courseRepository,
                             RoadmapService roadmapService, Clock clock) {
         this.questionnaire = questionnaire;
         this.resultRepository = resultRepository;
+        this.skipRepository = skipRepository;
         this.progressRepository = progressRepository;
         this.courseRepository = courseRepository;
         this.roadmapService = roadmapService;
@@ -89,6 +91,15 @@ public class PlacementService {
         // anciennes validations par positionnement et les nouvelles (elles sont déduites de ce document).
         resultRepository.save(result);
         return toResponse(result);
+    }
+
+    /**
+     * Mémorise le choix d'ignorer le questionnaire : une seule écriture (idempotente), aucune validation ni
+     * modification de la progression ou d'un résultat déjà passé.
+     */
+    public PlacementSkipResponse skip(String userId) {
+        PlacementSkip skip = skipRepository.save(new PlacementSkip(userId, clock.instant()));
+        return new PlacementSkipResponse(skip.skippedAt());
     }
 
     /** Premier cours non validé de la première étape non validée (toujours accessible). */

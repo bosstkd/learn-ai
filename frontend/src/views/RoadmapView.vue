@@ -36,7 +36,7 @@
         Starting level: <strong>{{ roadmap.placement.levelTitle }}</strong>.
         <RouterLink :to="{ name: 'profile' }" class="course-link">Retake the placement questionnaire from your profile</RouterLink>
       </p>
-      <p v-else class="placement-banner" data-test="placement-invite">
+      <p v-else-if="!roadmap.placementSkippedAt" class="placement-banner" data-test="placement-invite">
         Already know some of this?
         <RouterLink :to="{ name: 'placement' }" class="course-link" data-test="placement-link">Take the 5-minute placement questionnaire</RouterLink>
         to start at the right level.

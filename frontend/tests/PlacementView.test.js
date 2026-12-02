@@ -50,20 +50,52 @@ describe('PlacementView', () => {
     loginAs()
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
+      .mockReturnValueOnce(jsonResponse(200, { skippedAt: '2026-12-01T10:00:00Z' }))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap({ placementSkippedAt: '2026-12-01T10:00:00Z' })))
+    const { wrapper, router } = await openPlacement()
+    await wrapper.get('[data-test="skip"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('roadmap')
+    // Seul le choix d'ignorer est enregistré, avant le chargement de la roadmap ; aucune réponse n'est envoyée.
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/placement/questionnaire', '/api/placement/skip', '/api/roadmap'])
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST')
+    expect(fetchMock.mock.calls[1][1].credentials).toBe('same-origin')
+    expect(fetchMock.mock.calls[1][1].body).toBeUndefined()
+  })
+
+  it('still goes to the roadmap when the skip cannot be recorded', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
+      .mockImplementationOnce(() => Promise.reject(new TypeError('network')))
       .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router } = await openPlacement()
     await wrapper.get('[data-test="skip"]').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('roadmap')
-    // Rien n'est envoyé au serveur : aucune validation par positionnement.
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/placement/questionnaire', '/api/roadmap'])
+  })
+
+  it('sends the learner to the login page when the session expired while skipping', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
+      .mockReturnValueOnce(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
+    const { wrapper, router, auth } = await openPlacement()
+    await wrapper.get('[data-test="skip"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/placement')
+    expect(auth.user).toBeNull()
   })
 
   it('can be skipped in the middle of the questionnaire', async () => {
     loginAs()
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
+      .mockReturnValueOnce(jsonResponse(200, { skippedAt: '2026-12-01T10:00:00Z' }))
       .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router } = await openPlacement()
     await wrapper.get('[data-test="start"]').trigger('click')
@@ -72,7 +104,9 @@ describe('PlacementView', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('roadmap')
-    expect(fetchMock.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false)
+    // Les réponses déjà données ne sont pas envoyées : seul le choix d'ignorer est enregistré.
+    const posts = fetchMock.mock.calls.filter(([, o]) => o?.method === 'POST').map(([url]) => url)
+    expect(posts).toEqual(['/api/placement/skip'])
   })
 
   it('walks through the questions with a progress bar and back navigation', async () => {

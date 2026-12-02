@@ -35,4 +35,10 @@ public class PlacementController {
     public PlacementResponse submit(@AuthenticationPrincipal String userId, @Valid @RequestBody PlacementRequest request) {
         return placementService.submit(userId, request.answers());
     }
+
+    /** Enregistre le choix d'ignorer le questionnaire (rien n'est validé) ; l'invitation disparaît de la roadmap. */
+    @PostMapping("/skip")
+    public PlacementSkipResponse skip(@AuthenticationPrincipal String userId) {
+        return placementService.skip(userId);
+    }
 }
