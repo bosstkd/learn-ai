@@ -1,0 +1,101 @@
+{
+  "courseId": "dl-neural-networks",
+  "questions": [
+    {
+      "id": "activation",
+      "prompt": "Why do neural networks need non-linear activation functions?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To make training slower"
+        },
+        {
+          "id": "b",
+          "label": "Without them, stacked layers collapse into a single linear model"
+        },
+        {
+          "id": "c",
+          "label": "To reduce memory usage"
+        },
+        {
+          "id": "d",
+          "label": "To normalise the inputs"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Non-linearities let the network represent complex functions."
+    },
+    {
+      "id": "relu",
+      "prompt": "What does ReLU return for a negative input?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The input"
+        },
+        {
+          "id": "b",
+          "label": "1"
+        },
+        {
+          "id": "c",
+          "label": "0"
+        },
+        {
+          "id": "d",
+          "label": "-1"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "ReLU(x) = max(0, x)."
+    },
+    {
+      "id": "backprop",
+      "prompt": "What does backpropagation compute?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The gradients of the loss with respect to the weights"
+        },
+        {
+          "id": "b",
+          "label": "The predictions"
+        },
+        {
+          "id": "c",
+          "label": "The training data"
+        },
+        {
+          "id": "d",
+          "label": "The learning rate"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Backpropagation applies the chain rule from the output back to every weight."
+    },
+    {
+      "id": "loss",
+      "prompt": "Which loss is usual for classification?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Mean squared error only"
+        },
+        {
+          "id": "b",
+          "label": "Cross-entropy"
+        },
+        {
+          "id": "c",
+          "label": "Accuracy"
+        },
+        {
+          "id": "d",
+          "label": "Median"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Cross-entropy compares predicted probabilities with the true class."
+    }
+  ]
+}

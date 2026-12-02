@@ -1,0 +1,101 @@
+{
+  "courseId": "ml-model-evaluation",
+  "questions": [
+    {
+      "id": "test",
+      "prompt": "What is the test set for?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Tuning hyperparameters"
+        },
+        {
+          "id": "b",
+          "label": "A final unbiased estimate of performance"
+        },
+        {
+          "id": "c",
+          "label": "Training the model"
+        },
+        {
+          "id": "d",
+          "label": "Cleaning the data"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The test set is used once, at the end, to estimate performance on unseen data."
+    },
+    {
+      "id": "cv",
+      "prompt": "What does k-fold cross-validation do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Trains k times, each time validating on a different fold"
+        },
+        {
+          "id": "b",
+          "label": "Trains on the test set"
+        },
+        {
+          "id": "c",
+          "label": "Splits features into k groups"
+        },
+        {
+          "id": "d",
+          "label": "Repeats the same split k times"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Every fold serves once as validation data."
+    },
+    {
+      "id": "imbalanced",
+      "prompt": "With 99% negative examples, why is accuracy misleading?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It cannot be computed"
+        },
+        {
+          "id": "b",
+          "label": "Always predicting negative already scores 99%"
+        },
+        {
+          "id": "c",
+          "label": "It favours the positive class"
+        },
+        {
+          "id": "d",
+          "label": "It ignores the training set"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "On imbalanced data, precision, recall or F1 tell more than accuracy."
+    },
+    {
+      "id": "recall",
+      "prompt": "Recall measures:",
+      "options": [
+        {
+          "id": "a",
+          "label": "The share of predicted positives that are correct"
+        },
+        {
+          "id": "b",
+          "label": "The share of actual positives that are found"
+        },
+        {
+          "id": "c",
+          "label": "The training speed"
+        },
+        {
+          "id": "d",
+          "label": "The share of negatives"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Recall = true positives / all actual positives."
+    }
+  ]
+}

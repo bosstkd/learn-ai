@@ -95,6 +95,17 @@ export function login(email, password) {
   return request('auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
 }
 
+/**
+ * Change le mot de passe avec les identifiants actuels (obligatoire après un 403 « Password change required »
+ * au login) ; ferme les autres sessions et ouvre la session. 400 errors.newPassword, 401, 429. Renvoie {user, expiresAt}.
+ */
+export function changePassword(email, currentPassword, newPassword) {
+  return request('auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ email, currentPassword, newPassword })
+  })
+}
+
 /** Révoque la session côté serveur et efface le cookie. */
 export function logout() {
   return request('auth/logout', { method: 'POST' })
@@ -124,6 +135,19 @@ export function startCourse(courseId) {
 /** Cours et ses sections Markdown ; 403 (ApiError.missingPrerequisites = cours prérequis manquants) si verrouillé, 404 s'il n'existe pas. */
 export function getCourse(courseId) {
   return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET' })
+}
+
+/** Examen du cours, sans les bonnes réponses : {courseId, courseTitle, passThresholdPercent, questions}. 403/404 comme le cours. */
+export function getExam(courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}/exam`, { method: 'GET' })
+}
+
+/**
+ * Envoie les réponses ({questionId: optionId}) ; renvoie {correct, total, scorePercent, passed, corrections,
+ * validation} (validation = {stepValidated, unlockedSteps} si l'examen est réussi, sinon null).
+ */
+export function submitExam(courseId, answers) {
+  return request(`courses/${encodeURIComponent(courseId)}/exam`, { method: 'POST', body: JSON.stringify({ answers }) })
 }
 
 /** Questions du positionnement (sans les bonnes réponses). */

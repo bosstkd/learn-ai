@@ -1,0 +1,101 @@
+{
+  "courseId": "ml-unsupervised",
+  "questions": [
+    {
+      "id": "labels",
+      "prompt": "What makes unsupervised learning different?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It needs labelled data"
+        },
+        {
+          "id": "b",
+          "label": "It learns structure without labels"
+        },
+        {
+          "id": "c",
+          "label": "It only works on images"
+        },
+        {
+          "id": "d",
+          "label": "It cannot be evaluated at all"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Unsupervised methods find patterns in data that has no target."
+    },
+    {
+      "id": "kmeans",
+      "prompt": "What must you choose before running k-means?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The number of clusters"
+        },
+        {
+          "id": "b",
+          "label": "The labels"
+        },
+        {
+          "id": "c",
+          "label": "The learning rate of the test set"
+        },
+        {
+          "id": "d",
+          "label": "The number of layers"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "k-means needs the number of clusters k."
+    },
+    {
+      "id": "pca",
+      "prompt": "What is PCA used for?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Classification"
+        },
+        {
+          "id": "b",
+          "label": "Dimensionality reduction"
+        },
+        {
+          "id": "c",
+          "label": "Text generation"
+        },
+        {
+          "id": "d",
+          "label": "Data labelling"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "PCA projects the data onto the directions of largest variance."
+    },
+    {
+      "id": "anomaly",
+      "prompt": "Fraud detection without labelled fraud cases is an example of:",
+      "options": [
+        {
+          "id": "a",
+          "label": "Anomaly detection"
+        },
+        {
+          "id": "b",
+          "label": "Linear regression"
+        },
+        {
+          "id": "c",
+          "label": "Reinforcement learning"
+        },
+        {
+          "id": "d",
+          "label": "Translation"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Anomaly detection flags points that do not look like the rest."
+    }
+  ]
+}

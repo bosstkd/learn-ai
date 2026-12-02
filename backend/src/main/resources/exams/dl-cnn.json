@@ -1,0 +1,101 @@
+{
+  "courseId": "dl-cnn",
+  "questions": [
+    {
+      "id": "why",
+      "prompt": "Why are convolutions well suited to images?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They ignore local patterns"
+        },
+        {
+          "id": "b",
+          "label": "They share weights and detect local patterns anywhere in the image"
+        },
+        {
+          "id": "c",
+          "label": "They need more parameters than dense layers"
+        },
+        {
+          "id": "d",
+          "label": "They only work on text"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A small filter slides over the image, so the same pattern is detected everywhere."
+    },
+    {
+      "id": "pooling",
+      "prompt": "What does max pooling do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Increases the resolution"
+        },
+        {
+          "id": "b",
+          "label": "Keeps the largest value of each region, reducing the size"
+        },
+        {
+          "id": "c",
+          "label": "Adds colour channels"
+        },
+        {
+          "id": "d",
+          "label": "Normalises the labels"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Pooling downsamples the feature maps."
+    },
+    {
+      "id": "filter",
+      "prompt": "A convolution filter is:",
+      "options": [
+        {
+          "id": "a",
+          "label": "A small matrix of learned weights"
+        },
+        {
+          "id": "b",
+          "label": "The final classification layer"
+        },
+        {
+          "id": "c",
+          "label": "A data augmentation method"
+        },
+        {
+          "id": "d",
+          "label": "An optimiser"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Its weights are learned during training."
+    },
+    {
+      "id": "transfer",
+      "prompt": "What is transfer learning?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training from scratch every time"
+        },
+        {
+          "id": "b",
+          "label": "Reusing a model pre-trained on a large dataset"
+        },
+        {
+          "id": "c",
+          "label": "Moving data between servers"
+        },
+        {
+          "id": "d",
+          "label": "Converting images to text"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A pre-trained model is adapted to a new task with less data."
+    }
+  ]
+}

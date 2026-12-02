@@ -1,0 +1,101 @@
+{
+  "courseId": "llm-agents-tools",
+  "questions": [
+    {
+      "id": "agent",
+      "prompt": "What makes an agent different from a simple chatbot?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It can decide to call tools and act in a loop"
+        },
+        {
+          "id": "b",
+          "label": "It answers faster"
+        },
+        {
+          "id": "c",
+          "label": "It has no model"
+        },
+        {
+          "id": "d",
+          "label": "It only uses images"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "An agent plans, calls tools, observes results and continues."
+    },
+    {
+      "id": "tool",
+      "prompt": "What does a tool definition give to the model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Its weights"
+        },
+        {
+          "id": "b",
+          "label": "A name, a description and the expected parameters"
+        },
+        {
+          "id": "c",
+          "label": "The user's password"
+        },
+        {
+          "id": "d",
+          "label": "A new tokeniser"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The model decides when to call the tool from its description and schema."
+    },
+    {
+      "id": "loop",
+      "prompt": "Who actually runs the tool when the model requests a call?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model itself"
+        },
+        {
+          "id": "b",
+          "label": "The application code"
+        },
+        {
+          "id": "c",
+          "label": "The user's browser always"
+        },
+        {
+          "id": "d",
+          "label": "Nobody"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The application executes the call and sends the result back to the model."
+    },
+    {
+      "id": "safety",
+      "prompt": "Which practice makes agents safer?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Giving them every permission"
+        },
+        {
+          "id": "b",
+          "label": "Limiting permissions and asking for confirmation before risky actions"
+        },
+        {
+          "id": "c",
+          "label": "Removing logs"
+        },
+        {
+          "id": "d",
+          "label": "Running without a step limit"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Least privilege, human confirmation and step limits reduce risk and cost."
+    }
+  ]
+}

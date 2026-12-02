@@ -1,0 +1,101 @@
+{
+  "courseId": "math-statistics",
+  "questions": [
+    {
+      "id": "median",
+      "prompt": "Which statistic is the most robust to extreme values?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Mean"
+        },
+        {
+          "id": "b",
+          "label": "Median"
+        },
+        {
+          "id": "c",
+          "label": "Maximum"
+        },
+        {
+          "id": "d",
+          "label": "Range"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The median depends on the middle of the data, not on extreme values."
+    },
+    {
+      "id": "sample",
+      "prompt": "What usually happens to the standard error when the sample gets larger?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It grows"
+        },
+        {
+          "id": "b",
+          "label": "It shrinks"
+        },
+        {
+          "id": "c",
+          "label": "It stays the same"
+        },
+        {
+          "id": "d",
+          "label": "It becomes negative"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The standard error decreases with the square root of the sample size."
+    },
+    {
+      "id": "pvalue",
+      "prompt": "A p-value below the chosen threshold (often 0.05) means:",
+      "options": [
+        {
+          "id": "a",
+          "label": "The null hypothesis is proven true"
+        },
+        {
+          "id": "b",
+          "label": "The data would be unlikely if the null hypothesis were true"
+        },
+        {
+          "id": "c",
+          "label": "The effect is large"
+        },
+        {
+          "id": "d",
+          "label": "The sample is too small"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A small p-value means the observation is surprising under the null hypothesis."
+    },
+    {
+      "id": "ci",
+      "prompt": "What does a 95% confidence interval describe?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A range built so that 95% of such intervals contain the true value"
+        },
+        {
+          "id": "b",
+          "label": "The range of 95% of the data points"
+        },
+        {
+          "id": "c",
+          "label": "The error of a single prediction"
+        },
+        {
+          "id": "d",
+          "label": "The accuracy of a model"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The 95% refers to the procedure that builds the interval."
+    }
+  ]
+}

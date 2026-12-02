@@ -41,10 +41,13 @@ public class SessionService {
     /**
      * Ferme toutes les sessions de l'utilisateur ouvertes jusqu'à maintenant, sur tous les appareils (y compris
      * un jeton volé). Le refus est gardé pendant la durée maximale d'une session.
+     *
+     * @return instant de la révocation (une session ouverte après reste valide)
      */
-    public void revokeAll(String userId) {
+    public Instant revokeAll(String userId) {
         Instant now = Instant.now(clock);
         repository.save(new RevokedSession(RevokedSession.forUser(userId), now.plus(jwtService.maxSessionAge()), now));
+        return now;
     }
 
     /** Vrai si la session a été fermée (déconnexion) ou ouverte avant une déconnexion de tous les appareils. */

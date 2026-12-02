@@ -1,0 +1,101 @@
+{
+  "courseId": "python-oop-and-modules",
+  "questions": [
+    {
+      "id": "venv",
+      "prompt": "What is a virtual environment for?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Running Python in a browser"
+        },
+        {
+          "id": "b",
+          "label": "Isolating the packages of one project from the others"
+        },
+        {
+          "id": "c",
+          "label": "Speeding up the interpreter"
+        },
+        {
+          "id": "d",
+          "label": "Encrypting the source code"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Each project gets its own set of installed packages and versions."
+    },
+    {
+      "id": "init",
+      "prompt": "Which method initialises a new object of a class?",
+      "options": [
+        {
+          "id": "a",
+          "label": "__init__"
+        },
+        {
+          "id": "b",
+          "label": "__new_object__"
+        },
+        {
+          "id": "c",
+          "label": "start"
+        },
+        {
+          "id": "d",
+          "label": "constructor"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Python calls __init__ right after creating the object."
+    },
+    {
+      "id": "self",
+      "prompt": "What does self refer to inside a method?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The class itself"
+        },
+        {
+          "id": "b",
+          "label": "The module"
+        },
+        {
+          "id": "c",
+          "label": "The current instance"
+        },
+        {
+          "id": "d",
+          "label": "The parent class"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "self is the instance on which the method was called."
+    },
+    {
+      "id": "pip",
+      "prompt": "Which command installs the package requests?",
+      "options": [
+        {
+          "id": "a",
+          "label": "python requests"
+        },
+        {
+          "id": "b",
+          "label": "pip install requests"
+        },
+        {
+          "id": "c",
+          "label": "import requests"
+        },
+        {
+          "id": "d",
+          "label": "pip get requests"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "pip install downloads and installs a package into the active environment."
+    }
+  ]
+}

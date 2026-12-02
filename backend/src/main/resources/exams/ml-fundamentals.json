@@ -1,0 +1,101 @@
+{
+  "courseId": "ml-fundamentals",
+  "questions": [
+    {
+      "id": "supervised",
+      "prompt": "Which task is supervised learning?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Grouping customers without labels"
+        },
+        {
+          "id": "b",
+          "label": "Predicting house prices from labelled examples"
+        },
+        {
+          "id": "c",
+          "label": "Compressing images"
+        },
+        {
+          "id": "d",
+          "label": "Finding outliers without labels"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Supervised learning learns from examples paired with the expected answer."
+    },
+    {
+      "id": "overfit",
+      "prompt": "A model is excellent on training data but poor on new data. It is:",
+      "options": [
+        {
+          "id": "a",
+          "label": "Underfitting"
+        },
+        {
+          "id": "b",
+          "label": "Overfitting"
+        },
+        {
+          "id": "c",
+          "label": "Well calibrated"
+        },
+        {
+          "id": "d",
+          "label": "Unsupervised"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Overfitting means the model memorised the training data instead of generalising."
+    },
+    {
+      "id": "bias",
+      "prompt": "High bias usually leads to:",
+      "options": [
+        {
+          "id": "a",
+          "label": "Underfitting"
+        },
+        {
+          "id": "b",
+          "label": "Overfitting"
+        },
+        {
+          "id": "c",
+          "label": "Perfect accuracy"
+        },
+        {
+          "id": "d",
+          "label": "Data leakage"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A model that is too simple misses the structure of the data."
+    },
+    {
+      "id": "regularisation",
+      "prompt": "Which technique helps against overfitting?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Adding more features without limit"
+        },
+        {
+          "id": "b",
+          "label": "Regularisation"
+        },
+        {
+          "id": "c",
+          "label": "Training longer without validation"
+        },
+        {
+          "id": "d",
+          "label": "Removing the test set"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Regularisation penalises overly complex models."
+    }
+  ]
+}

@@ -60,6 +60,17 @@ public class AuthController {
         return open(authService.login(request), http, response);
     }
 
+    /**
+     * Change le mot de passe (public : identifiants actuels requis, comme la connexion) ; ferme les autres
+     * sessions et ouvre une nouvelle session. Obligatoire pour un compte dont le mot de passe ne respecte plus la
+     * règle (403 au login). 400 (errors.newPassword), 401, 403 email non confirmé, 429 comme le login.
+     */
+    @PostMapping("/change-password")
+    public AuthResponse changePassword(@Valid @RequestBody ChangePasswordRequest request,
+                                       HttpServletRequest http, HttpServletResponse response) {
+        return open(authService.changePassword(request), http, response);
+    }
+
     /** Révoque la session côté serveur et efface le cookie. Toujours 204 (idempotent, sans authentification). */
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest http, HttpServletResponse response) {

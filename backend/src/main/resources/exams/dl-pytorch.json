@@ -1,0 +1,101 @@
+{
+  "courseId": "dl-pytorch",
+  "questions": [
+    {
+      "id": "tensor",
+      "prompt": "What is a PyTorch tensor?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A multi-dimensional array that can run on a GPU"
+        },
+        {
+          "id": "b",
+          "label": "A plotting function"
+        },
+        {
+          "id": "c",
+          "label": "A training dataset"
+        },
+        {
+          "id": "d",
+          "label": "A file format"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Tensors are arrays with GPU support and automatic differentiation."
+    },
+    {
+      "id": "autograd",
+      "prompt": "What does loss.backward() do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Deletes the model"
+        },
+        {
+          "id": "b",
+          "label": "Computes the gradients of the loss"
+        },
+        {
+          "id": "c",
+          "label": "Updates the data"
+        },
+        {
+          "id": "d",
+          "label": "Saves the model"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "autograd fills the .grad attribute of each parameter."
+    },
+    {
+      "id": "zero",
+      "prompt": "Why call optimizer.zero_grad() in each iteration?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Gradients accumulate by default"
+        },
+        {
+          "id": "b",
+          "label": "To reset the weights"
+        },
+        {
+          "id": "c",
+          "label": "To stop training"
+        },
+        {
+          "id": "d",
+          "label": "To load the data"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Without it, gradients from previous steps are added to the new ones."
+    },
+    {
+      "id": "step",
+      "prompt": "Which call updates the model weights?",
+      "options": [
+        {
+          "id": "a",
+          "label": "model.forward()"
+        },
+        {
+          "id": "b",
+          "label": "loss.item()"
+        },
+        {
+          "id": "c",
+          "label": "optimizer.step()"
+        },
+        {
+          "id": "d",
+          "label": "torch.tensor()"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "optimizer.step() applies the update rule using the gradients."
+    }
+  ]
+}

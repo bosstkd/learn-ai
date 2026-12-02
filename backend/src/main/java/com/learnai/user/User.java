@@ -37,6 +37,9 @@ public class User {
     /** Date du dernier envoi d'email de vérification (délai minimal entre deux envois). */
     private Instant verificationSentAt;
 
+    /** Dernier changement de mot de passe ({@code null} = jamais changé). */
+    private Instant passwordChangedAt;
+
     protected User() {
     }
 
@@ -89,6 +92,16 @@ public class User {
         this.verificationTokenHash = tokenHash;
         this.verificationSentAt = sentAt;
         this.verificationExpiresAt = expiresAt;
+    }
+
+    /** Nouveau mot de passe (hash BCrypt). */
+    public void changePassword(String passwordHash, Instant at) {
+        this.passwordHash = passwordHash;
+        this.passwordChangedAt = at;
+    }
+
+    public Instant getPasswordChangedAt() {
+        return passwordChangedAt;
     }
 
     /** Email confirmé : le jeton est consommé (usage unique). */

@@ -1,0 +1,101 @@
+{
+  "courseId": "python-basics",
+  "questions": [
+    {
+      "id": "types",
+      "prompt": "What is the type of the value 3.0 in Python?",
+      "options": [
+        {
+          "id": "a",
+          "label": "int"
+        },
+        {
+          "id": "b",
+          "label": "float"
+        },
+        {
+          "id": "c",
+          "label": "str"
+        },
+        {
+          "id": "d",
+          "label": "bool"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero."
+    },
+    {
+      "id": "range",
+      "prompt": "Which values does range(3) produce?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1, 2, 3"
+        },
+        {
+          "id": "b",
+          "label": "0, 1, 2, 3"
+        },
+        {
+          "id": "c",
+          "label": "0, 1, 2"
+        },
+        {
+          "id": "d",
+          "label": "1, 2"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "range(n) starts at 0 and stops before n."
+    },
+    {
+      "id": "return",
+      "prompt": "What does a Python function return when it has no return statement?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0"
+        },
+        {
+          "id": "b",
+          "label": "An empty string"
+        },
+        {
+          "id": "c",
+          "label": "None"
+        },
+        {
+          "id": "d",
+          "label": "It raises an error"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Without an explicit return, a function returns None."
+    },
+    {
+      "id": "why",
+      "prompt": "Why is Python the main language of AI engineering?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It is the fastest language for every task"
+        },
+        {
+          "id": "b",
+          "label": "Its ecosystem of libraries such as NumPy, pandas and PyTorch"
+        },
+        {
+          "id": "c",
+          "label": "It cannot run on servers"
+        },
+        {
+          "id": "d",
+          "label": "It has no dynamic typing"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Python is chosen for its rich scientific and machine learning ecosystem, not for raw speed."
+    }
+  ]
+}

@@ -75,6 +75,8 @@ describe('CourseView', () => {
     expect(wrapper.get('[data-test="toc-3"]').attributes('aria-current')).toBe('step')
     expect(wrapper.get('[data-test="next-section"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="take-exam"]').text()).toContain('Take the exam')
+    expect(wrapper.get('[data-test="take-exam"]').attributes('href')).toBe('/courses/python-basics/exam')
 
     await wrapper.get('[data-test="previous-section"]').trigger('click')
     await flushPromises()

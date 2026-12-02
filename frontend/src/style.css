@@ -118,3 +118,16 @@ button:disabled { opacity: 0.6; cursor: wait; }
 button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; margin-top: 0.5rem; }
 .notice { background: #dcfce7; color: #166534; padding: 0.75rem; border-radius: 4px; margin: 0.5rem 0; }
 .resend { margin: 1rem 0; }
+
+/* Examen de fin de cours */
+.exam-page { max-width: 760px; margin: 0 auto; }
+.exam-link { display: inline-block; margin-top: 0.5rem; font-weight: 600; }
+.exam-question { border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem 1rem; margin: 0 0 1rem; background: #fff; }
+.exam-question legend { font-weight: 600; padding: 0 0.25rem; }
+.exam-option { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.4rem; border-radius: 4px; cursor: pointer; }
+.exam-option input { width: auto; }
+.exam-option--correct { background: #dcfce7; }
+.exam-option--wrong { background: #fee2e2; }
+.exam-result { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
+.exam-result--passed { background: #dcfce7; color: #166534; }
+.exam-result--failed { background: #fef3c7; color: #92400e; }

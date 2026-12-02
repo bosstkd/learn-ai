@@ -1,0 +1,101 @@
+{
+  "courseId": "dl-sequences-attention",
+  "questions": [
+    {
+      "id": "rnn",
+      "prompt": "What is a main weakness of recurrent networks?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They cannot process sequences"
+        },
+        {
+          "id": "b",
+          "label": "They struggle with long-range dependencies and are hard to parallelise"
+        },
+        {
+          "id": "c",
+          "label": "They have no parameters"
+        },
+        {
+          "id": "d",
+          "label": "They only work on images"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Information must flow step by step, which is slow and loses distant context."
+    },
+    {
+      "id": "attention",
+      "prompt": "What does attention let each token do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ignore all other tokens"
+        },
+        {
+          "id": "b",
+          "label": "Weigh the relevance of every other token"
+        },
+        {
+          "id": "c",
+          "label": "Change its own vocabulary"
+        },
+        {
+          "id": "d",
+          "label": "Skip training"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Attention computes a weighted mix of all positions."
+    },
+    {
+      "id": "qkv",
+      "prompt": "In attention, the weights come from comparing:",
+      "options": [
+        {
+          "id": "a",
+          "label": "Queries with keys"
+        },
+        {
+          "id": "b",
+          "label": "Values with labels"
+        },
+        {
+          "id": "c",
+          "label": "Losses with gradients"
+        },
+        {
+          "id": "d",
+          "label": "Inputs with outputs"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Query-key scores, after a softmax, weight the values."
+    },
+    {
+      "id": "won",
+      "prompt": "Why did Transformers replace recurrent networks?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They process all tokens in parallel and scale well"
+        },
+        {
+          "id": "b",
+          "label": "They have fewer layers"
+        },
+        {
+          "id": "c",
+          "label": "They do not need data"
+        },
+        {
+          "id": "d",
+          "label": "They cannot overfit"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Parallel training on large datasets made Transformers far more efficient."
+    }
+  ]
+}

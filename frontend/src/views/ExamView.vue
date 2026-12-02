@@ -1,0 +1,152 @@
+<template>
+  <section class="exam-page">
+    <RouterLink :to="{ name: 'course', params: { courseId } }" class="back-link" data-test="back-to-course">← Back to the course</RouterLink>
+
+    <p v-if="loading" data-test="loading">Loading the exam…</p>
+
+    <div v-else-if="error" class="alert" role="alert" data-test="exam-error">
+      <p class="alert-title">{{ error.status === 404 && error.message === 'Exam not found.' ? 'This course has no exam yet.' : error.message }}</p>
+      <template v-if="error.status === 403">
+        <p>Validate these courses first:</p>
+        <ul data-test="exam-prerequisites">
+          <li v-for="p in error.missingPrerequisites" :key="p.courseId">{{ p.courseTitle }} <span class="hint">({{ p.stepTitle }})</span></li>
+        </ul>
+      </template>
+      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">Retry</button>
+    </div>
+
+    <template v-else-if="exam">
+      <header class="course-header">
+        <p class="course-step">Exam</p>
+        <h1 data-test="exam-heading">{{ exam.courseTitle }}</h1>
+        <p class="hint">
+          {{ exam.questions.length }} questions · answer at least {{ exam.passThresholdPercent }}% correctly to validate the course.
+          Answer from memory first: recalling is what anchors knowledge.
+        </p>
+      </header>
+
+      <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
+        <p class="alert-title" data-test="exam-score">
+          {{ result.passed ? 'Passed' : 'Not passed yet' }} — {{ result.correct }}/{{ result.total }} ({{ result.scorePercent }}%)
+        </p>
+        <p v-if="result.passed && result.validation?.unlockedSteps?.length" data-test="unlocked-steps">
+          Unlocked: {{ result.validation.unlockedSteps.map((s) => s.title).join(', ') }}
+        </p>
+        <p v-else-if="result.passed">The course is validated.</p>
+        <p v-else>Review the explanations below, reread the course, then try again.</p>
+      </div>
+
+      <form novalidate @submit.prevent="submit">
+        <fieldset
+          v-for="(q, i) in exam.questions"
+          :key="q.id"
+          class="exam-question"
+          :data-test="`question-${q.id}`"
+          :disabled="Boolean(result)"
+        >
+          <legend>{{ i + 1 }}. {{ q.prompt }}</legend>
+          <label v-for="o in q.options" :key="o.id" class="exam-option" :class="optionClass(q.id, o.id)">
+            <input
+              v-model="answers[q.id]"
+              type="radio"
+              :name="q.id"
+              :value="o.id"
+              :data-test="`option-${q.id}-${o.id}`"
+            />
+            {{ o.label }}
+          </label>
+          <p v-if="correctionOf(q.id)" class="hint" :data-test="`correction-${q.id}`">
+            {{ correctionOf(q.id).correct ? '✓ Correct.' : '✗ Incorrect.' }} {{ correctionOf(q.id).explanation }}
+          </p>
+        </fieldset>
+
+        <div v-if="submitError" class="alert" role="alert" data-test="submit-error">{{ submitError }}</div>
+
+        <button v-if="!result" type="submit" :disabled="submitting" data-test="exam-submit">
+          {{ submitting ? 'Checking…' : 'Submit my answers' }}
+        </button>
+      </form>
+
+      <div v-if="result" class="section-nav">
+        <button v-if="!result.passed" type="button" class="nav-button" data-test="exam-retry" @click="retry">Try again</button>
+        <RouterLink :to="{ name: 'roadmap' }" data-test="exam-to-roadmap">Back to the roadmap</RouterLink>
+      </div>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import * as api from '../services/api'
+import { useRoadmapStore } from '../stores/roadmap'
+import { t } from '../i18n'
+
+const route = useRoute()
+const roadmap = useRoadmapStore()
+
+const courseId = computed(() => route.params.courseId)
+const exam = ref(null)
+const loading = ref(false)
+const error = ref(null)
+const answers = reactive({})
+const result = ref(null)
+const submitting = ref(false)
+const submitError = ref(null)
+
+function correctionOf(questionId) {
+  return result.value?.corrections?.find((c) => c.questionId === questionId) ?? null
+}
+
+function optionClass(questionId, optionId) {
+  const c = correctionOf(questionId)
+  if (!c) return null
+  if (optionId === c.correctOptionId) return 'exam-option--correct'
+  return optionId === c.answer ? 'exam-option--wrong' : null
+}
+
+function reset() {
+  for (const key of Object.keys(answers)) delete answers[key]
+  result.value = null
+  submitError.value = null
+}
+
+// 401 : géré par le client API (fin de session et retour à la connexion).
+async function load() {
+  loading.value = true
+  error.value = null
+  exam.value = null
+  reset()
+  try {
+    exam.value = await api.getExam(courseId.value)
+  } catch (e) {
+    error.value = e
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submit() {
+  submitError.value = null
+  if (exam.value.questions.some((q) => !answers[q.id])) {
+    submitError.value = t('exam.answerRequired')
+    return
+  }
+  submitting.value = true
+  try {
+    result.value = await api.submitExam(courseId.value, { ...answers })
+    // Cours validé : statuts et modules débloqués à jour sur la roadmap.
+    if (result.value.passed) await roadmap.load()
+  } catch (e) {
+    submitError.value = e.message
+  } finally {
+    submitting.value = false
+  }
+}
+
+function retry() {
+  reset()
+}
+
+watch(courseId, (id) => id && load(), { immediate: true })
+</script>

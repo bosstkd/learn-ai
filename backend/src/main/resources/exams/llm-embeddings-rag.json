@@ -1,0 +1,101 @@
+{
+  "courseId": "llm-embeddings-rag",
+  "questions": [
+    {
+      "id": "embedding",
+      "prompt": "What is an embedding?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A vector that represents the meaning of a text"
+        },
+        {
+          "id": "b",
+          "label": "A compressed image"
+        },
+        {
+          "id": "c",
+          "label": "A database index type"
+        },
+        {
+          "id": "d",
+          "label": "A prompt template"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Texts with similar meaning get vectors that are close together."
+    },
+    {
+      "id": "search",
+      "prompt": "How does vector search find relevant documents?",
+      "options": [
+        {
+          "id": "a",
+          "label": "By exact keyword matching only"
+        },
+        {
+          "id": "b",
+          "label": "By finding the vectors closest to the query vector"
+        },
+        {
+          "id": "c",
+          "label": "By sorting by date"
+        },
+        {
+          "id": "d",
+          "label": "By random sampling"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Nearest neighbours in embedding space are semantically similar."
+    },
+    {
+      "id": "rag",
+      "prompt": "What does retrieval-augmented generation add to an LLM?",
+      "options": [
+        {
+          "id": "a",
+          "label": "More parameters"
+        },
+        {
+          "id": "b",
+          "label": "Relevant documents retrieved at query time in the prompt"
+        },
+        {
+          "id": "c",
+          "label": "A larger vocabulary"
+        },
+        {
+          "id": "d",
+          "label": "Faster tokenisation"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "RAG grounds the answer in retrieved, up-to-date sources."
+    },
+    {
+      "id": "chunk",
+      "prompt": "Why split documents into chunks before indexing?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To retrieve focused passages that fit in the context window"
+        },
+        {
+          "id": "b",
+          "label": "To delete old content"
+        },
+        {
+          "id": "c",
+          "label": "To avoid embeddings"
+        },
+        {
+          "id": "d",
+          "label": "To translate them"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Smaller chunks give more precise retrieval and fit in the prompt."
+    }
+  ]
+}

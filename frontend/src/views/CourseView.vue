@@ -60,9 +60,12 @@
           <h2 :id="`section-title-${current.order}`" data-test="section-title">{{ current.title }}</h2>
           <MarkdownContent :source="current.markdown" />
 
-          <p v-if="isLast" class="course-end" data-test="course-end">
-            You reached the end of this course. Take a moment to recall the key takeaways before the exam.
-          </p>
+          <div v-if="isLast" class="course-end" data-test="course-end">
+            <p>You reached the end of this course. Take a moment to recall the key takeaways before the exam.</p>
+            <RouterLink :to="{ name: 'exam', params: { courseId: course.id } }" class="exam-link" data-test="take-exam">
+              {{ course.status === 'VALIDATED' ? 'Retake the exam' : 'Take the exam' }} →
+            </RouterLink>
+          </div>
 
           <div class="section-nav">
             <button type="button" class="nav-button" data-test="previous-section" :disabled="index === 0" @click="goTo(index - 1)">

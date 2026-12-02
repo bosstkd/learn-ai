@@ -1,0 +1,101 @@
+{
+  "courseId": "python-numpy-pandas",
+  "questions": [
+    {
+      "id": "vector",
+      "prompt": "Why are NumPy operations faster than Python loops?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They run vectorised code in compiled routines"
+        },
+        {
+          "id": "b",
+          "label": "They use more memory"
+        },
+        {
+          "id": "c",
+          "label": "They skip some elements"
+        },
+        {
+          "id": "d",
+          "label": "They run on the GPU by default"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "NumPy applies operations to whole arrays in optimised compiled code."
+    },
+    {
+      "id": "broadcast",
+      "prompt": "What is the shape of an array of shape (3, 1) plus an array of shape (4,)?",
+      "options": [
+        {
+          "id": "a",
+          "label": "(3, 1)"
+        },
+        {
+          "id": "b",
+          "label": "(4,)"
+        },
+        {
+          "id": "c",
+          "label": "(3, 4)"
+        },
+        {
+          "id": "d",
+          "label": "It raises an error"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Broadcasting stretches both arrays to the common shape (3, 4)."
+    },
+    {
+      "id": "dataframe",
+      "prompt": "What is a pandas DataFrame?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A plotting library"
+        },
+        {
+          "id": "b",
+          "label": "A table with labelled rows and columns"
+        },
+        {
+          "id": "c",
+          "label": "A neural network layer"
+        },
+        {
+          "id": "d",
+          "label": "A database server"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A DataFrame is a two-dimensional labelled table."
+    },
+    {
+      "id": "mean",
+      "prompt": "Which call computes the mean of each column of a DataFrame df?",
+      "options": [
+        {
+          "id": "a",
+          "label": "df.mean()"
+        },
+        {
+          "id": "b",
+          "label": "mean(df.rows)"
+        },
+        {
+          "id": "c",
+          "label": "df.average_rows()"
+        },
+        {
+          "id": "d",
+          "label": "df.sum() * 2"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "df.mean() aggregates each column by default."
+    }
+  ]
+}

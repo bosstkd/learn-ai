@@ -63,7 +63,8 @@
 import { reactive, ref, watch } from 'vue'
 import ResendVerification from '../components/ResendVerification.vue'
 import { useAuthStore } from '../stores/auth'
-import { EMAIL_TAKEN_MESSAGE, validateEmail, validatePassword } from '../validation'
+import { t } from '../i18n'
+import { validateEmail, validatePassword } from '../validation'
 
 const auth = useAuthStore()
 const email = ref('')
@@ -100,7 +101,7 @@ async function submit() {
     password.value = ''
   } catch (e) {
     const fieldErrors = { ...(e.fieldErrors || {}) }
-    if (e.status === 409) fieldErrors.email = EMAIL_TAKEN_MESSAGE
+    if (e.status === 409) fieldErrors.email = t('register.emailTaken')
     errors.email = fieldErrors.email || null
     errors.password = fieldErrors.password || null
     if (!fieldErrors.email && !fieldErrors.password) globalError.value = e.message

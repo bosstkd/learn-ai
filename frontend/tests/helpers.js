@@ -133,3 +133,27 @@ export function samplePlacement(overrides = {}) {
     ...overrides
   }
 }
+
+/** Examen tel que renvoyé par GET /api/courses/{id}/exam (sans les bonnes réponses). */
+export function sampleExam(overrides = {}) {
+  const q = (id, prompt) => ({ id, prompt, options: [{ id: 'a', label: `${id} A` }, { id: 'b', label: `${id} B` }] })
+  return {
+    courseId: 'python-basics', courseTitle: 'Python Basics', passThresholdPercent: 75,
+    questions: [q('q1', 'First?'), q('q2', 'Second?')],
+    ...overrides
+  }
+}
+
+/** Correction telle que renvoyée par POST /api/courses/{id}/exam. */
+export function sampleExamResult(passed = true, overrides = {}) {
+  const c = (questionId, ok) => ({ questionId, answer: ok ? 'a' : 'b', correctOptionId: 'a', correct: ok, explanation: `Because ${questionId}.` })
+  return {
+    courseId: 'python-basics', correct: passed ? 2 : 1, total: 2, scorePercent: passed ? 100 : 50, passThresholdPercent: 75,
+    passed,
+    corrections: [c('q1', true), c('q2', passed)],
+    validation: passed
+      ? { courseId: 'python-basics', stepId: 'python', stepValidated: true, unlockedSteps: [{ id: 'mathematics', title: 'Mathematics' }] }
+      : null,
+    ...overrides
+  }
+}

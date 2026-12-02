@@ -1,0 +1,101 @@
+{
+  "courseId": "math-linear-algebra",
+  "questions": [
+    {
+      "id": "dot",
+      "prompt": "What is the dot product of (1, 2) and (3, 4)?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10"
+        },
+        {
+          "id": "b",
+          "label": "11"
+        },
+        {
+          "id": "c",
+          "label": "14"
+        },
+        {
+          "id": "d",
+          "label": "7"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "1 times 3 plus 2 times 4 gives 11."
+    },
+    {
+      "id": "orth",
+      "prompt": "What does a dot product of zero between two non-zero vectors mean?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They are equal"
+        },
+        {
+          "id": "b",
+          "label": "They point in opposite directions"
+        },
+        {
+          "id": "c",
+          "label": "They are orthogonal"
+        },
+        {
+          "id": "d",
+          "label": "One of them is longer"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A zero dot product means the vectors are perpendicular."
+    },
+    {
+      "id": "shape",
+      "prompt": "A matrix of shape (2, 3) multiplied by a matrix of shape (3, 4) gives a matrix of shape:",
+      "options": [
+        {
+          "id": "a",
+          "label": "(2, 4)"
+        },
+        {
+          "id": "b",
+          "label": "(3, 3)"
+        },
+        {
+          "id": "c",
+          "label": "(4, 2)"
+        },
+        {
+          "id": "d",
+          "label": "It is not defined"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The inner dimensions must match and the result keeps the outer ones."
+    },
+    {
+      "id": "cosine",
+      "prompt": "Which measure compares the direction of two vectors regardless of their length?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Euclidean norm"
+        },
+        {
+          "id": "b",
+          "label": "Cosine similarity"
+        },
+        {
+          "id": "c",
+          "label": "Sum of elements"
+        },
+        {
+          "id": "d",
+          "label": "Matrix transpose"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Cosine similarity divides the dot product by the product of the norms."
+    }
+  ]
+}

@@ -5,12 +5,14 @@ import RoadmapView from '../views/RoadmapView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import PlacementView from '../views/PlacementView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
+import ChangePasswordView from '../views/ChangePasswordView.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
 const CourseView = () => import('../views/CourseView.vue')
+const ExamView = () => import('../views/ExamView.vue')
 
 export const routes = [
   { path: '/', redirect: { name: 'roadmap' } },
@@ -21,7 +23,10 @@ export const routes = [
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
   { path: '/placement', name: 'placement', component: PlacementView, meta: { requiresAuth: true } },
+  // Mot de passe antérieur à la règle actuelle (403 au login) : à changer avant d'ouvrir une session.
+  { path: '/change-password', name: 'change-password', component: ChangePasswordView },
   { path: '/courses/:courseId', name: 'course', component: CourseView, meta: { requiresAuth: true } },
+  { path: '/courses/:courseId/exam', name: 'exam', component: ExamView, meta: { requiresAuth: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 

@@ -68,10 +68,55 @@ public class RoadmapService {
      * la structure venant du cache {@link RoadmapCatalog}.
      */
     public RoadmapResponse roadmapForCourse(String userId, String courseId) {
+        return learnerRoadmapForCourse(userId, courseId).current();
+    }
+
+    /**
+     * Comme {@link #roadmapForCourse}, mais garde les données lues (2 requêtes) pour simuler en mémoire la
+     * validation d'un cours ({@link LearnerRoadmap#withCourseValidated}) sans relire la base.
+     */
+    public LearnerRoadmap learnerRoadmapForCourse(String userId, String courseId) {
         String roadmapId = catalog.roadmapIdOfCourse(courseId).orElse(DEFAULT_ROADMAP_ID);
         Set<String> placementCourses = placements.placementOf(userId)
                 .map(LearnerPlacements.Placement::courseIds).orElse(Set.of());
-        return load(userId, roadmapId, placementCourses);
+        RoadmapCatalog.Structure structure = catalog.structure(roadmapId);
+        EffectiveProgress effective = effectiveProgress(progressRepository.findByUserId(userId), placementCourses);
+        return new LearnerRoadmap(structure, effective);
+    }
+
+    /**
+     * Instantané de la roadmap d'un apprenant (structure + progression effective, lues une seule fois) :
+     * {@link #current()} = statuts actuels ; {@link #withCourseValidated} = statuts si le cours était validé par
+     * examen (calcul pur, aucune requête).
+     */
+    public static final class LearnerRoadmap {
+
+        private final RoadmapCatalog.Structure structure;
+        private final EffectiveProgress effective;
+        private final RoadmapResponse current;
+
+        LearnerRoadmap(RoadmapCatalog.Structure structure, EffectiveProgress effective) {
+            this.structure = structure;
+            this.effective = effective;
+            this.current = build(effective);
+        }
+
+        public RoadmapResponse current() {
+            return current;
+        }
+
+        public RoadmapResponse withCourseValidated(String courseId) {
+            Map<String, ProgressStatus> progress = new HashMap<>(effective.progress());
+            progress.put(courseId, ProgressStatus.VALIDATED);
+            Set<String> byPlacement = new HashSet<>(effective.validatedByPlacement());
+            byPlacement.remove(courseId); // la validation par examen prime
+            return build(new EffectiveProgress(progress, byPlacement));
+        }
+
+        private RoadmapResponse build(EffectiveProgress progress) {
+            return RoadmapService.build(structure.roadmap(), structure.steps(), structure.coursesByStep(),
+                    progress.progress(), progress.validatedByPlacement());
+        }
     }
 
     /** Identifiants, titres et descriptions des roadmaps disponibles (tri par id). */

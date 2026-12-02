@@ -6,6 +6,9 @@ import com.learnai.auth.EmailNotVerifiedException;
 import com.learnai.auth.InvalidCredentialsException;
 import com.learnai.auth.InvalidPasswordException;
 import com.learnai.auth.InvalidVerificationTokenException;
+import com.learnai.auth.PasswordChangeRequiredException;
+import com.learnai.exam.ExamNotFoundException;
+import com.learnai.exam.InvalidExamAnswersException;
 import com.learnai.auth.RegistrationRateLimitedException;
 import com.learnai.course.CourseLockedException;
 import com.learnai.course.CourseNotFoundException;
@@ -44,7 +47,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidPasswordException.class)
     public ResponseEntity<ApiError> handleInvalidPassword(InvalidPasswordException e) {
         return ResponseEntity.badRequest()
-                .body(new ApiError("Invalid registration data.", Map.of("password", e.getMessage())));
+                .body(new ApiError("password".equals(e.getField()) ? "Invalid registration data." : "Invalid password.",
+                        Map.of(e.getField(), e.getMessage())));
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
@@ -73,6 +77,24 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleEmailNotVerified(EmailNotVerifiedException e) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(new ApiError(e.getMessage(), Map.of("email", "Email address not verified.")));
+    }
+
+    /** 403 : identifiants corrects, mot de passe à changer ({@code errors.password} pour l'interface). */
+    @ExceptionHandler(PasswordChangeRequiredException.class)
+    public ResponseEntity<ApiError> handlePasswordChangeRequired(PasswordChangeRequiredException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiError(e.getMessage(), Map.of("password", "Password change required.")));
+    }
+
+    @ExceptionHandler(ExamNotFoundException.class)
+    public ResponseEntity<ApiError> handleExamNotFound(ExamNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** 400 : {@code errors} associe chaque question en défaut à son message. */
+    @ExceptionHandler(InvalidExamAnswersException.class)
+    public ResponseEntity<ApiError> handleInvalidExamAnswers(InvalidExamAnswersException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), e.getErrors()));
     }
 
     @ExceptionHandler(InvalidVerificationTokenException.class)

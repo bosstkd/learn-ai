@@ -1,0 +1,101 @@
+{
+  "courseId": "llm-fine-tuning",
+  "questions": [
+    {
+      "id": "when",
+      "prompt": "When is fine-tuning a better choice than prompting or RAG?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To teach new facts that change every day"
+        },
+        {
+          "id": "b",
+          "label": "To make a model follow a consistent style or format on a specific task"
+        },
+        {
+          "id": "c",
+          "label": "When you have no data at all"
+        },
+        {
+          "id": "d",
+          "label": "To reduce the context window"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Fine-tuning shapes behaviour; RAG is better for changing knowledge."
+    },
+    {
+      "id": "data",
+      "prompt": "What matters most in a fine-tuning dataset?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Its size only"
+        },
+        {
+          "id": "b",
+          "label": "Quality and consistency of the examples"
+        },
+        {
+          "id": "c",
+          "label": "Using random text"
+        },
+        {
+          "id": "d",
+          "label": "Including the test set"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A few hundred clean, consistent examples beat many noisy ones."
+    },
+    {
+      "id": "lora",
+      "prompt": "What does LoRA do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Trains a small set of extra parameters while freezing the base model"
+        },
+        {
+          "id": "b",
+          "label": "Retrains every weight"
+        },
+        {
+          "id": "c",
+          "label": "Removes layers"
+        },
+        {
+          "id": "d",
+          "label": "Shrinks the vocabulary"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Parameter-efficient methods like LoRA are cheaper than full fine-tuning."
+    },
+    {
+      "id": "eval",
+      "prompt": "How should a fine-tuned model be evaluated?",
+      "options": [
+        {
+          "id": "a",
+          "label": "On the training examples"
+        },
+        {
+          "id": "b",
+          "label": "On a held-out set compared with the base model"
+        },
+        {
+          "id": "c",
+          "label": "By its file size"
+        },
+        {
+          "id": "d",
+          "label": "It does not need evaluation"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A separate evaluation set shows whether the fine-tuning really helped."
+    }
+  ]
+}

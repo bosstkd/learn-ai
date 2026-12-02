@@ -1,0 +1,101 @@
+{
+  "courseId": "mlops-monitoring",
+  "questions": [
+    {
+      "id": "degrade",
+      "prompt": "Why do models degrade in production?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The code changes by itself"
+        },
+        {
+          "id": "b",
+          "label": "The real-world data drifts away from the training data"
+        },
+        {
+          "id": "c",
+          "label": "The GPU gets tired"
+        },
+        {
+          "id": "d",
+          "label": "Metrics are never computed"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "When the world changes, the patterns learned earlier become less accurate."
+    },
+    {
+      "id": "drift",
+      "prompt": "What is data drift?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A change in the distribution of input data"
+        },
+        {
+          "id": "b",
+          "label": "A memory leak"
+        },
+        {
+          "id": "c",
+          "label": "A slow network"
+        },
+        {
+          "id": "d",
+          "label": "A bug in the tokeniser"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Drift is detected by comparing current inputs with the training distribution."
+    },
+    {
+      "id": "labels",
+      "prompt": "Why is quality hard to measure in production?",
+      "options": [
+        {
+          "id": "a",
+          "label": "True labels often arrive late or not at all"
+        },
+        {
+          "id": "b",
+          "label": "Predictions are secret"
+        },
+        {
+          "id": "c",
+          "label": "Models have no output"
+        },
+        {
+          "id": "d",
+          "label": "Logs are forbidden"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Proxy metrics and delayed labels are used until ground truth arrives."
+    },
+    {
+      "id": "alert",
+      "prompt": "What should a good alert do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Fire on every small change"
+        },
+        {
+          "id": "b",
+          "label": "Point to an actionable problem with a clear threshold"
+        },
+        {
+          "id": "c",
+          "label": "Be ignored"
+        },
+        {
+          "id": "d",
+          "label": "Replace monitoring dashboards"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Actionable alerts avoid fatigue and lead to a response."
+    }
+  ]
+}

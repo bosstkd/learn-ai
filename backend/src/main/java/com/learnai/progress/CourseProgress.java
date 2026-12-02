@@ -46,14 +46,6 @@ public class CourseProgress {
         this.source = source;
     }
 
-    /** Examen réussi : le cours est validé par l'apprentissage, définitivement (le positionnement n'y touche plus). */
-    public void validateByExam(Instant at) {
-        this.status = ProgressStatus.VALIDATED;
-        this.source = ProgressSource.LEARNING;
-        this.statusBeforePlacement = null;
-        this.updatedAt = at;
-    }
-
     /**
      * Ancien format : annule la validation par positionnement en rétablissant le statut antérieur.
      *

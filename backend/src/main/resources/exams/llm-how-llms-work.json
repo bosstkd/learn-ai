@@ -1,0 +1,101 @@
+{
+  "courseId": "llm-how-llms-work",
+  "questions": [
+    {
+      "id": "token",
+      "prompt": "What does an LLM actually read?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Whole sentences"
+        },
+        {
+          "id": "b",
+          "label": "Tokens, often pieces of words"
+        },
+        {
+          "id": "c",
+          "label": "Pixels"
+        },
+        {
+          "id": "d",
+          "label": "Audio frames"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Text is split into tokens before entering the model."
+    },
+    {
+      "id": "pretrain",
+      "prompt": "What is the pre-training objective of most LLMs?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Predicting the next token"
+        },
+        {
+          "id": "b",
+          "label": "Classifying images"
+        },
+        {
+          "id": "c",
+          "label": "Sorting documents"
+        },
+        {
+          "id": "d",
+          "label": "Translating code to text only"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The model learns by predicting the next token on huge text corpora."
+    },
+    {
+      "id": "context",
+      "prompt": "What happens to text beyond the context window?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model reads it later"
+        },
+        {
+          "id": "b",
+          "label": "The model cannot see it"
+        },
+        {
+          "id": "c",
+          "label": "It is compressed automatically without loss"
+        },
+        {
+          "id": "d",
+          "label": "It is translated"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Only the tokens within the context window are available to the model."
+    },
+    {
+      "id": "temperature",
+      "prompt": "What does a higher sampling temperature do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Makes outputs more random"
+        },
+        {
+          "id": "b",
+          "label": "Makes outputs deterministic"
+        },
+        {
+          "id": "c",
+          "label": "Reduces the context window"
+        },
+        {
+          "id": "d",
+          "label": "Speeds up training"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Higher temperature flattens the probabilities, so less likely tokens are picked more often."
+    }
+  ]
+}

@@ -132,7 +132,7 @@ Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un 
 3. Le cours est rédigé en anglais et découpé en sections courtes, chacune lisible en 5 minutes au plus. La mention **Section 2 of 4 · 2 min read** indique où vous en êtes et le temps de lecture de la section ; une fine barre de progression la complète.
 4. Pour avancer, cliquez sur **Next →** ; pour revenir en arrière, sur **← Previous**. Le sommaire (à gauche, ou au-dessus sur un petit écran) liste toutes les sections avec leur durée : cliquez sur l'une d'elles pour y aller directement. Les sections déjà parcourues y sont marquées en vert.
 5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas, ainsi que des encadrés « Remember » et des points clés (« Key takeaways ») pour retenir l'essentiel rapidement.
-6. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés.
+6. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés, puis cliquez sur **Take the exam →** (ou **Retake the exam →** pour un cours déjà validé).
 7. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
 
 Ouvrir un cours disponible le marque comme commencé : sur la roadmap, sa pastille et celle de son étape passent à **In progress**. Le cours n'est validé (pastille **Validated**) qu'après la réussite de son examen.
@@ -146,13 +146,26 @@ Cas particuliers :
 - Cours dont le contenu n'est pas encore rédigé (cas d'un cours nouvellement ajouté ; tous les cours actuels sont rédigés) : message **The content of this course is being written. Please come back soon.** (aucune durée n'est affichée : elle est calculée à partir du contenu).
 - Problème de connexion au serveur : un bouton **Retry** permet de réessayer. Si la session a expiré, vous êtes renvoyé vers **Log in**, puis ramené au cours après connexion.
 
+## Passer l'examen d'un cours
+
+Chaque cours se termine par un court examen (4 questions à choix unique, en anglais) qui confirme vos compétences.
+
+1. À la fin du cours, cliquez sur **Take the exam →**.
+2. La page **Exam** rappelle le titre du cours et la règle de réussite : au moins 75 % de bonnes réponses (3 sur 4). Essayez de répondre de mémoire avant de relire le cours : c'est l'effort de rappel qui ancre les connaissances.
+3. Cochez une réponse pour chaque question, puis cliquez sur **Submit my answers**. Si une question est restée sans réponse, le message **Please answer every question.** s'affiche.
+4. Le résultat s'affiche aussitôt, avec votre score (par exemple **Passed — 4/4 (100%)**). Sous chaque question, la bonne réponse est surlignée en vert (votre réponse en rouge si elle était fausse) et une courte explication rappelle l'essentiel.
+5. Examen réussi : le cours passe à **Validated** sur la roadmap. Si c'était le dernier cours d'une étape, les étapes débloquées sont indiquées (**Unlocked: Mathematics**, par exemple).
+6. Examen non réussi (**Not passed yet**) : lisez les explications, relisez le cours si besoin, puis cliquez sur **Try again**. Vous pouvez repasser l'examen autant de fois que nécessaire.
+
+Un cours verrouillé n'a pas d'examen accessible : la liste des cours à valider d'abord s'affiche.
+
 ## Messages d'erreur possibles
 
 | Message affiché | Signification | Que faire |
 |---|---|---|
 | Email is required. | Le champ email est vide. | Saisir votre adresse email. |
 | Please enter a valid email address. | L'adresse n'a pas un format valide. | Vérifier l'adresse (ex. `nom@exemple.com`). |
-| Cet email est déjà associé à un compte | Un compte utilise déjà cette adresse. | Utiliser une autre adresse. |
+| This email is already associated with an account. | Un compte utilise déjà cette adresse. | Utiliser une autre adresse ou se connecter. |
 | Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
 | Password must contain at least 12 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
@@ -161,6 +174,10 @@ Cas particuliers :
 | This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
 | Too many failed login attempts. Your account is locked, try again in 15 minutes. | 5 tentatives de connexion ont échoué d'affilée : le compte est bloqué temporairement. | Attendre la durée indiquée, puis réessayer avec le bon mot de passe. |
+| Your password no longer meets our security rules. Please choose a new one to continue. | Votre mot de passe date d'avant la règle actuelle (12 caractères minimum). | Choisir un nouveau mot de passe sur la page qui s'ouvre (voir « Se connecter »). |
+| The two passwords do not match. | La confirmation du nouveau mot de passe diffère. | Saisir deux fois le même mot de passe. |
+| The new password must be different from the current one. | Le nouveau mot de passe est identique à l'ancien. | Choisir un autre mot de passe. |
+| Please answer every question. | Une question de l'examen est restée sans réponse. | Répondre à toutes les questions puis cliquer sur **Submit my answers**. |
 | Please answer this question. | Une question du positionnement est restée sans réponse. | Répondre à la question affichée puis cliquer de nouveau sur **See my level**. |
 | Unable to reach the server. Please try again later. | Le serveur ne répond pas. | Réessayer plus tard ou contacter l'administrateur. |
 
@@ -176,6 +193,12 @@ Les erreurs de saisie s'affichent sous le champ concerné dès que vous quittez 
 Si l'email ou le mot de passe est faux, le message **Invalid email or password.** s'affiche et le mot de passe est effacé. Pour des raisons de sécurité, l'application ne dit pas lequel des deux est incorrect : vérifiez les deux.
 
 Si votre adresse email n'est pas encore confirmée, la connexion est refusée avec le message **Please confirm your email address before signing in.** et le bouton **Resend the confirmation email** permet de recevoir un nouveau lien (voir « Créer un compte »).
+
+Si votre compte a été créé avec un mot de passe plus court que la règle actuelle (10 ou 11 caractères), la connexion vous amène sur la page **Choose a new password** :
+
+1. Votre email est prérempli ; saisissez votre mot de passe actuel dans **Current password**.
+2. Saisissez un nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre) dans **New password**, puis de nouveau dans **Confirm the new password**.
+3. Cliquez sur **Save and continue** : vous êtes connecté et arrivez sur la roadmap. Par sécurité, vos autres sessions ouvertes (autres appareils) sont fermées.
 
 Après 5 tentatives échouées d'affilée, le compte est bloqué pendant 15 minutes : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro.
 

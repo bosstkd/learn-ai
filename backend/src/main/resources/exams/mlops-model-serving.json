@@ -1,0 +1,101 @@
+{
+  "courseId": "mlops-model-serving",
+  "questions": [
+    {
+      "id": "online",
+      "prompt": "Which pattern suits predictions needed in real time for each user request?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Batch scoring once a month"
+        },
+        {
+          "id": "b",
+          "label": "Online serving behind an API"
+        },
+        {
+          "id": "c",
+          "label": "Manual predictions"
+        },
+        {
+          "id": "d",
+          "label": "Retraining at each request"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Online serving answers each request with low latency."
+    },
+    {
+      "id": "container",
+      "prompt": "Why package a model in a container?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To make it slower"
+        },
+        {
+          "id": "b",
+          "label": "To ship the same environment everywhere"
+        },
+        {
+          "id": "c",
+          "label": "To hide its predictions"
+        },
+        {
+          "id": "d",
+          "label": "To avoid testing"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Containers bundle code, model and dependencies for consistent deployments."
+    },
+    {
+      "id": "canary",
+      "prompt": "What is a canary release?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sending a small share of traffic to the new model first"
+        },
+        {
+          "id": "b",
+          "label": "Deleting the old model immediately"
+        },
+        {
+          "id": "c",
+          "label": "Training on production data"
+        },
+        {
+          "id": "d",
+          "label": "A logging format"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Problems are detected on a small share of traffic before a full rollout."
+    },
+    {
+      "id": "batch",
+      "prompt": "When is batch prediction a good choice?",
+      "options": [
+        {
+          "id": "a",
+          "label": "When results are needed instantly"
+        },
+        {
+          "id": "b",
+          "label": "When predictions can be computed in advance on many records"
+        },
+        {
+          "id": "c",
+          "label": "Never"
+        },
+        {
+          "id": "d",
+          "label": "Only for images"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Batch jobs are simple and cheap when latency does not matter."
+    }
+  ]
+}

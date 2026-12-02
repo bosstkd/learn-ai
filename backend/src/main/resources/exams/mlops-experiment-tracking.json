@@ -1,0 +1,101 @@
+{
+  "courseId": "mlops-experiment-tracking",
+  "questions": [
+    {
+      "id": "repro",
+      "prompt": "What is needed to reproduce a training run?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only the code"
+        },
+        {
+          "id": "b",
+          "label": "Code, data and configuration versions, plus the random seed"
+        },
+        {
+          "id": "c",
+          "label": "Only the final model"
+        },
+        {
+          "id": "d",
+          "label": "The name of the developer"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "All inputs of a run must be versioned to get the same result."
+    },
+    {
+      "id": "tracking",
+      "prompt": "What does an experiment tracker record?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Parameters, metrics and artefacts of each run"
+        },
+        {
+          "id": "b",
+          "label": "Only the source code"
+        },
+        {
+          "id": "c",
+          "label": "User passwords"
+        },
+        {
+          "id": "d",
+          "label": "Web traffic"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Tracking lets you compare runs and find the best one."
+    },
+    {
+      "id": "registry",
+      "prompt": "What is a model registry for?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Storing training data"
+        },
+        {
+          "id": "b",
+          "label": "Managing model versions and their stage, for example staging or production"
+        },
+        {
+          "id": "c",
+          "label": "Writing code"
+        },
+        {
+          "id": "d",
+          "label": "Labelling images"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The registry is the source of truth for which model is deployed."
+    },
+    {
+      "id": "data",
+      "prompt": "Why version datasets?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Data never changes"
+        },
+        {
+          "id": "b",
+          "label": "A model depends on the exact data it was trained on"
+        },
+        {
+          "id": "c",
+          "label": "To save disk space"
+        },
+        {
+          "id": "d",
+          "label": "To speed up inference"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Without the exact data, results cannot be explained or reproduced."
+    }
+  ]
+}

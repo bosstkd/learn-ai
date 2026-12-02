@@ -48,6 +48,7 @@
 | `EMAIL_VERIFICATION_TTL` | `P1D` | Durée de validité d'un lien de vérification |
 | `EMAIL_VERIFICATION_RESEND_COOLDOWN` | `PT1M` | Délai minimal entre deux envois de lien pour un même compte |
 | `APP_PUBLIC_URL` | `/` | Adresse publique de l'interface, préfixe compris, utilisée dans le lien de vérification. URL absolue recommandée en production (ex. `https://learnai.example.org/`) ; un chemin (ex. `/test/learn-ai/`) est complété par le protocole et l'hôte de la requête d'inscription. |
+| `EXAM_PATTERN` | `classpath*:exams/*.json` | Examens des cours (un fichier JSON par cours, nom = identifiant du cours), validés au démarrage. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.

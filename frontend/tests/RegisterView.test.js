@@ -119,7 +119,7 @@ describe('RegisterView', () => {
 
     await fill(wrapper, 'ada@example.com', 'secret123456')
 
-    expect(wrapper.get('[data-test="email-error"]').text()).toBe('Cet email est déjà associé à un compte')
+    expect(wrapper.get('[data-test="email-error"]').text()).toBe('This email is already associated with an account.')
     expect(wrapper.find('[data-test="global-error"]').exists()).toBe(false)
     expect(router.currentRoute.value.name).toBe('register')
     expect(auth.user).toBeNull()

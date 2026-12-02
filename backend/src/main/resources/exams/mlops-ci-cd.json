@@ -1,0 +1,101 @@
+{
+  "courseId": "mlops-ci-cd",
+  "questions": [
+    {
+      "id": "why",
+      "prompt": "What does CI/CD bring to ML projects?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Manual deployments"
+        },
+        {
+          "id": "b",
+          "label": "Automated tests and repeatable deployments"
+        },
+        {
+          "id": "c",
+          "label": "Larger models"
+        },
+        {
+          "id": "d",
+          "label": "More data"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Automation catches problems early and makes releases reliable."
+    },
+    {
+      "id": "datatest",
+      "prompt": "Which test is specific to ML pipelines?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Checking the schema and value ranges of the input data"
+        },
+        {
+          "id": "b",
+          "label": "Checking the colour of the website"
+        },
+        {
+          "id": "c",
+          "label": "Counting lines of code"
+        },
+        {
+          "id": "d",
+          "label": "Testing the keyboard"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Data validation stops bad data before it reaches training or serving."
+    },
+    {
+      "id": "gate",
+      "prompt": "What is a quality gate?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A rule that blocks a release if metrics fall below a threshold"
+        },
+        {
+          "id": "b",
+          "label": "A firewall"
+        },
+        {
+          "id": "c",
+          "label": "A GPU type"
+        },
+        {
+          "id": "d",
+          "label": "A code formatter"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A new model is promoted only if it meets the agreed metrics."
+    },
+    {
+      "id": "auto",
+      "prompt": "What can trigger an automated retraining pipeline?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only a manual click"
+        },
+        {
+          "id": "b",
+          "label": "A schedule, new data or detected drift"
+        },
+        {
+          "id": "c",
+          "label": "A change of office"
+        },
+        {
+          "id": "d",
+          "label": "Nothing"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Pipelines can retrain on a schedule or on events."
+    }
+  ]
+}

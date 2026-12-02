@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * l'anglais. Ne remplace pas une relecture éditoriale (docs/05-redaction-des-cours.md) mais détecte un passage
  * rédigé dans une autre langue, même court.
  */
-final class EnglishText {
+public final class EnglishText {
 
     /** Mots-outils anglais très fréquents : ils forment environ un quart d'une prose anglaise. */
     static final Set<String> ENGLISH = Set.of("the", "a", "an", "of", "to", "and", "in", "is", "are", "it", "that",
@@ -67,7 +67,7 @@ final class EnglishText {
     }
 
     /** Problèmes détectés (vide = texte considéré comme anglais). */
-    static List<String> problems(String markdown) {
+    public static List<String> problems(String markdown) {
         String prose = prose(markdown);
         List<String> problems = new ArrayList<>();
         Matcher accent = NON_ENGLISH_LETTER.matcher(prose);

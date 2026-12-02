@@ -1,0 +1,148 @@
+package com.learnai.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.support.InMemoryMongo;
+import com.learnai.support.Sessions;
+import com.learnai.user.User;
+import com.learnai.user.UserRepository;
+import java.time.Instant;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * Dette « Anciens mots de passe courts » : un compte créé avec 10 ou 11 caractères ne peut plus ouvrir de session
+ * (403) tant qu'il n'a pas changé son mot de passe via {@code POST /api/auth/change-password}.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class LegacyPasswordIntegrationTest {
+
+    private static final String EMAIL = "old@example.com";
+    private static final String SHORT = "abcdef1234"; // 10 caractères, ancienne règle
+    private static final String NEW = "a-much-longer-passw0rd";
+
+    @DynamicPropertySource
+    static void mongoProperties(DynamicPropertyRegistry registry) {
+        InMemoryMongo.register(registry);
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper json;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private PasswordEncoder encoder;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private LoginAttemptRepository attempts;
+
+    private User user;
+
+    @BeforeEach
+    void setUp() {
+        users.deleteAll();
+        attempts.deleteAll();
+        // Compte antérieur à la règle des 12 caractères (emailVerified absent = vérifié).
+        user = users.save(new User(EMAIL, encoder.encode(SHORT), Instant.now()));
+    }
+
+    private ResultActions login(String password) throws Exception {
+        return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email", EMAIL, "password", password))));
+    }
+
+    private ResultActions change(String current, String next) throws Exception {
+        return mvc.perform(post("/api/auth/change-password").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email", EMAIL, "currentPassword", current,
+                        "newPassword", next))));
+    }
+
+    @Test
+    void policyRecognisesLegacyPasswords() {
+        assertThat(PasswordPolicy.isCompliant(SHORT)).isFalse();
+        assertThat(PasswordPolicy.isCompliant("abcdefghijk1")).isTrue();
+        assertThat(PasswordPolicy.isCompliant("abcdefghijkl")).isFalse(); // sans chiffre
+        assertThat(PasswordPolicy.isCompliant(null)).isFalse();
+    }
+
+    @Test
+    void aShortPasswordNoLongerOpensASession() throws Exception {
+        login(SHORT).andExpect(status().isForbidden())
+                .andExpect(cookie().doesNotExist(SessionCookies.NAME))
+                .andExpect(jsonPath("$.errors.password").value("Password change required."))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("new one")));
+        // un mauvais mot de passe reste un 401 générique
+        login("wrong-password-1").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void changingThePasswordOpensASessionAndClosesTheOldOnes() throws Exception {
+        String oldToken = jwtService.issue(user.getId(), EMAIL, "old-session").token();
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(oldToken))).andExpect(status().isOk());
+
+        MvcResult changed = change(SHORT, NEW).andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.email").value(EMAIL))
+                .andExpect(jsonPath("$.expiresAt").isNotEmpty())
+                .andReturn();
+        String newToken = Sessions.token(changed);
+
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(newToken))).andExpect(status().isOk());
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(oldToken))).andExpect(status().isUnauthorized());
+        login(SHORT).andExpect(status().isUnauthorized());
+        login(NEW).andExpect(status().isOk());
+        assertThat(users.findByEmail(EMAIL).orElseThrow().getPasswordChangedAt()).isNotNull();
+    }
+
+    @Test
+    void theNewPasswordMustFollowThePolicyAndDiffer() throws Exception {
+        change(SHORT, "short1").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword").isNotEmpty());
+        change(SHORT, "abcdefghijklmnop").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword").isNotEmpty());
+        String compliant = "abcdefghijk1";
+        user.changePassword(encoder.encode(compliant), Instant.now());
+        users.save(user);
+        change(compliant, compliant).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword")
+                        .value("The new password must be different from the current one."));
+        login(compliant).andExpect(status().isOk());
+    }
+
+    @Test
+    void wrongCurrentPasswordIsA401CountedAsAFailure() throws Exception {
+        change("wrong-password-1", NEW).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password."));
+        assertThat(attempts.findById(EMAIL)).isPresent();
+        mvc.perform(post("/api/auth/change-password").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", "nobody@example.com",
+                                "currentPassword", SHORT, "newPassword", NEW))))
+                .andExpect(status().isUnauthorized());
+        login(SHORT).andExpect(status().isForbidden()); // rien n'a changé
+    }
+}

@@ -1,0 +1,101 @@
+{
+  "courseId": "python-data-structures",
+  "questions": [
+    {
+      "id": "tuple",
+      "prompt": "What is the main difference between a list and a tuple?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A tuple is immutable"
+        },
+        {
+          "id": "b",
+          "label": "A list cannot hold numbers"
+        },
+        {
+          "id": "c",
+          "label": "A tuple is always sorted"
+        },
+        {
+          "id": "d",
+          "label": "There is no difference"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Tuples cannot be modified after creation, lists can."
+    },
+    {
+      "id": "dict",
+      "prompt": "How do you read the value stored under the key 'name' in a dictionary d?",
+      "options": [
+        {
+          "id": "a",
+          "label": "d.name"
+        },
+        {
+          "id": "b",
+          "label": "d['name']"
+        },
+        {
+          "id": "c",
+          "label": "d(name)"
+        },
+        {
+          "id": "d",
+          "label": "d[0]"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Dictionary values are read with square brackets and the key."
+    },
+    {
+      "id": "set",
+      "prompt": "Which structure removes duplicates automatically?",
+      "options": [
+        {
+          "id": "a",
+          "label": "list"
+        },
+        {
+          "id": "b",
+          "label": "tuple"
+        },
+        {
+          "id": "c",
+          "label": "set"
+        },
+        {
+          "id": "d",
+          "label": "str"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A set keeps each element only once."
+    },
+    {
+      "id": "comprehension",
+      "prompt": "What does [x * 2 for x in [1, 2, 3]] return?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[1, 2, 3, 1, 2, 3]"
+        },
+        {
+          "id": "b",
+          "label": "[2, 4, 6]"
+        },
+        {
+          "id": "c",
+          "label": "6"
+        },
+        {
+          "id": "d",
+          "label": "[3, 4, 5]"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A list comprehension applies the expression to every element."
+    }
+  ]
+}

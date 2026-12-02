@@ -1,0 +1,101 @@
+{
+  "courseId": "ml-regression-classification",
+  "questions": [
+    {
+      "id": "linear",
+      "prompt": "Linear regression predicts:",
+      "options": [
+        {
+          "id": "a",
+          "label": "A class label"
+        },
+        {
+          "id": "b",
+          "label": "A continuous value"
+        },
+        {
+          "id": "c",
+          "label": "A cluster"
+        },
+        {
+          "id": "d",
+          "label": "A probability distribution over images"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Linear regression outputs a number on a continuous scale."
+    },
+    {
+      "id": "logistic",
+      "prompt": "What does logistic regression output before thresholding?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A probability between 0 and 1"
+        },
+        {
+          "id": "b",
+          "label": "Any real number"
+        },
+        {
+          "id": "c",
+          "label": "A cluster index"
+        },
+        {
+          "id": "d",
+          "label": "A decision tree"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The sigmoid function maps the score to a probability."
+    },
+    {
+      "id": "tree",
+      "prompt": "How does a decision tree make a prediction?",
+      "options": [
+        {
+          "id": "a",
+          "label": "By averaging all training labels"
+        },
+        {
+          "id": "b",
+          "label": "By a sequence of questions on the features"
+        },
+        {
+          "id": "c",
+          "label": "By computing gradients"
+        },
+        {
+          "id": "d",
+          "label": "By random guessing"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Each node splits the data on a feature until a leaf gives the answer."
+    },
+    {
+      "id": "boosting",
+      "prompt": "How does boosting build its ensemble?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Each new model corrects the errors of the previous ones"
+        },
+        {
+          "id": "b",
+          "label": "All models are trained independently"
+        },
+        {
+          "id": "c",
+          "label": "It uses a single deep tree"
+        },
+        {
+          "id": "d",
+          "label": "It removes features at random"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Boosting trains models sequentially on the remaining errors."
+    }
+  ]
+}

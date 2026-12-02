@@ -12,6 +12,10 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,27 +29,38 @@ public class ProgressService {
 
     private final RoadmapService roadmapService;
     private final CourseProgressRepository progressRepository;
+    private final MongoTemplate mongo;
     private final Clock clock;
 
-    public ProgressService(RoadmapService roadmapService, CourseProgressRepository progressRepository, Clock clock) {
+    public ProgressService(RoadmapService roadmapService, CourseProgressRepository progressRepository,
+                           MongoTemplate mongo, Clock clock) {
         this.roadmapService = roadmapService;
+        this.mongo = mongo;
         this.progressRepository = progressRepository;
         this.clock = clock;
     }
 
     /**
-     * Point d'entrée à appeler quand l'apprenant réussit l'examen d'un cours : marque le cours VALIDATED
-     * (origine LEARNING, y compris s'il était validé par positionnement) et renvoie les modules débloqués.
+     * Validation par examen réussi : marque le cours VALIDATED (origine LEARNING, y compris s'il était validé
+     * par positionnement) et renvoie les modules débloqués. 2 lectures (progression, positionnement) + 1 écriture
+     * atomique : l'état « après » est calculé en mémoire.
      *
      * @throws com.learnai.course.CourseNotFoundException cours inconnu
      * @throws com.learnai.course.CourseLockedException   cours verrouillé : son examen ne peut pas être validé
      */
     public CourseValidation validateByExam(String userId, String courseId) {
-        RoadmapResponse before = roadmapService.roadmapForCourse(userId, courseId);
+        return validateByExam(userId, roadmapService.learnerRoadmapForCourse(userId, courseId), courseId);
+    }
+
+    /**
+     * Variante sans relecture pour l'appelant qui a déjà chargé la roadmap de l'apprenant (endpoint d'examen :
+     * contrôle d'accès, correction puis validation sur le même instantané).
+     */
+    public CourseValidation validateByExam(String userId, RoadmapService.LearnerRoadmap roadmap, String courseId) {
+        RoadmapResponse before = roadmap.current();
         CourseService.AccessibleCourse access = CourseService.requireAccessible(before, courseId);
-        save(userId, courseId);
-        RoadmapResponse after = roadmapService.roadmapFor(userId, before.id());
-        return diff(before, after, courseId, access.step().id());
+        markValidated(userId, courseId);
+        return diff(before, roadmap.withCourseValidated(courseId), courseId, access.step().id());
     }
 
     /**
@@ -71,19 +86,27 @@ public class ProgressService {
         return new CourseStart(courseId, Status.IN_PROGRESS, true);
     }
 
-    private void save(String userId, String courseId) {
+    /**
+     * Écriture atomique (upsert conditionnel côté serveur, sans lecture préalable du document) : le résultat ne
+     * dépend pas d'une écriture concurrente (début du cours, autre validation). Deux upserts simultanés peuvent
+     * tenter d'insérer le même couple (index unique) : le perdant refait l'opération, qui devient une mise à jour.
+     */
+    private void markValidated(String userId, String courseId) {
         try {
-            upsert(userId, courseId);
+            upsertValidated(userId, courseId);
         } catch (DuplicateKeyException e) {
-            upsert(userId, courseId); // insertion concurrente : le document existe désormais, on le met à jour
+            upsertValidated(userId, courseId);
         }
     }
 
-    private void upsert(String userId, String courseId) {
-        CourseProgress progress = progressRepository.findByUserIdAndCourseId(userId, courseId)
-                .orElseGet(() -> new CourseProgress(userId, courseId, ProgressStatus.VALIDATED, clock.instant()));
-        progress.validateByExam(clock.instant());
-        progressRepository.save(progress);
+    private void upsertValidated(String userId, String courseId) {
+        Query query = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId));
+        Update update = new Update()
+                .set("status", ProgressStatus.VALIDATED)
+                .set("source", ProgressSource.LEARNING)
+                .set("updatedAt", clock.instant())
+                .unset("statusBeforePlacement");
+        mongo.upsert(query, update, CourseProgress.class);
     }
 
     /** Modules verrouillés avant la validation et accessibles après (fonction pure). */

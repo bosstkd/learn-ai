@@ -1,0 +1,101 @@
+{
+  "courseId": "math-calculus",
+  "questions": [
+    {
+      "id": "deriv",
+      "prompt": "What is the derivative of x squared?",
+      "options": [
+        {
+          "id": "a",
+          "label": "x"
+        },
+        {
+          "id": "b",
+          "label": "2x"
+        },
+        {
+          "id": "c",
+          "label": "x squared"
+        },
+        {
+          "id": "d",
+          "label": "2"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The power rule gives 2x."
+    },
+    {
+      "id": "gradient",
+      "prompt": "What does the gradient of a function point to?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The direction of steepest increase"
+        },
+        {
+          "id": "b",
+          "label": "The minimum of the function"
+        },
+        {
+          "id": "c",
+          "label": "The direction of zero change"
+        },
+        {
+          "id": "d",
+          "label": "The origin"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The gradient points uphill; gradient descent moves the opposite way."
+    },
+    {
+      "id": "chain",
+      "prompt": "Which rule computes the derivative of a composition of functions?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The product rule"
+        },
+        {
+          "id": "b",
+          "label": "The chain rule"
+        },
+        {
+          "id": "c",
+          "label": "The sum rule"
+        },
+        {
+          "id": "d",
+          "label": "The quotient rule"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The chain rule multiplies the derivatives of the nested functions."
+    },
+    {
+      "id": "lr",
+      "prompt": "What happens when the learning rate of gradient descent is far too large?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training always converges faster"
+        },
+        {
+          "id": "b",
+          "label": "The steps can overshoot and diverge"
+        },
+        {
+          "id": "c",
+          "label": "The gradient becomes zero"
+        },
+        {
+          "id": "d",
+          "label": "Nothing changes"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Too large steps jump over the minimum and the loss can explode."
+    }
+  ]
+}

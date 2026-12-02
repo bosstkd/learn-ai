@@ -5,6 +5,7 @@ import com.learnai.user.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -19,12 +20,14 @@ public class AuthService {
     private final JwtService jwtService;
     private final LoginAttemptService loginAttempts;
     private final EmailVerificationService verification;
+    private final SessionService sessionService;
     private final Clock clock;
     private volatile String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, LoginAttemptService loginAttempts,
-                       EmailVerificationService verification, Clock clock) {
+                       EmailVerificationService verification, SessionService sessionService, Clock clock) {
+        this.sessionService = sessionService;
         this.userRepository = userRepository;
         this.verification = verification;
         this.loginAttempts = loginAttempts;
@@ -72,14 +75,53 @@ public class AuthService {
      * <p>Après {@code LOGIN_MAX_ATTEMPTS} échecs consécutifs, l'email est bloqué
      * ({@link AccountLockedException}) : pendant le blocage, le mot de passe n'est même pas vérifié.
      * Les emails inconnus sont comptés de la même façon (aucune différence observable).
-     * Compte dont l'email n'est pas confirmé : {@link EmailNotVerifiedException} (403).
+     * Compte dont l'email n'est pas confirmé : {@link EmailNotVerifiedException} (403). Mot de passe correct mais
+     * non conforme à la règle actuelle : {@link PasswordChangeRequiredException} (403, voir {@link #changePassword}).
      */
     public AuthResponse.Authenticated login(LoginRequest request) {
-        String email = normalizeEmail(request.email());
+        User user = authenticate(request.email(), request.password());
+        // Compte créé avec une règle plus faible : pas de session tant que le mot de passe n'est pas changé.
+        if (!PasswordPolicy.isCompliant(request.password())) {
+            throw new PasswordChangeRequiredException();
+        }
+        return toResponse(user);
+    }
+
+    /**
+     * Change le mot de passe à partir des identifiants actuels (mêmes contrôles que la connexion : blocage,
+     * réponse identique si l'email est inconnu), puis ferme toutes les sessions existantes de l'utilisateur et
+     * en ouvre une nouvelle. Seule voie de connexion d'un compte dont le mot de passe ne respecte plus
+     * {@link PasswordPolicy}.
+     *
+     * @throws InvalidPasswordException nouveau mot de passe trop long ou identique à l'actuel (400, champ newPassword)
+     */
+    public AuthResponse.Authenticated changePassword(ChangePasswordRequest request) {
+        if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
+            throw new InvalidPasswordException("newPassword", "Password is too long.");
+        }
+        User user = authenticate(request.email(), request.currentPassword());
+        if (request.newPassword().equals(request.currentPassword())) {
+            throw new InvalidPasswordException("newPassword", "The new password must be different from the current one.");
+        }
+        user.changePassword(passwordEncoder.encode(request.newPassword()), Instant.now(clock));
+        userRepository.save(user);
+        // Les sessions ouvertes avec l'ancien mot de passe sont fermées ; la nouvelle commence juste après.
+        Instant revokedBefore = sessionService.revokeAll(user.getId());
+        Instant startedAt = revokedBefore.truncatedTo(ChronoUnit.MILLIS).plusMillis(1);
+        return new AuthResponse.Authenticated(
+                jwtService.issue(user.getId(), user.getEmail(), UUID.randomUUID().toString(), startedAt),
+                new AuthResponse.UserView(user.getId(), user.getEmail()));
+    }
+
+    /**
+     * Vérifie les identifiants (voir {@link #login}) : blocage, hash factice si l'email est inconnu, compteur
+     * d'échecs, puis email confirmé.
+     */
+    private User authenticate(String rawEmail, String password) {
+        String email = normalizeEmail(rawEmail);
         loginAttempts.lockRemaining(email).ifPresent(remaining -> {
             throw new AccountLockedException(remaining);
         });
-        String password = request.password();
         User user = null;
         boolean valid = false;
         if (password.getBytes(StandardCharsets.UTF_8).length <= PasswordPolicy.MAX_BYTES) { // sinon jamais valide
@@ -98,7 +140,7 @@ public class AuthService {
         if (!user.isEmailVerified()) {
             throw new EmailNotVerifiedException();
         }
-        return toResponse(user);
+        return user;
     }
 
     private String dummyHash() {

@@ -29,7 +29,7 @@ Réponses :
 |---|---|---|
 | 201 | Compte créé, en attente de confirmation de l'email | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` vaut `false` si le serveur SMTP a échoué (le compte existe, renvoi possible) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
-| 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « Cet email est déjà associé à un compte ») |
+| 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « This email is already associated with an account. ») |
 | 429 | Trop d'inscriptions depuis la même adresse IP | `{ "message": "Too many sign-up attempts from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
 
 Limitation de débit : au plus 10 tentatives (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), réussies ou non (un 409 compte aussi). Les requêtes rejetées en 400 (validation) ne sont pas comptées.
@@ -80,11 +80,28 @@ L'email est normalisé (espaces retirés, minuscules) avant comparaison.
 | 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
 | 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
 | 403 | Identifiants valides mais email non confirmé | `{ "message": "Please confirm your email address before signing in. Check your inbox for the verification link.", "errors": { "email": "Email address not verified." } }`, aucun cookie |
+| 403 | Identifiants valides mais mot de passe antérieur à la règle actuelle (moins de 12 caractères, ou sans lettre ou sans chiffre) | `{ "message": "Your password no longer meets our security rules. Please choose a new one to continue.", "errors": { "password": "Password change required." } }`, aucun cookie : utiliser `POST /api/auth/change-password` |
 | 429 | Compte bloqué (trop d'échecs) | `{ "message": "Too many failed login attempts. Your account is locked, try again in 15 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) |
 
 La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes).
 
 Blocage : après 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) pour un même email, l'email est bloqué 15 minutes (`LOGIN_LOCK_DURATION`). Le 5e échec renvoie déjà 429 ; pendant le blocage, toute tentative (même avec le bon mot de passe) renvoie 429 avec le temps restant, arrondi à la minute supérieure. Une connexion réussie remet le compteur à zéro ; à la fin du blocage, l'apprenant dispose de nouveau de 5 essais. Les emails inconnus sont comptés et bloqués de la même façon (aucune différence observable).
+
+## POST /api/auth/change-password
+
+Change le mot de passe à partir des identifiants actuels, ferme toutes les sessions existantes de l'utilisateur (tous appareils) et ouvre une nouvelle session. Accès public (les identifiants font foi). Seule façon de se connecter pour un compte dont le mot de passe ne respecte plus la règle actuelle (403 au login).
+
+```json
+{ "email": "ada@example.com", "currentPassword": "old-pass12", "newPassword": "a-longer-passw0rd" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Mot de passe changé, session ouverte | `{ "user": {...}, "expiresAt": "..." }` + cookie de session |
+| 400 | Nouveau mot de passe non conforme (12 à 72 caractères, une lettre et un chiffre) ou identique à l'actuel ; champ absent | `ApiError`, `errors.newPassword` (ou `errors.email`, `errors.currentPassword`) |
+| 401 | Email inconnu ou mot de passe actuel faux (compté comme un échec de connexion) | `{ "message": "Invalid email or password.", "errors": {} }` |
+| 403 | Email non confirmé | Comme le login |
+| 429 | Compte bloqué | Comme le login |
 
 ## POST /api/auth/logout
 
@@ -297,7 +314,7 @@ Enregistre le choix de l'apprenant d'ignorer le questionnaire de positionnement.
 
 ## GET /api/courses/{courseId}
 
-Renvoie un cours et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. Le cours est cherché dans la roadmap qui le contient (quelle qu'elle soit). L'examen n'est pas encore exposé.
+Renvoie un cours et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. Le cours est cherché dans la roadmap qui le contient (quelle qu'elle soit). L'examen est servi par `GET /api/courses/{courseId}/exam`.
 
 Cookie de session requis.
 
@@ -351,6 +368,50 @@ Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `cou
 
 - `status` : statut du cours sur la roadmap après l'appel (`IN_PROGRESS` ou `VALIDATED`).
 - `started` : `true` si cet appel a enregistré le début du cours (la roadmap a changé et doit être rechargée), `false` sinon.
+
+## GET /api/courses/{courseId}/exam
+
+Examen de fin de cours (questions à choix unique, en anglais), sans les bonnes réponses ni les explications. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`) ; 404 `Exam not found.` si le cours n'a pas d'examen. Cookie de session requis.
+
+```json
+{
+  "courseId": "python-basics",
+  "courseTitle": "Python Basics",
+  "passThresholdPercent": 75,
+  "questions": [
+    { "id": "types", "prompt": "What is the type of the value 3.0 in Python?",
+      "options": [{ "id": "a", "label": "int" }, { "id": "b", "label": "float" }] }
+  ]
+}
+```
+
+## POST /api/courses/{courseId}/exam
+
+Corrige l'examen. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 3 bonnes réponses sur 4), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Un échec n'écrit rien ; l'examen peut être repassé sans limite. Cookie de session requis.
+
+```json
+{ "answers": { "types": "b", "range": "c", "return": "c", "why": "b" } }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Examen corrigé | Résultat (ci-dessous) |
+| 400 | Question sans réponse, réponse hors des options ou question inconnue | `{ "message": "Invalid exam answers.", "errors": { "range": "Please choose one of the options." } }` |
+| 401, 403, 404 | Comme `GET .../exam` | |
+
+```json
+{
+  "courseId": "python-basics", "correct": 4, "total": 4, "scorePercent": 100, "passThresholdPercent": 75, "passed": true,
+  "corrections": [
+    { "questionId": "types", "answer": "b", "correctOptionId": "b", "correct": true,
+      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero." }
+  ],
+  "validation": { "courseId": "python-basics", "stepId": "python", "stepValidated": false, "unlockedSteps": [] }
+}
+```
+
+- `corrections` : pour chaque question, la réponse donnée, la bonne réponse et une explication (rappel immédiat, ancrage).
+- `validation` : `null` si l'examen n'est pas réussi ; sinon `stepValidated` (le module du cours est entièrement validé) et `unlockedSteps` (`[{id, title}]`, modules débloqués par cette validation, dans l'ordre du parcours).
 
 ## GET /api/courses/assets/{fichier}
 

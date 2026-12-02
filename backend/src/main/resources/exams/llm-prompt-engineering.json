@@ -1,0 +1,101 @@
+{
+  "courseId": "llm-prompt-engineering",
+  "questions": [
+    {
+      "id": "clear",
+      "prompt": "Which prompt is most likely to give a useful answer?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Summarise."
+        },
+        {
+          "id": "b",
+          "label": "Summarise this email in three bullet points for a busy manager."
+        },
+        {
+          "id": "c",
+          "label": "Do something with this."
+        },
+        {
+          "id": "d",
+          "label": "Email?"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Clear instructions state the task, the format and the audience."
+    },
+    {
+      "id": "fewshot",
+      "prompt": "What are few-shot examples?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Examples of the expected input and output included in the prompt"
+        },
+        {
+          "id": "b",
+          "label": "A way to train the model weights"
+        },
+        {
+          "id": "c",
+          "label": "A shorter context window"
+        },
+        {
+          "id": "d",
+          "label": "A security filter"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Showing examples guides the model towards the expected format."
+    },
+    {
+      "id": "structured",
+      "prompt": "Why ask for JSON output with a defined schema?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To make the answer longer"
+        },
+        {
+          "id": "b",
+          "label": "So that code can parse and validate the answer"
+        },
+        {
+          "id": "c",
+          "label": "To hide the answer"
+        },
+        {
+          "id": "d",
+          "label": "To lower the cost to zero"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Structured outputs can be checked and used by programs."
+    },
+    {
+      "id": "injection",
+      "prompt": "What is prompt injection?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A faster tokeniser"
+        },
+        {
+          "id": "b",
+          "label": "Untrusted text that tries to override the instructions"
+        },
+        {
+          "id": "c",
+          "label": "A fine-tuning method"
+        },
+        {
+          "id": "d",
+          "label": "A type of embedding"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Inputs from users or documents may contain instructions that hijack the model."
+    }
+  ]
+}
