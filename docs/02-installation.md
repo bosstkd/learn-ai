@@ -34,10 +34,10 @@
 | `REGISTER_RATE_WINDOW` | `PT1H` | Durée de la fenêtre de limitation des inscriptions (format ISO-8601) |
 | `REGISTER_POW_DIFFICULTY` | `17` | Preuve de travail exigée à chaque inscription : nombre de bits à zéro en tête de l'empreinte SHA-256 à trouver par le navigateur (environ 2^n calculs ; +1 double le temps, 17 ≈ 0,5 s en moyenne sur un ordinateur récent). `0` = désactivée. Entre 0 et 30. |
 | `REGISTER_CHALLENGE_TTL` | `PT10M` | Durée de validité d'un défi d'inscription (usage unique) |
-| `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
-| `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
+| `ROADMAP_SEED` | `true` | Charge (ou met à jour) les roadmaps au démarrage. `false` pour désactiver. |
+| `ROADMAP_SEED_PATTERN` | `classpath*:roadmap/*.json` | Fichiers JSON des roadmaps à charger, un par roadmap (ex. `file:/chemin/roadmaps/*.json`). La roadmap par défaut `ai-engineer` doit en faire partie. L'ancien nom `ROADMAP_SEED_FILE` (un seul fichier) reste accepté. |
 | `ROADMAP_CACHE_TTL` | `PT5M` | Durée de vie du cache mémoire de la structure des roadmaps (format ISO-8601). Vidé à chaque chargement ; une modification faite directement en base est prise en compte au plus tard après ce délai. `PT0S` désactive le cache. |
-| `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : de 10 à 21 questions, au moins 5 questions par thème et moins de 10 minutes estimées, sinon le démarrage échoue. |
+| `PLACEMENT_PATTERN` | `classpath*:placement/*.json` | Questionnaires de positionnement, un par roadmap (`<roadmapId>.json` ; celui de `ai-engineer` est obligatoire). Vérifiés au démarrage : de 10 à 21 questions, au moins 5 questions par thème et moins de 10 minutes estimées, sinon le démarrage échoue. L'ancien nom `PLACEMENT_FILE` (un seul fichier) reste accepté. |
 | `MAIL_HOST` | vide | Serveur SMTP des emails de vérification (ex. `smtp.ionos.fr`). Vide : aucun email envoyé, le lien de vérification est écrit dans le journal du backend (développement uniquement). |
 | `MAIL_PORT` | `587` | Port SMTP (587 avec STARTTLS, 465 avec `MAIL_SSL=true`) |
 | `MAIL_PROTOCOL` | `smtp` | Protocole JavaMail |
@@ -122,8 +122,10 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 
 ## Initialisation de la roadmap
 
-Au démarrage, le backend exécute le script d'initialisation `RoadmapSeeder`, qui lit `backend/src/main/resources/roadmap/ai-engineer.json` et écrit la roadmap, ses étapes et ses cours dans MongoDB (collections `roadmaps`, `steps`, `courses`).
+Au démarrage, le backend exécute le script d'initialisation `RoadmapSeeder`, qui lit tous les fichiers `backend/src/main/resources/roadmap/*.json` (motif `ROADMAP_SEED_PATTERN`, un fichier par roadmap ; aujourd'hui `ai-engineer.json`) et écrit chaque roadmap, ses étapes et ses cours dans MongoDB (collections `roadmaps`, `steps`, `courses`).
 
+- Ajouter une roadmap : déposer son fichier JSON dans ce dossier (identifiants de roadmap, d'étapes et de cours uniques sur l'ensemble des fichiers, sinon le démarrage échoue avant toute écriture), avec pour chacun de ses cours son contenu (`courses/<courseId>.md`) et son examen (`exams/<courseId>.json`), et éventuellement son questionnaire de positionnement (`placement/<roadmapId>.json`). Elle apparaît alors dans le sélecteur de roadmap de l'interface.
+- Une roadmap dont le fichier est retiré n'est pas supprimée de la base (un avertissement est journalisé) : la supprimer à la main si nécessaire.
 - Le chargement est idempotent : relancer l'application met à jour les titres, descriptions et l'ordre sans créer de doublons.
 - Les étapes et cours retirés du fichier sont supprimés de la base ; la progression des apprenants est conservée (elle référence les cours par leur identifiant stable).
 - Pour modifier la roadmap : éditer le fichier JSON (l'ordre des étapes et des cours est celui du fichier, chaque `id` doit être unique et ne doit plus changer une fois publié), puis redémarrer le backend.
@@ -165,14 +167,14 @@ La durée estimée d'un cours est calculée à partir de son contenu, seule sour
 
 ## Questionnaire de positionnement
 
-Le questionnaire est décrit dans `backend/src/main/resources/placement/ai-engineer.json` (en anglais) :
+Chaque roadmap peut avoir son questionnaire, décrit dans `backend/src/main/resources/placement/<roadmapId>.json` (en anglais ; aujourd'hui seulement `ai-engineer.json`, obligatoire). Une roadmap sans fichier n'a pas de positionnement (l'interface ne le propose pas). Format :
 
 - `goalQuestion` : question d'objectif ; chaque option a un libellé et un conseil (`focus`) affiché avec le résultat.
 - `domains` : la banque de questions par thème, un thème par module de la roadmap (`stepId`, un seul thème par module), dans l'ordre de la roadmap ; `knowledge` contient les questions du thème (`correctOptionId` désigne la bonne réponse, jamais envoyée au navigateur ; prévoir une option `idk` « I don't know »). Un thème dont le score atteint 80 % valide tous les cours de son module.
 - `levels` : niveaux de départ, un par nombre de thèmes maîtrisés à la suite (0 à nombre de thèmes).
 - `estimatedSeconds` : durée estimée de chaque question ; le total doit rester sous 10 minutes et le nombre de questions (objectif compris) entre 10 et 21 ; chaque thème compte au moins 5 questions (une erreur tolérée au seuil de 80 %).
 
-Le fichier est relu à chaque démarrage. Chaque contenu différent est une nouvelle version (empreinte calculée automatiquement, rien à incrémenter à la main), copiée dans la collection `placement_questionnaires` : modifier le fichier ne change pas l'affichage des résultats déjà enregistrés, qui gardent les libellés de leur version. Les résultats sont stockés dans la collection `placement_results` ; le choix d'ignorer le questionnaire dans `placement_skips`.
+Le fichier est relu à chaque démarrage. Chaque contenu différent est une nouvelle version (empreinte calculée automatiquement, rien à incrémenter à la main), copiée dans la collection `placement_questionnaires` : modifier le fichier ne change pas l'affichage des résultats déjà enregistrés, qui gardent les libellés de leur version. Les résultats sont stockés dans la collection `placement_results` ; le choix d'ignorer le questionnaire dans `placement_skips` (un document par apprenant et par roadmap).
 
 ## Tests
 

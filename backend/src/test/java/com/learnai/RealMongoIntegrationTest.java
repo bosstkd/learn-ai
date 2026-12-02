@@ -133,7 +133,7 @@ class RealMongoIntegrationTest {
                 .andExpect(jsonPath("$.id").value("ai-engineer"));
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"ada@example.com\",\"password\":\"" + PASSWORD + "\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isCreated()); // email existant : même réponse (pas d'énumération)
 
         mvc.perform(post("/api/auth/logout").cookie(Sessions.cookie(token))).andExpect(status().isNoContent());
         mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token))).andExpect(status().isUnauthorized());

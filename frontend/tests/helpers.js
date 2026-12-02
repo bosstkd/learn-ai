@@ -42,6 +42,11 @@ export async function mountAt(path) {
 }
 
 /** Roadmap telle que renvoyée par GET /api/roadmap (3 étapes, 5 cours). */
+/** Liste des roadmaps (GET /api/roadmaps), demandée par RoadmapView après la roadmap. */
+export function sampleRoadmaps(extra = []) {
+  return [{ id: 'ai-engineer', title: 'AI Engineer Roadmap', description: 'From Python to production AI.', defaultRoadmap: true }, ...extra]
+}
+
 export function sampleRoadmap(overrides = {}) {
   const course = (id, order, status) => ({ id, order, title: `Course ${id}`, summary: `About ${id}`, durationMinutes: 30, status })
   return {

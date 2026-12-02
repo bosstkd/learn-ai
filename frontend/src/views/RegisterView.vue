@@ -6,11 +6,12 @@
     <div v-if="registered" data-test="check-inbox">
       <h2>Check your inbox</h2>
       <p v-if="registered.verificationEmailSent" data-test="email-sent">
-        We sent a confirmation link to <strong data-test="registered-email">{{ registered.email }}</strong>.
-        Click it to activate your account — you can log in once your email is confirmed.
+        We sent an email to <strong data-test="registered-email">{{ registered.email }}</strong>.
+        Click the confirmation link to activate your account — you can log in once your email is confirmed.
+        <span data-test="existing-account-hint">If this address already has an account, the email explains how to sign in instead.</span>
       </p>
       <div v-else class="alert" role="alert" data-test="email-not-sent">
-        Your account was created, but we could not send the confirmation email to
+        We could not send the email to
         <strong data-test="registered-email">{{ registered.email }}</strong>. Please try again.
       </div>
       <ResendVerification :email="registered.email" />
@@ -63,7 +64,6 @@
 import { reactive, ref, watch } from 'vue'
 import ResendVerification from '../components/ResendVerification.vue'
 import { useAuthStore } from '../stores/auth'
-import { t } from '../i18n'
 import { validateEmail, validatePassword } from '../validation'
 
 const auth = useAuthStore()
@@ -101,7 +101,6 @@ async function submit() {
     password.value = ''
   } catch (e) {
     const fieldErrors = { ...(e.fieldErrors || {}) }
-    if (e.status === 409) fieldErrors.email = t('register.emailTaken')
     errors.email = fieldErrors.email || null
     errors.password = fieldErrors.password || null
     if (!fieldErrors.email && !fieldErrors.password) globalError.value = e.message

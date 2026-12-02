@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { loginAs, jsonResponse, mountAt, sampleRoadmap } from './helpers'
+import { createPinia } from 'pinia'
+import { loginAs, jsonResponse, mountAt, sampleRoadmap, sampleRoadmaps } from './helpers'
 import { useRoadmapStore } from '../src/stores/roadmap'
 
 
@@ -26,7 +27,8 @@ describe('RoadmapView', () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap()))
     await openRoadmap()
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    // La roadmap, puis la liste des roadmaps (sélecteur), une seule fois.
+    expect(fetchMock.mock.calls.map(([u]) => u)).toEqual(['/api/roadmap', '/api/roadmaps'])
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/roadmap')
     expect(options.method).toBe('GET')
@@ -218,5 +220,96 @@ describe('RoadmapView — locked steps', () => {
     const items = wrapper.findAll('[data-test="step-machine-learning"] [data-test="prerequisites"] li')
     expect(items).toHaveLength(2)
     expect(wrapper.findAll('[data-test="prerequisites"]')).toHaveLength(1)
+  })
+})
+
+describe('RoadmapView — roadmap selector and refused session', () => {
+  let fetchMock
+
+  beforeEach(() => {
+    localStorage.clear()
+    fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows no roadmap selector when there is only one roadmap', async () => {
+    loginAs()
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmap())).mockReturnValueOnce(jsonResponse(200, sampleRoadmaps()))
+    const { wrapper } = await openRoadmap()
+
+    expect(wrapper.find('[data-test="roadmap-select"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="roadmap-heading"]').text()).toBe('Your AI engineer roadmap')
+  })
+
+  it('lets the learner switch roadmap and remembers the choice', async () => {
+    loginAs()
+    const data = { id: 'data', title: 'Data Roadmap', description: 'Pipelines.', defaultRoadmap: false }
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmaps([data])))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap({ id: 'data', title: 'Data Roadmap', placementAvailable: true })))
+    const { wrapper } = await openRoadmap()
+
+    const select = wrapper.get('[data-test="roadmap-select"]')
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['AI Engineer Roadmap', 'Data Roadmap'])
+    await select.setValue('data')
+    await flushPromises()
+
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/roadmap?roadmapId=data')
+    expect(wrapper.get('[data-test="roadmap-heading"]').text()).toBe('Data Roadmap')
+    expect(localStorage.getItem('learnai.roadmap')).toBe('data')
+    // Le positionnement proposé est celui de la roadmap affichée.
+    expect(wrapper.get('[data-test="placement-link"]').attributes('href')).toBe('/placement?roadmap=data')
+
+    // Retour à la roadmap par défaut : plus de paramètre.
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+    await wrapper.get('[data-test="roadmap-select"]').setValue('ai-engineer')
+    await flushPromises()
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/roadmap')
+    expect(localStorage.getItem('learnai.roadmap')).toBeNull()
+  })
+
+  it('loads the remembered roadmap, and falls back to the default one if it no longer exists', async () => {
+    localStorage.setItem('learnai.roadmap', 'gone')
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(404, { message: 'Roadmap not found.', errors: {} }))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmaps()))
+    const { wrapper } = await openRoadmap()
+
+    expect(fetchMock.mock.calls.map(([u]) => u)).toEqual(['/api/roadmap?roadmapId=gone', '/api/roadmap', '/api/roadmaps'])
+    expect(wrapper.find('[data-test="roadmap-error"]').exists()).toBe(false)
+    expect(localStorage.getItem('learnai.roadmap')).toBeNull()
+  })
+
+  it('does not invite to a placement questionnaire the roadmap does not have', async () => {
+    loginAs()
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmap({ placementAvailable: false })))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmaps()))
+    const { wrapper } = await openRoadmap()
+
+    expect(wrapper.find('[data-test="placement-invite"]').exists()).toBe(false)
+  })
+
+  it('forgets the chosen roadmap at sign-out', async () => {
+    localStorage.setItem('learnai.roadmap', 'data')
+    const store = useRoadmapStore(createPinia())
+    expect(store.selectedId).toBe('data')
+    store.clear()
+    expect(store.selectedId).toBeNull()
+    expect(localStorage.getItem('learnai.roadmap')).toBeNull()
+  })
+
+  it('leaves a refused session to the global handler, without an error message', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
+    const { wrapper, router } = await openRoadmap()
+
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(wrapper.find('[data-test="roadmap-error"]').exists()).toBe(false)
+    expect(useRoadmapStore().roadmap).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap } from './helpers'
+import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap, sampleRoadmaps } from './helpers'
 
 
 async function openCourse(path = '/courses/python-basics') {
@@ -150,14 +150,15 @@ describe('CourseView', () => {
 
   it('is reachable from the roadmap for unlocked courses only', async () => {
     loginAs()
-    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmap())).mockReturnValueOnce(jsonResponse(200, sampleCourse({ id: 'math-calculus' })))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmap())).mockReturnValueOnce(jsonResponse(200, sampleRoadmaps()))
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse({ id: 'math-calculus' })))
     const { wrapper, router } = await openCourse('/roadmap')
 
     expect(wrapper.find('[data-test="course-ml-fundamentals"] a').exists()).toBe(false)
     await wrapper.get('[data-test="course-math-calculus"] a[data-test="course-title"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/courses/math-calculus')
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/courses/math-calculus')
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/courses/math-calculus')
     expect(wrapper.find('[data-test="course-heading"]').exists()).toBe(true)
 
     await wrapper.get('[data-test="back-to-roadmap"]').trigger('click')

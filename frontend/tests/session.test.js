@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { expiresIn, jsonResponse, loginAs, mountAt, sampleCourse, sampleRoadmap } from './helpers'
+import { expiresIn, jsonResponse, loginAs, mountAt, sampleCourse, sampleRoadmap, sampleRoadmaps } from './helpers'
 import * as api from '../src/services/api'
 
 const DAY = 24 * 3600
@@ -88,6 +88,7 @@ describe('sliding session (expires after 7 days of inactivity)', () => {
     loginAs(user, DAY)
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmaps()))
       .mockReturnValueOnce(jsonResponse(401, { message: 'Invalid email or password.' }))
     const { router, auth } = await mountAt('/roadmap')
     await flushPromises()

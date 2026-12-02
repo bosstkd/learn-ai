@@ -86,6 +86,21 @@ class MailConfigTest {
     }
 
     @Test
+    void smtpMailerSendsTheAccountExistsNoticeInEnglish() throws Exception {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(sender.createMimeMessage()).thenAnswer(i -> new MimeMessage(Session.getInstance(new Properties())));
+
+        new SmtpVerificationMailer(sender, "noreply@example.org", "learn AI")
+                .sendAccountExists("ada@example.com", "https://x.org/login");
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(sender).send(sent.capture());
+        assertThat(sent.getValue().getSubject()).isEqualTo(AccountExistsEmail.SUBJECT);
+        assertThat(sent.getValue().getContent().toString())
+                .contains("https://x.org/login").contains("already exists");
+    }
+
+    @Test
     void smtpFailureIsReportedAsDeliveryFailure() {
         JavaMailSender sender = mock(JavaMailSender.class);
         when(sender.createMimeMessage()).thenAnswer(i -> new MimeMessage(Session.getInstance(new Properties())));

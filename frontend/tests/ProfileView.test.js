@@ -81,4 +81,16 @@ describe('ProfileView', () => {
     expect(localStorage.getItem('learnai.session')).not.toBeNull()
     expect(router.currentRoute.value.name).toBe('profile')
   })
+
+  it('leaves a refused session to the global handler: back to the login page', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
+    const { wrapper, router, auth } = await mountAt('/profile')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/profile')
+    expect(auth.user).toBeNull()
+    expect(wrapper.find('[data-test="profile-error"]').exists()).toBe(false)
+  })
 })

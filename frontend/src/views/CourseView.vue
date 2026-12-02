@@ -86,12 +86,10 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import * as api from '../services/api'
-import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
 const roadmap = useRoadmapStore()
 
 const course = ref(null)
@@ -130,13 +128,8 @@ async function load() {
     course.value = await api.getCourse(route.params.courseId)
     if (course.value.status === 'AVAILABLE') markStarted(course.value.id)
   } catch (e) {
-    if (e.status === 401) {
-      auth.endSession()
-      roadmap.clear()
-      await router.push({ name: 'login', query: { redirect: route.fullPath } })
-      return
-    }
-    error.value = e
+    // 401 : l'interception globale (installGuards) ferme la session et renvoie à la connexion.
+    if (e.status !== 401) error.value = e
   } finally {
     loading.value = false
   }

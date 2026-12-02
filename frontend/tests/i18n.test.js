@@ -18,7 +18,7 @@ describe('i18n', () => {
 
   it('translates a key and fills its parameters', () => {
     expect(t('validation.passwordTooLong', { max: 72 })).toBe('Password must not exceed 72 characters.')
-    expect(t('register.emailTaken')).toBe('This email is already associated with an account.')
+    expect(t('exam.answerRequired')).toBe('Please answer every question.')
   })
 
   it('fails loudly on a missing key and ignores an unknown locale', () => {

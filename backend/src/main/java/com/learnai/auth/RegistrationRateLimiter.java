@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 /**
  * Limitation de débit de {@code POST /api/auth/register} : au plus {@code maxAttempts} tentatives
  * (10 par défaut) par adresse IP et par fenêtre fixe {@code window} (1 heure par défaut), réussies ou
- * non (un 409 « email déjà utilisé » compte : c'est ce qui limite l'énumération des comptes).
+ * non (une inscription avec un email existant compte aussi : elle limite les avis envoyés à son titulaire).
  * Compteur partagé entre instances (MongoDB, incrément atomique).
  */
 @Service

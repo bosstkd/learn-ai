@@ -62,13 +62,14 @@ Réponses :
 
 | Code | Cas | Corps |
 |---|---|---|
-| 201 | Compte créé, en attente de confirmation de l'email | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` vaut `false` si le serveur SMTP a échoué (le compte existe, renvoi possible) |
+| 201 | Compte créé, en attente de confirmation de l'email — **ou email déjà utilisé** (réponse identique, voir ci-dessous) | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` vaut `false` si le serveur SMTP a échoué (renvoi possible) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 400 | Preuve de travail absente, incorrecte, expirée, déjà utilisée ou émise avant une hausse de la difficulté | `{ "message": "The sign-up check failed or expired. Please try again.", "errors": {} }` ; aucun compte créé |
-| 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « This email is already associated with an account. ») |
 | 429 | Trop d'inscriptions depuis la même adresse IP | `{ "message": "Too many sign-up attempts from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
 
-Limitation de débit : au plus 10 tentatives (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), réussies ou non (un 409 ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail.
+Email déjà utilisé : pour ne pas révéler l'existence d'un compte (énumération), la réponse est la même 201 qu'une création (même corps, même temps de traitement : un hachage BCrypt est calculé dans les deux cas). Le compte existant n'est pas modifié (le mot de passe envoyé est ignoré) ; seul le titulaire de l'adresse est prévenu par email : nouveau lien de vérification si le compte n'est pas encore confirmé, sinon un avis « You already have a learn AI account » avec le lien de connexion (au plus un par `EMAIL_VERIFICATION_RESEND_COOLDOWN`). Il n'y a plus de réponse 409.
+
+Limitation de débit : au plus 10 tentatives (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), réussies ou non (une inscription avec un email existant ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail.
 
 ## POST /api/auth/verify-email
 
@@ -259,7 +260,9 @@ Exemple de réponse (extrait) :
 - `prerequisites` : étapes (modules) requises directement pour débloquer l'étape ; `validated` indique si chacune est déjà validée. Vide pour une étape sans prérequis.
 - `validatedByPlacement` : `true` si le cours est `VALIDATED` grâce au questionnaire de positionnement (et non par examen).
 - `placement` : niveau de départ attribué par le dernier positionnement, `null` s'il n'a jamais été passé.
-- `placementSkippedAt` : date à laquelle l'apprenant a choisi d'ignorer le questionnaire (`POST /api/placement/skip`), `null` sinon. L'interface n'affiche l'invitation au positionnement que si `placement` et `placementSkippedAt` sont tous deux `null`.
+- `placement`, `placementSkippedAt` et `placementAvailable` concernent la roadmap renvoyée (un positionnement par roadmap).
+- `placementSkippedAt` : date à laquelle l'apprenant a choisi d'ignorer le questionnaire de cette roadmap (`POST /api/placement/skip`), `null` sinon.
+- `placementAvailable` : `true` si la roadmap a un questionnaire de positionnement. L'interface n'affiche l'invitation au positionnement que si `placementAvailable` est vrai et que `placement` et `placementSkippedAt` sont tous deux `null`.
 
 ## GET /api/roadmaps
 
@@ -273,9 +276,13 @@ Liste les roadmaps disponibles, triées par identifiant. Cookie de session requi
 
 `defaultRoadmap` : roadmap servie par `GET /api/roadmap` sans paramètre.
 
+## Positionnement : paramètre roadmapId
+
+Chaque roadmap peut avoir son propre questionnaire de positionnement. Les quatre endpoints `/api/placement…` acceptent le paramètre de requête facultatif `roadmapId` (ex. `/api/placement/questionnaire?roadmapId=ai-engineer`) ; vide ou absent : roadmap par défaut. Le résultat et le choix d'ignorer sont propres à chaque roadmap : un positionnement ne valide que des cours de sa roadmap et ne remplace pas celui d'une autre roadmap. Roadmap sans questionnaire (ou inconnue) : 404 `{ "message": "No placement questionnaire for this roadmap.", "errors": {} }`.
+
 ## GET /api/placement/questionnaire
 
-Questions du positionnement, dans l'ordre de présentation, sans les bonnes réponses. Jeton requis (401 sinon).
+Questions du positionnement de la roadmap (`roadmapId`), dans l'ordre de présentation, sans les bonnes réponses. Jeton requis (401 sinon).
 
 ```json
 {
@@ -342,7 +349,7 @@ Deux envois simultanés du même apprenant réussissent tous les deux ; le derni
 
 ## GET /api/placement
 
-Dernier résultat de positionnement de l'apprenant (même format que la réponse de `POST /api/placement`). Les titres et libellés (`level`, `goal`) sont ceux de la version du questionnaire passée par l'apprenant, même si le questionnaire a été modifié depuis. Jeton requis. 404 `{ "message": "No placement result yet.", "errors": {} }` si le questionnaire n'a jamais été passé.
+Dernier résultat de positionnement de l'apprenant sur la roadmap (`roadmapId`) (même format que la réponse de `POST /api/placement`). Les titres et libellés (`level`, `goal`) sont ceux de la version du questionnaire passée par l'apprenant, même si le questionnaire a été modifié depuis. Jeton requis. 404 `{ "message": "No placement result yet.", "errors": {} }` si le questionnaire n'a jamais été passé.
 
 ## POST /api/placement/skip
 

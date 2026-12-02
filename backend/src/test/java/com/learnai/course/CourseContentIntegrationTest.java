@@ -147,10 +147,10 @@ class CourseContentIntegrationTest {
 
     @Test
     void everyCourseOfTheRoadmapHasWrittenContent() throws Exception {
-        RoadmapDefinition roadmap = roadmapSeeder.readDefault();
-        List<String> courseIds = roadmap.steps().stream()
+        assertThat(roadmapSeeder.readDefault().steps().stream().mapToInt(s -> s.courses().size()).sum()).isEqualTo(25);
+        // Toutes les roadmaps des fichiers de chargement (une roadmap ajoutée exige le contenu de ses cours).
+        List<String> courseIds = roadmapSeeder.readAll().stream().flatMap(r -> r.steps().stream())
                 .flatMap(s -> s.courses().stream()).map(RoadmapDefinition.CourseDefinition::id).toList();
-        assertThat(courseIds).hasSize(25);
         assertThat(seeder.readDefault().keySet()).containsExactlyInAnyOrderElementsOf(courseIds);
         for (String id : courseIds) {
             assertThat(contentRepository.findById(id)).as(id).get()

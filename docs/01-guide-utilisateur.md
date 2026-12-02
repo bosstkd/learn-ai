@@ -20,6 +20,8 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
 5. Votre compte est créé mais **pas encore actif** : la page affiche **Check your inbox** et un email intitulé **Confirm your email address - learn AI** est envoyé à l'adresse saisie.
 6. Ouvrez cet email et cliquez sur le lien qu'il contient (valable 24 heures, utilisable une seule fois). La page **Email confirmation** s'ouvre, confirme votre adresse, vous connecte automatiquement et vous redirige vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
 
+Si un compte existe déjà avec cette adresse, la page affiche le même écran **Check your inbox** (l'application ne révèle à personne quelles adresses ont un compte) : le titulaire de l'adresse reçoit soit un nouveau lien de confirmation (compte pas encore confirmé), soit un email **You already have a learn AI account** contenant le lien de connexion. Le compte existant et son mot de passe ne sont pas modifiés.
+
 Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'adresse email garantit qu'elle vous appartient bien (personne ne peut créer de compte à votre nom) et qu'elle pourra servir à vous contacter.
 
 ### Email non reçu ou lien expiré
@@ -80,6 +82,8 @@ Ce remplacement se fait d'un seul coup : en cas de panne pendant l'enregistremen
 ## Consulter la roadmap
 
 La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présente le parcours complet pour devenir AI engineer.
+
+Choisir une roadmap : lorsque l'application propose plusieurs roadmaps, une liste **Roadmap** apparaît sous le titre. Choisissez-y la roadmap à afficher : la page affiche alors son titre, sa progression et ses étapes. Votre choix est mémorisé dans ce navigateur (il est oublié à la déconnexion) ; la progression, le positionnement et le choix d'ignorer le questionnaire sont propres à chaque roadmap. L'invitation au questionnaire de positionnement ne s'affiche que pour une roadmap qui en possède un ; la page **Profile** présente le positionnement de la roadmap AI engineer. Avec une seule roadmap, la liste n'est pas affichée.
 
 1. En haut de la page, le bloc **Overall progress** indique le pourcentage de cours validés sur l'ensemble de la roadmap (par exemple **16%**), une barre de progression et le nombre de cours validés (**4 of 25 courses validated**).
 2. En dessous, les étapes sont présentées dans l'ordre où il faut les suivre, sous forme de parcours vertical numéroté :
@@ -165,7 +169,6 @@ Un cours verrouillé n'a pas d'examen accessible : la liste des cours à valider
 |---|---|---|
 | Email is required. | Le champ email est vide. | Saisir votre adresse email. |
 | Please enter a valid email address. | L'adresse n'a pas un format valide. | Vérifier l'adresse (ex. `nom@exemple.com`). |
-| This email is already associated with an account. | Un compte utilise déjà cette adresse. | Utiliser une autre adresse ou se connecter. |
 | Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
 | Password must contain at least 12 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |

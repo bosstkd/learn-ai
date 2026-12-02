@@ -95,6 +95,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .topbar-link { color: #fff; text-decoration: none; }
 .topbar-link.router-link-active { text-decoration: underline; }
 .placement-banner { background: #eef2ff; border-left: 3px solid #1e3a8a; padding: 0.6rem 1rem; border-radius: 4px; }
+.roadmap-picker { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
+.roadmap-picker select { padding: 0.3rem 0.5rem; }
 .placement-card { background: #fff; border-radius: 8px; padding: 1.25rem 1.5rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); margin-bottom: 1.5rem; }
 .placement-progress-label { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-weight: 600; }
 .placement-question { border: 0; padding: 0; margin: 1rem 0 0; }

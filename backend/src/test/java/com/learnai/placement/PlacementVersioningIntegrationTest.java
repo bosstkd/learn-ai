@@ -35,6 +35,8 @@ class PlacementVersioningIntegrationTest {
     }
 
     @Autowired
+    private PlacementQuestionnaires questionnaires;
+
     private PlacementQuestionnaire questionnaire;
 
     @Autowired
@@ -54,6 +56,7 @@ class PlacementVersioningIntegrationTest {
 
     @BeforeEach
     void clean() {
+        questionnaire = questionnaires.defaultQuestionnaire();
         results.deleteAll();
         versions.deleteById(OLD_VERSION);
         registry.registerCurrent();
@@ -73,7 +76,7 @@ class PlacementVersioningIntegrationTest {
 
     private PlacementResult result(String version, String levelId, String levelTitle, String goalId) {
         return new PlacementResult(USER, "ai-engineer-placement", version, Map.of(), goalId, levelId, levelTitle,
-                List.of(), List.of(), null, Instant.parse("2026-01-01T00:00:00Z"));
+                List.of(), List.of(), null, Instant.parse("2026-01-01T00:00:00Z"), null);
     }
 
     @Test
@@ -93,7 +96,7 @@ class PlacementVersioningIntegrationTest {
 
     @Test
     void aSubmissionRecordsTheQuestionnaireVersion() {
-        placementService.submit(USER, answers("llm-apps", 5, 0, 0, 0));
+        placementService.submit(USER, null, answers("llm-apps", 5, 0, 0, 0));
         assertThat(results.findById(USER).orElseThrow().questionnaireVersion()).isEqualTo(questionnaire.version());
     }
 
@@ -102,7 +105,7 @@ class PlacementVersioningIntegrationTest {
         versions.insert(new PlacementQuestionnaireVersion(OLD_VERSION, oldDefinition(), Instant.now()));
         results.save(result(OLD_VERSION, "OLD-LEVEL", "Stored title", "old-goal"));
 
-        PlacementResponse response = placementService.resultFor(USER);
+        PlacementResponse response = placementService.resultFor(USER, null);
         assertThat(response.level().title()).isEqualTo("Old level title");
         assertThat(response.level().description()).isEqualTo("Old level description");
         assertThat(response.goal().label()).isEqualTo("Old goal label");
@@ -112,11 +115,11 @@ class PlacementVersioningIntegrationTest {
     @Test
     void aResultWithoutKnownVersionFallsBackOnStoredValues() {
         results.save(result(null, "GONE", "Stored title", "gone-goal"));
-        PlacementResponse legacy = placementService.resultFor(USER);
+        PlacementResponse legacy = placementService.resultFor(USER, null);
         assertThat(legacy.level().title()).isEqualTo("Stored title");
         assertThat(legacy.goal().label()).isEqualTo("gone-goal");
 
         results.save(result("ffffffffffffffff", "GONE", "Stored title", "gone-goal"));
-        assertThat(placementService.resultFor(USER).level().title()).isEqualTo("Stored title");
+        assertThat(placementService.resultFor(USER, null).level().title()).isEqualTo("Stored title");
     }
 }

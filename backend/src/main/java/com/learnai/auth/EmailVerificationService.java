@@ -85,6 +85,41 @@ public class EmailVerificationService {
                 .ifPresent(this::start);
     }
 
+    /**
+     * Tentative d'inscription avec l'email d'un compte existant : la réponse de l'API reste celle d'une
+     * inscription réussie (aucune énumération possible), seul le titulaire de l'adresse est prévenu.
+     * <ul>
+     *   <li>compte non vérifié : nouveau lien de vérification (comme {@link #resend}, même délai minimal) ;</li>
+     *   <li>compte vérifié : avis « un compte existe déjà » avec le lien de connexion, au plus un par
+     *   {@code resendCooldown}.</li>
+     * </ul>
+     *
+     * @return {@code false} seulement si l'envoi a échoué (même sémantique que {@link #start}) ; {@code true}
+     * si un email a été envoyé ou si le précédent est trop récent
+     */
+    public boolean notifyExistingAccount(User user) {
+        Instant now = Instant.now(clock);
+        if (!user.isEmailVerified()) {
+            return recent(user.getVerificationSentAt(), now) || start(user);
+        }
+        if (recent(user.getAccountNoticeSentAt(), now)) {
+            return true;
+        }
+        user.markAccountNoticeSent(now);
+        users.save(user);
+        try {
+            mailer.sendAccountExists(user.getEmail(), baseUrl() + "login");
+            return true;
+        } catch (MailDeliveryException e) {
+            LOG.error("Account-exists notice could not be sent to user {}", user.getId(), e);
+            return false;
+        }
+    }
+
+    private boolean recent(Instant sentAt, Instant now) {
+        return sentAt != null && sentAt.plus(resendCooldown).isAfter(now);
+    }
+
     /** Consomme le jeton : l'email est vérifié. Jeton inconnu, déjà utilisé ou expiré => exception. */
     public User confirm(String token) {
         Instant now = Instant.now(clock);
@@ -99,6 +134,10 @@ public class EmailVerificationService {
 
     /** Lien absolu : APP_PUBLIC_URL absolue, ou chemin complété par l'origine de la requête en cours. */
     String link(String token) {
+        return baseUrl() + "verify-email?token=" + token;
+    }
+
+    private String baseUrl() {
         String base = publicUrl.startsWith("http://") || publicUrl.startsWith("https://")
                 ? publicUrl
                 : ServletUriComponentsBuilder.fromCurrentServletMapping().replacePath(publicUrl)
@@ -106,7 +145,7 @@ public class EmailVerificationService {
         if (!base.endsWith("/")) {
             base += "/";
         }
-        return base + "verify-email?token=" + token;
+        return base;
     }
 
     static String normalizeBase(String url) {

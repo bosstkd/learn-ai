@@ -6,9 +6,11 @@ import com.learnai.roadmap.RoadmapDefinition.StepDefinition;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,13 +18,18 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.stereotype.Component;
 
 /**
- * Script d'initialisation : charge la roadmap de base (fichier JSON du classpath) au démarrage.
- * Idempotent : les documents sont insérés ou mis à jour par leur slug ; les étapes et cours retirés du
- * fichier sont supprimés. La progression des apprenants (référencée par slug de cours) est conservée.
- * Désactivable avec {@code ROADMAP_SEED=false}.
+ * Script d'initialisation : charge au démarrage toutes les roadmaps du motif {@code ROADMAP_SEED_PATTERN}
+ * (défaut {@code classpath*:roadmap/*.json}, un fichier JSON par roadmap ; ancien nom {@code ROADMAP_SEED_FILE}
+ * accepté). Ajouter une roadmap = déposer son fichier (avec le contenu et l'examen de chacun de ses cours).
+ * Avant toute écriture, l'ensemble est vérifié : roadmap par défaut présente, identifiants de roadmap, d'étape et
+ * de cours uniques sur l'ensemble des fichiers (ce sont les {@code _id} des documents).
+ * Idempotent : les documents sont insérés ou mis à jour par leur slug ; les étapes et cours retirés d'un fichier
+ * sont supprimés ; une roadmap dont le fichier a disparu n'est pas supprimée (journalisé). La progression des
+ * apprenants (référencée par slug de cours) est conservée. Désactivable avec {@code ROADMAP_SEED=false}.
  */
 @Component
 @Order(1)
@@ -35,19 +42,22 @@ public class RoadmapSeeder implements ApplicationRunner {
     private final CourseRepository courseRepository;
     private final ObjectMapper objectMapper;
     private final RoadmapCatalog catalog;
-    private final Resource source;
+    private final ResourcePatternResolver resolver;
+    private final String pattern;
     private final boolean enabled;
 
     public RoadmapSeeder(RoadmapRepository roadmapRepository, StepRepository stepRepository,
                          CourseRepository courseRepository, ObjectMapper objectMapper, RoadmapCatalog catalog,
-                         @Value("${app.roadmap.seed-file}") Resource source,
+                         ResourcePatternResolver resolver,
+                         @Value("${app.roadmap.seed-pattern}") String pattern,
                          @Value("${app.roadmap.seed-enabled}") boolean enabled) {
         this.roadmapRepository = roadmapRepository;
         this.stepRepository = stepRepository;
         this.courseRepository = courseRepository;
         this.objectMapper = objectMapper;
         this.catalog = catalog;
-        this.source = source;
+        this.resolver = resolver;
+        this.pattern = pattern;
         this.enabled = enabled;
     }
 
@@ -57,15 +67,64 @@ public class RoadmapSeeder implements ApplicationRunner {
             log.info("Roadmap seeding disabled.");
             return;
         }
-        RoadmapDefinition definition = readDefault();
-        load(definition);
-        log.info("Roadmap '{}' loaded: {} steps, {} courses.", definition.id(), definition.steps().size(),
-                definition.steps().stream().mapToInt(s -> s.courses().size()).sum());
+        List<RoadmapDefinition> definitions = readAll();
+        for (RoadmapDefinition definition : definitions) {
+            load(definition);
+            log.info("Roadmap '{}' loaded: {} steps, {} courses.", definition.id(), definition.steps().size(),
+                    definition.steps().stream().mapToInt(s -> s.courses().size()).sum());
+        }
+        Set<String> loaded = definitions.stream().map(RoadmapDefinition::id).collect(Collectors.toSet());
+        roadmapRepository.findAll().stream().map(Roadmap::getId).filter(id -> !loaded.contains(id)).forEach(id ->
+                log.warn("Roadmap '{}' is in the database but in no seed file: kept as is.", id));
     }
 
+    /**
+     * Lit toutes les roadmaps du motif, triées par identifiant, et vérifie leur cohérence d'ensemble
+     * ({@link #checkTogether}) sans rien écrire.
+     */
+    public List<RoadmapDefinition> readAll() throws IOException {
+        List<RoadmapDefinition> definitions = new ArrayList<>();
+        for (Resource resource : resolver.getResources(pattern)) {
+            try (InputStream in = resource.getInputStream()) {
+                definitions.add(objectMapper.readValue(in, RoadmapDefinition.class));
+            }
+        }
+        definitions.sort(Comparator.comparing(RoadmapDefinition::id, Comparator.nullsFirst(Comparator.naturalOrder())));
+        checkTogether(definitions);
+        return definitions;
+    }
+
+    /** Roadmap par défaut ({@link RoadmapService#DEFAULT_ROADMAP_ID}) telle que décrite par les fichiers. */
     public RoadmapDefinition readDefault() throws IOException {
-        try (InputStream in = source.getInputStream()) {
-            return objectMapper.readValue(in, RoadmapDefinition.class);
+        return readAll().stream().filter(d -> RoadmapService.DEFAULT_ROADMAP_ID.equals(d.id())).findFirst()
+                .orElseThrow();
+    }
+
+    /**
+     * Vérifie un ensemble de fichiers : chaque roadmap valide, roadmap par défaut présente, identifiants de
+     * roadmap, d'étape et de cours uniques sur l'ensemble.
+     */
+    static void checkTogether(List<RoadmapDefinition> definitions) {
+        Set<String> ids = new HashSet<>();
+        for (RoadmapDefinition d : definitions) {
+            validate(d);
+            if (!ids.add("roadmap:" + d.id())) {
+                throw new IllegalArgumentException("Two seed files define the roadmap: " + d.id());
+            }
+            for (StepDefinition s : d.steps()) {
+                if (!ids.add("step:" + s.id())) {
+                    throw new IllegalArgumentException("Step '" + s.id() + "' is defined in several roadmaps.");
+                }
+                for (CourseDefinition c : s.courses()) {
+                    if (!ids.add("course:" + c.id())) {
+                        throw new IllegalArgumentException("Course '" + c.id() + "' is defined in several roadmaps.");
+                    }
+                }
+            }
+        }
+        if (!ids.contains("roadmap:" + RoadmapService.DEFAULT_ROADMAP_ID)) {
+            throw new IllegalArgumentException("No seed file defines the default roadmap '"
+                    + RoadmapService.DEFAULT_ROADMAP_ID + "'.");
         }
     }
 

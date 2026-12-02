@@ -73,9 +73,10 @@ app:
     debug: ${MAIL_DEBUG:false}
     timeout: ${MAIL_TIMEOUT:PT10S}
   roadmap:
-    # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
+    # Chargement idempotent des roadmaps au démarrage (script d'initialisation) : un fichier JSON par roadmap.
+    # ROADMAP_SEED_FILE (ancien nom, un seul fichier) reste accepté.
     seed-enabled: ${ROADMAP_SEED:true}
-    seed-file: ${ROADMAP_SEED_FILE:classpath:roadmap/ai-engineer.json}
+    seed-pattern: ${ROADMAP_SEED_PATTERN:${ROADMAP_SEED_FILE:classpath*:roadmap/*.json}}
     # Durée de vie du cache mémoire de la structure des roadmaps (vidé à chaque chargement ; PT0S = désactivé).
     cache-ttl: ${ROADMAP_CACHE_TTL:PT5M}
   courses:
@@ -85,8 +86,9 @@ app:
     # Un fichier JSON d'examen par cours (nom = identifiant du cours), validé au démarrage.
     pattern: ${EXAM_PATTERN:classpath*:exams/*.json}
   placement:
-    # Questionnaire de positionnement (questions, règles de domaine, niveaux), validé au démarrage.
-    questionnaire-file: ${PLACEMENT_FILE:classpath:placement/ai-engineer.json}
+    # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
+    # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.
+    pattern: ${PLACEMENT_PATTERN:${PLACEMENT_FILE:classpath*:placement/*.json}}
 
 management:
   endpoints:

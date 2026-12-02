@@ -22,8 +22,7 @@ public class RoadmapController {
     @GetMapping("/api/roadmap")
     public RoadmapResponse roadmap(@AuthenticationPrincipal String userId,
                                    @RequestParam(name = "roadmapId", required = false) String roadmapId) {
-        String id = roadmapId == null || roadmapId.isBlank() ? RoadmapService.DEFAULT_ROADMAP_ID : roadmapId.trim();
-        return roadmapService.roadmapFor(userId, id);
+        return roadmapService.roadmapFor(userId, RoadmapService.roadmapIdOrDefault(roadmapId));
     }
 
     /** Roadmaps disponibles (identifiant à passer en paramètre {@code roadmapId}). */

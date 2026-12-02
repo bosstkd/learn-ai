@@ -91,10 +91,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PlacementResult from '../components/PlacementResult.vue'
 import * as api from '../services/api'
-import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 
-const auth = useAuthStore()
 const roadmap = useRoadmapStore()
 const router = useRouter()
 const route = useRoute()
@@ -117,20 +115,17 @@ const isLast = computed(() => index.value === total.value - 1)
 const answeredCount = computed(() => questions.value.filter((q) => answers[q.id]).length)
 const percent = computed(() => (total.value ? Math.round((answeredCount.value * 100) / total.value) : 0))
 
-async function sessionExpired() {
-  auth.endSession()
-  roadmap.clear()
-  await router.push({ name: 'login', query: { redirect: route.fullPath } })
-}
+// Roadmap du questionnaire : ?roadmap=<id> (absent = roadmap par défaut).
+const roadmapId = computed(() => (typeof route.query.roadmap === 'string' && route.query.roadmap) || undefined)
 
+// 401 : l'interception globale (installGuards) ferme la session et renvoie à la connexion ; la page s'arrête.
 async function load() {
   loading.value = true
   loadError.value = null
   try {
-    questionnaire.value = await api.getPlacementQuestionnaire()
+    questionnaire.value = await api.getPlacementQuestionnaire(roadmapId.value)
   } catch (e) {
-    if (e.status === 401) return sessionExpired()
-    loadError.value = e.message
+    if (e.status !== 401) loadError.value = e.message
   } finally {
     loading.value = false
   }
@@ -153,11 +148,12 @@ async function next() {
   submitting.value = true
   submitError.value = null
   try {
-    result.value = await api.submitPlacement({ ...answers })
-    // Les cours validés par positionnement changent les statuts de la roadmap.
-    roadmap.load().catch(() => {})
+    result.value = await api.submitPlacement({ ...answers }, roadmapId.value)
+    // Les cours validés par positionnement changent les statuts de cette roadmap, affichée ensuite.
+    roadmap.select(roadmapId.value)
+    roadmap.load()
   } catch (e) {
-    if (e.status === 401) return sessionExpired()
+    if (e.status === 401) return
     const missing = questions.value.findIndex((q) => e.fieldErrors?.[q.id])
     if (missing >= 0) index.value = missing
     submitError.value = e.message
@@ -174,12 +170,13 @@ async function next() {
 async function skip() {
   skipping.value = true
   try {
-    await api.skipPlacement()
+    await api.skipPlacement(roadmapId.value)
   } catch (e) {
-    if (e.status === 401) return sessionExpired()
+    if (e.status === 401) return
   } finally {
     skipping.value = false
   }
+  roadmap.select(roadmapId.value)
   await router.push({ name: 'roadmap' })
 }
 

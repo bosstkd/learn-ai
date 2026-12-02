@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Remplace l'envoi d'email dans tous les tests Spring (détecté par le scan de composants, {@code @Primary}) :
- * les liens envoyés sont mémorisés. {@link #failNext()} simule une panne SMTP.
+ * les liens envoyés (vérification ; avis « compte existant » à part) sont mémorisés. {@link #failNext()} simule une panne SMTP.
  */
 @Component
 @Primary
@@ -24,6 +24,7 @@ public class RecordingMailer implements VerificationMailer {
     }
 
     private final List<Sent> sent = new ArrayList<>();
+    private final List<Sent> accountNotices = new ArrayList<>();
     private boolean failNext;
 
     @Override
@@ -33,6 +34,20 @@ public class RecordingMailer implements VerificationMailer {
             throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
         }
         sent.add(new Sent(to, link));
+    }
+
+    @Override
+    public synchronized void sendAccountExists(String to, String signInLink) {
+        if (failNext) {
+            failNext = false;
+            throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
+        }
+        accountNotices.add(new Sent(to, signInLink));
+    }
+
+    /** Avis « un compte existe déjà » envoyés à {@code to} (lien = page de connexion). */
+    public synchronized List<Sent> accountNotices(String to) {
+        return accountNotices.stream().filter(s -> s.to().equals(to)).toList();
     }
 
     public synchronized List<Sent> sent(String to) {
@@ -50,6 +65,7 @@ public class RecordingMailer implements VerificationMailer {
 
     public synchronized void clear() {
         sent.clear();
+        accountNotices.clear();
         failNext = false;
     }
 }

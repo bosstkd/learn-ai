@@ -97,7 +97,7 @@ class ExamValidationQueriesIntegrationTest {
     @Test
     void aCourseValidatedByPlacementBecomesValidatedByExam() {
         placements.save(new PlacementResult(USER, "q", null, Map.of(), "goal", "PROGRAMMER", "Programmer", List.of(),
-                List.of(new PlacementResult.CourseRef("python-basics", "Python Basics")), null, Instant.now()));
+                List.of(new PlacementResult.CourseRef("python-basics", "Python Basics")), null, Instant.now(), null));
         CourseValidation validation = progressService.validateByExam(USER, "python-basics");
         assertThat(validation.unlockedSteps()).isEmpty();
         assertThat(roadmapService.roadmapFor(USER).steps().get(0).courses().get(0).validatedByPlacement()).isFalse();

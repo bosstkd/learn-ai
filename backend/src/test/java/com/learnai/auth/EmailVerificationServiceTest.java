@@ -24,7 +24,18 @@ class EmailVerificationServiceTest {
 
     private final UserRepository repo = mock(UserRepository.class);
     private final List<String> links = new ArrayList<>();
-    private final VerificationMailer mailer = (to, link) -> links.add(link);
+    private final List<String> notices = new ArrayList<>();
+    private final VerificationMailer mailer = new VerificationMailer() {
+        @Override
+        public void sendVerification(String to, String link) {
+            links.add(link);
+        }
+
+        @Override
+        public void sendAccountExists(String to, String signInLink) {
+            notices.add(signInLink);
+        }
+    };
 
     private EmailVerificationService service(String publicUrl) {
         when(repo.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
@@ -66,6 +77,34 @@ class EmailVerificationServiceTest {
         assertThatThrownBy(() -> service.confirm("tok")).isInstanceOf(InvalidVerificationTokenException.class);
         assertThatThrownBy(() -> service.confirm(null)).isInstanceOf(InvalidVerificationTokenException.class);
         assertThat(user.isEmailVerified()).isFalse();
+    }
+
+    @Test
+    void existingVerifiedAccountGetsOneSignInNoticePerCooldown() {
+        EmailVerificationService service = service("https://x.org/app");
+        User user = new User("ada@example.com", "hash", NOW);
+
+        assertThat(service.notifyExistingAccount(user)).isTrue();
+        assertThat(service.notifyExistingAccount(user)).as("délai minimal : pas de second avis").isTrue();
+
+        assertThat(notices).containsExactly("https://x.org/app/login");
+        assertThat(links).isEmpty();
+        assertThat(user.getAccountNoticeSentAt()).isEqualTo(NOW);
+        assertThat(user.isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void existingUnverifiedAccountGetsANewLinkOnlyAfterTheCooldown() {
+        EmailVerificationService service = service("https://x.org/");
+        User user = new User("ada@example.com", "hash", NOW);
+        user.requireVerification("old", NOW.minusSeconds(30), NOW.plusSeconds(60));
+        assertThat(service.notifyExistingAccount(user)).isTrue();
+        assertThat(links).isEmpty();
+
+        user.requireVerification("old", NOW.minusSeconds(120), NOW.plusSeconds(60));
+        assertThat(service.notifyExistingAccount(user)).isTrue();
+        assertThat(links).singleElement().asString().startsWith("https://x.org/verify-email?token=");
+        assertThat(notices).isEmpty();
     }
 
     @Test

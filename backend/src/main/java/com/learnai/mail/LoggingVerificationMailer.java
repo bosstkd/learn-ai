@@ -15,4 +15,9 @@ public class LoggingVerificationMailer implements VerificationMailer {
     public void sendVerification(String to, String link) {
         LOG.info("MAIL_HOST is not set: verification email for {} not sent. Link: {}", to, link);
     }
+
+    @Override
+    public void sendAccountExists(String to, String signInLink) {
+        LOG.info("MAIL_HOST is not set: account-exists notice for {} not sent. Sign-in link: {}", to, signInLink);
+    }
 }

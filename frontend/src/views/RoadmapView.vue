@@ -1,6 +1,13 @@
 <template>
   <section class="roadmap">
-    <h1>Your AI engineer roadmap</h1>
+    <h1 data-test="roadmap-heading">{{ heading }}</h1>
+
+    <div v-if="store.roadmaps.length > 1" class="roadmap-picker">
+      <label for="roadmap-select">Roadmap</label>
+      <select id="roadmap-select" data-test="roadmap-select" :value="roadmap?.id ?? ''" @change="choose($event.target.value)">
+        <option v-for="r in store.roadmaps" :key="r.id" :value="r.id">{{ r.title }}</option>
+      </select>
+    </div>
 
     <p v-if="store.loading && !roadmap" data-test="loading">Loading your roadmap…</p>
 
@@ -34,11 +41,12 @@
 
       <p v-if="roadmap.placement" class="placement-banner" data-test="placement-summary">
         Starting level: <strong>{{ roadmap.placement.levelTitle }}</strong>.
-        <RouterLink :to="{ name: 'profile' }" class="course-link">Retake the placement questionnaire from your profile</RouterLink>
+        <RouterLink v-if="isDefault" :to="{ name: 'profile' }" class="course-link">Retake the placement questionnaire from your profile</RouterLink>
+        <RouterLink v-else :to="placementRoute" class="course-link" data-test="placement-retake">Retake the placement questionnaire</RouterLink>
       </p>
-      <p v-else-if="!roadmap.placementSkippedAt" class="placement-banner" data-test="placement-invite">
+      <p v-else-if="roadmap.placementAvailable !== false && !roadmap.placementSkippedAt" class="placement-banner" data-test="placement-invite">
         Already know some of this?
-        <RouterLink :to="{ name: 'placement' }" class="course-link" data-test="placement-link">Take the 5-minute placement questionnaire</RouterLink>
+        <RouterLink :to="placementRoute" class="course-link" data-test="placement-link">Take the 5-minute placement questionnaire</RouterLink>
         to start at the right level.
       </p>
 
@@ -51,24 +59,34 @@
 
 <script setup>
 import { computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import RoadmapStep from '../components/RoadmapStep.vue'
 import { useRoadmapStore } from '../stores/roadmap'
 
-const store = useRoadmapStore()
-const router = useRouter()
-const route = useRoute()
-const roadmap = computed(() => store.roadmap)
+const DEFAULT_HEADING = 'Your AI engineer roadmap'
 
+const store = useRoadmapStore()
+const roadmap = computed(() => store.roadmap)
+const defaultId = computed(() => store.roadmaps.find((r) => r.defaultRoadmap)?.id ?? 'ai-engineer')
+const isDefault = computed(() => !roadmap.value || roadmap.value.id === defaultId.value)
+const heading = computed(() => (isDefault.value ? DEFAULT_HEADING : roadmap.value.title))
+// Positionnement de la roadmap affichée (paramètre omis pour la roadmap par défaut).
+const placementRoute = computed(() =>
+  isDefault.value ? { name: 'placement' } : { name: 'placement', query: { roadmap: roadmap.value.id } })
+
+// 401 : traité par l'interception globale (installGuards) ; rien à faire ici.
 async function reload() {
-  try {
-    await store.load()
-  } catch {
-    // Session refusée par le serveur (jeton expiré ou révoqué) : retour à la connexion.
-    await router.push({ name: 'login', query: route.fullPath !== '/roadmap' ? { redirect: route.fullPath } : {} })
-  }
+  await store.load()
 }
 
-// Rechargée à chaque affichage : le pourcentage reflète les derniers cours validés.
-onMounted(reload)
+async function choose(id) {
+  store.select(id === defaultId.value ? null : id)
+  await store.load()
+}
+
+// Rechargée à chaque affichage : le pourcentage reflète les derniers cours validés. La liste des roadmaps
+// (sélecteur, affiché s'il y en a plusieurs) est demandée ensuite, une fois par session.
+onMounted(async () => {
+  await reload()
+  if (store.roadmap && !store.roadmaps.length) await store.loadRoadmaps()
+})
 </script>

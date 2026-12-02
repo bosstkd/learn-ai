@@ -82,10 +82,10 @@ class RegistrationRateLimitIntegrationTest {
     @Test
     void probingExistingEmailsCountsAgainstTheLimit() throws Exception {
         register("203.0.113.2", "taken@example.com").andExpect(status().isCreated());
-        register("203.0.113.2", "taken@example.com").andExpect(status().isConflict());
-        register("203.0.113.2", "taken@example.com").andExpect(status().isConflict());
+        register("203.0.113.2", "taken@example.com").andExpect(status().isCreated());
+        register("203.0.113.2", "taken@example.com").andExpect(status().isCreated());
 
-        // L'énumération est stoppée : plus de 409 révélant l'existence du compte.
+        // Les inscriptions avec un email existant comptent aussi (elles déclenchent un email au titulaire).
         register("203.0.113.2", "taken@example.com").andExpect(status().isTooManyRequests());
     }
 

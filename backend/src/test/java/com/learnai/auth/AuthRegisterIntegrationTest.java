@@ -3,6 +3,7 @@ package com.learnai.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -57,6 +58,7 @@ class AuthRegisterIntegrationTest {
     @BeforeEach
     void cleanUp() {
         userRepository.deleteAll();
+        mailer.clear();
     }
 
     private String body(String email, String password) throws Exception {
@@ -115,16 +117,48 @@ class AuthRegisterIntegrationTest {
     }
 
     @Test
-    void rejectsAlreadyUsedEmailWithExplicitMessage() throws Exception {
-        register("alan@example.com", "secret123456", 201);
+    void anAlreadyUsedEmailGetsTheSameResponseAndOnlyTheOwnerIsWarned() throws Exception {
+        Accounts.register(mvc, mailer, "alan@example.com", "secret123456");
+        String hashBefore = userRepository.findByEmail("alan@example.com").orElseThrow().getPasswordHash();
+        String fresh = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("turing@example.com", "other4567890")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
 
-        mvc.perform(post("/api/auth/register")
+        String existing = mvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body("ALAN@example.com", "other4567890")))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("An account already exists with this email address."))
-                .andExpect(jsonPath("$.errors.email").exists());
+                .andExpect(status().isCreated())
+                .andExpect(cookie().doesNotExist(SessionCookies.NAME))
+                .andReturn().getResponse().getContentAsString();
 
+        // Réponse identique (à l'adresse près) : impossible de savoir si le compte existait.
+        assertThat(existing.replace("alan@", "x@")).isEqualTo(fresh.replace("turing@", "x@"));
+        assertThat(userRepository.count()).isEqualTo(2);
+        // Compte existant intact (le mot de passe reçu est ignoré) ; son titulaire reçoit un avis.
+        assertThat(userRepository.findByEmail("alan@example.com").orElseThrow().getPasswordHash()).isEqualTo(hashBefore);
+        assertThat(mailer.accountNotices("alan@example.com")).hasSize(1)
+                .allSatisfy(n -> assertThat(n.link()).endsWith("/login"));
+
+        // Délai minimal entre deux avis.
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("alan@example.com", "other4567890")))
+                .andExpect(status().isCreated());
+        assertThat(mailer.accountNotices("alan@example.com")).hasSize(1);
+    }
+
+    @Test
+    void anUnverifiedAccountRegisteredAgainReceivesANewVerificationLink() throws Exception {
+        register("hopper@example.com", "secret123456", 201);
+        assertThat(mailer.sent("hopper@example.com")).hasSize(1);
+        // Dernier envoi assez ancien (délai minimal entre deux liens dépassé).
+        mongoTemplate.getCollection("users").updateOne(new Document("email", "hopper@example.com"),
+                new Document("$set", new Document("verificationSentAt", java.util.Date.from(
+                        java.time.Instant.now().minus(java.time.Duration.ofHours(1))))));
+
+        register("hopper@example.com", "another123456", 201);
+
+        assertThat(mailer.sent("hopper@example.com")).hasSize(2);
+        assertThat(mailer.accountNotices("hopper@example.com")).isEmpty();
         assertThat(userRepository.count()).isEqualTo(1);
     }
 

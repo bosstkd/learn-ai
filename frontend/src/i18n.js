@@ -14,7 +14,6 @@ export const messages = {
     'validation.currentPasswordRequired': 'Current password is required.',
     'validation.passwordsDiffer': 'The two passwords do not match.',
     'validation.passwordUnchanged': 'The new password must be different from the current one.',
-    'register.emailTaken': 'This email is already associated with an account.',
     'exam.answerRequired': 'Please answer every question.'
   }
 }

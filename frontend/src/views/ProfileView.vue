@@ -42,7 +42,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import PlacementResult from '../components/PlacementResult.vue'
 import * as api from '../services/api'
 import { useAuthStore } from '../stores/auth'
@@ -51,7 +51,6 @@ import { useRoadmapStore } from '../stores/roadmap'
 const auth = useAuthStore()
 const roadmap = useRoadmapStore()
 const router = useRouter()
-const route = useRoute()
 const result = ref(null)
 const loading = ref(false)
 const error = ref(null)
@@ -83,13 +82,8 @@ async function load() {
   try {
     result.value = await api.getPlacement()
   } catch (e) {
-    if (e.status === 401) {
-      auth.endSession()
-      roadmap.clear()
-      await router.push({ name: 'login', query: { redirect: route.fullPath } })
-      return
-    }
-    if (e.status === 404) {
+    // 401 : traité par l'interception globale (installGuards).
+    if (e.status === 401 || e.status === 404) {
       result.value = null
     } else {
       error.value = e.message

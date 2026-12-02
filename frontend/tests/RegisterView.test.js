@@ -121,17 +121,19 @@ describe('RegisterView', () => {
     expect(wrapper.get('[data-test="resend-done"]').text()).toContain('a new link is on its way')
   })
 
-  it('displays an explicit message when the email is already used', async () => {
-    fetchMock.mockReturnValueOnce(challenge()).mockReturnValue(jsonResponse(409, {
-      message: 'An account already exists with this email address.',
-      errors: { email: 'An account already exists with this email address.' }
+  it('shows the same "check your inbox" screen whether or not the email already has an account', async () => {
+    // Le serveur répond 201 dans les deux cas (pas d'énumération) : l'écran ne peut pas les distinguer.
+    fetchMock.mockReturnValueOnce(challenge()).mockReturnValueOnce(jsonResponse(201, {
+      email: 'ada@example.com', verificationRequired: true, verificationEmailSent: true
     }))
     const { wrapper, router, auth } = await mountAt('/register')
 
     await fill(wrapper, 'ada@example.com', 'secret123456')
 
-    expect(wrapper.get('[data-test="email-error"]').text()).toBe('This email is already associated with an account.')
-    expect(wrapper.find('[data-test="global-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="email-sent"]').text()).toContain('ada@example.com')
+    expect(wrapper.get('[data-test="existing-account-hint"]').text()).toContain('already has an account')
+    expect(wrapper.find('[data-test="email-error"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('already associated')
     expect(router.currentRoute.value.name).toBe('register')
     expect(auth.user).toBeNull()
   })

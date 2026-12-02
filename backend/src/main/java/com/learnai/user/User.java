@@ -40,6 +40,12 @@ public class User {
     /** Dernier changement de mot de passe ({@code null} = jamais changé). */
     private Instant passwordChangedAt;
 
+    /**
+     * Dernier envoi de l'avis « un compte existe déjà » (tentative d'inscription avec l'email d'un compte
+     * vérifié) : délai minimal entre deux avis.
+     */
+    private Instant accountNoticeSentAt;
+
     protected User() {
     }
 
@@ -98,6 +104,14 @@ public class User {
     public void changePassword(String passwordHash, Instant at) {
         this.passwordHash = passwordHash;
         this.passwordChangedAt = at;
+    }
+
+    public Instant getAccountNoticeSentAt() {
+        return accountNoticeSentAt;
+    }
+
+    public void markAccountNoticeSent(Instant at) {
+        this.accountNoticeSentAt = at;
     }
 
     public Instant getPasswordChangedAt() {

@@ -29,7 +29,7 @@ import org.springframework.stereotype.Service;
 /**
  * Passage du questionnaire de positionnement : calcule le niveau de départ et mémorise le résultat, qui porte
  * la liste des cours « validés par positionnement ». Ces validations ne sont pas écrites dans
- * {@code course_progress} : la roadmap les déduit du résultat ({@link RoadmapService#roadmapFor(String)}).
+ * {@code course_progress} : la roadmap les déduit du résultat ({@link RoadmapService#roadmapFor(String, String)}).
  * Un passage = une seule écriture de document, donc atomique sans transaction MongoDB : refaire le
  * questionnaire remplace d'un coup les validations précédentes (les cours validés par examen ne sont jamais
  * touchés).
@@ -37,7 +37,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class PlacementService {
 
-    private final PlacementQuestionnaire questionnaire;
+    private final PlacementQuestionnaires questionnaires;
     private final PlacementQuestionnaireRegistry versions;
     private final PlacementResultRepository resultRepository;
     private final PlacementSkipRepository skipRepository;
@@ -46,11 +46,11 @@ public class PlacementService {
     private final RoadmapService roadmapService;
     private final Clock clock;
 
-    public PlacementService(PlacementQuestionnaire questionnaire, PlacementQuestionnaireRegistry versions,
+    public PlacementService(PlacementQuestionnaires questionnaires, PlacementQuestionnaireRegistry versions,
                             PlacementResultRepository resultRepository,
                             PlacementSkipRepository skipRepository, CourseProgressRepository progressRepository, CourseRepository courseRepository,
                             RoadmapService roadmapService, Clock clock) {
-        this.questionnaire = questionnaire;
+        this.questionnaires = questionnaires;
         this.versions = versions;
         this.resultRepository = resultRepository;
         this.skipRepository = skipRepository;
@@ -60,17 +60,30 @@ public class PlacementService {
         this.clock = clock;
     }
 
-    public QuestionnaireResponse questionnaire() {
-        return QuestionnaireResponse.of(questionnaire.definition());
+    /**
+     * Questionnaire de la roadmap {@code roadmapId} ({@code null} = roadmap par défaut).
+     *
+     * @throws PlacementQuestionnaireNotFoundException roadmap sans questionnaire (404)
+     */
+    public QuestionnaireResponse questionnaire(String roadmapId) {
+        return QuestionnaireResponse.of(questionnaires.require(roadmapId).definition());
     }
 
-    public PlacementResponse resultFor(String userId) {
-        return toResponse(resultRepository.findById(userId).orElseThrow(PlacementNotFoundException::new));
+    /** Dernier résultat sur cette roadmap ; 404 (questionnaire ou résultat absent). */
+    public PlacementResponse resultFor(String userId, String roadmapId) {
+        PlacementQuestionnaire questionnaire = questionnaires.require(roadmapId);
+        return toResponse(resultRepository.findById(PlacementResult.key(userId, questionnaire.roadmapId()))
+                .orElseThrow(PlacementNotFoundException::new), questionnaire);
     }
 
-    public PlacementResponse submit(String userId, Map<String, String> answers) {
+    /**
+     * Évalue les réponses au questionnaire de la roadmap {@code roadmapId} : seuls les cours de cette roadmap
+     * peuvent être validés ; le résultat remplace le précédent de cette roadmap (les autres ne changent pas).
+     */
+    public PlacementResponse submit(String userId, String roadmapId, Map<String, String> answers) {
+        PlacementQuestionnaire questionnaire = questionnaires.require(roadmapId);
         PlacementDefinition definition = questionnaire.definition();
-        List<Course> courses = courseRepository.findByRoadmapIdOrderByOrderAsc(RoadmapService.DEFAULT_ROADMAP_ID);
+        List<Course> courses = courseRepository.findByRoadmapIdOrderByOrderAsc(questionnaire.roadmapId());
         Map<String, List<String>> coursesByStep = courses.stream().collect(Collectors.groupingBy(
                 Course::getStepId, LinkedHashMap::new, Collectors.mapping(Course::getId, Collectors.toList())));
         // Validation des réponses avant toute écriture.
@@ -89,21 +102,26 @@ public class PlacementService {
                 .toList();
         Set<String> validatedIds = validated.stream().map(CourseRef::id).collect(Collectors.toSet());
 
-        PlacementResult result = new PlacementResult(userId, definition.id(), questionnaire.version(), Map.copyOf(answers),
-                assessment.goal().id(), assessment.level().id(), assessment.level().title(), assessment.domains(),
-                validated, startingPoint(roadmapService.roadmapFor(userId, validatedIds)), now);
+        String roadmap = questionnaire.roadmapId();
+        PlacementResult result = new PlacementResult(PlacementResult.key(userId, roadmap), definition.id(),
+                questionnaire.version(), Map.copyOf(answers), assessment.goal().id(), assessment.level().id(),
+                assessment.level().title(), assessment.domains(), validated,
+                startingPoint(roadmapService.roadmapFor(userId, roadmap, validatedIds)), now,
+                RoadmapService.DEFAULT_ROADMAP_ID.equals(roadmap) ? null : roadmap);
         // Unique écriture, atomique sans transaction : elle remplace le résultat précédent, donc à la fois les
         // anciennes validations par positionnement et les nouvelles (elles sont déduites de ce document).
         saveConcurrently(resultRepository, result);
-        return toResponse(result);
+        return toResponse(result, questionnaire);
     }
 
     /**
      * Mémorise le choix d'ignorer le questionnaire : une seule écriture (idempotente), aucune validation ni
      * modification de la progression ou d'un résultat déjà passé.
      */
-    public PlacementSkipResponse skip(String userId) {
-        PlacementSkip skip = saveConcurrently(skipRepository, new PlacementSkip(userId, clock.instant()));
+    public PlacementSkipResponse skip(String userId, String roadmapId) {
+        PlacementQuestionnaire questionnaire = questionnaires.require(roadmapId);
+        PlacementSkip skip = saveConcurrently(skipRepository,
+                new PlacementSkip(PlacementResult.key(userId, questionnaire.roadmapId()), clock.instant()));
         return new PlacementSkipResponse(skip.skippedAt());
     }
 
@@ -141,7 +159,7 @@ public class PlacementService {
      * en base. Résultat antérieur au versionnement (ou version introuvable) : questionnaire courant, avec repli
      * sur le titre de niveau stocké et l'identifiant brut de l'objectif.
      */
-    private PlacementResponse toResponse(PlacementResult r) {
+    private PlacementResponse toResponse(PlacementResult r, PlacementQuestionnaire questionnaire) {
         PlacementDefinition d = versions.definition(r.questionnaireVersion()).orElseGet(questionnaire::definition);
         LevelView level = d.levels().stream().filter(l -> l.id().equals(r.levelId())).findFirst()
                 .map(l -> new LevelView(l.id(), l.title(), l.description()))

@@ -193,22 +193,27 @@ export function submitExam(courseId, answers) {
   return request(`courses/${encodeURIComponent(courseId)}/exam`, { method: 'POST', body: JSON.stringify({ answers }) })
 }
 
-/** Questions du positionnement (sans les bonnes réponses). */
-export function getPlacementQuestionnaire() {
-  return request('placement/questionnaire', { method: 'GET' })
+/** Questions du positionnement (sans les bonnes réponses) ; roadmapId omis = roadmap par défaut (idem pour les fonctions placement suivantes). */
+export function getPlacementQuestionnaire(roadmapId) {
+  return request(withRoadmap('placement/questionnaire', roadmapId), { method: 'GET' })
+}
+
+/** Ajoute ?roadmapId= (positionnement d'une autre roadmap que celle par défaut). */
+function withRoadmap(path, roadmapId) {
+  return roadmapId ? `${path}?roadmapId=${encodeURIComponent(roadmapId)}` : path
 }
 
 /** Dernier résultat de positionnement ; 404 si l'apprenant ne l'a jamais passé. */
-export function getPlacement() {
-  return request('placement', { method: 'GET' })
+export function getPlacement(roadmapId) {
+  return request(withRoadmap('placement', roadmapId), { method: 'GET' })
 }
 
 /** Enregistre côté serveur le choix d'ignorer le questionnaire (l'invitation disparaît de la roadmap). */
-export function skipPlacement() {
-  return request('placement/skip', { method: 'POST' })
+export function skipPlacement(roadmapId) {
+  return request(withRoadmap('placement/skip', roadmapId), { method: 'POST' })
 }
 
 /** Envoie les réponses ({questionId: optionId}) et renvoie le niveau de départ attribué. */
-export function submitPlacement(answers) {
-  return request('placement', { method: 'POST', body: JSON.stringify({ answers }) })
+export function submitPlacement(answers, roadmapId) {
+  return request(withRoadmap('placement', roadmapId), { method: 'POST', body: JSON.stringify({ answers }) })
 }

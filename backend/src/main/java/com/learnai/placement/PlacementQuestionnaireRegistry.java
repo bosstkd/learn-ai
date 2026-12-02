@@ -21,13 +21,13 @@ public class PlacementQuestionnaireRegistry implements ApplicationRunner {
 
     private static final Logger LOG = LoggerFactory.getLogger(PlacementQuestionnaireRegistry.class);
 
-    private final PlacementQuestionnaire questionnaire;
+    private final PlacementQuestionnaires questionnaires;
     private final PlacementQuestionnaireVersionRepository repository;
     private final Clock clock;
 
-    public PlacementQuestionnaireRegistry(PlacementQuestionnaire questionnaire,
+    public PlacementQuestionnaireRegistry(PlacementQuestionnaires questionnaires,
                                           PlacementQuestionnaireVersionRepository repository, Clock clock) {
-        this.questionnaire = questionnaire;
+        this.questionnaires = questionnaires;
         this.repository = repository;
         this.clock = clock;
     }
@@ -37,8 +37,19 @@ public class PlacementQuestionnaireRegistry implements ApplicationRunner {
         registerCurrent();
     }
 
-    /** Enregistre la version courante si elle est absente ; renvoie {@code true} si elle vient d'être ajoutée. */
+    /**
+     * Enregistre la version courante de chaque questionnaire si elle est absente ; renvoie {@code true} si au
+     * moins une vient d'être ajoutée.
+     */
     public boolean registerCurrent() {
+        boolean added = false;
+        for (PlacementQuestionnaire questionnaire : questionnaires.all()) {
+            added |= register(questionnaire);
+        }
+        return added;
+    }
+
+    private boolean register(PlacementQuestionnaire questionnaire) {
         String version = questionnaire.version();
         if (repository.existsById(version)) {
             return false;
@@ -53,15 +64,17 @@ public class PlacementQuestionnaireRegistry implements ApplicationRunner {
     }
 
     /**
-     * Questionnaire d'une version : la version courante sans requête, sinon la copie en base ; vide si la
+     * Questionnaire d'une version : une version courante sans requête, sinon la copie en base ; vide si la
      * version est inconnue ou absente (résultats antérieurs au versionnement).
      */
     public Optional<PlacementDefinition> definition(String version) {
         if (version == null) {
             return Optional.empty();
         }
-        if (version.equals(questionnaire.version())) {
-            return Optional.of(questionnaire.definition());
+        for (PlacementQuestionnaire questionnaire : questionnaires.all()) {
+            if (version.equals(questionnaire.version())) {
+                return Optional.of(questionnaire.definition());
+            }
         }
         return repository.findById(version).map(PlacementQuestionnaireVersion::definition);
     }

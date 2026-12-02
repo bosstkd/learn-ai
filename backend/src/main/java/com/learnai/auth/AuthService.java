@@ -39,25 +39,36 @@ public class AuthService {
     /**
      * Crée le compte, inactif tant que l'email n'est pas confirmé : aucune session n'est ouverte,
      * un lien de vérification est envoyé par email.
+     * <p>
+     * Email déjà utilisé : même réponse qu'une création (pas d'énumération des comptes, plus de 409) ; le compte
+     * existant n'est pas modifié (mot de passe reçu ignoré) et seul son titulaire est prévenu par email
+     * ({@link EmailVerificationService#notifyExistingAccount}). Un hachage BCrypt est calculé dans les deux cas
+     * pour que le temps de réponse ne trahisse pas l'existence du compte.
      */
     public RegistrationResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
         if (request.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
             throw new InvalidPasswordException("Password is too long.");
         }
-        if (userRepository.existsByEmail(email)) {
-            throw new EmailAlreadyUsedException();
+        String passwordHash = passwordEncoder.encode(request.password());
+        User existing = userRepository.findByEmail(email).orElse(null);
+        if (existing != null) {
+            return alreadyRegistered(existing);
         }
         User saved;
         try {
-            saved = userRepository.save(
-                    new User(email, passwordEncoder.encode(request.password()), Instant.now(clock)));
+            saved = userRepository.save(new User(email, passwordHash, Instant.now(clock)));
         } catch (DuplicateKeyException e) {
-            // Inscription concurrente : l'index unique fait foi.
-            throw new EmailAlreadyUsedException();
+            // Inscription concurrente : l'index unique fait foi, le compte gagnant est traité comme existant.
+            return alreadyRegistered(userRepository.findByEmail(email).orElseThrow(() -> e));
         }
         boolean sent = verification.start(saved);
         return new RegistrationResponse(saved.getEmail(), true, sent);
+    }
+
+    private RegistrationResponse alreadyRegistered(User user) {
+        boolean sent = verification.notifyExistingAccount(user);
+        return new RegistrationResponse(user.getEmail(), true, sent);
     }
 
     /** Lien de vérification cliqué : l'email est confirmé et une session est ouverte. */

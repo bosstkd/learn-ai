@@ -37,13 +37,13 @@ public class PlacementResultStepIdMigration implements DataMigration {
     private static final Logger LOG = LoggerFactory.getLogger(PlacementResultStepIdMigration.class);
 
     private final MongoTemplate mongoTemplate;
-    private final PlacementQuestionnaire questionnaire;
+    private final PlacementQuestionnaires questionnaires;
     private final PlacementQuestionnaireRegistry versions;
 
-    public PlacementResultStepIdMigration(MongoTemplate mongoTemplate, PlacementQuestionnaire questionnaire,
+    public PlacementResultStepIdMigration(MongoTemplate mongoTemplate, PlacementQuestionnaires questionnaires,
                                           PlacementQuestionnaireRegistry versions) {
         this.mongoTemplate = mongoTemplate;
-        this.questionnaire = questionnaire;
+        this.questionnaires = questionnaires;
         this.versions = versions;
     }
 
@@ -70,7 +70,8 @@ public class PlacementResultStepIdMigration implements DataMigration {
             }
             String version = result.getString("questionnaireVersion");
             Map<String, String> steps = stepsByVersion.computeIfAbsent(String.valueOf(version),
-                    v -> stepIdsByDomain(versions.definition(version).orElseGet(questionnaire::definition)));
+                    v -> stepIdsByDomain(versions.definition(version)
+                            .orElseGet(() -> questionnaires.defaultQuestionnaire().definition())));
             List<Document> upgraded = withStepIds(domains, steps);
             if (upgraded == null) {
                 continue;

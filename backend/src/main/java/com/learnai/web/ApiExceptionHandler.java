@@ -1,7 +1,6 @@
 package com.learnai.web;
 
 import com.learnai.auth.AccountLockedException;
-import com.learnai.auth.EmailAlreadyUsedException;
 import com.learnai.auth.EmailNotVerifiedException;
 import com.learnai.auth.InvalidRegistrationProofException;
 import com.learnai.auth.InvalidCredentialsException;
@@ -15,6 +14,7 @@ import com.learnai.course.CourseLockedException;
 import com.learnai.course.CourseNotFoundException;
 import com.learnai.placement.InvalidPlacementAnswersException;
 import com.learnai.placement.PlacementNotFoundException;
+import com.learnai.placement.PlacementQuestionnaireNotFoundException;
 import com.learnai.roadmap.RoadmapNotFoundException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -108,12 +108,6 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of()));
     }
 
-    @ExceptionHandler(EmailAlreadyUsedException.class)
-    public ResponseEntity<ApiError> handleEmailAlreadyUsed(EmailAlreadyUsedException e) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ApiError(e.getMessage(), Map.of("email", e.getMessage())));
-    }
-
     @ExceptionHandler(RoadmapNotFoundException.class)
     public ResponseEntity<ApiError> handleRoadmapNotFound(RoadmapNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
@@ -145,6 +139,11 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleDuplicateKey(DuplicateKeyException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError("Concurrent update, please retry.", Map.of()));
+    }
+
+    @ExceptionHandler(PlacementQuestionnaireNotFoundException.class)
+    public ResponseEntity<ApiError> handlePlacementQuestionnaireNotFound(PlacementQuestionnaireNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
     }
 
     @ExceptionHandler(PlacementNotFoundException.class)

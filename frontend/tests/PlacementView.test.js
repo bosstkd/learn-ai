@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { loginAs, jsonResponse, mountAt, samplePlacement, sampleQuestionnaire, sampleRoadmap } from './helpers'
+import { useRoadmapStore } from '../src/stores/roadmap'
 
 
 async function openPlacement() {
@@ -58,7 +59,7 @@ describe('PlacementView', () => {
 
     expect(router.currentRoute.value.name).toBe('roadmap')
     // Seul le choix d'ignorer est enregistré, avant le chargement de la roadmap ; aucune réponse n'est envoyée.
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/placement/questionnaire', '/api/placement/skip', '/api/roadmap'])
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/placement/questionnaire', '/api/placement/skip', '/api/roadmap', '/api/roadmaps'])
     expect(fetchMock.mock.calls[1][1].method).toBe('POST')
     expect(fetchMock.mock.calls[1][1].credentials).toBe('same-origin')
     expect(fetchMock.mock.calls[1][1].body).toBeUndefined()
@@ -203,5 +204,42 @@ describe('PlacementView', () => {
     const { router, auth } = await openPlacement()
     expect(router.currentRoute.value.name).toBe('login')
     expect(auth.user).toBeNull()
+  })
+
+  it('takes the questionnaire of another roadmap with ?roadmap= and shows that roadmap afterwards', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
+      .mockReturnValueOnce(jsonResponse(200, samplePlacement()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap({ id: 'data', title: 'Data Roadmap' })))
+    const { wrapper } = await mountAt('/placement?roadmap=data')
+    await flushPromises()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/placement/questionnaire?roadmapId=data')
+
+    await wrapper.get('[data-test="start"]').trigger('click')
+    for (const option of ['llm-apps', 'three', 'two-x', 'idk']) await answer(wrapper, option)
+
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/placement?roadmapId=data')
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST')
+    // La roadmap concernée devient la roadmap affichée.
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/roadmap?roadmapId=data')
+    expect(useRoadmapStore().selectedId).toBe('data')
+    expect(localStorage.getItem('learnai.roadmap')).toBe('data')
+  })
+
+  it('skips the questionnaire of the roadmap given in the URL', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
+      .mockReturnValueOnce(jsonResponse(200, { skippedAt: '2026-12-01T10:00:00Z' }))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap({ id: 'data' })))
+    const { wrapper, router } = await mountAt('/placement?roadmap=data')
+    await flushPromises()
+    await wrapper.get('[data-test="skip"]').trigger('click')
+    await flushPromises()
+
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/placement/skip?roadmapId=data')
+    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/roadmap?roadmapId=data')
   })
 })

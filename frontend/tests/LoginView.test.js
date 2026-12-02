@@ -88,7 +88,7 @@ describe('LoginView', () => {
 
     expect(router.currentRoute.value.name).toBe('roadmap')
     expect(wrapper.text()).toContain('Your AI engineer roadmap')
-    expect(fetchMock).toHaveBeenCalledTimes(2) // login puis roadmap, sans appel superflu
+    expect(fetchMock).toHaveBeenCalledTimes(3) // login, roadmap puis liste des roadmaps (sélecteur), sans appel superflu
     expect(elapsed).toBeLessThan(2000)
   })
 

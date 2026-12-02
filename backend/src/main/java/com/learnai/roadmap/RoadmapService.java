@@ -40,6 +40,11 @@ public class RoadmapService {
         this.placements = placements;
     }
 
+    /** Identifiant de roadmap reçu en paramètre : absent ou vide = {@link #DEFAULT_ROADMAP_ID}. */
+    public static String roadmapIdOrDefault(String roadmapId) {
+        return roadmapId == null || roadmapId.isBlank() ? DEFAULT_ROADMAP_ID : roadmapId.trim();
+    }
+
     /** Roadmap par défaut ({@link #DEFAULT_ROADMAP_ID}) de l'apprenant. */
     public RoadmapResponse roadmapFor(String userId) {
         return roadmapFor(userId, DEFAULT_ROADMAP_ID);
@@ -48,17 +53,18 @@ public class RoadmapService {
     /**
      * Roadmap {@code roadmapId} de l'apprenant : 3 requêtes par utilisateur (progression, positionnement,
      * « Skip ») + la structure de la roadmap, en cache ({@link RoadmapCatalog}, 3 requêtes si absente), quel que
-     * soit le nombre d'étapes et de cours. Les cours validés par positionnement sont identifiés par leur id : ils ne concernent que la
-     * roadmap qui les contient.
+     * soit le nombre d'étapes et de cours. Le positionnement et le « Skip » lus sont ceux de cette roadmap.
      *
      * @throws RoadmapNotFoundException roadmap inconnue
      */
     public RoadmapResponse roadmapFor(String userId, String roadmapId) {
-        Optional<LearnerPlacements.Placement> placement = placements.placementOf(userId);
+        RoadmapCatalog.Structure structure = catalog.structure(roadmapId); // 404 avant toute lecture de l'apprenant
+        Optional<LearnerPlacements.Placement> placement = placements.placementOf(userId, roadmapId);
         Set<String> placementCourses = placement.map(LearnerPlacements.Placement::courseIds).orElse(Set.of());
         RoadmapResponse.PlacementSummary summary = placement.map(LearnerPlacements.Placement::summary).orElse(null);
-        Instant skippedAt = placements.skippedAt(userId);
-        return load(userId, roadmapId, placementCourses).withPlacement(summary, skippedAt);
+        Instant skippedAt = placements.skippedAt(userId, roadmapId);
+        return load(userId, structure, placementCourses)
+                .withPlacement(summary, skippedAt, placements.questionnaireAvailable(roadmapId));
     }
 
     /**
@@ -77,7 +83,7 @@ public class RoadmapService {
      */
     public LearnerRoadmap learnerRoadmapForCourse(String userId, String courseId) {
         String roadmapId = catalog.roadmapIdOfCourse(courseId).orElse(DEFAULT_ROADMAP_ID);
-        Set<String> placementCourses = placements.placementOf(userId)
+        Set<String> placementCourses = placements.placementOf(userId, roadmapId)
                 .map(LearnerPlacements.Placement::courseIds).orElse(Set.of());
         RoadmapCatalog.Structure structure = catalog.structure(roadmapId);
         EffectiveProgress effective = effectiveProgress(progressRepository.findByUserId(userId), placementCourses);
@@ -133,15 +139,17 @@ public class RoadmapService {
     }
 
     /**
-     * Roadmap de l'apprenant si les cours donnés étaient validés par positionnement (sans résumé de
-     * positionnement) : permet de calculer le point de départ d'un positionnement avant de l'enregistrer.
+     * Roadmap {@code roadmapId} de l'apprenant si les cours donnés étaient validés par positionnement (sans
+     * résumé de positionnement) : permet de calculer le point de départ d'un positionnement avant de
+     * l'enregistrer.
+     *
+     * @throws RoadmapNotFoundException roadmap inconnue
      */
-    public RoadmapResponse roadmapFor(String userId, Set<String> placementCourses) {
-        return load(userId, DEFAULT_ROADMAP_ID, placementCourses);
+    public RoadmapResponse roadmapFor(String userId, String roadmapId, Set<String> placementCourses) {
+        return load(userId, catalog.structure(roadmapId), placementCourses);
     }
 
-    private RoadmapResponse load(String userId, String roadmapId, Set<String> placementCourses) {
-        RoadmapCatalog.Structure structure = catalog.structure(roadmapId);
+    private RoadmapResponse load(String userId, RoadmapCatalog.Structure structure, Set<String> placementCourses) {
         EffectiveProgress effective = effectiveProgress(progressRepository.findByUserId(userId), placementCourses);
         return build(structure.roadmap(), structure.steps(), structure.coursesByStep(), effective.progress(),
                 effective.validatedByPlacement());

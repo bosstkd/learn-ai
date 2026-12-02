@@ -8,17 +8,24 @@ import java.util.List;
  * {@code placement} : niveau de départ attribué par le questionnaire de positionnement ({@code null} s'il n'a
  * pas encore été passé). {@code placementSkippedAt} : date à laquelle l'apprenant a choisi d'ignorer le
  * questionnaire ({@code null} s'il ne l'a jamais ignoré) ; l'interface n'affiche plus l'invitation.
+ * {@code placementAvailable} : cette roadmap a un questionnaire de positionnement ({@code GET
+ * /api/placement/questionnaire?roadmapId=}) ; sinon l'interface n'invite pas à le passer.
  */
 public record RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
-                              PlacementSummary placement, Instant placementSkippedAt) {
+                              PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable) {
+
+    public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
+                           PlacementSummary placement, Instant placementSkippedAt) {
+        this(id, title, description, progress, steps, placement, placementSkippedAt, false);
+    }
 
     public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
                            PlacementSummary placement) {
-        this(id, title, description, progress, steps, placement, null);
+        this(id, title, description, progress, steps, placement, null, false);
     }
 
-    public RoadmapResponse withPlacement(PlacementSummary summary, Instant skippedAt) {
-        return new RoadmapResponse(id, title, description, progress, steps, summary, skippedAt);
+    public RoadmapResponse withPlacement(PlacementSummary summary, Instant skippedAt, boolean available) {
+        return new RoadmapResponse(id, title, description, progress, steps, summary, skippedAt, available);
     }
 
     public record PlacementSummary(String levelId, String levelTitle, Instant completedAt) {

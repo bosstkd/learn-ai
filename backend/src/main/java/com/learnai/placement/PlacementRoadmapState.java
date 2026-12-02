@@ -15,19 +15,35 @@ public class PlacementRoadmapState implements LearnerPlacements {
     private final PlacementResultRepository resultRepository;
     private final PlacementSkipRepository skipRepository;
 
-    public PlacementRoadmapState(PlacementResultRepository resultRepository, PlacementSkipRepository skipRepository) {
+    private final PlacementQuestionnaires questionnaires;
+
+    public PlacementRoadmapState(PlacementResultRepository resultRepository, PlacementSkipRepository skipRepository,
+                                 PlacementQuestionnaires questionnaires) {
         this.resultRepository = resultRepository;
         this.skipRepository = skipRepository;
+        this.questionnaires = questionnaires;
+    }
+
+    /** Aucune requête pour une roadmap sans questionnaire (aucun résultat possible). */
+    @Override
+    public Optional<Placement> placementOf(String userId, String roadmapId) {
+        if (!questionnaireAvailable(roadmapId)) {
+            return Optional.empty();
+        }
+        return resultRepository.findById(PlacementResult.key(userId, roadmapId)).map(PlacementRoadmapState::toPlacement);
     }
 
     @Override
-    public Optional<Placement> placementOf(String userId) {
-        return resultRepository.findById(userId).map(PlacementRoadmapState::toPlacement);
+    public Instant skippedAt(String userId, String roadmapId) {
+        if (!questionnaireAvailable(roadmapId)) {
+            return null;
+        }
+        return skipRepository.findById(PlacementResult.key(userId, roadmapId)).map(PlacementSkip::skippedAt).orElse(null);
     }
 
     @Override
-    public Instant skippedAt(String userId) {
-        return skipRepository.findById(userId).map(PlacementSkip::skippedAt).orElse(null);
+    public boolean questionnaireAvailable(String roadmapId) {
+        return questionnaires.find(roadmapId).isPresent();
     }
 
     static Placement toPlacement(PlacementResult r) {
