@@ -67,6 +67,9 @@ class EmailVerificationIntegrationTest {
     @Autowired
     private ObjectMapper json;
 
+    @Autowired
+    private com.learnai.mail.EmailOutbox outbox;
+
     @BeforeEach
     void setUp() {
         users.deleteAll();
@@ -228,18 +231,24 @@ class EmailVerificationIntegrationTest {
     }
 
     @Test
-    void smtpFailureStillCreatesTheAccountAndAllowsResending() throws Exception {
+    void smtpFailureStillCreatesTheAccountAndTheEmailIsRetriedFromTheQueue() throws Exception {
         mailer.failNext();
 
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(new RegisterRequest(EMAIL, PASSWORD))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.verificationRequired").value(true))
-                .andExpect(jsonPath("$.verificationEmailSent").value(false));
+                .andExpect(jsonPath("$.verificationEmailSent").value(true)); // en file d'envoi
         assertThat(mailer.sent(EMAIL)).isEmpty();
+        Document pending = mongo.getCollection("email_outbox").find(new Document("to", EMAIL)).first();
+        assertThat(pending).isNotNull();
+        assertThat(pending.getInteger("attempts")).isEqualTo(1);
 
-        allowImmediateResend();
-        resend(EMAIL).andExpect(status().isAccepted());
+        // Nouvelle tentative à l'échéance (planifiée ; ici avancée à maintenant).
+        mongo.getCollection("email_outbox").updateOne(new Document("to", EMAIL),
+                new Document("$set", new Document("nextAttemptAt", java.util.Date.from(Instant.now().minusSeconds(1)))));
+        assertThat(outbox.deliverDue()).isEqualTo(1);
+        assertThat(mongo.getCollection("email_outbox").countDocuments(new Document("to", EMAIL))).isZero();
         Accounts.verify(mvc, mailer, EMAIL);
         login(EMAIL, PASSWORD).andExpect(status().isOk());
     }

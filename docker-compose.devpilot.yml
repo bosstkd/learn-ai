@@ -63,8 +63,10 @@ services:
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-learn AI}
       MAIL_DEBUG: ${MAIL_DEBUG:-false}
       EMAIL_VERIFICATION_TTL: ${EMAIL_VERIFICATION_TTL:-P1D}
-      # Adresse publique de l'interface pour le lien (URL absolue recommandée, sinon hôte de la requête + chemin).
+      # Environnement de test : nom d'hôte public inconnu, le lien est complété par l'en-tête Host (falsifiable).
+      # Définir APP_PUBLIC_URL absolue (https://hôte/test/learn-ai/) dès que l'hôte est connu.
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-/test/learn-ai/}
+      APP_PUBLIC_URL_REQUIRED: ${APP_PUBLIC_URL_REQUIRED:-false}
     volumes:
       - backend-secrets:/var/lib/learnai
     depends_on:

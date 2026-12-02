@@ -7,7 +7,12 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-/** Progression d'un apprenant sur un cours (au plus un document par couple utilisateur/cours). */
+/**
+ * Progression d'un apprenant sur un cours (au plus un document par couple utilisateur/cours), acquise en suivant
+ * le cours (STARTED à l'ouverture, VALIDATED par examen). La validation par positionnement n'y est jamais écrite :
+ * elle est déduite de {@code placement_results}. L'ancien format ({@code source=PLACEMENT},
+ * {@code statusBeforePlacement}) est converti par {@link LegacyProgressFormatMigration} et n'est plus lu.
+ */
 @Document(collection = "course_progress")
 @CompoundIndex(name = "uk_progress_user_course", def = "{'userId': 1, 'courseId': 1}", unique = true)
 public class CourseProgress {
@@ -23,45 +28,14 @@ public class CourseProgress {
 
     private Instant updatedAt;
 
-    /**
-     * {@code null} équivaut à {@link ProgressSource#LEARNING}. {@link ProgressSource#PLACEMENT} n'est plus écrit
-     * (ancien format, converti au démarrage).
-     */
-    private ProgressSource source;
-
-    /** Ancien format uniquement : statut avant la validation par positionnement. */
-    private ProgressStatus statusBeforePlacement;
-
     protected CourseProgress() {
     }
 
     public CourseProgress(String userId, String courseId, ProgressStatus status, Instant updatedAt) {
-        this(userId, courseId, status, updatedAt, ProgressSource.LEARNING);
-    }
-
-    public CourseProgress(String userId, String courseId, ProgressStatus status, Instant updatedAt,
-                          ProgressSource source) {
         this.userId = userId;
         this.courseId = courseId;
         this.status = status;
         this.updatedAt = updatedAt;
-        this.source = source;
-    }
-
-    /**
-     * Ancien format : annule la validation par positionnement en rétablissant le statut antérieur.
-     *
-     * @return {@code false} si le cours n'avait aucune progression avant (le document est alors à supprimer)
-     */
-    public boolean revertPlacement(Instant at) {
-        if (statusBeforePlacement == null) {
-            return false;
-        }
-        this.status = statusBeforePlacement;
-        this.statusBeforePlacement = null;
-        this.source = ProgressSource.LEARNING;
-        this.updatedAt = at;
-        return true;
     }
 
     public String getId() {
@@ -82,31 +56,5 @@ public class CourseProgress {
 
     public Instant getUpdatedAt() {
         return updatedAt;
-    }
-
-    /** Ancien format uniquement ({@code null} sinon). */
-    public ProgressStatus getStatusBeforePlacement() {
-        return statusBeforePlacement;
-    }
-
-    public ProgressSource getSource() {
-        return source == null ? ProgressSource.LEARNING : source;
-    }
-
-    /**
-     * Ancien format (avant la story #67) : cours validé par positionnement directement dans {@code course_progress}.
-     * Ces documents sont convertis au démarrage par {@code LegacyPlacementProgressMigration}.
-     */
-    public boolean isValidatedByPlacement() {
-        return status == ProgressStatus.VALIDATED && getSource() == ProgressSource.PLACEMENT;
-    }
-
-    /**
-     * Statut acquis par l'apprentissage seul ({@code null} = aucune progression). Pour un document de l'ancien
-     * format validé par positionnement, c'est le statut antérieur au positionnement : la validation par
-     * positionnement est désormais déduite du résultat de positionnement ({@code placement_results}).
-     */
-    public ProgressStatus learningStatus() {
-        return isValidatedByPlacement() ? statusBeforePlacement : status;
     }
 }

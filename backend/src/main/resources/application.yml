@@ -36,7 +36,8 @@ app:
     # s'il a changé) ; une déconnexion faite sur une autre instance est prise en compte au plus après ce délai.
     revocation-check-interval: ${SESSION_REVOCATION_CHECK_INTERVAL:PT1S}
   registration:
-    # Limite d'inscriptions par adresse IP cliente (anti-énumération et anti-création en masse).
+    # Limite par adresse IP cliente des inscriptions ET renvois de lien (compteur commun : ces requêtes envoient des
+    # emails ; anti-énumération, anti-création en masse et anti-envoi massif).
     max-attempts: ${REGISTER_MAX_ATTEMPTS:10}
     window: ${REGISTER_RATE_WINDOW:PT1H}
     # Preuve de travail exigée à l'inscription (bits à zéro en tête de SHA-256 ; ~2^n calculs dans le navigateur).
@@ -60,9 +61,14 @@ app:
     token-ttl: ${EMAIL_VERIFICATION_TTL:P1D}
     # Délai minimal entre deux envois de lien pour un même compte.
     resend-cooldown: ${EMAIL_VERIFICATION_RESEND_COOLDOWN:PT1M}
-    # Adresse publique de l'interface (préfixe compris) utilisée dans le lien. URL absolue recommandée
-    # (https://exemple.fr/) ; un chemin (/test/learn-ai/) est complété par l'hôte de la requête.
+    # Adresse publique de l'interface (préfixe compris) utilisée dans les liens des emails : URL absolue
+    # (https://exemple.fr/). Un chemin (/test/learn-ai/) est complété par l'en-tête Host de la requête,
+    # falsifiable : refusé au démarrage si APP_PUBLIC_URL_REQUIRED=true (valeur de l'image Docker).
     public-url: ${APP_PUBLIC_URL:/}
+    public-url-required: ${APP_PUBLIC_URL_REQUIRED:false}
+    # Comptes jamais confirmés : supprimés après cette durée (>= EMAIL_VERIFICATION_TTL) une fois leur lien expiré.
+    unverified-retention: ${UNVERIFIED_ACCOUNT_RETENTION:P7D}
+    purge-interval: ${UNVERIFIED_ACCOUNT_PURGE_INTERVAL:PT1H}
   mail:
     # Serveur SMTP. MAIL_HOST vide => aucun envoi, le lien est écrit dans le journal (développement).
     host: ${MAIL_HOST:}
@@ -80,6 +86,13 @@ app:
     # true => trace SMTP dans la sortie standard (contient l'authentification encodée : diagnostic uniquement).
     debug: ${MAIL_DEBUG:false}
     timeout: ${MAIL_TIMEOUT:PT10S}
+    # File d'envoi (collection email_outbox) : la requête n'attend pas le serveur SMTP ; échec => nouvelle
+    # tentative après MAIL_RETRY_DELAY (doublé à chaque échec), abandon après MAIL_MAX_ATTEMPTS tentatives.
+    outbox:
+      async: ${MAIL_ASYNC:true}
+      max-attempts: ${MAIL_MAX_ATTEMPTS:6}
+      retry-delay: ${MAIL_RETRY_DELAY:PT1M}
+      poll-interval: ${MAIL_OUTBOX_POLL_INTERVAL:PT30S}
   roadmap:
     # Chargement idempotent des roadmaps au démarrage (script d'initialisation) : un fichier JSON par roadmap.
     # ROADMAP_SEED_FILE (ancien nom, un seul fichier) reste accepté.

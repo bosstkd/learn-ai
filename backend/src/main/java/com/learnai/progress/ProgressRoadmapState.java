@@ -23,13 +23,12 @@ public class ProgressRoadmapState implements LearnerProgress {
     }
 
     /**
-     * Statut par cours (fonction pure) : VALIDATED l'emporte sur STARTED ; un document de l'ancien format validé
-     * par positionnement ne compte que pour son statut antérieur ({@link CourseProgress#learningStatus()}).
+     * Statut par cours (fonction pure) : VALIDATED l'emporte sur STARTED.
      */
     public static Map<String, ProgressStatus> learningStatuses(List<CourseProgress> documents) {
         Map<String, ProgressStatus> statuses = new HashMap<>();
         for (CourseProgress p : documents) {
-            ProgressStatus status = p.learningStatus();
+            ProgressStatus status = p.getStatus();
             if (status != null) {
                 statuses.merge(p.getCourseId(), status, (a, b) -> a == ProgressStatus.VALIDATED ? a : b);
             }

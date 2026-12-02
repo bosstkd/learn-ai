@@ -139,7 +139,7 @@ describe('RegisterView', () => {
   })
 
   it('displays the rate-limit message when too many sign-ups come from the same network', async () => {
-    const message = 'Too many sign-up attempts from your network. Please try again in 60 minutes.'
+    const message = 'Too many sign-up or email requests from your network. Please try again in 60 minutes.'
     fetchMock.mockReturnValueOnce(challenge())
       .mockReturnValue(jsonResponse(429, { message, errors: {} }, { 'Retry-After': '3600' }))
     const { wrapper, router, auth } = await mountAt('/register')

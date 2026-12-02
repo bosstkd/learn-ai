@@ -191,16 +191,14 @@ class ModuleUnlockIntegrationTest {
     }
 
     @Test
-    void examValidationOverridesAPlacementValidationAndIsIdempotent() throws Exception {
+    void examValidationUpdatesTheStartedDocumentAndIsIdempotent() throws Exception {
         String[] ada = registerLearner("ada@example.com");
-        progressRepository.save(new CourseProgress(ada[0], "python-basics", ProgressStatus.VALIDATED, Instant.now(),
-                ProgressSource.PLACEMENT));
+        progressRepository.save(new CourseProgress(ada[0], "python-basics", ProgressStatus.STARTED, Instant.now()));
         progressService.validateByExam(ada[0], "python-basics");
         progressService.validateByExam(ada[0], "python-basics");
         List<CourseProgress> saved = progressRepository.findByUserId(ada[0]);
         assertThat(saved).hasSize(1);
         assertThat(saved.get(0).getStatus()).isEqualTo(ProgressStatus.VALIDATED);
-        assertThat(saved.get(0).getSource()).isEqualTo(ProgressSource.LEARNING);
     }
 
     @Test

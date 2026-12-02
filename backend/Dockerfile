@@ -13,6 +13,8 @@ RUN useradd --system --uid 1001 app \
 WORKDIR /app
 # Production : refus de démarrer sans secret JWT (JWT_SECRET, ou JWT_SECRET_FILE généré sur un volume).
 ENV JWT_SECRET_REQUIRED=true
+# Production : liens des emails construits sur APP_PUBLIC_URL absolue, jamais sur l'en-tête Host (falsifiable).
+ENV APP_PUBLIC_URL_REQUIRED=true
 COPY --from=build /build/target/learn-ai-backend-*.jar /app/app.jar
 USER app
 EXPOSE 8080

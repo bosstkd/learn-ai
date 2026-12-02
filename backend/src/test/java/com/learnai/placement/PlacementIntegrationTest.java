@@ -24,9 +24,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.LegacyPlacementProgressMigration;
+import com.learnai.progress.LegacyProgressFormatMigration;
 import com.learnai.progress.ProgressService;
-import com.learnai.progress.ProgressSource;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.InMemoryMongo;
 import com.learnai.support.Sessions;
@@ -86,7 +85,7 @@ class PlacementIntegrationTest {
     private ProgressService progressService;
 
     @Autowired
-    private LegacyPlacementProgressMigration migration;
+    private LegacyProgressFormatMigration migration;
 
     @Autowired
     private PlacementResultStepIdMigration stepIds;
@@ -323,7 +322,7 @@ class PlacementIntegrationTest {
         // Le positionnement n'écrit rien dans course_progress : la progression d'apprentissage est intacte.
         Map<String, CourseProgress> after = progressByCourse();
         assertThat(after).containsOnlyKeys("python-basics", "python-oop-and-modules");
-        assertThat(after.get("python-basics").getSource()).isEqualTo(ProgressSource.LEARNING);
+        assertThat(after.get("python-basics").getStatus()).isEqualTo(ProgressStatus.VALIDATED);
         assertThat(after.get("python-oop-and-modules").getStatus()).isEqualTo(ProgressStatus.STARTED);
         authGet("/api/roadmap")
                 .andExpect(jsonPath("$.progress.validatedCourses").value(8))
@@ -365,24 +364,30 @@ class PlacementIntegrationTest {
     }
 
     @Test
-    void legacyPlacementProgressIsConvertedWithoutChangingTheRoadmap() throws Exception {
+    void legacyPlacementProgressIsConvertedAndItsFieldsRemoved() throws Exception {
         // Ancien format : positionnement PROGRAMMER écrit dans course_progress (un cours était commencé avant).
         submit(answers("llm-apps", 5, 0, 0, 0)).andExpect(status().isOk());
-        progressRepository.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now(),
-                ProgressSource.PLACEMENT));
-        mongoTemplate.getCollection("course_progress").insertOne(new Document("userId", userId)
+        var raw = mongoTemplate.getCollection("course_progress");
+        raw.insertOne(new Document("userId", userId).append("courseId", "python-basics").append("status", "VALIDATED")
+                .append("source", "PLACEMENT").append("updatedAt", new java.util.Date()));
+        raw.insertOne(new Document("userId", userId)
                 .append("courseId", "python-data-structures").append("status", "VALIDATED")
                 .append("source", "PLACEMENT").append("statusBeforePlacement", "STARTED")
                 .append("updatedAt", new java.util.Date()));
-        String before = authGet("/api/roadmap").andReturn().getResponse().getContentAsString();
+        // Format courant écrit avant cette story (source=LEARNING) : seul le champ est retiré.
+        raw.insertOne(new Document("userId", userId).append("courseId", "math-calculus").append("status", "STARTED")
+                .append("source", "LEARNING").append("updatedAt", new java.util.Date()));
+        assertThat(migration.remainingLegacyDocuments()).isEqualTo(3);
 
-        assertThat(migration.migrate()).isEqualTo(2);
+        assertThat(migration.migrate()).isEqualTo(3);
         assertThat(migration.migrate()).isZero();
+        assertThat(migration.remainingLegacyDocuments()).isZero();
         Map<String, CourseProgress> converted = progressByCourse();
-        assertThat(converted).containsOnlyKeys("python-data-structures");
+        assertThat(converted).containsOnlyKeys("python-data-structures", "math-calculus");
         assertThat(converted.get("python-data-structures").getStatus()).isEqualTo(ProgressStatus.STARTED);
-        assertThat(converted.get("python-data-structures").getSource()).isEqualTo(ProgressSource.LEARNING);
-        assertThat(authGet("/api/roadmap").andReturn().getResponse().getContentAsString()).isEqualTo(before);
+        assertThat(converted.get("math-calculus").getStatus()).isEqualTo(ProgressStatus.STARTED);
+        assertThat(raw.find(new Document("userId", userId)).into(new java.util.ArrayList<>()))
+                .allSatisfy(d -> assertThat(d).doesNotContainKeys("source", "statusBeforePlacement"));
         authGet("/api/roadmap")
                 .andExpect(jsonPath("$.steps[0].status").value("VALIDATED"))
                 .andExpect(jsonPath("$.steps[0].courses[*].validatedByPlacement").value(everyItem(org.hamcrest.Matchers.is(true))));

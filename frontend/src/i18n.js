@@ -57,7 +57,7 @@ export const messages = {
     'register.intro': 'Save your progress on the AI engineer roadmap.',
     'register.checkInbox': 'Check your inbox',
     'register.emailSentBefore': 'We sent an email to',
-    'register.emailSentAfter': '. Click the confirmation link to activate your account — you can log in once your email is confirmed.',
+    'register.emailSentAfter': '. It can take a few minutes to arrive. Click the confirmation link to activate your account — you can log in once your email is confirmed.',
     'register.existingAccountHint': 'If this address already has an account, the email explains how to sign in instead.',
     'register.emailNotSentBefore': 'We could not send the email to',
     'register.emailNotSentAfter': '. Please try again.',

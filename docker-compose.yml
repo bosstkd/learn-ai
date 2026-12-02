@@ -63,8 +63,9 @@ services:
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-learn AI}
       MAIL_DEBUG: ${MAIL_DEBUG:-false}
       EMAIL_VERIFICATION_TTL: ${EMAIL_VERIFICATION_TTL:-P1D}
-      # Adresse publique de l'interface pour le lien (URL absolue recommandée, sinon hôte de la requête + chemin).
-      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-/}
+      # Adresse publique de l'interface pour les liens des emails : URL absolue OBLIGATOIRE (image :
+      # APP_PUBLIC_URL_REQUIRED=true) ; par défaut le nom et le port HTTPS publics ci-dessous.
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${TLS_SERVER_NAME:-localhost}:${HTTPS_PORT:-443}${BASE_HREF:-/}}
     volumes:
       - backend-secrets:/var/lib/learnai
     depends_on:

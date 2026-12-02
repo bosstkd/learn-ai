@@ -1,7 +1,8 @@
 package com.learnai.auth;
 
-import com.learnai.mail.MailDeliveryException;
-import com.learnai.mail.VerificationMailer;
+import com.learnai.mail.EmailKind;
+import com.learnai.mail.MailQueue;
+import com.learnai.mail.OutgoingEmail;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +24,12 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 /**
  * Vérification de l'adresse email : à l'inscription, un jeton aléatoire (256 bits, usage unique,
  * valable {@code EMAIL_VERIFICATION_TTL}) est envoyé par email sous forme de lien
- * {@code <APP_PUBLIC_URL>verify-email?token=...}. Seul son SHA-256 est stocké.
+ * {@code <APP_PUBLIC_URL>verify-email?token=...}. Seul son SHA-256 est stocké sur le compte ; l'email passe par la
+ * file d'envoi ({@link MailQueue}) : aucune requête n'attend le serveur SMTP.
+ * <p>
+ * Adresse des liens : {@code APP_PUBLIC_URL} absolue (obligatoire si {@code APP_PUBLIC_URL_REQUIRED=true}, valeur de
+ * l'image Docker). Un chemin seul n'est accepté qu'hors production : il est alors complété par l'hôte de la requête
+ * (en-tête Host, falsifiable).
  */
 @Service
 public class EmailVerificationService {
@@ -32,21 +38,30 @@ public class EmailVerificationService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserRepository users;
-    private final VerificationMailer mailer;
+    private final MailQueue mail;
     private final Clock clock;
     private final Duration tokenTtl;
     private final Duration resendCooldown;
     private final String publicUrl;
 
-    public EmailVerificationService(UserRepository users, VerificationMailer mailer, Clock clock,
+    public EmailVerificationService(UserRepository users, MailQueue mail, Clock clock,
                                     @Value("${app.verification.token-ttl:P1D}") Duration tokenTtl,
                                     @Value("${app.verification.resend-cooldown:PT1M}") Duration resendCooldown,
-                                    @Value("${app.verification.public-url:/}") String publicUrl) {
+                                    @Value("${app.verification.public-url:/}") String publicUrl,
+                                    @Value("${app.verification.public-url-required:false}") boolean publicUrlRequired) {
         if (tokenTtl.isNegative() || tokenTtl.isZero() || resendCooldown.isNegative()) {
             throw new IllegalStateException("EMAIL_VERIFICATION_TTL must be positive.");
         }
+        if (!isAbsolute(normalizeBase(publicUrl))) {
+            if (publicUrlRequired) {
+                throw new IllegalStateException("APP_PUBLIC_URL must be an absolute URL (https://your-domain/) "
+                        + "when APP_PUBLIC_URL_REQUIRED=true: links in emails must not depend on the Host header.");
+            }
+            LOG.warn("APP_PUBLIC_URL ({}) is not an absolute URL: email links use the Host header of the request, "
+                    + "which a client can forge. Set an absolute APP_PUBLIC_URL in production.", publicUrl);
+        }
         this.users = users;
-        this.mailer = mailer;
+        this.mail = mail;
         this.clock = clock;
         this.tokenTtl = tokenTtl;
         this.resendCooldown = resendCooldown;
@@ -56,20 +71,15 @@ public class EmailVerificationService {
     /**
      * Génère un nouveau jeton (le précédent devient invalide), l'enregistre et envoie le lien.
      *
-     * @return {@code true} si l'email a été remis au serveur SMTP
+     * @return {@code true} si l'email a été mis en file d'envoi (envoyé en arrière-plan, avec nouvelles tentatives)
      */
     public boolean start(User user) {
         Instant now = Instant.now(clock);
         String token = newToken();
-        user.requireVerification(hash(token), now, now.plus(tokenTtl));
+        Instant expiresAt = now.plus(tokenTtl);
+        user.requireVerification(hash(token), now, expiresAt);
         users.save(user);
-        try {
-            mailer.sendVerification(user.getEmail(), link(token));
-            return true;
-        } catch (MailDeliveryException e) {
-            LOG.error("Verification email could not be sent to user {}", user.getId(), e);
-            return false;
-        }
+        return mail.enqueue(new OutgoingEmail(EmailKind.VERIFICATION, user.getEmail(), link(token), expiresAt));
     }
 
     /**
@@ -94,8 +104,8 @@ public class EmailVerificationService {
      *   {@code resendCooldown}.</li>
      * </ul>
      *
-     * @return {@code false} seulement si l'envoi a échoué (même sémantique que {@link #start}) ; {@code true}
-     * si un email a été envoyé ou si le précédent est trop récent
+     * @return {@code false} seulement si la mise en file a échoué (même sémantique que {@link #start}) ;
+     * {@code true} si un email a été mis en file ou si le précédent est trop récent
      */
     public boolean notifyExistingAccount(User user) {
         Instant now = Instant.now(clock);
@@ -107,13 +117,8 @@ public class EmailVerificationService {
         }
         user.markAccountNoticeSent(now);
         users.save(user);
-        try {
-            mailer.sendAccountExists(user.getEmail(), baseUrl() + "login");
-            return true;
-        } catch (MailDeliveryException e) {
-            LOG.error("Account-exists notice could not be sent to user {}", user.getId(), e);
-            return false;
-        }
+        return mail.enqueue(new OutgoingEmail(EmailKind.ACCOUNT_EXISTS, user.getEmail(), baseUrl() + "login",
+                now.plus(tokenTtl)));
     }
 
     private boolean recent(Instant sentAt, Instant now) {
@@ -129,16 +134,21 @@ public class EmailVerificationService {
                 .filter(u -> u.getVerificationExpiresAt() != null && u.getVerificationExpiresAt().isAfter(now))
                 .orElseThrow(InvalidVerificationTokenException::new);
         user.markEmailVerified(now);
-        return users.save(user);
+        User saved = users.save(user);
+        mail.cancel(saved.getEmail()); // un lien encore en file d'envoi est désormais inutile
+        return saved;
     }
 
-    /** Lien absolu : APP_PUBLIC_URL absolue, ou chemin complété par l'origine de la requête en cours. */
+    /**
+     * Lien absolu : APP_PUBLIC_URL absolue, ou (hors production, voir la classe) chemin complété par l'origine de la
+     * requête en cours. Calculé dans la requête, avant la mise en file.
+     */
     String link(String token) {
         return baseUrl() + "verify-email?token=" + token;
     }
 
     private String baseUrl() {
-        String base = publicUrl.startsWith("http://") || publicUrl.startsWith("https://")
+        String base = isAbsolute(publicUrl)
                 ? publicUrl
                 : ServletUriComponentsBuilder.fromCurrentServletMapping().replacePath(publicUrl)
                         .replaceQuery(null).build().toUriString();
@@ -146,6 +156,10 @@ public class EmailVerificationService {
             base += "/";
         }
         return base;
+    }
+
+    static boolean isAbsolute(String url) {
+        return url.startsWith("http://") || url.startsWith("https://");
     }
 
     static String normalizeBase(String url) {

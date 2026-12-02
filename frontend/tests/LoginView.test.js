@@ -69,6 +69,21 @@ describe('LoginView', () => {
     expect(wrapper.get('[data-test="resend-done"]').exists()).toBe(true)
   })
 
+  it('shows the network limit when too many emails were requested from this address', async () => {
+    const limit = 'Too many sign-up or email requests from your network. Please try again in 60 minutes.'
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(403, { message: 'Please confirm your email address.', errors: {} }))
+      .mockReturnValueOnce(jsonResponse(429, { message: limit, errors: {} }, { 'Retry-After': '3600' }))
+    const { wrapper } = await mountAt('/login')
+    await fill(wrapper, 'ada@example.com', 'secret123456')
+
+    await wrapper.get('[data-test="resend-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="resend-error"]').text()).toBe(limit)
+    expect(wrapper.find('[data-test="resend-done"]').exists()).toBe(false)
+  })
+
   it('does not offer to resend the email after invalid credentials', async () => {
     fetchMock.mockReturnValueOnce(jsonResponse(401, { message: 'Invalid email or password.', errors: {} }))
     const { wrapper } = await mountAt('/login')

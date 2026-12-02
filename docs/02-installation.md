@@ -34,8 +34,8 @@
 | `LOGIN_TRUSTED_DEVICE_TTL` | `P90D` | Durée de validité du cookie « appareil de confiance » posé après une connexion réussie : depuis cet appareil, les blocages d'adresse IP et de compte (attaque répartie) ne s'appliquent pas, seul un compteur propre à l'appareil (5 échecs) compte. `PT0S` : fonction désactivée. |
 | `SESSION_REVOCATION_CACHE_TTL` | `PT30S` | Durée pendant laquelle le backend garde en mémoire l'état (révoquée ou non) d'une session déjà vue. `PT0S` : lecture MongoDB à chaque requête. |
 | `SESSION_REVOCATION_CHECK_INTERVAL` | `PT1S` | Avec plusieurs instances du backend : intervalle maximal de relecture du compteur partagé de révocations (collection `session_revocation_versions`) ; une déconnexion faite sur une autre instance est prise en compte dans ce délai. `PT0S` : relecture à chaque requête authentifiée. |
-| `REGISTER_MAX_ATTEMPTS` | `10` | Inscriptions tentées au plus par adresse IP cliente et par fenêtre (au-delà : 429) |
-| `REGISTER_RATE_WINDOW` | `PT1H` | Durée de la fenêtre de limitation des inscriptions (format ISO-8601) |
+| `REGISTER_MAX_ATTEMPTS` | `10` | Requêtes qui déclenchent un email (inscriptions **et** renvois du lien de vérification, compteur commun) au plus par adresse IP cliente et par fenêtre (au-delà : 429) |
+| `REGISTER_RATE_WINDOW` | `PT1H` | Durée de la fenêtre de limitation des inscriptions et renvois (format ISO-8601) |
 | `REGISTER_POW_DIFFICULTY` | `17` | Preuve de travail exigée à chaque inscription : nombre de bits à zéro en tête de l'empreinte SHA-256 à trouver par le navigateur (environ 2^n calculs ; +1 double le temps, 17 ≈ 0,5 s en moyenne sur un ordinateur récent). `0` = désactivée. Entre 0 et 30. |
 | `REGISTER_CHALLENGE_TTL` | `PT10M` | Durée de validité d'un défi d'inscription (usage unique) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) les roadmaps au démarrage. `false` pour désactiver. |
@@ -56,10 +56,17 @@
 | `MAIL_STARTTLS` | `true` | STARTTLS obligatoire (port 587) |
 | `MAIL_SSL` | `false` | TLS implicite (port 465) ; remplace STARTTLS |
 | `MAIL_DEBUG` | `false` | Trace de la conversation SMTP dans la sortie du backend. **Diagnostic uniquement** : la trace contient l'authentification (encodée en Base64, donc lisible). |
-| `MAIL_TIMEOUT` | `PT10S` | Délai maximal de connexion/lecture/écriture SMTP |
+| `MAIL_TIMEOUT` | `PT10S` | Délai maximal de connexion/lecture/écriture SMTP (l'envoi se fait en arrière-plan : une requête ne l'attend jamais) |
+| `MAIL_ASYNC` | `true` | Envoi des emails en arrière-plan depuis la file `email_outbox`. `false` : envoi dans la requête (tests uniquement) ; les échecs restent retentés par la file. |
+| `MAIL_MAX_ATTEMPTS` | `6` | Tentatives d'envoi d'un email avant abandon (journalisé) |
+| `MAIL_RETRY_DELAY` | `PT1M` | Délai avant la première nouvelle tentative, doublé à chaque échec (1, 2, 4, 8, 16 min par défaut) |
+| `MAIL_OUTBOX_POLL_INTERVAL` | `PT30S` | Intervalle de reprise des emails dus (nouvelles tentatives, envois interrompus par un redémarrage) |
 | `EMAIL_VERIFICATION_TTL` | `P1D` | Durée de validité d'un lien de vérification |
 | `EMAIL_VERIFICATION_RESEND_COOLDOWN` | `PT1M` | Délai minimal entre deux envois de lien pour un même compte |
-| `APP_PUBLIC_URL` | `/` | Adresse publique de l'interface, préfixe compris, utilisée dans le lien de vérification. URL absolue recommandée en production (ex. `https://learnai.example.org/`) ; un chemin (ex. `/test/learn-ai/`) est complété par le protocole et l'hôte de la requête d'inscription. |
+| `UNVERIFIED_ACCOUNT_RETENTION` | `P7D` | Un compte jamais confirmé est supprimé après cette durée (comptée depuis l'inscription), une fois son dernier lien expiré ; l'adresse redevient libre. Au moins `EMAIL_VERIFICATION_TTL`. |
+| `UNVERIFIED_ACCOUNT_PURGE_INTERVAL` | `PT1H` | Intervalle de la purge des comptes jamais confirmés |
+| `APP_PUBLIC_URL` | `/` | Adresse publique de l'interface, préfixe compris, utilisée dans les liens des emails. **URL absolue obligatoire en production** (ex. `https://learnai.example.org/`). Un chemin (ex. `/test/learn-ai/`) est complété par l'en-tête `Host` de la requête, qu'un client peut falsifier pour piéger un lien : accepté seulement si `APP_PUBLIC_URL_REQUIRED=false` (avertissement au démarrage). |
+| `APP_PUBLIC_URL_REQUIRED` | `false` (`true` dans l'image Docker) | `true` : le backend refuse de démarrer si `APP_PUBLIC_URL` n'est pas une URL absolue (`http://` ou `https://`). |
 | `EXAM_PATTERN` | `classpath*:exams/*.json` | Examens des cours (un fichier JSON par cours, nom = identifiant du cours), validés au démarrage. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
@@ -81,7 +88,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 |---|---|---|
 | `JWT_SECRET` | vide | Transmis au backend (recommandé en recette, dans `.env`) |
 | `JWT_SECRET_FILE` | `/var/lib/learnai/jwt-secret` | Transmis au backend : secret généré au premier démarrage dans le volume nommé `backend-secrets` si `JWT_SECRET` est vide. Définir `JWT_SECRET_FILE=` (vide) dans `.env` pour exiger `JWT_SECRET`. |
-| `REGISTER_MAX_ATTEMPTS`, `REGISTER_RATE_WINDOW`, `REGISTER_POW_DIFFICULTY` | `10`, `PT1H`, `17` | Transmis au backend (limitation des inscriptions par IP) |
+| `REGISTER_MAX_ATTEMPTS`, `REGISTER_RATE_WINDOW`, `REGISTER_POW_DIFFICULTY` | `10`, `PT1H`, `17` | Transmis au backend (limitation des inscriptions et renvois de lien par IP) |
 | `JWT_TTL` | `P7D` | Transmis au backend (expiration des sessions après inactivité) |
 | `JWT_RENEW_AFTER` | `PT1H` | Transmis au backend (délai de renouvellement des jetons) |
 | `JWT_MAX_SESSION_AGE` | `P30D` | Transmis au backend (durée maximale absolue d'une session) |
@@ -91,7 +98,8 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_ADDRESS` | `smtp.ionos.fr`, `587`, boîte IONOS du projet | Transmis au backend (envoi des emails de vérification) |
 | `MAIL_PASSWORD` | vide | Transmis au backend. **À définir dans `.env`** : sans lui, l'envoi échoue et aucun nouveau compte ne peut être activé. |
 | `MAIL_PROTOCOL`, `MAIL_AUTH`, `MAIL_STARTTLS`, `MAIL_SSL`, `MAIL_DEBUG`, `MAIL_FROM_NAME`, `EMAIL_VERIFICATION_TTL` | voir backend (`MAIL_DEBUG` : `false`) | Transmis au backend |
-| `APP_PUBLIC_URL` | `/` (recette), `/test/learn-ai/` (test) | Transmis au backend (base du lien de vérification) |
+| `APP_PUBLIC_URL` | `https://${TLS_SERVER_NAME}:${HTTPS_PORT}${BASE_HREF}` (recette, soit `https://localhost:443/`), `/test/learn-ai/` (test) | Transmis au backend (base des liens des emails) |
+| `APP_PUBLIC_URL_REQUIRED` | valeur de l'image (`true`) en recette, `false` en test | Test uniquement : l'hôte public n'y est pas connu, le lien est complété par l'en-tête `Host` |
 | `TRUSTED_PROXIES` | vide (recette), `10.0.0.0/8 172.16.0.0/12 192.168.0.0/16` (test) | Transmis au conteneur web (adresse cliente réelle derrière un proxy amont) |
 | `MONGO_IMAGE` | `mongo:4.4` (choisie automatiquement par `scripts/deploy.sh`) | Image MongoDB. 4.4 n'est plus maintenue mais ne requiert pas l'instruction CPU AVX ; **cible : `mongo:7`** sur un processeur compatible (voir « Passer à MongoDB 7 »). |
 | `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
@@ -225,7 +233,9 @@ APP_PUBLIC_URL=https://recette.example.org/
 MAIL_PASSWORD=<mot de passe de la boîte d'envoi>
 ```
 
-Sans `MAIL_PASSWORD`, les inscriptions aboutissent mais l'email de vérification n'est pas envoyé (erreur dans le journal du backend) et les nouveaux comptes ne peuvent pas être activés.
+Sans `MAIL_PASSWORD`, les inscriptions aboutissent mais l'email de vérification n'est pas envoyé (nouvelles tentatives puis abandon, erreurs dans le journal du backend) et les nouveaux comptes ne peuvent pas être activés.
+
+`APP_PUBLIC_URL` doit être l'adresse publique réelle (sans elle, le défaut `https://<TLS_SERVER_NAME>:<HTTPS_PORT>/` est utilisé) : l'image refuse de démarrer avec un simple chemin.
 
 2. Démarrer toute l'application en une commande :
 
@@ -300,7 +310,7 @@ docker compose -f docker-compose.devpilot.yml up -d --build
 
 Même pile, mais `web` écoute en HTTP sur le port 8080 (déclaré avec `expose`, aucun port publié) : un reverse proxy HTTPS amont doit être placé devant. L'interface est construite pour le préfixe `/test/learn-ai/` ; le proxy doit retirer ce préfixe avant de transmettre la requête.
 
-Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (fichier `.env` ou variables de DevPilot) pour que les emails de vérification partent. Le lien envoyé vaut par défaut `<protocole et hôte de la requête>/test/learn-ai/verify-email?token=…` ; définir `APP_PUBLIC_URL` (URL absolue) si l'hôte vu par le backend n'est pas l'hôte public.
+Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (fichier `.env` ou variables de DevPilot) pour que les emails de vérification partent. Le lien envoyé vaut par défaut `<protocole et hôte de la requête>/test/learn-ai/verify-email?token=…` (`APP_PUBLIC_URL_REQUIRED=false` : environnement de test seulement, l'en-tête `Host` étant falsifiable) ; définir `APP_PUBLIC_URL` (URL absolue) dès que l'hôte public est connu.
 
 ## Sauvegarde et restauration
 

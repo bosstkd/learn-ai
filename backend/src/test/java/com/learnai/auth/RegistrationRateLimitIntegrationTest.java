@@ -65,6 +65,40 @@ class RegistrationRateLimitIntegrationTest {
                 .content(objectMapper.writeValueAsString(new RegisterRequest(email, PASSWORD))));
     }
 
+    private ResultActions resend(String ip, String email) throws Exception {
+        return mvc.perform(post("/api/auth/resend-verification")
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new ResendVerificationRequest(email))));
+    }
+
+    @Test
+    void resendRequestsAreLimitedPerAddressWhateverTheEmail() throws Exception {
+        // Adresses inexistantes ou différentes à chaque fois : le délai par compte ne protège pas, la limite par IP oui.
+        resend("203.0.113.7", "x1@example.com").andExpect(status().isAccepted());
+        resend("203.0.113.7", "x2@example.com").andExpect(status().isAccepted());
+        resend("203.0.113.7", "x3@example.com").andExpect(status().isAccepted());
+
+        resend("203.0.113.7", "x4@example.com")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
+        resend("203.0.113.8", "x4@example.com").andExpect(status().isAccepted());
+    }
+
+    @Test
+    void registrationAndResendShareTheSameBudgetPerAddress() throws Exception {
+        register("203.0.113.9", "b1@example.com").andExpect(status().isCreated());
+        resend("203.0.113.9", "b1@example.com").andExpect(status().isAccepted());
+        resend("203.0.113.9", "b1@example.com").andExpect(status().isAccepted());
+
+        register("203.0.113.9", "b2@example.com").andExpect(status().isTooManyRequests());
+        resend("203.0.113.9", "b1@example.com").andExpect(status().isTooManyRequests());
+        assertThat(users.findByEmail("b2@example.com")).isEmpty();
+    }
+
     @Test
     void fourthAttemptFromTheSameAddressIsRejectedWith429AndNoAccountIsCreated() throws Exception {
         register("203.0.113.1", "a1@example.com").andExpect(status().isCreated());

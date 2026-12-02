@@ -26,9 +26,12 @@ Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'
 
 ### Email non reçu ou lien expiré
 
+- L'email peut mettre quelques minutes à arriver : en cas de panne passagère du serveur d'envoi, l'application réessaie automatiquement pendant une trentaine de minutes.
 - Regardez dans le dossier des courriers indésirables (spam).
 - Cliquez sur **Resend the confirmation email** : ce bouton apparaît sur la page **Check your inbox**, sur la page **Log in** quand la connexion est refusée faute de confirmation, et sur la page **Email confirmation** si le lien est invalide ou expiré (saisissez alors votre email). Le message **If this account still needs to be confirmed, a new link is on its way.** s'affiche. Seul le dernier lien reçu est valable ; un nouvel envoi n'est possible qu'une fois par minute.
-- Si la page indique **we could not send the confirmation email**, le serveur d'envoi était indisponible : votre compte est bien créé, réessayez avec **Resend the confirmation email** un peu plus tard.
+- Si la page indique **We could not send the email**, l'envoi n'a pas pu être préparé : votre compte est bien créé, réessayez avec **Resend the confirmation email** un peu plus tard.
+- Inscriptions et renvois de lien sont limités à 10 par heure depuis un même réseau : au-delà, attendez le délai indiqué.
+- Un compte jamais confirmé est supprimé automatiquement au bout de 7 jours (une fois le dernier lien expiré) : il suffit alors de vous inscrire à nouveau avec la même adresse.
 
 ## Trouver son niveau de départ (questionnaire de positionnement)
 
@@ -185,7 +188,7 @@ Un cours verrouillé n'a pas d'examen accessible : la liste des cours à valider
 | Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
 | Password must contain at least 12 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
-| Too many sign-up attempts from your network. Please try again in N minutes. | Trop de créations de compte ont été tentées depuis votre réseau (10 par heure au plus). | Attendre le délai indiqué, puis recommencer. |
+| Too many sign-up or email requests from your network. Please try again in N minutes. | Trop de créations de compte ou de renvois du lien de confirmation ont été demandés depuis votre réseau (10 par heure au plus, au total). | Attendre le délai indiqué, puis recommencer. |
 | Please confirm your email address before signing in. Check your inbox for the verification link. | Le mot de passe est correct mais l'adresse email n'a pas encore été confirmée. | Cliquer sur le lien reçu par email, ou sur **Resend the confirmation email**. |
 | This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |

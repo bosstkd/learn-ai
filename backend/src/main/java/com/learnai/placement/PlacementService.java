@@ -96,7 +96,7 @@ public class PlacementService {
 
         // Cours maîtrisés, hors cours déjà validés par examen (ceux-là restent « validés par l'apprentissage »).
         Set<String> validatedByExam = progressRepository.findByUserId(userId).stream()
-                .filter(p -> p.learningStatus() == ProgressStatus.VALIDATED)
+                .filter(p -> p.getStatus() == ProgressStatus.VALIDATED)
                 .map(CourseProgress::getCourseId)
                 .collect(Collectors.toSet());
         Map<String, Course> courseById = courses.stream().collect(Collectors.toMap(Course::getId, Function.identity()));

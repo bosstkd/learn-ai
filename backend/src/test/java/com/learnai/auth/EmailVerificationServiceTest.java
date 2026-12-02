@@ -6,7 +6,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.learnai.mail.VerificationMailer;
+import com.learnai.mail.EmailKind;
+import com.learnai.mail.MailQueue;
+import com.learnai.mail.OutgoingEmail;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.time.Clock;
@@ -25,22 +27,30 @@ class EmailVerificationServiceTest {
     private final UserRepository repo = mock(UserRepository.class);
     private final List<String> links = new ArrayList<>();
     private final List<String> notices = new ArrayList<>();
-    private final VerificationMailer mailer = new VerificationMailer() {
+    private final List<OutgoingEmail> queued = new ArrayList<>();
+    private final List<String> cancelled = new ArrayList<>();
+    private final MailQueue mailer = new MailQueue() {
         @Override
-        public void sendVerification(String to, String link) {
-            links.add(link);
+        public boolean enqueue(OutgoingEmail email) {
+            queued.add(email);
+            (email.kind() == EmailKind.VERIFICATION ? links : notices).add(email.link());
+            return true;
         }
 
         @Override
-        public void sendAccountExists(String to, String signInLink) {
-            notices.add(signInLink);
+        public void cancel(String to) {
+            cancelled.add(to);
         }
     };
 
     private EmailVerificationService service(String publicUrl) {
+        return service(publicUrl, true);
+    }
+
+    private EmailVerificationService service(String publicUrl, boolean required) {
         when(repo.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
         return new EmailVerificationService(repo, mailer, Clock.fixed(NOW, ZoneOffset.UTC),
-                Duration.ofDays(1), Duration.ofMinutes(1), publicUrl);
+                Duration.ofDays(1), Duration.ofMinutes(1), publicUrl, required);
     }
 
     @Test
@@ -54,6 +64,51 @@ class EmailVerificationServiceTest {
         assertThat(user.isEmailVerified()).isFalse();
         assertThat(user.getVerificationExpiresAt()).isEqualTo(NOW.plus(Duration.ofDays(1)));
         assertThat(user.getVerificationSentAt()).isEqualTo(NOW);
+        // Mis en file (aucun appel SMTP dans la requête), abandonné à l'expiration du lien.
+        assertThat(queued).singleElement().satisfies(e -> {
+            assertThat(e.kind()).isEqualTo(EmailKind.VERIFICATION);
+            assertThat(e.to()).isEqualTo("ada@example.com");
+            assertThat(e.expiresAt()).isEqualTo(NOW.plus(Duration.ofDays(1)));
+        });
+    }
+
+    @Test
+    void aRelativePublicUrlIsRefusedWhenAnAbsoluteOneIsRequired() {
+        assertThatThrownBy(() -> service("/test/learn-ai/", true))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("APP_PUBLIC_URL");
+        assertThatThrownBy(() -> service("", true)).isInstanceOf(IllegalStateException.class);
+        assertThat(service("https://learn.example.org/", true)).isNotNull();
+        assertThat(service("/test/learn-ai/", false)).as("hors production : accepté (avertissement)").isNotNull();
+    }
+
+    @Test
+    void aRelativePublicUrlIsCompletedWithTheRequestHostOnlyOutsideProduction() {
+        org.springframework.mock.web.MockHttpServletRequest request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.setServerName("attacker.example");
+        request.setServerPort(443);
+        request.setScheme("https");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
+        try {
+            assertThat(service("https://learn.example.org/", true).link("t"))
+                    .as("URL absolue : l'en-tête Host est ignoré").isEqualTo("https://learn.example.org/verify-email?token=t");
+            assertThat(service("/test/learn-ai/", false).link("t"))
+                    .isEqualTo("https://attacker.example/test/learn-ai/verify-email?token=t");
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    void confirmingTheEmailCancelsALinkStillWaitingInTheQueue() {
+        EmailVerificationService service = service("https://x.org/");
+        User user = new User("ada@example.com", "hash", NOW);
+        user.requireVerification(EmailVerificationService.hash("tok"), NOW, NOW.plusSeconds(60));
+        when(repo.findByVerificationTokenHash(EmailVerificationService.hash("tok"))).thenReturn(Optional.of(user));
+
+        service.confirm("tok");
+
+        assertThat(cancelled).containsExactly("ada@example.com");
     }
 
     @Test
@@ -125,6 +180,6 @@ class EmailVerificationServiceTest {
     @Test
     void invalidTtlIsRefusedAtStartup() {
         assertThatThrownBy(() -> new EmailVerificationService(repo, mailer, Clock.systemUTC(),
-                Duration.ZERO, Duration.ofMinutes(1), "/")).isInstanceOf(IllegalStateException.class);
+                Duration.ZERO, Duration.ofMinutes(1), "https://x.org/", true)).isInstanceOf(IllegalStateException.class);
     }
 }

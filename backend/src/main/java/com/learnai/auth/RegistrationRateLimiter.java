@@ -13,9 +13,10 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 /**
- * Limitation de débit de {@code POST /api/auth/register} : au plus {@code maxAttempts} tentatives
- * (10 par défaut) par adresse IP et par fenêtre fixe {@code window} (1 heure par défaut), réussies ou
- * non (une inscription avec un email existant compte aussi : elle limite les avis envoyés à son titulaire).
+ * Limitation de débit, par adresse IP, des requêtes qui déclenchent un email : {@code POST /api/auth/register} et
+ * {@code POST /api/auth/resend-verification} partagent un même compteur : au plus {@code maxAttempts} requêtes
+ * (10 par défaut) par fenêtre fixe {@code window} (1 heure par défaut), réussies ou non (une inscription avec un
+ * email existant compte aussi : elle limite les avis envoyés à son titulaire).
  * Compteur partagé entre instances (MongoDB, incrément atomique).
  */
 @Service

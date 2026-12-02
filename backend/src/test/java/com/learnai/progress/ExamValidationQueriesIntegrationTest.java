@@ -136,17 +136,15 @@ class ExamValidationQueriesIntegrationTest {
         placements.save(placementValidating(PYTHON));
         RoadmapService.LearnerRoadmap snapshot = roadmapService.learnerRoadmapForCourse(USER, "math-linear-algebra");
         placements.save(placementValidating(List.of()));
-        // Document antérieur (ancien format) relu par la validation : il doit être rétabli tel quel.
-        CourseProgress legacy = new CourseProgress(USER, "math-linear-algebra", ProgressStatus.VALIDATED,
-                Instant.parse("2026-01-01T00:00:00Z"), ProgressSource.PLACEMENT);
-        progress.save(legacy);
+        // Document antérieur (cours commencé) relu par la validation : il doit être rétabli tel quel.
+        progress.save(new CourseProgress(USER, "math-linear-algebra", ProgressStatus.STARTED,
+                Instant.parse("2026-01-01T00:00:00Z")));
 
         assertThatThrownBy(() -> progressService.validateByExam(USER, snapshot, "math-linear-algebra"))
                 .isInstanceOf(com.learnai.course.CourseLockedException.class);
         CourseProgress restored = progress.findByUserIdAndCourseId(USER, "math-linear-algebra").orElseThrow();
-        assertThat(restored.getSource()).isEqualTo(ProgressSource.PLACEMENT);
+        assertThat(restored.getStatus()).isEqualTo(ProgressStatus.STARTED);
         assertThat(restored.getUpdatedAt()).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
-        assertThat(restored.learningStatus()).isNull();
     }
 
     @Test
@@ -179,8 +177,6 @@ class ExamValidationQueriesIntegrationTest {
         List<CourseProgress> stored = progress.findByUserId(USER);
         assertThat(stored).hasSize(1);
         assertThat(stored.get(0).getStatus()).isEqualTo(ProgressStatus.VALIDATED);
-        assertThat(stored.get(0).getSource()).isEqualTo(ProgressSource.LEARNING);
-        assertThat(stored.get(0).learningStatus()).isEqualTo(ProgressStatus.VALIDATED);
     }
 
     @Test

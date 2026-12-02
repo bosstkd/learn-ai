@@ -3,7 +3,6 @@ package com.learnai.roadmap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.learnai.progress.CourseProgress;
-import com.learnai.progress.ProgressSource;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -151,10 +150,8 @@ class RoadmapServiceTest {
         java.time.Instant now = java.time.Instant.now();
         CourseProgress exam = new CourseProgress("u", "c11", ProgressStatus.VALIDATED, now);
         CourseProgress started = new CourseProgress("u", "c21", ProgressStatus.STARTED, now);
-        // Ancien format : validé par positionnement, sans progression avant => ne compte pas en apprentissage.
-        CourseProgress legacy = new CourseProgress("u", "c22", ProgressStatus.VALIDATED, now, ProgressSource.PLACEMENT);
         RoadmapService.EffectiveProgress e = RoadmapService.effectiveProgress(
-                com.learnai.progress.ProgressRoadmapState.learningStatuses(List.of(exam, started, legacy)),
+                com.learnai.progress.ProgressRoadmapState.learningStatuses(List.of(exam, started)),
                 java.util.Set.of("c11", "c12", "c21"));
         assertThat(e.progress()).isEqualTo(Map.of("c11", ProgressStatus.VALIDATED, "c12", ProgressStatus.VALIDATED,
                 "c21", ProgressStatus.VALIDATED));
@@ -162,7 +159,7 @@ class RoadmapServiceTest {
         assertThat(e.validatedByPlacement()).containsExactlyInAnyOrder("c12", "c21");
 
         RoadmapService.EffectiveProgress none = RoadmapService.effectiveProgress(
-                com.learnai.progress.ProgressRoadmapState.learningStatuses(List.of(exam, started, legacy)),
+                com.learnai.progress.ProgressRoadmapState.learningStatuses(List.of(exam, started)),
                 java.util.Set.of());
         assertThat(none.progress()).isEqualTo(Map.of("c11", ProgressStatus.VALIDATED, "c21", ProgressStatus.STARTED));
         assertThat(none.validatedByPlacement()).isEmpty();

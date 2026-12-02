@@ -62,14 +62,14 @@ Réponses :
 
 | Code | Cas | Corps |
 |---|---|---|
-| 201 | Compte créé, en attente de confirmation de l'email — **ou email déjà utilisé** (réponse identique, voir ci-dessous) | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` vaut `false` si le serveur SMTP a échoué (renvoi possible) |
+| 201 | Compte créé, en attente de confirmation de l'email — **ou email déjà utilisé** (réponse identique, voir ci-dessous) | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` : email mis en file d'envoi (envoyé en arrière-plan, nouvelles tentatives si le serveur SMTP échoue ; la réponse n'attend jamais le serveur SMTP) ; `false` seulement si la mise en file a échoué (renvoi possible) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 400 | Preuve de travail absente, incorrecte, expirée, déjà utilisée ou émise avant une hausse de la difficulté | `{ "message": "The sign-up check failed or expired. Please try again.", "errors": {} }` ; aucun compte créé |
-| 429 | Trop d'inscriptions depuis la même adresse IP | `{ "message": "Too many sign-up attempts from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
+| 429 | Trop d'inscriptions ou de renvois de lien depuis la même adresse IP | `{ "message": "Too many sign-up or email requests from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
 
 Email déjà utilisé : pour ne pas révéler l'existence d'un compte (énumération), la réponse est la même 201 qu'une création (même corps, même temps de traitement : un hachage BCrypt est calculé dans les deux cas). Le compte existant n'est pas modifié (le mot de passe envoyé est ignoré) ; seul le titulaire de l'adresse est prévenu par email : nouveau lien de vérification si le compte n'est pas encore confirmé, sinon un avis « You already have a learn AI account » avec le lien de connexion (au plus un par `EMAIL_VERIFICATION_RESEND_COOLDOWN`). Il n'y a plus de réponse 409.
 
-Limitation de débit : au plus 10 tentatives (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), réussies ou non (une inscription avec un email existant ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail.
+Limitation de débit : au plus 10 requêtes (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), compteur commun à l'inscription et au renvoi du lien (`resend-verification`), réussies ou non (une inscription avec un email existant ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail.
 
 ## POST /api/auth/verify-email
 
@@ -96,8 +96,9 @@ Envoie un nouveau lien de vérification (le précédent devient invalide). Accè
 
 | Code | Cas | Corps |
 |---|---|---|
-| 202 | Toujours (compte inconnu, déjà confirmé, ou dernier envoi datant de moins d'une minute : aucun envoi, sans que la réponse le révèle) | vide |
+| 202 | Toujours (compte inconnu, déjà confirmé, ou dernier envoi datant de moins d'une minute : aucun envoi, sans que la réponse le révèle) ; l'email est mis en file d'envoi | vide |
 | 400 | Email absent ou invalide | `ApiError`, `errors.email` |
+| 429 | Limite de l'adresse IP atteinte (même compteur que l'inscription : 10 par heure), que le compte existe ou non | Comme l'inscription, en-tête `Retry-After` |
 
 ## POST /api/auth/login
 

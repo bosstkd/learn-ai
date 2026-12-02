@@ -48,7 +48,7 @@ public class AuthController {
     }
 
     /**
-     * 429 au-delà de REGISTER_MAX_ATTEMPTS tentatives par IP et par REGISTER_RATE_WINDOW (comptée avant la
+     * 429 au-delà de REGISTER_MAX_ATTEMPTS tentatives (inscriptions et renvois de lien) par IP et par REGISTER_RATE_WINDOW (comptée avant la
      * preuve) ; 400 si la preuve de travail ({@code proof}) est absente, invalide, expirée ou rejouée.
      */
     @PostMapping("/register")
@@ -66,9 +66,14 @@ public class AuthController {
         return open(authService.verifyEmail(request.token()), http, response);
     }
 
-    /** Renvoie un lien si le compte existe et n'est pas vérifié. Toujours 202 (pas d'énumération). */
+    /**
+     * Renvoie un lien si le compte existe et n'est pas vérifié : 202 (pas d'énumération). Compte dans la même limite
+     * par adresse IP que l'inscription (les deux déclenchent des emails) : 429 au-delà, que le compte existe ou non.
+     */
     @PostMapping("/resend-verification")
-    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request,
+                                                   HttpServletRequest http) {
+        registrationLimiter.acquire(http.getRemoteAddr());
         verification.resend(request.email());
         return ResponseEntity.accepted().build();
     }

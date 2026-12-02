@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.learnai.placement.PlacementResultStepIdMigration;
 import com.learnai.placement.PlacementResultVersionMigration;
-import com.learnai.progress.LegacyPlacementProgressMigration;
+import com.learnai.progress.LegacyProgressFormatMigration;
 import com.learnai.support.InMemoryMongo;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -35,9 +35,9 @@ class DataMigrationRunnerIntegrationTest {
 
     @Test
     void migrationsRanAtStartupAreJournaledAndNotRunAgain() {
-        assertThat(runner.known()).containsExactly(LegacyPlacementProgressMigration.ID,
-                PlacementResultStepIdMigration.ID, PlacementResultVersionMigration.ID,
-                com.learnai.auth.UncheckedPasswordSessionsMigration.ID);
+        assertThat(runner.known()).containsExactly(PlacementResultStepIdMigration.ID,
+                PlacementResultVersionMigration.ID, com.learnai.auth.UncheckedPasswordSessionsMigration.ID,
+                LegacyProgressFormatMigration.ID);
         assertThat(runner.applied()).containsAll(runner.known());
         assertThat(runner.runPending()).isEmpty();
 

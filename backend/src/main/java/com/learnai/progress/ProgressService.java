@@ -48,8 +48,8 @@ public class ProgressService {
     }
 
     /**
-     * Validation par examen réussi : marque le cours VALIDATED (origine LEARNING, y compris s'il était validé
-     * par positionnement) et renvoie les modules débloqués. 2 lectures (progression, positionnement) + 1 écriture
+     * Validation par examen réussi : marque le cours VALIDATED (y compris s'il était validé par
+     * positionnement : la validation par examen l'emporte) et renvoie les modules débloqués. 2 lectures (progression, positionnement) + 1 écriture
      * atomique (+ 1 relecture du positionnement si l'accès au cours en dépend) : l'état « après » est calculé en
      * mémoire.
      *
@@ -116,11 +116,7 @@ public class ProgressService {
         }
         Update restore = new Update()
                 .set("status", previous.getStatus())
-                .set("source", previous.getSource())
                 .set("updatedAt", previous.getUpdatedAt());
-        if (previous.getStatusBeforePlacement() != null) {
-            restore.set("statusBeforePlacement", previous.getStatusBeforePlacement());
-        }
         mongo.updateFirst(ours, restore, CourseProgress.class);
     }
 
@@ -166,9 +162,7 @@ public class ProgressService {
         Query query = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId));
         Update update = new Update()
                 .set("status", ProgressStatus.VALIDATED)
-                .set("source", ProgressSource.LEARNING)
-                .set("updatedAt", at)
-                .unset("statusBeforePlacement");
+                .set("updatedAt", at);
         return mongo.findAndModify(query, update, FindAndModifyOptions.options().upsert(true).returnNew(false),
                 CourseProgress.class);
     }

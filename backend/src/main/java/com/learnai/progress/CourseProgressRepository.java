@@ -9,6 +9,4 @@ public interface CourseProgressRepository extends MongoRepository<CourseProgress
     List<CourseProgress> findByUserId(String userId);
 
     Optional<CourseProgress> findByUserIdAndCourseId(String userId, String courseId);
-
-    List<CourseProgress> findBySource(ProgressSource source);
 }

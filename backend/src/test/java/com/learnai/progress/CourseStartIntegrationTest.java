@@ -87,7 +87,6 @@ class CourseStartIntegrationTest {
 
         CourseProgress saved = progress.findByUserIdAndCourseId(userId, "python-basics").orElseThrow();
         assertThat(saved.getStatus()).isEqualTo(ProgressStatus.STARTED);
-        assertThat(saved.getSource()).isEqualTo(ProgressSource.LEARNING);
         mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
                 .andExpect(jsonPath("$.steps[0].status").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.steps[0].courses[0].status").value("IN_PROGRESS"))
