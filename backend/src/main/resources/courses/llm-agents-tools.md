@@ -18,7 +18,7 @@ Three ingredients make up almost every agent:
 - **A loop** with memory: the growing conversation that records every action and observation.
 
 Agents are useful when the path to the answer is not known in advance: research tasks, debugging, data
-analysis across several sources, or multi-step workflows such as "find the failing order, refund it and
+analysis across several sources, or multistep workflows such as "find the failing order, refund it and
 notify the customer". When the steps are fixed and known, a simple **workflow** (a hard-coded chain of model
 calls) is cheaper, faster and easier to test. A good rule of thumb: start with the simplest design that
 works and add autonomy only when it clearly pays off.

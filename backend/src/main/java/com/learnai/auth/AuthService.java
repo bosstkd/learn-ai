@@ -21,12 +21,15 @@ public class AuthService {
     private final LoginAttemptService loginAttempts;
     private final EmailVerificationService verification;
     private final SessionService sessionService;
+    private final PasswordResetService passwordResets;
     private final Clock clock;
     private volatile String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, LoginAttemptService loginAttempts,
-                       EmailVerificationService verification, SessionService sessionService, Clock clock) {
+                       EmailVerificationService verification, SessionService sessionService,
+                       PasswordResetService passwordResets, Clock clock) {
+        this.passwordResets = passwordResets;
         this.sessionService = sessionService;
         this.userRepository = userRepository;
         this.verification = verification;
@@ -135,7 +138,29 @@ public class AuthService {
         if (request.newPassword().equals(request.currentPassword())) {
             throw new InvalidPasswordException("newPassword", "The new password must be different from the current one.");
         }
-        user.changePassword(passwordEncoder.encode(request.newPassword()), Instant.now(clock));
+        return replacePassword(user, request.newPassword());
+    }
+
+    /**
+     * Mot de passe oublié : le lien reçu par email ({@link PasswordResetService}, jeton à usage unique) remplace le
+     * mot de passe sans connaître l'actuel. Comme un changement : toutes les sessions sont fermées et une nouvelle
+     * est ouverte ; les blocages de connexion du compte sont levés (la boîte mail du titulaire est prouvée).
+     *
+     * @throws InvalidPasswordResetTokenException lien inconnu, déjà utilisé ou expiré (400)
+     * @throws InvalidPasswordException nouveau mot de passe trop long (400, champ newPassword)
+     */
+    public AuthResponse.Authenticated resetPassword(ResetPasswordRequest request) {
+        if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
+            throw new InvalidPasswordException("newPassword", "Password is too long.");
+        }
+        User user = passwordResets.consume(request.token());
+        loginAttempts.clearAccount(user.getEmail());
+        return replacePassword(user, request.newPassword());
+    }
+
+    /** Nouveau mot de passe enregistré, toutes les sessions fermées, nouvelle session ouverte juste après. */
+    private AuthResponse.Authenticated replacePassword(User user, String newPassword) {
+        user.changePassword(passwordEncoder.encode(newPassword), Instant.now(clock));
         user.markPasswordPolicyChecked(PasswordPolicy.VERSION);
         userRepository.save(user);
         // Les sessions ouvertes avec l'ancien mot de passe sont fermées ; la nouvelle commence juste après.

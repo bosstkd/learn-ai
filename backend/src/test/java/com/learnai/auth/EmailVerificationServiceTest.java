@@ -137,7 +137,7 @@ class EmailVerificationServiceTest {
         assertThat(service.notifyExistingAccount(user)).isTrue();
         assertThat(service.notifyExistingAccount(user)).as("délai minimal : pas de second avis").isTrue();
 
-        assertThat(notices).containsExactly("https://x.org/app/login");
+        assertThat(notices).containsExactly("https://x.org/app/");
         assertThat(links).isEmpty();
         assertThat(user.getAccountNoticeSentAt()).isEqualTo(NOW);
         assertThat(user.isEmailVerified()).isTrue();

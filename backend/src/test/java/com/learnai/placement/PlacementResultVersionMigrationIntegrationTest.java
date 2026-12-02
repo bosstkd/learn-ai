@@ -56,6 +56,9 @@ class PlacementResultVersionMigrationIntegrationTest {
     @Autowired
     private PlacementService placementService;
 
+    @Autowired
+    private PlacementKeyMigration keys;
+
     @BeforeEach
     void clean() {
         results.deleteAll();
@@ -105,7 +108,9 @@ class PlacementResultVersionMigrationIntegrationTest {
         assertThat(frozen).matches("[0-9a-f]{16}").isNotIn(old.version(), current.version());
         assertThat(registry.definition(frozen)).isPresent();
 
-        // Affichage résolu par la version, plus par un repli sur les valeurs brutes.
+        // Affichage résolu par la version, plus par un repli sur les valeurs brutes (après l'uniformisation des
+        // clés, migration 008).
+        assertThat(keys.migrate()).isEqualTo(3);
         PlacementResponse oldView = placementService.resultFor(OLD_USER, null);
         assertThat(oldView.level().title()).isEqualTo("Python programmer");
         assertThat(oldView.level().description()).isNotBlank();

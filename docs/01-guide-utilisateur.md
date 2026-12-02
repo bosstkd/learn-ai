@@ -26,7 +26,7 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
 5. Votre compte est créé mais **pas encore actif** : la page affiche **Check your inbox** et un email intitulé **Confirm your email address - learn AI** est envoyé à l'adresse saisie.
 6. Ouvrez cet email et cliquez sur le lien qu'il contient (valable 24 heures, utilisable une seule fois). La page **Email confirmation** s'ouvre, confirme votre adresse, vous connecte automatiquement et vous redirige vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
 
-Si un compte existe déjà avec cette adresse, la page affiche le même écran **Check your inbox** (l'application ne révèle à personne quelles adresses ont un compte) : le titulaire de l'adresse reçoit soit un nouveau lien de confirmation (compte pas encore confirmé), soit un email **You already have a learn AI account** contenant le lien de connexion. Le compte existant et son mot de passe ne sont pas modifiés.
+Si un compte existe déjà avec cette adresse, la page affiche le même écran **Check your inbox** (l'application ne révèle à personne quelles adresses ont un compte) : le titulaire de l'adresse reçoit soit un nouveau lien de confirmation (compte pas encore confirmé), soit un email **You already have a learn AI account** contenant le lien de connexion et le lien **mot de passe oublié** (page **Forgot your password?**, voir « Mot de passe oublié »). Le compte existant et son mot de passe ne sont pas modifiés.
 
 Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'adresse email garantit qu'elle vous appartient bien (personne ne peut créer de compte à votre nom) et qu'elle pourra servir à vous contacter.
 
@@ -81,8 +81,8 @@ Le questionnaire est facultatif. Sur la page d'introduction, cliquez sur **Skip 
 
 ### Refaire le questionnaire
 
-1. Cliquez sur **Profile** dans la barre du haut. La page **My profile** affiche votre email et votre dernier résultat, avec sa date.
-2. Cliquez sur **Retake the placement questionnaire** et répondez de nouveau.
+1. Cliquez sur **Profile** dans la barre du haut. La page **My profile** affiche votre email puis, dans la section **Placement by roadmap**, une carte par roadmap proposant un questionnaire (la roadmap AI engineer d'abord) : votre dernier résultat sur cette roadmap avec sa date, ou l'invitation **Take the placement questionnaire** si vous ne l'avez jamais passé (avec la date à laquelle vous l'avez ignoré, le cas échéant).
+2. Sur la carte de la roadmap voulue, cliquez sur **Retake the placement questionnaire** (ou **Take the placement questionnaire**) et répondez : c'est le questionnaire de cette roadmap qui s'ouvre.
 
 Le nouveau résultat remplace l'ancien : les cours validés par le positionnement précédent sont d'abord annulés (un cours que vous aviez commencé redevient « en cours »), puis les nouvelles règles s'appliquent. Les cours validés par examen ne sont jamais retirés.
 
@@ -94,7 +94,7 @@ Ce remplacement se fait d'un seul coup : en cas de panne pendant l'enregistremen
 
 La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présente le parcours complet pour devenir AI engineer.
 
-Choisir une roadmap : lorsque l'application propose plusieurs roadmaps, une liste **Roadmap** apparaît sous le titre. Choisissez-y la roadmap à afficher : la page affiche alors son titre, sa progression et ses étapes. Votre choix est mémorisé dans ce navigateur (il est oublié à la déconnexion) ; la progression, le positionnement et le choix d'ignorer le questionnaire sont propres à chaque roadmap. L'invitation au questionnaire de positionnement ne s'affiche que pour une roadmap qui en possède un ; la page **Profile** présente le positionnement de la roadmap AI engineer. Avec une seule roadmap, la liste n'est pas affichée.
+Choisir une roadmap : lorsque l'application propose plusieurs roadmaps, une liste **Roadmap** apparaît sous le titre. Choisissez-y la roadmap à afficher : la page affiche alors son titre, sa progression et ses étapes. Votre choix est mémorisé dans ce navigateur (il est oublié à la déconnexion) ; la progression, le positionnement et le choix d'ignorer le questionnaire sont propres à chaque roadmap. L'invitation au questionnaire de positionnement ne s'affiche que pour une roadmap qui en possède un ; la page **Profile** présente le positionnement de chaque roadmap qui possède un questionnaire. Avec une seule roadmap, la liste n'est pas affichée.
 
 1. En haut de la page, le bloc **Overall progress** indique le pourcentage de cours validés sur l'ensemble de la roadmap (par exemple **16%**), une barre de progression et le nombre de cours validés (**4 of 25 courses validated**).
 2. En dessous, les étapes sont présentées dans l'ordre où il faut les suivre, sous forme de parcours vertical numéroté :
@@ -144,7 +144,7 @@ Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un 
 ## Suivre un cours
 
 1. Sur la roadmap, cliquez sur le titre d'un cours dont la pastille n'est pas **Locked**.
-2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **12 min**) et le nombre de sections. La durée estimée additionne le temps de lecture, le temps de pratique (environ 2 minutes par exemple de code à reproduire) et le temps de l'examen (environ 1 minute par question) ; son détail est affiché entre parenthèses, par exemple **(6 min reading · 2 min practice · 4 min exam)**. C'est la même valeur que dans la roadmap.
+2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **12 min**) et le nombre de sections. La durée estimée additionne le temps de lecture, le temps de pratique des exemples de code à reproduire (selon leur longueur : environ 1 minute plus 1 minute par tranche de 5 lignes ; davantage pour un exercice que l'auteur a marqué difficile) et le temps de l'examen (environ 1 minute par question) ; son détail est affiché entre parenthèses, par exemple **(6 min reading · 2 min practice · 4 min exam)**. C'est la même valeur que dans la roadmap.
 3. Le cours est rédigé en anglais et découpé en sections courtes, chacune lisible en 5 minutes au plus. La mention **Section 2 of 4 · 2 min read** indique où vous en êtes et le temps de lecture de la section ; une fine barre de progression la complète.
 4. Pour avancer, cliquez sur **Next →** ; pour revenir en arrière, sur **← Previous**. Le sommaire (à gauche, ou au-dessus sur un petit écran) liste toutes les sections avec leur durée : cliquez sur l'une d'elles pour y aller directement. Les sections déjà parcourues y sont marquées en vert.
 5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas, ainsi que des encadrés « Remember » et des points clés (« Key takeaways ») pour retenir l'essentiel rapidement.
@@ -196,6 +196,7 @@ Un cours verrouillé n'a pas d'examen accessible : la liste des cours à valider
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
 | Too many sign-up or email requests from your network. Please try again in N minutes. | Trop de créations de compte ou de renvois du lien de confirmation ont été demandés depuis votre réseau (10 par heure au plus, au total). | Attendre le délai indiqué, puis recommencer. |
 | Please confirm your email address before signing in. Check your inbox for the verification link. | Le mot de passe est correct mais l'adresse email n'a pas encore été confirmée. | Cliquer sur le lien reçu par email, ou sur **Resend the confirmation email**. |
+| This password reset link is invalid or has expired. | Le lien de réinitialisation a déjà servi, a expiré (1 heure) ou a été remplacé par un lien plus récent. | Redemander un lien avec **Request a new link** (page **Forgot your password?**). |
 | This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
 | Too many failed login attempts. Your account is locked, try again in 15 minutes. | 5 tentatives de connexion ont échoué d'affilée depuis ce réseau : le compte y est bloqué temporairement. | Attendre la durée indiquée, puis réessayer avec le bon mot de passe. |
@@ -244,6 +245,16 @@ Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
 Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur et effacée du navigateur, puis la page **Log in** s'affiche. Les autres onglets de l'application ouverts dans le même navigateur se déconnectent aussitôt eux aussi (ils affichent **Log in** sans attendre votre prochaine action) ; de même, une connexion faite dans un onglet est reprise par les autres. Le bouton **Retour** du navigateur ne réaffiche plus vos pages : il ramène à **Log in**. Vos sessions ouvertes sur d'autres appareils ne sont pas fermées. Pensez à vous déconnecter sur un ordinateur partagé.
 
 Pour fermer **toutes** vos sessions (appareil perdu, ordinateur partagé oublié) : ouvrez **Profile**, section **Security**, puis cliquez sur **Sign out on all devices**. Toutes vos sessions, sur tous vos appareils, sont fermées et la page **Log in** s'affiche ; reconnectez-vous pour continuer. En cas d'erreur (serveur injoignable), un message l'indique et rien n'est fermé : réessayez.
+
+## Mot de passe oublié
+
+1. Sur la page **Log in**, cliquez sur **Forgot your password?** (l'email déjà saisi est repris).
+2. Sur la page **Forgot your password?**, saisissez l'adresse email de votre compte puis cliquez sur **Send me a link**.
+3. Le message **If an account exists for …, a link to choose a new password is on its way.** s'affiche, que l'adresse ait un compte ou non (l'application ne révèle à personne quelles adresses ont un compte). Si votre compte existe, vous recevez l'email **Reset your password - learn AI** ; si votre adresse n'a pas encore été confirmée, vous recevez à la place un nouveau lien de confirmation. Un seul email est envoyé par minute pour une même adresse.
+4. Cliquez sur le lien de l'email (valable 1 heure, utilisable une seule fois). La page **Choose a new password** s'ouvre : saisissez le nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre) dans **New password**, puis dans **Confirm the new password**, et cliquez sur **Save my new password**.
+5. Vous êtes connecté et arrivez sur la roadmap. Toutes vos autres sessions (autres appareils, autres navigateurs) sont fermées, et un éventuel blocage de connexion de votre compte (trop de mots de passe faux) est levé.
+
+Si le lien a déjà servi, a expiré ou a été remplacé par un lien plus récent, le message **This password reset link is invalid or has expired.** s'affiche avec **Request a new link** : redemandez un lien.
 
 ## Changer son mot de passe
 

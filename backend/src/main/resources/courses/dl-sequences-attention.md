@@ -111,7 +111,7 @@ scores[mask] = -np.inf                              # future tokens get weight 0
 
 ## Why Transformers won
 
-Transformers replaced RNNs in most of natural language processing, and later in vision and audio, for
+Transformers replaced RNNs in most natural language processing tasks, and later in vision and audio, for
 practical reasons:
 
 - **Parallelism**: all positions of a sequence are processed at once during training, which fits GPUs

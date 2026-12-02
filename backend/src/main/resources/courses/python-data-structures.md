@@ -44,7 +44,7 @@ for key, value in config.items():
     print(key, "=", value)
 ```
 
-A **set** stores unique values without order. It is perfect for de-duplication and membership tests:
+A **set** stores unique values without order. It is perfect for deduplication and membership tests:
 
 ```python
 labels = ["cat", "dog", "cat", "bird"]

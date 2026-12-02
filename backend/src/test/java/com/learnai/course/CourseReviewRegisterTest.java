@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +25,11 @@ import org.junit.jupiter.api.Test;
  * Registre de relecture éditoriale des cours ({@code src/test/resources/course-reviews.json}, procédure dans
  * docs/05-redaction-des-cours.md) : chaque cours et son examen ont été relus dans leur version actuelle.
  * L'empreinte SHA-256 enregistrée doit correspondre au fichier : toute modification d'un cours ou d'un examen
- * exige une nouvelle relecture, tracée en mettant à jour son entrée (empreintes, date, relecteur, notes).
+ * exige une nouvelle relecture, tracée en mettant à jour son entrée (empreintes, date, relecteur, notes) avec
+ * {@code scripts/course-review.py record}. {@code reviewerKind} distingue la relecture assistée par IA
+ * ({@code ai-assisted}) de celle d'un expert humain ({@code human}) : une diffusion publique exige une relecture
+ * humaine de chaque cours ({@link #publicReleaseRequiresAHumanReviewOfEveryCourse}, activé par
+ * {@code -Dlearnai.release=true} ou {@code LEARNAI_RELEASE=1}).
  */
 class CourseReviewRegisterTest {
 
@@ -34,6 +39,12 @@ class CourseReviewRegisterTest {
     /** Points de la relecture (docs/05-redaction-des-cours.md, « Relecture éditoriale »). */
     static final Set<String> CHECKLIST = Set.of("english", "technical-accuracy", "fit-with-summary", "anchoring",
             "exam", "originality");
+
+    /** Types de relecture : assistée par IA (à confirmer) ou faite par un expert humain nommé. */
+    static final Set<String> REVIEWER_KINDS = Set.of("ai-assisted", "human");
+    /** Mention d'une IA dans le nom du relecteur (refusée pour une relecture humaine). */
+    private static final java.util.regex.Pattern AI_MENTION = java.util.regex.Pattern.compile(
+            "(?i)\\b(IA|AI|assist[ée]e?|assisted|LLM|GPT|Claude)\\b");
 
     private static JsonNode reviews;
     private static Set<String> courseIds;
@@ -92,7 +103,48 @@ class CourseReviewRegisterTest {
             review.path("checked").forEach(c -> checked.add(c.asText()));
             assertThat(checked).as(id + " checklist").containsExactlyInAnyOrderElementsOf(CHECKLIST);
             assertThat(review.path("notes").asText()).as(id + " notes").isNotBlank();
+            String kind = review.path("reviewerKind").asText();
+            assertThat(REVIEWER_KINDS).as(id + " reviewerKind").contains(kind);
+            if (kind.equals("human")) {
+                assertThat(review.path("reviewer").asText()).as(id + ": a human review names the human reviewer")
+                        .doesNotContainPattern(AI_MENTION);
+            }
         });
+    }
+
+    static boolean releaseCheck() {
+        return Boolean.getBoolean("learnai.release") || "1".equals(System.getenv("LEARNAI_RELEASE"));
+    }
+
+    /** Cours dont la version actuelle n'a pas encore été relue par un expert humain. */
+    static List<String> awaitingHumanReview() {
+        List<String> pending = new ArrayList<>();
+        for (String id : courseIds) {
+            if (!"human".equals(reviews.path(id).path("reviewerKind").asText())) {
+                pending.add(id);
+            }
+        }
+        return pending;
+    }
+
+    /**
+     * Diffusion publique (-Dlearnai.release=true ou LEARNAI_RELEASE=1, voir devpilot-verify.sh) : chaque cours
+     * doit avoir été relu par un expert humain dans sa version actuelle (les empreintes sont vérifiées par
+     * {@link #everyCourseHasAReviewOfItsCurrentVersion}). Sans ce réglage, le test est ignoré.
+     */
+    @Test
+    void publicReleaseRequiresAHumanReviewOfEveryCourse() {
+        Assumptions.assumeTrue(releaseCheck(), "not a public release build ("
+                + awaitingHumanReview().size() + " course(s) awaiting a human review)");
+        assertThat(awaitingHumanReview())
+                .as("record a human review with scripts/course-review.py record <courseId> --kind human ...")
+                .isEmpty();
+    }
+
+    @Test
+    void aHumanReviewerIsNamedWithoutMentioningAnAi() {
+        assertThat("James (relecture assistée par IA)").containsPattern(AI_MENTION);
+        assertThat("Dr Ada Lovelace").doesNotContainPattern(AI_MENTION);
     }
 
     /** Relecture question par question : chaque question de l'examen actuel figure dans {@code examQuestionsReviewed}. */

@@ -36,6 +36,15 @@ public class PlacementController {
         return placementService.resultFor(userId, roadmapId);
     }
 
+    /**
+     * Positionnements de l'apprenant sur toutes les roadmaps qui ont un questionnaire (profil) : résultat ou
+     * {@code null}, date d'abandon éventuelle.
+     */
+    @GetMapping("/all")
+    public java.util.List<RoadmapPlacementView> all(@AuthenticationPrincipal String userId) {
+        return placementService.overview(userId);
+    }
+
     /** Calcule le niveau de départ, valide les cours maîtrisés et remplace le résultat précédent. */
     @PostMapping
     public PlacementResponse submit(@AuthenticationPrincipal String userId,

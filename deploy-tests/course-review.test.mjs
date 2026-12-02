@@ -1,0 +1,80 @@
+// Registre de relecture des cours (scripts/course-review.py) : inscription d'une relecture de la version actuelle,
+// contrôle « à jour », et barrière de diffusion publique (relecture HUMAINE exigée), sur un dépôt factice.
+import { test, describe } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const SCRIPT = join(ROOT, 'scripts', 'course-review.py')
+
+function withRepo(fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'learnai-review-'))
+  try {
+    mkdirSync(join(dir, 'backend/src/main/resources/courses'), { recursive: true })
+    mkdirSync(join(dir, 'backend/src/main/resources/exams'), { recursive: true })
+    mkdirSync(join(dir, 'backend/src/test/resources'), { recursive: true })
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\r\n\r\n## One\r\n\r\nText.\r\n')
+    writeFileSync(join(dir, 'backend/src/main/resources/exams/intro.json'),
+      JSON.stringify({ courseId: 'intro', questions: [{ id: 'q1' }, { id: 'q2' }] }))
+    writeFileSync(join(dir, 'backend/src/test/resources/course-reviews.json'), JSON.stringify({ courses: {} }))
+    fn(dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const run = (dir, ...args) => spawnSync('python3', [SCRIPT, '--root', dir, ...args], { encoding: 'utf8' })
+const register = (dir) => JSON.parse(readFileSync(join(dir, 'backend/src/test/resources/course-reviews.json'), 'utf8'))
+
+describe('scripts/course-review.py', () => {
+  test('a missing review fails the check', () => withRepo((dir) => {
+    const check = run(dir, 'check')
+    assert.equal(check.status, 1)
+    assert.match(check.stderr, /intro: review missing/)
+  }))
+
+  test('record writes the fingerprints (LF line endings, like CourseReviewRegisterTest) and the exam questions', () => withRepo((dir) => {
+    const rec = run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'First pass.', '--date', '2026-12-02')
+    assert.equal(rec.status, 0, rec.stderr)
+    const entry = register(dir).courses.intro
+    const lf = '# Intro\n\n## One\n\nText.\n'
+    assert.equal(entry.courseSha256, createHash('sha256').update(lf).digest('hex'))
+    assert.equal(entry.reviewerKind, 'ai-assisted')
+    assert.equal(entry.reviewedAt, '2026-12-02')
+    assert.deepEqual(entry.examQuestionsReviewed, ['q1', 'q2'])
+    assert.deepEqual(entry.checked, ['english', 'technical-accuracy', 'fit-with-summary', 'anchoring', 'exam', 'originality'])
+    assert.equal(run(dir, 'check').status, 0)
+
+    // Diffusion publique : une relecture assistée par IA ne suffit pas.
+    const release = run(dir, 'check', '--require-human')
+    assert.equal(release.status, 1)
+    assert.match(release.stderr, /intro: awaiting a human review/)
+  }))
+
+  test('a human review unlocks the public release until the course changes again', () => withRepo((dir) => {
+    run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'First pass.')
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'Checked the maths.', '--append-notes')
+    assert.equal(human.status, 0, human.stderr)
+    assert.equal(register(dir).courses.intro.notes, 'First pass. Checked the maths.')
+    const ok = run(dir, 'check', '--require-human')
+    assert.equal(ok.status, 0, ok.stderr)
+    assert.match(ok.stdout, /1\/1 course\(s\) reviewed by a human/)
+
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\n\n## One\n\nChanged.\n')
+    const stale = run(dir, 'check', '--require-human')
+    assert.equal(stale.status, 1)
+    assert.match(stale.stderr, /intro: review stale/)
+  }))
+
+  test('a human review must name the human reviewer', () => withRepo((dir) => {
+    const refused = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'James (relecture assistée par IA)', '--notes', 'x')
+    assert.notEqual(refused.status, 0)
+    assert.match(refused.stderr, /human reviewer/)
+    assert.deepEqual(register(dir).courses, {})
+  }))
+})

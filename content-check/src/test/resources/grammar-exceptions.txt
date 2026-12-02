@@ -1,0 +1,23 @@
+# Alertes du contrôle rédactionnel (LanguageTool, com.learnai.content.CourseGrammarTest) acceptées pour un cours
+# et son examen, après relecture : la phrase est correcte (faux positif) ou la forme est voulue.
+#
+#   courseId | RULE_ID | texte visé (tel que signalé) | raison
+#
+# Corriger le texte reste la règle : n'ajoutez une exception qu'en expliquant pourquoi l'alerte est fausse.
+# Une exception qui ne sert plus fait échouer CourseGrammarTest.everyVocabularyWordAndExceptionIsStillUsed.
+dl-cnn | COMMA_COMPOUND_SENTENCE_2 | so | "so" means "so that" (purpose): no comma before it
+dl-pytorch | COMMA_CLOSING_PARENTHESIS | 10,) | Python shape of a one-dimensional tensor, written "(10,)"
+llm-agents-tools | COMMA_COMPOUND_SENTENCE_2 | so | "so" means "so that" (purpose): no comma before it
+llm-agents-tools | THE_SUPERLATIVE | least | "least privilege" is the name of a security principle
+llm-embeddings-rag | THE_SUPERLATIVE | newest | exam option "newest first" is a sort order, not a superlative needing "the"
+llm-prompt-engineering | COMMA_COMPOUND_SENTENCE_2 | so | "so" means "so that" (purpose): no comma before it
+math-statistics | ON_IN_THE_MIDDLE | on the middle | "depends on" + "the middle of the data": "on" belongs to the verb
+math-statistics | YOUR_YOU_RE | Your | "Your A/B test gives..." is a possessive, not "you are"
+ml-model-evaluation | A_INFORMATION | a little information | "a little information" (some information) is correct English
+ml-model-evaluation | PREFER_OVER_TO | prefer recall over precision | "prefer X over Y" is standard English
+mlops-ci-cd | COMMA_COMPOUND_SENTENCE_2 | so | "so" means "so that" (purpose): no comma before it
+mlops-experiment-tracking | ADVERB_WORD_ORDER | commit often | imperative "commit often" in a list of advice
+mlops-model-serving | COMMA_COMPOUND_SENTENCE_2 | so | "so" means "so that" (purpose): no comma before it
+mlops-monitoring | COMMA_COMPOUND_SENTENCE_2 | so | "so" means "so that" (purpose): no comma before it
+mlops-monitoring | MISSING_TO_BEFORE_A_VERB | need **ground | "ground truth labels" is a noun phrase, not the verb "to ground"
+python-numpy-pandas | COMMA_PERIOD | ,) | Python shape of a one-dimensional array, written "(4,)"

@@ -72,7 +72,8 @@
 | `MAIL_RETRY_DELAY` | `PT1M` | Délai avant la première nouvelle tentative, doublé à chaque échec (1, 2, 4, 8, 16 min par défaut) |
 | `MAIL_OUTBOX_POLL_INTERVAL` | `PT30S` | Intervalle de reprise des emails dus (nouvelles tentatives, envois interrompus par un redémarrage) |
 | `EMAIL_VERIFICATION_TTL` | `P1D` | Durée de validité d'un lien de vérification |
-| `EMAIL_VERIFICATION_RESEND_COOLDOWN` | `PT1M` | Délai minimal entre deux envois de lien pour un même compte |
+| `EMAIL_VERIFICATION_RESEND_COOLDOWN` | `PT1M` | Délai minimal entre deux envois de lien pour un même compte (confirmation, avis « compte existant », réinitialisation du mot de passe) |
+| `PASSWORD_RESET_TTL` | `PT1H` | Durée de validité du lien « mot de passe oublié » (usage unique) |
 | `UNVERIFIED_ACCOUNT_RETENTION` | `P7D` | Un compte jamais confirmé est supprimé après cette durée (comptée depuis l'inscription), une fois son dernier lien expiré ; l'adresse redevient libre. Au moins `EMAIL_VERIFICATION_TTL`. |
 | `UNVERIFIED_ACCOUNT_PURGE_INTERVAL` | `PT1H` | Intervalle de la purge des comptes jamais confirmés |
 | `APP_PUBLIC_URL` | `http://localhost:5173/` | Adresse publique de l'interface, préfixe compris, utilisée dans les liens des emails. **URL absolue obligatoire** (`http://` ou `https://`, ex. `https://learnai.example.org/`) : le backend refuse de démarrer avec un simple chemin. Le lien ne dépend jamais de l'en-tête `Host` de la requête (falsifiable). |
@@ -194,7 +195,7 @@ Règles d'écriture :
 - Images : placées dans `backend/src/main/resources/courses/assets/` et référencées par un chemin relatif, ex. `![Description](assets/vector-addition.svg)`. Elles sont servies publiquement par l'API sous `/api/courses/assets/`.
 - Le HTML brut n'est pas interprété (il est affiché tel quel, par sécurité).
 
-La durée estimée d'un cours est calculée, jamais saisie : lecture (somme des temps de lecture des sections, 200 mots par minute, arrondi à la minute supérieure par section) + pratique (2 minutes par exemple de code, hors blocs `text`/`plaintext`) + examen (1 minute par question de l'examen du cours). La même valeur est affichée dans la roadmap et en en-tête du cours (avec son détail). Le fichier de roadmap ne doit donc pas contenir de `durationMinutes` : un fichier qui en déclare est refusé au chargement.
+La durée estimée d'un cours est calculée, jamais saisie : lecture (somme des temps de lecture des sections, 200 mots par minute, arrondi à la minute supérieure par section) + pratique (par exemple de code, hors blocs `text`/`plaintext` : 1 minute + 1 minute par tranche de 5 lignes non vides, plafonné à 15 minutes ; l'auteur peut indiquer la difficulté dans la ligne d'ouverture du bloc, ```` ```python difficulty=hard ```` (x2) ou `difficulty=easy` (x0,5), ou fixer la durée, `practice=10` ; `practice=0` = exemple à lire seulement ; valeur invalide refusée au chargement) + examen (1 minute par question de l'examen du cours). La même valeur est affichée dans la roadmap et en en-tête du cours (avec son détail). Le fichier de roadmap ne doit donc pas contenir de `durationMinutes` : un fichier qui en déclare est refusé au chargement.
 
 Avant d'intégrer un cours nouveau ou modifié, il doit être relu et sa relecture inscrite dans le registre `backend/src/test/resources/course-reviews.json` (procédure dans `05-redaction-des-cours.md`) : sinon les tests échouent.
 
@@ -213,6 +214,8 @@ Le fichier est relu à chaque démarrage. Chaque contenu différent est une nouv
 
 - Tout : `./devpilot-verify.sh` à la racine (compilation, tests backend, tests de la configuration de déploiement, tests Vitest, build de l'interface). Aucun service externe ni Docker n'est requis : les tests d'intégration utilisent un serveur MongoDB en mémoire.
 - Backend seul : `cd backend && mvn test`.
+- Contrôle rédactionnel des cours (grammaire, style, orthographe en anglais britannique, LanguageTool ; environ 65 Mo de dépendances téléchargées une fois par Maven) : `cd content-check && mvn verify` (inclus dans `./devpilot-verify.sh` et la CI, job `content`). Voir `05-redaction-des-cours.md`.
+- Diffusion publique : `LEARNAI_RELEASE=1 ./devpilot-verify.sh` exige en plus que chaque cours ait été relu par un expert humain dans sa version actuelle (`scripts/course-review.py check --require-human` et `CourseReviewRegisterTest.publicReleaseRequiresAHumanReviewOfEveryCourse`) ; `python3 scripts/course-review.py status` affiche l'état de chaque cours.
 - Tests sur un vrai MongoDB (index TTL, concurrence, plans d'exécution, délai réel connexion + roadmap de 100 modules), ignorés par défaut :
   - **sans Docker** : `scripts/real-mongo-tests.sh` (ou `REAL_MONGO=1 ./devpilot-verify.sh`) télécharge une fois MongoDB dans `.cache/mongodb` (empreinte SHA-256 vérifiée) : **7.0** (version de production) si le processeur le permet (Linux x86_64 avec AVX, Linux aarch64 ARMv8.2, macOS Intel ou Apple Silicon), sinon 4.4 (bibliothèque OpenSSL 1.1 ajoutée si le système ne l'a pas) ; `REAL_MONGO_VERSION=4.4` ou `7.0` impose la version (7.0 sous Linux exige OpenSSL 3). Le script démarre un `mongod` sur une base jetable (port `REAL_MONGO_PORT`, 27099) et lance ces tests contre lui. Variables : `LEARNAI_TEST_MONGO=hôte:port` (serveur déjà démarré, toute version ; `LEARNAI_TEST_MONGO_MAJOR` pour vérifier sa version), `MONGOD` (binaire existant) ;
   - avec Docker : `cd backend && mvn test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' -Dlearnai.test.mongo-image=mongo:7` (Testcontainers, image au choix, défaut `mongo:7`).
@@ -237,11 +240,12 @@ REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 Le pipeline `.github/workflows/ci.yml` (GitHub Actions) s'exécute à chaque push sur `main` et sur chaque pull request :
 
 1. `backend` : `mvn -B verify` (tests JUnit ; les tests `Real*IntegrationTest` et `*RealMongoIntegrationTest` s'exécutent sur un vrai MongoDB 7 via Testcontainers), puis les mêmes tests sans Docker avec `scripts/real-mongo-tests.sh` (la commande utilisable en local), une fois en MongoDB 4.4 et une fois en 7.0 ;
-2. `frontend` : `npm ci`, `npm test` (tests Vitest) puis build ;
-3. `deployment` : tests de la configuration de déploiement, avec le vrai nginx, le vrai certbot et Pebble (`scripts/deploy-test-tools.py --acme`, outils exigés) ;
-4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : exécution de `scripts/docker-smoke-test.sh` (le même script qu'en local, voir « Tests ») : validation des fichiers compose, construction et démarrage des piles de recette et DevPilot, contrôles HTTPS, redirection, CSRF et préfixe, puis arrêt et suppression des volumes ; la sortie complète est conservée comme artefact `smoke-report-<n>` (trace de chaque exécution réelle, même en échec) ;
-5. `mongo-upgrade` : montée de version **réelle** des données 4.4 → 7.0 (`scripts/mongo-upgrade-test.sh`, voir « MongoDB 4.4 ou 7 ») ;
-6. `e2e` (après les trois premiers) : `E2E_STACK=docker scripts/e2e.sh` (le même script qu'en local) : pile complète avec MongoDB 7 et une roadmap de 100 modules, puis test Playwright dans Chromium : connexion et affichage du tableau de bord en moins de 2 secondes (médiane, client distant simulé).
+2. `content` : contrôle rédactionnel des cours (`content-check`, `mvn -B verify`, LanguageTool) puis `scripts/course-review.py check` (registre de relecture à jour) ;
+3. `frontend` : `npm ci`, `npm test` (tests Vitest) puis build ;
+4. `deployment` : tests de la configuration de déploiement, avec le vrai nginx, le vrai certbot et Pebble (`scripts/deploy-test-tools.py --acme`, outils exigés) ;
+5. `images` (seulement si les quatre précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : exécution de `scripts/docker-smoke-test.sh` (le même script qu'en local, voir « Tests ») : validation des fichiers compose, construction et démarrage des piles de recette et DevPilot, contrôles HTTPS, redirection, CSRF et préfixe, puis arrêt et suppression des volumes ; la sortie complète est conservée comme artefact `smoke-report-<n>` (trace de chaque exécution réelle, même en échec) ;
+6. `mongo-upgrade` : montée de version **réelle** des données 4.4 → 7.0 (`scripts/mongo-upgrade-test.sh`, voir « MongoDB 4.4 ou 7 ») ;
+7. `e2e` (après `backend`, `frontend` et `deployment`) : `E2E_STACK=docker scripts/e2e.sh` (le même script qu'en local) : pile complète avec MongoDB 7 et une roadmap de 100 modules, puis test Playwright dans Chromium : connexion et affichage du tableau de bord en moins de 2 secondes (médiane, client distant simulé).
 
 ## Déploiement en recette (HTTPS)
 

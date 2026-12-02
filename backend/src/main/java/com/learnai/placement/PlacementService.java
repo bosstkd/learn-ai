@@ -81,6 +81,29 @@ public class PlacementService {
     }
 
     /**
+     * Positionnements de l'apprenant sur toutes les roadmaps qui ont un questionnaire (roadmap par défaut
+     * d'abord, puis par titre) : 3 lectures (roadmaps, résultats, choix d'ignorer), quel que soit leur nombre.
+     */
+    public List<RoadmapPlacementView> overview(String userId) {
+        List<RoadmapService.RoadmapSummary> roadmaps = roadmapService.roadmaps().stream()
+                .filter(r -> questionnaires.find(r.id()).isPresent())
+                .sorted(java.util.Comparator.comparing((RoadmapService.RoadmapSummary r) -> !r.defaultRoadmap())
+                        .thenComparing(RoadmapService.RoadmapSummary::title))
+                .toList();
+        List<String> keys = roadmaps.stream().map(r -> PlacementResult.key(userId, r.id())).toList();
+        Map<String, PlacementResult> results = new java.util.HashMap<>();
+        resultRepository.findAllById(keys).forEach(r -> results.put(r.key(), r));
+        Map<String, Instant> skipped = new java.util.HashMap<>();
+        skipRepository.findAllById(keys).forEach(s -> skipped.put(s.key(), s.skippedAt()));
+        return roadmaps.stream().map(r -> {
+            String key = PlacementResult.key(userId, r.id());
+            PlacementResult result = results.get(key);
+            return new RoadmapPlacementView(r.id(), r.title(), r.defaultRoadmap(),
+                    result == null ? null : toResponse(result, questionnaires.require(r.id())), skipped.get(key));
+        }).toList();
+    }
+
+    /**
      * Évalue les réponses au questionnaire de la roadmap {@code roadmapId} : seuls les cours de cette roadmap
      * peuvent être validés ; le résultat remplace le précédent de cette roadmap (les autres ne changent pas).
      */
@@ -110,8 +133,7 @@ public class PlacementService {
         PlacementResult result = new PlacementResult(PlacementResult.key(userId, roadmap), definition.id(),
                 questionnaire.version(), Map.copyOf(answers), assessment.goal().id(), assessment.level().id(),
                 assessment.level().title(), assessment.domains(), validated,
-                startingPoint(roadmapService.roadmapFor(userId, roadmap, validatedIds)), now,
-                RoadmapService.DEFAULT_ROADMAP_ID.equals(roadmap) ? null : roadmap);
+                startingPoint(roadmapService.roadmapFor(userId, roadmap, validatedIds)), now, roadmap);
         // Unique écriture, atomique sans transaction : elle remplace le résultat précédent, donc à la fois les
         // anciennes validations par positionnement et les nouvelles (elles sont déduites de ce document).
         saveConcurrently(resultRepository, result);
@@ -130,7 +152,7 @@ public class PlacementService {
     }
 
     /**
-     * Remplacement (upsert sur {@code _id} = utilisateur) tolérant aux envois simultanés du même apprenant :
+     * Remplacement (upsert sur {@code _id} = apprenant|roadmap) tolérant aux envois simultanés du même apprenant :
      * deux upserts concurrents d'un document encore absent peuvent se heurter sur l'index {@code _id}
      * ({@link DuplicateKeyException}) ; le document existe alors, le second remplacement réussit (le dernier
      * envoi l'emporte, chaque document étant complet et cohérent).

@@ -89,6 +89,14 @@ class EmailOutboxIntegrationTest {
         }
 
         @Override
+        public void sendPasswordReset(String to, String link) {
+            calls.incrementAndGet();
+            synchronized (sent) {
+                sent.add("reset:" + to + ":" + link);
+            }
+        }
+
+        @Override
         public void sendOperatorAlert(String to, String text) {
             if (alertFailures > 0) {
                 alertFailures--;

@@ -7,7 +7,7 @@
       "options": [
         {
           "id": "a",
-          "label": "A multi-dimensional array that can run on a GPU"
+          "label": "A multidimensional array that can run on a GPU"
         },
         {
           "id": "b",

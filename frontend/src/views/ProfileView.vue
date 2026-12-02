@@ -11,19 +11,29 @@
       {{ error }}
       <button type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
     </div>
-    <div v-else class="placement-card">
-      <template v-if="result">
-        <PlacementResult :result="result" />
-        <p class="hint" data-test="placement-date">{{ t('profile.takenOn', { date: formatDay(result.completedAt) }) }}</p>
-        <RouterLink :to="{ name: 'placement' }" class="button-link" data-test="retake">{{ t('common.retakePlacement') }}</RouterLink>
-      </template>
-      <template v-else>
-        <p data-test="no-placement">
-          {{ t('profile.noPlacement') }}
-        </p>
-        <RouterLink :to="{ name: 'placement' }" class="button-link" data-test="take">{{ t('profile.takePlacement') }}</RouterLink>
-      </template>
-    </div>
+    <p v-else-if="!placements.length" data-test="no-questionnaire">{{ t('profile.noQuestionnaire') }}</p>
+    <template v-else>
+      <div
+        v-for="entry in placements"
+        :key="entry.roadmapId"
+        class="placement-card"
+        :data-test="`placement-${entry.roadmapId}`"
+      >
+        <h3 data-test="placement-roadmap-title">{{ entry.roadmapTitle }}</h3>
+        <template v-if="entry.result">
+          <PlacementResult :result="entry.result" />
+          <p class="hint" data-test="placement-date">{{ t('profile.takenOn', { date: formatDay(entry.result.completedAt) }) }}</p>
+          <RouterLink :to="placementLink(entry)" class="button-link" data-test="retake">{{ t('common.retakePlacement') }}</RouterLink>
+        </template>
+        <template v-else>
+          <p data-test="no-placement">
+            {{ t('profile.noPlacement') }}
+          </p>
+          <p v-if="entry.skippedAt" class="hint" data-test="placement-skipped">{{ t('profile.skippedOn', { date: formatDay(entry.skippedAt) }) }}</p>
+          <RouterLink :to="placementLink(entry)" class="button-link" data-test="take">{{ t('profile.takePlacement') }}</RouterLink>
+        </template>
+      </div>
+    </template>
 
     <h2>{{ t('profile.security') }}</h2>
     <div class="placement-card" data-test="password-section">
@@ -80,7 +90,7 @@ import { PASSWORD_MIN_LENGTH, validatePassword } from '../validation'
 const auth = useAuthStore()
 const roadmap = useRoadmapStore()
 const router = useRouter()
-const result = ref(null)
+const placements = ref([])
 const loading = ref(false)
 const error = ref(null)
 const signingOut = ref(false)
@@ -139,15 +149,23 @@ async function logoutEverywhere() {
   }
 }
 
+/** Questionnaire de la roadmap de cette carte (paramètre ?roadmap= hors roadmap par défaut, comme RoadmapView). */
+function placementLink(entry) {
+  return entry.defaultRoadmap
+    ? { name: 'placement' }
+    : { name: 'placement', query: { roadmap: entry.roadmapId } }
+}
+
+/** Positionnements de toutes les roadmaps qui ont un questionnaire (roadmap par défaut d'abord). */
 async function load() {
   loading.value = true
   error.value = null
   try {
-    result.value = await api.getPlacement()
+    placements.value = await api.getPlacements()
   } catch (e) {
     // 401 : traité par l'interception globale (installGuards).
-    if (e.status === 401 || e.status === 404) {
-      result.value = null
+    if (e.status === 401) {
+      placements.value = []
     } else {
       error.value = e.message
     }

@@ -190,4 +190,29 @@ class PlacementPerRoadmapIntegrationTest {
         mvc.perform(get("/api/roadmap").cookie(session))
                 .andExpect(jsonPath("$.placementSkippedAt").doesNotExist());
     }
+
+    /** Profil : les positionnements de TOUTES les roadmaps qui ont un questionnaire, roadmap par défaut d'abord. */
+    @Test
+    void theOverviewListsThePlacementOfEveryRoadmapWithAQuestionnaire() throws Exception {
+        mvc.perform(get("/api/placement/all").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].roadmapId", Matchers.contains("ai-engineer", DATA)))
+                .andExpect(jsonPath("$[0].defaultRoadmap").value(true))
+                .andExpect(jsonPath("$[0].result").doesNotExist())
+                .andExpect(jsonPath("$[1].result").doesNotExist());
+
+        submit(DATA, answers("llm-apps", 5, 5, 0, 0)).andExpect(status().isOk());
+        mvc.perform(post("/api/placement/skip").cookie(session)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/placement/all").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].roadmapTitle").isNotEmpty())
+                .andExpect(jsonPath("$[0].result").doesNotExist())
+                .andExpect(jsonPath("$[0].skippedAt").isNotEmpty())
+                .andExpect(jsonPath("$[1].roadmapId").value(DATA))
+                .andExpect(jsonPath("$[1].defaultRoadmap").value(false))
+                .andExpect(jsonPath("$[1].result.level.id").value("QUANTITATIVE"))
+                .andExpect(jsonPath("$[1].skippedAt").doesNotExist());
+    }
 }

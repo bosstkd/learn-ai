@@ -150,6 +150,19 @@ export function changePassword(email, currentPassword, newPassword) {
   })
 }
 
+/** Demande un lien de réinitialisation du mot de passe (202, même si l'email est inconnu). */
+export function forgotPassword(email) {
+  return request('auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
+}
+
+/**
+ * Nouveau mot de passe depuis le lien reçu par email : ferme toutes les sessions et ouvre la session.
+ * 400 errors.token (lien invalide/expiré/déjà utilisé) ou errors.newPassword. Renvoie {user, expiresAt}.
+ */
+export function resetPassword(token, newPassword) {
+  return request('auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) })
+}
+
 /** Révoque la session côté serveur et efface le cookie. */
 export function logout() {
   return request('auth/logout', { method: 'POST' })
@@ -212,6 +225,14 @@ function withRoadmap(path, roadmapId) {
 /** Dernier résultat de positionnement ; 404 si l'apprenant ne l'a jamais passé. */
 export function getPlacement(roadmapId) {
   return request(withRoadmap('placement', roadmapId), { method: 'GET' })
+}
+
+/**
+ * Positionnements sur toutes les roadmaps qui ont un questionnaire (profil) :
+ * [{roadmapId, roadmapTitle, defaultRoadmap, result|null, skippedAt|null}], roadmap par défaut d'abord.
+ */
+export function getPlacements() {
+  return request('placement/all', { method: 'GET' })
 }
 
 /** Enregistre côté serveur le choix d'ignorer le questionnaire (l'invitation disparaît de la roadmap). */

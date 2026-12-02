@@ -27,11 +27,14 @@ public class AuthController {
     private final SessionBoundCsrfTokens csrfTokens;
     private final TrustedDevices trustedDevices;
     private final ClientAddresses clientAddresses;
+    private final PasswordResetService passwordResets;
 
     public AuthController(AuthService authService, SessionService sessionService, SessionCookies cookies,
                           EmailVerificationService verification, RegistrationRateLimiter registrationLimiter,
                           RegistrationChallengeService registrationChallenges, SessionBoundCsrfTokens csrfTokens,
-                          TrustedDevices trustedDevices, ClientAddresses clientAddresses) {
+                          TrustedDevices trustedDevices, ClientAddresses clientAddresses,
+                          PasswordResetService passwordResets) {
+        this.passwordResets = passwordResets;
         this.clientAddresses = clientAddresses;
         this.csrfTokens = csrfTokens;
         this.trustedDevices = trustedDevices;
@@ -95,6 +98,28 @@ public class AuthController {
     public AuthResponse changePassword(@Valid @RequestBody ChangePasswordRequest request,
                                        HttpServletRequest http, HttpServletResponse response) {
         return open(authService.changePassword(request, client(http, request.email())), http, response);
+    }
+
+    /**
+     * Mot de passe oublié : envoie un lien de réinitialisation si le compte existe (vérifié), sinon rien ; toujours
+     * 202 (pas d'énumération). Compte dans la même limite par adresse IP que l'inscription et le renvoi de lien.
+     */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
+                                               HttpServletRequest http) {
+        registrationLimiter.acquire(clientAddresses.of(http));
+        passwordResets.request(request.email());
+        return ResponseEntity.accepted().build();
+    }
+
+    /**
+     * Nouveau mot de passe depuis le lien reçu : ferme toutes les sessions et en ouvre une nouvelle (même corps que
+     * la connexion). 400 si le lien est invalide/expiré/déjà utilisé ou si le mot de passe ne respecte pas la règle.
+     */
+    @PostMapping("/reset-password")
+    public AuthResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request,
+                                      HttpServletRequest http, HttpServletResponse response) {
+        return open(authService.resetPassword(request), http, response);
     }
 
     /** Révoque la session côté serveur et efface le cookie. Toujours 204 (idempotent, sans authentification). */

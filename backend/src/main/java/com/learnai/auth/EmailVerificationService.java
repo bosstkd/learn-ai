@@ -90,7 +90,8 @@ public class EmailVerificationService {
      * inscription réussie (aucune énumération possible), seul le titulaire de l'adresse est prévenu.
      * <ul>
      *   <li>compte non vérifié : nouveau lien de vérification (comme {@link #resend}, même délai minimal) ;</li>
-     *   <li>compte vérifié : avis « un compte existe déjà » avec le lien de connexion, au plus un par
+     *   <li>compte vérifié : avis « un compte existe déjà » avec les liens de connexion et « mot de passe
+     *   oublié » (lien porté = APP_PUBLIC_URL, voir {@code mail.AccountExistsEmail}), au plus un par
      *   {@code resendCooldown}.</li>
      * </ul>
      *
@@ -107,7 +108,7 @@ public class EmailVerificationService {
         }
         user.markAccountNoticeSent(now);
         users.save(user);
-        return mail.enqueue(new OutgoingEmail(EmailKind.ACCOUNT_EXISTS, user.getEmail(), baseUrl() + "login",
+        return mail.enqueue(new OutgoingEmail(EmailKind.ACCOUNT_EXISTS, user.getEmail(), baseUrl(),
                 now.plus(tokenTtl)));
     }
 

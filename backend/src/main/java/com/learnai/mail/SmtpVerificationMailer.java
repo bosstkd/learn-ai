@@ -27,8 +27,13 @@ public class SmtpVerificationMailer implements VerificationMailer {
     }
 
     @Override
-    public void sendAccountExists(String to, String signInLink) {
-        send(to, AccountExistsEmail.SUBJECT, AccountExistsEmail.body(signInLink));
+    public void sendAccountExists(String to, String appUrl) {
+        send(to, AccountExistsEmail.SUBJECT, AccountExistsEmail.body(appUrl));
+    }
+
+    @Override
+    public void sendPasswordReset(String to, String link) {
+        send(to, PasswordResetEmail.SUBJECT, PasswordResetEmail.body(link));
     }
 
     @Override

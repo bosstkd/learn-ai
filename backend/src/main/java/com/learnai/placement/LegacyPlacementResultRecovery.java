@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
  * {@code migration.DataMigrationRunner} (ordre 3), une requête indexable cherche de tels résultats ; s'il y en a,
  * les migrations idempotentes du positionnement sont rejouées dans l'ordre : conversion + étapes (002), version du
  * questionnaire (003), tolérance d'erreur (007). Aucune version antérieure de l'application n'est nécessaire.
+ * De même, des documents de positionnement sous une ancienne clé (identifiant de l'apprenant seul) font rejouer
+ * l'uniformisation des clés (008, {@link PlacementKeyMigration}), toujours en dernier.
  */
 @Component
 @Order(4)
@@ -26,11 +28,14 @@ public class LegacyPlacementResultRecovery implements ApplicationRunner {
     private final PlacementResultStepIdMigration stepIds;
     private final PlacementResultVersionMigration versions;
     private final PlacementResultErrorToleranceMigration tolerance;
+    private final PlacementKeyMigration keys;
 
     public LegacyPlacementResultRecovery(MongoTemplate mongo, PlacementResultStepIdMigration stepIds,
                                          PlacementResultVersionMigration versions,
-                                         PlacementResultErrorToleranceMigration tolerance) {
+                                         PlacementResultErrorToleranceMigration tolerance,
+                                         PlacementKeyMigration keys) {
         this.mongo = mongo;
+        this.keys = keys;
         this.stepIds = stepIds;
         this.versions = versions;
         this.tolerance = tolerance;
@@ -41,12 +46,22 @@ public class LegacyPlacementResultRecovery implements ApplicationRunner {
         recover();
     }
 
-    /** @return nombre de résultats au format antérieur trouvés (0 = rien rejoué) */
+    /** @return nombre de documents au format antérieur trouvés, anciennes clés comprises (0 = rien rejoué) */
     public long recover() {
         long legacy = legacyResults();
-        if (legacy == 0) {
-            return 0;
+        long legacyKeys = keys.legacyKeys();
+        if (legacy > 0) {
+            replayResultMigrations(legacy);
         }
+        if (legacyKeys > 0) {
+            LOG.warn("{} placement document(s) under the former key (learner id only, restored backup?): "
+                    + "replaying {}.", legacyKeys, keys.id());
+            LOG.info("Placement keys: {} document(s) renamed.", keys.migrate());
+        }
+        return legacy + legacyKeys;
+    }
+
+    private void replayResultMigrations(long legacy) {
         LOG.warn("{} placement result(s) in the format used before the score threshold (restored backup?): "
                 + "replaying the placement migrations {}.", legacy,
                 List.of(stepIds.id(), versions.id(), tolerance.id()));
@@ -55,7 +70,6 @@ public class LegacyPlacementResultRecovery implements ApplicationRunner {
         int reevaluated = tolerance.migrate();
         LOG.info("Legacy placement results: {} converted, {} versioned, {} re-evaluated.", converted, versioned,
                 reevaluated);
-        return legacy;
     }
 
     public long legacyResults() {

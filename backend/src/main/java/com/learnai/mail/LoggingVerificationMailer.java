@@ -17,8 +17,13 @@ public class LoggingVerificationMailer implements VerificationMailer {
     }
 
     @Override
-    public void sendAccountExists(String to, String signInLink) {
-        LOG.info("MAIL_HOST is not set: account-exists notice for {} not sent. Sign-in link: {}", to, signInLink);
+    public void sendAccountExists(String to, String appUrl) {
+        LOG.info("MAIL_HOST is not set: account-exists notice for {} not sent. Application: {}", to, appUrl);
+    }
+
+    @Override
+    public void sendPasswordReset(String to, String link) {
+        LOG.info("MAIL_HOST is not set: password reset email for {} not sent. Link: {}", to, link);
     }
 
     @Override

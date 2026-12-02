@@ -7,6 +7,8 @@
 #                  macOS ; télécharge mongod une fois dans .cache/mongodb). Sans Docker ni REAL_MONGO, ces tests sont ignorés.
 # MONGO_UPGRADE_TEST=1 : ajoute la montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh ;
 #                  exige Docker et AVX ; toujours exécutée par la CI).
+# LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
+#                  version actuelle (registre backend/src/test/resources/course-reviews.json, scripts/course-review.py).
 # E2E=1          : ajoute le test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules
 #                  en moins de 2 s (médiane, client distant simulé), SANS Docker (vrai MongoDB 4.4 local, backend,
 #                  vite preview) ; télécharge Chromium (et sous Debian ses bibliothèques, sans sudo) une fois.
@@ -16,6 +18,15 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 echo "== Backend : compilation + tests (Maven) =="
 (cd "$ROOT/backend" && mvn -B -q verify)
+
+echo "== Cours : grammaire, style et orthographe en anglais britannique (LanguageTool, projet content-check) =="
+(cd "$ROOT/content-check" && mvn -B -q verify)
+if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
+  echo "== Diffusion publique : relecture humaine de chaque cours exigée (LEARNAI_RELEASE=1) =="
+  python3 "$ROOT/scripts/course-review.py" check --require-human
+else
+  python3 "$ROOT/scripts/course-review.py" check
+fi
 
 echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="
 npm ci --prefix "$ROOT/deploy-tests" --no-audit --no-fund

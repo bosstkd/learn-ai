@@ -75,6 +75,9 @@ class RealMongoIntegrationTest {
     @Autowired
     private com.learnai.placement.LegacyPlacementResultRecovery legacyPlacement;
 
+    @Autowired
+    private com.learnai.placement.PlacementKeyMigration placementKeys;
+
     @BeforeEach
     void cleanUp() {
         users.deleteAll();
@@ -189,6 +192,31 @@ class RealMongoIntegrationTest {
             org.assertj.core.api.Assertions.assertThat(legacyPlacement.legacyResults()).isEqualTo(3);
         } finally {
             results.deleteMany(new org.bson.Document());
+        }
+    }
+
+    /** Filtre des anciennes clés de positionnement ($not + $regex, ObjectId compris) sur le vrai serveur. */
+    @Test
+    void legacyPlacementKeysAreFoundAndRenamedOnARealServer() {
+        var results = mongo.getCollection("placement_results");
+        var skips = mongo.getCollection("placement_skips");
+        results.deleteMany(new org.bson.Document());
+        skips.deleteMany(new org.bson.Document());
+        try {
+            org.bson.types.ObjectId user = new org.bson.types.ObjectId();
+            results.insertOne(new org.bson.Document("_id", user).append("completedAt", new java.util.Date()));
+            results.insertOne(new org.bson.Document("_id", "u2|data").append("completedAt", new java.util.Date()));
+            skips.insertOne(new org.bson.Document("_id", "u3").append("skippedAt", new java.util.Date()));
+            org.assertj.core.api.Assertions.assertThat(placementKeys.legacyKeys()).isEqualTo(2);
+            org.assertj.core.api.Assertions.assertThat(placementKeys.migrate()).isEqualTo(2);
+            org.assertj.core.api.Assertions.assertThat(placementKeys.legacyKeys()).isZero();
+            org.assertj.core.api.Assertions.assertThat(results.find(new org.bson.Document("_id",
+                    user.toHexString() + "|ai-engineer")).first()).isNotNull();
+            org.assertj.core.api.Assertions.assertThat(skips.find(new org.bson.Document("_id", "u3|ai-engineer"))
+                    .first()).isNotNull();
+        } finally {
+            results.deleteMany(new org.bson.Document());
+            skips.deleteMany(new org.bson.Document());
         }
     }
 }

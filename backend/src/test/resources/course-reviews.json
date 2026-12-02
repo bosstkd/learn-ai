@@ -5,6 +5,7 @@
       "examSha256": "0af65a6657313bb47c648a22310e57b616d0b42714454b828c5bb17f91db7be0",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -22,10 +23,11 @@
       ]
     },
     "dl-neural-networks": {
-      "courseSha256": "39b1fddc84dcb5430b0ca12fba9f16931ef78350ddae801f6ec90664fdf04e2b",
+      "courseSha256": "c29635c08472ff58af100bf5986a1d518c35cc93f0a11b12da2805fdf46009b2",
       "examSha256": "05e4b823054ac34062494e031fe264c37210ec1787523314bf31921e2ce23827",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -34,7 +36,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Leaky ReLU n'est pas lisse (seule GELU l'est) ; coût de la rétropropagation corrigé (facteur constant, environ deux fois la passe avant). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Leaky ReLU n'est pas lisse (seule GELU l'est) ; coût de la rétropropagation corrigé (facteur constant, environ deux fois la passe avant). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "activation",
         "relu",
@@ -44,9 +46,10 @@
     },
     "dl-pytorch": {
       "courseSha256": "28963b83a0ea9a9fb6b12f8b4b0b13c8d15dffd110c71ae4de8cd9283e8500c3",
-      "examSha256": "49c7e1b8225c2d0e742710fc1f6fdcb5a4c371cd6f05ae313e74cff852328840",
+      "examSha256": "277836df71ef8e5b23b6b2f1954d966e36abb701f55dff64d23b5f6a3e86af50",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -55,7 +58,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Question d'auto-évaluation 3 reformulée (model.eval() coupe le dropout, torch.no_grad() économise la mémoire). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Question d'auto-évaluation 3 reformulée (model.eval() coupe le dropout, torch.no_grad() économise la mémoire). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "tensor",
         "autograd",
@@ -64,10 +67,11 @@
       ]
     },
     "dl-sequences-attention": {
-      "courseSha256": "69d2229d59f7f4a04cf18cb522baf1dd5c3a447a60860e103ab96db8994a7797",
+      "courseSha256": "5ac234d644e5906b3e9ad3d9ef7ce3b8aaa7eaf284d63be9917da73521d2038e",
       "examSha256": "b441ac0a5666da64735478a10de90c36e1c621a2c75939ace35458217a4a9849",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -76,7 +80,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Chemin dans un RNN : « jusqu'à n étapes » au lieu de « n étapes ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Chemin dans un RNN : « jusqu'à n étapes » au lieu de « n étapes ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "rnn",
         "attention",
@@ -85,10 +89,11 @@
       ]
     },
     "llm-agents-tools": {
-      "courseSha256": "e9342c5155e4631a8a317a622de1ae47fc507e6b9ef86ec8c22dac673cbc8681",
+      "courseSha256": "4c85be267cfe8234ef48c5097048909c42ee18727a9db3691cc639caa5b0c65c",
       "examSha256": "5edfd8a2bce3e329212dba144096460e3b4b5bdac6092312dc3d9dccb760213e",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -97,7 +102,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "agent",
         "tool",
@@ -110,6 +115,7 @@
       "examSha256": "96e4908aaf9e7716f348794e002228a6b9e88c0bee282fc958d0b649ad6c977f",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -127,10 +133,11 @@
       ]
     },
     "llm-fine-tuning": {
-      "courseSha256": "f72c7cd1cb9744214eba8b131d637a88b63365188a2f033707d00aa0fb8b276a",
+      "courseSha256": "9109b6600ab4dff7b59b4ce612fd3ab14b81531e2ed21f87f6b3e15f464280ef",
       "examSha256": "4f33a64c3c8463f06e5ca26e7d09564c4e2800fa00c5b3da64442fa8e053c38f",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -139,7 +146,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "when",
         "data",
@@ -148,10 +155,11 @@
       ]
     },
     "llm-how-llms-work": {
-      "courseSha256": "2da5970b75a8f8b8c304d70799e907edd2748079ee733023ba0f3b6a475ee8d2",
+      "courseSha256": "a7d3cebfc81be4f2cfb2d7758fa2407a75c45d85751e825fa76826dfdaf3185a",
       "examSha256": "ec0f8e6f6bbe27021a84af2331045d4d61251601b5f2012e3e1c0e3d04266135",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -160,7 +168,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Pré-entraînement : les étiquettes sont les jetons suivants (tokens), pas les mots. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Pré-entraînement : les étiquettes sont les jetons suivants (tokens), pas les mots. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "token",
         "pretrain",
@@ -169,10 +177,11 @@
       ]
     },
     "llm-prompt-engineering": {
-      "courseSha256": "c7cd56c2ddbfa4057bef36e47f889a5bcf5827170f342e29b8530965d5462477",
+      "courseSha256": "5ed2334605c223ddf58c9f38f410b8621b507775c7be88068646c5eab797742c",
       "examSha256": "074f51c7f6e529e1e87888f2f05276314b96c15146dd491968b0d505ccb35eef",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -181,7 +190,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Distinction sortie structurée (schéma garanti) / mode JSON (JSON valide seulement). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Distinction sortie structurée (schéma garanti) / mode JSON (JSON valide seulement). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "clear",
         "fewshot",
@@ -190,10 +199,11 @@
       ]
     },
     "math-calculus": {
-      "courseSha256": "9c9cdba009a3488c86d8682cecdd9450d53e5fcb09ec7a604cae3d25c825fb98",
+      "courseSha256": "1a4f8c3125c3a0d9eeb4fa29acdf5324d56da30b7bcf18a2286bf192119a8b89",
       "examSha256": "1294e141e5612b1dc4844b766f80ca427f3c2cace86b7f35cab046ab19a73c0d",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -202,7 +212,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "deriv",
         "gradient",
@@ -212,9 +222,10 @@
     },
     "math-linear-algebra": {
       "courseSha256": "d9ab924492ae423576bc1f417e634d1dd1bae84da7d8504f6895470b4d111c9c",
-      "examSha256": "ead1a83900d4db4975d8fdce011308e63fce73a99a4b32095b1a4c79a44dd1ea",
+      "examSha256": "bf668dfe963eaf33a4f0a93e6158b54df1afa765813ca648b948de84873db1a7",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -223,7 +234,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "dot",
         "orth",
@@ -236,6 +247,7 @@
       "examSha256": "c1cf62d82b18dbdeaa198b009421f8e80adb698f6603c64d4b152b668594bd79",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -257,6 +269,7 @@
       "examSha256": "5c81bbe27b8fd386f714569e4a26232ea9514f18800f17b9447413ec7d51ee70",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -274,10 +287,11 @@
       ]
     },
     "ml-fundamentals": {
-      "courseSha256": "05dd97276b3c37eb2b0377b9adfa83b996925318a37be6fbb590cb7d4ca072b2",
+      "courseSha256": "eb0b978dea4d75e3b473c6baecc1f3d8255ac033d5e1962bedf05492e6790164",
       "examSha256": "39030c78d6224db107c9ad46133272b4b189ab83715dcb65f04669e424509a58",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -286,7 +300,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Données créées dans les exemples scikit-learn (make_regression, données courbes) pour qu'ils s'exécutent. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Données créées dans les exemples scikit-learn (make_regression, données courbes) pour qu'ils s'exécutent. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "supervised",
         "overfit",
@@ -299,6 +313,7 @@
       "examSha256": "d0e67fb388617e2b0e07735c00c10649a60c1e7a47c8960597649cd64caf8cd3",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -316,10 +331,11 @@
       ]
     },
     "ml-regression-classification": {
-      "courseSha256": "506c41b1ceb7eba3ccf12883c6c773480ba43425ddf849e94ca7b84f33585a81",
+      "courseSha256": "eb14292304d4e479bc7b0967ad80a4b915780d0954b6f338d217879ff512341c",
       "examSha256": "c879af90eeb41702ec6d9cad1d71ba2d68d0a735ff80e7b627add7a21afef45e",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -328,7 +344,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Convexité formulée correctement ; données ajoutées aux exemples ; calibration « généralement bonne » ; encodage des catégories pour les arbres scikit-learn. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Convexité formulée correctement ; données ajoutées aux exemples ; calibration « généralement bonne » ; encodage des catégories pour les arbres scikit-learn. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "linear",
         "logistic",
@@ -341,6 +357,7 @@
       "examSha256": "831d08a63f892774e6ccd4904951a34c23f01df08ab4ea94634c3f6dc2c26029",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -362,6 +379,7 @@
       "examSha256": "ad2487f1713d50514a7e8397baf473eb72f263630c435b627396ad2723347623",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -383,6 +401,7 @@
       "examSha256": "24f0539f55d73a5a3b28641f4eb4e8fbb59d2a7c0af6f56501c5857516e293e1",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -404,6 +423,7 @@
       "examSha256": "26005626271a29fb2bbae0102ea8462e30275b1ebe0160fb0c84ddf22faa0343",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -421,10 +441,11 @@
       ]
     },
     "mlops-monitoring": {
-      "courseSha256": "cc098a5eebde2256023e6c97d7521fb5da189084ae96e2f45ce6a57aafb5b112",
+      "courseSha256": "f3263cf47405a133dae64913acff711a591fce43606fe33c861b48559be4d774",
       "examSha256": "82a68bf38e8760f9e229306985c24ce65911d438cc966680d599d664a6ecd124",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -433,7 +454,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Formule du PSI explicitée ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Formule du PSI explicitée ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "degrade",
         "drift",
@@ -446,6 +467,7 @@
       "examSha256": "2d0a2cbc21b62a4c21612356878938a9aeaba30b3f3a03ee5462bb0a6dce9e00",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -463,10 +485,11 @@
       ]
     },
     "python-data-structures": {
-      "courseSha256": "1b110cfdb265e2f75db8403457ccf90019654a0509586810a2a618646b74f699",
+      "courseSha256": "ce931363223396021e0a4e4fe99f378197ca3e152667f8d83aa1e86cbdbf5154",
       "examSha256": "09dab113d63e5d9b4dd0d175a8ebb1790400d84167e5125bd2c21f6c63fef4cb",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -475,7 +498,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage).",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »).",
       "examQuestionsReviewed": [
         "tuple",
         "dict",
@@ -488,6 +511,7 @@
       "examSha256": "a46ff101c4beb68950c235970ec56ff89cdd8f3568e3fed65ce92a26c3e3cb9f",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",
@@ -509,6 +533,7 @@
       "examSha256": "9d8a24e5d3e46d0df0656a74d3291e7362db4d427f3ab6c890eec30efb7a2935",
       "reviewedAt": "2026-12-02",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
       "checked": [
         "english",
         "technical-accuracy",

@@ -103,6 +103,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of("token", e.getMessage())));
     }
 
+    @ExceptionHandler(com.learnai.auth.InvalidPasswordResetTokenException.class)
+    public ResponseEntity<ApiError> handleInvalidPasswordResetToken(
+            com.learnai.auth.InvalidPasswordResetTokenException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of("token", e.getMessage())));
+    }
+
     @ExceptionHandler(InvalidRegistrationProofException.class)
     public ResponseEntity<ApiError> handleInvalidRegistrationProof(InvalidRegistrationProofException e) {
         return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of()));

@@ -61,7 +61,7 @@ Tips for good examples:
 - **Consistent**: every example must follow exactly the format you expect.
 - **Few**: two to five examples are often enough; more examples cost tokens on every call.
 
-For tasks that need reasoning (multi-step maths, planning), asking the model to **think step by step**
+For tasks that need reasoning (multistep maths, planning), asking the model to **think step by step**
 before giving its final answer, known as **chain-of-thought** prompting, often improves accuracy. If
 your application only needs the final result, ask for the reasoning and the answer in separate,
 clearly labelled parts so that your code can extract the answer.
@@ -125,7 +125,7 @@ No prompt alone is a complete defence.
 - Use **delimiters** to separate instructions from data, and give the model a way to say "unknown".
 - **Few-shot** examples teach format and style through **in-context learning**; keep them diverse and
   consistent.
-- **Chain-of-thought** can improve multi-step reasoning.
+- **Chain-of-thought** can improve multistep reasoning.
 - Ask for **JSON with a schema**, use structured output features, and always **validate**.
 - Iterate with an **evaluation set** and version your prompts.
 - Treat inputs as untrusted: **prompt injection** is a real risk.

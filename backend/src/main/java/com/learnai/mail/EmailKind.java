@@ -6,6 +6,8 @@ public enum EmailKind {
     VERIFICATION,
     /** Avis « un compte existe déjà » ({@link VerificationMailer#sendAccountExists}). */
     ACCOUNT_EXISTS,
+    /** Lien de réinitialisation du mot de passe ({@link VerificationMailer#sendPasswordReset}). */
+    PASSWORD_RESET,
     /** Alerte à l'exploitant ({@link VerificationMailer#sendOperatorAlert}) : {@code link} porte le texte. */
     OPERATOR_ALERT
 }

@@ -163,3 +163,11 @@ export function sampleExamResult(passed = true, overrides = {}) {
     ...overrides
   }
 }
+
+/** Corps de GET /api/placement/all (profil) : roadmap par défaut avec résultat, seconde roadmap sans résultat. */
+export function samplePlacements({ withResult = true } = {}) {
+  return [
+    { roadmapId: 'ai-engineer', roadmapTitle: 'AI Engineer', defaultRoadmap: true, result: withResult ? samplePlacement() : null, skippedAt: null },
+    { roadmapId: 'data', roadmapTitle: 'Data Engineer', defaultRoadmap: false, result: null, skippedAt: '2026-11-20T10:00:00Z' }
+  ]
+}

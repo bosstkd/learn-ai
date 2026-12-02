@@ -26,6 +26,7 @@ public class RecordingMailer implements VerificationMailer {
     private final List<Sent> sent = new ArrayList<>();
     private final List<Sent> accountNotices = new ArrayList<>();
     private final List<Sent> operatorAlerts = new ArrayList<>();
+    private final List<Sent> passwordResets = new ArrayList<>();
     private boolean failNext;
 
     @Override
@@ -35,6 +36,20 @@ public class RecordingMailer implements VerificationMailer {
             throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
         }
         sent.add(new Sent(to, link));
+    }
+
+    @Override
+    public synchronized void sendPasswordReset(String to, String link) {
+        if (failNext) {
+            failNext = false;
+            throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
+        }
+        passwordResets.add(new Sent(to, link));
+    }
+
+    /** Liens de réinitialisation du mot de passe envoyés à {@code to} (ordre d'envoi). */
+    public synchronized List<Sent> passwordResets(String to) {
+        return passwordResets.stream().filter(s -> s.to().equals(to)).toList();
     }
 
     @Override
@@ -56,7 +71,7 @@ public class RecordingMailer implements VerificationMailer {
         return List.copyOf(operatorAlerts);
     }
 
-    /** Avis « un compte existe déjà » envoyés à {@code to} (lien = page de connexion). */
+    /** Avis « un compte existe déjà » envoyés à {@code to} (lien = adresse publique de l'application). */
     public synchronized List<Sent> accountNotices(String to) {
         return accountNotices.stream().filter(s -> s.to().equals(to)).toList();
     }
@@ -78,6 +93,7 @@ public class RecordingMailer implements VerificationMailer {
         sent.clear();
         accountNotices.clear();
         operatorAlerts.clear();
+        passwordResets.clear();
         failNext = false;
     }
 }

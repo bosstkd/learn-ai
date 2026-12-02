@@ -93,6 +93,9 @@ class PlacementIntegrationTest {
     @Autowired
     private LegacyPlacementResultRecovery recovery;
 
+    @Autowired
+    private PlacementKeyMigration keys;
+
     private String userId;
     private String token;
 
@@ -173,7 +176,7 @@ class PlacementIntegrationTest {
         // Idempotent : ignorer de nouveau ne crée pas de second document.
         mvc.perform(post("/api/placement/skip").cookie(Sessions.cookie(token))).andExpect(status().isOk());
         assertThat(skipRepository.count()).isEqualTo(1);
-        assertThat(skipRepository.findById(userId)).isPresent();
+        assertThat(skipRepository.findById(PlacementResult.key(userId, "ai-engineer"))).isPresent();
 
         // Rien n'est validé ni enregistré comme résultat : on commence au premier module.
         authGet("/api/roadmap")
@@ -273,6 +276,7 @@ class PlacementIntegrationTest {
 
         assertThat(stepIds.migrate()).isEqualTo(1);
         assertThat(stepIds.migrate()).isZero();
+        assertThat(keys.migrate()).isEqualTo(1); // ancienne clé (ObjectId de l'apprenant) uniformisée
 
         Document stored = mongoTemplate.getCollection("placement_results").find().first();
         List<Document> domains = stored.getList("domains", Document.class);
@@ -307,6 +311,7 @@ class PlacementIntegrationTest {
 
         assertThat(stepIds.migrate()).isEqualTo(1);
         assertThat(stepIds.migrate()).isZero();
+        assertThat(keys.migrate()).isEqualTo(1); // ancienne clé (ObjectId de l'apprenant) uniformisée
 
         Document stored = mongoTemplate.getCollection("placement_results").find().first();
         List<Document> domains = stored.getList("domains", Document.class);

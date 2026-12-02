@@ -67,9 +67,9 @@ Réponses :
 | 400 | Preuve de travail absente, incorrecte, expirée, déjà utilisée ou émise avant une hausse de la difficulté (de plus d'un bit pendant une vague d'inscriptions) | `{ "message": "The sign-up check failed or expired. Please try again.", "errors": {} }` ; aucun compte créé |
 | 429 | Trop d'inscriptions ou de renvois de lien depuis la même adresse IP | `{ "message": "Too many sign-up or email requests from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
 
-Email déjà utilisé : pour ne pas révéler l'existence d'un compte (énumération), la réponse est la même 201 qu'une création (même corps, même temps de traitement : un hachage BCrypt est calculé dans les deux cas). Le compte existant n'est pas modifié (le mot de passe envoyé est ignoré) ; seul le titulaire de l'adresse est prévenu par email : nouveau lien de vérification si le compte n'est pas encore confirmé, sinon un avis « You already have a learn AI account » avec le lien de connexion (au plus un par `EMAIL_VERIFICATION_RESEND_COOLDOWN`). Il n'y a plus de réponse 409.
+Email déjà utilisé : pour ne pas révéler l'existence d'un compte (énumération), la réponse est la même 201 qu'une création (même corps, même temps de traitement : un hachage BCrypt est calculé dans les deux cas). Le compte existant n'est pas modifié (le mot de passe envoyé est ignoré) ; seul le titulaire de l'adresse est prévenu par email : nouveau lien de vérification si le compte n'est pas encore confirmé, sinon un avis « You already have a learn AI account » avec le lien de connexion et le lien « mot de passe oublié » `<APP_PUBLIC_URL>forgot-password` (au plus un par `EMAIL_VERIFICATION_RESEND_COOLDOWN`). Il n'y a plus de réponse 409.
 
-Limitation de débit : au plus 10 requêtes (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), compteur commun à l'inscription et au renvoi du lien (`resend-verification`), réussies ou non (une inscription avec un email existant ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail. Adresse partagée par tous les visiteurs (proxy de confiance sans `X-Forwarded-For`, signalé par Nginx) : compteur distinct, 200 requêtes par heure (`REGISTER_SHARED_MAX_ATTEMPTS`).
+Limitation de débit : au plus 10 requêtes (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), compteur commun à l'inscription, au renvoi du lien (`resend-verification`) et à la demande de réinitialisation du mot de passe (`forgot-password`), réussies ou non (une inscription avec un email existant ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail. Adresse partagée par tous les visiteurs (proxy de confiance sans `X-Forwarded-For`, signalé par Nginx) : compteur distinct, 200 requêtes par heure (`REGISTER_SHARED_MAX_ATTEMPTS`).
 
 ## POST /api/auth/verify-email
 
@@ -148,6 +148,34 @@ Change le mot de passe à partir des identifiants actuels, ferme toutes les sess
 | 403 | Email non confirmé | Comme le login |
 | 429 | Compte ou adresse IP bloqués | Comme le login |
 
+## POST /api/auth/forgot-password
+
+Mot de passe oublié : envoie un lien de réinitialisation `<APP_PUBLIC_URL>reset-password?token=…` (valable 1 h, `PASSWORD_RESET_TTL`, usage unique ; un nouveau lien périme le précédent). Accès public.
+
+```json
+{ "email": "ada@example.com" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 202 | Toujours : compte confirmé (lien mis en file d'envoi, au plus un par minute), compte non confirmé (nouveau lien de CONFIRMATION à la place, même délai) ou adresse inconnue (rien), sans que la réponse le révèle | vide |
+| 400 | Email absent ou invalide | `ApiError`, `errors.email` |
+| 429 | Limite par adresse IP atteinte (compteur commun avec l'inscription) | `ApiError` + `Retry-After` |
+
+## POST /api/auth/reset-password
+
+Choisit un nouveau mot de passe depuis le lien reçu, ferme toutes les sessions de l'utilisateur et ouvre une nouvelle session. Lève aussi les blocages de connexion du compte. Accès public.
+
+```json
+{ "token": "jeton reçu dans le lien", "newPassword": "brand-new-password-456" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Mot de passe changé, session ouverte | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "..." }` + cookie de session |
+| 400 | Nouveau mot de passe non conforme (vérifié avant de consommer le lien) | `ApiError`, `errors.newPassword` |
+| 400 | Lien inconnu, déjà utilisé, remplacé ou expiré | `{ "message": "This password reset link is invalid or has expired.", "errors": { "token": "..." } }` |
+
 ## POST /api/auth/logout
 
 Ferme la session courante. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
@@ -169,7 +197,7 @@ Déconnexion de tous les appareils (par exemple après la perte d'un appareil ou
 
 La confirmation de l'email (`verify-email`) et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `sat` = début de la session en millisecondes epoch, `iat`, `exp`), valide 7 jours (`JWT_TTL`) sans dépasser la durée maximale de la session. Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
 
-Toute route `/api/**` autre que `register`, `register-challenge`, `verify-email`, `resend-verification`, `login`, `logout`, `change-password`, `csrf`, la santé et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé, révoqué par une déconnexion (`logout` ou `logout-all`) ou dont la session a dépassé sa durée maximale (30 jours), la réponse est :
+Toute route `/api/**` autre que `register`, `register-challenge`, `verify-email`, `resend-verification`, `forgot-password`, `reset-password`, `login`, `logout`, `change-password`, `csrf`, la santé et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé, révoqué par une déconnexion (`logout` ou `logout-all`) ou dont la session a dépassé sa durée maximale (30 jours), la réponse est :
 
 | Code | Corps |
 |---|---|
@@ -266,7 +294,7 @@ Exemple de réponse (extrait) :
 - `status` (étape et cours) : `LOCKED`, `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED` (règles dans `03-architecture.md`).
 - `percent` : entier de 0 à 100, arrondi à l'inférieur.
 - `missingPrerequisites` : cours à valider pour débloquer l'étape, dans l'ordre du parcours ; toujours vide si l'étape n'est pas `LOCKED`, jamais vide si elle l'est. Une étape requise qui n'a encore aucun cours (elle ne peut pas être validée) y figure sous la forme `{ "stepId", "stepTitle", "courseId": null, "courseTitle": null, "emptyStep": true }` ; `emptyStep` vaut `false` pour un cours manquant.
-- `durationMinutes` (cours) : durée estimée totale = `duration.readingMinutes` (lecture des sections) + `duration.practiceMinutes` (2 minutes par exemple de code à reproduire, hors blocs de texte brut) + `duration.examMinutes` (1 minute par question de l'examen).
+- `durationMinutes` (cours) : durée estimée totale = `duration.readingMinutes` (lecture des sections) + `duration.practiceMinutes` (exemples de code à reproduire, hors blocs de texte brut : 1 min + 1 min par tranche de 5 lignes, plafond 15 min, multiplié par la difficulté déclarée `difficulty=easy|hard` ou remplacé par `practice=N`) + `duration.examMinutes` (1 minute par question de l'examen).
 - `prerequisites` : étapes (modules) requises directement pour débloquer l'étape ; `validated` indique si chacune est déjà validée. Vide pour une étape sans prérequis.
 - `validatedByPlacement` : `true` si le cours est `VALIDATED` grâce au questionnaire de positionnement (et non par examen).
 - `placement` : niveau de départ attribué par le dernier positionnement, `null` s'il n'a jamais été passé.
@@ -362,6 +390,22 @@ Deux envois simultanés du même apprenant réussissent tous les deux ; le derni
 
 Dernier résultat de positionnement de l'apprenant sur la roadmap (`roadmapId`) (même format que la réponse de `POST /api/placement`). Les titres et libellés (`level`, `goal`) sont ceux de la version du questionnaire passée par l'apprenant, même si le questionnaire a été modifié depuis. Jeton requis. 404 `{ "message": "No placement result yet.", "errors": {} }` si le questionnaire n'a jamais été passé.
 
+## GET /api/placement/all
+
+Positionnements de l'apprenant sur toutes les roadmaps qui ont un questionnaire (page profil), roadmap par défaut d'abord puis par titre. Authentifié. 3 lectures en base quel que soit le nombre de roadmaps.
+
+```json
+[
+  { "roadmapId": "ai-engineer", "roadmapTitle": "AI Engineer", "defaultRoadmap": true,
+    "result": { "level": { "id": "PROGRAMMER", "title": "Python programmer", "description": "..." }, "...": "..." },
+    "skippedAt": null },
+  { "roadmapId": "data-roadmap", "roadmapTitle": "Data Roadmap", "defaultRoadmap": false,
+    "result": null, "skippedAt": "2026-11-20T10:00:00Z" }
+]
+```
+
+`result` : même corps que `GET /api/placement` (`null` si jamais passé) ; `skippedAt` : date du choix d'ignorer le questionnaire (`null` sinon).
+
 ## POST /api/placement/skip
 
 Enregistre le choix de l'apprenant d'ignorer le questionnaire de positionnement. Jeton requis, sans corps. Idempotent : un nouvel appel remplace la date. Aucun cours n'est validé, aucun résultat n'est créé (`GET /api/placement` reste en 404) ; l'apprenant peut toujours passer le questionnaire ensuite.
@@ -409,7 +453,7 @@ Exemple de réponse 200 :
 }
 ```
 
-- `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (2 minutes par exemple de code, blocs `text`/`plaintext` exclus), `examMinutes` (1 minute par question de l'examen du cours, 0 sans examen).
+- `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté déclarée : voir `GET /api/roadmap`), `examMinutes` (1 minute par question de l'examen du cours, 0 sans examen).
 - `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `duration.readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
 - Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
 

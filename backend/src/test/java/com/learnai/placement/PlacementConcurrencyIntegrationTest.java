@@ -104,7 +104,7 @@ class PlacementConcurrencyIntegrationTest {
     void simultaneousDifferentSubmissionsLeaveOneConsistentResult() throws Exception {
         concurrently(6, () -> placementService.submit(USER, null,
                 Thread.currentThread().getId() % 2 == 0 ? answers("llm-apps", 5, 5, 5, 5) : answers("understand", 0)));
-        PlacementResult stored = results.findById(USER).orElseThrow();
+        PlacementResult stored = results.findById(PlacementResult.key(USER, null)).orElseThrow();
         // Le dernier envoi l'emporte en entier : niveau et cours validés viennent du même passage.
         int expected = stored.levelId().equals("DEEP_LEARNER") ? 16 : 0;
         assertThat(stored.placementCourses()).hasSize(expected);

@@ -87,7 +87,7 @@ public class PlacementResultErrorToleranceMigration implements DataMigration {
 
     private boolean rewrite(PlacementResult result, List<DomainAssessment> domains) {
         String roadmapId = RoadmapService.roadmapIdOrDefault(result.roadmapId());
-        String userId = userIdOf(result.key(), roadmapId);
+        String userId = PlacementResult.userIdOf(result.key());
         RoadmapResponse roadmap;
         try {
             roadmap = roadmapService.roadmapFor(userId, roadmapId, Set.of());
@@ -176,10 +176,5 @@ public class PlacementResultErrorToleranceMigration implements DataMigration {
         }
         ordered.addAll(kept.values());
         return ordered;
-    }
-
-    private static String userIdOf(String key, String roadmapId) {
-        String suffix = "|" + roadmapId;
-        return key.endsWith(suffix) ? key.substring(0, key.length() - suffix.length()) : key;
     }
 }

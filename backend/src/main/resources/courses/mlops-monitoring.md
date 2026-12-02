@@ -82,7 +82,7 @@ length, presence of citations), **LLM-as-a-judge** scoring against a rubric (cal
 ratings), and user feedback such as thumbs up or down. Monitor safety too: refusals, toxic outputs and
 prompt injection attempts.
 
-To make all this possible, **log every prediction** with a request id, timestamp, model version, inputs
+To make all this possible, **log every prediction** with a request ID, timestamp, model version, inputs
 (or a privacy-safe summary) and output. Without these logs, you cannot debug, evaluate or retrain.
 
 ## Alerts, costs and the feedback loop

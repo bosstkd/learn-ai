@@ -62,7 +62,7 @@ pre-training), the number of **epochs** (often 1 to 3) and the batch size.
 **Full fine-tuning** updates every weight. For a model with billions of parameters this requires a lot
 of GPU memory (weights, gradients and optimiser states) and produces a full copy of the model per task.
 
-**Parameter-efficient fine-tuning (PEFT)** freezes the original weights and trains a small number of
+**Parameter-efficient fine-tuning (PEFT)** freezes the original weights and trains a small set of
 new parameters. The most popular method is **LoRA** (Low-Rank Adaptation). For a weight matrix
 $W \in \mathbb{R}^{d \times k}$, LoRA learns a low-rank update:
 

@@ -25,7 +25,7 @@ A few rules cover most of what you will meet:
 - **Exponential and log**: $\frac{d}{dx} e^x = e^x$ and $\frac{d}{dx} \ln x = \frac{1}{x}$.
 
 You can check a derivative numerically with a tiny step $h$. This trick, called a **finite
-difference**, is also used to test hand-written gradient code:
+difference**, is also used to test handwritten gradient code:
 
 ```python
 def f(x):
@@ -154,4 +154,4 @@ rather than a guaranteed global one. In practice, these solutions work very well
 1. What is the gradient of $f(x, y) = x^2 + 2xy$?
 2. Why do we move in the direction of $-\nabla L$ rather than $+\nabla L$?
 3. What symptom suggests the learning rate is too large?
-4. How would you check a hand-written gradient function numerically?
+4. How would you check a handwritten gradient function numerically?

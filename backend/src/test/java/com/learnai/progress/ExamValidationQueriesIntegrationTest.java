@@ -78,7 +78,7 @@ class ExamValidationQueriesIntegrationTest {
 
         assertThat(validation.courseId()).isEqualTo("python-basics");
         verify(progress, times(1)).findByUserId(USER);
-        verify(placements, times(1)).findById(USER);
+        verify(placements, times(1)).findById(PlacementResult.key(USER, null));
         verify(skips, never()).findById(anyString());
         verify(progress, never()).findByUserIdAndCourseId(anyString(), anyString());
         verify(progress, never()).save(org.mockito.ArgumentMatchers.any(CourseProgress.class));
@@ -99,7 +99,7 @@ class ExamValidationQueriesIntegrationTest {
 
     @Test
     void aCourseValidatedByPlacementBecomesValidatedByExam() {
-        placements.save(new PlacementResult(USER, "q", null, Map.of(), "goal", "PROGRAMMER", "Programmer", List.of(),
+        placements.save(new PlacementResult(PlacementResult.key(USER, null), "q", null, Map.of(), "goal", "PROGRAMMER", "Programmer", List.of(),
                 List.of(new PlacementResult.CourseRef("python-basics", "Python Basics")), null, Instant.now(), null));
         CourseValidation validation = progressService.validateByExam(USER, "python-basics");
         assertThat(validation.unlockedSteps()).isEmpty();
@@ -110,7 +110,7 @@ class ExamValidationQueriesIntegrationTest {
             "python-oop-and-modules", "python-numpy-pandas");
 
     private PlacementResult placementValidating(List<String> courses) {
-        return new PlacementResult(USER, "q", null, Map.of(), "goal", "PROGRAMMER", "Programmer", List.of(),
+        return new PlacementResult(PlacementResult.key(USER, null), "q", null, Map.of(), "goal", "PROGRAMMER", "Programmer", List.of(),
                 courses.stream().map(c -> new PlacementResult.CourseRef(c, c)).toList(), null, Instant.now(), null);
     }
 
@@ -157,7 +157,7 @@ class ExamValidationQueriesIntegrationTest {
 
         CourseValidation validation = progressService.validateByExam(USER, snapshot, "math-linear-algebra");
         assertThat(validation.stepId()).isEqualTo("mathematics");
-        verify(placements, times(1)).findById(USER); // relecture après l'écriture
+        verify(placements, times(1)).findById(PlacementResult.key(USER, null)); // relecture après l'écriture
         assertThat(progress.findByUserIdAndCourseId(USER, "math-linear-algebra").orElseThrow().getStatus())
                 .isEqualTo(ProgressStatus.VALIDATED);
     }
@@ -167,7 +167,7 @@ class ExamValidationQueriesIntegrationTest {
         placements.save(placementValidating(List.of("math-calculus")));
         clearInvocations(placements);
         progressService.validateByExam(USER, "python-basics");
-        verify(placements, times(1)).findById(USER); // lecture initiale seulement
+        verify(placements, times(1)).findById(PlacementResult.key(USER, null)); // lecture initiale seulement
     }
 
     @Test

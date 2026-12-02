@@ -90,7 +90,7 @@ $$
 $$
 
 The **learning rate** $\eta$ controls the step size. Too large and training diverges or oscillates;
-too small and it crawls. In practice we use **mini-batch stochastic gradient descent**: the gradient is
+too small and it crawls. In practice, we use **mini-batch stochastic gradient descent**: the gradient is
 estimated on a small batch (32 to 512 examples) rather than the whole dataset, which is much faster and
 adds helpful noise. One full pass over the training data is called an **epoch**.
 

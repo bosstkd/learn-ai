@@ -114,7 +114,7 @@ class CourseStartIntegrationTest {
 
     @Test
     void aCourseValidatedByPlacementIsNotWritten() throws Exception {
-        placements.save(new PlacementResult(userId, "q", null, Map.of(), "goal", "PROGRAMMER", "Programmer", List.of(),
+        placements.save(new PlacementResult(PlacementResult.key(userId, null), "q", null, Map.of(), "goal", "PROGRAMMER", "Programmer", List.of(),
                 List.of(new PlacementResult.CourseRef("python-basics", "Python Basics")), null, Instant.now(), null));
         start("python-basics").andExpect(jsonPath("$.status").value("VALIDATED"))
                 .andExpect(jsonPath("$.started").value(false));

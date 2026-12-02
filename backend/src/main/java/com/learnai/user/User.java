@@ -53,6 +53,15 @@ public class User {
      */
     private Instant accountNoticeSentAt;
 
+    /** SHA-256 (hex) du jeton de réinitialisation du mot de passe en cours ; le jeton en clair n'est jamais stocké. */
+    @Indexed(sparse = true, name = "ix_users_password_reset_token")
+    private String passwordResetTokenHash;
+
+    private Instant passwordResetExpiresAt;
+
+    /** Dernier envoi d'un lien de réinitialisation (délai minimal entre deux envois). */
+    private Instant passwordResetSentAt;
+
     protected User() {
     }
 
@@ -119,6 +128,25 @@ public class User {
 
     public void markAccountNoticeSent(Instant at) {
         this.accountNoticeSentAt = at;
+    }
+
+    public String getPasswordResetTokenHash() {
+        return passwordResetTokenHash;
+    }
+
+    public Instant getPasswordResetExpiresAt() {
+        return passwordResetExpiresAt;
+    }
+
+    public Instant getPasswordResetSentAt() {
+        return passwordResetSentAt;
+    }
+
+    /** Nouveau lien de réinitialisation (jeton haché) valable jusqu'à {@code expiresAt} ; le précédent est périmé. */
+    public void requirePasswordReset(String tokenHash, Instant sentAt, Instant expiresAt) {
+        this.passwordResetTokenHash = tokenHash;
+        this.passwordResetSentAt = sentAt;
+        this.passwordResetExpiresAt = expiresAt;
     }
 
     /** Version de la règle de mot de passe vérifiée (0 = jamais vérifiée). */

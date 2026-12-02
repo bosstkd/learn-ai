@@ -39,6 +39,7 @@
         {{ submitting ? t('login.submitting') : t('login.submit') }}
       </button>
     </form>
+    <p class="switch"><RouterLink :to="{ name: 'forgot-password', query: email.trim() ? { email: email.trim() } : {} }" data-test="to-forgot">{{ t('login.forgotPassword') }}</RouterLink></p>
     <p class="switch">{{ t('login.newHere') }} <RouterLink :to="{ name: 'register' }" data-test="to-register">{{ t('login.toRegister') }}</RouterLink></p>
   </section>
 </template>

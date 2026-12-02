@@ -84,7 +84,7 @@ straight line fitted to a curved relationship. Both training error and test erro
 **high-bias** situation: the model's assumptions are too strong.
 
 **Overfitting** happens when the model is so flexible that it memorises the training data, including
-its noise. Training error is very low but test error is much higher. This is a **high-variance**
+its noise. Training error is very low, but test error is much higher. This is a **high-variance**
 situation: the model would change a lot if trained on a different sample.
 
 For squared error, the expected test error decomposes into three parts:

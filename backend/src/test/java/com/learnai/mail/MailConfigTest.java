@@ -91,13 +91,14 @@ class MailConfigTest {
         when(sender.createMimeMessage()).thenAnswer(i -> new MimeMessage(Session.getInstance(new Properties())));
 
         new SmtpVerificationMailer(sender, "noreply@example.org", "learn AI")
-                .sendAccountExists("ada@example.com", "https://x.org/login");
+                .sendAccountExists("ada@example.com", "https://x.org/");
 
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(sent.capture());
         assertThat(sent.getValue().getSubject()).isEqualTo(AccountExistsEmail.SUBJECT);
         assertThat(sent.getValue().getContent().toString())
-                .contains("https://x.org/login").contains("already exists");
+                .contains("https://x.org/login").contains("https://x.org/forgot-password").contains("already exists")
+                .doesNotContain("administrator");
     }
 
     @Test

@@ -19,15 +19,34 @@ public final class CourseMarkdown {
     public static final int WORDS_PER_MINUTE = 200;
 
     /**
-     * Temps de pratique estimé par exemple de code : le reproduire, l'exécuter et le modifier. Les blocs de
-     * texte brut ({@link #NON_PRACTICE_LANGUAGES} : sortie de console, schéma...) ne comptent pas.
+     * Temps de pratique d'un exemple de code (le reproduire, l'exécuter, le modifier), estimé d'après sa LONGUEUR :
+     * {@link #PRACTICE_BASE_MINUTES} + une minute par tranche de {@link #PRACTICE_LINES_PER_MINUTE} lignes non
+     * vides, plafonné à {@link #MAX_ESTIMATED_PRACTICE_MINUTES}, puis multiplié selon la DIFFICULTÉ déclarée dans
+     * la ligne d'ouverture du bloc ({@code ```python difficulty=hard} : easy x0.5, normal x1 (défaut), hard x2,
+     * arrondi supérieur). {@code practice=N} (0 à {@link #MAX_DECLARED_PRACTICE_MINUTES}) remplace l'estimation
+     * (0 = exemple à lire seulement). Les blocs de texte brut ({@link #NON_PRACTICE_LANGUAGES} : sortie de
+     * console, schéma...) ne comptent pas.
      */
-    public static final int PRACTICE_MINUTES_PER_CODE_BLOCK = 2;
+    public static final int PRACTICE_BASE_MINUTES = 1;
+
+    /** Lignes de code (non vides) pratiquées par minute au-delà de la base. */
+    public static final int PRACTICE_LINES_PER_MINUTE = 5;
+
+    /** Plafond de l'estimation automatique d'un bloc (avant difficulté) : au-delà, déclarer {@code practice=N}. */
+    public static final int MAX_ESTIMATED_PRACTICE_MINUTES = 15;
+
+    /** Valeur maximale acceptée pour {@code practice=N}. */
+    public static final int MAX_DECLARED_PRACTICE_MINUTES = 120;
+
+    /** Coefficients (en pourcentage) des difficultés déclarables par {@code difficulty=...}. */
+    static final java.util.Map<String, Integer> DIFFICULTY_PERCENT = java.util.Map.of("easy", 50, "normal", 100,
+            "hard", 200);
 
     /** Langages de bloc qui ne sont pas des exemples à pratiquer. */
     static final java.util.Set<String> NON_PRACTICE_LANGUAGES = java.util.Set.of("", "text", "txt", "plaintext", "output");
 
-    private static final Pattern FENCE_INFO = Pattern.compile("^\\s{0,3}(`{3,}|~{3,})\\s*([^\\s`{]*)");
+    private static final Pattern FENCE_INFO = Pattern.compile("^\\s{0,3}(`{3,}|~{3,})\\s*([^\\s`{]*)(.*)$");
+    private static final Pattern ATTRIBUTE = Pattern.compile("(?:^|\\s)(practice|difficulty)=(\\S*)");
     private static final Pattern SECTION_HEADING = Pattern.compile("^##\\s+(.+?)\\s*#*\\s*$");
     private static final Pattern FENCE = Pattern.compile("^\\s{0,3}(`{3,}|~{3,})");
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]");
@@ -93,33 +112,83 @@ public final class CourseMarkdown {
     }
 
     /**
-     * Temps de pratique d'un cours = {@link #PRACTICE_MINUTES_PER_CODE_BLOCK} par exemple de code (bloc délimité
-     * dont le langage n'est pas du texte brut), toutes sections confondues.
+     * Temps de pratique d'un cours = somme des temps de pratique de ses exemples de code (blocs délimités dont le
+     * langage n'est pas du texte brut, voir {@link #PRACTICE_BASE_MINUTES}), toutes sections confondues.
+     *
+     * @throws IllegalArgumentException annotation {@code practice=}/{@code difficulty=} invalide
      */
     public static int practiceMinutes(List<CourseSection> sections) {
-        return sections.stream().mapToInt(s -> codeExamples(s.markdown())).sum() * PRACTICE_MINUTES_PER_CODE_BLOCK;
+        return sections.stream().mapToInt(s -> codeExamples(s.markdown()).stream()
+                .mapToInt(CodeExample::practiceMinutes).sum()).sum();
     }
 
-    /** Nombre de blocs de code délimités à pratiquer dans un texte Markdown. */
-    static int codeExamples(String markdown) {
-        int count = 0;
+    /**
+     * Exemple de code à pratiquer : langage, nombre de lignes non vides, annotations de la ligne d'ouverture
+     * ({@code declaredMinutes} = {@code practice=N} ou {@code null} ; {@code difficulty} = easy|normal|hard).
+     */
+    record CodeExample(String language, int lines, Integer declaredMinutes, String difficulty) {
+
+        /** Estimation (voir {@link CourseMarkdown#PRACTICE_BASE_MINUTES}). */
+        int practiceMinutes() {
+            if (declaredMinutes != null) {
+                return declaredMinutes;
+            }
+            int byLength = Math.min(MAX_ESTIMATED_PRACTICE_MINUTES,
+                    PRACTICE_BASE_MINUTES + (lines + PRACTICE_LINES_PER_MINUTE - 1) / PRACTICE_LINES_PER_MINUTE);
+            return Math.max(1, (byLength * DIFFICULTY_PERCENT.get(difficulty) + 99) / 100);
+        }
+    }
+
+    /** Blocs de code délimités à pratiquer dans un texte Markdown (hors texte brut), dans l'ordre. */
+    static List<CodeExample> codeExamples(String markdown) {
+        List<CodeExample> examples = new ArrayList<>();
         String fence = null;
+        String language = null;
+        String attributes = null;
+        int lines = 0;
         for (String line : markdown.replace("\r\n", "\n").split("\n", -1)) {
             Matcher m = FENCE_INFO.matcher(line);
-            if (!m.find()) {
-                continue;
-            }
-            String marker = m.group(1);
-            if (fence == null) {
-                fence = marker;
-                if (!NON_PRACTICE_LANGUAGES.contains(m.group(2).toLowerCase(java.util.Locale.ROOT))) {
-                    count++;
+            if (fence != null && m.find() && m.group(2).isEmpty() && m.group(3).isBlank()
+                    && m.group(1).charAt(0) == fence.charAt(0) && m.group(1).length() >= fence.length()) {
+                if (!NON_PRACTICE_LANGUAGES.contains(language)) {
+                    examples.add(example(language, lines, attributes));
                 }
-            } else if (marker.charAt(0) == fence.charAt(0) && marker.length() >= fence.length()) {
                 fence = null;
+            } else if (fence != null) {
+                if (!line.isBlank()) {
+                    lines++;
+                }
+            } else if (m.reset().find()) {
+                fence = m.group(1);
+                language = m.group(2).toLowerCase(java.util.Locale.ROOT);
+                attributes = m.group(3);
+                lines = 0;
             }
         }
-        return count;
+        return examples;
+    }
+
+    private static CodeExample example(String language, int lines, String attributes) {
+        Integer declared = null;
+        String difficulty = "normal";
+        Matcher a = ATTRIBUTE.matcher(attributes);
+        while (a.find()) {
+            String value = a.group(2);
+            if (a.group(1).equals("practice")) {
+                if (!value.matches("\\d{1,3}") || Integer.parseInt(value) > MAX_DECLARED_PRACTICE_MINUTES) {
+                    throw new IllegalArgumentException("Invalid practice=" + value + " on a '" + language
+                            + "' code block (0 to " + MAX_DECLARED_PRACTICE_MINUTES + " minutes).");
+                }
+                declared = Integer.parseInt(value);
+            } else {
+                if (!DIFFICULTY_PERCENT.containsKey(value)) {
+                    throw new IllegalArgumentException("Invalid difficulty=" + value + " on a '" + language
+                            + "' code block (easy, normal or hard).");
+                }
+                difficulty = value;
+            }
+        }
+        return new CodeExample(language, lines, declared, difficulty);
     }
 
     public static int readingMinutes(int words) {

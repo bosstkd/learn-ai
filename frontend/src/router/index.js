@@ -6,6 +6,8 @@ import ProfileView from '../views/ProfileView.vue'
 import PlacementView from '../views/PlacementView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
 import ChangePasswordView from '../views/ChangePasswordView.vue'
+import ForgotPasswordView from '../views/ForgotPasswordView.vue'
+import ResetPasswordView from '../views/ResetPasswordView.vue'
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
@@ -20,6 +22,9 @@ export const routes = [
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
   // Lien reçu par email : accessible connecté ou non (le jeton fait foi).
   { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
+  // Mot de passe oublié : demande du lien (invités), puis page du lien reçu (sans garde : le jeton fait foi).
+  { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordView, meta: { guestOnly: true } },
+  { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
   { path: '/placement', name: 'placement', component: PlacementView, meta: { requiresAuth: true } },

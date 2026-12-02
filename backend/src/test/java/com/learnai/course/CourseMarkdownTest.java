@@ -111,11 +111,61 @@ class CourseMarkdownTest {
                 ```
                 """;
         var sections = CourseMarkdown.split("c", md);
-        assertThat(CourseMarkdown.codeExamples(sections.get(0).markdown())).isEqualTo(1);
-        assertThat(CourseMarkdown.codeExamples(sections.get(1).markdown())).isEqualTo(1);
-        assertThat(CourseMarkdown.practiceMinutes(sections)).isEqualTo(2 * CourseMarkdown.PRACTICE_MINUTES_PER_CODE_BLOCK);
+        assertThat(CourseMarkdown.codeExamples(sections.get(0).markdown())).extracting(CourseMarkdown.CodeExample::language)
+                .containsExactly("python");
+        assertThat(CourseMarkdown.codeExamples(sections.get(1).markdown())).extracting(CourseMarkdown.CodeExample::language)
+                .containsExactly("bash");
+        // Une ligne chacun : 1 min de base + 1 min pour la première tranche de lignes.
+        assertThat(CourseMarkdown.practiceMinutes(sections)).isEqualTo(4);
         CourseContent content = new CourseContent("c", sections);
         assertThat(content.getPracticeMinutes()).isEqualTo(4);
         assertThat(content.getDurationMinutes()).isEqualTo(CourseMarkdown.totalMinutes(sections));
+    }
+
+    private static String block(String info, int lines) {
+        StringBuilder code = new StringBuilder("```" + info + "\n");
+        for (int i = 0; i < lines; i++) {
+            code.append("x = ").append(i).append("\n\n"); // les lignes vides ne comptent pas
+        }
+        return code.append("```\n").toString();
+    }
+
+    private static int practice(String block) {
+        return CourseMarkdown.practiceMinutes(CourseMarkdown.split("c", "## S\n\nText.\n\n" + block));
+    }
+
+    /** Dette « Estimation de la durée de pratique » : la longueur et la difficulté de l'exemple comptent. */
+    @Test
+    void practiceTimeGrowsWithTheLengthOfTheExample() {
+        assertThat(practice(block("python", 1))).isEqualTo(2);
+        assertThat(practice(block("python", 5))).isEqualTo(2);
+        assertThat(practice(block("python", 6))).isEqualTo(3);
+        assertThat(practice(block("python", 23))).isEqualTo(6);
+        // Plafond de l'estimation automatique.
+        assertThat(practice(block("python", 200))).isEqualTo(CourseMarkdown.MAX_ESTIMATED_PRACTICE_MINUTES);
+        // Bloc vide : la base seule.
+        assertThat(practice(block("python", 0))).isEqualTo(1);
+    }
+
+    @Test
+    void practiceTimeFollowsTheDeclaredDifficultyOrDuration() {
+        assertThat(practice(block("python difficulty=hard", 23))).isEqualTo(12);
+        assertThat(practice(block("python difficulty=easy", 23))).isEqualTo(3);
+        assertThat(practice(block("python difficulty=easy", 0))).isEqualTo(1);
+        assertThat(practice(block("python difficulty=normal", 23))).isEqualTo(6);
+        // Durée déclarée par l'auteur : prioritaire (0 = exemple à lire seulement).
+        assertThat(practice(block("python practice=25", 3))).isEqualTo(25);
+        assertThat(practice(block("python difficulty=hard practice=0", 30))).isZero();
+        assertThat(practice(block("text practice=10", 3))).isZero();
+    }
+
+    @Test
+    void anInvalidPracticeAnnotationIsRejected() {
+        assertThatThrownBy(() -> practice(block("python practice=lots", 3)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("practice=lots");
+        assertThatThrownBy(() -> practice(block("python practice=999", 3)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("0 to 120");
+        assertThatThrownBy(() -> practice(block("python difficulty=extreme", 3)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("easy, normal or hard");
     }
 }

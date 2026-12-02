@@ -15,6 +15,7 @@ Ce document décrit comment le contenu pédagogique est rédigé, contrôlé aut
 - Chaque section se lit en 5 minutes au plus : 800 mots maximum (code compris). Une section vide est refusée.
 - Mise en forme autorisée : listes, tableaux, gras, blocs de code (tous les langages de highlight.js sont colorés, avec leurs alias : voir `02-installation.md`), formules LaTeX (`$...$`, `$$...$$` ; un prix s'écrit « $5 » ou `\$5`, pas « $5$ »), images. Pas de HTML (il est échappé).
 - Ancrage rapide : termes clés en gras, exemples courts, et une dernière section « Key takeaways » (points clés et quelques questions d'auto-évaluation).
+- Durée de pratique : chaque exemple de code (hors blocs `text`, `txt`, `plaintext`, `output` ou sans langage) compte 1 minute + 1 minute par tranche de 5 lignes non vides, plafonné à 15 minutes. Pour un exercice plus difficile ou plus simple que sa longueur ne le laisse penser, indiquez-le dans la ligne d'ouverture du bloc : ```` ```python difficulty=hard ```` (durée x2) ou `difficulty=easy` (x0,5) ; ou fixez la durée vous-même : `practice=20` (minutes, 0 à 120 ; `practice=0` = exemple à lire seulement). Le langage reste le premier mot (coloration inchangée) ; une valeur invalide est refusée au chargement.
 
 ## Contrôles automatiques
 
@@ -29,8 +30,18 @@ Exécutés par `mvn verify` (donc par `devpilot-verify.sh` et la CI) :
 | Chaque cours et son examen ont été relus dans leur version actuelle, chaque question de l'examen figurant dans le registre | `CourseReviewRegisterTest` (registre ci-dessous) |
 | Examens : la bonne réponse n'est pas la plus longue option dans plus de 25 % des questions (ni dans plus de la moitié d'un examen) ; aucune option ne dépend de sa position (« all of the above », « option b »…), car l'ordre est mélangé à l'affichage ; intitulés de questions distincts, explication différente de la question ; options d'une question distinctes (aussi au démarrage) | `ExamQualityTest`, `ExamDefinition.validate` |
 | Tout langage de bloc de code employé par un cours est coloré dans l'interface | `frontend/tests/markdown.test.js` |
+| Grammaire (accords, confusions de mots, articles, temps), style, ponctuation et orthographe (dictionnaire anglais britannique) de la prose des cours et de chaque énoncé, option et explication des examens, par LanguageTool | `content-check` : `CourseGrammarTest` (`cd content-check && mvn verify`) |
 
-Ces contrôles détectent un passage rédigé dans une autre langue, des fautes courantes ou un cours non relu ; ils ne remplacent pas la relecture (ils ne jugent ni le style ni l'exactitude technique).
+Ces contrôles détectent un passage rédigé dans une autre langue, des fautes de grammaire, d'orthographe ou de style, ou un cours non relu ; ils ne remplacent pas la relecture : LanguageTool ne repère pas toutes les fautes (certains accords sujet-verbe éloignés lui échappent) et aucun contrôle automatique ne juge l'exactitude technique ni la qualité pédagogique.
+
+### Alerte de grammaire ou d'orthographe
+
+`CourseGrammarTest` liste chaque alerte (cours, origine : `course` ou `exam <question>/<prompt|option|explanation>`, règle, texte visé, message, contexte). Corrigez le texte en priorité. Sinon :
+
+- terme technique ou nom propre inconnu du dictionnaire (bibliothèque, algorithme) : ajoutez-le à `content-check/src/test/resources/vocabulary.txt` (vaut pour tous les cours) ;
+- faux positif de grammaire ou de style : ajoutez une ligne `courseId | RULE_ID | texte visé | raison` à `content-check/src/test/resources/grammar-exceptions.txt` (vaut pour ce cours et son examen ; la raison est obligatoire).
+
+Une entrée qui ne sert plus fait échouer le test : supprimez-la. Les règles désactivées pour tout le projet sont listées, avec leur raison, dans `GrammarCheck.DISABLED_RULES`.
 
 ### Mot signalé à tort
 
@@ -65,6 +76,7 @@ Chaque relecture est inscrite dans `backend/src/test/resources/course-reviews.js
       "examSha256": "<empreinte du fichier d'examen>",
       "reviewedAt": "2026-12-02",
       "reviewer": "Nom du relecteur",
+      "reviewerKind": "human",
       "checked": ["english", "technical-accuracy", "fit-with-summary", "anchoring", "exam", "originality"],
       "notes": "Corrections faites ou points restant à surveiller.",
       "examQuestionsReviewed": ["types", "range", "return", "why"]
@@ -73,6 +85,19 @@ Chaque relecture est inscrite dans `backend/src/test/resources/course-reviews.js
 }
 ```
 
-`examQuestionsReviewed` liste les identifiants des questions relues une à une : il doit correspondre exactement aux questions de l'examen actuel. `CourseReviewRegisterTest` échoue si un cours n'a pas d'entrée, si l'un des six points manque, si une question de l'examen n'est pas listée, ou si le cours ou son examen a changé depuis sa relecture (empreinte SHA-256 différente, fins de ligne normalisées) : le message d'échec donne la nouvelle empreinte à recopier une fois la relecture faite. La relecture est aussi visible dans la demande de fusion (pull request) qui modifie le fichier : un relecteur autre que l'auteur l'approuve.
+`examQuestionsReviewed` liste les identifiants des questions relues une à une : il doit correspondre exactement aux questions de l'examen actuel. `reviewerKind` vaut `human` (relecture par un expert humain, qui est nommé dans `reviewer` sans mention d'IA) ou `ai-assisted` (relecture assistée par IA, à confirmer). `CourseReviewRegisterTest` échoue si un cours n'a pas d'entrée, si `reviewerKind` est absent ou inconnu, si l'un des six points manque, si une question de l'examen n'est pas listée, ou si le cours ou son examen a changé depuis sa relecture (empreinte SHA-256 différente, fins de ligne normalisées) : le message d'échec donne la nouvelle empreinte à recopier une fois la relecture faite. La relecture est aussi visible dans la demande de fusion (pull request) qui modifie le fichier : un relecteur autre que l'auteur l'approuve.
 
-État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Les 100 questions ont ensuite été relues une à une (même jour) : les distracteurs absurdes ou trop faciles à écarter ont été réécrits en erreurs plausibles, et la bonne réponse, qui était l'option la plus longue dans 69 questions sur 100, ne l'est plus que dans 1 (code de même forme). Une relecture par un expert humain reste recommandée avant une diffusion publique ; elle se trace de la même façon (mettre à jour `reviewer`, `reviewedAt` et `notes`).
+Inscrire une relecture : plutôt que d'éditer le JSON à la main, utilisez le script (il recalcule les empreintes et la liste des questions de la version actuelle) :
+
+```bash
+python3 scripts/course-review.py status
+python3 scripts/course-review.py record ml-fundamentals --kind human --reviewer "Nom Prénom" --notes "Corrections faites, points vérifiés." [--append-notes]
+python3 scripts/course-review.py check                 # registre à jour (CI, devpilot-verify.sh)
+python3 scripts/course-review.py check --require-human # diffusion publique
+```
+
+### Relecture humaine avant une diffusion publique
+
+Une diffusion publique exige que **chaque** cours ait été relu par un expert humain dans sa version actuelle : `LEARNAI_RELEASE=1 ./devpilot-verify.sh` (ou `cd backend && mvn verify -Dlearnai.release=true`) échoue sinon, en listant les cours en attente. L'expert relit le cours et son examen selon les six points ci-dessus, puis inscrit sa relecture avec `record --kind human` (son nom, ses notes) ; toute modification ultérieure du cours ou de l'examen rend la relecture périmée et exige une nouvelle relecture.
+
+État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, `reviewerKind: ai-assisted`, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée, puis corrections signalées par LanguageTool). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Les 100 questions ont ensuite été relues une à une (même jour) : les distracteurs absurdes ou trop faciles à écarter ont été réécrits en erreurs plausibles, et la bonne réponse, qui était l'option la plus longue dans 69 questions sur 100, ne l'est plus que dans 1 (code de même forme). **Aucun cours n'a encore été relu par un expert humain** : la diffusion publique reste bloquée tant que cette relecture n'est pas inscrite.

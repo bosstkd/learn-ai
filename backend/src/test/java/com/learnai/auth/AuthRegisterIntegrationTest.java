@@ -137,7 +137,7 @@ class AuthRegisterIntegrationTest {
         // Compte existant intact (le mot de passe reçu est ignoré) ; son titulaire reçoit un avis.
         assertThat(userRepository.findByEmail("alan@example.com").orElseThrow().getPasswordHash()).isEqualTo(hashBefore);
         assertThat(mailer.accountNotices("alan@example.com")).hasSize(1)
-                .allSatisfy(n -> assertThat(n.link()).endsWith("/login"));
+                .allSatisfy(n -> assertThat(n.link()).isEqualTo("http://localhost/"));
 
         // Délai minimal entre deux avis.
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)

@@ -4,7 +4,7 @@
 
 A **large language model (LLM)** does not read characters or words directly. Text is first split into
 **tokens**, small units from a fixed **vocabulary** (typically tens of thousands to a few hundred
-thousand entries). Each token is mapped to an integer id, and each id to a learned **embedding**
+thousand entries). Each token is mapped to an integer ID, and each ID to a learned **embedding**
 vector that enters the Transformer.
 
 Most LLMs use **subword tokenisation**, for example **Byte Pair Encoding (BPE)**. BPE starts from
@@ -28,7 +28,7 @@ Tokens matter in practice because almost everything is measured in tokens:
 - **Latency**: output is generated one token at a time.
 
 Tokenisation also explains some odd behaviours. A model may struggle to count the letters in a word
-or to reverse a string, because it never sees the individual characters, only token ids.
+or to reverse a string, because it never sees the individual characters, only token IDs.
 
 ## Pre-training: predicting the next token
 

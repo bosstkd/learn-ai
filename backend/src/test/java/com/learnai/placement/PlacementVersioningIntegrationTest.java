@@ -77,7 +77,7 @@ class PlacementVersioningIntegrationTest {
     }
 
     private PlacementResult result(String version, String levelId, String levelTitle, String goalId) {
-        return new PlacementResult(USER, "ai-engineer-placement", version, Map.of(), goalId, levelId, levelTitle,
+        return new PlacementResult(PlacementResult.key(USER, null), "ai-engineer-placement", version, Map.of(), goalId, levelId, levelTitle,
                 List.of(), List.of(), null, Instant.parse("2026-01-01T00:00:00Z"), null);
     }
 
@@ -99,7 +99,7 @@ class PlacementVersioningIntegrationTest {
     @Test
     void aSubmissionRecordsTheQuestionnaireVersion() {
         placementService.submit(USER, null, answers("llm-apps", 5, 0, 0, 0));
-        assertThat(results.findById(USER).orElseThrow().questionnaireVersion()).isEqualTo(questionnaire.version());
+        assertThat(results.findById(PlacementResult.key(USER, null)).orElseThrow().questionnaireVersion()).isEqualTo(questionnaire.version());
     }
 
     @Test

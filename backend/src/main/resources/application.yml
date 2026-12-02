@@ -69,6 +69,9 @@ app:
     account-window: ${LOGIN_ACCOUNT_WINDOW:PT15M}
     # Appareil de confiance (cookie posé à la connexion) : échappe aux blocages d'IP et de compte (PT0S = désactivé).
     trusted-device-ttl: ${LOGIN_TRUSTED_DEVICE_TTL:P90D}
+  password-reset:
+    # Mot de passe oublié : lien à usage unique valable PASSWORD_RESET_TTL (court : il remplace le mot de passe).
+    token-ttl: ${PASSWORD_RESET_TTL:PT1H}
   verification:
     # Vérification d'email obligatoire : lien à usage unique valable EMAIL_VERIFICATION_TTL.
     token-ttl: ${EMAIL_VERIFICATION_TTL:P1D}

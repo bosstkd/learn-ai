@@ -60,6 +60,10 @@ export const useAuthStore = defineStore('auth', {
     async changePassword(email, currentPassword, newPassword) {
       this.startSession(await api.changePassword(email, currentPassword, newPassword))
     },
+    /** Mot de passe oublié : lien reçu par email + nouveau mot de passe => session ouverte (autres sessions fermées). */
+    async resetPassword(token, newPassword) {
+      this.startSession(await api.resetPassword(token, newPassword))
+    },
     /** Lien de vérification cliqué : l'email est confirmé et la session ouverte. */
     async verifyEmail(token) {
       this.startSession(await api.verifyEmail(token))

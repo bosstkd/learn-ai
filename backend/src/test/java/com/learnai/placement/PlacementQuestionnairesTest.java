@@ -41,9 +41,12 @@ class PlacementQuestionnairesTest {
     }
 
     @Test
-    void theResultKeyOfTheDefaultRoadmapIsTheUserId() {
-        assertThat(PlacementResult.key("u1", null)).isEqualTo("u1");
-        assertThat(PlacementResult.key("u1", "ai-engineer")).isEqualTo("u1");
+    void theResultKeyIsUniformForEveryRoadmap() {
+        assertThat(PlacementResult.key("u1", null)).isEqualTo("u1|ai-engineer");
+        assertThat(PlacementResult.key("u1", " ")).isEqualTo("u1|ai-engineer");
+        assertThat(PlacementResult.key("u1", "ai-engineer")).isEqualTo("u1|ai-engineer");
         assertThat(PlacementResult.key("u1", "data")).isEqualTo("u1|data");
+        assertThat(PlacementResult.userIdOf("u1|data")).isEqualTo("u1");
+        assertThat(PlacementResult.userIdOf("u1")).isEqualTo("u1");
     }
 }

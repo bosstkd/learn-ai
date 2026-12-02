@@ -71,7 +71,7 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The inner dimensions must match and the result keeps the outer ones."
+      "explanation": "The inner dimensions must match, and the result keeps the outer ones."
     },
     {
       "id": "cosine",

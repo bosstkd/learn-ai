@@ -70,6 +70,7 @@ services:
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-learn AI}
       MAIL_DEBUG: ${MAIL_DEBUG:-false}
       EMAIL_VERIFICATION_TTL: ${EMAIL_VERIFICATION_TTL:-P1D}
+      PASSWORD_RESET_TTL: ${PASSWORD_RESET_TTL:-PT1H}
       # Plafond global d'emails (toutes IP confondues) par fenêtre ; alerte à l'exploitant (vide = métriques seules).
       MAIL_VOLUME_MAX: ${MAIL_VOLUME_MAX:-500}
       MAIL_VOLUME_WINDOW: ${MAIL_VOLUME_WINDOW:-PT1H}

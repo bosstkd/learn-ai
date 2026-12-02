@@ -41,7 +41,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                                 "/api/auth/logout", "/api/auth/verify-email", "/api/auth/resend-verification",
-                                "/api/auth/change-password").permitAll()
+                                "/api/auth/change-password", "/api/auth/forgot-password",
+                                "/api/auth/reset-password").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         // Métriques (emails abandonnés/refusés…) : depuis le conteneur backend seulement (non relayé
                         // par Nginx) ; ex. docker compose exec backend … /actuator/metrics/learnai.mail.abandoned.

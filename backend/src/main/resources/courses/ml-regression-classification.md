@@ -48,7 +48,7 @@ Practical tips:
 
 ## Logistic regression
 
-For classification we need probabilities, not unbounded numbers. **Logistic regression** takes the
+For classification, we need probabilities, not unbounded numbers. **Logistic regression** takes the
 same linear score $z = \mathbf{w}^\top \mathbf{x} + b$ and squashes it into the interval $(0, 1)$ with
 the **sigmoid** function:
 
