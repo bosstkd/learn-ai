@@ -36,7 +36,7 @@ Ordre de démarrage : `mongo` (sain quand il répond à `ping`) → `backend` (s
   - `course/` : `CourseController` (`GET /api/courses/{id}`), `CourseService` (contrôle d'accès : 403 si le cours est verrouillé, 404 s'il est inconnu ; le contenu n'est lu qu'après ce contrôle), `CourseResponse`, exceptions `CourseLockedException` / `CourseNotFoundException`, document `CourseContent` (sections `CourseSection`) et son dépôt, `CourseMarkdown` (découpage en sections, comptage des mots, limite de 800 mots), `CourseContentSeeder` (chargement des fichiers `src/main/resources/courses/*.md` au démarrage).
   - `config/CourseAssetsConfig` : sert les images des cours (`src/main/resources/courses/assets/`) sous `/api/courses/assets/`.
   - `progress/` : document `CourseProgress` (progression d'apprentissage d'un apprenant sur un cours) et son dépôt, `ProgressService` (validation par examen), `LegacyPlacementProgressMigration` (conversion au démarrage des documents de l'ancien format, voir plus bas).
-  - `placement/` : questionnaire de positionnement. `PlacementDefinition` (modèle du fichier `src/main/resources/placement/ai-engineer.json`, validé au démarrage par `PlacementQuestionnaire`), `PlacementRules` (règles d'attribution, fonctions pures), `PlacementService` (application des validations par positionnement, résultat, point de départ), `PlacementController` (`/api/placement`), document `PlacementResult`.
+  - `placement/` : questionnaire de positionnement. `PlacementDefinition` (modèle du fichier `src/main/resources/placement/ai-engineer.json`, validé au démarrage par `PlacementQuestionnaire`), `PlacementRules` (règles d'attribution, fonctions pures), `PlacementService` (application des validations par positionnement, résultat, point de départ), `PlacementController` (`/api/placement`), document `PlacementResult`, `LegacyPlacementResultMigration` (conversion au démarrage des résultats de l'ancien format, voir plus bas).
   - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError`.
   - `health/` : `HealthController` (`GET /api/health`, 200 ou 503 sans détail) et `MongoHealthConfig` (indicateur MongoDB fondé sur la commande `ping`, compatible avec toutes les versions de MongoDB et le serveur en mémoire des tests).
 - `frontend/src/`
@@ -137,10 +137,12 @@ Collection `placement_results` (un document par apprenant, remplacé à chaque p
 | `questionnaireId` | string | Questionnaire utilisé |
 | `answers` | objet | Réponses : identifiant de question vers identifiant d'option |
 | `goalId`, `levelId`, `levelTitle` | string | Objectif choisi, niveau attribué |
-| `domains` | tableau | Par thème : `stepId`, `correctAnswers`, `knowledgeQuestions`, `scorePercent`, `mastery` (`NONE`, `MASTERED` ; `PARTIAL` et `selfLevel` sur les anciens résultats seulement) |
+| `domains` | tableau | Par thème : `stepId`, `correctAnswers`, `knowledgeQuestions`, `scorePercent`, `mastery` (`NONE` ou `MASTERED`) |
 | `placementCourses` | tableau | Cours validés par positionnement lors de ce passage (`id`, `title`), hors cours déjà validés par examen ; seule source de ces validations |
 | `startingPoint` | objet | Premier cours à suivre après positionnement |
 | `completedAt` | date | Date du passage |
+
+Les résultats enregistrés avant l'introduction du seuil de score (`mastery = PARTIAL`, `scorePercent` absent, champ `selfLevel`) sont convertis au démarrage par `LegacyPlacementResultMigration` : `PARTIAL` devient `NONE`, `scorePercent` est calculé, `selfLevel` est retiré ; `placementCourses` n'est pas modifié, donc la roadmap affichée reste la même. La conversion est idempotente et ne touche pas un résultat remplacé entre-temps par un nouveau passage.
 
 Collection `placement_skips` (un document par apprenant ayant choisi d'ignorer le questionnaire, document `PlacementSkip`) :
 

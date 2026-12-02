@@ -88,6 +88,9 @@ class PlacementIntegrationTest {
     @Autowired
     private LegacyPlacementProgressMigration migration;
 
+    @Autowired
+    private LegacyPlacementResultMigration legacyResults;
+
     private String userId;
     private String token;
 
@@ -244,18 +247,47 @@ class PlacementIntegrationTest {
     }
 
     @Test
-    void aResultSavedBeforeTheScoreThresholdIsStillReadable() throws Exception {
-        Document domain = new Document("_id", "math").append("label", "Mathematics").append("selfLevel", 2)
+    void aResultSavedBeforeTheScoreThresholdIsMigratedThenReadable() throws Exception {
+        Document partial = new Document("_id", "math").append("label", "Mathematics").append("selfLevel", 2)
                 .append("correctAnswers", 2).append("knowledgeQuestions", 3).append("mastery", "PARTIAL");
+        Document mastered = new Document("_id", "programming").append("label", "Programming")
+                .append("stepId", "python").append("correctAnswers", 3).append("knowledgeQuestions", 3)
+                .append("mastery", "MASTERED");
+        List<Document> placementCourses = List.of(new Document("_id", "python-basics").append("title", "Python basics"));
         mongoTemplate.getCollection("placement_results").insertOne(new Document("_id", new org.bson.types.ObjectId(userId))
                 .append("questionnaireId", "ai-engineer-placement").append("goalId", "llm-apps")
-                .append("levelId", "BEGINNER").append("levelTitle", "Beginner").append("domains", List.of(domain))
-                .append("placementCourses", List.of()).append("completedAt", new java.util.Date()));
+                .append("levelId", "BEGINNER").append("levelTitle", "Beginner")
+                .append("domains", List.of(mastered, partial))
+                .append("placementCourses", placementCourses).append("completedAt", new java.util.Date()));
+        assertThat(legacyResults.migrate()).isEqualTo(1);
+        assertThat(legacyResults.migrate()).isZero();
+
+        Document stored = mongoTemplate.getCollection("placement_results").find().first();
+        List<Document> domains = stored.getList("domains", Document.class);
+        assertThat(domains).extracting(d -> d.get("mastery")).containsExactly("MASTERED", "NONE");
+        assertThat(domains).extracting(d -> d.get("scorePercent")).containsExactly(100, 66);
+        assertThat(domains).noneMatch(d -> d.containsKey("selfLevel"));
+        assertThat(stored.getList("placementCourses", Document.class)).isEqualTo(placementCourses);
         authGet("/api/placement")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.domains[0].mastery").value("PARTIAL"))
-                .andExpect(jsonPath("$.domains[0].id").value("math"))
-                .andExpect(jsonPath("$.domains[0].scorePercent").value(66));
+                .andExpect(jsonPath("$.domains[1].mastery").value("NONE"))
+                .andExpect(jsonPath("$.domains[1].id").value("math"))
+                .andExpect(jsonPath("$.domains[1].scorePercent").value(66))
+                .andExpect(jsonPath("$.domains[0].scorePercent").value(100));
+        // placementCourses (seule source des validations par positionnement) est conservé.
+        authGet("/api/roadmap")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[0].courses[0].id").value("python-basics"))
+                .andExpect(jsonPath("$.steps[0].courses[0].validatedByPlacement").value(true))
+                .andExpect(jsonPath("$.placement.levelId").value("BEGINNER"));
+    }
+
+    @Test
+    void migrationLeavesCurrentResultsUntouched() throws Exception {
+        submit(answers("llm-apps", 3, 2, 0, 0)).andExpect(status().isOk());
+        Document before = mongoTemplate.getCollection("placement_results").find().first();
+        assertThat(legacyResults.migrate()).isZero();
+        assertThat(mongoTemplate.getCollection("placement_results").find().first()).isEqualTo(before);
     }
 
     @Test

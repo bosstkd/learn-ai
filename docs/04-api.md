@@ -246,7 +246,7 @@ Réponse :
 ```
 
 - `level.id` : `BEGINNER`, `PROGRAMMER`, `QUANTITATIVE`, `PRACTITIONER` ou `DEEP_LEARNER` (règles dans `03-architecture.md`).
-- `domains[].scorePercent` : score du thème arrondi à l'entier inférieur ; `mastery` : `MASTERED` (score ≥ 80 %, tous les cours du module `stepId` validés) ou `NONE`. Les résultats enregistrés avant l'introduction du seuil peuvent contenir `PARTIAL`.
+- `domains[].scorePercent` : score du thème arrondi à l'entier inférieur ; `mastery` : `MASTERED` (score ≥ 80 %, tous les cours du module `stepId` validés) ou `NONE`.
 - `placementValidatedCourses` : cours validés par ce passage, hors cours déjà validés par examen.
 - `startingPoint` : premier cours non validé de la première étape non validée ; `null` si tout est validé.
 

@@ -48,9 +48,8 @@
 <script setup>
 defineProps({ result: { type: Object, required: true } })
 
-// PARTIAL : uniquement dans les résultats enregistrés avant le seuil de score.
-const MASTERY_LABELS = { MASTERED: 'Mastered', PARTIAL: 'Partly known', NONE: 'To learn' }
-const MASTERY_CSS = { MASTERED: 'validated', PARTIAL: 'in-progress', NONE: 'locked' }
+const MASTERY_LABELS = { MASTERED: 'Mastered', NONE: 'To learn' }
+const MASTERY_CSS = { MASTERED: 'validated', NONE: 'locked' }
 
 function masteryLabel(m) {
   return MASTERY_LABELS[m] ?? m
