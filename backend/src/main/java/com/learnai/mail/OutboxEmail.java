@@ -7,8 +7,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
  * Email en attente d'envoi (collection {@code email_outbox}). Supprimé dès qu'il est remis au serveur SMTP, après
- * la dernière tentative, ou par l'index TTL à l'expiration de son lien. Contient le lien en clair (jeton de
- * vérification compris) le temps de l'envoi seulement.
+ * la dernière tentative, ou par l'index TTL à l'expiration de son lien. Le lien (jeton de vérification compris)
+ * n'y figure que chiffré ({@code sealedLink}, voir {@link LinkSealer}) : une lecture de la base ne le révèle pas.
  */
 @Document(collection = "email_outbox")
 public class OutboxEmail {
@@ -22,7 +22,8 @@ public class OutboxEmail {
     @Indexed(name = "ix_email_outbox_to")
     private String to;
 
-    private String link;
+    /** Lien chiffré (AES-GCM, données associées = {@code _id}) ; jamais le lien en clair. */
+    private String sealedLink;
 
     private Instant createdAt;
 
@@ -44,11 +45,11 @@ public class OutboxEmail {
     protected OutboxEmail() {
     }
 
-    OutboxEmail(OutgoingEmail email, Instant now) {
+    OutboxEmail(OutgoingEmail email, Instant now, LinkSealer sealer) {
         this.id = key(email.kind(), email.to());
         this.kind = email.kind();
         this.to = email.to();
-        this.link = email.link();
+        this.sealedLink = sealer.seal(email.link(), id);
         this.createdAt = now;
         this.nextAttemptAt = now;
         this.expiresAt = email.expiresAt();
@@ -70,8 +71,13 @@ public class OutboxEmail {
         return to;
     }
 
-    public String getLink() {
-        return link;
+    public String getSealedLink() {
+        return sealedLink;
+    }
+
+    /** Lien en clair, déchiffré au moment de l'envoi. */
+    String link(LinkSealer sealer) {
+        return sealer.open(sealedLink, id);
     }
 
     public Instant getCreatedAt() {

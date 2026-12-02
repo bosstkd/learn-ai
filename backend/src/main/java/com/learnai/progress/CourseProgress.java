@@ -11,7 +11,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * Progression d'un apprenant sur un cours (au plus un document par couple utilisateur/cours), acquise en suivant
  * le cours (STARTED à l'ouverture, VALIDATED par examen). La validation par positionnement n'y est jamais écrite :
  * elle est déduite de {@code placement_results}. L'ancien format ({@code source=PLACEMENT},
- * {@code statusBeforePlacement}) est converti par {@link LegacyProgressFormatMigration} et n'est plus lu.
+ * {@code statusBeforePlacement}) n'est plus lu ni converti : {@link LegacyProgressFormatGuard} refuse de démarrer s'il en reste.
  */
 @Document(collection = "course_progress")
 @CompoundIndex(name = "uk_progress_user_course", def = "{'userId': 1, 'courseId': 1}", unique = true)

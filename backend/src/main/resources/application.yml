@@ -62,10 +62,9 @@ app:
     # Délai minimal entre deux envois de lien pour un même compte.
     resend-cooldown: ${EMAIL_VERIFICATION_RESEND_COOLDOWN:PT1M}
     # Adresse publique de l'interface (préfixe compris) utilisée dans les liens des emails : URL absolue
-    # (https://exemple.fr/). Un chemin (/test/learn-ai/) est complété par l'en-tête Host de la requête,
-    # falsifiable : refusé au démarrage si APP_PUBLIC_URL_REQUIRED=true (valeur de l'image Docker).
-    public-url: ${APP_PUBLIC_URL:/}
-    public-url-required: ${APP_PUBLIC_URL_REQUIRED:false}
+    # obligatoire (https://exemple.fr/), sinon démarrage refusé ; jamais déduite de l'en-tête Host (falsifiable).
+    # Défaut = serveur de développement Vite (npm run dev).
+    public-url: ${APP_PUBLIC_URL:http://localhost:5173/}
     # Comptes jamais confirmés : supprimés après cette durée (>= EMAIL_VERIFICATION_TTL) une fois leur lien expiré.
     unverified-retention: ${UNVERIFIED_ACCOUNT_RETENTION:P7D}
     purge-interval: ${UNVERIFIED_ACCOUNT_PURGE_INTERVAL:PT1H}
@@ -93,6 +92,17 @@ app:
       max-attempts: ${MAIL_MAX_ATTEMPTS:6}
       retry-delay: ${MAIL_RETRY_DELAY:PT1M}
       poll-interval: ${MAIL_OUTBOX_POLL_INTERVAL:PT30S}
+    # Plafond GLOBAL d'emails mis en file par fenêtre fixe, toutes IP et instances confondues (0 = sans plafond) :
+    # au-delà, les emails sont refusés (inscription : verificationEmailSent=false) et l'exploitant est alerté.
+    volume:
+      max-per-window: ${MAIL_VOLUME_MAX:500}
+      window: ${MAIL_VOLUME_WINDOW:PT1H}
+    # Alerte à l'exploitant (email abandonné après MAIL_MAX_ATTEMPTS, plafond global atteint) : adresse (vide = pas
+    # d'email ; métriques learnai.mail.abandoned / learnai.mail.rejected toujours tenues), une alerte par motif et
+    # par intervalle.
+    alert:
+      to: ${MAIL_ALERT_TO:}
+      interval: ${MAIL_ALERT_INTERVAL:PT1H}
   roadmap:
     # Chargement idempotent des roadmaps au démarrage (script d'initialisation) : un fichier JSON par roadmap.
     # ROADMAP_SEED_FILE (ancien nom, un seul fichier) reste accepté.
@@ -124,4 +134,4 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics

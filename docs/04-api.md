@@ -62,7 +62,7 @@ Réponses :
 
 | Code | Cas | Corps |
 |---|---|---|
-| 201 | Compte créé, en attente de confirmation de l'email — **ou email déjà utilisé** (réponse identique, voir ci-dessous) | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` : email mis en file d'envoi (envoyé en arrière-plan, nouvelles tentatives si le serveur SMTP échoue ; la réponse n'attend jamais le serveur SMTP) ; `false` seulement si la mise en file a échoué (renvoi possible) |
+| 201 | Compte créé, en attente de confirmation de l'email — **ou email déjà utilisé** (réponse identique, voir ci-dessous) | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` : email mis en file d'envoi (envoyé en arrière-plan, nouvelles tentatives si le serveur SMTP échoue ; la réponse n'attend jamais le serveur SMTP) ; `false` si la mise en file a échoué ou si le plafond global d'emails de l'application est atteint (renvoi possible plus tard) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 400 | Preuve de travail absente, incorrecte, expirée, déjà utilisée ou émise avant une hausse de la difficulté | `{ "message": "The sign-up check failed or expired. Please try again.", "errors": {} }` ; aucun compte créé |
 | 429 | Trop d'inscriptions ou de renvois de lien depuis la même adresse IP | `{ "message": "Too many sign-up or email requests from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.learnai.support.InMemoryMongo;
 import com.learnai.support.MutableClock;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -48,6 +49,8 @@ class EmailOutboxIntegrationTest {
     @BeforeEach
     void clean() {
         mongo.remove(new Query(), OutboxEmail.class);
+        mongo.remove(new Query(), MailVolumeWindow.class);
+        mongo.getCollection(MailAlerts.COLLECTION).deleteMany(new org.bson.Document());
     }
 
     /** Facteur d'envoi scripté : échoue {@code failures} fois, peut bloquer jusqu'à {@code release}. */
@@ -55,6 +58,7 @@ class EmailOutboxIntegrationTest {
         final List<String> sent = new ArrayList<>();
         final AtomicInteger calls = new AtomicInteger();
         volatile int failures;
+        volatile int alertFailures;
         volatile CountDownLatch release;
 
         @Override
@@ -83,11 +87,35 @@ class EmailOutboxIntegrationTest {
                 sent.add("notice:" + to + ":" + signInLink);
             }
         }
+
+        @Override
+        public void sendOperatorAlert(String to, String text) {
+            if (alertFailures > 0) {
+                alertFailures--;
+                throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
+            }
+            synchronized (sent) {
+                sent.add("alert:" + to + ":" + text.lines().findFirst().orElse(""));
+            }
+        }
     }
 
+    private final LinkSealer sealer = LinkSealer.random();
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+
     private EmailOutbox outbox(int maxAttempts) {
+        return outbox(maxAttempts, MailVolumeLimiter.UNLIMITED, "");
+    }
+
+    private EmailOutbox outbox(int maxAttempts, MailVolumeLimiter volume, String alertTo) {
         return new EmailOutbox(mongo, mailer, clock, maxAttempts, Duration.ofMinutes(1), Duration.ofMinutes(2),
-                new SyncTaskExecutor());
+                new SyncTaskExecutor(), sealer, volume,
+                new MailAlerts(mongo, clock, meters, alertTo, Duration.ofHours(1)));
+    }
+
+    private double metric(String name, EmailKind kind) {
+        var counter = meters.find(name).tag("kind", kind.name()).counter();
+        return counter == null ? 0 : counter.count();
     }
 
     private static OutgoingEmail verification(String link) {
@@ -104,7 +132,8 @@ class EmailOutboxIntegrationTest {
         ExecutorService background = Executors.newSingleThreadExecutor();
         try {
             EmailOutbox outbox = new EmailOutbox(mongo, mailer, clock, 3, Duration.ofMinutes(1),
-                    Duration.ofMinutes(2), background);
+                    Duration.ofMinutes(2), background, sealer, MailVolumeLimiter.UNLIMITED,
+                    new MailAlerts(mongo, clock, meters, "", Duration.ofHours(1)));
             long start = System.nanoTime();
             assertThat(outbox.enqueue(verification("https://x.org/verify-email?token=a"))).isTrue();
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
@@ -143,6 +172,7 @@ class EmailOutboxIntegrationTest {
         assertThat(stored()).as("abandonné après 3 tentatives").isNull();
         assertThat(mailer.calls.get()).isEqualTo(3);
         assertThat(mailer.sent).isEmpty();
+        assertThat(metric(MailAlerts.ABANDONED_METRIC, EmailKind.VERIFICATION)).isEqualTo(1);
     }
 
     @Test
@@ -165,7 +195,7 @@ class EmailOutboxIntegrationTest {
         outbox.enqueue(verification("old"));
         outbox.enqueue(verification("new"));
         assertThat(mongo.count(new Query(), OutboxEmail.class)).isEqualTo(1);
-        assertThat(stored().getLink()).isEqualTo("new");
+        assertThat(stored().link(sealer)).isEqualTo("new");
 
         clock.advance(Duration.ofDays(2)); // lien expiré
         assertThat(outbox.deliverDue()).isZero();
@@ -222,5 +252,125 @@ class EmailOutboxIntegrationTest {
         assertThat(outbox.retryDelay(1)).isEqualTo(Duration.ofMinutes(1));
         assertThat(outbox.retryDelay(2)).isEqualTo(Duration.ofMinutes(2));
         assertThat(outbox.retryDelay(5)).isEqualTo(Duration.ofMinutes(16));
+    }
+
+    // --- Story #90 ------------------------------------------------------------------------------------------
+
+    @Test
+    void theLinkIsNeverStoredInClearAndIsDecryptedOnlyToSendIt() {
+        EmailOutbox outbox = outbox(6);
+        mailer.failures = 1; // reste en file
+        String link = "https://x.org/verify-email?token=SECRET-TOKEN-123";
+        outbox.enqueue(verification(link));
+
+        org.bson.Document raw = mongo.getCollection("email_outbox").find().first();
+        assertThat(raw.toJson()).doesNotContain("SECRET-TOKEN-123").doesNotContain("verify-email");
+        assertThat(raw).doesNotContainKey("link").containsKey("sealedLink");
+
+        clock.advance(Duration.ofMinutes(1));
+        assertThat(outbox.deliverDue()).isEqualTo(1);
+        assertThat(mailer.sent).containsExactly("verify:" + TO + ":" + link);
+    }
+
+    @Test
+    void aLinkSealedWithAnotherKeyIsAbandonedAndReported() {
+        mailer.failures = 1;
+        outbox(6).enqueue(verification("l1"));
+        EmailOutbox otherKey = new EmailOutbox(mongo, mailer, clock, 6, Duration.ofMinutes(1), Duration.ofMinutes(2),
+                new SyncTaskExecutor(), LinkSealer.random(), MailVolumeLimiter.UNLIMITED,
+                new MailAlerts(mongo, clock, meters, "ops@example.com", Duration.ofHours(1)));
+        clock.advance(Duration.ofMinutes(1));
+
+        assertThat(otherKey.deliverDue()).as("seule l'alerte est remise").isEqualTo(0);
+        assertThat(mailer.sent).singleElement().asString().startsWith("alert:ops@example.com:");
+        assertThat(stored()).isNull();
+        assertThat(metric(MailAlerts.ABANDONED_METRIC, EmailKind.VERIFICATION)).isEqualTo(1);
+    }
+
+    @Test
+    void anAbandonedEmailAlertsTheOperatorOncePerInterval() {
+        EmailOutbox outbox = outbox(1, MailVolumeLimiter.UNLIMITED, "ops@example.com");
+        mailer.failures = 2;
+        outbox.enqueue(verification("l1"));
+        outbox.enqueue(new OutgoingEmail(EmailKind.VERIFICATION, "bob@example.com", "l2", NOW.plus(1, ChronoUnit.DAYS)));
+
+        assertThat(metric(MailAlerts.ABANDONED_METRIC, EmailKind.VERIFICATION)).isEqualTo(2);
+        assertThat(mailer.sent).as("une seule alerte pour les deux abandons")
+                .containsExactly("alert:ops@example.com:An email could not be delivered and has been abandoned.");
+        assertThat(mongo.count(new Query(), OutboxEmail.class)).isZero();
+
+        clock.advance(Duration.ofHours(1));
+        mailer.failures = 1;
+        outbox.enqueue(verification("l3"));
+        assertThat(mailer.sent).as("nouvel intervalle : nouvelle alerte").hasSize(2);
+    }
+
+    @Test
+    void anAbandonedAlertDoesNotTriggerAnotherAlert() {
+        EmailOutbox outbox = outbox(1, MailVolumeLimiter.UNLIMITED, "ops@example.com");
+        mailer.failures = 5;
+        mailer.alertFailures = 5;
+        outbox.enqueue(verification("l1")); // abandonné -> alerte mise en file -> abandonnée à son tour (SMTP KO)
+
+        assertThat(metric(MailAlerts.ABANDONED_METRIC, EmailKind.VERIFICATION)).isEqualTo(1);
+        assertThat(metric(MailAlerts.ABANDONED_METRIC, EmailKind.OPERATOR_ALERT)).isEqualTo(1);
+        assertThat(mailer.sent).isEmpty();
+        assertThat(mongo.count(new Query(), OutboxEmail.class)).isZero();
+    }
+
+    @Test
+    void theGlobalVolumeLimitRefusesEmailsBeyondTheCapWhateverTheirOrigin() {
+        MailVolumeLimiter limit = new MailVolumeLimiter(mongo, clock, 3, Duration.ofHours(1));
+        EmailOutbox outbox = outbox(6, limit, "ops@example.com");
+        for (int i = 0; i < 3; i++) {
+            assertThat(outbox.enqueue(new OutgoingEmail(EmailKind.VERIFICATION, "u" + i + "@example.com", "l" + i,
+                    NOW.plus(1, ChronoUnit.DAYS)))).isTrue();
+        }
+        assertThat(outbox.enqueue(new OutgoingEmail(EmailKind.ACCOUNT_EXISTS, "u9@example.com", "login",
+                NOW.plus(1, ChronoUnit.DAYS)))).as("plafond atteint").isFalse();
+        assertThat(outbox.enqueue(verification("l4"))).isFalse();
+
+        assertThat(mailer.sent).hasSize(4).last().asString()
+                .startsWith("alert:ops@example.com:The global email limit has been reached: 3 emails per PT1H");
+        assertThat(metric(MailAlerts.REJECTED_METRIC, EmailKind.ACCOUNT_EXISTS)).isEqualTo(1);
+        assertThat(metric(MailAlerts.REJECTED_METRIC, EmailKind.VERIFICATION)).isEqualTo(1);
+
+        clock.advance(Duration.ofHours(1)); // fenêtre suivante
+        assertThat(outbox.enqueue(verification("l5"))).isTrue();
+    }
+
+    @Test
+    void theVolumeCounterIsSharedBetweenInstances() {
+        MailVolumeLimiter a = new MailVolumeLimiter(mongo, clock, 2, Duration.ofHours(1));
+        MailVolumeLimiter b = new MailVolumeLimiter(mongo, clock, 2, Duration.ofHours(1));
+        assertThat(a.tryAcquire()).isTrue();
+        assertThat(b.tryAcquire()).isTrue();
+        assertThat(a.tryAcquire()).isFalse();
+        assertThat(b.tryAcquire()).isFalse();
+        assertThat(MailVolumeLimiter.UNLIMITED.tryAcquire()).isTrue();
+        assertThat(a.windowStart(Instant.parse("2026-12-01T10:59:59Z"))).isEqualTo(Instant.parse("2026-12-01T10:00:00Z"));
+        List<String> names = mongo.getCollection("email_volume").listIndexes()
+                .map(d -> d.getString("name")).into(new ArrayList<>());
+        assertThat(names).contains("ttl_email_volume");
+    }
+
+    @Test
+    void clearLinksQueuedBeforeEncryptionAreSealedByMigration006() {
+        var raw = mongo.getCollection("email_outbox");
+        String id = OutboxEmail.key(EmailKind.VERIFICATION, TO);
+        raw.insertOne(new org.bson.Document("_id", id).append("kind", "VERIFICATION").append("to", TO)
+                .append("link", "https://x.org/verify-email?token=OLD").append("attempts", 0)
+                .append("createdAt", java.util.Date.from(NOW)).append("nextAttemptAt", java.util.Date.from(NOW))
+                .append("expiresAt", java.util.Date.from(NOW.plus(1, ChronoUnit.DAYS))));
+        EmailOutbox outbox = outbox(6);
+        assertThat(outbox.deliverDue()).as("pas envoyé tant qu'il est en clair").isZero();
+
+        OutboxLinkSealingMigration migration = new OutboxLinkSealingMigration(mongo, sealer);
+        assertThat(migration.migrate()).isEqualTo(1);
+        assertThat(migration.migrate()).isZero();
+        assertThat(raw.find().first()).doesNotContainKey("link");
+
+        assertThat(outbox.deliverDue()).isEqualTo(1);
+        assertThat(mailer.sent).containsExactly("verify:" + TO + ":https://x.org/verify-email?token=OLD");
     }
 }

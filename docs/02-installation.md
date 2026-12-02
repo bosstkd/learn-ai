@@ -58,15 +58,18 @@
 | `MAIL_DEBUG` | `false` | Trace de la conversation SMTP dans la sortie du backend. **Diagnostic uniquement** : la trace contient l'authentification (encodée en Base64, donc lisible). |
 | `MAIL_TIMEOUT` | `PT10S` | Délai maximal de connexion/lecture/écriture SMTP (l'envoi se fait en arrière-plan : une requête ne l'attend jamais) |
 | `MAIL_ASYNC` | `true` | Envoi des emails en arrière-plan depuis la file `email_outbox`. `false` : envoi dans la requête (tests uniquement) ; les échecs restent retentés par la file. |
-| `MAIL_MAX_ATTEMPTS` | `6` | Tentatives d'envoi d'un email avant abandon (journalisé) |
+| `MAIL_MAX_ATTEMPTS` | `6` | Tentatives d'envoi d'un email avant abandon (journal, métrique `learnai.mail.abandoned`, alerte à `MAIL_ALERT_TO`) |
+| `MAIL_VOLUME_MAX` | `500` | Plafond global d'emails mis en file par fenêtre, toutes adresses IP et instances confondues ; au-delà, emails refusés et exploitant alerté. `0` = sans plafond |
+| `MAIL_VOLUME_WINDOW` | `PT1H` | Durée de la fenêtre fixe du plafond global |
+| `MAIL_ALERT_TO` | vide | Adresse de l'exploitant prévenue par email quand un email est abandonné ou que le plafond global est atteint. Vide : métriques et journal seulement |
+| `MAIL_ALERT_INTERVAL` | `PT1H` | Au plus une alerte par motif (abandon, plafond) et par intervalle |
 | `MAIL_RETRY_DELAY` | `PT1M` | Délai avant la première nouvelle tentative, doublé à chaque échec (1, 2, 4, 8, 16 min par défaut) |
 | `MAIL_OUTBOX_POLL_INTERVAL` | `PT30S` | Intervalle de reprise des emails dus (nouvelles tentatives, envois interrompus par un redémarrage) |
 | `EMAIL_VERIFICATION_TTL` | `P1D` | Durée de validité d'un lien de vérification |
 | `EMAIL_VERIFICATION_RESEND_COOLDOWN` | `PT1M` | Délai minimal entre deux envois de lien pour un même compte |
 | `UNVERIFIED_ACCOUNT_RETENTION` | `P7D` | Un compte jamais confirmé est supprimé après cette durée (comptée depuis l'inscription), une fois son dernier lien expiré ; l'adresse redevient libre. Au moins `EMAIL_VERIFICATION_TTL`. |
 | `UNVERIFIED_ACCOUNT_PURGE_INTERVAL` | `PT1H` | Intervalle de la purge des comptes jamais confirmés |
-| `APP_PUBLIC_URL` | `/` | Adresse publique de l'interface, préfixe compris, utilisée dans les liens des emails. **URL absolue obligatoire en production** (ex. `https://learnai.example.org/`). Un chemin (ex. `/test/learn-ai/`) est complété par l'en-tête `Host` de la requête, qu'un client peut falsifier pour piéger un lien : accepté seulement si `APP_PUBLIC_URL_REQUIRED=false` (avertissement au démarrage). |
-| `APP_PUBLIC_URL_REQUIRED` | `false` (`true` dans l'image Docker) | `true` : le backend refuse de démarrer si `APP_PUBLIC_URL` n'est pas une URL absolue (`http://` ou `https://`). |
+| `APP_PUBLIC_URL` | `http://localhost:5173/` | Adresse publique de l'interface, préfixe compris, utilisée dans les liens des emails. **URL absolue obligatoire** (`http://` ou `https://`, ex. `https://learnai.example.org/`) : le backend refuse de démarrer avec un simple chemin. Le lien ne dépend jamais de l'en-tête `Host` de la requête (falsifiable). |
 | `EXAM_PATTERN` | `classpath*:exams/*.json` | Examens des cours (un fichier JSON par cours, nom = identifiant du cours), validés au démarrage. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
@@ -98,8 +101,8 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_ADDRESS` | `smtp.ionos.fr`, `587`, boîte IONOS du projet | Transmis au backend (envoi des emails de vérification) |
 | `MAIL_PASSWORD` | vide | Transmis au backend. **À définir dans `.env`** : sans lui, l'envoi échoue et aucun nouveau compte ne peut être activé. |
 | `MAIL_PROTOCOL`, `MAIL_AUTH`, `MAIL_STARTTLS`, `MAIL_SSL`, `MAIL_DEBUG`, `MAIL_FROM_NAME`, `EMAIL_VERIFICATION_TTL` | voir backend (`MAIL_DEBUG` : `false`) | Transmis au backend |
-| `APP_PUBLIC_URL` | `https://${TLS_SERVER_NAME}:${HTTPS_PORT}${BASE_HREF}` (recette, soit `https://localhost:443/`), `/test/learn-ai/` (test) | Transmis au backend (base des liens des emails) |
-| `APP_PUBLIC_URL_REQUIRED` | valeur de l'image (`true`) en recette, `false` en test | Test uniquement : l'hôte public n'y est pas connu, le lien est complété par l'en-tête `Host` |
+| `APP_PUBLIC_URL` | `https://${TLS_SERVER_NAME}:${HTTPS_PORT}${BASE_HREF}` (recette, soit `https://localhost:443/`), `http://localhost:8080/test/learn-ai/` (test) | Transmis au backend (base des liens des emails, URL absolue obligatoire) |
+| `MAIL_VOLUME_MAX`, `MAIL_VOLUME_WINDOW`, `MAIL_ALERT_TO`, `MAIL_ALERT_INTERVAL` | voir backend | Transmis au backend (plafond global d'emails, alertes à l'exploitant) |
 | `TRUSTED_PROXIES` | vide (recette), `10.0.0.0/8 172.16.0.0/12 192.168.0.0/16` (test) | Transmis au conteneur web (adresse cliente réelle derrière un proxy amont) |
 | `MONGO_IMAGE` | `mongo:4.4` (choisie automatiquement par `scripts/deploy.sh`) | Image MongoDB. 4.4 n'est plus maintenue mais ne requiert pas l'instruction CPU AVX ; **cible : `mongo:7`** sur un processeur compatible (voir « Passer à MongoDB 7 »). |
 | `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
@@ -235,7 +238,15 @@ MAIL_PASSWORD=<mot de passe de la boîte d'envoi>
 
 Sans `MAIL_PASSWORD`, les inscriptions aboutissent mais l'email de vérification n'est pas envoyé (nouvelles tentatives puis abandon, erreurs dans le journal du backend) et les nouveaux comptes ne peuvent pas être activés.
 
-`APP_PUBLIC_URL` doit être l'adresse publique réelle (sans elle, le défaut `https://<TLS_SERVER_NAME>:<HTTPS_PORT>/` est utilisé) : l'image refuse de démarrer avec un simple chemin.
+Surveillance des emails : renseigner `MAIL_ALERT_TO` (adresse de l'exploitant) pour être prévenu par email d'un email abandonné ou du plafond global atteint (si le serveur SMTP est en panne, l'alerte échoue aussi : surveiller alors le journal). Les compteurs se lisent depuis le conteneur backend :
+
+```bash
+docker compose exec backend bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /actuator/metrics/learnai.mail.abandoned HTTP/1.0\r\n\r\n" >&3; cat <&3'
+```
+
+(`learnai.mail.rejected` pour les emails refusés par le plafond.)
+
+`APP_PUBLIC_URL` doit être l'adresse publique réelle (sans elle, le défaut `https://<TLS_SERVER_NAME>:<HTTPS_PORT>/` est utilisé) : le backend refuse de démarrer avec un simple chemin.
 
 2. Démarrer toute l'application en une commande :
 
@@ -310,7 +321,7 @@ docker compose -f docker-compose.devpilot.yml up -d --build
 
 Même pile, mais `web` écoute en HTTP sur le port 8080 (déclaré avec `expose`, aucun port publié) : un reverse proxy HTTPS amont doit être placé devant. L'interface est construite pour le préfixe `/test/learn-ai/` ; le proxy doit retirer ce préfixe avant de transmettre la requête.
 
-Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (fichier `.env` ou variables de DevPilot) pour que les emails de vérification partent. Le lien envoyé vaut par défaut `<protocole et hôte de la requête>/test/learn-ai/verify-email?token=…` (`APP_PUBLIC_URL_REQUIRED=false` : environnement de test seulement, l'en-tête `Host` étant falsifiable) ; définir `APP_PUBLIC_URL` (URL absolue) dès que l'hôte public est connu.
+Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (fichier `.env` ou variables de DevPilot) pour que les emails de vérification partent. Le lien envoyé est fixé par `APP_PUBLIC_URL` (URL absolue, jamais l'en-tête `Host`) : par défaut `http://localhost:8080/test/learn-ai/verify-email?token=…` ; fournir l'adresse publique de l'environnement de test (ex. `APP_PUBLIC_URL=https://hôte-de-test/test/learn-ai/`) pour que les liens reçus soient directement utilisables.
 
 ## Sauvegarde et restauration
 

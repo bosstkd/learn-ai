@@ -31,6 +31,11 @@ public class SmtpVerificationMailer implements VerificationMailer {
         send(to, AccountExistsEmail.SUBJECT, AccountExistsEmail.body(signInLink));
     }
 
+    @Override
+    public void sendOperatorAlert(String to, String text) {
+        send(to, OperatorAlertEmail.SUBJECT, text);
+    }
+
     private void send(String to, String subject, String body) {
         try {
             MimeMessage message = sender.createMimeMessage();

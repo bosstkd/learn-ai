@@ -44,13 +44,9 @@ class EmailVerificationServiceTest {
     };
 
     private EmailVerificationService service(String publicUrl) {
-        return service(publicUrl, true);
-    }
-
-    private EmailVerificationService service(String publicUrl, boolean required) {
         when(repo.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
         return new EmailVerificationService(repo, mailer, Clock.fixed(NOW, ZoneOffset.UTC),
-                Duration.ofDays(1), Duration.ofMinutes(1), publicUrl, required);
+                Duration.ofDays(1), Duration.ofMinutes(1), publicUrl);
     }
 
     @Test
@@ -73,16 +69,16 @@ class EmailVerificationServiceTest {
     }
 
     @Test
-    void aRelativePublicUrlIsRefusedWhenAnAbsoluteOneIsRequired() {
-        assertThatThrownBy(() -> service("/test/learn-ai/", true))
+    void aRelativePublicUrlIsAlwaysRefused() {
+        assertThatThrownBy(() -> service("/test/learn-ai/"))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("APP_PUBLIC_URL");
-        assertThatThrownBy(() -> service("", true)).isInstanceOf(IllegalStateException.class);
-        assertThat(service("https://learn.example.org/", true)).isNotNull();
-        assertThat(service("/test/learn-ai/", false)).as("hors production : accepté (avertissement)").isNotNull();
+        assertThatThrownBy(() -> service("")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service(null)).isInstanceOf(IllegalStateException.class);
+        assertThat(service("https://learn.example.org/")).isNotNull();
     }
 
     @Test
-    void aRelativePublicUrlIsCompletedWithTheRequestHostOnlyOutsideProduction() {
+    void theLinkNeverDependsOnTheRequestHost() {
         org.springframework.mock.web.MockHttpServletRequest request = new org.springframework.mock.web.MockHttpServletRequest();
         request.setServerName("attacker.example");
         request.setServerPort(443);
@@ -90,10 +86,9 @@ class EmailVerificationServiceTest {
         org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
                 new org.springframework.web.context.request.ServletRequestAttributes(request));
         try {
-            assertThat(service("https://learn.example.org/", true).link("t"))
-                    .as("URL absolue : l'en-tête Host est ignoré").isEqualTo("https://learn.example.org/verify-email?token=t");
-            assertThat(service("/test/learn-ai/", false).link("t"))
-                    .isEqualTo("https://attacker.example/test/learn-ai/verify-email?token=t");
+            assertThat(service("https://learn.example.org/test/learn-ai").link("t"))
+                    .as("l'en-tête Host est ignoré")
+                    .isEqualTo("https://learn.example.org/test/learn-ai/verify-email?token=t");
         } finally {
             org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
         }
@@ -180,6 +175,6 @@ class EmailVerificationServiceTest {
     @Test
     void invalidTtlIsRefusedAtStartup() {
         assertThatThrownBy(() -> new EmailVerificationService(repo, mailer, Clock.systemUTC(),
-                Duration.ZERO, Duration.ofMinutes(1), "https://x.org/", true)).isInstanceOf(IllegalStateException.class);
+                Duration.ZERO, Duration.ofMinutes(1), "https://x.org/")).isInstanceOf(IllegalStateException.class);
     }
 }

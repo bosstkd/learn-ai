@@ -25,6 +25,7 @@ public class RecordingMailer implements VerificationMailer {
 
     private final List<Sent> sent = new ArrayList<>();
     private final List<Sent> accountNotices = new ArrayList<>();
+    private final List<Sent> operatorAlerts = new ArrayList<>();
     private boolean failNext;
 
     @Override
@@ -43,6 +44,16 @@ public class RecordingMailer implements VerificationMailer {
             throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
         }
         accountNotices.add(new Sent(to, signInLink));
+    }
+
+    @Override
+    public synchronized void sendOperatorAlert(String to, String text) {
+        operatorAlerts.add(new Sent(to, text));
+    }
+
+    /** Alertes envoyées à l'exploitant ({@code link} = texte de l'alerte). */
+    public synchronized List<Sent> operatorAlerts() {
+        return List.copyOf(operatorAlerts);
     }
 
     /** Avis « un compte existe déjà » envoyés à {@code to} (lien = page de connexion). */
@@ -66,6 +77,7 @@ public class RecordingMailer implements VerificationMailer {
     public synchronized void clear() {
         sent.clear();
         accountNotices.clear();
+        operatorAlerts.clear();
         failNext = false;
     }
 }

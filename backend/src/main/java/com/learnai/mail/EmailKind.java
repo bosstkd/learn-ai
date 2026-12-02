@@ -5,5 +5,7 @@ public enum EmailKind {
     /** Lien de confirmation d'adresse ({@link VerificationMailer#sendVerification}). */
     VERIFICATION,
     /** Avis « un compte existe déjà » ({@link VerificationMailer#sendAccountExists}). */
-    ACCOUNT_EXISTS
+    ACCOUNT_EXISTS,
+    /** Alerte à l'exploitant ({@link VerificationMailer#sendOperatorAlert}) : {@code link} porte le texte. */
+    OPERATOR_ALERT
 }

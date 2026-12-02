@@ -14,6 +14,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.expression.WebExpressionAuthorizationManager;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
@@ -42,6 +43,10 @@ public class SecurityConfig {
                                 "/api/auth/logout", "/api/auth/verify-email", "/api/auth/resend-verification",
                                 "/api/auth/change-password").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
+                        // Métriques (emails abandonnés/refusés…) : depuis le conteneur backend seulement (non relayé
+                        // par Nginx) ; ex. docker compose exec backend … /actuator/metrics/learnai.mail.abandoned.
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**")
+                        .access(new WebExpressionAuthorizationManager(LOOPBACK_ONLY))
                         .requestMatchers(HttpMethod.GET, com.learnai.health.HealthController.PATH, "/api/auth/csrf",
                                 "/api/auth/register-challenge")
                         .permitAll()
@@ -59,6 +64,8 @@ public class SecurityConfig {
      * Jeton brut (comparaison en-tête = cookie), chargé à chaque requête : le cookie est posé dès la première
      * réponse de l'API (sinon via {@code GET /api/auth/csrf}).
      */
+    static final String LOOPBACK_ONLY = "hasIpAddress('127.0.0.1') or hasIpAddress('::1')";
+
     static CsrfTokenRequestAttributeHandler csrfRequestHandler() {
         CsrfTokenRequestAttributeHandler handler = new CsrfTokenRequestAttributeHandler();
         handler.setCsrfRequestAttributeName(null);

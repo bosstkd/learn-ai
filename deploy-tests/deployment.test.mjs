@@ -146,17 +146,28 @@ describe('docker compose', () => {
   })
 
   test('le lien de vérification d\'email suit le préfixe de chaque environnement', () => {
-    // Recette : URL absolue (l'image refuse un chemin seul : APP_PUBLIC_URL_REQUIRED=true), déduite du nom public.
+    // URL absolue partout (le backend refuse un chemin seul) : jamais déduite de l'en-tête Host.
+    // Recette : déduite du nom public.
     const recette = (env) => environmentOf(compose('docker-compose.yml', env).config.services.backend)
     assert.equal(recette().APP_PUBLIC_URL, 'https://localhost:443/')
     assert.equal(recette({ TLS_SERVER_NAME: 'learn.example.org', HTTPS_PORT: '8443', BASE_HREF: '/app/' }).APP_PUBLIC_URL,
       'https://learn.example.org:8443/app/')
     assert.equal(recette({ APP_PUBLIC_URL: 'https://x.org/' }).APP_PUBLIC_URL, 'https://x.org/')
-    assert.equal(recette().APP_PUBLIC_URL_REQUIRED, undefined, 'valeur de l\'image (true)')
-    // devpilot : hôte inconnu, chemin seul explicitement accepté.
-    const devpilot = environmentOf(compose('docker-compose.devpilot.yml').config.services.backend)
-    assert.equal(devpilot.APP_PUBLIC_URL, '/test/learn-ai/')
-    assert.equal(devpilot.APP_PUBLIC_URL_REQUIRED, 'false')
+    assert.equal(recette().APP_PUBLIC_URL_REQUIRED, undefined, 'variable retirée')
+    // devpilot : URL absolue fixe elle aussi (préfixe /test/learn-ai/), surchargeable par l'adresse publique.
+    const devpilot = (env) => environmentOf(compose('docker-compose.devpilot.yml', env).config.services.backend)
+    assert.equal(devpilot().APP_PUBLIC_URL, 'http://localhost:8080/test/learn-ai/')
+    assert.equal(devpilot({ APP_PUBLIC_URL: 'https://tests.example.org/test/learn-ai/' }).APP_PUBLIC_URL,
+      'https://tests.example.org/test/learn-ai/')
+    assert.equal(devpilot().APP_PUBLIC_URL_REQUIRED, undefined, 'plus aucun mode « chemin + en-tête Host »')
+    for (const env of [recette(), devpilot()]) assert.match(env.APP_PUBLIC_URL, /^https?:\/\/[^/]+\//)
+    // Plafond global d'emails et alertes à l'exploitant transmis dans les deux environnements.
+    for (const env of [recette(), devpilot()]) {
+      assert.equal(env.MAIL_VOLUME_MAX, '500')
+      assert.equal(env.MAIL_VOLUME_WINDOW, 'PT1H')
+      assert.equal(env.MAIL_ALERT_TO, '')
+    }
+    assert.equal(devpilot({ MAIL_ALERT_TO: 'ops@example.org' }).MAIL_ALERT_TO, 'ops@example.org')
   })
 
   test('docker-compose.devpilot.yml : web en HTTP sur 8080 (expose), aucun port publié', () => {
@@ -220,8 +231,9 @@ describe('image backend', () => {
     assert.doesNotMatch(dockerfile, /JWT_SECRET=/, 'aucun secret dans l\'image')
   })
 
-  test('exige une APP_PUBLIC_URL absolue en production (liens des emails indépendants de l\'en-tête Host)', () => {
-    assert.match(read('backend/Dockerfile'), /ENV APP_PUBLIC_URL_REQUIRED=true/)
+  test('APP_PUBLIC_URL absolue exigée par le backend lui-même (plus de bascule dans l\'image)', () => {
+    assert.doesNotMatch(read('backend/Dockerfile'), /APP_PUBLIC_URL_REQUIRED/)
+    assert.doesNotMatch(read('backend/src/main/resources/application.yml'), /public-url-required/)
   })
 })
 

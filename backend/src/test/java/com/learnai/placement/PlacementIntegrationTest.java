@@ -24,7 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.LegacyProgressFormatMigration;
+import com.learnai.progress.LegacyProgressFormatGuard;
 import com.learnai.progress.ProgressService;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.InMemoryMongo;
@@ -85,7 +85,7 @@ class PlacementIntegrationTest {
     private ProgressService progressService;
 
     @Autowired
-    private LegacyProgressFormatMigration migration;
+    private LegacyProgressFormatGuard legacyGuard;
 
     @Autowired
     private PlacementResultStepIdMigration stepIds;
@@ -364,39 +364,26 @@ class PlacementIntegrationTest {
     }
 
     @Test
-    void legacyPlacementProgressIsConvertedAndItsFieldsRemoved() throws Exception {
-        // Ancien format : positionnement PROGRAMMER écrit dans course_progress (un cours était commencé avant).
-        submit(answers("llm-apps", 5, 0, 0, 0)).andExpect(status().isOk());
+    void legacyProgressFormatIsNoLongerConvertedAndBlocksStartup() {
+        // Migration 005 retirée : la base courante est propre, une ancienne sauvegarde est refusée explicitement.
+        legacyGuard.check();
         var raw = mongoTemplate.getCollection("course_progress");
-        raw.insertOne(new Document("userId", userId).append("courseId", "python-basics").append("status", "VALIDATED")
-                .append("source", "PLACEMENT").append("updatedAt", new java.util.Date()));
-        raw.insertOne(new Document("userId", userId)
-                .append("courseId", "python-data-structures").append("status", "VALIDATED")
-                .append("source", "PLACEMENT").append("statusBeforePlacement", "STARTED")
-                .append("updatedAt", new java.util.Date()));
-        // Format courant écrit avant cette story (source=LEARNING) : seul le champ est retiré.
-        raw.insertOne(new Document("userId", userId).append("courseId", "math-calculus").append("status", "STARTED")
-                .append("source", "LEARNING").append("updatedAt", new java.util.Date()));
-        assertThat(migration.remainingLegacyDocuments()).isEqualTo(3);
-
-        assertThat(migration.migrate()).isEqualTo(3);
-        assertThat(migration.migrate()).isZero();
-        assertThat(migration.remainingLegacyDocuments()).isZero();
-        Map<String, CourseProgress> converted = progressByCourse();
-        assertThat(converted).containsOnlyKeys("python-data-structures", "math-calculus");
-        assertThat(converted.get("python-data-structures").getStatus()).isEqualTo(ProgressStatus.STARTED);
-        assertThat(converted.get("math-calculus").getStatus()).isEqualTo(ProgressStatus.STARTED);
-        assertThat(raw.find(new Document("userId", userId)).into(new java.util.ArrayList<>()))
-                .allSatisfy(d -> assertThat(d).doesNotContainKeys("source", "statusBeforePlacement"));
-        authGet("/api/roadmap")
-                .andExpect(jsonPath("$.steps[0].status").value("VALIDATED"))
-                .andExpect(jsonPath("$.steps[0].courses[*].validatedByPlacement").value(everyItem(org.hamcrest.Matchers.is(true))));
-
-        // Refaire le questionnaire rétablit le cours commencé.
-        submit(answers("llm-apps", 0, 0, 0, 0)).andExpect(status().isOk());
-        authGet("/api/roadmap")
-                .andExpect(jsonPath("$.steps[0].courses[1].status").value("IN_PROGRESS"))
-                .andExpect(jsonPath("$.progress.validatedCourses").value(0));
+        for (Document legacy : java.util.List.of(
+                new Document("userId", userId).append("courseId", "python-basics").append("status", "VALIDATED")
+                        .append("source", "PLACEMENT"),
+                new Document("userId", userId).append("courseId", "math-calculus").append("status", "STARTED")
+                        .append("statusBeforePlacement", "STARTED"))) {
+            raw.insertOne(legacy);
+            try {
+                org.assertj.core.api.Assertions.assertThatThrownBy(legacyGuard::check)
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("course_progress")
+                        .hasMessageContaining(LegacyProgressFormatGuard.REMOVED_MIGRATION);
+            } finally {
+                raw.deleteOne(new Document("_id", legacy.get("_id")));
+            }
+        }
+        legacyGuard.check();
     }
 
     @Test

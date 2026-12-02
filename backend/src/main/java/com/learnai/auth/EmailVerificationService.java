@@ -15,11 +15,8 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * Vérification de l'adresse email : à l'inscription, un jeton aléatoire (256 bits, usage unique,
@@ -27,14 +24,12 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * {@code <APP_PUBLIC_URL>verify-email?token=...}. Seul son SHA-256 est stocké sur le compte ; l'email passe par la
  * file d'envoi ({@link MailQueue}) : aucune requête n'attend le serveur SMTP.
  * <p>
- * Adresse des liens : {@code APP_PUBLIC_URL} absolue (obligatoire si {@code APP_PUBLIC_URL_REQUIRED=true}, valeur de
- * l'image Docker). Un chemin seul n'est accepté qu'hors production : il est alors complété par l'hôte de la requête
- * (en-tête Host, falsifiable).
+ * Adresse des liens : {@code APP_PUBLIC_URL}, URL absolue obligatoire dans tous les environnements (démarrage refusé
+ * sinon) : le lien ne dépend jamais de la requête (en-tête Host, falsifiable).
  */
 @Service
 public class EmailVerificationService {
 
-    private static final Logger LOG = LoggerFactory.getLogger(EmailVerificationService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserRepository users;
@@ -47,18 +42,13 @@ public class EmailVerificationService {
     public EmailVerificationService(UserRepository users, MailQueue mail, Clock clock,
                                     @Value("${app.verification.token-ttl:P1D}") Duration tokenTtl,
                                     @Value("${app.verification.resend-cooldown:PT1M}") Duration resendCooldown,
-                                    @Value("${app.verification.public-url:/}") String publicUrl,
-                                    @Value("${app.verification.public-url-required:false}") boolean publicUrlRequired) {
+                                    @Value("${app.verification.public-url}") String publicUrl) {
         if (tokenTtl.isNegative() || tokenTtl.isZero() || resendCooldown.isNegative()) {
             throw new IllegalStateException("EMAIL_VERIFICATION_TTL must be positive.");
         }
         if (!isAbsolute(normalizeBase(publicUrl))) {
-            if (publicUrlRequired) {
-                throw new IllegalStateException("APP_PUBLIC_URL must be an absolute URL (https://your-domain/) "
-                        + "when APP_PUBLIC_URL_REQUIRED=true: links in emails must not depend on the Host header.");
-            }
-            LOG.warn("APP_PUBLIC_URL ({}) is not an absolute URL: email links use the Host header of the request, "
-                    + "which a client can forge. Set an absolute APP_PUBLIC_URL in production.", publicUrl);
+            throw new IllegalStateException("APP_PUBLIC_URL must be an absolute URL (https://your-domain/prefix/), "
+                    + "got '" + publicUrl + "': links in emails must not depend on the Host header of the request.");
         }
         this.users = users;
         this.mail = mail;
@@ -139,23 +129,13 @@ public class EmailVerificationService {
         return saved;
     }
 
-    /**
-     * Lien absolu : APP_PUBLIC_URL absolue, ou (hors production, voir la classe) chemin complété par l'origine de la
-     * requête en cours. Calculé dans la requête, avant la mise en file.
-     */
+    /** Lien absolu fondé sur APP_PUBLIC_URL (jamais sur la requête en cours). */
     String link(String token) {
         return baseUrl() + "verify-email?token=" + token;
     }
 
     private String baseUrl() {
-        String base = isAbsolute(publicUrl)
-                ? publicUrl
-                : ServletUriComponentsBuilder.fromCurrentServletMapping().replacePath(publicUrl)
-                        .replaceQuery(null).build().toUriString();
-        if (!base.endsWith("/")) {
-            base += "/";
-        }
-        return base;
+        return publicUrl;
     }
 
     static boolean isAbsolute(String url) {

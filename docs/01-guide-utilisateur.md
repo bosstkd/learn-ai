@@ -29,7 +29,7 @@ Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'
 - L'email peut mettre quelques minutes à arriver : en cas de panne passagère du serveur d'envoi, l'application réessaie automatiquement pendant une trentaine de minutes.
 - Regardez dans le dossier des courriers indésirables (spam).
 - Cliquez sur **Resend the confirmation email** : ce bouton apparaît sur la page **Check your inbox**, sur la page **Log in** quand la connexion est refusée faute de confirmation, et sur la page **Email confirmation** si le lien est invalide ou expiré (saisissez alors votre email). Le message **If this account still needs to be confirmed, a new link is on its way.** s'affiche. Seul le dernier lien reçu est valable ; un nouvel envoi n'est possible qu'une fois par minute.
-- Si la page indique **We could not send the email**, l'envoi n'a pas pu être préparé : votre compte est bien créé, réessayez avec **Resend the confirmation email** un peu plus tard.
+- Si la page indique **We could not send the email**, l'envoi n'a pas pu être préparé (incident ou trop d'emails envoyés par l'application en peu de temps) : votre compte est bien créé, réessayez avec **Resend the confirmation email** un peu plus tard.
 - Inscriptions et renvois de lien sont limités à 10 par heure depuis un même réseau : au-delà, attendez le délai indiqué.
 - Un compte jamais confirmé est supprimé automatiquement au bout de 7 jours (une fois le dernier lien expiré) : il suffit alors de vous inscrire à nouveau avec la même adresse.
 

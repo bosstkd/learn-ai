@@ -20,4 +20,9 @@ public class LoggingVerificationMailer implements VerificationMailer {
     public void sendAccountExists(String to, String signInLink) {
         LOG.info("MAIL_HOST is not set: account-exists notice for {} not sent. Sign-in link: {}", to, signInLink);
     }
+
+    @Override
+    public void sendOperatorAlert(String to, String text) {
+        LOG.warn("MAIL_HOST is not set: operator alert for {} not sent:\n{}", to, text);
+    }
 }

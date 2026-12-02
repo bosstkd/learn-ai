@@ -108,14 +108,15 @@ class EmailVerificationIntegrationTest {
     }
 
     @Test
-    void linkUsesForwardedHostAndProtocol() throws Exception {
+    void linkIgnoresForgedHostHeaders() throws Exception {
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Forwarded-Proto", "https").header("X-Forwarded-Host", "learn.example.org")
+                        .header("Host", "attacker.example")
+                        .header("X-Forwarded-Proto", "https").header("X-Forwarded-Host", "attacker.example")
                         .content(json.writeValueAsString(new RegisterRequest(EMAIL, PASSWORD))))
                 .andExpect(status().isCreated());
 
         assertThat(mailer.last(EMAIL).orElseThrow().link())
-                .startsWith("https://learn.example.org/verify-email?token=");
+                .as("APP_PUBLIC_URL seule").startsWith("http://localhost/verify-email?token=");
     }
 
     @Test

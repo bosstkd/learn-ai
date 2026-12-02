@@ -1,6 +1,6 @@
 package com.learnai.mail;
 
-/** Emails liés au compte : lien de confirmation d'adresse, avis « compte existant ». */
+/** Emails liés au compte (lien de confirmation d'adresse, avis « compte existant ») et alertes d'exploitation. */
 public interface VerificationMailer {
 
     /**
@@ -18,4 +18,11 @@ public interface VerificationMailer {
      * @throws MailDeliveryException si l'email n'a pas pu être remis au serveur SMTP
      */
     void sendAccountExists(String to, String signInLink);
+
+    /**
+     * Alerte à l'exploitant (email perdu, plafond global atteint ; voir {@link MailAlerts}).
+     *
+     * @throws MailDeliveryException si l'email n'a pas pu être remis au serveur SMTP
+     */
+    void sendOperatorAlert(String to, String text);
 }
