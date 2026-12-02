@@ -1,16 +1,32 @@
-// Critère « tableau de bord en moins de 2 s avec 100 modules » mesuré dans un vrai navigateur (Chromium),
-// relié par Nginx (HTTPS) au backend et à un vrai MongoDB (pile docker compose + e2e/docker-compose.e2e.yml).
+// Critère « tableau de bord en moins de 2 s avec 100 modules » mesuré dans un vrai navigateur (Chromium) relié au
+// backend et à un vrai MongoDB : pile Docker (Nginx HTTPS, CI) ou pile locale sans Docker (scripts/e2e.sh).
+//
+// Mesure représentative d'un client DISTANT et stable sur une machine chargée :
+// - réseau d'un client distant simulé par Chromium (CDP Network.emulateNetworkConditions) : latence ajoutée à
+//   chaque requête et débit limité (E2E_LATENCY_MS, E2E_DOWNLOAD_KBPS, E2E_UPLOAD_KBPS) ;
+// - chaque mesure dans un contexte neuf (cache HTTP vide, comme une première visite) ;
+// - E2E_WARMUP mesure(s) d'échauffement écartée(s) (JIT, caches du backend), puis E2E_RUNS mesures : c'est la
+//   MÉDIANE qui doit rester sous 2 s (une mesure isolée ralentie par un runner chargé ne fait pas échouer).
 import { test, expect } from '@playwright/test'
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { median } from '../stats.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const LOGS_CMD = process.env.E2E_LOGS_CMD
   ?? 'docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml logs --no-color backend'
 const MODULES = 100
 const MAX_MS = 2000
+const RUNS = Number(process.env.E2E_RUNS ?? 5)
+const WARMUP = Number(process.env.E2E_WARMUP ?? 1)
+// Profil réseau par défaut : client distant correct (fibre/4G lointaine) = 80 ms de latence, 10/5 Mbit/s.
+const NETWORK = {
+  latencyMs: Number(process.env.E2E_LATENCY_MS ?? 80),
+  downloadKbps: Number(process.env.E2E_DOWNLOAD_KBPS ?? 10_000),
+  uploadKbps: Number(process.env.E2E_UPLOAD_KBPS ?? 5_000)
+}
 const PASSWORD = 'e2e-password-' + Date.now()
 
 /** Preuve de travail d'inscription (comme le navigateur) : SHA-256(challenge:nonce) avec `difficulty` bits à zéro. */
@@ -39,28 +55,57 @@ function verificationToken(email) {
   throw new Error(`verification link for ${email} not found in the backend logs`)
 }
 
-test('login then dashboard with 100 modules in under 2 seconds (real browser, real MongoDB)', async ({ page, request }) => {
-  const email = `e2e-${Date.now()}@example.com`
-  // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
-  const csrf = await (await request.get('api/auth/csrf')).json()
-  const headers = { [csrf.headerName]: csrf.token }
-  const { challenge, difficulty } = await (await request.get('api/auth/register-challenge')).json()
-  const proof = { challenge, nonce: solve(challenge, difficulty) }
-  const register = await request.post('api/auth/register', { data: { email, password: PASSWORD, proof }, headers })
-  expect(register.status()).toBe(201)
-  const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) }, headers })
-  expect(verify.ok()).toBeTruthy()
+/** Une mesure : nouveau contexte (cache vide), réseau distant simulé, connexion puis 100 modules affichés. */
+async function measure(browser, baseURL, email) {
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true })
+  try {
+    const page = await context.newPage()
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Network.enable')
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: NETWORK.latencyMs,
+      downloadThroughput: (NETWORK.downloadKbps * 1000) / 8,
+      uploadThroughput: (NETWORK.uploadKbps * 1000) / 8
+    })
+    await page.goto('login')
+    await page.locator('[data-test="email"]').fill(email)
+    await page.locator('[data-test="password"]').fill(PASSWORD)
 
-  await page.goto('login')
-  await page.locator('[data-test="email"]').fill(email)
-  await page.locator('[data-test="password"]').fill(PASSWORD)
+    const start = Date.now()
+    await page.locator('[data-test="submit"]').click()
+    await expect(page.locator('[data-test="course-status"]')).toHaveCount(MODULES, { timeout: 15_000 })
+    const elapsed = Date.now() - start
+    await expect(page).toHaveURL(/\/roadmap$/)
+    return elapsed
+  } finally {
+    await context.close()
+  }
+}
 
-  const start = Date.now()
-  await page.locator('[data-test="submit"]').click()
-  await expect(page.locator('[data-test="course-status"]')).toHaveCount(MODULES, { timeout: 10_000 })
-  const elapsed = Date.now() - start
+test('login then dashboard with 100 modules in under 2 seconds for a remote client (median, real MongoDB)',
+  async ({ browser, request, baseURL }) => {
+    test.setTimeout(60_000 + (RUNS + WARMUP) * 20_000)
+    const email = `e2e-${Date.now()}@example.com`
+    // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
+    const csrf = await (await request.get('api/auth/csrf')).json()
+    const headers = { [csrf.headerName]: csrf.token }
+    const { challenge, difficulty } = await (await request.get('api/auth/register-challenge')).json()
+    const proof = { challenge, nonce: solve(challenge, difficulty) }
+    const register = await request.post('api/auth/register', { data: { email, password: PASSWORD, proof }, headers })
+    expect(register.status()).toBe(201)
+    const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) }, headers })
+    expect(verify.ok()).toBeTruthy()
 
-  await expect(page).toHaveURL(/\/roadmap$/)
-  console.log(`dashboard with ${MODULES} modules displayed in ${elapsed} ms`)
-  expect(elapsed).toBeLessThan(MAX_MS)
-})
+    const timings = []
+    for (let run = 0; run < WARMUP + RUNS; run++) {
+      const elapsed = await measure(browser, baseURL, email)
+      if (run >= WARMUP) timings.push(elapsed)
+      console.log(`${run < WARMUP ? 'warm-up' : `run ${run - WARMUP + 1}/${RUNS}`}: ${elapsed} ms`)
+    }
+    const result = median(timings)
+    console.log(`dashboard with ${MODULES} modules, remote client (${NETWORK.latencyMs} ms, ` +
+      `${NETWORK.downloadKbps}/${NETWORK.uploadKbps} kbit/s): median ${result} ms over ${RUNS} runs ` +
+      `(min ${Math.min(...timings)}, max ${Math.max(...timings)})`)
+    expect(result).toBeLessThan(MAX_MS)
+  })

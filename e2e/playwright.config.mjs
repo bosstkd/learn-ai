@@ -1,4 +1,5 @@
-// Test navigateur de bout en bout (Chromium) contre la pile Docker complète (Nginx HTTPS, backend, MongoDB).
+// Test navigateur de bout en bout (Chromium) : pile Docker complète (Nginx HTTPS) ou pile locale sans Docker
+// (scripts/e2e.sh ; E2E_BASE_URL fourni par le script).
 import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({

@@ -92,6 +92,9 @@ app:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.
     pattern: ${PLACEMENT_PATTERN:${PLACEMENT_FILE:classpath*:placement/*.json}}
+    # Versions passées des questionnaires (<roadmapId>/<AAAA-MM-JJ>.json, date de mise en service) : servent à
+    # versionner les résultats enregistrés avant le versionnement (migration 003).
+    history-pattern: ${PLACEMENT_HISTORY_PATTERN:classpath*:placement-history/*/*.json}
 
 management:
   endpoints:

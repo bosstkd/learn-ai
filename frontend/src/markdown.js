@@ -1,51 +1,22 @@
 // Rendu Markdown des cours : markdown-it + coloration syntaxique (highlight.js) + formules (KaTeX).
 //
 // Taille du bundle : la page de cours n'embarque que markdown-it et le cœur de highlight.js. Chaque langage
-// de coloration et KaTeX (JS + CSS + polices) sont des morceaux séparés, chargés à la demande par
-// prepareMarkdown() : KaTeX seulement si la section contient une formule, un langage seulement s'il est utilisé.
+// de coloration (tous ceux de highlight.js) et KaTeX (JS + CSS + polices) sont des morceaux séparés, chargés
+// à la demande par prepareMarkdown() : KaTeX seulement si la section contient une formule (au sens du plugin,
+// voir mathDetection.js), un langage seulement s'il est utilisé.
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js/lib/core'
+import { LOADERS, ALIASES } from 'virtual:highlight-languages'
 import { apiUrl } from './services/api'
+import { containsMath } from './mathDetection'
 
-// Langages de coloration disponibles (chargés à la demande, un morceau chacun).
-const LANGUAGE_LOADERS = {
-  bash: () => import('highlight.js/lib/languages/bash'),
-  c: () => import('highlight.js/lib/languages/c'),
-  cpp: () => import('highlight.js/lib/languages/cpp'),
-  csharp: () => import('highlight.js/lib/languages/csharp'),
-  css: () => import('highlight.js/lib/languages/css'),
-  diff: () => import('highlight.js/lib/languages/diff'),
-  dockerfile: () => import('highlight.js/lib/languages/dockerfile'),
-  go: () => import('highlight.js/lib/languages/go'),
-  ini: () => import('highlight.js/lib/languages/ini'),
-  java: () => import('highlight.js/lib/languages/java'),
-  javascript: () => import('highlight.js/lib/languages/javascript'),
-  json: () => import('highlight.js/lib/languages/json'),
-  julia: () => import('highlight.js/lib/languages/julia'),
-  kotlin: () => import('highlight.js/lib/languages/kotlin'),
-  latex: () => import('highlight.js/lib/languages/latex'),
-  makefile: () => import('highlight.js/lib/languages/makefile'),
-  markdown: () => import('highlight.js/lib/languages/markdown'),
-  nginx: () => import('highlight.js/lib/languages/nginx'),
-  php: () => import('highlight.js/lib/languages/php'),
-  plaintext: () => import('highlight.js/lib/languages/plaintext'),
-  powershell: () => import('highlight.js/lib/languages/powershell'),
-  protobuf: () => import('highlight.js/lib/languages/protobuf'),
-  python: () => import('highlight.js/lib/languages/python'),
-  r: () => import('highlight.js/lib/languages/r'),
-  ruby: () => import('highlight.js/lib/languages/ruby'),
-  rust: () => import('highlight.js/lib/languages/rust'),
-  scala: () => import('highlight.js/lib/languages/scala'),
-  shell: () => import('highlight.js/lib/languages/shell'),
-  sql: () => import('highlight.js/lib/languages/sql'),
-  swift: () => import('highlight.js/lib/languages/swift'),
-  typescript: () => import('highlight.js/lib/languages/typescript'),
-  xml: () => import('highlight.js/lib/languages/xml'),
-  yaml: () => import('highlight.js/lib/languages/yaml')
-}
+// Langages de coloration : TOUS ceux du highlight.js installé (module virtuel généré par highlightLanguages.mjs),
+// chargés à la demande, un morceau chacun.
+const LANGUAGE_LOADERS = LOADERS
 
-// Noms usuels des blocs de code (```py) -> langage highlight.js.
-const LANGUAGE_ALIASES = {
+// Noms usuels des blocs de code (```py) -> langage highlight.js : alias déclarés par highlight.js, complétés
+// (et, en cas de conflit, remplacés) par ces quelques noms courants.
+const LANGUAGE_ALIASES = { ...ALIASES,
   py: 'python', python3: 'python', sh: 'bash', zsh: 'bash', console: 'shell', js: 'javascript',
   mjs: 'javascript', ts: 'typescript', yml: 'yaml', html: 'xml', svg: 'xml', docker: 'dockerfile',
   toml: 'ini', 'c++': 'cpp', cs: 'csharp', golang: 'go', rs: 'rust', kt: 'kotlin', md: 'markdown',
@@ -59,13 +30,11 @@ export const SUPPORTED_LANGUAGES = Object.freeze(Object.keys(LANGUAGE_LOADERS))
 /** Nom canonique du langage d'un bloc de code, ou null s'il n'est pas pris en charge. */
 export function canonicalLanguage(lang) {
   const name = String(lang || '').trim().toLowerCase()
-  const canonical = LANGUAGE_ALIASES[name] ?? name
+  const canonical = Object.hasOwn(LANGUAGE_ALIASES, name) ? LANGUAGE_ALIASES[name] : name
   return Object.hasOwn(LANGUAGE_LOADERS, canonical) ? canonical : null
 }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`{]*)/gm
-const FENCED_BLOCK = /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm
-const INLINE_CODE = /(`+)[\s\S]*?\1/g
 
 /** Langages (canoniques, pris en charge) des blocs de code de la source. */
 export function languagesOf(source) {
@@ -77,9 +46,12 @@ export function languagesOf(source) {
   return [...found]
 }
 
-/** Vrai si la source peut contenir une formule ($…$ ou $$…$$) hors code : KaTeX est alors nécessaire. */
+/**
+ * Vrai si la source contient une formule ($…$ ou $$…$$ hors code) au sens du plugin KaTeX : KaTeX est alors
+ * nécessaire. Un « $ » isolé (prix, variable d'environnement hors code) ne le déclenche pas.
+ */
 export function needsMath(source) {
-  return String(source || '').replace(FENCED_BLOCK, '').replace(INLINE_CODE, '').includes('$')
+  return containsMath(source)
 }
 
 const ABSOLUTE_URL = /^([a-z][a-z0-9+.-]*:|\/|#)/i

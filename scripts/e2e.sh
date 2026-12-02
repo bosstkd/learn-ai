@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Test navigateur de bout en bout (Playwright, Chromium) : connexion puis tableau de bord de 100 modules en
+# moins de 2 s pour un client distant simulé (e2e/tests/dashboard.spec.mjs). Exécutable en local :
+#   E2E_STACK=local (défaut)  SANS Docker : vrai MongoDB 4.4 local (scripts/real-mongo-tests.sh, REAL_MONGO_CMD),
+#                             backend (jar Spring Boot) et interface (build Vite servi par « vite preview », /api relayé).
+#   E2E_STACK=docker          pile docker compose complète (Nginx HTTPS) + e2e/docker-compose.e2e.yml, comme la CI.
+# Chromium : « npx playwright install chromium » (dans ~/.cache/ms-playwright) ; sous Debian sans sudo, les
+# bibliothèques système manquantes sont extraites dans .cache/e2e-browser-libs (scripts/e2e-browser-libs.py,
+# E2E_BROWSER_LIBS=off pour ne pas le faire).
+# Autres variables : E2E_PORT / E2E_API_PORT (local, défaut 18090/18091), E2E_RUNS, E2E_WARMUP, E2E_LATENCY_MS,
+# E2E_DOWNLOAD_KBPS, E2E_UPLOAD_KBPS (voir le scénario). Appelé par « E2E=1 ./devpilot-verify.sh » et par la CI.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+STACK="${E2E_STACK:-local}"
+PORT="${E2E_PORT:-18090}"
+API_PORT="${E2E_API_PORT:-18091}"
+MVN="${MVN:-mvn}"
+NPX="${NPX:-npx}"
+COMPOSE_FILES=(-f docker-compose.yml -f e2e/docker-compose.e2e.yml)
+
+log() { echo "e2e: $*"; }
+die() { log "$*" >&2; exit 1; }
+
+wait_for() { # wait_for url secondes
+  for _ in $(seq 1 "$(($2 * 2))"); do
+    curl -fsS -o /dev/null "$1" 2>/dev/null && return 0
+    sleep 0.5
+  done
+  return 1
+}
+
+prepare_browser() {
+  npm ci --prefix "$ROOT/e2e" --no-audit --no-fund
+  (cd "$ROOT/e2e" && "$NPX" playwright install chromium)
+  if [ "$(uname -s)" = "Linux" ] && [ "${E2E_BROWSER_LIBS:-auto}" != "off" ]; then
+    local shell libs
+    shell="$(ls -d "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -1)"
+    if [ -n "$shell" ]; then
+      libs="$(python3 "$ROOT/scripts/e2e-browser-libs.py" "$shell" "$ROOT/.cache/e2e-browser-libs")"
+      [ -z "$libs" ] || export LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    fi
+  fi
+}
+
+run_spec() { # run_spec url commande-journaux
+  log "scénario Playwright contre $1"
+  (cd "$ROOT/e2e" && E2E_BASE_URL="$1" E2E_LOGS_CMD="$2" "$NPX" playwright test)
+}
+
+# Pile locale, appelée par real-mongo-tests.sh (REAL_MONGO_CMD) avec LEARNAI_TEST_MONGO=hôte:port.
+WORK="" BACKEND_PID="" PREVIEW_PID=""
+cleanup_local() {
+  local pid
+  for pid in "$PREVIEW_PID" "$BACKEND_PID"; do
+    [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+  [ -z "$WORK" ] || rm -rf "$WORK"
+}
+
+local_stack() {
+  local work jar
+  work="$(mktemp -d)"
+  WORK="$work"
+  trap cleanup_local EXIT
+  jar="$(ls "$ROOT"/backend/target/learn-ai-backend-*.jar | grep -v '\.original$' | head -1)"
+  log "backend $jar sur 127.0.0.1:$API_PORT (MongoDB $LEARNAI_TEST_MONGO)"
+  MONGODB_HOST="${LEARNAI_TEST_MONGO%:*}" MONGODB_PORT="${LEARNAI_TEST_MONGO##*:}" MONGODB_DATABASE=learnai-e2e \
+    SERVER_PORT="$API_PORT" SERVER_ADDRESS=127.0.0.1 MAIL_HOST="" \
+    ROADMAP_SEED_FILE="file:$ROOT/e2e/.generated/perf-roadmap.json" \
+    java -jar "$jar" >"$work/backend.log" 2>&1 &
+  BACKEND_PID=$!
+  wait_for "http://127.0.0.1:$API_PORT/api/health" 180 || { cat "$work/backend.log" >&2; die "le backend n'a pas démarré"; }
+  log "interface (vite preview) sur 127.0.0.1:$PORT"
+  (cd "$ROOT/frontend" && API_PROXY_TARGET="http://127.0.0.1:$API_PORT" \
+    exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$PORT" --strictPort) >"$work/preview.log" 2>&1 &
+  PREVIEW_PID=$!
+  wait_for "http://127.0.0.1:$PORT/login" 60 || { cat "$work/preview.log" >&2; die "vite preview n'a pas démarré"; }
+  if ! run_spec "http://127.0.0.1:$PORT/" "cat '$work/backend.log'"; then
+    tail -n 80 "$work/backend.log" >&2
+    exit 1
+  fi
+}
+
+if [ "${1:-}" = "--local-stack" ]; then
+  local_stack
+  exit 0
+fi
+
+command -v node >/dev/null || die "Node.js requis"
+prepare_browser
+log "roadmap de 100 modules"
+node "$ROOT/e2e/generate-roadmap.mjs" 100
+
+case "$STACK" in
+  local)
+    log "build du backend et de l'interface"
+    (cd "$ROOT/backend" && "$MVN" -B -q -DskipTests package)
+    (cd "$ROOT/frontend" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && BASE_HREF=/ npm run build >/dev/null)
+    if [ -n "${LEARNAI_TEST_MONGO:-}" ]; then
+      bash "$ROOT/scripts/e2e.sh" --local-stack
+    else
+      REAL_MONGO_CMD="bash '$ROOT/scripts/e2e.sh' --local-stack" bash "$ROOT/scripts/real-mongo-tests.sh"
+    fi
+    ;;
+  docker)
+    cd "$ROOT"
+    trap 'docker compose "${COMPOSE_FILES[@]}" down -v >/dev/null 2>&1 || true' EXIT
+    docker compose "${COMPOSE_FILES[@]}" up -d --build --wait --wait-timeout 300
+    if ! run_spec "${E2E_BASE_URL:-https://localhost}" \
+        "docker compose ${COMPOSE_FILES[*]} logs --no-color backend"; then
+      docker compose "${COMPOSE_FILES[@]}" logs >&2 || true
+      exit 1
+    fi
+    ;;
+  *) die "E2E_STACK inconnu : $STACK (local|docker)" ;;
+esac
+log "OK"

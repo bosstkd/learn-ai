@@ -6,6 +6,8 @@
 #   MONGOD=/chemin/mongod         binaire mongod existant (toute version) au lieu du téléchargement
 #   LEARNAI_MONGO_CACHE           dossier de cache (défaut .cache/mongodb, ignoré par git)
 #   REAL_MONGO_PORT               port d'écoute (défaut 27099)
+#   REAL_MONGO_CMD                commande lancée à la place des tests, avec LEARNAI_TEST_MONGO exporté (ex. le
+#                                 test navigateur local scripts/e2e.sh) ; mongod est arrêté à sa fin
 # Appelé par devpilot-verify.sh si REAL_MONGO=1. Linux x86_64 uniquement pour le téléchargement.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,6 +37,11 @@ fetch() { # fetch url fichier sha256
 }
 
 run_tests() {
+  if [ -n "${REAL_MONGO_CMD:-}" ]; then
+    log "commande contre $LEARNAI_TEST_MONGO : $REAL_MONGO_CMD"
+    bash -c "$REAL_MONGO_CMD"
+    return
+  fi
   log "tests vrai MongoDB contre $LEARNAI_TEST_MONGO"
   local reports="$ROOT/backend/target/surefire-reports"
   rm -f "$reports"/TEST-*Real*.xml # rapports d'une exécution précédente (tests ignorés sans serveur)

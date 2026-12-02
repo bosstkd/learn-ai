@@ -50,12 +50,19 @@ public class PlacementQuestionnaireRegistry implements ApplicationRunner {
     }
 
     private boolean register(PlacementQuestionnaire questionnaire) {
-        String version = questionnaire.version();
+        return register(questionnaire.version(), questionnaire.definition());
+    }
+
+    /**
+     * Enregistre une version (questionnaire courant, historique ou figé pour un ancien résultat) si elle est
+     * absente ; une version existante n'est jamais réécrite. Renvoie {@code true} si elle vient d'être ajoutée.
+     */
+    public boolean register(String version, PlacementDefinition definition) {
         if (repository.existsById(version)) {
             return false;
         }
         try {
-            repository.insert(new PlacementQuestionnaireVersion(version, questionnaire.definition(), clock.instant()));
+            repository.insert(new PlacementQuestionnaireVersion(version, definition, clock.instant()));
         } catch (DuplicateKeyException e) {
             return false; // autre instance plus rapide : même contenu
         }

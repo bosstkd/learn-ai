@@ -106,19 +106,12 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Roadmap de 100 modules
-        run: node e2e/generate-roadmap.mjs 100
-      - name: Démarrage de la pile
-        run: docker compose $COMPOSE_FILES up -d --build --wait --wait-timeout 300
-      - name: Test navigateur
-        working-directory: e2e
+      - name: Test navigateur (pile Docker complète, client distant simulé, médiane)
         env:
+          E2E_STACK: docker
           E2E_BASE_URL: https://localhost
-          E2E_LOGS_CMD: docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml logs --no-color backend
-        run: npm test
-      - name: Journaux en cas d'échec
-        if: failure()
-        run: docker compose $COMPOSE_FILES logs
+        run: bash scripts/e2e.sh
+      # scripts/e2e.sh affiche les journaux de la pile en cas d'échec puis l'arrête (down -v).
       - name: Arrêt
         if: always()
         run: docker compose $COMPOSE_FILES down -v

@@ -1,11 +1,15 @@
-// Cohérence du test navigateur de bout en bout (e2e/, exécuté par la CI avec Docker et Chromium) :
-// vérifiable sans Docker ni navigateur. Lancement : node --test deploy-tests/*.test.mjs
+// Cohérence du test navigateur de bout en bout (e2e/, lancé par scripts/e2e.sh : en local sans Docker avec
+// E2E=1 ./devpilot-verify.sh, ou sur la pile Docker par la CI) : vérifiable sans Docker ni navigateur.
+// Lancement : node --test deploy-tests/*.test.mjs
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { withCourses, SOURCE, TARGET } from '../e2e/generate-roadmap.mjs'
+import { median } from '../e2e/stats.mjs'
 import { loadCompose, environmentOf } from './lib/compose.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -55,12 +59,78 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.match(read('frontend/src/components/RoadmapStep.vue'), /data-test="course-status"/)
   })
 
-  test('la CI exécute le scénario sur la pile complète avec un vrai MongoDB', () => {
+  test('la mesure simule un client distant, à froid, et retient la médiane de plusieurs passages', () => {
+    const spec = read('e2e/tests/dashboard.spec.mjs')
+    assert.match(spec, /Network\.emulateNetworkConditions/)
+    assert.match(spec, /latencyMs: Number\(process\.env\.E2E_LATENCY_MS \?\? 80\)/)
+    assert.match(spec, /downloadKbps: Number\(process\.env\.E2E_DOWNLOAD_KBPS \?\? 10_000\)/)
+    assert.match(spec, /const RUNS = Number\(process\.env\.E2E_RUNS \?\? 5\)/)
+    assert.match(spec, /const WARMUP = Number\(process\.env\.E2E_WARMUP \?\? 1\)/)
+    assert.match(spec, /browser\.newContext\(/, 'un contexte neuf (cache vide) par mesure')
+    assert.match(spec, /expect\(result\)\.toBeLessThan\(MAX_MS\)/)
+    assert.match(spec, /const result = median\(timings\)/)
+    assert.equal(median([2500, 400, 450]), 450, 'une mesure isolée ralentie ne fait pas échouer')
+    assert.equal(median([400, 2500, 2600, 450]), 1475)
+    assert.equal(median([3000, 2900, 450]), 2900, 'une lenteur répétée est détectée')
+    assert.throws(() => median([]))
+  })
+
+  test('scripts/e2e.sh : pile locale sans Docker (vrai MongoDB, backend, vite preview) ou pile Docker', () => {
+    const script = read('scripts/e2e.sh')
+    assert.match(script, /node "\$ROOT\/e2e\/generate-roadmap\.mjs" 100/)
+    assert.match(script, /COMPOSE_FILES=\(-f docker-compose\.yml -f e2e\/docker-compose\.e2e\.yml\)/)
+    assert.match(script, /REAL_MONGO_CMD="bash '\$ROOT\/scripts\/e2e\.sh' --local-stack" bash "\$ROOT\/scripts\/real-mongo-tests\.sh"/)
+    assert.equal(join(ROOT, 'e2e/.generated/perf-roadmap.json'), TARGET)
+    assert.match(script, /ROADMAP_SEED_FILE="file:\$ROOT\/e2e\/\.generated\/perf-roadmap\.json"/)
+    assert.match(script, /MAIL_HOST=""/)
+    assert.match(script, /API_PROXY_TARGET="http:\/\/127\.0\.0\.1:\$API_PORT"/)
+    assert.match(script, /vite\.js preview/)
+    assert.match(script, /scripts\/e2e-browser-libs\.py/)
+    assert.match(read('frontend/vite.config.js'), /preview: \{ proxy: apiProxy \}/)
+    assert.match(read('frontend/vite.config.js'), /process\.env\.API_PROXY_TARGET/)
+    assert.match(read('devpilot-verify.sh'), /if \[ "\$\{E2E:-0\}" = "1" \]; then\n.*\n  bash "\$ROOT\/scripts\/e2e\.sh"/)
+    const libs = read('scripts/e2e-browser-libs.py')
+    assert.match(libs, /gpgv/, 'InRelease Debian vérifié')
+    assert.match(libs, /hashlib\.sha256\(data\)\.hexdigest\(\) != fields\["SHA256"\]/, 'chaque .deb vérifié')
+  })
+
+  test('real-mongo-tests.sh lance REAL_MONGO_CMD contre le mongod démarré puis l\'arrête', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'learnai-e2e-'))
+    try {
+      const mongod = join(dir, 'mongod')
+      // Faux mongod : « --version », puis « --fork » écrit le pid d'un processus qui attend.
+      writeFileSync(mongod, `#!/usr/bin/env bash
+[ "$1" = "--version" ] && { echo "db version v0.0-fake"; exit 0; }
+while [ $# -gt 0 ]; do [ "$1" = "--pidfilepath" ] && pidfile="$2"; shift; done
+sleep 30 & echo $! > "$pidfile"
+`)
+      chmodSync(mongod, 0o755)
+      const out = join(dir, 'out')
+      const r = spawnSync('bash', [join(ROOT, 'scripts/real-mongo-tests.sh')], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, HOME: dir, MONGOD: mongod, REAL_MONGO_PORT: '27555',
+          REAL_MONGO_CMD: `echo "$LEARNAI_TEST_MONGO" > '${out}'` }
+      })
+      assert.equal(r.status, 0, r.stderr + r.stdout)
+      assert.equal(readFileSync(out, 'utf8').trim(), '127.0.0.1:27555')
+      assert.doesNotMatch(r.stdout, /tests vrai MongoDB/, 'pas de tests Maven')
+      const failing = spawnSync('bash', [join(ROOT, 'scripts/real-mongo-tests.sh')], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, HOME: dir, MONGOD: mongod, REAL_MONGO_PORT: '27555', REAL_MONGO_CMD: 'exit 3' }
+      })
+      assert.notEqual(failing.status, 0, 'l\'échec de la commande est propagé')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('la CI exécute le scénario sur la pile Docker complète avec un vrai MongoDB', () => {
     const ci = read('.github/workflows/ci.yml')
     assert.match(ci, /^ {2}e2e:/m)
     assert.match(ci, /-f docker-compose\.yml -f e2e\/docker-compose\.e2e\.yml/)
-    assert.match(ci, /node e2e\/generate-roadmap\.mjs 100/)
     assert.match(ci, /npx playwright install --with-deps chromium/)
+    assert.match(ci, /E2E_STACK: docker/)
+    assert.match(ci, /run: bash scripts\/e2e\.sh/)
     assert.match(ci, /MONGO_IMAGE: mongo:7/)
   })
 })

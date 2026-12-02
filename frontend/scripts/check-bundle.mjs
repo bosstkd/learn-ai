@@ -1,5 +1,5 @@
 // Contrôle du découpage du bundle (après « npm run build ») : la page de cours ne doit embarquer ni KaTeX
-// ni les langages de coloration, chargés à la demande dans des morceaux séparés.
+// ni les langages de coloration (tous ceux de highlight.js), chargés à la demande dans des morceaux séparés.
 // Usage : node scripts/check-bundle.mjs [dossier dist]
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,8 +11,9 @@ const files = readdirSync(dir)
 const errors = []
 const gzipKb = (file) => gzipSync(readFileSync(join(dir, file))).length / 1024
 
+// Morceau « <nom>-<empreinte Vite de 8 caractères><ext> » (python-XXXXXXXX.js, pas python-repl-XXXXXXXX.js).
 function only(prefix, ext) {
-  const found = files.filter((f) => f.startsWith(prefix) && f.endsWith(ext))
+  const found = files.filter((f) => f.startsWith(prefix) && f.endsWith(ext) && /^[\w-]{8}$/.test(f.slice(prefix.length, -ext.length)))
   if (found.length !== 1) errors.push(`expected one ${prefix}*${ext} chunk, found ${found.length}`)
   return found[0]
 }
@@ -35,7 +36,8 @@ else {
   if (size > LIMITS.entryGzipKb) errors.push(`${entry} is ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb})`)
   if (readFileSync(join(dir, entry), 'utf8').includes('KaTeX parse error')) errors.push(`${entry} embeds KaTeX`)
 }
-for (const lang of ['python', 'sql', 'yaml']) only(`${lang}-`, '.js')
+// Tous les langages de highlight.js sont disponibles (pas de liste fermée), chacun dans son morceau.
+for (const lang of ['python', 'sql', 'yaml', 'haskell', 'lua', 'elixir']) only(`${lang}-`, '.js')
 const katexCss = files.filter((f) => f.endsWith('.css') && readFileSync(join(dir, f), 'utf8').includes('KaTeX_AMS'))
 if (!katexCss.length) errors.push('KaTeX CSS chunk not found')
 if (katexCss.some((f) => f.startsWith('CourseView-') || f.startsWith('index-'))) errors.push('KaTeX CSS is not split')

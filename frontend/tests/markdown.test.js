@@ -45,12 +45,46 @@ describe('lazy loading of KaTeX and highlighting languages', () => {
     expect(needsMath('No formula')).toBe(false)
   })
 
+  it('does not take dollar amounts or escaped dollars for formulas', () => {
+    expect(needsMath('A GPU hour costs $2 and a TPU hour $5.')).toBe(false)
+    expect(needsMath('Budget: $1,000 per month.')).toBe(false)
+    expect(needsMath('Prices: $5 to $10')).toBe(false)
+    expect(needsMath('Escaped \\$x\\$ stays text')).toBe(false)
+    expect(needsMath('    indented code $x$')).toBe(false)
+    expect(needsMath('Price $5$ here')).toBe(true) // le plugin y voit bien une formule
+    expect(needsMath('Inline $$x$$ block')).toBe(true)
+    expect(needsMath('$$x = 1$$')).toBe(true)
+  })
+
+  it('does not download KaTeX for a section that only mentions prices', async () => {
+    vi.resetModules()
+    const fresh = await import('../src/markdown')
+    const html = await fresh.prepareMarkdown('Serving costs $0.50 per hour, so $12 per day.')
+    expect(html).toContain('$0.50 per hour, so $12 per day.')
+    expect(fresh.loadedFeatures().math).toBe(false)
+  })
+
   it('lists the supported languages of the fenced blocks, aliases included', () => {
     expect(languagesOf('```py\nx\n```\n~~~sql\nSELECT 1\n~~~\n```cobol\nX\n```\n```ts\nlet a\n```'))
       .toEqual(['python', 'sql', 'typescript'])
     expect(canonicalLanguage('YML')).toBe('yaml')
     expect(canonicalLanguage('cobol')).toBeNull()
-    expect(SUPPORTED_LANGUAGES.length).toBeGreaterThanOrEqual(30)
+    expect(SUPPORTED_LANGUAGES.length).toBeGreaterThanOrEqual(190)
+  })
+
+  it('supports every language and alias of the installed highlight.js, without a hand-written list', async () => {
+    const { default: full } = await import('highlight.js')
+    expect([...SUPPORTED_LANGUAGES].sort()).toEqual(full.listLanguages().sort())
+    for (const name of full.listLanguages()) {
+      expect(canonicalLanguage(name)).toBe(name)
+      for (const alias of full.getLanguage(name).aliases || []) {
+        const resolved = canonicalLanguage(alias)
+        expect(resolved, alias).not.toBeNull()
+      }
+    }
+    expect(canonicalLanguage('hs')).toBe('haskell')
+    expect(canonicalLanguage('ex')).toBe('elixir')
+    expect(canonicalLanguage('constructor')).toBeNull()
   })
 })
 
@@ -82,7 +116,12 @@ describe('renderMarkdown', () => {
     ['dockerfile', 'FROM python:3.12', '.hljs-keyword', 'FROM'],
     ['go', 'func main() {}', '.hljs-keyword', 'func'],
     ['rust', 'fn main() {}', '.hljs-keyword', 'fn'],
-    ['toml', '[tool]\nname = "x"', '.hljs-section', '[tool]']
+    ['toml', '[tool]\nname = "x"', '.hljs-section', '[tool]'],
+    // Langages qui n'étaient pas dans l'ancienne liste fermée de 33 langages.
+    ['haskell', 'module Main where', '.hljs-keyword', 'module'],
+    ['lua', 'local x = 1', '.hljs-keyword', 'local'],
+    ['elixir', 'defmodule A do end', '.hljs-keyword', 'defmodule'],
+    ['matlab', 'function y = f(x)\nend', '.hljs-keyword', 'function']
   ])('highlights %s code blocks (loaded on demand)', async (lang, code, selector, text) => {
     const html = await render(`\`\`\`${lang}\n${code}\n\`\`\``)
     expect(html.querySelector(`pre.hljs code.language-${lang} ${selector}`).textContent).toBe(text)
@@ -122,6 +161,38 @@ describe('renderMarkdown', () => {
     const link = html.querySelector('a')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+})
+
+// Le détecteur (sans KaTeX) doit donner la même réponse que le rendu réel avec le plugin KaTeX.
+const MATH_CORPUS = [
+  'Cost is $J(w)$', 'Prices: $5 to $10', 'Price $5$ here', '$a$b$', 'x$y$z', '$ x $', '$x $', '$$', '$$$$',
+  'Inline $$x$$ block', '$$\nx\n$$', '$$ open block', '\\$x$', '`$x$` and $y$', '$`a`$', 'a $5,000 and $6.',
+  '> quote $x$', '- item $\\alpha$', '| $x$ | b |\n| - | - |\n| 1 | 2 |', '[link $x$](https://a.b)', 'USD$5$',
+  '($x$)', '$x$.', 'end with $', '\\$$x$$', '    $x$'
+]
+
+describe('formula detection matches the KaTeX plugin', () => {
+  async function katexRenderer() {
+    const [{ default: MarkdownIt }, module] = await Promise.all([import('markdown-it'), import('@vscode/markdown-it-katex')])
+    const plugin = module.default?.default ?? module.default ?? module
+    return new MarkdownIt({ html: false }).use(plugin, { throwOnError: false })
+  }
+
+  it.each(MATH_CORPUS)('%s', async (source) => {
+    const md = await katexRenderer()
+    expect(needsMath(source)).toBe(md.render(source).includes('class="katex'))
+  })
+
+  it('agrees on every section of the real courses', async () => {
+    const md = await katexRenderer()
+    const mismatches = []
+    for (const file of courseFiles) {
+      for (const part of readFileSync(COURSES_DIR + file, 'utf8').split(/^## /m)) {
+        if (needsMath(part) !== md.render(part).includes('class="katex')) mismatches.push(`${file}: ${part.split('\n')[0]}`)
+      }
+    }
+    expect(mismatches).toEqual([])
   })
 })
 

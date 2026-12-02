@@ -22,6 +22,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PlacementService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PlacementService.class);
 
     private final PlacementQuestionnaires questionnaires;
     private final PlacementQuestionnaireRegistry versions;
@@ -156,11 +160,17 @@ public class PlacementService {
 
     /**
      * Les titres (niveau, objectif) viennent de la version du questionnaire passée par l'apprenant, conservée
-     * en base. Résultat antérieur au versionnement (ou version introuvable) : questionnaire courant, avec repli
-     * sur le titre de niveau stocké et l'identifiant brut de l'objectif.
+     * en base : tout résultat a une version (les résultats antérieurs au versionnement en ont reçu une par
+     * {@link PlacementResultVersionMigration}). Version absente ou introuvable = base incohérente (version
+     * supprimée de {@code placement_questionnaires}, sauvegarde partielle) : avertissement, puis affichage avec
+     * le questionnaire courant et les valeurs stockées plutôt qu'une erreur.
      */
     private PlacementResponse toResponse(PlacementResult r, PlacementQuestionnaire questionnaire) {
-        PlacementDefinition d = versions.definition(r.questionnaireVersion()).orElseGet(questionnaire::definition);
+        PlacementDefinition d = versions.definition(r.questionnaireVersion()).orElseGet(() -> {
+            LOG.warn("Placement result {} references an unknown questionnaire version {}: displayed with the "
+                    + "current questionnaire.", r.key(), r.questionnaireVersion());
+            return questionnaire.definition();
+        });
         LevelView level = d.levels().stream().filter(l -> l.id().equals(r.levelId())).findFirst()
                 .map(l -> new LevelView(l.id(), l.title(), l.description()))
                 .orElse(new LevelView(r.levelId(), r.levelTitle(), ""));

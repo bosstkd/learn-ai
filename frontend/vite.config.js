@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import highlightLanguages from './highlightLanguages.mjs'
 
 // BASE_HREF : préfixe d'URL sous lequel l'interface est servie (ex. /test/learn-ai/). Défaut « / ».
 function normalizeBase(value) {
@@ -9,9 +10,11 @@ function normalizeBase(value) {
   return base
 }
 
+const apiProxy = { '/api': process.env.API_PROXY_TARGET || 'http://localhost:8080' }
+
 export default defineConfig({
   base: normalizeBase(process.env.BASE_HREF),
-  plugins: [vue()],
+  plugins: [vue(), highlightLanguages()],
   build: {
     rollupOptions: {
       output: {
@@ -22,11 +25,10 @@ export default defineConfig({
       }
     }
   },
-  server: {
-    proxy: {
-      '/api': 'http://localhost:8080'
-    }
-  },
+  // Développement (npm run dev) et aperçu du build (vite preview, utilisé par le test navigateur local
+  // scripts/e2e.sh) : /api relayé vers le backend (API_PROXY_TARGET, défaut http://localhost:8080).
+  server: { proxy: apiProxy },
+  preview: { proxy: apiProxy },
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.js'],
