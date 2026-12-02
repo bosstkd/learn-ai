@@ -68,8 +68,16 @@ public class ProgressService {
      * validés par positionnement, le positionnement est relu APRÈS l'écriture (1 requête). S'il a changé et que le
      * cours est désormais verrouillé, la validation est annulée (écriture conditionnelle qui rétablit le document
      * précédent) et {@link CourseLockedException} est levée : la validation n'est conservée que si elle précède
-     * le nouveau positionnement (un positionnement enregistré après la relecture garde la validation, comme
-     * tout cours validé par examen).
+     * le nouveau positionnement.
+     * <p>
+     * Positionnement enregistré APRÈS la relecture : la validation est gardée, et ce n'est pas une incohérence.
+     * L'écriture de la validation précède alors celle du positionnement : l'état final et la réponse de l'examen
+     * sont exactement ceux de l'ordre séquentiel « examen réussi, puis questionnaire repassé » (qui garde aussi la
+     * validation : un nouveau positionnement ne retire jamais un cours validé par examen). Seule la réponse du
+     * questionnaire, calculée sur une lecture antérieure de la progression, peut ne pas encore montrer ce cours
+     * validé (la roadmap rechargée le montre). Le seul ordre impossible à reproduire séquentiellement (positionnement écrit AVANT
+     * la validation, cours déjà verrouillé) est précisément celui que la relecture détecte et annule. Vérifié sur
+     * un vrai MongoDB par {@code ExamPlacementRaceRealMongoIntegrationTest}.
      */
     public CourseValidation validateByExam(String userId, RoadmapService.LearnerRoadmap roadmap, String courseId) {
         RoadmapResponse before = roadmap.current();

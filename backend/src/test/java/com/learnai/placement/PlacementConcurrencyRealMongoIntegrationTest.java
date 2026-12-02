@@ -62,7 +62,7 @@ class PlacementConcurrencyRealMongoIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(results.findById(user)).isPresent();
+        assertThat(results.findById(PlacementResult.key(user, null))).isPresent();
         assertThat(results.count()).isEqualTo(1);
     }
 }

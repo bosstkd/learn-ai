@@ -69,4 +69,11 @@ class RoadmapIndexesIntegrationTest {
         assertThat(index).isNotNull();
         assertThat(index.get("key", Document.class).keySet()).containsExactly("userId", "courseId", "attemptedAt");
     }
+
+    @Test
+    void reviewSchedulesAreIndexedByUserThenDueDate() {
+        Document index = indexes("exam_review_schedules").get("ix_exam_review_schedules_user_due");
+        assertThat(index).isNotNull();
+        assertThat(index.get("key", Document.class).keySet()).containsExactly("userId", "dueAt");
+    }
 }

@@ -32,7 +32,8 @@ import org.springframework.stereotype.Service;
  * correction.
  * <p>
  * Chaque envoi corrigé est conservé ({@link ExamAttempt}, collection {@code exam_attempts}) : historique des
- * scores, statistiques et répétition espacée ({@link ExamHistory}). L'ordre des questions tirées et de leurs
+ * scores, statistiques et répétition espacée ({@link ExamHistory}) ; l'échéance de révision qui en découle est
+ * enregistrée à part ({@link ExamReviewSchedules}) pour que la roadmap n'ait pas à relire les tentatives. L'ordre des questions tirées et de leurs
  * options est mélangé à chaque chargement.
  */
 @Service
@@ -46,22 +47,26 @@ public class ExamService {
     private final ProgressService progressService;
     private final ExamAttemptRepository attempts;
     private final ExamDrawRepository draws;
+    private final ExamReviewSchedules schedules;
     private final Clock clock;
     private final RandomGenerator random;
 
     @Autowired
     public ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
-                       ExamAttemptRepository attempts, ExamDrawRepository draws, Clock clock) {
-        this(catalog, roadmapService, progressService, attempts, draws, clock, new Random());
+                       ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
+                       Clock clock) {
+        this(catalog, roadmapService, progressService, attempts, draws, schedules, clock, new Random());
     }
 
     ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
-                ExamAttemptRepository attempts, ExamDrawRepository draws, Clock clock, RandomGenerator random) {
+                ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
+                Clock clock, RandomGenerator random) {
         this.catalog = catalog;
         this.roadmapService = roadmapService;
         this.progressService = progressService;
         this.attempts = attempts;
         this.draws = draws;
+        this.schedules = schedules;
         this.clock = clock;
         this.random = random;
     }
@@ -105,6 +110,8 @@ public class ExamService {
         draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
         ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 now);
+        // Échéance de révision lue par la roadmap (état dérivé des tentatives, recalculé en entier).
+        schedules.record(userId, courseId, history);
         return new ExamResult(graded.courseId(), graded.correct(), graded.total(), graded.scorePercent(),
                 graded.passThresholdPercent(), graded.passed(), graded.corrections(), validation, history);
     }

@@ -2,40 +2,31 @@ package com.learnai.exam;
 
 import com.learnai.roadmap.LearnerReviews;
 import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
-/** Révisions dues, calculées depuis {@code exam_attempts} (une requête) : implémentation de {@link LearnerReviews}. */
+/**
+ * Révisions dues, lues dans les échéances ({@link ExamReviewSchedules}, collection {@code exam_review_schedules}) :
+ * implémentation de {@link LearnerReviews}. Une requête filtrée côté serveur (échéance passée, cours demandés),
+ * au plus un document par cours : le volume ne dépend plus du nombre de tentatives de l'apprenant.
+ */
 @Component
 public class ExamReviews implements LearnerReviews {
 
-    private final ExamAttemptRepository attempts;
+    private final ExamReviewSchedules schedules;
     private final Clock clock;
 
-    public ExamReviews(ExamAttemptRepository attempts, Clock clock) {
-        this.attempts = attempts;
+    public ExamReviews(ExamReviewSchedules schedules, Clock clock) {
+        this.schedules = schedules;
         this.clock = clock;
     }
 
     @Override
-    public List<Review> dueReviews(String userId) {
-        return dueReviews(attempts.findByUserIdOrderByAttemptedAtAsc(userId), clock.instant());
-    }
-
-    static List<Review> dueReviews(List<ExamAttempt> attemptsOfUser, Instant now) {
-        Map<String, List<ExamAttempt>> byCourse = attemptsOfUser.stream()
-                .collect(Collectors.groupingBy(ExamAttempt::courseId));
-        List<Review> due = new ArrayList<>();
-        byCourse.forEach((courseId, list) -> {
-            ExamHistory history = ExamHistory.of(list, now);
-            if (history.reviewDue()) {
-                due.add(new Review(courseId, history.nextReviewAt(), history.lastScorePercent()));
-            }
-        });
-        return due;
+    public List<Review> dueReviews(String userId, Collection<String> courseIds) {
+        return schedules.due(userId, courseIds, clock.instant()).stream()
+                .map(s -> new Review(s.courseId(), s.dueAt(),
+                        s.lastScorePercent() == null ? 0 : s.lastScorePercent()))
+                .toList();
     }
 }

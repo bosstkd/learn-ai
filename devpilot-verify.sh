@@ -2,9 +2,10 @@
 # Compile le projet et lance tous les tests automatisés (sans Docker ni service externe).
 # DOCKER_SMOKE=1 : ajoute le contrôle de démarrage réel de la pile Docker (scripts/docker-smoke-test.sh).
 # DEPLOY_REAL_TOOLS=0 : saute les tests avec le vrai nginx / certbot / Pebble (sinon téléchargés une fois et exigés).
-# REAL_MONGO=1   : ajoute les tests sur un vrai MongoDB sans Docker (scripts/real-mongo-tests.sh : 7.0 si le
+# REAL_MONGO=auto (défaut) : tests sur un vrai MongoDB sans Docker (scripts/real-mongo-tests.sh : 7.0 si le
 #                  processeur le permet (AVX), sinon 4.4 ; REAL_MONGO_VERSION pour imposer ; Linux x86_64/aarch64 et
-#                  macOS ; télécharge mongod une fois dans .cache/mongodb). Sans Docker ni REAL_MONGO, ces tests sont ignorés.
+#                  macOS ; télécharge mongod une fois dans .cache/mongodb), exécutés dès que la plate-forme le permet,
+#                  sinon sautés avec la raison. REAL_MONGO=1 : exigés ; REAL_MONGO=0 : sautés.
 # MONGO_UPGRADE_TEST=1 : ajoute la montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh ;
 #                  exige Docker et AVX ; toujours exécutée par la CI).
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
@@ -49,10 +50,20 @@ npm test
 BASE_HREF=/test/learn-ai/ npm run build
 npm run check:bundle
 
-if [ "${REAL_MONGO:-0}" = "1" ]; then
-  echo "== Tests sur vrai MongoDB (mongod local 7.0 ou 4.4 selon le processeur, sans Docker) (REAL_MONGO=1) =="
-  bash "$ROOT/scripts/real-mongo-tests.sh"
-fi
+case "${REAL_MONGO:-auto}" in
+  1)
+    echo "== Tests sur vrai MongoDB (mongod local 7.0 ou 4.4 selon le processeur, sans Docker) (REAL_MONGO=1) =="
+    bash "$ROOT/scripts/real-mongo-tests.sh" ;;
+  auto)
+    if REAL_MONGO_REASON="$(REAL_MONGO_DRY_RUN=1 bash "$ROOT/scripts/real-mongo-tests.sh" 2>&1)"; then
+      echo "== Tests sur vrai MongoDB (mongod local 7.0 ou 4.4 selon le processeur, sans Docker) (REAL_MONGO=auto) =="
+      bash "$ROOT/scripts/real-mongo-tests.sh"
+    else
+      echo "(tests vrai MongoDB SAUTÉS, plate-forme non prise en charge : $REAL_MONGO_REASON ; ils tournent dans la CI)"
+    fi ;;
+  0) echo "(REAL_MONGO=0 : tests vrai MongoDB SAUTÉS)" ;;
+  *) echo "REAL_MONGO doit valoir auto, 1 ou 0 (reçu : $REAL_MONGO)" >&2; exit 2 ;;
+esac
 
 if [ "${MONGO_UPGRADE_TEST:-0}" = "1" ]; then
   echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=1) =="

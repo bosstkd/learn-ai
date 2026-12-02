@@ -184,7 +184,7 @@ describe('scripts/real-mongo-tests.sh (tests vrai MongoDB sans Docker)', () => {
     }
   })
 
-  test('binaires téléchargés vérifiés par SHA-256, exécuté par la CI (4.4 ET 7.0) et par devpilot-verify.sh (REAL_MONGO=1)', () => {
+  test('binaires téléchargés vérifiés par SHA-256, exécuté par la CI (4.4 ET 7.0) et par défaut par devpilot-verify.sh (REAL_MONGO=auto)', () => {
     const text = readFileSync(script('real-mongo-tests.sh'), 'utf8')
     const hashes = [...text.matchAll(/MONGO_SHA256=([0-9a-f]+)/g)].map((m) => m[1])
     assert.equal(hashes.length, 7)
@@ -194,7 +194,11 @@ describe('scripts/real-mongo-tests.sh (tests vrai MongoDB sans Docker)', () => {
     const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
     assert.match(ci, /REAL_MONGO_VERSION=4\.4 bash scripts\/real-mongo-tests\.sh/)
     assert.match(ci, /REAL_MONGO_VERSION=7\.0 bash scripts\/real-mongo-tests\.sh/)
-    assert.match(readFileSync(join(ROOT, 'devpilot-verify.sh'), 'utf8'), /REAL_MONGO.*\n.*\n\s*bash "\$ROOT\/scripts\/real-mongo-tests\.sh"/)
+    const verify = readFileSync(join(ROOT, 'devpilot-verify.sh'), 'utf8')
+    assert.match(verify, /REAL_MONGO.*\n.*\n\s*bash "\$ROOT\/scripts\/real-mongo-tests\.sh"/)
+    // Par défaut dès que la plate-forme le permet (choix vérifié à blanc), sinon sauté avec la raison.
+    assert.match(verify, /case "\$\{REAL_MONGO:-auto\}" in/)
+    assert.match(verify, /REAL_MONGO_DRY_RUN=1 bash "\$ROOT\/scripts\/real-mongo-tests\.sh"/)
   })
 })
 

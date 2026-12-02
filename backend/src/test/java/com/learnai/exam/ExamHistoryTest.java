@@ -2,7 +2,6 @@ package com.learnai.exam;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.learnai.roadmap.LearnerReviews;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -93,11 +92,16 @@ class ExamHistoryTest {
     }
 
     @Test
-    void dueReviewsAreGroupedByCourse() {
-        List<LearnerReviews.Review> due = ExamReviews.dueReviews(List.of(attempt("a", T0, 100, true),
-                attempt("b", day(2), 75, true), attempt("c", T0, 25, false)), day(2));
-        assertThat(due).extracting(LearnerReviews.Review::courseId).containsExactly("a");
-        assertThat(due.get(0).dueAt()).isEqualTo(day(1));
-        assertThat(due.get(0).lastScorePercent()).isEqualTo(100);
+    void theReviewScheduleSummarisesTheHistory() {
+        ExamReviewSchedule passed = ExamReviewSchedule.of("u", "a",
+                ExamHistory.of(List.of(attempt("a", T0, 100, true)), day(2)));
+        assertThat(passed.id()).isEqualTo("u|a");
+        assertThat(passed.dueAt()).isEqualTo(day(1));
+        assertThat(passed.lastScorePercent()).isEqualTo(100);
+        assertThat(passed.lastAttemptAt()).isEqualTo(T0);
+        assertThat(passed.reviewLevel()).isEqualTo(1);
+        ExamReviewSchedule failed = ExamReviewSchedule.of("u", "c",
+                ExamHistory.of(List.of(attempt("c", T0, 25, false)), day(2)));
+        assertThat(failed.dueAt()).isNull(); // jamais réussi : pas de révision
     }
 }

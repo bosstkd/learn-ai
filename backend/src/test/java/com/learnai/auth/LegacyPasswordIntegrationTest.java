@@ -180,10 +180,46 @@ class LegacyPasswordIntegrationTest {
     }
 
     @Test
+    void accountsProvenCompliantByTheirDataKeepTheirSessions() throws Exception {
+        // Inscrit avec vérification d'email (champ emailVerified écrit), conformité jamais notée.
+        User verified = new User("verified@example.com", encoder.encode(NEW), Instant.now());
+        verified.requireVerification("hash", Instant.now(), Instant.now().plusSeconds(60));
+        verified.markEmailVerified(Instant.now());
+        verified = users.save(verified);
+        // Inscription jamais confirmée : la règle a tout de même été appliquée.
+        User pending = new User("pending@example.com", encoder.encode(NEW), Instant.now());
+        pending.requireVerification("hash2", Instant.now(), Instant.now().plusSeconds(60));
+        pending = users.save(pending);
+        // Mot de passe changé (changement ou réinitialisation : règle imposée).
+        User changed = new User("changed@example.com", encoder.encode(NEW), Instant.now());
+        changed.changePassword(encoder.encode(NEW), Instant.now());
+        changed = users.save(changed);
+        String legacyToken = jwtService.issue(user.getId(), EMAIL, "legacy-session").token();
+        String verifiedToken = jwtService.issue(verified.getId(), verified.getEmail(), "verified-session").token();
+        String changedToken = jwtService.issue(changed.getId(), changed.getEmail(), "changed-session").token();
+
+        assertThat(migration.migrate()).isEqualTo(1); // seul le compte sans aucune preuve
+
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(legacyToken))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(verifiedToken))).andExpect(status().isOk());
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(changedToken))).andExpect(status().isOk());
+        for (String email : new String[] {"verified@example.com", "pending@example.com", "changed@example.com"}) {
+            assertThat(users.findByEmail(email).orElseThrow().getPasswordPolicyVersion())
+                    .isEqualTo(UncheckedPasswordSessionsMigration.EVIDENCE_POLICY_VERSION);
+        }
+        assertThat(users.findByEmail(EMAIL).orElseThrow().getPasswordPolicyVersion()).isZero();
+        assertThat(revoked.findById(RevokedSession.forUser(verified.getId()))).isEmpty();
+        assertThat(revoked.findById(RevokedSession.forUser(pending.getId()))).isEmpty();
+        // Rejouée : plus rien à marquer, le compte ancien est toujours le seul concerné.
+        assertThat(migration.migrate()).isEqualTo(1);
+    }
+
+    @Test
     void aCompliantLoginMarksTheAccountSoTheMigrationLeavesItsSessionsOpen() throws Exception {
         String compliant = "abcdefghijk1";
-        user.changePassword(encoder.encode(compliant), Instant.now());
-        users.save(user);
+        // Compte ancien dont le mot de passe était déjà assez long (aucune preuve dans ses données).
+        users.deleteAll();
+        user = users.save(new User(EMAIL, encoder.encode(compliant), Instant.now()));
         assertThat(users.findByEmail(EMAIL).orElseThrow().getPasswordPolicyVersion()).isZero();
 
         String token = Sessions.token(login(compliant).andExpect(status().isOk()).andReturn());

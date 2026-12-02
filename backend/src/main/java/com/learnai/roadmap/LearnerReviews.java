@@ -1,6 +1,7 @@
 package com.learnai.roadmap;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -10,8 +11,11 @@ import java.util.List;
  */
 public interface LearnerReviews {
 
-    /** Cours dont la révision est due maintenant, toutes roadmaps confondues : une requête. */
-    List<Review> dueReviews(String userId);
+    /**
+     * Cours parmi {@code courseIds} dont la révision est due maintenant : une requête filtrée côté serveur (au plus
+     * un résultat par cours demandé), aucune si {@code courseIds} est vide.
+     */
+    List<Review> dueReviews(String userId, Collection<String> courseIds);
 
     /** {@code dueAt} : date prévue de la révision ; {@code lastScorePercent} : score de la dernière tentative. */
     record Review(String courseId, Instant dueAt, int lastScorePercent) {

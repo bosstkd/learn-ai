@@ -73,6 +73,12 @@ class ExamIntegrationTest {
     @Autowired
     private ExamDrawRepository draws;
 
+    @Autowired
+    private ExamReviewScheduleMigration scheduleMigration;
+
+    @Autowired
+    private ExamReviewScheduleRepository schedules;
+
     private String userId;
     private String token;
 
@@ -330,6 +336,8 @@ class ExamIntegrationTest {
         java.time.Instant longAgo = java.time.Instant.now().minus(java.time.Duration.ofDays(5));
         progress.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, longAgo));
         attempts.insert(new ExamAttempt(null, userId, "python-basics", longAgo, 4, 4, 100, true, java.util.List.of()));
+        // Tentative antérieure aux échéances de révision : calculée par la migration 010.
+        assertThat(scheduleMigration.migrate()).isEqualTo(1);
 
         mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
@@ -343,5 +351,9 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.history.reviewLevel").value(2));
         mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
                 .andExpect(jsonPath("$.reviews", Matchers.hasSize(0)));
+        ExamReviewSchedule schedule = schedules.findById(ExamReviewSchedule.key(userId, "python-basics"))
+                .orElseThrow();
+        assertThat(schedule.reviewLevel()).isEqualTo(2);
+        assertThat(schedule.attempts()).isEqualTo(2);
     }
 }
