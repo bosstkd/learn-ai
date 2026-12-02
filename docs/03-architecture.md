@@ -1,0 +1,230 @@
+# Architecture
+
+## Composants
+
+| Composant | Technologie | Rôle |
+|---|---|---|
+| Interface | Vue.js 3, Vite, vue-router, Pinia | Application monopage (pages, validation côté client, session) |
+| Serveur web | Nginx | Sert l'interface, relaie `/api/` vers le backend, termine TLS (HTTPS) en recette |
+| Backend | Spring Boot 3.5, Java 17 | API REST, validation Bean Validation, sécurité |
+| Base de données | MongoDB | Stockage des comptes, de la roadmap et de la progression |
+
+Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`).
+
+## Déploiement
+
+| Élément | Fichier | Rôle |
+|---|---|---|
+| Image backend | `backend/Dockerfile` | Deux étapes : compilation Maven puis JRE 17 seul ; utilisateur non root ; contrôle de santé sur `/api/health` |
+| Image web | `frontend/Dockerfile` | Deux étapes : build Vite (argument `BASE_HREF`) puis Nginx avec la configuration de `frontend/nginx/` |
+| Configuration Nginx | `frontend/nginx/` | `locations.conf` (interface, fallback SPA, relais `/api/`), `http.conf` (HTTP 8080), `https.conf` (HTTPS 8443 + redirection 8080 → HTTPS) |
+| Choix HTTP/HTTPS | `frontend/nginx/40-learnai-site.sh` | Exécuté au démarrage du conteneur : selon `TLS_ENABLED`, installe `http.conf` ou `https.conf` ; génère un certificat autosigné si aucun n'est fourni |
+| Recette | `docker-compose.yml` | `mongo` + `backend` + `web` en HTTPS, ports 80/443 publiés, volumes nommés `mongo-data` et `web-certs` |
+| Environnement de test | `docker-compose.devpilot.yml` | Même pile en HTTP (port 8080 exposé, sans port publié), derrière le proxy HTTPS de la plateforme, interface sous `/test/learn-ai/` |
+| Intégration continue | `.github/workflows/ci.yml` | Tests JUnit, Vitest et de configuration de déploiement, puis construction des images et démarrage de contrôle (HTTPS + santé) |
+
+Ordre de démarrage : `mongo` (sain quand il répond à `ping`) → `backend` (sain quand `/api/health` renvoie 200) → `web`.
+
+## Organisation du code
+
+- `backend/src/main/java/com/learnai/`
+  - `user/` : document `User` et `UserRepository`.
+  - `auth/` : `AuthController`, `AuthService`, DTO (`RegisterRequest`, `LoginRequest`, `AuthResponse`), exceptions métier, `JwtService`, `PasswordPolicy`, `SessionCookies` (cookie HttpOnly), `SessionService` (révocation à la déconnexion), `LoginAttemptService` (blocage après échecs), `EmailVerificationService` (jeton de vérification d'email : création, renvoi, confirmation), DTO `RegistrationResponse`, `VerifyEmailRequest`, `ResendVerificationRequest`.
+  - `mail/` : `VerificationMailer` (interface d'envoi du lien), `SmtpVerificationMailer` (JavaMail), `LoggingVerificationMailer` (repli sans SMTP : lien dans le journal), `VerificationEmail` (texte de l'email, en anglais), `MailConfig` (construction du client SMTP à partir des variables `MAIL_*`).
+  - `config/` : `SecurityConfig` (chaîne de sécurité stateless, encodeur BCrypt), `JwtAuthenticationFilter` (lit le JWT du cookie de session, refuse les sessions révoquées, renouvelle le cookie), `JsonAuthenticationEntryPoint` (réponse 401 JSON).
+  - `roadmap/` : documents `Roadmap`, `Step`, `Course` et leurs dépôts, `RoadmapService` (calcul des statuts et de la progression), `RoadmapController` (`GET /api/roadmap`), `RoadmapSeeder` (script d'initialisation lancé au démarrage) ; données de base dans `src/main/resources/roadmap/ai-engineer.json`.
+  - `course/` : `CourseController` (`GET /api/courses/{id}`), `CourseService` (contrôle d'accès : 403 si le cours est verrouillé, 404 s'il est inconnu ; le contenu n'est lu qu'après ce contrôle), `CourseResponse`, exceptions `CourseLockedException` / `CourseNotFoundException`, document `CourseContent` (sections `CourseSection`) et son dépôt, `CourseMarkdown` (découpage en sections, comptage des mots, limite de 800 mots), `CourseContentSeeder` (chargement des fichiers `src/main/resources/courses/*.md` au démarrage).
+  - `config/CourseAssetsConfig` : sert les images des cours (`src/main/resources/courses/assets/`) sous `/api/courses/assets/`.
+  - `progress/` : document `CourseProgress` (progression d'apprentissage d'un apprenant sur un cours) et son dépôt, `ProgressService` (validation par examen), `LegacyPlacementProgressMigration` (conversion au démarrage des documents de l'ancien format, voir plus bas).
+  - `placement/` : questionnaire de positionnement. `PlacementDefinition` (modèle du fichier `src/main/resources/placement/ai-engineer.json`, validé au démarrage par `PlacementQuestionnaire`), `PlacementRules` (règles d'attribution, fonctions pures), `PlacementService` (application des validations par positionnement, résultat, point de départ), `PlacementController` (`/api/placement`), document `PlacementResult`.
+  - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError`.
+  - `health/` : `HealthController` (`GET /api/health`, 200 ou 503 sans détail) et `MongoHealthConfig` (indicateur MongoDB fondé sur la commande `ping`, compatible avec toutes les versions de MongoDB et le serveur en mémoire des tests).
+- `frontend/src/`
+  - `views/` : `LoginView` (connexion ; si l'email n'est pas confirmé, propose de renvoyer le lien), `RegisterView` (inscription puis écran « Check your inbox »), `VerifyEmailView` (`/verify-email?token=…`, page du lien reçu : confirme l'email, ouvre la session puis redirige vers `/placement`), `RoadmapView` (roadmap : progression globale et parcours d'étapes), `PlacementView` (questionnaire de positionnement : introduction, une question par écran avec barre de progression, résultat), `ProfileView` (profil : email, dernier positionnement, lien pour le refaire), `CourseView` (page de cours : en-tête avec durée estimée, sommaire, section courante, boutons précédent/suivant ; section dans l'URL `?section=n` ; chargée à la demande).
+  - `markdown.js` : rendu Markdown (markdown-it, HTML brut échappé) avec coloration syntaxique (highlight.js, langages python, bash, json, javascript, yaml) et formules KaTeX ; les chemins d'images relatifs sont résolus vers `api/courses/` ; `components/MarkdownContent.vue` affiche ce rendu.
+  - `components/` : `ResendVerification` (bouton de renvoi du lien de vérification, avec saisie de l'email si inconnu), `PlacementResult` (affichage d'un résultat de positionnement), `RoadmapStep` (une étape du parcours avec ses cours et statuts, titres des cours non verrouillés en lien vers leur page ; un clic sur une étape verrouillée affiche ses prérequis manquants), `statuses.js` (calcul d'affichage des statuts et des durées).
+  - `stores/roadmap.js` : store Pinia de la roadmap (`load()` recharge depuis l'API ; à appeler après chaque cours validé).
+  - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (utilisateur et échéance de session, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`) ; le JWT, lui, reste dans le cookie HttpOnly et n'est jamais accessible au JavaScript.
+  - `validation.js` : règles de saisie identiques à celles du backend.
+  - `router/` : routes et gardes de navigation (`requiresAuth` renvoie vers `/login?redirect=...`, `guestOnly` renvoie vers la roadmap).
+
+## Données
+
+Collection `users` :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | ObjectId | Identifiant |
+| `email` | string | Email normalisé (sans espaces, en minuscules), index unique `uk_users_email` |
+| `passwordHash` | string | Hash BCrypt du mot de passe (le mot de passe en clair n'est jamais stocké) |
+| `createdAt` | date | Date de création du compte |
+| `emailVerified` | bool | `false` : email à confirmer (connexion refusée) ; `true` : confirmé ; absent : compte antérieur à la vérification d'email, considéré comme confirmé |
+| `emailVerifiedAt` | date | Date de confirmation |
+| `verificationTokenHash` | string | SHA-256 (hexadécimal) du jeton de vérification en cours (index `ix_users_verification_token`, creux) ; effacé une fois l'email confirmé |
+| `verificationExpiresAt` | date | Fin de validité du jeton (24 h par défaut) |
+| `verificationSentAt` | date | Dernier envoi (un renvoi au plus par minute) |
+
+Collection `login_attempts` (compteur d'échecs de connexion, un document par email tenté, existant ou non) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Email normalisé |
+| `failures` | entier | Échecs consécutifs depuis la dernière réussite ou le dernier blocage |
+| `lockedUntil` | date | Fin du blocage en cours (absent si jamais bloqué) |
+| `expiresAt` | date | Nettoyage automatique (index TTL `ttl_login_attempts`) 1 jour après le dernier échec ou la fin du blocage |
+
+Le document est supprimé à la première connexion réussie.
+
+Collection `revoked_sessions` (sessions fermées par une déconnexion) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Identifiant de session (`sid` du JWT) |
+| `expiresAt` | date | Date après laquelle aucun jeton de cette session ne peut plus être valide ; suppression automatique (index TTL `ttl_revoked_sessions`) |
+
+Collection `roadmaps` :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Identifiant stable (slug), `ai-engineer` |
+| `title`, `description` | string | Titre et présentation |
+
+Collection `steps` (index `ix_steps_roadmap_order`) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Slug stable de l'étape (ex. `python`) |
+| `roadmapId` | string | Roadmap parente |
+| `order` | int | Position dans la roadmap (à partir de 1) |
+| `title`, `description` | string | Titre et description |
+
+Collection `courses` (index `ix_courses_roadmap_step_order`) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Slug stable du cours (ex. `python-basics`) |
+| `roadmapId` | string | Roadmap (dénormalisé pour tout charger en une requête) |
+| `stepId` | string | Étape parente |
+| `order` | int | Position dans l'étape (à partir de 1) |
+| `title`, `summary` | string | Titre et résumé |
+| `durationMinutes` | int | Durée estimée |
+
+Collection `course_contents` (contenu pédagogique, séparé de `courses` pour que le calcul de la roadmap ne charge pas le Markdown) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Slug du cours |
+| `sections` | tableau | Sections ordonnées : `order` (à partir de 1), `title`, `markdown` (corps sans le titre), `wordCount` (au plus 800), `readingMinutes` (mots / 200, arrondi au supérieur) |
+
+Collection `course_progress` (index unique `uk_progress_user_course` sur `userId` + `courseId`) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `userId` | string | Apprenant |
+| `courseId` | string | Cours (slug) |
+| `status` | string | `STARTED` (commencé) ou `VALIDATED` (examen réussi) |
+| `source` | string | `LEARNING` (ou absent). `PLACEMENT` n'existe que dans l'ancien format |
+| `statusBeforePlacement` | string | Ancien format uniquement |
+
+Les validations par positionnement ne sont pas stockées dans cette collection : elles sont déduites du résultat de positionnement (`placement_results.placementCourses`). Les documents de l'ancien format (`source = PLACEMENT`) sont convertis au démarrage (statut antérieur rétabli, ou document supprimé) ; en attendant, la lecture n'en retient que le statut antérieur.
+| `updatedAt` | date | Dernière mise à jour |
+
+Collection `placement_results` (un document par apprenant, remplacé à chaque passage) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Identifiant de l'apprenant |
+| `questionnaireId` | string | Questionnaire utilisé |
+| `answers` | objet | Réponses : identifiant de question vers identifiant d'option |
+| `goalId`, `levelId`, `levelTitle` | string | Objectif choisi, niveau attribué |
+| `domains` | tableau | Par thème : `stepId`, `correctAnswers`, `knowledgeQuestions`, `scorePercent`, `mastery` (`NONE`, `MASTERED` ; `PARTIAL` et `selfLevel` sur les anciens résultats seulement) |
+| `placementCourses` | tableau | Cours validés par positionnement lors de ce passage (`id`, `title`), hors cours déjà validés par examen ; seule source de ces validations |
+| `startingPoint` | objet | Premier cours à suivre après positionnement |
+| `completedAt` | date | Date du passage |
+
+Collection `placement_skips` (un document par apprenant ayant choisi d'ignorer le questionnaire, document `PlacementSkip`) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | Identifiant de l'apprenant |
+| `skippedAt` | date | Date du dernier choix d'ignorer (remplacée si l'apprenant ignore de nouveau) |
+
+Ce document n'a aucun effet sur la progression : il sert uniquement à ne plus afficher l'invitation au positionnement sur la roadmap (`RoadmapResponse.placementSkippedAt`). Un résultat de positionnement, s'il existe, reste prioritaire à l'affichage.
+
+## Statuts et progression
+
+Calculés à chaque appel de `GET /api/roadmap`, pour l'utilisateur du jeton :
+
+- Étape **VALIDATED** : tous ses cours sont validés.
+- Étape **LOCKED** : au moins une de ses étapes prérequises (graphe ci-dessous) n'est pas validée.
+- Étape **IN_PROGRESS** : au moins un de ses cours est commencé ou validé.
+- Étape **AVAILABLE** : sinon.
+- Cours : `VALIDATED` ou `IN_PROGRESS` selon sa progression, sinon `LOCKED` si son étape est verrouillée, `AVAILABLE` sinon.
+- Prérequis manquants (`missingPrerequisites`, étapes LOCKED uniquement) : pour chaque étape prérequise non validée, ses cours non validés et, si elle est elle-même verrouillée, ses propres prérequis manquants ; sans doublon, dans l'ordre du parcours. Vide pour une étape non verrouillée.
+- `prerequisites` : étapes requises directement, avec `validated`.
+- Contrôle d'accès : `CourseService.requireAccessible` (commun aux cours et aux examens) réutilise ce calcul (`RoadmapService.roadmapFor`) ; un cours `LOCKED` est refusé (403). `GET /api/courses/{id}` et `ProgressService.validateByExam` l'appliquent. Un cours déjà commencé ou validé reste accessible même si son étape est redevenue verrouillée (par exemple après un ajout de cours dans la roadmap).
+- Pourcentage global = cours validés / cours de la roadmap, arrondi à l'entier inférieur (100 % uniquement quand tout est validé). Une progression sur un cours supprimé est ignorée.
+
+## Graphe de prérequis entre modules
+
+Un module est une étape de la roadmap. Chaque étape déclare dans `roadmap/ai-engineer.json` le champ `prerequisites` (identifiants d'étapes) ; absent, il vaut l'étape précédente (parcours linéaire) ; `[]` signifie aucun prérequis. `PrerequisiteGraph` (pur) résout et valide ce graphe : un prérequis doit désigner une étape **antérieure** dans le fichier (pas d'étape inconnue, de doublon ni de cycle). L'ordre du fichier est donc un tri topologique, ce qui permet de calculer tous les statuts en un seul passage. Un graphe invalide fait échouer le chargement (`RoadmapSeeder`) avant toute écriture.
+
+| Étape | Prérequis |
+|---|---|
+| `python` | aucun |
+| `mathematics` | `python` |
+| `machine-learning` | `python`, `mathematics` |
+| `deep-learning` | `machine-learning`, `mathematics` |
+| `llm` | `deep-learning` |
+| `mlops` | `machine-learning` |
+
+Déblocage à la réussite d'un examen : `ProgressService.validateByExam(userId, courseId)` vérifie l'accès au cours (403/404), marque le cours `VALIDATED` (source `LEARNING` ; s'il était validé par positionnement, il l'est désormais par l'examen et le reste au repassage du questionnaire), puis compare la roadmap avant/après et renvoie `CourseValidation {courseId, stepId, stepValidated, unlockedSteps}`. Les statuts étant recalculés à chaque lecture, le déblocage est immédiat, sans autre écriture. Ce point d'entrée n'est pas encore exposé par un endpoint : l'examen fera l'objet d'une story dédiée.
+
+Collection `steps` : champ supplémentaire `prerequisites` (tableau de slugs d'étapes, absent = étape précédente).
+
+## Positionnement
+
+Banque de questions (`PlacementDefinition`) : une question d'objectif (non notée) puis, par thème (Python, maths, ML, deep learning), des questions de connaissance à choix unique ; chaque thème est rattaché à un module (`stepId`). Contraintes vérifiées au démarrage : 10 à 15 questions, durée estimée < 10 minutes, un thème par module, `levels` = nombre de thèmes + 1.
+
+Règles (`PlacementRules`, fonctions pures), pour chaque thème : score = bonnes réponses / questions du thème (« I don't know » compte comme faux).
+
+- `MASTERED` : score ≥ 80 % (`MASTERY_THRESHOLD_PERCENT`, comparaison exacte en entiers `correct × 100 ≥ 80 × total`, sans arrondi) ; tous les cours du module du thème sont validés par positionnement. Avec 3 questions, il faut 3/3.
+- `NONE` : sinon ; rien n'est validé.
+- Niveau de départ = nombre de thèmes `MASTERED` consécutifs depuis le premier (Beginner, Python programmer, Quantitative programmer, Machine learning practitioner, Deep learning practitioner). Un thème maîtrisé après un thème non maîtrisé valide quand même son module.
+- Point de départ = premier cours non validé de la première étape non validée, après application.
+
+Application (`PlacementService.submit`) : réponses validées avant toute écriture (400 sinon) ; calcul des cours retenus (sauf ceux déjà validés par examen) et du point de départ (`RoadmapService.roadmapFor(userId, cours)`, roadmap simulée) ; puis **une seule écriture** : le document `placement_results` de l'apprenant est remplacé. La roadmap (`RoadmapService.effectiveProgress`, fonction pure) combine la progression d'apprentissage (`course_progress`) et les cours de ce document : un cours listé et non validé par examen est `VALIDATED` et signalé par `validatedByPlacement`. Il compte comme validé pour le déblocage et la progression, et reste accessible. Refaire le questionnaire remplace le document : les anciennes validations par positionnement disparaissent et le statut d'apprentissage (cours commencé, par exemple) réapparaît.
+
+Atomicité sans transaction : MongoDB est utilisé sans replica set (`mongo:4.4` autonome), donc sans transaction multi-documents. L'écriture d'un document étant atomique, un positionnement est appliqué entièrement ou pas du tout : en cas d'erreur, le résultat et les validations précédents restent intacts (testé par `PlacementAtomicityIntegrationTest`, qui simule l'échec de l'enregistrement).
+
+Performance : la roadmap est chargée en cinq requêtes indexées (roadmap, étapes, cours, progression et résultat de positionnement de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 100 cours (modules) ; un test Vitest vérifie de même l'affichage de 100 modules en moins de 2 secondes.
+
+Affichage côté interface : `components/statuses.js` regroupe les fonctions pures du calcul d'affichage (libellé et classe CSS de chaque statut, statut inconnu affiché comme verrouillé, badge « Validated by placement », module cliquable sauf s'il est verrouillé, formatage des durées `45 min` / `1 h 30 min`, durée totale et restante d'une étape) ; elles sont testées par `tests/statuses.test.js`.
+
+## Sécurité et authentification
+
+- Mots de passe hachés avec BCrypt (`BCryptPasswordEncoder`, coût 10).
+- Règle de mot de passe : 12 à 72 caractères, au moins une lettre et un chiffre ; vérifiée côté client et côté serveur.
+- Unicité de l'email garantie par l'index unique MongoDB (y compris en cas d'inscriptions simultanées) ; contrôle préalable pour un message explicite.
+- Vérification de l'email : l'inscription crée un compte inactif sans ouvrir de session et envoie un lien `<APP_PUBLIC_URL>verify-email?token=…`. Le jeton (32 octets aléatoires `SecureRandom`, Base64 URL) n'est stocké que sous forme de SHA-256, est à usage unique, expire après 24 h et est remplacé à chaque renvoi. `POST /api/auth/verify-email` le consomme, marque l'email confirmé et ouvre la session. La connexion d'un compte non confirmé est refusée (403) **après** vérification du mot de passe : sans le bon mot de passe, la réponse reste le 401 générique. Le renvoi (`POST /api/auth/resend-verification`) répond toujours 202, que le compte existe ou non. Un échec SMTP n'annule pas l'inscription (`verificationEmailSent: false`, renvoi possible). L'envoi est synchrone (délai maximal `MAIL_TIMEOUT`). Le client SMTP est construit par `MailConfig` (pas l'auto-configuration `spring.mail`) : un serveur d'envoi indisponible ne rend pas l'application « DOWN » dans `/api/health`.
+- Lien de vérification : avec `APP_PUBLIC_URL` absolue, l'hôte du lien est fixe ; avec un chemin, il est déduit de la requête (en-têtes `Host` / `X-Forwarded-*`), d'où la recommandation d'une URL absolue en production.
+- Connexion (`POST /api/auth/login`) : email normalisé, mot de passe comparé au hash BCrypt. Email inconnu et mot de passe faux donnent la même réponse 401 ; un hash factice est vérifié quand l'email est inconnu pour éviter de révéler l'existence d'un compte par le temps de réponse.
+- Session par JWT en cookie HttpOnly : après inscription ou connexion, l'API pose le cookie `LEARNAI_SESSION` contenant un JWT signé HS256 (sujet = id utilisateur, `sid` = identifiant de session aléatoire, validité 7 jours par défaut, `JWT_TTL`). Le cookie est `HttpOnly` (un script injecté ne peut pas voler le jeton), `SameSite=Strict` et `Secure` en HTTPS. Le navigateur l'envoie seul à chaque appel (`fetch` avec `credentials: 'same-origin'`) ; l'en-tête `Authorization` n'est plus utilisé.
+- Protection CSRF : pas de jeton CSRF ; le cookie `SameSite=Strict` n'est jamais envoyé par une requête venant d'un autre site, et l'API n'accepte que du JSON.
+- Expiration glissante (7 jours d'inactivité) : le filtre `JwtAuthenticationFilter` repose le cookie avec un nouveau jeton de la même session dès que le jeton présenté a plus de `JWT_RENEW_AFTER` (1 h) d'ancienneté, et indique la nouvelle échéance dans l'en-tête `X-Session-Expires`, que le client API transmet au store d'authentification. Sans requête pendant 7 jours, le jeton expire. La précision de l'inactivité est donc de 1 h.
+- Déconnexion (`POST /api/auth/logout`) : le `sid` de la session est inscrit dans `revoked_sessions` jusqu'à l'expiration maximale de ses jetons, et le cookie est effacé. Le filtre refuse ensuite tout jeton de cette session (même copié ou renouvelé) ; les autres appareils restent connectés. Le filtre consulte cette collection à chaque requête authentifiée (lecture par clé primaire).
+- Blocage après échecs (`LoginAttemptService`) : 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) bloquent l'email 15 minutes (`LOGIN_LOCK_DURATION`), réponse 429. Incrément atomique (`findAndModify`). Pendant le blocage, le mot de passe n'est pas vérifié. Les emails inconnus sont traités à l'identique, pour ne pas révéler l'existence d'un compte.
+- Toutes les routes API exigent la session, sauf l'inscription, la vérification d'email et son renvoi, la connexion, la déconnexion, les images des cours (`/api/courses/assets/**`) et les sondes de santé (`/api/health`, `/actuator/health`) ; sinon 401 JSON. Les réponses de l'API sont marquées `no-store` (en-têtes par défaut de Spring Security), comme la page `index.html` servie par Nginx, pour qu'aucune page protégée ne soit restaurée depuis le cache après déconnexion.
+- Côté interface, le store ne garde que l'utilisateur et l'échéance (`expiresAt`) ; une échéance dépassée est traitée comme une déconnexion. Les gardes du routeur (`requiresAuth`) s'appliquent à chaque navigation, y compris le retour arrière : après déconnexion, toute page protégée renvoie vers `/login` sans requête à l'API. Une réponse 401 ferme aussi la session locale.
+- Après connexion, l'apprenant arrive sur son tableau de bord (`/roadmap`) : une seule requête de connexion (BCrypt, environ 0,1 s) puis le chargement de la roadmap ; des tests backend et Vitest vérifient un délai inférieur à 2 secondes. Le paramètre `redirect` n'est suivi que s'il désigne un chemin interne (pas de redirection ouverte).
+
+## Choix techniques
+
+- **Contenu des cours en Markdown versionné** : un fichier par cours dans le dépôt, relu et validé (taille des sections) à chaque démarrage, puis stocké dans MongoDB. Le serveur renvoie le Markdown brut ; le rendu (code coloré, KaTeX) est fait dans le navigateur, et la page de cours est chargée à la demande pour ne pas alourdir le premier affichage.
+- **Ancrage de l'information** : sections courtes (5 minutes au plus), encadrés « Remember » / moyens mnémotechniques et « Key takeaways » en fin de section, rappel des points clés à la fin du cours.
+
+- **Préfixe d'URL** : l'interface est construite avec `BASE_HREF` (base Vite et historique du routeur) et appelle l'API relativement à ce préfixe, ce qui permet de la servir sous un sous-chemin.
+- **Tests** : Vitest + Vue Test Utils pour l'interface ; tests d'intégration `@SpringBootTest` + MockMvc pour l'API, sur un serveur MongoDB en mémoire (mongo-java-server) afin de ne dépendre ni de Docker ni d'un service externe.
+- **TLS terminé par Nginx** en recette (TLS 1.2 et 1.3) : le backend reçoit `X-Forwarded-Proto: https` et pose un cookie de session `Secure`. Le même conteneur sait fonctionner en HTTP simple (`TLS_ENABLED=false`) lorsqu'un proxy amont assure déjà HTTPS.
+- **Tests de la configuration de déploiement** (`deploy-tests/`, runner `node:test`, sans dépendance) : structure des fichiers compose (volumes nommés, ordre de démarrage), Dockerfiles multi-étapes, configuration Nginx et script de choix HTTP/HTTPS (exécuté réellement, génération du certificat comprise). Docker n'étant pas requis, le démarrage réel des conteneurs est contrôlé par la CI.
+- **MongoDB 4.4 en conteneur** : choisi par défaut car les versions 5 et plus exigent l'instruction CPU AVX ; remplaçable via `MONGO_IMAGE`.

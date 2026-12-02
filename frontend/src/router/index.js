@@ -1,0 +1,56 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import LoginView from '../views/LoginView.vue'
+import RegisterView from '../views/RegisterView.vue'
+import RoadmapView from '../views/RoadmapView.vue'
+import ProfileView from '../views/ProfileView.vue'
+import PlacementView from '../views/PlacementView.vue'
+import VerifyEmailView from '../views/VerifyEmailView.vue'
+import { useAuthStore } from '../stores/auth'
+import { useRoadmapStore } from '../stores/roadmap'
+import { onSessionRenewed } from '../services/api'
+
+// Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
+const CourseView = () => import('../views/CourseView.vue')
+
+export const routes = [
+  { path: '/', redirect: { name: 'roadmap' } },
+  { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
+  { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
+  // Lien reçu par email : accessible connecté ou non (le jeton fait foi).
+  { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
+  { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
+  { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
+  { path: '/placement', name: 'placement', component: PlacementView, meta: { requiresAuth: true } },
+  { path: '/courses/:courseId', name: 'course', component: CourseView, meta: { requiresAuth: true } },
+  { path: '/:pathMatch(.*)*', redirect: '/' }
+]
+
+/** N'accepte qu'un chemin interne (évite les redirections ouvertes après connexion). */
+export function safeRedirect(value) {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : null
+}
+
+export function installGuards(router, pinia) {
+  // Session glissante : le backend prolonge le cookie et indique la nouvelle expiration.
+  onSessionRenewed((expiresAt) => useAuthStore(pinia).extendSession(expiresAt))
+  // Chaque navigation (y compris retour arrière/avant du navigateur) repasse par cette garde :
+  // après déconnexion, aucune page protégée n'est réaffichée.
+  router.beforeEach((to) => {
+    const auth = useAuthStore(pinia)
+    if (to.meta.requiresAuth && !auth.isAuthenticated) {
+      if (auth.user) {
+        // Session expirée : on nettoie la session locale et les données de l'apprenant.
+        auth.endSession()
+        useRoadmapStore(pinia).clear()
+      }
+      return { name: 'login', query: to.fullPath !== '/roadmap' ? { redirect: to.fullPath } : {} }
+    }
+    if (to.meta.guestOnly && auth.isAuthenticated) return { name: 'roadmap' }
+    return true
+  })
+  return router
+}
+
+export function createAppRouter(history = createWebHistory(import.meta.env.BASE_URL), pinia) {
+  return installGuards(createRouter({ history, routes }), pinia)
+}

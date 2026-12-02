@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { jsonResponse, mountAt } from './helpers'
+
+const registered = (email = 'ada@example.com', sent = true) =>
+  ({ email, verificationRequired: true, verificationEmailSent: sent })
+
+async function fill(wrapper, email, password) {
+  await wrapper.get('[data-test="email"]').setValue(email)
+  await wrapper.get('[data-test="password"]').setValue(password)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+}
+
+describe('RegisterView', () => {
+  let fetchMock
+
+  beforeEach(() => {
+    localStorage.clear()
+    fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('shows client-side errors and does not call the API when fields are invalid', async () => {
+    const { wrapper } = await mountAt('/register')
+    await fill(wrapper, 'not-an-email', 'short')
+
+    expect(wrapper.get('[data-test="email-error"]').text()).toBe('Please enter a valid email address.')
+    expect(wrapper.get('[data-test="password-error"]').text()).toContain('at least 12 characters')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('requires a letter and a digit in the password', async () => {
+    const { wrapper } = await mountAt('/register')
+    await fill(wrapper, 'ada@example.com', 'abcdefghijkl')
+    expect(wrapper.get('[data-test="password-error"]').text()).toContain('a letter and a digit')
+
+    await fill(wrapper, 'ada@example.com', '123456789012')
+    expect(wrapper.get('[data-test="password-error"]').text()).toContain('a letter and a digit')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses an 11-character password (minimum is 12)', async () => {
+    const { wrapper } = await mountAt('/register')
+    await fill(wrapper, 'ada@example.com', 'secret12345')
+    expect(wrapper.get('[data-test="password-error"]').text()).toContain('at least 12 characters')
+    expect(wrapper.get('[data-test="password"]').attributes('aria-invalid')).toBe('true')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('validates a field on blur and clears the error once fixed', async () => {
+    const { wrapper } = await mountAt('/register')
+    const input = wrapper.get('[data-test="email"]')
+    await input.setValue('ada')
+    await input.trigger('blur')
+    expect(wrapper.find('[data-test="email-error"]').exists()).toBe(true)
+
+    await input.setValue('ada@example.com')
+    expect(wrapper.find('[data-test="email-error"]').exists()).toBe(false)
+  })
+
+  it('accepts a 12-character password', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(201, registered()))
+    const { wrapper } = await mountAt('/register')
+    await fill(wrapper, 'ada@example.com', 'abcdefghijk1')
+    expect(wrapper.find('[data-test="password-error"]').exists()).toBe(false)
+    expect(fetchMock).toHaveBeenCalled()
+  })
+
+  it('registers without opening a session and asks to confirm the email', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(201, registered()))
+    const { wrapper, router, auth } = await mountAt('/register')
+
+    await fill(wrapper, ' ada@example.com ', 'secret123456')
+
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/auth/register')
+    expect(options.method).toBe('POST')
+    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret123456' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    expect(router.currentRoute.value.name).toBe('register')
+    expect(auth.isAuthenticated).toBe(false)
+    expect(localStorage.getItem('learnai.session')).toBeNull()
+    expect(wrapper.get('[data-test="check-inbox"]').text()).toContain('Check your inbox')
+    expect(wrapper.get('[data-test="registered-email"]').text()).toBe('ada@example.com')
+    expect(wrapper.find('[data-test="email-sent"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="password"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="current-user"]').exists()).toBe(false)
+  })
+
+  it('warns when the confirmation email could not be sent and lets the user resend it', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(201, registered('ada@example.com', false)))
+      .mockReturnValueOnce(jsonResponse(202, null))
+    const { wrapper } = await mountAt('/register')
+    await fill(wrapper, 'ada@example.com', 'secret123456')
+
+    expect(wrapper.get('[data-test="email-not-sent"]').text()).toContain('could not send')
+    await wrapper.get('[data-test="resend-form"]').trigger('submit')
+    await flushPromises()
+
+    const [url, options] = fetchMock.mock.calls[1]
+    expect(url).toBe('/api/auth/resend-verification')
+    expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com' })
+    expect(wrapper.get('[data-test="resend-done"]').text()).toContain('a new link is on its way')
+  })
+
+  it('displays an explicit message when the email is already used', async () => {
+    fetchMock.mockReturnValue(jsonResponse(409, {
+      message: 'An account already exists with this email address.',
+      errors: { email: 'An account already exists with this email address.' }
+    }))
+    const { wrapper, router, auth } = await mountAt('/register')
+
+    await fill(wrapper, 'ada@example.com', 'secret123456')
+
+    expect(wrapper.get('[data-test="email-error"]').text()).toBe('Cet email est déjà associé à un compte')
+    expect(wrapper.find('[data-test="global-error"]').exists()).toBe(false)
+    expect(router.currentRoute.value.name).toBe('register')
+    expect(auth.user).toBeNull()
+  })
+
+  it('displays a global message when the server is unreachable', async () => {
+    fetchMock.mockRejectedValue(new TypeError('network'))
+    const { wrapper } = await mountAt('/register')
+
+    await fill(wrapper, 'ada@example.com', 'secret123456')
+
+    expect(wrapper.get('[data-test="global-error"]').text()).toContain('Unable to reach the server')
+  })
+})

@@ -1,0 +1,74 @@
+// Store d'authentification (Pinia). Le JWT vit dans un cookie HttpOnly inaccessible au JavaScript :
+// le store ne garde que l'utilisateur et la date d'expiration de la session (localStorage), pour
+// afficher l'interface et protéger les routes sans appel réseau. Le backend reste seul juge (401).
+import { defineStore } from 'pinia'
+import * as api from '../services/api'
+
+export const STORAGE_KEY = 'learnai.session'
+
+function parseTime(value) {
+  const time = typeof value === 'string' ? Date.parse(value) : NaN
+  return Number.isNaN(time) ? null : time
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    const data = raw ? JSON.parse(raw) : null
+    return data?.user && parseTime(data.expiresAt) !== null ? data : null
+  } catch {
+    return null
+  }
+}
+
+export const useAuthStore = defineStore('auth', {
+  state: () => {
+    const saved = load()
+    return { user: saved?.user ?? null, expiresAt: saved?.expiresAt ?? null }
+  },
+  getters: {
+    isAuthenticated: (state) => {
+      const exp = parseTime(state.expiresAt)
+      return Boolean(state.user) && exp !== null && exp > Date.now()
+    }
+  },
+  actions: {
+    startSession({ user, expiresAt }) {
+      this.user = user
+      this.expiresAt = expiresAt
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, expiresAt }))
+    },
+    /** Session prolongée par le backend (activité => 7 jours de plus). Ignoré si déconnecté entre-temps. */
+    extendSession(expiresAt) {
+      if (!this.user || parseTime(expiresAt) === null) return
+      this.startSession({ user: this.user, expiresAt })
+    },
+    async login(email, password) {
+      this.startSession(await api.login(email, password))
+    },
+    /** Crée le compte sans ouvrir de session (email à confirmer) ; renvoie la réponse du serveur. */
+    async register(email, password) {
+      return api.register(email, password)
+    },
+    /** Lien de vérification cliqué : l'email est confirmé et la session ouverte. */
+    async verifyEmail(token) {
+      this.startSession(await api.verifyEmail(token))
+    },
+    /** Déconnexion : révocation côté serveur (cookie effacé), puis oubli local même si le serveur est injoignable. */
+    async logout() {
+      try {
+        await api.logout()
+      } catch {
+        // Session locale fermée quand même ; le jeton expirera de lui-même.
+      } finally {
+        this.endSession()
+      }
+    },
+    /** Oublie la session locale (session expirée ou refusée par le backend). */
+    endSession() {
+      this.user = null
+      this.expiresAt = null
+      localStorage.removeItem(STORAGE_KEY)
+    }
+  }
+})

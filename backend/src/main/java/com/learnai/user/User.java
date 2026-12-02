@@ -1,0 +1,102 @@
+package com.learnai.user;
+
+import java.time.Instant;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+/** Compte apprenant. Le mot de passe n'est jamais stocké en clair : seul le hash BCrypt l'est. */
+@Document(collection = "users")
+public class User {
+
+    @Id
+    private String id;
+
+    /** Email normalisé (trim + minuscules), unique. */
+    @Indexed(unique = true, name = "uk_users_email")
+    private String email;
+
+    private String passwordHash;
+
+    private Instant createdAt;
+
+    /**
+     * Email confirmé par le lien de vérification. {@code null} = compte créé avant la vérification
+     * d'email (considéré comme vérifié) ; {@code false} = en attente de confirmation (connexion refusée).
+     */
+    private Boolean emailVerified;
+
+    private Instant emailVerifiedAt;
+
+    /** SHA-256 (hex) du jeton de vérification en cours ; le jeton en clair n'est jamais stocké. */
+    @Indexed(sparse = true, name = "ix_users_verification_token")
+    private String verificationTokenHash;
+
+    private Instant verificationExpiresAt;
+
+    /** Date du dernier envoi d'email de vérification (délai minimal entre deux envois). */
+    private Instant verificationSentAt;
+
+    protected User() {
+    }
+
+    public User(String email, String passwordHash, Instant createdAt) {
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.createdAt = createdAt;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public boolean isEmailVerified() {
+        return !Boolean.FALSE.equals(emailVerified);
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public String getVerificationTokenHash() {
+        return verificationTokenHash;
+    }
+
+    public Instant getVerificationExpiresAt() {
+        return verificationExpiresAt;
+    }
+
+    public Instant getVerificationSentAt() {
+        return verificationSentAt;
+    }
+
+    /** Compte en attente : nouveau jeton (haché) valable jusqu'à {@code expiresAt}. */
+    public void requireVerification(String tokenHash, Instant sentAt, Instant expiresAt) {
+        this.emailVerified = false;
+        this.emailVerifiedAt = null;
+        this.verificationTokenHash = tokenHash;
+        this.verificationSentAt = sentAt;
+        this.verificationExpiresAt = expiresAt;
+    }
+
+    /** Email confirmé : le jeton est consommé (usage unique). */
+    public void markEmailVerified(Instant at) {
+        this.emailVerified = true;
+        this.emailVerifiedAt = at;
+        this.verificationTokenHash = null;
+        this.verificationSentAt = null;
+        this.verificationExpiresAt = null;
+    }
+}

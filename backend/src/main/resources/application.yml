@@ -1,0 +1,71 @@
+server:
+  port: 8080
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: learn-ai-backend
+  data:
+    mongodb:
+      host: ${MONGODB_HOST:localhost}
+      port: ${MONGODB_PORT:27017}
+      database: ${MONGODB_DATABASE:learnai}
+      auto-index-creation: true
+
+app:
+  jwt:
+    # Expiration glissante : la session expire après JWT_TTL sans requête authentifiée.
+    # Secret HMAC (>= 32 octets) fourni par variable d'environnement. Vide => clé aléatoire au démarrage.
+    secret: ${JWT_SECRET:}
+    ttl: ${JWT_TTL:P7D}
+    # Ancienneté au-delà de laquelle un jeton est renouvelé à chaque requête authentifiée.
+    renew-after: ${JWT_RENEW_AFTER:PT1H}
+  session:
+    # Cookie HttpOnly portant le JWT. auto = Secure si la requête arrive en HTTPS (X-Forwarded-Proto).
+    cookie-secure: ${COOKIE_SECURE:auto}
+    cookie-path: ${SESSION_COOKIE_PATH:/}
+  login:
+    # Blocage temporaire après N échecs de connexion consécutifs.
+    max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
+    lock-duration: ${LOGIN_LOCK_DURATION:PT15M}
+  verification:
+    # Vérification d'email obligatoire : lien à usage unique valable EMAIL_VERIFICATION_TTL.
+    token-ttl: ${EMAIL_VERIFICATION_TTL:P1D}
+    # Délai minimal entre deux envois de lien pour un même compte.
+    resend-cooldown: ${EMAIL_VERIFICATION_RESEND_COOLDOWN:PT1M}
+    # Adresse publique de l'interface (préfixe compris) utilisée dans le lien. URL absolue recommandée
+    # (https://exemple.fr/) ; un chemin (/test/learn-ai/) est complété par l'hôte de la requête.
+    public-url: ${APP_PUBLIC_URL:/}
+  mail:
+    # Serveur SMTP. MAIL_HOST vide => aucun envoi, le lien est écrit dans le journal (développement).
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    protocol: ${MAIL_PROTOCOL:smtp}
+    username: ${MAIL_USERNAME:}
+    # Secret : uniquement par variable d'environnement (.env non versionné).
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_ADDRESS:}
+    from-name: ${MAIL_FROM_NAME:learn AI}
+    auth: ${MAIL_AUTH:true}
+    # 587 : STARTTLS ; 465 : MAIL_SSL=true.
+    starttls: ${MAIL_STARTTLS:true}
+    ssl: ${MAIL_SSL:false}
+    # true => trace SMTP dans la sortie standard (contient l'authentification encodée : diagnostic uniquement).
+    debug: ${MAIL_DEBUG:false}
+    timeout: ${MAIL_TIMEOUT:PT10S}
+  roadmap:
+    # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
+    seed-enabled: ${ROADMAP_SEED:true}
+    seed-file: ${ROADMAP_SEED_FILE:classpath:roadmap/ai-engineer.json}
+  courses:
+    # Un fichier Markdown par cours (nom = identifiant du cours), chargé avec la roadmap.
+    content-pattern: ${COURSE_CONTENT_PATTERN:classpath*:courses/*.md}
+  placement:
+    # Questionnaire de positionnement (questions, règles de domaine, niveaux), validé au démarrage.
+    questionnaire-file: ${PLACEMENT_FILE:classpath:placement/ai-engineer.json}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

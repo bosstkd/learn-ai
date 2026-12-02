@@ -1,0 +1,54 @@
+package com.learnai.config;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.auth.JwtService;
+import com.learnai.auth.SessionCookies;
+import com.learnai.auth.SessionService;
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
+                                                   SessionService sessionService, SessionCookies cookies,
+                                                   ObjectMapper objectMapper) throws Exception {
+        return http
+                // API stateless : JWT dans un cookie HttpOnly SameSite=Strict (jamais envoyé depuis un autre
+                // site) et corps JSON exigé (pas de formulaire cross-site) => pas de jeton CSRF.
+                .csrf(csrf -> csrf.disable())
+                .httpBasic(b -> b.disable())
+                .formLogin(f -> f.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
+                                "/api/auth/logout", "/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
+                        .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, com.learnai.health.HealthController.PATH).permitAll()
+                        // Images des cours : chargées par des balises <img>, qui n'envoient pas le jeton.
+                        .requestMatchers(HttpMethod.GET, CourseAssetsConfig.URL_PATTERN).permitAll()
+                        .anyRequest().authenticated())
+                .exceptionHandling(e -> e.authenticationEntryPoint(new JsonAuthenticationEntryPoint(objectMapper)))
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, sessionService, cookies), UsernamePasswordAuthenticationFilter.class)
+                .build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
+    }
+}

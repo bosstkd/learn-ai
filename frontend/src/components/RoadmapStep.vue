@@ -1,0 +1,111 @@
+<template>
+  <li class="step" :class="`step--${cssStatus}`" :data-test="`step-${step.id}`" :data-status="step.status">
+    <div class="step-marker" aria-hidden="true">{{ step.status === 'VALIDATED' ? '✓' : step.order }}</div>
+    <article class="step-body" :class="{ 'step-body--clickable': locked }" @click="toggle">
+      <header class="step-header">
+        <h2 class="step-title" data-test="step-title">Step {{ step.order }} · {{ step.title }}</h2>
+        <span class="badge" :class="`badge--${cssStatus}`" data-test="step-status">{{ statusLabel(step.status) }}</span>
+      </header>
+      <p v-if="requires.length" class="step-requires hint" data-test="step-requires">
+        Requires:
+        <template v-for="(r, i) in requires" :key="r.stepId"><template v-if="i > 0">, </template><span
+          class="step-require"
+          :class="{ 'step-require--done': r.validated }"
+          :data-test="`requires-${r.stepId}`"
+          :data-validated="String(r.validated)"
+        >{{ r.validated ? '✓ ' : '' }}{{ r.title }}</span></template>
+      </p>
+      <button
+        v-if="locked"
+        type="button"
+        class="prerequisites-toggle"
+        data-test="prerequisites-toggle"
+        :aria-expanded="String(showPrerequisites)"
+        :aria-controls="`prerequisites-${step.id}`"
+        @click.stop="toggle"
+      >
+        {{ showPrerequisites ? 'Hide prerequisites' : 'Why is this step locked?' }}
+      </button>
+      <div
+        v-if="locked && showPrerequisites"
+        :id="`prerequisites-${step.id}`"
+        class="prerequisites"
+        role="region"
+        aria-label="Missing prerequisites"
+        data-test="prerequisites"
+        @click.stop
+      >
+        <p class="prerequisites-intro">Validate the exams of these courses to unlock this step:</p>
+        <ul v-if="missing.length" class="prerequisites-list">
+          <li v-for="p in missing" :key="p.courseId" :data-test="`prerequisite-${p.courseId}`">
+            <span class="prerequisite-course">{{ p.courseTitle }}</span>
+            <span class="prerequisite-step">Step · {{ p.stepTitle }}</span>
+          </li>
+        </ul>
+        <p v-else class="hint" data-test="prerequisites-empty">Validate every course of the required steps.</p>
+      </div>
+      <p class="step-description" data-test="step-description">{{ step.description }}</p>
+      <p class="step-progress" data-test="step-progress">
+        {{ step.progress.validatedCourses }} / {{ step.progress.totalCourses }} courses validated
+      </p>
+      <p class="step-duration hint" data-test="step-duration">
+        Estimated duration: {{ formatDuration(duration.total) }}<template v-if="duration.remaining > 0 && duration.remaining < duration.total"> · {{ formatDuration(duration.remaining) }} left</template>
+      </p>
+      <ol class="course-list">
+        <li
+          v-for="course in step.courses"
+          :key="course.id"
+          class="course"
+          :class="`course--${css(course.status)}`"
+          :data-test="`course-${course.id}`"
+          :data-status="course.status"
+        >
+          <div class="course-text">
+            <RouterLink
+              v-if="isCourseOpenable(course)"
+              :to="{ name: 'course', params: { courseId: course.id } }"
+              class="course-title course-link"
+              data-test="course-title"
+              @click.stop
+            >{{ course.title }}</RouterLink>
+            <span v-else class="course-title" data-test="course-title">{{ course.title }}</span>
+            <span class="course-summary">{{ course.summary }}</span>
+          </div>
+          <span class="course-meta">
+            <span class="course-duration" data-test="course-duration" :title="`Estimated duration: ${formatDuration(course.durationMinutes)}`">{{ formatDuration(course.durationMinutes) }}</span>
+            <span class="badge badge--small" :class="`badge--${css(course.status)}`" data-test="course-status">
+              {{ courseBadge(course) }}
+            </span>
+          </span>
+        </li>
+      </ol>
+    </article>
+  </li>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { courseBadge, formatDuration, isCourseOpenable, statusClass, statusLabel, stepDuration } from './statuses'
+
+const props = defineProps({ step: { type: Object, required: true } })
+
+const locked = computed(() => props.step.status === 'LOCKED')
+const missing = computed(() => props.step.missingPrerequisites ?? [])
+const requires = computed(() => props.step.prerequisites ?? [])
+const showPrerequisites = ref(false)
+const duration = computed(() => stepDuration(props.step))
+
+// Un clic sur une étape verrouillée affiche (ou masque) la liste des prérequis manquants.
+function toggle() {
+  if (locked.value) showPrerequisites.value = !showPrerequisites.value
+}
+
+// L'étape a été débloquée (roadmap rechargée) : le panneau n'a plus lieu d'être.
+watch(locked, (isLocked) => {
+  if (!isLocked) showPrerequisites.value = false
+})
+
+const css = statusClass
+
+const cssStatus = computed(() => css(props.step.status))
+</script>

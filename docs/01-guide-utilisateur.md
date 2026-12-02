@@ -1,0 +1,185 @@
+# Guide utilisateur
+
+L'interface de Learn AI est en anglais. Ce guide reprend les libellés tels qu'ils apparaissent à l'écran.
+
+## Accéder à l'application
+
+L'application s'ouvre dans un navigateur web récent, à l'adresse communiquée par l'équipe (en recette, une adresse commençant par `https://`). La connexion est chiffrée : le navigateur affiche un cadenas. Si vous saisissez l'adresse avec `http://`, vous êtes automatiquement redirigé vers la version sécurisée. En recette, le navigateur peut signaler un certificat « non reconnu » : c'est normal tant que l'équipe n'a pas installé de certificat officiel ; acceptez l'avertissement uniquement sur l'adresse de recette indiquée par l'équipe.
+
+## Créer un compte
+
+Créer un compte permet de sauvegarder sa progression dans la roadmap AI engineer.
+
+1. Ouvrez l'application dans votre navigateur. Si vous n'êtes pas connecté, la page **Log in** s'affiche : cliquez sur le lien **Create an account** pour afficher la page **Create your account**.
+2. Saisissez votre adresse email dans le champ **Email**.
+3. Choisissez un mot de passe dans le champ **Password**. Il doit contenir :
+   - au moins 12 caractères (72 au plus) ;
+   - au moins une lettre ;
+   - au moins un chiffre.
+4. Cliquez sur **Create account**.
+5. Votre compte est créé mais **pas encore actif** : la page affiche **Check your inbox** et un email intitulé **Confirm your email address - learn AI** est envoyé à l'adresse saisie.
+6. Ouvrez cet email et cliquez sur le lien qu'il contient (valable 24 heures, utilisable une seule fois). La page **Email confirmation** s'ouvre, confirme votre adresse, vous connecte automatiquement et vous redirige vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
+
+Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'adresse email garantit qu'elle vous appartient bien (personne ne peut créer de compte à votre nom) et qu'elle pourra servir à vous contacter.
+
+### Email non reçu ou lien expiré
+
+- Regardez dans le dossier des courriers indésirables (spam).
+- Cliquez sur **Resend the confirmation email** : ce bouton apparaît sur la page **Check your inbox**, sur la page **Log in** quand la connexion est refusée faute de confirmation, et sur la page **Email confirmation** si le lien est invalide ou expiré (saisissez alors votre email). Le message **If this account still needs to be confirmed, a new link is on its way.** s'affiche. Seul le dernier lien reçu est valable ; un nouvel envoi n'est possible qu'une fois par minute.
+- Si la page indique **we could not send the confirmation email**, le serveur d'envoi était indisponible : votre compte est bien créé, réessayez avec **Resend the confirmation email** un peu plus tard.
+
+## Trouver son niveau de départ (questionnaire de positionnement)
+
+Le questionnaire de positionnement vous évite de refaire ce que vous maîtrisez déjà. Il compte 13 questions (de 10 à 15 selon la version du questionnaire) et prend environ 5 minutes, toujours moins de 10.
+
+1. Ouvrez-le depuis la roadmap (lien **Take the 5-minute placement questionnaire**) ou depuis votre profil (**Profile** dans la barre du haut, puis **Take the placement questionnaire**).
+2. Une page d'introduction rappelle le nombre de questions, la durée et la règle de validation (80 % de bonnes réponses sur un thème) : cliquez sur **Start**.
+3. Une question s'affiche à la fois, avec la mention **Question 3 of 13**, le thème (votre objectif, Programming, Mathematics, Machine learning, Deep learning) et une barre de progression.
+   - La première question porte sur votre objectif.
+   - Pour chaque thème (Python, mathématiques, machine learning, deep learning), trois questions courtes vérifient vos connaissances.
+   - Si vous ne connaissez pas la réponse, choisissez **I don't know** plutôt que de répondre au hasard : le positionnement sera plus juste (cette réponse compte comme fausse).
+4. Choisissez une réponse puis cliquez sur **Next** (le bouton reste grisé tant qu'aucune réponse n'est choisie). **Previous** permet de revenir modifier une réponse.
+5. À la dernière question, cliquez sur **See my level**. Le résultat s'affiche :
+   - votre **niveau de départ** (par exemple **Python programmer**) et sa description ;
+   - le cours par lequel commencer (**Start with ...**), cliquable ;
+   - pour chaque thème : **Mastered** (maîtrisé) ou **To learn** (à apprendre), avec votre score en pourcentage et votre nombre de bonnes réponses ;
+   - la liste des cours marqués **Validated by placement** ;
+   - un conseil lié à votre objectif.
+6. Cliquez sur **Go to my roadmap** pour reprendre votre parcours.
+
+Les niveaux possibles :
+
+| Niveau | Point de départ |
+|---|---|
+| Beginner | Début de la roadmap (étape Python) |
+| Python programmer | Étape Mathematics |
+| Quantitative programmer | Étape Machine Learning |
+| Machine learning practitioner | Étape Deep Learning |
+| Deep learning practitioner | Étape Large Language Models |
+
+Règle appliquée à chaque thème : votre score est le pourcentage de bonnes réponses aux questions du thème.
+
+- **Mastered** : score d'au moins 80 %. Avec trois questions par thème, il faut donc les trois bonnes réponses (2 sur 3 = 66 %). Tous les cours du module correspondant (Python, Mathematics, Machine Learning ou Deep Learning) sont validés par positionnement.
+- **To learn** : score inférieur à 80 %. Rien n'est validé pour ce thème.
+
+Le niveau correspond au nombre de thèmes maîtrisés à la suite depuis le début de la roadmap. Les cours validés par positionnement comptent comme validés (ils débloquent l'étape suivante et entrent dans le pourcentage de progression) et restent consultables à tout moment ; sur la roadmap, leur pastille indique **Validated by placement**.
+
+### Ignorer le questionnaire
+
+Le questionnaire est facultatif. Sur la page d'introduction, cliquez sur **Skip and start with the first module** (ou, pendant le questionnaire, sur **Skip the questionnaire and start with the first module**) : aucune réponse n'est enregistrée, aucun cours n'est validé et vous arrivez sur la roadmap, où le premier module (Python) est ouvert. Votre choix est mémorisé : la roadmap n'affiche plus l'invitation à passer le questionnaire, même après une reconnexion ou sur un autre appareil. Vous pourrez toujours le passer plus tard depuis votre profil (**Profile**, puis **Take the placement questionnaire**) ; votre niveau de départ s'affichera alors sur la roadmap.
+
+### Refaire le questionnaire
+
+1. Cliquez sur **Profile** dans la barre du haut. La page **My profile** affiche votre email et votre dernier résultat, avec sa date.
+2. Cliquez sur **Retake the placement questionnaire** et répondez de nouveau.
+
+Le nouveau résultat remplace l'ancien : les cours validés par le positionnement précédent sont d'abord annulés (un cours que vous aviez commencé redevient « en cours »), puis les nouvelles règles s'appliquent. Les cours validés par examen ne sont jamais retirés.
+
+## Consulter la roadmap
+
+La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présente le parcours complet pour devenir AI engineer.
+
+1. En haut de la page, le bloc **Overall progress** indique le pourcentage de cours validés sur l'ensemble de la roadmap (par exemple **16%**), une barre de progression et le nombre de cours validés (**4 of 25 courses validated**).
+2. En dessous, les étapes sont présentées dans l'ordre où il faut les suivre, sous forme de parcours vertical numéroté :
+   1. Python
+   2. Mathematics
+   3. Machine Learning
+   4. Deep Learning
+   5. Large Language Models
+   6. MLOps
+3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée, par exemple **45 min** ou **1 h 30 min**).
+4. Sous la progression, un encadré invite à passer le questionnaire de positionnement ; une fois celui-ci passé, il rappelle votre niveau de départ (**Starting level**).
+5. Une pastille indique le statut de chaque étape et de chaque cours :
+
+| Pastille | Signification |
+|---|---|
+| Locked | Verrouillé : il faut d'abord valider tous les cours des étapes requises. |
+| Available | Disponible : vous pouvez commencer. |
+| In progress | En cours : au moins un cours de l'étape est commencé ou validé. |
+| Validated | Validé : tous les cours de l'étape (ou le cours) sont validés. Les étapes qui en dépendent se déverrouillent. |
+| Validated by placement | Cours validé par le questionnaire de positionnement ; il compte comme validé et reste consultable. |
+
+Chaque étape (ou « module ») peut dépendre d'une ou de plusieurs étapes précédentes, indiquées sous son titre par la ligne **Requires:** (une coche ✓ marque une étape requise déjà validée). Une étape ne se débloque que lorsque **tous** les cours de **toutes** ses étapes requises sont validés (un cours simplement commencé ne suffit pas). Dès que vous réussissez l'examen du dernier cours d'une étape, les étapes qui en dépendent se débloquent immédiatement.
+
+| Étape | Étapes requises |
+|---|---|
+| Python | aucune (toujours disponible) |
+| Mathematics | Python |
+| Machine Learning | Python et Mathematics |
+| Deep Learning | Machine Learning et Mathematics |
+| Large Language Models | Deep Learning |
+| MLOps | Machine Learning |
+
+Après Machine Learning, Deep Learning et MLOps se débloquent donc en même temps et peuvent être suivies dans l'ordre de votre choix.
+
+### Voir ce qu'il manque pour débloquer une étape
+
+1. Cliquez sur une étape marquée **Locked** (ou sur son bouton **Why is this step locked?**).
+2. Un encadré **Validate the exams of these courses to unlock this step** s'ouvre : il liste les cours qu'il vous reste à valider, avec le nom de l'étape à laquelle chacun appartient, dans l'ordre du parcours.
+3. Si une étape requise est elle-même verrouillée, la liste comprend aussi les cours qui la débloquent ; chaque cours n'apparaît qu'une fois.
+4. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
+
+Le titre d'un cours débloqué est un lien : cliquez dessus pour l'ouvrir (voir « Suivre un cours »). Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
+
+Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un bouton **Retry** pour réessayer. Si votre session a expiré, vous êtes renvoyé vers la page **Log in**.
+
+## Suivre un cours
+
+1. Sur la roadmap, cliquez sur le titre d'un cours dont la pastille n'est pas **Locked**.
+2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **45 min**), le nombre de sections et le temps de lecture total.
+3. Le cours est rédigé en anglais et découpé en sections courtes, chacune lisible en 5 minutes au plus. La mention **Section 2 of 4 · 2 min read** indique où vous en êtes et le temps de lecture de la section ; une fine barre de progression la complète.
+4. Pour avancer, cliquez sur **Next →** ; pour revenir en arrière, sur **← Previous**. Le sommaire (à gauche, ou au-dessus sur un petit écran) liste toutes les sections avec leur durée : cliquez sur l'une d'elles pour y aller directement. Les sections déjà parcourues y sont marquées en vert.
+5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas, ainsi que des encadrés « Remember » et des points clés (« Key takeaways ») pour retenir l'essentiel rapidement.
+6. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés.
+7. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
+
+L'adresse de la page contient la section affichée (par exemple `?section=3`) : recharger la page ou l'enregistrer en favori vous ramène à la même section.
+
+Cas particuliers :
+
+- Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider.
+- Cours inconnu : message **Course not found.**
+- Cours dont le contenu n'est pas encore rédigé : message **The content of this course is being written. Please come back soon.** (la durée estimée reste affichée).
+- Problème de connexion au serveur : un bouton **Retry** permet de réessayer. Si la session a expiré, vous êtes renvoyé vers **Log in**, puis ramené au cours après connexion.
+
+## Messages d'erreur possibles
+
+| Message affiché | Signification | Que faire |
+|---|---|---|
+| Email is required. | Le champ email est vide. | Saisir votre adresse email. |
+| Please enter a valid email address. | L'adresse n'a pas un format valide. | Vérifier l'adresse (ex. `nom@exemple.com`). |
+| Cet email est déjà associé à un compte | Un compte utilise déjà cette adresse. | Utiliser une autre adresse. |
+| Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
+| Password must contain at least 12 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
+| Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
+| Please confirm your email address before signing in. Check your inbox for the verification link. | Le mot de passe est correct mais l'adresse email n'a pas encore été confirmée. | Cliquer sur le lien reçu par email, ou sur **Resend the confirmation email**. |
+| This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
+| Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
+| Too many failed login attempts. Your account is locked, try again in 15 minutes. | 5 tentatives de connexion ont échoué d'affilée : le compte est bloqué temporairement. | Attendre la durée indiquée, puis réessayer avec le bon mot de passe. |
+| Please answer this question. | Une question du positionnement est restée sans réponse. | Répondre à la question affichée puis cliquer de nouveau sur **See my level**. |
+| Unable to reach the server. Please try again later. | Le serveur ne répond pas. | Réessayer plus tard ou contacter l'administrateur. |
+
+Les erreurs de saisie s'affichent sous le champ concerné dès que vous quittez le champ ou que vous validez le formulaire.
+
+## Se connecter
+
+1. Ouvrez l'application. Si vous n'êtes pas connecté, la page **Log in** s'affiche (toute page privée y renvoie automatiquement).
+2. Saisissez votre adresse email dans **Email** et votre mot de passe dans **Password**.
+3. Cliquez sur **Log in**.
+4. Vous arrivez sur **Your AI engineer roadmap** (ou sur la page que vous vouliez ouvrir). Votre adresse email et le bouton **Log out** apparaissent en haut à droite.
+
+Si l'email ou le mot de passe est faux, le message **Invalid email or password.** s'affiche et le mot de passe est effacé. Pour des raisons de sécurité, l'application ne dit pas lequel des deux est incorrect : vérifiez les deux.
+
+Si votre adresse email n'est pas encore confirmée, la connexion est refusée avec le message **Please confirm your email address before signing in.** et le bouton **Resend the confirmation email** permet de recevoir un nouveau lien (voir « Créer un compte »).
+
+Après 5 tentatives échouées d'affilée, le compte est bloqué pendant 15 minutes : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro.
+
+Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
+
+## Se déconnecter
+
+Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur et effacée du navigateur, puis la page **Log in** s'affiche. Le bouton **Retour** du navigateur ne réaffiche plus vos pages : il ramène à **Log in**. Vos sessions ouvertes sur d'autres appareils ne sont pas fermées. Pensez à vous déconnecter sur un ordinateur partagé.
+
+## Rester connecté
+
+Après connexion, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes (après la confirmation de votre email, sur l'évaluation initiale). La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.

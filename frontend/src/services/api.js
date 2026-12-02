@@ -1,0 +1,111 @@
+// Client HTTP de l'API. Les chemins sont relatifs au préfixe de l'application (BASE_HREF).
+// Authentification : le JWT est dans un cookie HttpOnly posé par le backend, envoyé automatiquement
+// par le navigateur (même origine) ; il n'est jamais lisible ni stocké par le JavaScript.
+
+export class ApiError extends Error {
+  constructor(status, message, fieldErrors = {}) {
+    super(message)
+    this.status = status
+    this.fieldErrors = fieldErrors
+  }
+}
+
+/** En-tête donnant la nouvelle expiration de la session quand le backend la prolonge (session glissante). */
+export const SESSION_EXPIRES_HEADER = 'X-Session-Expires'
+
+let sessionRenewedListener = null
+
+/** Enregistre la fonction appelée (avec la nouvelle date d'expiration, ISO) quand la session est prolongée. */
+export function onSessionRenewed(listener) {
+  sessionRenewedListener = listener
+}
+
+export function apiUrl(path) {
+  return `${import.meta.env.BASE_URL}api/${path.replace(/^\/+/, '')}`
+}
+
+async function request(path, options = {}) {
+  let response
+  try {
+    response = await fetch(apiUrl(path), {
+      ...options,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(options.headers || {}) }
+    })
+  } catch {
+    throw new ApiError(0, 'Unable to reach the server. Please try again later.')
+  }
+  const renewedUntil = response.headers?.get?.(SESSION_EXPIRES_HEADER)
+  if (renewedUntil && response.ok && sessionRenewedListener) sessionRenewedListener(renewedUntil)
+  const data = response.status === 204 ? null : await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      data?.message || 'An unexpected error occurred. Please try again.',
+      data?.errors || {}
+    )
+  }
+  return data
+}
+
+/**
+ * Crée le compte, inactif tant que l'email n'est pas confirmé (aucune session ouverte).
+ * Renvoie {email, verificationRequired, verificationEmailSent}.
+ */
+export function register(email, password) {
+  return request('auth/register', { method: 'POST', body: JSON.stringify({ email, password }) })
+}
+
+/** Confirme l'email avec le jeton du lien reçu et ouvre la session ; 400 si lien invalide/expiré. Renvoie {user, expiresAt}. */
+export function verifyEmail(token) {
+  return request('auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) })
+}
+
+/** Redemande un lien de vérification (202, même si l'email est inconnu ou déjà vérifié). */
+export function resendVerification(email) {
+  return request('auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) })
+}
+
+/**
+ * Ouvre la session (cookie) ; 401 identifiants invalides, 403 email non confirmé, 429 compte bloqué.
+ * Renvoie {user, expiresAt}.
+ */
+export function login(email, password) {
+  return request('auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+}
+
+/** Révoque la session côté serveur et efface le cookie. */
+export function logout() {
+  return request('auth/logout', { method: 'POST' })
+}
+
+/** Roadmap AI engineer avec les statuts propres à l'apprenant authentifié. */
+export function getRoadmap() {
+  return request('roadmap', { method: 'GET' })
+}
+
+/** Cours et ses sections Markdown ; 403 (ApiError.fieldErrors = prérequis manquants) si verrouillé, 404 s'il n'existe pas. */
+export function getCourse(courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET' })
+}
+
+/** Questions du positionnement (sans les bonnes réponses). */
+export function getPlacementQuestionnaire() {
+  return request('placement/questionnaire', { method: 'GET' })
+}
+
+/** Dernier résultat de positionnement ; 404 si l'apprenant ne l'a jamais passé. */
+export function getPlacement() {
+  return request('placement', { method: 'GET' })
+}
+
+/** Enregistre côté serveur le choix d'ignorer le questionnaire (l'invitation disparaît de la roadmap). */
+export function skipPlacement() {
+  return request('placement/skip', { method: 'POST' })
+}
+
+/** Envoie les réponses ({questionId: optionId}) et renvoie le niveau de départ attribué. */
+export function submitPlacement(answers) {
+  return request('placement', { method: 'POST', body: JSON.stringify({ answers }) })
+}

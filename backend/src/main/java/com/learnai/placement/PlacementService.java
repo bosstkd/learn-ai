@@ -1,0 +1,131 @@
+package com.learnai.placement;
+
+import com.learnai.placement.PlacementResponse.GoalView;
+import com.learnai.placement.PlacementResponse.LevelView;
+import com.learnai.placement.PlacementResult.CourseRef;
+import com.learnai.placement.PlacementResult.StartingPoint;
+import com.learnai.progress.CourseProgress;
+import com.learnai.progress.CourseProgressRepository;
+import com.learnai.progress.ProgressStatus;
+import com.learnai.roadmap.Course;
+import com.learnai.roadmap.CourseRepository;
+import com.learnai.roadmap.RoadmapResponse;
+import com.learnai.roadmap.RoadmapResponse.CourseView;
+import com.learnai.roadmap.RoadmapResponse.StepView;
+import com.learnai.roadmap.RoadmapService;
+import com.learnai.roadmap.Status;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+
+/**
+ * Passage du questionnaire de positionnement : calcule le niveau de départ et mémorise le résultat, qui porte
+ * la liste des cours « validés par positionnement ». Ces validations ne sont pas écrites dans
+ * {@code course_progress} : la roadmap les déduit du résultat ({@link RoadmapService#roadmapFor(String)}).
+ * Un passage = une seule écriture de document, donc atomique sans transaction MongoDB : refaire le
+ * questionnaire remplace d'un coup les validations précédentes (les cours validés par examen ne sont jamais
+ * touchés).
+ */
+@Service
+public class PlacementService {
+
+    private final PlacementQuestionnaire questionnaire;
+    private final PlacementResultRepository resultRepository;
+    private final PlacementSkipRepository skipRepository;
+    private final CourseProgressRepository progressRepository;
+    private final CourseRepository courseRepository;
+    private final RoadmapService roadmapService;
+    private final Clock clock;
+
+    public PlacementService(PlacementQuestionnaire questionnaire, PlacementResultRepository resultRepository,
+                            PlacementSkipRepository skipRepository, CourseProgressRepository progressRepository, CourseRepository courseRepository,
+                            RoadmapService roadmapService, Clock clock) {
+        this.questionnaire = questionnaire;
+        this.resultRepository = resultRepository;
+        this.skipRepository = skipRepository;
+        this.progressRepository = progressRepository;
+        this.courseRepository = courseRepository;
+        this.roadmapService = roadmapService;
+        this.clock = clock;
+    }
+
+    public QuestionnaireResponse questionnaire() {
+        return QuestionnaireResponse.of(questionnaire.definition());
+    }
+
+    public PlacementResponse resultFor(String userId) {
+        return toResponse(resultRepository.findById(userId).orElseThrow(PlacementNotFoundException::new));
+    }
+
+    public PlacementResponse submit(String userId, Map<String, String> answers) {
+        PlacementDefinition definition = questionnaire.definition();
+        List<Course> courses = courseRepository.findByRoadmapIdOrderByOrderAsc(RoadmapService.DEFAULT_ROADMAP_ID);
+        Map<String, List<String>> coursesByStep = courses.stream().collect(Collectors.groupingBy(
+                Course::getStepId, LinkedHashMap::new, Collectors.mapping(Course::getId, Collectors.toList())));
+        // Validation des réponses avant toute écriture.
+        PlacementAssessment assessment = PlacementRules.evaluate(definition, answers, coursesByStep);
+        Instant now = clock.instant();
+
+        // Cours maîtrisés, hors cours déjà validés par examen (ceux-là restent « validés par l'apprentissage »).
+        Set<String> validatedByExam = progressRepository.findByUserId(userId).stream()
+                .filter(p -> p.learningStatus() == ProgressStatus.VALIDATED)
+                .map(CourseProgress::getCourseId)
+                .collect(Collectors.toSet());
+        Map<String, Course> courseById = courses.stream().collect(Collectors.toMap(Course::getId, Function.identity()));
+        List<CourseRef> validated = assessment.coursesToValidate().stream()
+                .filter(courseId -> !validatedByExam.contains(courseId))
+                .map(courseId -> new CourseRef(courseId, courseById.get(courseId).getTitle()))
+                .toList();
+        Set<String> validatedIds = validated.stream().map(CourseRef::id).collect(Collectors.toSet());
+
+        PlacementResult result = new PlacementResult(userId, definition.id(), Map.copyOf(answers),
+                assessment.goal().id(), assessment.level().id(), assessment.level().title(), assessment.domains(),
+                validated, startingPoint(roadmapService.roadmapFor(userId, validatedIds)), now);
+        // Unique écriture, atomique sans transaction : elle remplace le résultat précédent, donc à la fois les
+        // anciennes validations par positionnement et les nouvelles (elles sont déduites de ce document).
+        resultRepository.save(result);
+        return toResponse(result);
+    }
+
+    /**
+     * Mémorise le choix d'ignorer le questionnaire : une seule écriture (idempotente), aucune validation ni
+     * modification de la progression ou d'un résultat déjà passé.
+     */
+    public PlacementSkipResponse skip(String userId) {
+        PlacementSkip skip = skipRepository.save(new PlacementSkip(userId, clock.instant()));
+        return new PlacementSkipResponse(skip.skippedAt());
+    }
+
+    /** Premier cours non validé de la première étape non validée (toujours accessible). */
+    static StartingPoint startingPoint(RoadmapResponse roadmap) {
+        for (StepView step : roadmap.steps()) {
+            if (step.status() == Status.VALIDATED) {
+                continue;
+            }
+            for (CourseView course : step.courses()) {
+                if (course.status() != Status.VALIDATED) {
+                    return new StartingPoint(step.id(), step.title(), course.id(), course.title());
+                }
+            }
+        }
+        return null;
+    }
+
+    private PlacementResponse toResponse(PlacementResult r) {
+        PlacementDefinition d = questionnaire.definition();
+        LevelView level = d.levels().stream().filter(l -> l.id().equals(r.levelId())).findFirst()
+                .map(l -> new LevelView(l.id(), l.title(), l.description()))
+                .orElse(new LevelView(r.levelId(), r.levelTitle(), ""));
+        GoalView goal = d.goalQuestion().options().stream().filter(o -> o.id().equals(r.goalId())).findFirst()
+                .map(o -> new GoalView(o.id(), o.label(), o.focus()))
+                .orElse(new GoalView(r.goalId(), r.goalId(), ""));
+        return new PlacementResponse(level, goal, r.domains(), r.placementCourses(), r.startingPoint(), r.completedAt(),
+                PlacementRules.MASTERY_THRESHOLD_PERCENT);
+    }
+}

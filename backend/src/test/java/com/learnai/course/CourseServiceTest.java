@@ -1,0 +1,78 @@
+package com.learnai.course;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.learnai.roadmap.RoadmapResponse;
+import com.learnai.roadmap.RoadmapResponse.CourseView;
+import com.learnai.roadmap.RoadmapResponse.Prerequisite;
+import com.learnai.roadmap.RoadmapResponse.Progress;
+import com.learnai.roadmap.RoadmapResponse.StepView;
+import com.learnai.roadmap.Status;
+import java.util.List;
+import java.util.function.Function;
+import org.junit.jupiter.api.Test;
+
+class CourseServiceTest {
+
+    private static final Prerequisite MISSING = new Prerequisite("s1", "First", "c12", "Course c12");
+
+    private static final RoadmapResponse ROADMAP = new RoadmapResponse("r", "Roadmap", "desc", Progress.of(1, 4),
+            List.of(
+                    new StepView("s1", 1, "First", "d1", Status.IN_PROGRESS, Progress.of(1, 2),
+                            List.of(course("c11", 1, Status.VALIDATED), course("c12", 2, Status.AVAILABLE)), List.of()),
+                    new StepView("s2", 2, "Second", "d2", Status.LOCKED, Progress.of(0, 2),
+                            List.of(course("c21", 1, Status.LOCKED), course("c22", 2, Status.IN_PROGRESS)),
+                            List.of(MISSING))), null);
+
+    private static final List<CourseSection> SECTIONS = List.of(
+            new CourseSection(1, "Intro", "Hello.\n", 2, 1), new CourseSection(2, "Next", "World.\n", 2, 3));
+
+    /** Contenu disponible pour c12 uniquement ; mémorise les cours dont le contenu a été lu. */
+    private final List<String> loaded = new java.util.ArrayList<>();
+    private final Function<String, List<CourseSection>> content = id -> {
+        loaded.add(id);
+        return id.equals("c12") ? SECTIONS : List.of();
+    };
+
+    private CourseResponse find(String id) {
+        return CourseService.find(ROADMAP, id, content);
+    }
+
+    private static CourseView course(String id, int order, Status status) {
+        return new CourseView(id, order, "Course " + id, "summary", 30, status, false);
+    }
+
+    @Test
+    void accessibleCoursesAreReturnedWithTheirStep() {
+        assertThat(find("c12")).isEqualTo(new CourseResponse("c12", "s1", "First", 2, "Course c12", "summary", 30,
+                Status.AVAILABLE, 4, SECTIONS));
+        assertThat(find("c11").status()).isEqualTo(Status.VALIDATED);
+    }
+
+    @Test
+    void courseWithoutWrittenContentHasNoSections() {
+        CourseResponse course = find("c11");
+        assertThat(course.sections()).isEmpty();
+        assertThat(course.readingMinutes()).isZero();
+    }
+
+    @Test
+    void lockedCourseIsRefusedWithTheMissingPrerequisites() {
+        assertThatThrownBy(() -> find("c21"))
+                .isInstanceOf(CourseLockedException.class)
+                .satisfies(e -> assertThat(((CourseLockedException) e).getMissingPrerequisites())
+                        .containsExactly(MISSING));
+        assertThat(loaded).as("content of a locked course is never read").isEmpty();
+    }
+
+    @Test
+    void courseAlreadyStartedRemainsAccessibleInALockedStep() {
+        assertThat(find("c22").status()).isEqualTo(Status.IN_PROGRESS);
+    }
+
+    @Test
+    void unknownCourseIsNotFound() {
+        assertThatThrownBy(() -> find("nope")).isInstanceOf(CourseNotFoundException.class);
+    }
+}

@@ -1,0 +1,61 @@
+package com.learnai.roadmap;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Roadmap telle que vue par un apprenant : étapes ordonnées, statuts et progression.
+ * {@code placement} : niveau de départ attribué par le questionnaire de positionnement ({@code null} s'il n'a
+ * pas encore été passé). {@code placementSkippedAt} : date à laquelle l'apprenant a choisi d'ignorer le
+ * questionnaire ({@code null} s'il ne l'a jamais ignoré) ; l'interface n'affiche plus l'invitation.
+ */
+public record RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
+                              PlacementSummary placement, Instant placementSkippedAt) {
+
+    public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
+                           PlacementSummary placement) {
+        this(id, title, description, progress, steps, placement, null);
+    }
+
+    public RoadmapResponse withPlacement(PlacementSummary summary, Instant skippedAt) {
+        return new RoadmapResponse(id, title, description, progress, steps, summary, skippedAt);
+    }
+
+    public record PlacementSummary(String levelId, String levelTitle, Instant completedAt) {
+    }
+
+    /** {@code percent} = cours validés / cours au total, arrondi à l'entier inférieur (100 seulement si tout est validé). */
+    public record Progress(int validatedCourses, int totalCourses, int percent) {
+
+        public static Progress of(int validated, int total) {
+            return new Progress(validated, total, total == 0 ? 0 : (int) (validated * 100L / total));
+        }
+    }
+
+    /**
+     * {@code missingPrerequisites} : cours à valider pour débloquer l'étape (vide si elle n'est pas verrouillée).
+     * {@code prerequisites} : modules (étapes) requis directement par celui-ci, validés ou non.
+     */
+    public record StepView(String id, int order, String title, String description, Status status,
+                           Progress progress, List<CourseView> courses, List<Prerequisite> missingPrerequisites,
+                           List<RequiredStep> prerequisites) {
+
+        public StepView(String id, int order, String title, String description, Status status, Progress progress,
+                        List<CourseView> courses, List<Prerequisite> missingPrerequisites) {
+            this(id, order, title, description, status, progress, courses, missingPrerequisites, List.of());
+        }
+    }
+
+    /** Module prérequis d'une étape ; {@code validated} : tous ses cours sont validés. */
+    public record RequiredStep(String stepId, String title, boolean validated) {
+    }
+
+    /** Cours non encore validé qui conditionne le déblocage d'une étape. */
+    public record Prerequisite(String stepId, String stepTitle, String courseId, String courseTitle) {
+    }
+
+    /** {@code validatedByPlacement} : cours VALIDATED par le questionnaire de positionnement (et non par examen). */
+    public record CourseView(String id, int order, String title, String summary, int durationMinutes,
+                             Status status, boolean validatedByPlacement) {
+    }
+}

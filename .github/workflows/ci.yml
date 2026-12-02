@@ -1,0 +1,82 @@
+# Intégration continue : tests JUnit (backend) et Vitest (frontend), puis construction des images Docker
+# uniquement si tous les tests passent.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (JUnit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Tests et packaging
+        working-directory: backend
+        run: mvn -B verify
+
+  frontend:
+    name: Frontend (Vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Installation
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Tests
+        working-directory: frontend
+        run: npm test
+      - name: Build
+        working-directory: frontend
+        run: BASE_HREF=/test/learn-ai/ npm run build
+
+  deployment:
+    name: Configuration de déploiement
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tests de la configuration (compose, Nginx, TLS)
+        run: node --test deploy-tests/*.test.mjs
+
+  images:
+    name: Images Docker
+    needs: [backend, frontend, deployment]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validation des fichiers compose
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.devpilot.yml config --quiet
+      - name: Construction des images
+        run: docker compose -f docker-compose.yml build
+      - name: Démarrage et contrôle de santé (HTTPS)
+        run: |
+          docker compose -f docker-compose.yml up -d --wait --wait-timeout 300
+          curl -fsSk https://localhost/api/health
+          curl -fsSk https://localhost/ -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "301"
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose -f docker-compose.yml logs
+      - name: Arrêt
+        if: always()
+        run: docker compose -f docker-compose.yml down -v

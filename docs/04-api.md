@@ -1,0 +1,327 @@
+# API REST
+
+Base : `/api`. Format JSON. Les erreurs suivent toujours le format :
+
+```json
+{ "message": "Message global", "errors": { "champ": "Message du champ" } }
+```
+
+## POST /api/auth/register
+
+Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email contenant le lien de vérification `<APP_PUBLIC_URL>verify-email?token=…`. Aucune session n'est ouverte (pas de cookie). Accès public.
+
+Corps de la requête :
+
+```json
+{ "email": "ada@example.com", "password": "secret1234" }
+```
+
+| Champ | Contraintes |
+|---|---|
+| `email` | Obligatoire, format email, 254 caractères maximum. Normalisé (espaces retirés, minuscules). |
+| `password` | Obligatoire, 12 à 72 caractères (72 octets maximum), au moins une lettre et un chiffre. |
+
+Réponses :
+
+| Code | Cas | Corps |
+|---|---|---|
+| 201 | Compte créé, en attente de confirmation de l'email | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` vaut `false` si le serveur SMTP a échoué (le compte existe, renvoi possible) |
+| 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
+| 409 | Email déjà utilisé | `{ "message": "An account already exists with this email address.", "errors": { "email": "..." } }` (l'interface affiche « Cet email est déjà associé à un compte ») |
+
+## POST /api/auth/verify-email
+
+Confirme l'adresse email avec le jeton du lien reçu et ouvre une session. Accès public.
+
+```json
+{ "token": "jeton reçu dans le lien" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Email confirmé, session ouverte | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session |
+| 400 | Jeton absent, inconnu, déjà utilisé, remplacé par un plus récent ou expiré (24 h, `EMAIL_VERIFICATION_TTL`) | `{ "message": "This verification link is invalid or has expired.", "errors": { "token": "..." } }` |
+
+Le jeton est à usage unique.
+
+## POST /api/auth/resend-verification
+
+Envoie un nouveau lien de vérification (le précédent devient invalide). Accès public.
+
+```json
+{ "email": "ada@example.com" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 202 | Toujours (compte inconnu, déjà confirmé, ou dernier envoi datant de moins d'une minute : aucun envoi, sans que la réponse le révèle) | vide |
+| 400 | Email absent ou invalide | `ApiError`, `errors.email` |
+
+## POST /api/auth/login
+
+Vérifie les identifiants et ouvre une session. Accès public.
+
+Corps de la requête :
+
+```json
+{ "email": "ada@example.com", "password": "secret1234" }
+```
+
+L'email est normalisé (espaces retirés, minuscules) avant comparaison.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session |
+| 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
+| 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
+| 403 | Identifiants valides mais email non confirmé | `{ "message": "Please confirm your email address before signing in. Check your inbox for the verification link.", "errors": { "email": "Email address not verified." } }`, aucun cookie |
+| 429 | Compte bloqué (trop d'échecs) | `{ "message": "Too many failed login attempts. Your account is locked, try again in 15 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) |
+
+La réponse 401 est identique quel que soit le champ erroné (pas d'énumération des comptes).
+
+Blocage : après 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) pour un même email, l'email est bloqué 15 minutes (`LOGIN_LOCK_DURATION`). Le 5e échec renvoie déjà 429 ; pendant le blocage, toute tentative (même avec le bon mot de passe) renvoie 429 avec le temps restant, arrondi à la minute supérieure. Une connexion réussie remet le compteur à zéro ; à la fin du blocage, l'apprenant dispose de nouveau de 5 essais. Les emails inconnus sont comptés et bloqués de la même façon (aucune différence observable).
+
+## POST /api/auth/logout
+
+Ferme la session. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 204 | Toujours (session révoquée, absente ou invalide) | vide |
+
+## Authentification des routes protégées
+
+La confirmation de l'email (`verify-email`) et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `iat`, `exp`), valide 7 jours (`JWT_TTL`). Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
+
+Toute route `/api/**` autre que `register`, `verify-email`, `resend-verification`, `login`, `logout` et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé ou révoqué par une déconnexion, la réponse est :
+
+| Code | Corps |
+|---|---|
+| 401 | `{ "message": "Authentication required.", "errors": {} }` |
+
+Les réponses de l'API portent `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` : aucune donnée personnelle n'est réaffichée depuis le cache du navigateur.
+
+### Renouvellement de la session (session glissante)
+
+Quand le jeton présenté est valide et a plus de `JWT_RENEW_AFTER` (1 h par défaut) d'ancienneté, la réponse repose le cookie avec un nouveau jeton (même session), valide 7 jours à partir de maintenant, et indique la nouvelle échéance dans l'en-tête `X-Session-Expires` (date ISO-8601). Une session sans aucune requête pendant 7 jours expire donc (401).
+
+## GET /api/auth/me
+
+Renvoie l'utilisateur de la session.
+
+Cookie de session requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Session valide | `{ "id": "...", "email": "ada@example.com" }` |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
+
+## GET /api/roadmap
+
+Renvoie la roadmap AI engineer avec les statuts et la progression propres à l'apprenant connecté.
+
+Cookie de session requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Session valide | Roadmap (ci-dessous) |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
+| 404 | Roadmap non initialisée (`ROADMAP_SEED=false` sur une base vide) | `{ "message": "Roadmap not found.", "errors": {} }` |
+
+Exemple de réponse (extrait) :
+
+```json
+{
+  "id": "ai-engineer",
+  "title": "AI Engineer Roadmap",
+  "description": "A step-by-step path ...",
+  "progress": { "validatedCourses": 4, "totalCourses": 25, "percent": 16 },
+  "placement": { "levelId": "PROGRAMMER", "levelTitle": "Python programmer", "completedAt": "2026-11-29T10:00:00Z" },
+  "placementSkippedAt": null,
+  "steps": [
+    {
+      "id": "python",
+      "order": 1,
+      "title": "Python",
+      "description": "Master the language of AI ...",
+      "status": "VALIDATED",
+      "progress": { "validatedCourses": 4, "totalCourses": 4, "percent": 100 },
+      "courses": [
+        {
+          "id": "python-basics",
+          "order": 1,
+          "title": "Python Basics",
+          "summary": "Variables, types, control flow and functions.",
+          "durationMinutes": 45,
+          "status": "VALIDATED",
+          "validatedByPlacement": true
+        }
+      ],
+      "missingPrerequisites": [],
+      "prerequisites": []
+    },
+    {
+      "id": "machine-learning",
+      "order": 3,
+      "status": "LOCKED",
+      "missingPrerequisites": [
+        { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-statistics", "courseTitle": "Statistics" }
+      ],
+      "prerequisites": [
+        { "stepId": "python", "title": "Python", "validated": true },
+        { "stepId": "mathematics", "title": "Mathematics", "validated": false }
+      ]
+    }
+  ]
+}
+```
+
+- `steps` est trié par `order` croissant, `courses` aussi à l'intérieur de chaque étape.
+- `status` (étape et cours) : `LOCKED`, `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED` (règles dans `03-architecture.md`).
+- `percent` : entier de 0 à 100, arrondi à l'inférieur.
+- `missingPrerequisites` : cours à valider pour débloquer l'étape, dans l'ordre du parcours ; toujours vide si l'étape n'est pas `LOCKED`.
+- `prerequisites` : étapes (modules) requises directement pour débloquer l'étape ; `validated` indique si chacune est déjà validée. Vide pour une étape sans prérequis.
+- `validatedByPlacement` : `true` si le cours est `VALIDATED` grâce au questionnaire de positionnement (et non par examen).
+- `placement` : niveau de départ attribué par le dernier positionnement, `null` s'il n'a jamais été passé.
+- `placementSkippedAt` : date à laquelle l'apprenant a choisi d'ignorer le questionnaire (`POST /api/placement/skip`), `null` sinon. L'interface n'affiche l'invitation au positionnement que si `placement` et `placementSkippedAt` sont tous deux `null`.
+
+## GET /api/placement/questionnaire
+
+Questions du positionnement, dans l'ordre de présentation, sans les bonnes réponses. Jeton requis (401 sinon).
+
+```json
+{
+  "id": "ai-engineer-placement",
+  "title": "Placement questionnaire",
+  "totalQuestions": 13,
+  "estimatedMinutes": 5,
+  "masteryThresholdPercent": 80,
+  "questions": [
+    {
+      "id": "goal", "domain": "goal", "domainLabel": "Your goal", "kind": "GOAL",
+      "prompt": "What is your main goal?",
+      "options": [ { "id": "llm-apps", "label": "Build applications powered by large language models" } ]
+    },
+    {
+      "id": "programming-len", "domain": "programming", "domainLabel": "Programming", "kind": "KNOWLEDGE",
+      "prompt": "What does len([1, [2, 3], 4]) return in Python?",
+      "options": [ { "id": "two", "label": "2" }, { "id": "three", "label": "3" }, { "id": "idk", "label": "I don't know" } ]
+    }
+  ]
+}
+```
+
+`kind` : `GOAL` (objectif, non noté) ou `KNOWLEDGE` (question notée). `domain` : `goal`, `programming`, `math`, `ml` ou `dl`. `estimatedMinutes` : durée estimée totale, arrondie à la minute supérieure (le total exact reste sous 10 minutes). `masteryThresholdPercent` : score à atteindre sur un thème pour valider son module.
+
+## POST /api/placement
+
+Calcule le niveau de départ, marque les cours maîtrisés « validés par positionnement » et remplace le résultat précédent (les validations par positionnement précédentes disparaissent ; les validations par examen sont conservées). L'enregistrement est atomique : en cas d'erreur (500), rien n'est modifié et le résultat précédent reste en vigueur. Jeton requis.
+
+Corps : `{ "answers": { "goal": "llm-apps", "programming-len": "three", "math-derivative": "idk", ... } }` (une réponse par question).
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Réponses complètes et valides | Résultat (ci-dessous) |
+| 400 | `answers` absent | `{ "message": "Invalid request data.", "errors": { "answers": "Answers are required." } }` |
+| 400 | Question sans réponse, option ou question inconnue | `{ "message": "Invalid placement answers.", "errors": { "math-derivative": "Please answer this question.", "goal": "Unknown answer option.", "x": "Unknown question." } }` |
+| 401 | Jeton absent ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+
+Réponse :
+
+```json
+{
+  "level": { "id": "PROGRAMMER", "title": "Python programmer", "description": "Your Python skills are solid: ..." },
+  "goal": { "id": "llm-apps", "label": "Build applications powered by large language models", "focus": "Move quickly ..." },
+  "domains": [
+    { "id": "programming", "label": "Programming", "stepId": "python", "correctAnswers": 3, "knowledgeQuestions": 3, "scorePercent": 100, "mastery": "MASTERED" },
+    { "id": "math", "label": "Mathematics", "stepId": "mathematics", "correctAnswers": 2, "knowledgeQuestions": 3, "scorePercent": 66, "mastery": "NONE" },
+    { "id": "ml", "label": "Machine learning", "stepId": "machine-learning", "correctAnswers": 0, "knowledgeQuestions": 3, "scorePercent": 0, "mastery": "NONE" },
+    { "id": "dl", "label": "Deep learning", "stepId": "deep-learning", "correctAnswers": 1, "knowledgeQuestions": 3, "scorePercent": 33, "mastery": "NONE" }
+  ],
+  "placementValidatedCourses": [ { "id": "python-basics", "title": "Python Basics" } ],
+  "startingPoint": { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-linear-algebra", "courseTitle": "Linear Algebra" },
+  "completedAt": "2026-11-29T10:00:00Z",
+  "masteryThresholdPercent": 80
+}
+```
+
+- `level.id` : `BEGINNER`, `PROGRAMMER`, `QUANTITATIVE`, `PRACTITIONER` ou `DEEP_LEARNER` (règles dans `03-architecture.md`).
+- `domains[].scorePercent` : score du thème arrondi à l'entier inférieur ; `mastery` : `MASTERED` (score ≥ 80 %, tous les cours du module `stepId` validés) ou `NONE`. Les résultats enregistrés avant l'introduction du seuil peuvent contenir `PARTIAL`.
+- `placementValidatedCourses` : cours validés par ce passage, hors cours déjà validés par examen.
+- `startingPoint` : premier cours non validé de la première étape non validée ; `null` si tout est validé.
+
+## GET /api/placement
+
+Dernier résultat de positionnement de l'apprenant (même format que la réponse de `POST /api/placement`). Jeton requis. 404 `{ "message": "No placement result yet.", "errors": {} }` si le questionnaire n'a jamais été passé.
+
+## POST /api/placement/skip
+
+Enregistre le choix de l'apprenant d'ignorer le questionnaire de positionnement. Jeton requis, sans corps. Idempotent : un nouvel appel remplace la date. Aucun cours n'est validé, aucun résultat n'est créé (`GET /api/placement` reste en 404) ; l'apprenant peut toujours passer le questionnaire ensuite.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Choix enregistré | `{ "skippedAt": "2026-12-01T10:00:00Z" }` |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
+
+## GET /api/courses/{courseId}
+
+Renvoie un cours de la roadmap et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. L'examen n'est pas encore exposé.
+
+Cookie de session requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Cours accessible (statut `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED`) | Cours (ci-dessous) |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": { "<courseId manquant>": "<titre>" } }` |
+| 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
+
+Exemple de réponse 200 :
+
+```json
+{
+  "id": "python-basics",
+  "stepId": "python",
+  "stepTitle": "Python",
+  "order": 1,
+  "title": "Python Basics",
+  "summary": "Variables, types, control flow and functions.",
+  "durationMinutes": 45,
+  "status": "AVAILABLE",
+  "readingMinutes": 6,
+  "sections": [
+    {
+      "order": 1,
+      "title": "Why Python for AI engineering",
+      "markdown": "Python is the working language of AI engineering...\n\n```python\nprint(\"Hello, AI engineer!\")\n```\n",
+      "wordCount": 196,
+      "readingMinutes": 1
+    }
+  ]
+}
+```
+
+- `durationMinutes` : durée estimée du cours (affichée en en-tête) ; `readingMinutes` : somme des temps de lecture des sections.
+- `sections` : ordonnées par `order` ; vide (et `readingMinutes` à 0) si le contenu du cours n'est pas encore rédigé. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
+- Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
+
+En cas de 403, `errors` liste les prérequis manquants (identifiant du cours vers son titre), dans l'ordre du parcours.
+
+## GET /api/courses/assets/{fichier}
+
+Images utilisées dans le contenu des cours (ex. `/api/courses/assets/vector-addition.svg`). Publique (chargée par les balises `<img>`, pour lesquelles aucune authentification n'est demandée), mise en cache une heure. 404 si le fichier n'existe pas.
+
+## GET /api/health
+
+Endpoint de santé public, joignable à travers Nginx (ex. `https://recette.example/api/health`).
+
+| Statut | Corps | Signification |
+|---|---|---|
+| 200 | `{ "status": "UP" }` | Backend démarré et MongoDB joignable |
+| 503 | `{ "status": "DOWN" }` | Backend démarré mais une dépendance (MongoDB) ne répond pas |
+
+Aucun détail interne n'est renvoyé. Utilisé par le contrôle de santé du conteneur `backend`.
+
+## GET /actuator/health
+
+Sonde de santé Spring Boot équivalente (même statut, même code HTTP), accessible uniquement à l'intérieur du réseau Docker (Nginx ne relaie que `/api/`).

@@ -1,0 +1,73 @@
+# Environnement de test DevPilot : MongoDB + backend Spring Boot + web (Nginx + interface Vue.js) en HTTP.
+# Recette en HTTPS : voir docker-compose.yml.
+services:
+  mongo:
+    # MongoDB 4.4 : ne requiert pas AVX (MongoDB >= 5 l'exige). Surchargeable via MONGO_IMAGE.
+    image: ${MONGO_IMAGE:-mongo:4.4}
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      MONGODB_HOST: mongo
+      MONGODB_PORT: "27017"
+      MONGODB_DATABASE: learnai
+      # Fournir un secret >= 32 caractères ; vide => clé aléatoire à chaque démarrage.
+      JWT_SECRET: ${JWT_SECRET:-}
+      # Session expirée après JWT_TTL d'inactivité (jeton renouvelé au-delà de JWT_RENEW_AFTER).
+      JWT_TTL: ${JWT_TTL:-P7D}
+      JWT_RENEW_AFTER: ${JWT_RENEW_AFTER:-PT1H}
+      # Cookie de session HttpOnly : auto = Secure si la requête d'origine est en HTTPS.
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      # Blocage du compte après N échecs de connexion consécutifs.
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-PT15M}
+      # Chargement idempotent de la roadmap de base au démarrage.
+      ROADMAP_SEED: ${ROADMAP_SEED:-true}
+      # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
+      MAIL_HOST: ${MAIL_HOST:-smtp.ionos.fr}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_PROTOCOL: ${MAIL_PROTOCOL:-smtp}
+      MAIL_AUTH: ${MAIL_AUTH:-true}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
+      MAIL_SSL: ${MAIL_SSL:-false}
+      MAIL_USERNAME: ${MAIL_USERNAME:-Biolabexpert_Admin}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ADDRESS: ${MAIL_ADDRESS:-admin@biolabexpert.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-learn AI}
+      MAIL_DEBUG: ${MAIL_DEBUG:-false}
+      EMAIL_VERIFICATION_TTL: ${EMAIL_VERIFICATION_TTL:-P1D}
+      # Adresse publique de l'interface pour le lien (URL absolue recommandée, sinon hôte de la requête + chemin).
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-/test/learn-ai/}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        BASE_HREF: ${BASE_HREF:-/test/learn-ai/}
+    restart: unless-stopped
+    environment:
+      # HTTP sur 8080 : le TLS est assuré par le proxy amont de l'environnement de test.
+      TLS_ENABLED: "false"
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+volumes:
+  mongo-data:
