@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { withCourses, SOURCE, TARGET } from '../e2e/generate-roadmap.mjs'
+import { loadCompose, environmentOf } from './lib/compose.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => readFileSync(join(ROOT, path), 'utf8')
@@ -25,13 +26,16 @@ describe('test navigateur de bout en bout (e2e/)', () => {
   })
 
   test('la surcharge compose charge cette roadmap et écrit le lien de vérification dans le journal', () => {
-    const yaml = read('e2e/docker-compose.e2e.yml')
-    assert.doesNotMatch(yaml, /privileged|network_mode/)
-    assert.match(yaml, /ROADMAP_SEED_FILE: file:\/config\/perf-roadmap\.json/)
-    assert.match(yaml, /target: \/config\/perf-roadmap\.json/)
-    assert.match(yaml, /MAIL_HOST: ""/)
-    const file = /file: \.\/(\S+)/.exec(yaml)[1]
-    assert.equal(join(ROOT, file), TARGET)
+    const { config } = loadCompose(join(ROOT, 'e2e/docker-compose.e2e.yml'))
+    const backend = config.services.backend
+    assert.deepEqual(Object.keys(config.services), ['backend'])
+    assert.equal(backend.privileged, undefined)
+    assert.equal(backend.network_mode, undefined)
+    const env = environmentOf(backend)
+    assert.equal(env.ROADMAP_SEED_FILE, 'file:/config/perf-roadmap.json')
+    assert.equal(env.MAIL_HOST, '', 'pas de SMTP : lien écrit dans le journal')
+    assert.deepEqual(backend.configs, [{ source: 'perf-roadmap', target: '/config/perf-roadmap.json' }])
+    assert.equal(join(ROOT, config.configs['perf-roadmap'].file), TARGET)
     assert.match(read('backend/src/main/java/com/learnai/mail/LoggingVerificationMailer.java'),
       /verification email for \{\} not sent\. Link: \{\}/, 'format lu par le test (email puis lien avec token=)')
   })

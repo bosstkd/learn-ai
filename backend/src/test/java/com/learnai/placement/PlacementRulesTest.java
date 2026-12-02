@@ -47,8 +47,8 @@ class PlacementRulesTest {
     // --- Contraintes du questionnaire -------------------------------------------------------------------
 
     @Test
-    void questionnaireHas10To15QuestionsAndTakesLessThan10Minutes() {
-        assertThat(DEFINITION.questionCount()).isBetween(10, 15).isEqualTo(DEFINITION.questionIds().size());
+    void questionnaireHas10To21QuestionsAndTakesLessThan10Minutes() {
+        assertThat(DEFINITION.questionCount()).isBetween(10, 21).isEqualTo(DEFINITION.questionIds().size());
         assertThat(DEFINITION.totalSeconds()).isLessThan(10 * 60);
         assertThat(QuestionnaireResponse.of(DEFINITION).estimatedMinutes()).isLessThan(10);
     }
@@ -59,7 +59,9 @@ class PlacementRulesTest {
                 .containsExactly("programming", "math", "ml", "dl");
         assertThat(DEFINITION.domains()).extracting(PlacementDefinition.Domain::stepId)
                 .containsExactly("python", "mathematics", "machine-learning", "deep-learning");
-        assertThat(DEFINITION.domains()).allSatisfy(d -> assertThat(d.knowledge()).hasSizeGreaterThanOrEqualTo(3));
+        assertThat(DEFINITION.domains()).allSatisfy(d -> assertThat(d.knowledge()).hasSize(5));
+        assertThat(DEFINITION.questionCount()).isEqualTo(21);
+        assertThat(DEFINITION.totalSeconds()).isLessThan(10 * 60);
         assertThat(DEFINITION.levels()).hasSize(DEFINITION.domains().size() + 1);
         assertThat(DEFINITION.goalQuestion().options()).hasSizeGreaterThanOrEqualTo(2);
     }
@@ -92,20 +94,39 @@ class PlacementRulesTest {
     }
 
     @Test
-    void rejectsAQuestionnaireWithMoreThan15Questions() {
+    void rejectsAQuestionnaireWithMoreThan21Questions() {
         List<PlacementDefinition.KnowledgeQuestion> many = new ArrayList<>();
-        for (int i = 0; i < 15; i++) {
+        for (int i = 0; i < 6; i++) {
             many.add(copy(DEFINITION.domains().get(0).knowledge().get(0), "q" + i, 5));
         }
-        assertThatThrownBy(() -> withFirstDomain(many).validate()).hasMessageContaining("between 10 and 15 questions");
+        assertThatThrownBy(() -> withFirstDomain(many).validate()).hasMessageContaining("between 10 and 21 questions");
     }
 
     @Test
     void rejectsAQuestionnaireWithFewerThan10Questions() {
         PlacementDefinition.Domain d = DEFINITION.domains().get(0);
         PlacementDefinition tooShort = new PlacementDefinition("x", "x", DEFINITION.goalQuestion(),
-                List.of(d, DEFINITION.domains().get(1)), DEFINITION.levels().subList(0, 3));
-        assertThatThrownBy(tooShort::validate).hasMessageContaining("between 10 and 15 questions");
+                List.of(d), DEFINITION.levels().subList(0, 2));
+        assertThatThrownBy(tooShort::validate).hasMessageContaining("between 10 and 21 questions");
+    }
+
+    @Test
+    void fiveQuestionsPerDomainAreTheMinimumToTolerateOneMistakeAt80Percent() {
+        assertThat(PlacementDefinition.MIN_KNOWLEDGE_PER_DOMAIN).isEqualTo(5);
+        int n = PlacementDefinition.MIN_KNOWLEDGE_PER_DOMAIN;
+        assertThat(PlacementRules.mastery(n - 1, n)).isEqualTo(Mastery.MASTERED);
+        assertThat(PlacementRules.mastery(n - 2, n - 1)).isEqualTo(Mastery.NONE);
+        // Le questionnaire livré tolère donc une erreur par thème.
+        DEFINITION.domains().forEach(d -> assertThat(PlacementRules.mastery(d.knowledge().size() - 1,
+                d.knowledge().size())).isEqualTo(Mastery.MASTERED));
+    }
+
+    @Test
+    void rejectsADomainWithTooFewQuestionsToTolerateOneMistake() {
+        List<PlacementDefinition.KnowledgeQuestion> three = DEFINITION.domains().get(0).knowledge().subList(0, 3);
+        // 3 questions dans le premier thème (total suffisant grâce aux autres) : refusé.
+        PlacementDefinition d = withFirstDomain(three);
+        assertThatThrownBy(d::validate).hasMessageContaining("at least 5 knowledge questions");
     }
 
     @Test
@@ -152,16 +173,17 @@ class PlacementRulesTest {
 
     @Test
     void scoreBelowTheThresholdValidatesNothing() {
-        // 2/3 = 66 % sur chaque thème : sous le seuil de 80 %.
-        PlacementAssessment a = evaluate(answers("understand", 2, 2, 2, 2));
+        // 3/5 = 60 % sur chaque thème : sous le seuil de 80 %.
+        PlacementAssessment a = evaluate(answers("understand", 3, 3, 3, 3));
         assertThat(a.level().id()).isEqualTo("BEGINNER");
-        assertThat(a.domains()).extracting(DomainAssessment::scorePercent).containsOnly(66);
+        assertThat(a.domains()).extracting(DomainAssessment::scorePercent).containsOnly(60);
         assertThat(a.coursesToValidate()).isEmpty();
     }
 
     @Test
     void pythonDeveloperSkipsThePythonModule() {
-        PlacementAssessment a = evaluate(answers("llm-apps", 3, 1, 0, 0));
+        // 4/5 = 80 % : une erreur est tolérée.
+        PlacementAssessment a = evaluate(answers("llm-apps", 4, 1, 0, 0));
         assertThat(a.level().id()).isEqualTo("PROGRAMMER");
         assertThat(masteries(a)).containsExactly(Mastery.MASTERED, Mastery.NONE, Mastery.NONE, Mastery.NONE);
         assertThat(a.coursesToValidate()).containsExactlyElementsOf(coursesByStep.get("python"));
@@ -169,7 +191,7 @@ class PlacementRulesTest {
 
     @Test
     void pythonAndMathsStartWithMachineLearning() {
-        PlacementAssessment a = evaluate(answers("ml-engineer", 3, 3, 2, 0));
+        PlacementAssessment a = evaluate(answers("ml-engineer", 5, 4, 3, 0));
         assertThat(a.level().id()).isEqualTo("QUANTITATIVE");
         assertThat(a.coursesToValidate()).containsExactlyElementsOf(
                 concat(coursesByStep.get("python"), coursesByStep.get("mathematics")));
@@ -177,7 +199,7 @@ class PlacementRulesTest {
 
     @Test
     void machineLearningPractitionerStartsWithDeepLearning() {
-        PlacementAssessment a = evaluate(answers("llm-apps", 3, 3, 3, 1));
+        PlacementAssessment a = evaluate(answers("llm-apps", 5, 5, 4, 1));
         assertThat(a.level().id()).isEqualTo("PRACTITIONER");
         assertThat(a.coursesToValidate()).containsExactlyElementsOf(concat(coursesByStep.get("python"),
                 concat(coursesByStep.get("mathematics"), coursesByStep.get("machine-learning"))));
@@ -186,7 +208,7 @@ class PlacementRulesTest {
 
     @Test
     void allFourThemesMasteredStartWithLargeLanguageModels() {
-        PlacementAssessment a = evaluate(answers("llm-apps", 3, 3, 3, 3));
+        PlacementAssessment a = evaluate(answers("llm-apps", 5, 5, 5, 5));
         assertThat(a.level().id()).isEqualTo("DEEP_LEARNER");
         assertThat(a.coursesToValidate()).containsAll(coursesByStep.get("deep-learning"))
                 .noneMatch(c -> c.startsWith("llm-") || c.startsWith("mlops-"));
@@ -194,7 +216,7 @@ class PlacementRulesTest {
 
     @Test
     void masteredThemeAfterAGapValidatesItsModuleButKeepsTheLevel() {
-        PlacementAssessment a = evaluate(answers("ml-engineer", 1, 3, 3, 0));
+        PlacementAssessment a = evaluate(answers("ml-engineer", 1, 5, 5, 0));
         assertThat(a.level().id()).isEqualTo("BEGINNER");
         assertThat(a.coursesToValidate()).containsExactlyElementsOf(
                 concat(coursesByStep.get("mathematics"), coursesByStep.get("machine-learning")));
@@ -202,20 +224,20 @@ class PlacementRulesTest {
 
     @Test
     void reportsScoresPerTheme() {
-        PlacementAssessment a = evaluate(answers("llm-apps", 3, 2, 1, 0));
+        PlacementAssessment a = evaluate(answers("llm-apps", 5, 4, 3, 0));
         assertThat(a.domains()).containsExactly(
-                new DomainAssessment("programming", "Programming", "python", 3, 3, 100, Mastery.MASTERED),
-                new DomainAssessment("math", "Mathematics", "mathematics", 2, 3, 66, Mastery.NONE),
-                new DomainAssessment("ml", "Machine learning", "machine-learning", 1, 3, 33, Mastery.NONE),
-                new DomainAssessment("dl", "Deep learning", "deep-learning", 0, 3, 0, Mastery.NONE));
+                new DomainAssessment("programming", "Programming", "python", 5, 5, 100, Mastery.MASTERED),
+                new DomainAssessment("math", "Mathematics", "mathematics", 4, 5, 80, Mastery.MASTERED),
+                new DomainAssessment("ml", "Machine learning", "machine-learning", 3, 5, 60, Mastery.NONE),
+                new DomainAssessment("dl", "Deep learning", "deep-learning", 0, 5, 0, Mastery.NONE));
     }
 
     @Test
     void wrongAnswersCountLikeIDontKnow() {
-        Map<String, String> answers = new HashMap<>(answers("llm-apps", 3, 0, 0, 0));
+        Map<String, String> answers = new HashMap<>(answers("llm-apps", 4, 0, 0, 0));
         answers.put("programming-len", "four");
         PlacementAssessment a = evaluate(answers);
-        assertThat(a.domains().get(0).correctAnswers()).isEqualTo(2);
+        assertThat(a.domains().get(0).correctAnswers()).isEqualTo(3);
         assertThat(a.domains().get(0).mastery()).isEqualTo(Mastery.NONE);
     }
 

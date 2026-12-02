@@ -79,13 +79,21 @@ services:
     image: learn-ai-web:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:
-      # HTTPS sur 8443 ; 8080 redirige vers HTTPS. Certificat absent du volume => autosigné.
+      # HTTPS sur 8443 ; 8080 redirige vers HTTPS. Certificat absent du volume => autosigné (avertissement du
+      # navigateur) jusqu'à ce qu'un vrai certificat soit copié dans web-certs ou obtenu par le service acme.
       TLS_ENABLED: "true"
       TLS_SERVER_NAME: ${TLS_SERVER_NAME:-localhost}
       HTTPS_PUBLIC_PORT: ${HTTPS_PORT:-443}
+      # HSTS : auto = seulement avec un certificat reconnu par une autorité de confiance (jamais l'autosigné).
+      TLS_HSTS: ${TLS_HSTS:-auto}
+      TLS_HSTS_MAX_AGE: ${TLS_HSTS_MAX_AGE:-31536000}
+      # Certificat remplacé (copie, renouvellement ACME) : Nginx rechargé sous TLS_WATCH_INTERVAL s (0 = jamais).
+      TLS_WATCH_INTERVAL: ${TLS_WATCH_INTERVAL:-60}
     volumes:
-      # Certificat TLS (tls.crt / tls.key) persistant ; y copier le certificat de recette.
+      # Certificat TLS (tls.crt / tls.key) persistant ; y copier le certificat de recette (ou service acme).
       - web-certs:/etc/nginx/certs
+      # Défis ACME HTTP-01 déposés par le service acme (lecture seule ici).
+      - acme-webroot:/var/www/acme:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -93,7 +101,32 @@ services:
       - "${HTTP_PORT:-80}:8080"
       - "${HTTPS_PORT:-443}:8443"
 
+  # Certificat Let's Encrypt automatique (obtention + renouvellement), activé par le profil « acme » :
+  # COMPOSE_PROFILES=acme, TLS_SERVER_NAME (domaine public) et ACME_EMAIL dans .env (voir docs/02-installation.md).
+  acme:
+    profiles: ["acme"]
+    build:
+      context: ./acme
+    image: learn-ai-acme:${APP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      TLS_SERVER_NAME: ${TLS_SERVER_NAME:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      ACME_STAGING: ${ACME_STAGING:-false}
+      ACME_SERVER: ${ACME_SERVER:-}
+      ACME_RENEW_INTERVAL: ${ACME_RENEW_INTERVAL:-43200}
+      TLS_CERT_DIR: /certs
+    volumes:
+      - web-certs:/certs
+      - acme-webroot:/var/www/acme
+      - acme-state:/etc/letsencrypt
+    depends_on:
+      web:
+        condition: service_healthy
+
 volumes:
   mongo-data:
   backend-secrets:
   web-certs:
+  acme-webroot:
+  acme-state:

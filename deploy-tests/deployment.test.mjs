@@ -1,102 +1,165 @@
-// Tests de la configuration de déploiement (sans Docker) : fichiers compose, Dockerfiles, Nginx et TLS.
-// Lancement : node --test deploy-tests/*.test.mjs
+// Tests de la configuration de déploiement (sans Docker) : fichiers compose (parseur YAML + interpolation des
+// variables comme `docker compose config`), Dockerfiles, Nginx (arbre de directives, includes résolus,
+// contextes contrôlés), scripts TLS/HSTS/ACME exécutés dans des dossiers temporaires.
+// Lancement : npm ci --prefix deploy-tests && node --test deploy-tests/*.test.mjs
+// La validation complète (docker compose config, nginx -t dans le conteneur) est faite par
+// scripts/docker-smoke-test.sh (CI, job « images »).
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync } from 'node:fs'
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync, statSync, chmodSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadCompose, interpolate, environmentOf, volumesOf } from './lib/compose.mjs'
+import { parseNginx, resolveIncludes, lint, all, args, serverOn, location, NginxSyntaxError } from './lib/nginx.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => readFileSync(join(ROOT, path), 'utf8')
 const NGINX_DIR = join(ROOT, 'frontend/nginx')
 const SITE_SCRIPT = join(NGINX_DIR, '40-learnai-site.sh')
+const WATCH_SCRIPT = join(NGINX_DIR, 'learnai-cert-watch.sh')
+const ACME_SCRIPT = join(ROOT, 'acme/learnai-acme.sh')
+const ACME_HOOK = join(ROOT, 'acme/learnai-acme-deploy-hook.sh')
+const HEADERS_PATH = '/etc/nginx/learnai-security-headers.conf'
+const hasOpenssl = spawnSync('openssl', ['version']).status === 0
 
-/** Blocs indentés directement sous la clé `key:` (de premier niveau) : { nom: texte du bloc }. */
-function children(yaml, key) {
-  const lines = yaml.split('\n')
-  const start = lines.findIndex((l) => l === `${key}:`)
-  assert.notEqual(start, -1, `clé ${key} absente`)
-  const blocks = {}
-  let current = null
-  for (const line of lines.slice(start + 1)) {
-    if (/^\S/.test(line)) break
-    const m = /^ {2}([\w-]+):\s*$/.exec(line)
-    if (m) {
-      current = m[1]
-      blocks[current] = ''
-    } else if (current) {
-      blocks[current] += `${line}\n`
-    }
-  }
-  return blocks
-}
+const compose = (file, env = {}) => loadCompose(join(ROOT, file), env)
+
+// --- docker compose ---------------------------------------------------------------------------------------
+
+describe('interpolation des variables (règles de docker compose)', () => {
+  test(':- remplace une valeur vide, - seulement une variable absente, $$ échappe', () => {
+    assert.equal(interpolate('${A:-x}', {}), 'x')
+    assert.equal(interpolate('${A:-x}', { A: '' }), 'x')
+    assert.equal(interpolate('${A-x}', { A: '' }), '')
+    assert.equal(interpolate('${A-x}', {}), 'x')
+    assert.equal(interpolate('${A:-x}', { A: 'y' }), 'y')
+    assert.equal(interpolate('$A/${B}', { A: 'a' }), 'a/')
+    assert.equal(interpolate('$$HOME', {}), '$HOME')
+    assert.equal(interpolate('${A:+set}', { A: '1' }), 'set')
+    assert.throws(() => interpolate('${A:?requis}', { A: '' }), /requis/)
+  })
+})
 
 function commonComposeChecks(file) {
-  const yaml = read(file)
-  const services = children(yaml, 'services')
-  assert.deepEqual(Object.keys(services).sort(), ['backend', 'mongo', 'web'])
-  assert.doesNotMatch(yaml, /privileged/)
-  assert.doesNotMatch(yaml, /network_mode/)
-  // Volumes nommés uniquement : aucune source relative ou absolue (dossier de l'hôte).
-  const volumeSources = [...yaml.matchAll(/^\s+- ([^\s:"]+):\/[^\s]*\s*$/gm)].map((m) => m[1])
-  const declared = Object.keys(children(yaml, 'volumes'))
-  assert.ok(volumeSources.length > 0)
-  for (const source of volumeSources) {
-    assert.match(source, /^[\w-]+$/, `${file} : volume ${source} non nommé`)
-    assert.ok(declared.includes(source), `${file} : volume ${source} non déclaré`)
+  const { raw, config } = compose(file)
+  const services = config.services
+  for (const name of ['mongo', 'backend', 'web']) assert.ok(services[name], `${file} : service ${name}`)
+  const declared = Object.keys(config.volumes ?? {})
+  for (const [name, service] of Object.entries(services)) {
+    assert.equal(service.privileged, undefined, `${file} : ${name} privileged`)
+    assert.equal(service.network_mode, undefined, `${file} : ${name} network_mode`)
+    // Volumes nommés uniquement : aucune source relative ou absolue (dossier de l'hôte).
+    for (const v of volumesOf(service)) {
+      assert.match(v.source, /^[\w-]+$/, `${file} : ${name} monte ${v.source} (volume non nommé)`)
+      assert.ok(declared.includes(v.source), `${file} : volume ${v.source} non déclaré`)
+      assert.match(v.target, /^\//)
+    }
   }
-  assert.match(services.mongo, /- mongo-data:\/data\/db/, 'MongoDB sur volume persistant')
-  assert.match(services.mongo, /healthcheck:/)
-  assert.match(services.backend, /context: \.\/backend/)
-  assert.match(services.backend, /MONGODB_HOST: mongo/)
-  assert.match(services.backend, /mongo:\s+condition: service_healthy/)
-  assert.match(services.web, /context: \.\/frontend/)
-  assert.match(services.web, /BASE_HREF:/)
-  assert.match(services.web, /backend:\s+condition: service_healthy/)
-  assert.doesNotMatch(yaml, /JWT_SECRET: \$\{JWT_SECRET:-[^}]/, 'aucun secret par défaut')
-  // Secret JWT persistant : généré dans un fichier sur un volume nommé si JWT_SECRET est vide.
-  assert.match(services.backend, /JWT_SECRET_FILE: \$\{JWT_SECRET_FILE-\/var\/lib\/learnai\/jwt-secret\}/)
-  assert.match(services.backend, /- backend-secrets:\/var\/lib\/learnai/)
-  // Limitation de débit de l'inscription configurable.
-  assert.match(services.backend, /REGISTER_MAX_ATTEMPTS: \$\{REGISTER_MAX_ATTEMPTS:-\d+\}/)
-  assert.match(services.backend, /REGISTER_RATE_WINDOW: \$\{REGISTER_RATE_WINDOW:-PT1H\}/)
-  // MongoDB : image surchargeable (cible mongo:7), contrôle de santé valable pour mongo (4.4) et mongosh (>= 6).
-  assert.match(services.mongo, /image: \$\{MONGO_IMAGE:-mongo:4\.4\}/)
-  assert.match(services.mongo, /command -v mongosh/)
-  assert.match(services.mongo, /mongo --quiet/)
-  // Vérification d'email : SMTP configuré, mot de passe jamais versionné.
+  const { mongo, backend, web } = services
+  assert.deepEqual(volumesOf(mongo), [{ source: 'mongo-data', target: '/data/db', readOnly: false }])
+  assert.equal(mongo.image, 'mongo:4.4', 'MongoDB 4.4 par défaut (machines sans AVX)')
+  assert.equal(compose(file, { MONGO_IMAGE: 'mongo:7' }).config.services.mongo.image, 'mongo:7')
+  const healthcheck = mongo.healthcheck.test.join(' ')
+  assert.match(healthcheck, /command -v mongosh/)
+  assert.match(healthcheck, /mongo --quiet/)
+  assert.equal(backend.build.context, './backend')
+  assert.equal(web.build.context, './frontend')
+  assert.ok('BASE_HREF' in web.build.args)
+  // Ordre de démarrage : mongo sain -> backend sain -> web.
+  assert.equal(backend.depends_on.mongo.condition, 'service_healthy')
+  assert.equal(web.depends_on.backend.condition, 'service_healthy')
+
+  const env = environmentOf(backend)
+  assert.equal(env.MONGODB_HOST, 'mongo')
+  // Aucun secret par défaut (valeurs brutes du fichier).
+  const rawEnv = environmentOf(raw.services.backend)
+  assert.equal(rawEnv.JWT_SECRET, '${JWT_SECRET:-}')
+  assert.equal(rawEnv.MAIL_PASSWORD, '${MAIL_PASSWORD:-}')
   for (const name of ['MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_ADDRESS', 'APP_PUBLIC_URL']) {
-    assert.match(services.backend, new RegExp(`${name}: \\$\\{${name}:-`), `${name} transmis au backend`)
+    assert.match(rawEnv[name], new RegExp(`^\\$\\{${name}:-`), `${name} transmis au backend et surchargeable`)
   }
-  assert.match(services.backend, /MAIL_PASSWORD: \$\{MAIL_PASSWORD:-\}/, 'aucun mot de passe SMTP par défaut')
-  return services
+  assert.match(env.REGISTER_MAX_ATTEMPTS, /^\d+$/)
+  assert.equal(env.REGISTER_RATE_WINDOW, 'PT1H')
+  return config
 }
 
 describe('docker compose', () => {
   test('docker-compose.yml (recette) démarre mongo, backend et web en HTTPS', () => {
-    const services = commonComposeChecks('docker-compose.yml')
-    assert.match(services.web, /TLS_ENABLED: "true"/)
-    assert.match(services.web, /:8443"/, 'port HTTPS publié vers 8443')
-    assert.match(services.web, /:8080"/, 'port HTTP publié (redirection)')
-    assert.match(services.web, /- web-certs:\/etc\/nginx\/certs/)
+    const { services } = commonComposeChecks('docker-compose.yml')
+    const env = environmentOf(services.web)
+    assert.equal(env.TLS_ENABLED, 'true')
+    assert.equal(env.TLS_HSTS, 'auto', 'HSTS seulement avec un certificat de confiance')
+    assert.equal(env.TLS_HSTS_MAX_AGE, '31536000')
+    assert.equal(env.TLS_WATCH_INTERVAL, '60', 'certificat remplacé => rechargement automatique')
+    assert.deepEqual(services.web.ports, ['80:8080', '443:8443'])
+    assert.deepEqual(compose('docker-compose.yml', { HTTP_PORT: '8081', HTTPS_PORT: '8444' }).config.services.web.ports,
+      ['8081:8080', '8444:8443'])
+    assert.equal(environmentOf(compose('docker-compose.yml', { HTTPS_PORT: '8444' }).config.services.web).HTTPS_PUBLIC_PORT, '8444')
+    assert.deepEqual(volumesOf(services.web), [
+      { source: 'web-certs', target: '/etc/nginx/certs', readOnly: false },
+      { source: 'acme-webroot', target: '/var/www/acme', readOnly: true }
+    ])
+  })
+
+  test('JWT_SECRET vide : secret généré une fois dans un fichier du volume backend-secrets (sessions conservées)', () => {
+    const { services } = compose('docker-compose.yml').config
+    const env = environmentOf(services.backend)
+    assert.equal(env.JWT_SECRET, '', 'JWT_SECRET facultatif (démarrage en une commande)')
+    const secretFile = env.JWT_SECRET_FILE
+    assert.equal(secretFile, '/var/lib/learnai/jwt-secret')
+    const mount = volumesOf(services.backend).find((v) => secretFile.startsWith(`${v.target}/`))
+    assert.ok(mount, 'le fichier du secret est sur un volume')
+    assert.equal(mount.source, 'backend-secrets')
+    assert.equal(mount.readOnly, false, 'le backend doit pouvoir y générer le secret')
+    // Un secret fourni dans .env est transmis ; il reste prioritaire sur le fichier (JwtSecrets).
+    assert.equal(environmentOf(compose('docker-compose.yml', { JWT_SECRET: 'x'.repeat(48) }).config.services.backend).JWT_SECRET,
+      'x'.repeat(48))
+    // Même garantie dans l'environnement de test.
+    const devpilot = compose('docker-compose.devpilot.yml').config.services.backend
+    assert.equal(environmentOf(devpilot).JWT_SECRET_FILE, secretFile)
+    assert.ok(volumesOf(devpilot).some((v) => v.source === 'backend-secrets' && secretFile.startsWith(`${v.target}/`)))
+  })
+
+  test('service acme (profil) : certificat Let\'s Encrypt obtenu et renouvelé dans le volume web-certs', () => {
+    const { services, volumes } = compose('docker-compose.yml').config
+    const acme = services.acme
+    assert.deepEqual(acme.profiles, ['acme'], 'désactivé par défaut (localhost : aucun certificat public possible)')
+    assert.equal(acme.build.context, './acme')
+    const env = environmentOf(acme)
+    assert.equal(env.ACME_EMAIL, '')
+    assert.equal(env.ACME_STAGING, 'false')
+    assert.equal(env.ACME_RENEW_INTERVAL, '43200')
+    assert.equal(env.TLS_CERT_DIR, '/certs')
+    assert.equal(env.TLS_SERVER_NAME, environmentOf(services.web).TLS_SERVER_NAME)
+    assert.equal(environmentOf(compose('docker-compose.yml', { TLS_SERVER_NAME: 'learn.example.org' }).config.services.acme)
+      .TLS_SERVER_NAME, 'learn.example.org')
+    assert.deepEqual(volumesOf(acme), [
+      { source: 'web-certs', target: '/certs', readOnly: false },
+      { source: 'acme-webroot', target: '/var/www/acme', readOnly: false },
+      { source: 'acme-state', target: '/etc/letsencrypt', readOnly: false }
+    ])
+    assert.equal(acme.depends_on.web.condition, 'service_healthy', 'le défi HTTP-01 est servi par web')
+    for (const v of ['web-certs', 'acme-webroot', 'acme-state']) assert.ok(v in volumes)
   })
 
   test('le lien de vérification d\'email suit le préfixe de chaque environnement', () => {
-    assert.match(read('docker-compose.yml'), /APP_PUBLIC_URL: \$\{APP_PUBLIC_URL:-\/\}/)
-    assert.match(read('docker-compose.devpilot.yml'), /APP_PUBLIC_URL: \$\{APP_PUBLIC_URL:-\/test\/learn-ai\/\}/)
+    assert.equal(environmentOf(compose('docker-compose.yml').config.services.backend).APP_PUBLIC_URL, '/')
+    assert.equal(environmentOf(compose('docker-compose.devpilot.yml').config.services.backend).APP_PUBLIC_URL, '/test/learn-ai/')
   })
 
   test('docker-compose.devpilot.yml : web en HTTP sur 8080 (expose), aucun port publié', () => {
-    const yaml = read('docker-compose.devpilot.yml')
-    const services = commonComposeChecks('docker-compose.devpilot.yml')
-    assert.doesNotMatch(yaml, /^\s+ports:/m)
-    assert.match(services.web, /expose:\s+- "8080"/)
-    assert.match(services.web, /TLS_ENABLED: "false"/)
-    assert.match(services.web, /BASE_HREF: \$\{BASE_HREF:-\/test\/learn-ai\/\}/)
+    const { services } = commonComposeChecks('docker-compose.devpilot.yml')
+    for (const [name, service] of Object.entries(services)) assert.equal(service.ports, undefined, `${name} publie des ports`)
+    assert.equal(services.acme, undefined)
+    assert.deepEqual(services.web.expose, ['8080'])
+    assert.equal(environmentOf(services.web).TLS_ENABLED, 'false')
+    assert.equal(services.web.build.args.BASE_HREF, '/test/learn-ai/')
   })
 })
+
+// --- Dockerfiles ------------------------------------------------------------------------------------------
 
 describe('Dockerfiles multi-stage', () => {
   for (const dir of ['backend', 'frontend']) {
@@ -116,12 +179,21 @@ describe('Dockerfiles multi-stage', () => {
     assert.match(read('backend/Dockerfile'), /GET \/api\/health/)
   })
 
-  test("l'image web embarque la configuration Nginx et le script TLS", () => {
+  test("l'image web embarque la configuration Nginx, le script TLS et la surveillance du certificat", () => {
     const dockerfile = read('frontend/Dockerfile')
     assert.match(dockerfile, /COPY nginx\/locations\.conf nginx\/http\.conf nginx\/https\.conf \/etc\/nginx\/learnai\//)
     assert.match(dockerfile, /\/docker-entrypoint\.d\/40-learnai-site\.sh/)
-    assert.match(dockerfile, /apk add --no-cache openssl/)
+    assert.match(dockerfile, /COPY --chmod=755 nginx\/learnai-cert-watch\.sh \/usr\/local\/bin\/learnai-cert-watch\.sh/)
+    assert.match(dockerfile, /apk add --no-cache openssl ca-certificates/)
+    assert.match(dockerfile, /\/var\/www\/acme/)
     assert.match(dockerfile, /ARG BASE_HREF=\//)
+  })
+
+  test("l'image acme part d'une version épinglée de certbot et lance le script de renouvellement", () => {
+    const dockerfile = read('acme/Dockerfile')
+    assert.match(dockerfile, /^FROM certbot\/certbot:v\d+\.\d+\.\d+$/m)
+    assert.match(dockerfile, /COPY --chmod=755 learnai-acme\.sh learnai-acme-deploy-hook\.sh \/usr\/local\/bin\//)
+    assert.match(dockerfile, /ENTRYPOINT \["\/usr\/local\/bin\/learnai-acme\.sh"\]/)
   })
 })
 
@@ -134,112 +206,435 @@ describe('image backend', () => {
   })
 })
 
-describe('Nginx', () => {
-  const locations = readFileSync(join(NGINX_DIR, 'locations.conf'), 'utf8')
+// --- Nginx ------------------------------------------------------------------------------------------------
 
-  test('sert le frontend (fallback SPA) et relaie /api vers le backend', () => {
-    assert.match(locations, /root \/usr\/share\/nginx\/html;/)
-    assert.match(locations, /location \/api\/ \{\s+proxy_pass http:\/\/backend:8080;/)
-    assert.match(locations, /proxy_set_header X-Forwarded-Proto \$forwarded_proto;/)
-    // Adresse cliente non falsifiable (limite d'inscription par IP) : jamais $proxy_add_x_forwarded_for.
-    assert.match(locations, /proxy_set_header X-Forwarded-For \$remote_addr;/)
-    assert.doesNotMatch(locations, /\$proxy_add_x_forwarded_for/)
-    assert.match(locations, /try_files \$uri \$uri\/ \/index\.html;/)
+/** Configuration de site parsée, includes résolus (gabarits du dépôt + fichier d'en-têtes donné). */
+function loadSite(text, file, headersFile) {
+  const resolve = (path) => {
+    if (path === HEADERS_PATH) return headersFile
+    if (path.startsWith('/etc/nginx/learnai/')) return join(NGINX_DIR, path.slice('/etc/nginx/learnai/'.length))
+    return null
+  }
+  const site = resolveIncludes(parseNginx(text, file), resolve)
+  assert.deepEqual(lint(site, 'http'), [], 'directives connues, dans leur contexte')
+  assert.equal(JSON.stringify(site).includes('"include"'), false, 'tous les includes sont résolus')
+  return site
+}
+
+const hstsOf = (block) => all(block, 'add_header').filter((d) => d.args[0] === 'Strict-Transport-Security')
+
+/** HSTS présent au niveau du serveur ET dans chaque location qui redéfinit ses en-têtes (héritage Nginx). */
+function assertHstsEverywhere(server, expected) {
+  assert.deepEqual(hstsOf(server).map((d) => d.args), [expected])
+  for (const loc of all(server, 'location')) {
+    if (all(loc.block, 'add_header').length > 0) {
+      assert.deepEqual(hstsOf(loc.block).map((d) => d.args), [expected], `location ${loc.args.join(' ')}`)
+    }
+  }
+}
+
+function assertNoHsts(site) {
+  assert.equal(JSON.stringify(site).includes('Strict-Transport-Security'), false, 'aucun HSTS')
+}
+
+describe('analyseur Nginx (tests du parseur)', () => {
+  test('signale accolade manquante ou en trop, point-virgule manquant et chaîne non terminée', () => {
+    assert.throws(() => parseNginx('server { listen 8080;'), NginxSyntaxError)
+    assert.throws(() => parseNginx('listen 8080; }'), NginxSyntaxError)
+    assert.throws(() => parseNginx('server { listen 8080 }'), NginxSyntaxError)
+    assert.throws(() => parseNginx('add_header X "abc;'), NginxSyntaxError)
   })
 
-  test('mode HTTP : écoute 8080 avec les emplacements communs', () => {
-    const http = readFileSync(join(NGINX_DIR, 'http.conf'), 'utf8')
-    assert.match(http, /listen 8080;/)
-    assert.match(http, /include \/etc\/nginx\/learnai\/locations\.conf;/)
-    assert.doesNotMatch(http, /ssl/)
+  test('signale directive inconnue, contexte interdit et nombre d\'arguments', () => {
+    const errors = lint(parseNginx('server { proxy_pas http://x; proxy_pass http://y; location / { listen 80; } return; }'))
+    assert.equal(errors.length, 4, errors.join('\n'))
+    assert.match(errors.join('\n'), /proxy_pas : directive inconnue/)
+    assert.match(errors.join('\n'), /proxy_pass : interdite dans le contexte server/)
+    assert.match(errors.join('\n'), /listen : interdite dans le contexte location/)
+    assert.match(errors.join('\n'), /return : nombre d'arguments 0/)
   })
 
-  test('mode HTTPS : TLS sur 8443, 8080 redirige vers HTTPS', () => {
-    const https = readFileSync(join(NGINX_DIR, 'https.conf'), 'utf8')
-    assert.match(https, /listen 8443 ssl;/)
-    assert.match(https, /ssl_protocols TLSv1\.2 TLSv1\.3;/)
-    assert.match(https, /return 301 https:\/\/\$host__HTTPS_PORT_SUFFIX__\$request_uri;/)
-    assert.equal(https.match(/include \/etc\/nginx\/learnai\/locations\.conf;/g).length, 1)
+  test('chaînes, commentaires et variables ${…} sont lus correctement', () => {
+    const [d] = parseNginx('# commentaire\nadd_header Cache-Control "public, immutable" always; # fin')
+    assert.deepEqual(d.args, ['Cache-Control', 'public, immutable', 'always'])
+    assert.deepEqual(parseNginx('return 301 https://${host}$request_uri;')[0].args, ['301', 'https://${host}$request_uri'])
   })
 })
 
-describe('script de démarrage 40-learnai-site.sh', () => {
-  const hasOpenssl = spawnSync('openssl', ['version']).status === 0
+describe('Nginx (gabarits)', () => {
+  const emptyHeaders = join(mkdtempSync(join(tmpdir(), 'learnai-headers-')), 'headers.conf')
+  writeFileSync(emptyHeaders, '# vide\n')
+  const http = loadSite(readFileSync(join(NGINX_DIR, 'http.conf'), 'utf8'), 'http.conf', emptyHeaders)
+  const https = loadSite(readFileSync(join(NGINX_DIR, 'https.conf'), 'utf8'), 'https.conf', emptyHeaders)
 
-  function sandbox() {
-    const dir = mkdtempSync(join(tmpdir(), 'learnai-nginx-'))
-    const templates = join(dir, 'templates')
-    mkdirSync(templates)
-    cpSync(NGINX_DIR, templates, { recursive: true })
-    return { dir, templates, target: join(dir, 'default.conf'), certs: join(dir, 'certs') }
+  test('sert le frontend (fallback SPA) et relaie /api vers le backend', () => {
+    const server = serverOn(http, 8080)
+    assert.deepEqual(args(server, 'root'), ['/usr/share/nginx/html'])
+    const api = location(server, '/api/')
+    assert.deepEqual(args(api, 'proxy_pass'), ['http://backend:8080'])
+    const headers = Object.fromEntries(all(api, 'proxy_set_header').map((d) => d.args))
+    assert.equal(headers['X-Forwarded-Proto'], '$forwarded_proto')
+    // Adresse cliente non falsifiable (limite d'inscription par IP) : jamais $proxy_add_x_forwarded_for.
+    assert.equal(headers['X-Forwarded-For'], '$remote_addr')
+    assert.equal(JSON.stringify(http).includes('$proxy_add_x_forwarded_for'), false)
+    assert.deepEqual(args(location(server, '/'), 'try_files'), ['$uri', '$uri/', '/index.html'])
+    assert.deepEqual(args(location(server, '/'), 'add_header'), ['Cache-Control', 'no-store'])
+    assert.deepEqual(args(location(server, '/assets/'), 'expires'), ['1y'])
+    assert.deepEqual(args(location(server, '= /nginx-health'), 'return'), ['200', 'ok\n'])
+  })
+
+  test('mode HTTP : un seul serveur sur 8080 avec les emplacements communs, sans TLS', () => {
+    assert.equal(all(http, 'server').length, 1)
+    assert.deepEqual(all(serverOn(http, 8080), 'listen').map((d) => d.args), [['8080']])
+    assert.equal(JSON.stringify(http).includes('ssl'), false)
+    assertNoHsts(http)
+  })
+
+  test('mode HTTPS : TLS sur 8443, 8080 redirige vers HTTPS et sert les défis ACME', () => {
+    const tls = serverOn(https, 8443)
+    assert.deepEqual(all(tls, 'listen').map((d) => d.args), [['8443', 'ssl']])
+    assert.deepEqual(args(tls, 'http2'), ['on'])
+    assert.deepEqual(args(tls, 'ssl_protocols'), ['TLSv1.2', 'TLSv1.3'])
+    assert.deepEqual(args(tls, 'ssl_certificate'), ['__TLS_CERT_FILE__'])
+    assert.ok(location(tls, '/api/'), 'emplacements communs inclus')
+    const plain = serverOn(https, 8080)
+    assert.deepEqual(args(location(plain, '/'), 'return'), ['301', 'https://$host__HTTPS_PORT_SUFFIX__$request_uri'])
+    assert.equal(location(plain, '/api/'), undefined, 'aucune API en clair')
+    const challenge = location(plain, '^~ /.well-known/acme-challenge/')
+    assert.deepEqual(args(challenge, 'root'), ['/var/www/acme'])
+    assert.deepEqual(args(challenge, 'try_files'), ['$uri', '=404'])
+    assertNoHsts(https)
+  })
+})
+
+// --- Script de démarrage 40-learnai-site.sh et surveillance du certificat ---------------------------------
+
+function sandbox() {
+  const dir = mkdtempSync(join(tmpdir(), 'learnai-nginx-'))
+  const templates = join(dir, 'templates')
+  mkdirSync(templates)
+  cpSync(NGINX_DIR, templates, { recursive: true })
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  // Faux nginx : journalise ses appels ; `-t` échoue si FAKE_NGINX_T_FAILS=1.
+  writeFileSync(join(bin, 'nginx'), `#!/bin/sh\necho "nginx $*" >> "${join(dir, 'nginx.log')}"\n` +
+    `[ "$1" = "-t" ] && [ "\${FAKE_NGINX_T_FAILS:-0}" = "1" ] && { echo "key values mismatch" >&2; exit 1; }\nexit 0\n`)
+  chmodSync(join(bin, 'nginx'), 0o755)
+  return {
+    dir,
+    bin,
+    templates,
+    target: join(dir, 'default.conf'),
+    headers: join(dir, 'security-headers.conf'),
+    certs: join(dir, 'certs'),
+    state: join(dir, 'cert.sum'),
+    nginxLog: () => (existsSync(join(dir, 'nginx.log')) ? readFileSync(join(dir, 'nginx.log'), 'utf8') : '')
   }
+}
 
-  function run(box, env) {
-    return spawnSync('sh', [SITE_SCRIPT], {
+function boxEnv(box, env) {
+  return {
+    PATH: `${box.bin}:${process.env.PATH}`,
+    LEARNAI_NGINX_DIR: box.templates,
+    NGINX_SITE_CONF: box.target,
+    LEARNAI_HEADERS_CONF: box.headers,
+    TLS_CERT_DIR: box.certs,
+    TLS_WATCH_STATE: box.state,
+    TLS_WATCH_INTERVAL: '0',
+    TLS_CA_BUNDLE: join(box.dir, 'aucune-autorite.pem'),
+    LEARNAI_SITE_SCRIPT: SITE_SCRIPT,
+    ...env
+  }
+}
+
+const run = (box, env) => spawnSync('sh', [SITE_SCRIPT], { encoding: 'utf8', env: boxEnv(box, env) })
+const watchOnce = (box, env) => spawnSync('sh', [WATCH_SCRIPT, '--once'], { encoding: 'utf8', env: boxEnv(box, env) })
+const site = (box) => loadSite(readFileSync(box.target, 'utf8'), box.target, box.headers)
+
+function withBox(fn) {
+  const box = sandbox()
+  try {
+    fn(box)
+  } finally {
+    rmSync(box.dir, { recursive: true, force: true })
+  }
+}
+
+/** Autorité de test + certificat qu'elle signe (= certificat « reconnu » si TLS_CA_BUNDLE pointe sur ca.crt). */
+function trustedCertificate(dir) {
+  const ssl = (...a) => {
+    const r = spawnSync('openssl', a, { cwd: dir, encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+  }
+  ssl('req', '-x509', '-nodes', '-newkey', 'rsa:2048', '-days', '30', '-subj', '/CN=Test CA', '-keyout', 'ca.key', '-out', 'ca.crt')
+  ssl('req', '-new', '-nodes', '-newkey', 'rsa:2048', '-subj', '/CN=recette.example', '-keyout', 'leaf.key', '-out', 'leaf.csr')
+  ssl('x509', '-req', '-in', 'leaf.csr', '-CA', 'ca.crt', '-CAkey', 'ca.key', '-CAcreateserial', '-days', '30', '-out', 'leaf.crt')
+  return { ca: join(dir, 'ca.crt'), crt: join(dir, 'leaf.crt'), key: join(dir, 'leaf.key') }
+}
+
+function installCertificate(box, { crt, key }) {
+  mkdirSync(box.certs, { recursive: true })
+  cpSync(crt, join(box.certs, 'tls.crt'))
+  cpSync(key, join(box.certs, 'tls.key'))
+}
+
+const HSTS = ['Strict-Transport-Security', 'max-age=31536000', 'always']
+
+describe('script de démarrage 40-learnai-site.sh', () => {
+  test('par défaut : configuration HTTP, aucun HSTS (assuré par le proxy amont)', () => withBox((box) => {
+    const result = run(box, {})
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(readFileSync(box.target, 'utf8'), readFileSync(join(NGINX_DIR, 'http.conf'), 'utf8'))
+    assert.ok(!existsSync(box.certs), 'aucun certificat généré en HTTP')
+    assertNoHsts(site(box))
+  }))
+
+  test('TLS sans certificat : autosigné généré, configuration HTTPS complète, SANS HSTS', { skip: !hasOpenssl && 'openssl absent' }, () => withBox((box) => {
+    const result = run(box, { TLS_ENABLED: 'true', TLS_SERVER_NAME: 'recette.example', HTTPS_PUBLIC_PORT: '8443' })
+    assert.equal(result.status, 0, result.stderr)
+    const conf = readFileSync(box.target, 'utf8')
+    assert.doesNotMatch(conf, /__\w+__/, 'aucun marqueur restant')
+    const parsed = site(box)
+    const tls = serverOn(parsed, 8443)
+    assert.deepEqual(args(tls, 'ssl_certificate'), [join(box.certs, 'tls.crt')])
+    assert.deepEqual(args(tls, 'ssl_certificate_key'), [join(box.certs, 'tls.key')])
+    assert.deepEqual(args(location(serverOn(parsed, 8080), '/'), 'return'), ['301', 'https://$host:8443$request_uri'])
+    // Autosigné : HSTS empêcherait d'accepter l'avertissement du navigateur.
+    assertNoHsts(parsed)
+    assert.match(result.stdout, /HSTS désactivé/)
+    const subject = spawnSync('openssl', ['x509', '-noout', '-subject', '-in', join(box.certs, 'tls.crt')], { encoding: 'utf8' })
+    assert.equal(subject.status, 0)
+    assert.match(subject.stdout, /CN\s*=\s*recette\.example/)
+    assert.equal((statSync(join(box.certs, 'tls.key')).mode & 0o777), 0o600)
+    assert.ok(readFileSync(box.state, 'utf8').trim().length > 0, 'empreinte initiale pour la surveillance')
+  }))
+
+  test('certificat reconnu par une autorité : HSTS dans le serveur 8443 et dans chaque location', { skip: !hasOpenssl && 'openssl absent' }, () => withBox((box) => {
+    const cert = trustedCertificate(box.dir)
+    installCertificate(box, cert)
+    const result = run(box, { TLS_ENABLED: 'true', TLS_CA_BUNDLE: cert.ca })
+    assert.equal(result.status, 0, result.stderr)
+    const parsed = site(box)
+    assertHstsEverywhere(serverOn(parsed, 8443), HSTS)
+    assert.deepEqual(hstsOf(serverOn(parsed, 8080)), [], 'pas de HSTS sur HTTP (ignoré par les navigateurs)')
+    assert.equal(readFileSync(join(box.certs, 'tls.crt'), 'utf8'), readFileSync(cert.crt, 'utf8'), 'certificat conservé')
+  }))
+
+  test('TLS_HSTS_MAX_AGE personnalisé et TLS_HSTS=false respectés', { skip: !hasOpenssl && 'openssl absent' }, () => withBox((box) => {
+    const cert = trustedCertificate(box.dir)
+    installCertificate(box, cert)
+    assert.equal(run(box, { TLS_ENABLED: 'true', TLS_CA_BUNDLE: cert.ca, TLS_HSTS_MAX_AGE: '600' }).status, 0)
+    assertHstsEverywhere(serverOn(site(box), 8443), ['Strict-Transport-Security', 'max-age=600', 'always'])
+    assert.equal(run(box, { TLS_ENABLED: 'true', TLS_CA_BUNDLE: cert.ca, TLS_HSTS: 'false' }).status, 0)
+    assertNoHsts(site(box))
+  }))
+
+  test('TLS_HSTS=true force HSTS même avec un certificat non reconnu (avec avertissement)', { skip: !hasOpenssl && 'openssl absent' }, () => withBox((box) => {
+    const result = run(box, { TLS_ENABLED: 'true', TLS_HSTS: 'true' })
+    assert.equal(result.status, 0, result.stderr)
+    assertHstsEverywhere(serverOn(site(box), 8443), HSTS)
+    assert.match(result.stdout, /HSTS forcé avec un certificat non reconnu/)
+  }))
+
+  test('TLS avec certificat fourni : conservé tel quel, redirection vers le port 443 sans suffixe', () => withBox((box) => {
+    mkdirSync(box.certs)
+    writeFileSync(join(box.certs, 'tls.crt'), 'CERTIFICAT FOURNI')
+    writeFileSync(join(box.certs, 'tls.key'), 'CLE FOURNIE')
+    const result = run(box, { TLS_ENABLED: 'true' })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(readFileSync(join(box.certs, 'tls.crt'), 'utf8'), 'CERTIFICAT FOURNI')
+    const parsed = site(box)
+    assert.deepEqual(args(location(serverOn(parsed, 8080), '/'), 'return'), ['301', 'https://$host$request_uri'])
+    assertNoHsts(parsed)
+  }))
+
+  for (const [name, env, message] of [
+    ['TLS_ENABLED invalide', { TLS_ENABLED: 'peut-etre' }, /TLS_ENABLED/],
+    ['TLS_HSTS invalide', { TLS_ENABLED: 'true', TLS_HSTS: 'oui' }, /TLS_HSTS/],
+    ['TLS_HSTS_MAX_AGE invalide', { TLS_ENABLED: 'true', TLS_HSTS_MAX_AGE: '1an' }, /TLS_HSTS_MAX_AGE/],
+    ['TLS_WATCH_INTERVAL invalide', { TLS_ENABLED: 'true', TLS_WATCH_INTERVAL: '-1' }, /TLS_WATCH_INTERVAL/]
+  ]) {
+    test(`${name} : échec du démarrage`, () => withBox((box) => {
+      const result = run(box, env)
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, message)
+      assert.ok(!existsSync(box.target))
+    }))
+  }
+})
+
+describe('surveillance du certificat (learnai-cert-watch.sh)', { skip: !hasOpenssl && 'openssl absent' }, () => {
+  test('certificat inchangé : rien n\'est rechargé', () => withBox((box) => {
+    assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
+    const result = watchOnce(box, { TLS_ENABLED: 'true' })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(box.nginxLog(), '')
+  }))
+
+  test('vrai certificat copié dans le volume : configuration régénérée avec HSTS, validée puis rechargée', () => withBox((box) => {
+    const cert = trustedCertificate(box.dir)
+    const env = { TLS_ENABLED: 'true', TLS_CA_BUNDLE: cert.ca }
+    assert.equal(run(box, env).status, 0)
+    assertNoHsts(site(box))
+    installCertificate(box, cert)
+
+    const result = watchOnce(box, env)
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.equal(box.nginxLog(), 'nginx -t\nnginx -s reload\n')
+    assertHstsEverywhere(serverOn(site(box), 8443), HSTS)
+    assert.match(result.stdout, /Nginx rechargé avec le nouveau certificat/)
+    // Contrôle suivant : plus rien à faire.
+    assert.equal(watchOnce(box, env).status, 0)
+    assert.equal(box.nginxLog(), 'nginx -t\nnginx -s reload\n')
+  }))
+
+  test('paire refusée par nginx -t (copie en cours) : pas de rechargement, nouvel essai au contrôle suivant', () => withBox((box) => {
+    const cert = trustedCertificate(box.dir)
+    const env = { TLS_ENABLED: 'true', TLS_CA_BUNDLE: cert.ca }
+    assert.equal(run(box, env).status, 0)
+    const before = readFileSync(box.state, 'utf8')
+    installCertificate(box, cert)
+    const refused = watchOnce(box, { ...env, FAKE_NGINX_T_FAILS: '1' })
+    assert.notEqual(refused.status, 0)
+    assert.match(refused.stdout, /refusée par nginx -t/)
+    assert.equal(box.nginxLog(), 'nginx -t\n')
+    assert.equal(readFileSync(box.state, 'utf8'), before, 'empreinte inchangée => nouvel essai')
+    assert.equal(watchOnce(box, env).status, 0)
+    assert.equal(box.nginxLog(), 'nginx -t\nnginx -t\nnginx -s reload\n')
+  }))
+
+  test('certificat supprimé : configuration conservée', () => withBox((box) => {
+    assert.equal(run(box, { TLS_ENABLED: 'true' }).status, 0)
+    rmSync(join(box.certs, 'tls.crt'))
+    const result = watchOnce(box, { TLS_ENABLED: 'true' })
+    assert.equal(result.status, 0)
+    assert.equal(box.nginxLog(), '')
+  }))
+})
+
+// --- Service acme -----------------------------------------------------------------------------------------
+
+describe('service acme (learnai-acme.sh, certbot simulé)', () => {
+  // Faux certbot : journalise ses arguments ; `certonly` crée la lignée puis appelle le crochet comme certbot.
+  const FAKE_CERTBOT = `#!/bin/sh
+echo "certbot $*" >> "$FAKE_LOG"
+[ "\${FAKE_CERTBOT_FAILS:-0}" = "1" ] && exit 1
+config=""; hook=""; name=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --config-dir) config="$2"; shift 2 ;;
+    --deploy-hook) hook="$2"; shift 2 ;;
+    --cert-name) name="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+lineage="$config/live/$name"
+mkdir -p "$lineage"
+echo "CHAINE OBTENUE" > "$lineage/fullchain.pem"
+echo "CLE OBTENUE" > "$lineage/privkey.pem"
+RENEWED_LINEAGE="$lineage" "$hook"
+`
+
+  function acme(env) {
+    const dir = mkdtempSync(join(tmpdir(), 'learnai-acme-'))
+    const certbot = join(dir, 'certbot')
+    writeFileSync(certbot, FAKE_CERTBOT)
+    chmodSync(certbot, 0o755)
+    const log = join(dir, 'certbot.log')
+    writeFileSync(log, '')
+    const paths = { dir, config: join(dir, 'letsencrypt'), certs: join(dir, 'certs'), webroot: join(dir, 'webroot') }
+    const result = spawnSync('sh', [ACME_SCRIPT], {
       encoding: 'utf8',
       env: {
         PATH: process.env.PATH,
-        LEARNAI_NGINX_DIR: box.templates,
-        NGINX_SITE_CONF: box.target,
-        TLS_CERT_DIR: box.certs,
-        ...env
+        CERTBOT: certbot,
+        FAKE_LOG: log,
+        ACME_ONCE: '1',
+        ACME_CONFIG_DIR: paths.config,
+        ACME_WEBROOT: paths.webroot,
+        ACME_DEPLOY_HOOK: ACME_HOOK,
+        TLS_CERT_DIR: paths.certs,
+        TLS_SERVER_NAME: 'learn.example.org',
+        ACME_EMAIL: 'admin@example.org',
+        ...(typeof env === 'function' ? env(paths) : env)
+      }
+    })
+    return { ...result, paths, calls: readFileSync(log, 'utf8'), cleanup: () => rmSync(dir, { recursive: true, force: true }) }
+  }
+
+  test('obtient le certificat par défi HTTP-01 (webroot) et l\'installe dans le volume web-certs', () => {
+    const r = acme({})
+    try {
+      assert.equal(r.status, 0, r.stdout + r.stderr)
+      assert.match(r.calls, /^certbot certonly --non-interactive --config-dir \S+ --webroot -w \S+webroot --deploy-hook \S+learnai-acme-deploy-hook\.sh --agree-tos --email admin@example\.org --no-eff-email --keep-until-expiring --cert-name learnai -d learn\.example\.org$/m)
+      assert.doesNotMatch(r.calls, /--test-cert/)
+      assert.equal(readFileSync(join(r.paths.certs, 'tls.crt'), 'utf8'), 'CHAINE OBTENUE\n')
+      assert.equal(readFileSync(join(r.paths.certs, 'tls.key'), 'utf8'), 'CLE OBTENUE\n')
+      assert.equal(statSync(join(r.paths.certs, 'tls.key')).mode & 0o777, 0o600)
+      assert.equal(existsSync(join(r.paths.certs, '.tls.crt.new')), false, 'aucun fichier temporaire restant')
+    } finally {
+      r.cleanup()
+    }
+  })
+
+  test('ACME_STAGING et ACME_SERVER sont transmis à certbot', () => {
+    const r = acme({ ACME_STAGING: 'true', ACME_SERVER: 'https://acme.example.org/directory' })
+    try {
+      assert.equal(r.status, 0, r.stderr)
+      assert.match(r.calls, /--test-cert --server https:\/\/acme\.example\.org\/directory/)
+    } finally {
+      r.cleanup()
+    }
+  })
+
+  test('certificat déjà obtenu : recopié au démarrage (volume web-certs recréé)', () => {
+    const r = acme((paths) => {
+      mkdirSync(join(paths.config, 'live/learnai'), { recursive: true })
+      writeFileSync(join(paths.config, 'live/learnai/fullchain.pem'), 'ANCIENNE CHAINE\n')
+      writeFileSync(join(paths.config, 'live/learnai/privkey.pem'), 'ANCIENNE CLE\n')
+      return { FAKE_CERTBOT_FAILS: '1' }
+    })
+    try {
+      assert.equal(r.status, 0, r.stderr)
+      assert.equal(readFileSync(join(r.paths.certs, 'tls.crt'), 'utf8'), 'ANCIENNE CHAINE\n')
+      assert.match(r.stdout, /échec de l'obtention/, 'échec de certbot journalisé, service maintenu')
+    } finally {
+      r.cleanup()
+    }
+  })
+
+  for (const [name, env, message] of [
+    ['ACME_EMAIL absent', { ACME_EMAIL: '' }, /ACME_EMAIL est requis/],
+    ['ACME_EMAIL invalide', { ACME_EMAIL: 'admin' }, /ACME_EMAIL invalide/],
+    ['localhost', { TLS_SERVER_NAME: 'localhost' }, /nom de domaine public/],
+    ['nom sans domaine', { TLS_SERVER_NAME: 'recette' }, /nom de domaine public/],
+    ['adresse IP', { TLS_SERVER_NAME: '203.0.113.10' }, /pas une adresse IP/],
+    ['ACME_STAGING invalide', { ACME_STAGING: 'oui' }, /ACME_STAGING/],
+    ['ACME_RENEW_INTERVAL nul', { ACME_RENEW_INTERVAL: '0' }, /ACME_RENEW_INTERVAL/]
+  ]) {
+    test(`${name} : refus explicite, aucun appel à l'autorité`, () => {
+      const r = acme(env)
+      try {
+        assert.notEqual(r.status, 0)
+        assert.match(r.stderr, message)
+        assert.equal(r.calls, '')
+      } finally {
+        r.cleanup()
       }
     })
   }
+})
 
-  test('par défaut : configuration HTTP', () => {
-    const box = sandbox()
-    try {
-      const result = run(box, {})
-      assert.equal(result.status, 0, result.stderr)
-      assert.equal(readFileSync(box.target, 'utf8'), readFileSync(join(NGINX_DIR, 'http.conf'), 'utf8'))
-      assert.ok(!existsSync(box.certs), 'aucun certificat généré en HTTP')
-    } finally {
-      rmSync(box.dir, { recursive: true, force: true })
-    }
-  })
+// --- Intégration continue ---------------------------------------------------------------------------------
 
-  test('TLS sans certificat : certificat autosigné généré et configuration HTTPS complète', { skip: !hasOpenssl && 'openssl absent' }, () => {
-    const box = sandbox()
-    try {
-      const result = run(box, { TLS_ENABLED: 'true', TLS_SERVER_NAME: 'recette.example', HTTPS_PUBLIC_PORT: '8443' })
-      assert.equal(result.status, 0, result.stderr)
-      const conf = readFileSync(box.target, 'utf8')
-      assert.doesNotMatch(conf, /__\w+__/, 'aucun marqueur restant')
-      assert.match(conf, new RegExp(`ssl_certificate ${join(box.certs, 'tls.crt')};`))
-      assert.match(conf, new RegExp(`ssl_certificate_key ${join(box.certs, 'tls.key')};`))
-      assert.match(conf, /return 301 https:\/\/\$host:8443\$request_uri;/)
-      const subject = spawnSync('openssl', ['x509', '-noout', '-subject', '-in', join(box.certs, 'tls.crt')], { encoding: 'utf8' })
-      assert.equal(subject.status, 0)
-      assert.match(subject.stdout, /CN\s*=\s*recette\.example/)
-    } finally {
-      rmSync(box.dir, { recursive: true, force: true })
-    }
-  })
-
-  test('TLS avec certificat fourni : conservé tel quel, redirection vers le port 443 sans suffixe', () => {
-    const box = sandbox()
-    try {
-      mkdirSync(box.certs)
-      writeFileSync(join(box.certs, 'tls.crt'), 'CERTIFICAT FOURNI')
-      writeFileSync(join(box.certs, 'tls.key'), 'CLE FOURNIE')
-      const result = run(box, { TLS_ENABLED: 'true' })
-      assert.equal(result.status, 0, result.stderr)
-      assert.equal(readFileSync(join(box.certs, 'tls.crt'), 'utf8'), 'CERTIFICAT FOURNI')
-      assert.match(readFileSync(box.target, 'utf8'), /return 301 https:\/\/\$host\$request_uri;/)
-    } finally {
-      rmSync(box.dir, { recursive: true, force: true })
-    }
-  })
-
-  test('valeur TLS_ENABLED invalide : échec du démarrage', () => {
-    const box = sandbox()
-    try {
-      const result = run(box, { TLS_ENABLED: 'peut-etre' })
-      assert.notEqual(result.status, 0)
-      assert.ok(!existsSync(box.target))
-    } finally {
-      rmSync(box.dir, { recursive: true, force: true })
-    }
+describe('CI et vérification locale', () => {
+  test('les dépendances des tests de déploiement sont installées avant leur exécution', () => {
+    const { config } = loadCompose(join(ROOT, '.github/workflows/ci.yml'))
+    const runs = config.jobs.deployment.steps.map((s) => s.run).filter(Boolean)
+    const install = runs.findIndex((r) => r.includes('npm ci --prefix deploy-tests'))
+    const tests = runs.findIndex((r) => r.includes('node --test deploy-tests/*.test.mjs'))
+    assert.ok(install >= 0 && tests > install, runs.join('\n'))
+    const verify = read('devpilot-verify.sh')
+    assert.ok(verify.indexOf('npm ci --prefix "$ROOT/deploy-tests"') < verify.indexOf('node --test "$ROOT"/deploy-tests'))
   })
 })

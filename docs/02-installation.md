@@ -35,7 +35,7 @@
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
 | `ROADMAP_CACHE_TTL` | `PT5M` | Durée de vie du cache mémoire de la structure des roadmaps (format ISO-8601). Vidé à chaque chargement ; une modification faite directement en base est prise en compte au plus tard après ce délai. `PT0S` désactive le cache. |
-| `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : de 10 à 15 questions et moins de 10 minutes estimées, sinon le démarrage échoue. |
+| `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : de 10 à 21 questions, au moins 5 questions par thème et moins de 10 minutes estimées, sinon le démarrage échoue. |
 | `MAIL_HOST` | vide | Serveur SMTP des emails de vérification (ex. `smtp.ionos.fr`). Vide : aucun email envoyé, le lien de vérification est écrit dans le journal du backend (développement uniquement). |
 | `MAIL_PORT` | `587` | Port SMTP (587 avec STARTTLS, 465 avec `MAIL_SSL=true`) |
 | `MAIL_PROTOCOL` | `smtp` | Protocole JavaMail |
@@ -88,7 +88,13 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `MONGODB_DATABASE` | `learnai` | Recette uniquement : nom de la base |
 | `HTTP_PORT` | `80` | Recette uniquement : port publié en HTTP (redirige vers HTTPS) |
 | `HTTPS_PORT` | `443` | Recette uniquement : port publié en HTTPS (utilisé aussi dans la redirection) |
-| `TLS_SERVER_NAME` | `localhost` | Recette uniquement : nom DNS du certificat autosigné généré si aucun certificat n'est fourni |
+| `TLS_SERVER_NAME` | `localhost` | Recette uniquement : nom DNS du certificat autosigné généré si aucun certificat n'est fourni, et domaine du certificat Let's Encrypt (service `acme`) |
+| `TLS_HSTS`, `TLS_HSTS_MAX_AGE`, `TLS_WATCH_INTERVAL` | `auto`, `31536000`, `60` | Recette uniquement : transmis au conteneur web (voir ci-dessous) |
+| `COMPOSE_PROFILES` | vide | `acme` : démarre aussi le service `acme` (certificat Let's Encrypt automatique) |
+| `ACME_EMAIL` | vide | Service `acme` : adresse de contact de l'autorité (obligatoire avec le profil `acme`) |
+| `ACME_STAGING` | `false` | Service `acme` : `true` = autorité de test de Let's Encrypt (certificat non reconnu, pour valider la procédure sans atteindre les limites de l'autorité) |
+| `ACME_SERVER` | vide | Service `acme` : URL d'annuaire ACME d'une autre autorité (facultatif) |
+| `ACME_RENEW_INTERVAL` | `43200` | Service `acme` : secondes entre deux tentatives de renouvellement (certbot ne renouvelle qu'à moins de 30 jours de l'expiration) |
 | `APP_VERSION` | `latest` | Recette uniquement : étiquette des images construites (`learn-ai-backend`, `learn-ai-web`) |
 
 ### Conteneur web (Nginx)
@@ -99,6 +105,10 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | `/etc/nginx/certs/tls.crt`, `/etc/nginx/certs/tls.key` | Certificat (chaîne complète) et clé privée au format PEM |
 | `TLS_SERVER_NAME` | `localhost` | Nom placé dans le certificat autosigné |
 | `HTTPS_PUBLIC_PORT` | `443` | Port HTTPS vu par le navigateur, utilisé dans la redirection HTTP → HTTPS |
+| `TLS_HSTS` | `auto` | En-tête `Strict-Transport-Security` en HTTPS. `auto` : envoyé seulement si le certificat est reconnu par une autorité de `TLS_CA_BUNDLE` (jamais avec le certificat autosigné, sinon l'avertissement du navigateur ne pourrait plus être accepté). `true` : toujours (déconseillé sans vrai certificat). `false` : jamais. Toute autre valeur empêche le démarrage. Sans effet en HTTP (`TLS_ENABLED=false` : le proxy amont s'en charge). |
+| `TLS_HSTS_MAX_AGE` | `31536000` (1 an) | Durée `max-age` de HSTS, en secondes (pas de `includeSubDomains`) |
+| `TLS_CA_BUNDLE` | `/etc/ssl/certs/ca-certificates.crt` | Autorités de confiance utilisées par `TLS_HSTS=auto` |
+| `TLS_WATCH_INTERVAL` | `60` | En HTTPS : toutes les N secondes, si `tls.crt`/`tls.key` ont changé, la configuration est régénérée (HSTS compris), validée par `nginx -t` puis Nginx est rechargé sans coupure. `0` : pas de surveillance (redémarrer `web` après un changement). |
 
 ## Démarrage en développement
 
@@ -156,7 +166,7 @@ Le questionnaire est décrit dans `backend/src/main/resources/placement/ai-engin
 - `goalQuestion` : question d'objectif ; chaque option a un libellé et un conseil (`focus`) affiché avec le résultat.
 - `domains` : la banque de questions par thème, un thème par module de la roadmap (`stepId`, un seul thème par module), dans l'ordre de la roadmap ; `knowledge` contient les questions du thème (`correctOptionId` désigne la bonne réponse, jamais envoyée au navigateur ; prévoir une option `idk` « I don't know »). Un thème dont le score atteint 80 % valide tous les cours de son module.
 - `levels` : niveaux de départ, un par nombre de thèmes maîtrisés à la suite (0 à nombre de thèmes).
-- `estimatedSeconds` : durée estimée de chaque question ; le total doit rester sous 10 minutes et le nombre de questions (objectif compris) entre 10 et 15.
+- `estimatedSeconds` : durée estimée de chaque question ; le total doit rester sous 10 minutes et le nombre de questions (objectif compris) entre 10 et 21 ; chaque thème compte au moins 5 questions (une erreur tolérée au seuil de 80 %).
 
 Le fichier est relu à chaque démarrage. Chaque contenu différent est une nouvelle version (empreinte calculée automatiquement, rien à incrémenter à la main), copiée dans la collection `placement_questionnaires` : modifier le fichier ne change pas l'affichage des résultats déjà enregistrés, qui gardent les libellés de leur version. Les résultats sont stockés dans la collection `placement_results` ; le choix d'ignorer le questionnaire dans `placement_skips`.
 
@@ -176,7 +186,7 @@ docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml down -v
 
   La surcharge `e2e/docker-compose.e2e.yml` charge une roadmap de 100 modules (vraie roadmap + cours supplémentaires) et vide `MAIL_HOST` (le lien de vérification est lu dans le journal du backend). Variables : `E2E_BASE_URL` (défaut `https://localhost`), `E2E_LOGS_CMD`. À ne pas utiliser sur une base de recette réelle (la roadmap est remplacée).
 - Interface seule : `cd frontend && npm test`.
-- Configuration de déploiement seule : `node --test deploy-tests/*.test.mjs` (fichiers compose, Dockerfiles, Nginx, script TLS ; `openssl` requis pour le test de génération de certificat, ignoré sinon ; logique du script de démarrage Docker avec `docker` et `curl` simulés).
+- Configuration de déploiement seule : `npm ci --prefix deploy-tests && node --test deploy-tests/*.test.mjs` (fichiers compose lus par un vrai parseur YAML avec interpolation des variables, Dockerfiles, configuration Nginx analysée en arbre de directives, scripts TLS/HSTS, surveillance du certificat et service `acme` avec `nginx`/`certbot` simulés ; `openssl` requis pour les tests de certificats, ignorés sinon ; logique du script de démarrage Docker avec `docker` et `curl` simulés).
 - Démarrage réel des conteneurs (Docker et Docker Compose v2 requis, ports 18080 et 18443 libres) : `scripts/docker-smoke-test.sh`, ou `DOCKER_SMOKE=1 ./devpilot-verify.sh` pour l'ajouter à la vérification complète. Le script valide les deux fichiers compose, construit et démarre la pile de recette (projet `learn-ai-smoke`, ports de test, volumes séparés de la recette) jusqu'à ce que tous les services soient « healthy », puis contrôle : `/api/health` en HTTPS (`{"status":"UP"}`), la page d'accueil, la redirection HTTP → HTTPS (301 avec la bonne adresse `Location`), le cookie CSRF (`Secure`, `SameSite=Strict`) et le refus d'un POST sans jeton (403) puis son acceptation avec jeton (401 pour un compte inconnu : en-têtes et cookies bien relayés par Nginx). Il démarre ensuite la pile DevPilot (projet `learn-ai-smoke-devpilot`) et vérifie depuis le conteneur `web` la santé et le préfixe `/test/learn-ai/`. Tout est arrêté et les volumes de test supprimés à la fin ; en cas d'échec, les journaux des conteneurs sont affichés et le code de sortie est non nul. Variables : `SMOKE_HTTP_PORT`, `SMOKE_HTTPS_PORT`, `SMOKE_PROJECT`, `SMOKE_DEVPILOT=0` (recette seule), `SMOKE_KEEP=1` (laisser les piles démarrées), `SMOKE_WAIT_TIMEOUT` (300 s), `MONGO_IMAGE`.
 
 ## Intégration continue
@@ -222,19 +232,33 @@ Services démarrés :
 |---|---|
 | `mongo` | Base MongoDB, données dans le volume nommé `mongo-data` |
 | `backend` | API Spring Boot (port 8080 interne, non publié) ; secret JWT généré dans le volume `backend-secrets` |
-| `web` | Nginx : HTTPS (port 443 → 8443), HTTP (port 80 → 8080, redirection permanente vers HTTPS) ; sert l'interface et relaie `/api/` vers `backend` |
+| `web` | Nginx : HTTPS (port 443 → 8443), HTTP (port 80 → 8080, redirection permanente vers HTTPS, sauf défis ACME) ; sert l'interface et relaie `/api/` vers `backend` |
+| `acme` | Profil `acme` seulement : certbot, obtient et renouvelle le certificat Let's Encrypt (volumes `web-certs`, `acme-webroot`, `acme-state`) |
 
 ### Certificat TLS
 
-Au premier démarrage, si le volume `web-certs` ne contient pas de certificat, un certificat **autosigné** est généré pour `TLS_SERVER_NAME` (le navigateur affiche un avertissement : acceptable en recette uniquement). Pour installer un vrai certificat (ex. Let's Encrypt ou autorité interne) :
+Au premier démarrage, si le volume `web-certs` ne contient pas de certificat, un certificat **autosigné** est généré pour `TLS_SERVER_NAME` : le navigateur affiche un avertissement (acceptable en recette sur `localhost`) et **aucun en-tête HSTS** n'est envoyé. Deux façons d'avoir un vrai certificat, sans redémarrage ni coupure (le conteneur `web` détecte le changement sous `TLS_WATCH_INTERVAL` secondes, vérifie la configuration avec `nginx -t`, active HSTS si le certificat est reconnu, puis se recharge) :
 
-```bash
-docker compose cp fullchain.pem web:/etc/nginx/certs/tls.crt
-docker compose cp privkey.pem web:/etc/nginx/certs/tls.key
-docker compose restart web
-```
+1. **Automatique avec Let's Encrypt** (serveur joignable depuis Internet sur le port 80 sous un nom de domaine public). Dans `.env` :
 
-Le certificat est conservé dans le volume `web-certs` entre les redémarrages. Pour revenir au certificat autosigné, supprimer ces deux fichiers puis redémarrer `web`.
+   ```bash
+   COMPOSE_PROFILES=acme
+   TLS_SERVER_NAME=learn.example.org
+   ACME_EMAIL=admin@example.org
+   # ACME_STAGING=true   # pour un premier essai (certificat de test, non reconnu)
+   ```
+
+   puis `docker compose up -d --build`. Le service `acme` (certbot) obtient le certificat par défi HTTP-01 (fichiers déposés dans le volume `acme-webroot`, servis par Nginx sous `/.well-known/acme-challenge/` sur le port 80), le copie dans `web-certs`, puis tente un renouvellement toutes les 12 heures (effectif à moins de 30 jours de l'expiration). Son état (compte ACME, certificats) est conservé dans le volume `acme-state`. Journal : `docker compose logs acme`. `localhost`, une adresse IP ou un nom sans domaine sont refusés au démarrage du service.
+2. **Manuellement** (autorité interne, certificat acheté) :
+
+   ```bash
+   docker compose cp fullchain.pem web:/etc/nginx/certs/tls.crt
+   docker compose cp privkey.pem web:/etc/nginx/certs/tls.key
+   ```
+
+   Pour une autorité interne, HSTS reste désactivé en mode `auto` (autorité inconnue du conteneur) : `TLS_HSTS=true` pour le forcer. Un certificat copié manuellement n'est pas renouvelé automatiquement.
+
+Le certificat est conservé dans le volume `web-certs` entre les redémarrages. Pour revenir au certificat autosigné (et sans HSTS), supprimer ces deux fichiers puis redémarrer `web`. Attention : un navigateur qui a reçu HSTS refuse ensuite tout certificat non reconnu pour ce nom pendant `TLS_HSTS_MAX_AGE`.
 
 ### Mise à jour
 
@@ -279,5 +303,7 @@ docker compose exec -T mongo mongorestore --drop --archive < learnai-AAAA-MM-JJ.
 ```
 
 Ajouter `-f docker-compose.devpilot.yml` après `docker compose` pour l'environnement de test.
+
+Autres volumes à conserver : `backend-secrets` (secret JWT : le perdre déconnecte toutes les sessions), `web-certs` (certificat TLS) et, avec le profil `acme`, `acme-state` (compte et certificats Let's Encrypt ; perdu, il est simplement redemandé).
 
 Les mots de passe sont stockés hachés (BCrypt) ; les sauvegardes restent néanmoins des données personnelles (emails) à protéger.

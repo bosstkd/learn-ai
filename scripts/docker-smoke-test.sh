@@ -2,8 +2,10 @@
 # Contrôle de démarrage de la pile Docker, sur un poste de développement comme en CI (job « images ») :
 #   1. validation des deux fichiers compose ;
 #   2. construction et démarrage de docker-compose.yml (HTTPS, ports de test) jusqu'à l'état « healthy » ;
-#   3. contrôles HTTP réels : /api/health en HTTPS, page d'accueil, redirection HTTP -> HTTPS (301 + Location),
-#      cookie CSRF Secure et refus d'un POST sans jeton (en-têtes/cookies bien relayés par Nginx) ;
+#   3. `nginx -t` dans le conteneur web (vraie validation de la configuration générée), puis contrôles HTTP
+#      réels : /api/health en HTTPS, aucun HSTS avec le certificat autosigné, page d'accueil, redirection
+#      HTTP -> HTTPS (301 + Location), cookie CSRF Secure et refus d'un POST sans jeton ;
+#   3b. image du service acme (profil compose « acme ») construite et certbot exécutable ;
 #   4. (SMOKE_DEVPILOT=1, défaut) même chose pour docker-compose.devpilot.yml (HTTP, préfixe /test/learn-ai/,
 #      aucun port publié : contrôles depuis le conteneur web) ;
 #   5. arrêt et suppression des volumes de test (sauf SMOKE_KEEP=1), journaux affichés en cas d'échec.
@@ -79,15 +81,21 @@ up() { # up <projet> <fichier>
 log "validation des fichiers compose"
 compose "$PROJECT" docker-compose.yml config --quiet || fail "docker-compose.yml invalide"
 compose "$PROJECT-devpilot" docker-compose.devpilot.yml config --quiet || fail "docker-compose.devpilot.yml invalide"
+compose "$PROJECT" docker-compose.yml --profile acme config --quiet || fail "docker-compose.yml (profil acme) invalide"
 
 # --- Recette : HTTPS ---------------------------------------------------------------------------------------
 export HTTP_PORT HTTPS_PORT
 up "$PROJECT" docker-compose.yml
 BASE="https://localhost:$HTTPS_PORT"
 
+compose "$PROJECT" docker-compose.yml exec -T web nginx -t || fail "recette : nginx -t refuse la configuration générée"
+log "OK  recette : nginx -t"
+
 status="$(request GET "$BASE/api/health")"
 expect_status 200 "$status" "HTTPS /api/health"
 grep -q '"UP"' "$WORK/body" || fail "/api/health ne renvoie pas {status: UP}"
+[ -z "$(header_value Strict-Transport-Security)" ] || fail "HSTS envoyé avec le certificat autosigné"
+log "OK  aucun en-tête HSTS avec le certificat autosigné"
 
 status="$(request GET "$BASE/")"
 expect_status 200 "$status" "HTTPS page d'accueil"
@@ -116,10 +124,18 @@ status="$(request POST "$BASE/api/auth/login" -H 'Content-Type: application/json
   -b "XSRF-TOKEN=$token" -d "$body")"
 expect_status 401 "$status" "POST avec jeton CSRF relayé par Nginx (identifiants inconnus)"
 
+# --- Service acme (profil) : image construite, certbot présent (aucune demande réelle de certificat) ---------
+compose "$PROJECT" docker-compose.yml --profile acme build acme || fail "image acme : construction en échec"
+compose "$PROJECT" docker-compose.yml --profile acme run --rm --no-deps --entrypoint certbot acme --version \
+  || fail "image acme : certbot non exécutable"
+log "OK  image acme (certbot)"
+
 # --- Environnement de test DevPilot : HTTP, préfixe, aucun port publié -------------------------------------
 if [ "$DEVPILOT" = "1" ]; then
   up "$PROJECT-devpilot" docker-compose.devpilot.yml
   web() { compose "$PROJECT-devpilot" docker-compose.devpilot.yml exec -T web "$@"; }
+  web nginx -t || fail "devpilot : nginx -t refuse la configuration générée"
+  log "OK  devpilot : nginx -t"
   web wget -qO- http://localhost:8080/api/health | grep -q '"UP"' || fail "devpilot : /api/health"
   log "OK  devpilot : /api/health (depuis le conteneur web)"
   web wget -qO- http://localhost:8080/ | grep -q '/test/learn-ai/assets/' \

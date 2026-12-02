@@ -60,7 +60,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Tests de la configuration (compose, Nginx, TLS)
+          cache: npm
+          cache-dependency-path: deploy-tests/package-lock.json
+      - name: Dépendances des tests (parseur YAML)
+        run: npm ci --prefix deploy-tests --no-audit --no-fund
+      - name: Tests de la configuration (compose, Nginx, TLS, ACME)
         run: node --test deploy-tests/*.test.mjs
 
   images:

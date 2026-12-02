@@ -92,7 +92,7 @@ class PlacementConcurrencyIntegrationTest {
     @Test
     void simultaneousSubmissionsOfTheSameLearnerAllSucceed() throws Exception {
         List<PlacementResponse> responses = concurrently(8,
-                () -> placementService.submit(USER, answers("llm-apps", 3, 3, 0, 0)));
+                () -> placementService.submit(USER, answers("llm-apps", 5, 5, 0, 0)));
 
         assertThat(responses).allSatisfy(r -> assertThat(r.level().id()).isEqualTo("QUANTITATIVE"));
         assertThat(results.findAll()).hasSize(1);
@@ -103,7 +103,7 @@ class PlacementConcurrencyIntegrationTest {
     @Test
     void simultaneousDifferentSubmissionsLeaveOneConsistentResult() throws Exception {
         concurrently(6, () -> placementService.submit(USER,
-                Thread.currentThread().getId() % 2 == 0 ? answers("llm-apps", 3, 3, 3, 3) : answers("understand", 0)));
+                Thread.currentThread().getId() % 2 == 0 ? answers("llm-apps", 5, 5, 5, 5) : answers("understand", 0)));
         PlacementResult stored = results.findById(USER).orElseThrow();
         // Le dernier envoi l'emporte en entier : niveau et cours validés viennent du même passage.
         int expected = stored.levelId().equals("DEEP_LEARNER") ? 16 : 0;

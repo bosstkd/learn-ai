@@ -69,13 +69,13 @@ class PlacementAtomicityIntegrationTest {
 
     @Test
     void aFailedSaveLeavesThePreviousPlacementEntirelyInPlace() {
-        placementService.submit(USER, answers("llm-apps", 3, 3, 0, 0));
+        placementService.submit(USER, answers("llm-apps", 5, 5, 0, 0));
         List<Status> before = courseStatuses();
         assertThat(roadmapService.roadmapFor(USER).progress().validatedCourses()).isEqualTo(8);
 
         doThrow(new DataAccessResourceFailureException("connection lost")).when(resultRepository).save(any());
         // Le nouveau passage annulerait les 8 validations et en ajouterait 16 : rien de tout cela ne doit être appliqué.
-        assertThatThrownBy(() -> placementService.submit(USER, answers("llm-apps", 3, 3, 3, 3)))
+        assertThatThrownBy(() -> placementService.submit(USER, answers("llm-apps", 5, 5, 5, 5)))
                 .isInstanceOf(DataAccessResourceFailureException.class);
         assertThatThrownBy(() -> placementService.submit(USER, answers("llm-apps", 0, 0, 0, 0)))
                 .isInstanceOf(DataAccessResourceFailureException.class);
@@ -87,9 +87,9 @@ class PlacementAtomicityIntegrationTest {
 
     @Test
     void aSubmissionIsASingleWriteThatNeverTouchesCourseProgress() {
-        placementService.submit(USER, answers("llm-apps", 3, 3, 0, 0));
+        placementService.submit(USER, answers("llm-apps", 5, 5, 0, 0));
         // Retake : annulation des 8 anciennes validations et application des 16 nouvelles, en une écriture.
-        placementService.submit(USER, answers("llm-apps", 3, 3, 3, 3));
+        placementService.submit(USER, answers("llm-apps", 5, 5, 5, 5));
 
         verify(resultRepository, times(2)).save(any());
         verify(progressRepository, never()).save(any());
@@ -103,7 +103,7 @@ class PlacementAtomicityIntegrationTest {
     @Test
     void aFailedFirstPlacementValidatesNothing() {
         doThrow(new DataAccessResourceFailureException("connection lost")).when(resultRepository).save(any());
-        assertThatThrownBy(() -> placementService.submit(USER, answers("llm-apps", 3, 3, 3, 3)))
+        assertThatThrownBy(() -> placementService.submit(USER, answers("llm-apps", 5, 5, 5, 5)))
                 .isInstanceOf(DataAccessResourceFailureException.class);
         assertThat(roadmapService.roadmapFor(USER).progress().validatedCourses()).isZero();
         assertThat(roadmapService.roadmapFor(USER).placement()).isNull();

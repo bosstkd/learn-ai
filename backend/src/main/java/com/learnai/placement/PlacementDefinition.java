@@ -15,9 +15,15 @@ import java.util.Set;
 public record PlacementDefinition(String id, String title, GoalQuestion goalQuestion, List<Domain> domains,
                                   List<Level> levels) {
 
-    /** Entre 10 et 15 questions (critère d'acceptation). */
+    /**
+     * Questions de connaissance minimales par thème pour tolérer une erreur au seuil de maîtrise :
+     * plus petit {@code n} tel que {@code (n - 1) / n >= 80 %}, soit 5 (avec 3 questions, il fallait 3/3).
+     */
+    public static final int MIN_KNOWLEDGE_PER_DOMAIN =
+            (100 + (100 - PlacementRules.MASTERY_THRESHOLD_PERCENT) - 1) / (100 - PlacementRules.MASTERY_THRESHOLD_PERCENT);
+    /** Entre 10 et 21 questions : 1 question d'objectif + 4 thèmes de {@link #MIN_KNOWLEDGE_PER_DOMAIN} questions. */
     public static final int MIN_QUESTIONS = 10;
-    public static final int MAX_QUESTIONS = 15;
+    public static final int MAX_QUESTIONS = 1 + 4 * MIN_KNOWLEDGE_PER_DOMAIN;
     /** Durée estimée totale strictement inférieure à 10 minutes. */
     public static final int MAX_TOTAL_SECONDS = 10 * 60;
 
@@ -78,7 +84,9 @@ public record PlacementDefinition(String id, String title, GoalQuestion goalQues
         requireUnique(domains.stream().map(Domain::stepId).toList(), "domains (one domain per step)");
         for (Domain d : domains) {
             require(d.stepId() != null, "domain " + d.id() + " needs a stepId");
-            require(d.knowledge() != null && !d.knowledge().isEmpty(), "domain " + d.id() + " needs knowledge questions");
+            require(d.knowledge() != null && d.knowledge().size() >= MIN_KNOWLEDGE_PER_DOMAIN, "domain " + d.id()
+                    + " needs at least " + MIN_KNOWLEDGE_PER_DOMAIN + " knowledge questions (one mistake tolerated at "
+                    + PlacementRules.MASTERY_THRESHOLD_PERCENT + " %)");
             for (KnowledgeQuestion k : d.knowledge()) {
                 List<String> optionIds = k.options().stream().map(Option::id).toList();
                 requireUnique(optionIds, k.id());

@@ -93,7 +93,7 @@ class PlacementVersioningIntegrationTest {
 
     @Test
     void aSubmissionRecordsTheQuestionnaireVersion() {
-        placementService.submit(USER, answers("llm-apps", 3, 0, 0, 0));
+        placementService.submit(USER, answers("llm-apps", 5, 0, 0, 0));
         assertThat(results.findById(USER).orElseThrow().questionnaireVersion()).isEqualTo(questionnaire.version());
     }
 

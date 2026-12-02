@@ -20,6 +20,7 @@ case " $* " in
   *" up "*) [ "\${FAKE_UP_FAILS:-0}" = "1" ] && exit 1 ;;
 esac
 case " $* " in
+  *" exec "*" nginx -t "*) [ "\${FAKE_SCENARIO:-ok}" = "nginx-invalid" ] && exit 1 ;;
   *" exec "*"/api/health"*) echo '{"status":"UP"}' ;;
   *" exec "*"localhost:8080/ "*) echo '<script type="module" src="/test/learn-ai/assets/index-1.js"></script>' ;;
 esac
@@ -44,7 +45,9 @@ done
 scenario="\${FAKE_SCENARIO:-ok}"
 reply() { printf '%s' "$3" > "$body"; printf 'HTTP/1.1 %s\\r\\n%b\\r\\n' "$1" "$2" > "$headers"; printf '%s' "$1"; }
 case "$method $url" in
-  "GET https://localhost:18443/api/health") reply 200 "Content-Type: application/json" '{"status":"UP"}' ;;
+  "GET https://localhost:18443/api/health")
+    hsts=""; [ "$scenario" = "hsts-self-signed" ] && hsts="\\r\\nStrict-Transport-Security: max-age=31536000"
+    reply 200 "Content-Type: application/json$hsts" '{"status":"UP"}' ;;
   "GET https://localhost:18443/") reply 200 "Content-Type: text/html" '<div id="app"></div>' ;;
   "GET http://localhost:18080/roadmap?x=1")
     if [ "$scenario" = "no-redirect" ]; then reply 200 "Content-Type: text/html" 'plain http'
@@ -88,9 +91,28 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     assert.match(r.calls, /docker compose -p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml up -d --build --wait/)
     assert.match(r.calls, /exec -T web wget -qO- http:\/\/localhost:8080\/api\/health/)
     assert.match(r.calls, /curl .*https:\/\/localhost:18443\/api\/health/)
+    // Vraie validation Nginx dans les deux piles, profil acme validé et image acme construite.
+    assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml exec -T web nginx -t/)
+    assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml exec -T web nginx -t/)
+    assert.match(r.calls, /docker-compose\.yml --profile acme config --quiet/)
+    assert.match(r.calls, /--profile acme build acme/)
+    assert.match(r.calls, /--profile acme run --rm --no-deps --entrypoint certbot acme --version/)
+    assert.match(r.stdout, /aucun en-tête HSTS avec le certificat autosigné/)
     // Volumes de test supprimés pour les deux projets.
     assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml down -v/)
     assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml down -v/)
+  })
+
+  test('échec si nginx -t refuse la configuration', () => {
+    const r = run({ FAKE_SCENARIO: 'nginx-invalid' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /nginx -t refuse la configuration/)
+  })
+
+  test('échec si HSTS est envoyé avec le certificat autosigné', () => {
+    const r = run({ FAKE_SCENARIO: 'hsts-self-signed' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /HSTS envoyé avec le certificat autosigné/)
   })
 
   test('échec si HTTP ne redirige pas vers HTTPS', () => {

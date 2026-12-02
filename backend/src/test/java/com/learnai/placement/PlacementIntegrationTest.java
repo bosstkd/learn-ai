@@ -132,13 +132,13 @@ class PlacementIntegrationTest {
     }
 
     @Test
-    void questionnaireLists10To15QuestionsWithoutTheAnswers() throws Exception {
+    void questionnaireLists10To21QuestionsWithoutTheAnswers() throws Exception {
         authGet("/api/placement/questionnaire")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalQuestions").value(allOf(greaterThanOrEqualTo(10), lessThanOrEqualTo(15))))
+                .andExpect(jsonPath("$.totalQuestions").value(allOf(greaterThanOrEqualTo(10), lessThanOrEqualTo(21))))
                 .andExpect(jsonPath("$.estimatedMinutes").value(lessThan(10)))
                 .andExpect(jsonPath("$.masteryThresholdPercent").value(80))
-                .andExpect(jsonPath("$.questions", hasSize(13)))
+                .andExpect(jsonPath("$.questions", hasSize(21)))
                 .andExpect(jsonPath("$.questions[0].kind").value("GOAL"))
                 .andExpect(jsonPath("$.questions[1].kind").value("KNOWLEDGE"))
                 .andExpect(jsonPath("$.questions[*].domain").value(hasItem("programming")))
@@ -183,7 +183,7 @@ class PlacementIntegrationTest {
         assertThat(progressRepository.findByUserId(userId)).isEmpty();
 
         // Le questionnaire reste disponible ensuite (profil) : son résultat s'affiche.
-        submit(answers("llm-apps", 3, 0, 0, 0)).andExpect(status().isOk());
+        submit(answers("llm-apps", 5, 0, 0, 0)).andExpect(status().isOk());
         authGet("/api/roadmap").andExpect(jsonPath("$.placement.levelId").value("PROGRAMMER"));
     }
 
@@ -197,8 +197,8 @@ class PlacementIntegrationTest {
 
     @Test
     void assignsAStartingLevelAndValidatesMasteredCoursesByPlacement() throws Exception {
-        // Programmation 3/3 = 100 %, maths 2/3 = 66 % (sous le seuil de 80 %).
-        submit(answers("llm-apps", 3, 2, 0, 0))
+        // Programmation 4/5 = 80 % (une erreur tolérée), maths 3/5 = 60 % (sous le seuil de 80 %).
+        submit(answers("llm-apps", 4, 3, 0, 0))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level.id").value("PROGRAMMER"))
                 .andExpect(jsonPath("$.level.title").value("Python programmer"))
@@ -206,10 +206,10 @@ class PlacementIntegrationTest {
                 .andExpect(jsonPath("$.goal.id").value("llm-apps"))
                 .andExpect(jsonPath("$.goal.focus").isNotEmpty())
                 .andExpect(jsonPath("$.domains[*].mastery").value(contains("MASTERED", "NONE", "NONE", "NONE")))
-                .andExpect(jsonPath("$.domains[*].scorePercent").value(contains(100, 66, 0, 0)))
+                .andExpect(jsonPath("$.domains[*].scorePercent").value(contains(80, 60, 0, 0)))
                 .andExpect(jsonPath("$.masteryThresholdPercent").value(80))
-                .andExpect(jsonPath("$.domains[1].correctAnswers").value(2))
-                .andExpect(jsonPath("$.domains[1].knowledgeQuestions").value(3))
+                .andExpect(jsonPath("$.domains[1].correctAnswers").value(3))
+                .andExpect(jsonPath("$.domains[1].knowledgeQuestions").value(5))
                 .andExpect(jsonPath("$.placementValidatedCourses[*].id").value(contains(
                         "python-basics", "python-data-structures", "python-oop-and-modules", "python-numpy-pandas")))
                 .andExpect(jsonPath("$.placementValidatedCourses[0].title").value("Python Basics"))
@@ -234,7 +234,7 @@ class PlacementIntegrationTest {
 
     @Test
     void masteringEveryThemeValidatesTheFourModulesAndStartsWithLlms() throws Exception {
-        submit(answers("llm-apps", 3, 3, 3, 3))
+        submit(answers("llm-apps", 5, 5, 5, 5))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level.id").value("DEEP_LEARNER"))
                 .andExpect(jsonPath("$.placementValidatedCourses", hasSize(16)))
@@ -296,7 +296,7 @@ class PlacementIntegrationTest {
         progressRepository.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now()));
         progressRepository.save(new CourseProgress(userId, "python-oop-and-modules", ProgressStatus.STARTED, Instant.now()));
 
-        submit(answers("ml-engineer", 3, 3, 0, 0))
+        submit(answers("ml-engineer", 5, 5, 0, 0))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level.id").value("QUANTITATIVE"))
                 .andExpect(jsonPath("$.placementValidatedCourses[*].id").value(not(hasItem("python-basics"))))
@@ -333,7 +333,7 @@ class PlacementIntegrationTest {
 
     @Test
     void examValidationAfterPlacementKeepsTheCourseValidatedAfterARetake() throws Exception {
-        submit(answers("ml-engineer", 3, 0, 0, 0)).andExpect(status().isOk());
+        submit(answers("ml-engineer", 5, 0, 0, 0)).andExpect(status().isOk());
         progressService.validateByExam(userId, "python-basics");
         authGet("/api/roadmap")
                 .andExpect(jsonPath("$.steps[0].courses[0].validatedByPlacement").value(false))
@@ -348,7 +348,7 @@ class PlacementIntegrationTest {
     @Test
     void legacyPlacementProgressIsConvertedWithoutChangingTheRoadmap() throws Exception {
         // Ancien format : positionnement PROGRAMMER écrit dans course_progress (un cours était commencé avant).
-        submit(answers("llm-apps", 3, 0, 0, 0)).andExpect(status().isOk());
+        submit(answers("llm-apps", 5, 0, 0, 0)).andExpect(status().isOk());
         progressRepository.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now(),
                 ProgressSource.PLACEMENT));
         mongoTemplate.getCollection("course_progress").insertOne(new Document("userId", userId)
@@ -377,7 +377,7 @@ class PlacementIntegrationTest {
 
     @Test
     void invalidAnswersAreRejectedWithoutChangingAnything() throws Exception {
-        Map<String, String> incomplete = new java.util.HashMap<>(answers("llm-apps", 3, 3, 3, 3));
+        Map<String, String> incomplete = new java.util.HashMap<>(answers("llm-apps", 5, 5, 5, 5));
         incomplete.remove("ml-clustering");
         submit(incomplete)
                 .andExpect(status().isBadRequest())

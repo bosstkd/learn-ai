@@ -52,7 +52,7 @@ class PlacementConcurrencyRealMongoIntegrationTest {
             for (int i = 0; i < 10; i++) {
                 futures.add(pool.submit(() -> {
                     start.await();
-                    return placementService.submit(user, answers("llm-apps", 3, 3, 0, 0));
+                    return placementService.submit(user, answers("llm-apps", 5, 5, 0, 0));
                 }));
             }
             start.countDown();

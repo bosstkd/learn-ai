@@ -30,13 +30,13 @@ Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'
 
 ## Trouver son niveau de départ (questionnaire de positionnement)
 
-Le questionnaire de positionnement vous évite de refaire ce que vous maîtrisez déjà. Il compte 13 questions (de 10 à 15 selon la version du questionnaire) et prend environ 5 minutes, toujours moins de 10.
+Le questionnaire de positionnement vous évite de refaire ce que vous maîtrisez déjà. Il compte 21 questions (une question sur votre objectif, puis 5 questions par thème) et prend environ 7 minutes, toujours moins de 10.
 
 1. Ouvrez-le depuis la roadmap (lien **Take the 5-minute placement questionnaire**) ou depuis votre profil (**Profile** dans la barre du haut, puis **Take the placement questionnaire**).
 2. Une page d'introduction rappelle le nombre de questions, la durée et la règle de validation (80 % de bonnes réponses sur un thème) : cliquez sur **Start**.
 3. Une question s'affiche à la fois, avec la mention **Question 3 of 13**, le thème (votre objectif, Programming, Mathematics, Machine learning, Deep learning) et une barre de progression.
    - La première question porte sur votre objectif.
-   - Pour chaque thème (Python, mathématiques, machine learning, deep learning), trois questions courtes vérifient vos connaissances.
+   - Pour chaque thème (Python, mathématiques, machine learning, deep learning), cinq questions courtes vérifient vos connaissances.
    - Si vous ne connaissez pas la réponse, choisissez **I don't know** plutôt que de répondre au hasard : le positionnement sera plus juste (cette réponse compte comme fausse).
 4. Choisissez une réponse puis cliquez sur **Next** (le bouton reste grisé tant qu'aucune réponse n'est choisie). **Previous** permet de revenir modifier une réponse.
 5. À la dernière question, cliquez sur **See my level**. Le résultat s'affiche :
@@ -59,7 +59,7 @@ Les niveaux possibles :
 
 Règle appliquée à chaque thème : votre score est le pourcentage de bonnes réponses aux questions du thème.
 
-- **Mastered** : score d'au moins 80 %. Avec trois questions par thème, il faut donc les trois bonnes réponses (2 sur 3 = 66 %). Tous les cours du module correspondant (Python, Mathematics, Machine Learning ou Deep Learning) sont validés par positionnement.
+- **Mastered** : score d'au moins 80 %. Avec cinq questions par thème, 4 bonnes réponses suffisent (une erreur ou un « I don't know » est toléré ; 3 sur 5 = 60 % ne suffit pas). Tous les cours du module correspondant (Python, Mathematics, Machine Learning ou Deep Learning) sont validés par positionnement.
 - **To learn** : score inférieur à 80 %. Rien n'est validé pour ce thème.
 
 Le niveau correspond au nombre de thèmes maîtrisés à la suite depuis le début de la roadmap. Les cours validés par positionnement comptent comme validés (ils débloquent l'étape suivante et entrent dans le pourcentage de progression) et restent consultables à tout moment ; sur la roadmap, leur pastille indique **Validated by placement**.

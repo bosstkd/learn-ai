@@ -265,8 +265,8 @@ Questions du positionnement, dans l'ordre de présentation, sans les bonnes rép
 {
   "id": "ai-engineer-placement",
   "title": "Placement questionnaire",
-  "totalQuestions": 13,
-  "estimatedMinutes": 5,
+  "totalQuestions": 21,
+  "estimatedMinutes": 7,
   "masteryThresholdPercent": 80,
   "questions": [
     {
@@ -305,10 +305,10 @@ Réponse :
   "level": { "id": "PROGRAMMER", "title": "Python programmer", "description": "Your Python skills are solid: ..." },
   "goal": { "id": "llm-apps", "label": "Build applications powered by large language models", "focus": "Move quickly ..." },
   "domains": [
-    { "id": "programming", "label": "Programming", "stepId": "python", "correctAnswers": 3, "knowledgeQuestions": 3, "scorePercent": 100, "mastery": "MASTERED" },
-    { "id": "math", "label": "Mathematics", "stepId": "mathematics", "correctAnswers": 2, "knowledgeQuestions": 3, "scorePercent": 66, "mastery": "NONE" },
-    { "id": "ml", "label": "Machine learning", "stepId": "machine-learning", "correctAnswers": 0, "knowledgeQuestions": 3, "scorePercent": 0, "mastery": "NONE" },
-    { "id": "dl", "label": "Deep learning", "stepId": "deep-learning", "correctAnswers": 1, "knowledgeQuestions": 3, "scorePercent": 33, "mastery": "NONE" }
+    { "id": "programming", "label": "Programming", "stepId": "python", "correctAnswers": 4, "knowledgeQuestions": 5, "scorePercent": 80, "mastery": "MASTERED" },
+    { "id": "math", "label": "Mathematics", "stepId": "mathematics", "correctAnswers": 3, "knowledgeQuestions": 5, "scorePercent": 60, "mastery": "NONE" },
+    { "id": "ml", "label": "Machine learning", "stepId": "machine-learning", "correctAnswers": 0, "knowledgeQuestions": 5, "scorePercent": 0, "mastery": "NONE" },
+    { "id": "dl", "label": "Deep learning", "stepId": "deep-learning", "correctAnswers": 1, "knowledgeQuestions": 5, "scorePercent": 20, "mastery": "NONE" }
   ],
   "placementValidatedCourses": [ { "id": "python-basics", "title": "Python Basics" } ],
   "startingPoint": { "stepId": "mathematics", "stepTitle": "Mathematics", "courseId": "math-linear-algebra", "courseTitle": "Linear Algebra" },
@@ -318,7 +318,7 @@ Réponse :
 ```
 
 - `level.id` : `BEGINNER`, `PROGRAMMER`, `QUANTITATIVE`, `PRACTITIONER` ou `DEEP_LEARNER` (règles dans `03-architecture.md`).
-- `domains[].scorePercent` : score du thème arrondi à l'entier inférieur ; `mastery` : `MASTERED` (score ≥ 80 %, tous les cours du module `stepId` validés) ou `NONE`.
+- `domains[].scorePercent` : score du thème arrondi à l'entier inférieur ; `mastery` : `MASTERED` (score ≥ 80 %, soit 4/5 avec 5 questions par thème ; tous les cours du module `stepId` validés) ou `NONE`.
 - `placementValidatedCourses` : cours validés par ce passage, hors cours déjà validés par examen.
 - `startingPoint` : premier cours non validé de la première étape non validée ; `null` si tout est validé.
 

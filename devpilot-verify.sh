@@ -7,7 +7,8 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 echo "== Backend : compilation + tests (Maven) =="
 (cd "$ROOT/backend" && mvn -B -q verify)
 
-echo "== Configuration de déploiement : compose, Dockerfiles, Nginx/TLS (node:test) =="
+echo "== Configuration de déploiement : compose (YAML), Dockerfiles, Nginx/TLS/HSTS, ACME (node:test) =="
+npm ci --prefix "$ROOT/deploy-tests" --no-audit --no-fund
 node --test "$ROOT"/deploy-tests/*.test.mjs
 
 echo "== Frontend : installation, tests (Vitest) et build (Vite) =="
