@@ -22,6 +22,7 @@
 | `JWT_SECRET_REQUIRED` | `false` (`true` dans l'image Docker) | `true` : le backend refuse de démarrer si ni `JWT_SECRET` ni `JWT_SECRET_FILE` ne sont fournis. `false` (développement, tests) : clé aléatoire à chaque démarrage, sessions perdues au redémarrage. |
 | `JWT_TTL` | `P7D` | Durée d'inactivité au-delà de laquelle une session expire (format ISO-8601) |
 | `JWT_RENEW_AFTER` | `PT1H` | Ancienneté à partir de laquelle un jeton est renouvelé à la requête suivante ; doit être inférieure à `JWT_TTL` |
+| `JWT_MAX_SESSION_AGE` | `P30D` | Durée maximale absolue d'une session depuis la connexion : au-delà, reconnexion obligatoire même si l'utilisateur est resté actif ; doit être au moins égale à `JWT_TTL` |
 | `COOKIE_SECURE` | `auto` | Attribut `Secure` du cookie de session : `auto` (si la requête d'origine est en HTTPS, d'après `X-Forwarded-Proto`), `true` ou `false` |
 | `SESSION_COOKIE_PATH` | `/` | Chemin du cookie de session (ex. `/test/learn-ai/` pour le restreindre au préfixe de l'application) |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Échecs de connexion consécutifs avant blocage de l'email |
@@ -70,6 +71,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `REGISTER_MAX_ATTEMPTS`, `REGISTER_RATE_WINDOW` | `10` (recette), `30` (test), `PT1H` | Transmis au backend (limitation des inscriptions par IP) |
 | `JWT_TTL` | `P7D` | Transmis au backend (expiration des sessions après inactivité) |
 | `JWT_RENEW_AFTER` | `PT1H` | Transmis au backend (délai de renouvellement des jetons) |
+| `JWT_MAX_SESSION_AGE` | `P30D` | Transmis au backend (durée maximale absolue d'une session) |
 | `COOKIE_SECURE` | `auto` | Transmis au backend (cookie de session `Secure`) |
 | `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_DURATION` | `5`, `PT15M` | Transmis au backend (blocage après échecs de connexion) |
 | `ROADMAP_SEED` | `true` | Transmis au backend (chargement de la roadmap de base) |
@@ -121,7 +123,7 @@ Structure du fichier :
       "title": "Python",
       "description": "...",
       "courses": [
-        { "id": "python-basics", "title": "Python Basics", "summary": "...", "durationMinutes": 45 }
+        { "id": "python-basics", "title": "Python Basics", "summary": "..." }
       ]
     }
   ]
@@ -136,12 +138,12 @@ Règles d'écriture :
 
 - Chaque titre de niveau 2 (`## Titre`) ouvre une nouvelle section ; le texte placé avant le premier `##` (titre `#` du fichier) est ignoré. Les sous-titres `###` restent dans la section.
 - Une section ne doit pas dépasser **800 mots** (5 minutes de lecture à 200 mots par minute) ni être vide : sinon le démarrage échoue avec un message indiquant le cours et la section en cause.
-- Code : blocs délimités par trois accents graves suivis du langage (`python`, `bash`, `json`, `javascript`, `yaml`) pour la coloration.
+- Code : blocs délimités par trois accents graves suivis du langage pour la coloration. Une trentaine de langages sont pris en charge, chargés seulement s'ils sont utilisés : `python` (`py`), `bash` (`sh`), `shell` (`console`), `json`, `javascript` (`js`), `typescript` (`ts`), `yaml` (`yml`), `sql`, `java`, `kotlin`, `scala`, `c`, `cpp`, `csharp`, `go`, `rust`, `r`, `julia`, `ruby`, `php`, `swift`, `dockerfile`, `ini` (`toml`), `xml` (`html`), `css`, `markdown`, `latex`, `makefile`, `nginx`, `powershell`, `protobuf`, `diff`, `plaintext`. Un autre langage s'affiche sans couleur (liste : `SUPPORTED_LANGUAGES` dans `frontend/src/markdown.js`).
 - Formules : `$...$` dans le texte, `$$ ... $$` sur des lignes séparées pour une formule centrée (syntaxe LaTeX, rendue par KaTeX).
 - Images : placées dans `backend/src/main/resources/courses/assets/` et référencées par un chemin relatif, ex. `![Description](assets/vector-addition.svg)`. Elles sont servies publiquement par l'API sous `/api/courses/assets/`.
 - Le HTML brut n'est pas interprété (il est affiché tel quel, par sécurité).
 
-La durée estimée affichée en en-tête du cours est le champ `durationMinutes` du fichier de roadmap ; le temps de lecture de chaque section est calculé automatiquement.
+La durée estimée d'un cours est calculée à partir de son contenu, seule source de vérité : somme des temps de lecture de ses sections (200 mots par minute, arrondi à la minute supérieure par section). La même valeur est affichée dans la roadmap et en en-tête du cours. Le fichier de roadmap ne doit donc pas contenir de `durationMinutes` : un fichier qui en déclare est refusé au chargement.
 
 ## Questionnaire de positionnement
 

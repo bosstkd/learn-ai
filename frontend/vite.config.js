@@ -12,6 +12,16 @@ function normalizeBase(value) {
 export default defineConfig({
   base: normalizeBase(process.env.BASE_HREF),
   plugins: [vue()],
+  build: {
+    rollupOptions: {
+      output: {
+        // KaTeX (JS) dans un morceau nommé, chargé seulement par une section qui contient une formule.
+        manualChunks(id) {
+          if (/node_modules\/(katex|@vscode\/markdown-it-katex)\//.test(id)) return 'katex'
+        }
+      }
+    }
+  },
   server: {
     proxy: {
       '/api': 'http://localhost:8080'

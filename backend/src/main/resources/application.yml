@@ -24,6 +24,8 @@ app:
     ttl: ${JWT_TTL:P7D}
     # Ancienneté au-delà de laquelle un jeton est renouvelé à chaque requête authentifiée.
     renew-after: ${JWT_RENEW_AFTER:PT1H}
+    # Durée maximale absolue d'une session depuis la connexion, renouvellements compris (>= JWT_TTL).
+    max-session-age: ${JWT_MAX_SESSION_AGE:P30D}
   session:
     # Cookie HttpOnly portant le JWT. auto = Secure si la requête arrive en HTTPS (X-Forwarded-Proto).
     cookie-secure: ${COOKIE_SECURE:auto}

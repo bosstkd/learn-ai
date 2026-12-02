@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ class RoadmapCatalogTest {
     private final RoadmapRepository roadmaps = mock(RoadmapRepository.class);
     private final StepRepository steps = mock(StepRepository.class);
     private final CourseRepository courses = mock(CourseRepository.class);
+    private final CourseDurations durations = mock(CourseDurations.class);
     private Instant now = Instant.parse("2026-12-02T10:00:00Z");
     private final Clock clock = new Clock() {
         @Override
@@ -47,10 +49,11 @@ class RoadmapCatalogTest {
         when(steps.findByRoadmapIdOrderByOrderAsc("r")).thenReturn(List.of(new Step("s1", "r", 1, "S1", "d")));
         when(courses.findByRoadmapIdOrderByOrderAsc("r")).thenReturn(List.of(c1));
         when(courses.findById("c1")).thenReturn(Optional.of(c1));
+        when(durations.minutesByCourse(List.of("c1"))).thenReturn(Map.of("c1", 10));
     }
 
     private RoadmapCatalog catalog(Duration ttl) {
-        return new RoadmapCatalog(roadmaps, steps, courses, clock, ttl);
+        return new RoadmapCatalog(roadmaps, steps, courses, durations, clock, ttl);
     }
 
     @Test
@@ -85,5 +88,15 @@ class RoadmapCatalogTest {
         assertThat(cached.roadmapIdOfCourse("nope")).isEmpty();
         assertThat(cached.roadmapIdOfCourse("nope")).isEmpty();
         verify(courses, times(2)).findById("nope");
+    }
+
+    @Test
+    void courseDurationsComeFromTheContentOnly() {
+        Course stored = new Course("c2", "r", "s1", 2, "C2", "s"); // durée non stockée
+        when(courses.findByRoadmapIdOrderByOrderAsc("r")).thenReturn(List.of(c1, stored));
+        when(durations.minutesByCourse(List.of("c1", "c2"))).thenReturn(Map.of("c2", 7)); // c1 sans contenu
+        List<Course> loaded = catalog(Duration.ofMinutes(5)).structure("r").coursesByStep().get("s1");
+        assertThat(loaded).extracting(Course::getId, Course::getDurationMinutes)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("c1", 0), org.assertj.core.groups.Tuple.tuple("c2", 7));
     }
 }

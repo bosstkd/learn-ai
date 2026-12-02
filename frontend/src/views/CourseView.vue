@@ -21,9 +21,10 @@
         <h1 data-test="course-heading">{{ course.title }}</h1>
         <p class="course-summary-text">{{ course.summary }}</p>
         <p class="course-facts">
-          <span data-test="course-duration">⏱ Estimated duration: {{ formatMinutes(course.durationMinutes) }}</span>
+          <!-- Durée calculée à partir du contenu (somme des sections) : la même que dans la roadmap. -->
+          <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ Estimated duration: {{ formatMinutes(course.durationMinutes) }}</span>
           <span v-if="sections.length" data-test="course-reading">
-            {{ sections.length }} {{ sections.length > 1 ? 'sections' : 'section' }} · {{ formatMinutes(course.readingMinutes) }} of reading
+            {{ sections.length }} {{ sections.length > 1 ? 'sections' : 'section' }}
           </span>
         </p>
       </header>

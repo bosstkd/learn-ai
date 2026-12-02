@@ -100,6 +100,11 @@ export function logout() {
   return request('auth/logout', { method: 'POST' })
 }
 
+/** Ferme toutes les sessions de l'utilisateur, sur tous les appareils (jeton volé compris). */
+export function logoutAll() {
+  return request('auth/logout-all', { method: 'POST' })
+}
+
 /** Roadmap (par défaut AI engineer, sinon `roadmapId`) avec les statuts propres à l'apprenant ; 404 si inconnue. */
 export function getRoadmap(roadmapId) {
   const query = roadmapId ? `?roadmapId=${encodeURIComponent(roadmapId)}` : ''

@@ -81,8 +81,7 @@ public class RoadmapSeeder implements ApplicationRunner {
             steps.add(new Step(s.id(), roadmapId, ++stepOrder, s.title(), s.description(), s.prerequisites()));
             int courseOrder = 0;
             for (CourseDefinition c : s.courses()) {
-                courses.add(new Course(c.id(), roadmapId, s.id(), ++courseOrder, c.title(), c.summary(),
-                        c.durationMinutes()));
+                courses.add(new Course(c.id(), roadmapId, s.id(), ++courseOrder, c.title(), c.summary()));
             }
         }
         PrerequisiteGraph.of(steps); // rejette un prérequis inconnu, postérieur ou circulaire avant toute écriture
@@ -107,6 +106,10 @@ public class RoadmapSeeder implements ApplicationRunner {
             for (CourseDefinition c : s.courses()) {
                 if (isBlank(c.id()) || isBlank(c.title()) || !ids.add("course:" + c.id())) {
                     throw new IllegalArgumentException("Invalid or duplicate course: " + c.id());
+                }
+                if (c.durationMinutes() != null) {
+                    throw new IllegalArgumentException("Course '" + c.id() + "': remove durationMinutes, the"
+                            + " duration of a course is computed from its content (reading time).");
                 }
             }
         }

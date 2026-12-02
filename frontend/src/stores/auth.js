@@ -64,6 +64,19 @@ export const useAuthStore = defineStore('auth', {
         this.endSession()
       }
     },
+    /**
+     * Déconnexion de tous les appareils : le serveur refuse toutes les sessions ouvertes jusqu'ici. En cas
+     * d'échec (réseau, 5xx), l'erreur est propagée et la session reste ouverte (rien n'a été révoqué) ;
+     * un 401 signifie que la session est déjà fermée.
+     */
+    async logoutEverywhere() {
+      try {
+        await api.logoutAll()
+      } catch (e) {
+        if (e.status !== 401) throw e
+      }
+      this.endSession()
+    },
     /** Oublie la session locale (session expirée ou refusée par le backend). */
     endSession() {
       this.user = null

@@ -31,6 +31,8 @@ services:
       # Session expirée après JWT_TTL d'inactivité (jeton renouvelé au-delà de JWT_RENEW_AFTER).
       JWT_TTL: ${JWT_TTL:-P7D}
       JWT_RENEW_AFTER: ${JWT_RENEW_AFTER:-PT1H}
+      # Durée maximale absolue d'une session (reconnexion obligatoire), renouvellements compris.
+      JWT_MAX_SESSION_AGE: ${JWT_MAX_SESSION_AGE:-P30D}
       # Cookie de session HttpOnly : auto = Secure si la requête d'origine est en HTTPS.
       COOKIE_SECURE: ${COOKIE_SECURE:-auto}
       # Blocage du compte après N échecs de connexion consécutifs.

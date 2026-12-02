@@ -13,7 +13,7 @@ Ce document décrit comment le contenu pédagogique est rédigé, contrôlé aut
 - Langue : **anglais uniquement**, y compris les commentaires et identifiants des exemples de code.
 - Le fichier commence par un titre `# Titre du cours` (ignoré à l'affichage), suivi de sections ouvertes par `## Titre de section`.
 - Chaque section se lit en 5 minutes au plus : 800 mots maximum (code compris). Une section vide est refusée.
-- Mise en forme autorisée : listes, tableaux, gras, blocs de code (python, bash, json, javascript, yaml), formules LaTeX (`$...$`, `$$...$$`), images. Pas de HTML (il est échappé).
+- Mise en forme autorisée : listes, tableaux, gras, blocs de code (une trentaine de langages colorés, dont python, bash, sql, java, typescript, yaml, dockerfile, toml : liste dans `02-installation.md`), formules LaTeX (`$...$`, `$$...$$`), images. Pas de HTML (il est échappé).
 - Ancrage rapide : termes clés en gras, exemples courts, et une dernière section « Key takeaways » (points clés et quelques questions d'auto-évaluation).
 
 ## Contrôles automatiques

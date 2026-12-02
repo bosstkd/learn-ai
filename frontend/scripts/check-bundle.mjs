@@ -1,0 +1,47 @@
+// Contrôle du découpage du bundle (après « npm run build ») : la page de cours ne doit embarquer ni KaTeX
+// ni les langages de coloration, chargés à la demande dans des morceaux séparés.
+// Usage : node scripts/check-bundle.mjs [dossier dist]
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+
+const LIMITS = { courseViewGzipKb: 70, entryGzipKb: 110 }
+const dir = join(process.argv[2] || 'dist', 'assets')
+const files = readdirSync(dir)
+const errors = []
+const gzipKb = (file) => gzipSync(readFileSync(join(dir, file))).length / 1024
+
+function only(prefix, ext) {
+  const found = files.filter((f) => f.startsWith(prefix) && f.endsWith(ext))
+  if (found.length !== 1) errors.push(`expected one ${prefix}*${ext} chunk, found ${found.length}`)
+  return found[0]
+}
+
+const course = only('CourseView-', '.js')
+const katex = only('katex-', '.js')
+const entry = files.find((f) => /^index-.*\.js$/.test(f) && readFileSync(join(dir, f), 'utf8').includes('CourseView-'))
+if (course) {
+  const code = readFileSync(join(dir, course), 'utf8')
+  if (code.includes('katex-error') || code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
+  if (code.includes('nonlocal')) errors.push(`${course} embeds the Python highlighting language`)
+  const size = gzipKb(course)
+  if (size > LIMITS.courseViewGzipKb) errors.push(`${course} is ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb})`)
+  console.log(`${course}: ${statSync(join(dir, course)).size} bytes, ${size.toFixed(1)} kB gzip`)
+}
+if (katex && !readFileSync(join(dir, katex), 'utf8').includes('KaTeX parse error')) errors.push(`${katex} does not contain KaTeX`)
+if (!entry) errors.push('entry chunk not found')
+else {
+  const size = gzipKb(entry)
+  if (size > LIMITS.entryGzipKb) errors.push(`${entry} is ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb})`)
+  if (readFileSync(join(dir, entry), 'utf8').includes('KaTeX parse error')) errors.push(`${entry} embeds KaTeX`)
+}
+for (const lang of ['python', 'sql', 'yaml']) only(`${lang}-`, '.js')
+const katexCss = files.filter((f) => f.endsWith('.css') && readFileSync(join(dir, f), 'utf8').includes('KaTeX_AMS'))
+if (!katexCss.length) errors.push('KaTeX CSS chunk not found')
+if (katexCss.some((f) => f.startsWith('CourseView-') || f.startsWith('index-'))) errors.push('KaTeX CSS is not split')
+
+if (errors.length) {
+  console.error(`Bundle check failed:\n- ${errors.join('\n- ')}`)
+  process.exit(1)
+}
+console.log('Bundle check OK: KaTeX and highlighting languages are loaded on demand.')

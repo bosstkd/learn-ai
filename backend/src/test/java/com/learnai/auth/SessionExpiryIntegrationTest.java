@@ -115,4 +115,44 @@ class SessionExpiryIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().doesNotExist(SessionCookies.EXPIRES_HEADER));
     }
+
+    /** Jeton émis il y a {@code age} pour une session ouverte il y a {@code sessionAge}. */
+    private String tokenOfSession(Duration sessionAge, Duration age, Duration maxSessionAge) {
+        Clock past = Clock.fixed(Instant.now().minus(age), ZoneOffset.UTC);
+        return new JwtService(TEST_KEY, Duration.ofDays(7), Duration.ofHours(1), maxSessionAge, past)
+                .issue(userId, "ada@example.com", "s-" + sessionAge.toHours(), Instant.now().minus(sessionAge))
+                .token();
+    }
+
+    @Test
+    void renewalNeverExtendsTheSessionBeyondThirtyDays() throws Exception {
+        // Session ouverte il y a 29 jours, utilisée sans interruption : le renouvellement est plafonné à J+30.
+        String token = tokenOfSession(Duration.ofDays(29), Duration.ofDays(6).plusHours(12), Duration.ofDays(30));
+        MvcResult result = mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(header().exists(SessionCookies.EXPIRES_HEADER))
+                .andReturn();
+        String renewed = Sessions.token(result);
+        long expiresIn = claims(renewed).get("exp").asLong() - Instant.now().getEpochSecond();
+        assertThat(expiresIn).isBetween(24 * 3600L - 60, 24 * 3600L);
+        assertThat(claims(renewed).get("sat").asLong()).isEqualTo(claims(token).get("sat").asLong());
+        assertThat(Instant.parse(result.getResponse().getHeader(SessionCookies.EXPIRES_HEADER)))
+                .isBefore(Instant.now().plus(Duration.ofDays(1)).plusSeconds(1));
+
+        // Plus rien à repousser : pas de nouveau cookie.
+        String atCap = tokenOfSession(Duration.ofDays(29), Duration.ofHours(2), Duration.ofDays(30));
+        mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(atCap)))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
+    @Test
+    void sessionOlderThanThirtyDaysRequiresANewLogin() throws Exception {
+        // Jeton encore valide d'après son exp (émis avec une limite plus longue) mais session trop ancienne.
+        String token = tokenOfSession(Duration.ofDays(31), Duration.ofHours(2), Duration.ofDays(60));
+        mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(token)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist(SessionCookies.EXPIRES_HEADER));
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token))).andExpect(status().isUnauthorized());
+    }
 }

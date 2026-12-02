@@ -74,6 +74,14 @@ public final class CourseMarkdown {
         return count;
     }
 
+    /**
+     * Durée estimée d'un cours = somme des temps de lecture de ses sections (0 sans contenu). C'est la seule
+     * source de la durée affichée dans la roadmap et sur la page du cours.
+     */
+    public static int totalMinutes(List<CourseSection> sections) {
+        return sections.stream().mapToInt(CourseSection::readingMinutes).sum();
+    }
+
     public static int readingMinutes(int words) {
         return Math.max(1, (words + WORDS_PER_MINUTE - 1) / WORDS_PER_MINUTE);
     }

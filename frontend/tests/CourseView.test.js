@@ -38,7 +38,7 @@ describe('CourseView', () => {
     const header = wrapper.get('[data-test="course-header"]')
     expect(header.get('[data-test="course-heading"]').text()).toBe('Python Basics')
     expect(header.get('[data-test="course-duration"]').text()).toContain('Estimated duration: 1 h 15 min')
-    expect(header.get('[data-test="course-reading"]').text()).toBe('3 sections · 6 min of reading')
+    expect(header.get('[data-test="course-reading"]').text()).toBe('3 sections')
     expect(header.text()).toContain('Python')
   })
 
@@ -51,7 +51,7 @@ describe('CourseView', () => {
     expect(section.get('[data-test="section-title"]').text()).toBe('Why Python')
     expect(section.get('[data-test="section-position"]').text()).toBe('Section 1 of 3 · 2 min read')
     expect(section.get('[data-test="markdown"] strong').text()).toBe('the')
-    expect(section.find('pre.hljs code.language-python .hljs-built_in').exists()).toBe(true)
+    await vi.waitFor(() => expect(section.find('pre.hljs code.language-python .hljs-built_in').exists()).toBe(true))
   })
 
   it('navigates between sections with next, previous and the table of contents', async () => {
@@ -65,8 +65,8 @@ describe('CourseView', () => {
     await flushPromises()
     expect(title()).toBe('Variables')
     expect(router.currentRoute.value.query.section).toBe('2')
-    // Formule KaTeX et image de la section 2.
-    expect(wrapper.find('[data-test="markdown"] .katex').exists()).toBe(true)
+    // Formule KaTeX (chargé à la demande) et image de la section 2.
+    await vi.waitFor(() => expect(wrapper.find('[data-test="markdown"] .katex').exists()).toBe(true))
     expect(wrapper.get('[data-test="markdown"] img').attributes('src')).toBe('/api/courses/assets/vars.svg')
 
     await wrapper.get('[data-test="toc-3"]').trigger('click')
@@ -95,12 +95,12 @@ describe('CourseView', () => {
 
   it('tells the learner when the course content is not written yet', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ sections: [], readingMinutes: 0 })))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ sections: [], durationMinutes: 0 })))
     const { wrapper } = await openCourse()
 
     expect(wrapper.find('[data-test="course-empty"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="course-reading"]').exists()).toBe(false)
-    expect(wrapper.get('[data-test="course-duration"]').text()).toContain('45 min')
+    expect(wrapper.find('[data-test="course-duration"]').exists()).toBe(false) // durée = contenu : aucune
   })
 
   it('lists the missing prerequisites of a locked course', async () => {

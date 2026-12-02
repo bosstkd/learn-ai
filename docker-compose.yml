@@ -33,6 +33,8 @@ services:
       JWT_SECRET_FILE: ${JWT_SECRET_FILE-/var/lib/learnai/jwt-secret}
       JWT_TTL: ${JWT_TTL:-P7D}
       JWT_RENEW_AFTER: ${JWT_RENEW_AFTER:-PT1H}
+      # Durée maximale absolue d'une session (reconnexion obligatoire), renouvellements compris.
+      JWT_MAX_SESSION_AGE: ${JWT_MAX_SESSION_AGE:-P30D}
       # Nginx transmet X-Forwarded-Proto=https : cookie de session « Secure ».
       COOKIE_SECURE: ${COOKIE_SECURE:-auto}
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}

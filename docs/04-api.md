@@ -88,17 +88,26 @@ Blocage : après 5 échecs consécutifs (`LOGIN_MAX_ATTEMPTS`) pour un même ema
 
 ## POST /api/auth/logout
 
-Ferme la session. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
+Ferme la session courante. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
 
 | Code | Cas | Corps |
 |---|---|---|
 | 204 | Toujours (session révoquée, absente ou invalide) | vide |
 
+## POST /api/auth/logout-all
+
+Déconnexion de tous les appareils (par exemple après la perte d'un appareil ou le vol d'un jeton). Authentifié (cookie de session), sans corps. Toutes les sessions de l'apprenant ouvertes jusqu'à maintenant, y compris la session courante et tout jeton copié ou renouvelé, sont refusées ensuite (401) ; le cookie est effacé. Une nouvelle connexion ouvre une session valide. Les sessions des autres utilisateurs ne sont pas touchées.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 204 | Sessions révoquées | vide |
+| 401 | Pas de session valide | `{ "message": "Authentication required.", "errors": {} }` |
+
 ## Authentification des routes protégées
 
-La confirmation de l'email (`verify-email`) et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `iat`, `exp`), valide 7 jours (`JWT_TTL`). Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
+La confirmation de l'email (`verify-email`) et la connexion posent le cookie de session `LEARNAI_SESSION` : il contient un JWT signé HS256 (réclamations `sub` = id utilisateur, `email`, `sid` = identifiant de session, `sat` = début de la session en millisecondes epoch, `iat`, `exp`), valide 7 jours (`JWT_TTL`) sans dépasser la durée maximale de la session. Attributs : `HttpOnly` (illisible par JavaScript), `SameSite=Strict` (jamais envoyé depuis un autre site), `Path=/`, `Max-Age` = durée de validité, `Secure` si la requête arrive en HTTPS (`COOKIE_SECURE`). Le jeton ne figure jamais dans le corps des réponses ; `expiresAt` indique seulement la fin de la session.
 
-Toute route `/api/**` autre que `register`, `verify-email`, `resend-verification`, `login`, `logout` et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé ou révoqué par une déconnexion, la réponse est :
+Toute route `/api/**` autre que `register`, `verify-email`, `resend-verification`, `login`, `logout` et les images des cours exige ce cookie. L'en-tête `Authorization` n'est pas accepté. Sans cookie, ou avec un jeton invalide, expiré, signé par une autre clé, révoqué par une déconnexion (`logout` ou `logout-all`) ou dont la session a dépassé sa durée maximale (30 jours), la réponse est :
 
 | Code | Corps |
 |---|---|
@@ -109,6 +118,8 @@ Les réponses de l'API portent `Cache-Control: no-cache, no-store, max-age=0, mu
 ### Renouvellement de la session (session glissante)
 
 Quand le jeton présenté est valide et a plus de `JWT_RENEW_AFTER` (1 h par défaut) d'ancienneté, la réponse repose le cookie avec un nouveau jeton (même session), valide 7 jours à partir de maintenant, et indique la nouvelle échéance dans l'en-tête `X-Session-Expires` (date ISO-8601). Une session sans aucune requête pendant 7 jours expire donc (401).
+
+Durée maximale absolue : le début de la session (`sat`) est conservé par les renouvellements, et aucun jeton n'est valide plus de `JWT_MAX_SESSION_AGE` (30 jours par défaut) après la connexion. À l'approche de cette limite, l'échéance renouvelée (cookie et `X-Session-Expires`) est plafonnée à `connexion + 30 jours` ; ensuite la réponse est 401 et l'apprenant doit se reconnecter, même s'il est resté actif.
 
 ## GET /api/auth/me
 
@@ -159,7 +170,7 @@ Exemple de réponse (extrait) :
           "order": 1,
           "title": "Python Basics",
           "summary": "Variables, types, control flow and functions.",
-          "durationMinutes": 45,
+          "durationMinutes": 6,
           "status": "VALIDATED",
           "validatedByPlacement": true
         }
@@ -305,9 +316,8 @@ Exemple de réponse 200 :
   "order": 1,
   "title": "Python Basics",
   "summary": "Variables, types, control flow and functions.",
-  "durationMinutes": 45,
+  "durationMinutes": 6,
   "status": "AVAILABLE",
-  "readingMinutes": 6,
   "sections": [
     {
       "order": 1,
@@ -320,8 +330,8 @@ Exemple de réponse 200 :
 }
 ```
 
-- `durationMinutes` : durée estimée du cours (affichée en en-tête) ; `readingMinutes` : somme des temps de lecture des sections.
-- `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
+- `durationMinutes` : durée estimée du cours, calculée à partir de son contenu (somme des `readingMinutes` des sections, 0 sans contenu) ; c'est la même valeur que `durationMinutes` dans `GET /api/roadmap` (source unique).
+- `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `durationMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
 - Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
 
 En cas de 403, `missingPrerequisites` liste les cours prérequis manquants (étape et cours, identifiants et titres), dans l'ordre du parcours ; `errors` reste vide (il est réservé aux erreurs par champ).

@@ -9,19 +9,23 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Authentifie la requête à partir du cookie HttpOnly {@link SessionCookies#NAME} (JWT signé, non
- * expiré, session non révoquée par une déconnexion). Si le jeton commence à vieillir, un jeton
- * renouvelé est reposé dans le cookie (expiration glissante : 7 jours d'inactivité) et sa date
- * d'expiration est indiquée dans l'en-tête {@link SessionCookies#EXPIRES_HEADER}.
+ * expiré, session de moins de 30 jours non révoquée par une déconnexion). Si le jeton commence à vieillir, un
+ * jeton renouvelé est reposé dans le cookie (expiration glissante : 7 jours d'inactivité, sans dépasser la durée
+ * maximale de la session) et sa date d'expiration est indiquée dans l'en-tête {@link SessionCookies#EXPIRES_HEADER}.
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     static final String LOGOUT_PATH = "/api/auth/logout";
+    static final String LOGOUT_ALL_PATH = "/api/auth/logout-all";
+    /** Pas de renouvellement sur les requêtes qui ferment la session (le cookie y est effacé). */
+    private static final Set<String> NO_RENEWAL = Set.of(LOGOUT_PATH, LOGOUT_ALL_PATH);
 
     private final JwtService jwtService;
     private final SessionService sessionService;
@@ -39,11 +43,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = cookies.read(request);
         if (token != null) {
             jwtService.parse(token)
-                    .filter(session -> !sessionService.isRevoked(session.sessionId()))
+                    .filter(session -> !sessionService.isRevoked(session))
                     .ifPresent(session -> {
                         SecurityContextHolder.getContext().setAuthentication(
                                 new UsernamePasswordAuthenticationToken(session.userId(), null, List.of()));
-                        if (!LOGOUT_PATH.equals(request.getRequestURI())) {
+                        if (!NO_RENEWAL.contains(request.getRequestURI())) {
                             jwtService.renewIfStale(session)
                                     .ifPresent(renewed -> cookies.write(request, response, renewed));
                         }

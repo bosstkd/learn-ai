@@ -68,6 +68,18 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * Déconnexion de tous les appareils (authentifié) : toutes les sessions de l'utilisateur ouvertes jusqu'ici,
+     * y compris un jeton volé, sont refusées ; le cookie courant est effacé. 204.
+     */
+    @PostMapping("/logout-all")
+    public ResponseEntity<Void> logoutAll(@AuthenticationPrincipal String userId, HttpServletRequest http,
+                                          HttpServletResponse response) {
+        sessionService.revokeAll(userId);
+        cookies.clear(http, response);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/me")
     public ResponseEntity<AuthResponse.UserView> me(@AuthenticationPrincipal String userId) {
         AuthResponse.UserView user = userId == null ? null : authService.currentUser(userId);

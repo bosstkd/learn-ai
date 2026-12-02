@@ -82,14 +82,50 @@ class CourseContentIntegrationTest {
         mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Python Basics"))
-                .andExpect(jsonPath("$.durationMinutes").value(45))
-                .andExpect(jsonPath("$.readingMinutes").value(Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$.durationMinutes").value(Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$.readingMinutes").doesNotExist())
                 .andExpect(jsonPath("$.sections.length()").value(4))
                 .andExpect(jsonPath("$.sections[0].order").value(1))
                 .andExpect(jsonPath("$.sections[0].title").value("Why Python for AI engineering"))
                 .andExpect(jsonPath("$.sections[0].markdown").value(Matchers.containsString("```python")))
                 .andExpect(jsonPath("$.sections[0].wordCount").value(Matchers.lessThanOrEqualTo(800)))
                 .andExpect(jsonPath("$.sections[0].readingMinutes").value(Matchers.lessThanOrEqualTo(5)));
+    }
+
+    @Test
+    void courseDurationIsComputedFromItsContentOnly() throws Exception {
+        // Une seule source : la somme des temps de lecture des sections, identique dans la roadmap et le cours.
+        String roadmap = mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andReturn().getResponse().getContentAsString();
+        com.fasterxml.jackson.databind.JsonNode steps = new ObjectMapper().readTree(roadmap).get("steps");
+        int checked = 0;
+        for (com.fasterxml.jackson.databind.JsonNode step : steps) {
+            for (com.fasterxml.jackson.databind.JsonNode course : step.get("courses")) {
+                CourseContent content = contentRepository.findById(course.get("id").asText()).orElseThrow();
+                int expected = content.getSections().stream().mapToInt(CourseSection::readingMinutes).sum();
+                assertThat(course.get("durationMinutes").asInt()).as(content.getId()).isEqualTo(expected).isPositive();
+                checked++;
+            }
+        }
+        assertThat(checked).isEqualTo(25);
+        int pythonBasics = contentRepository.findById("python-basics").orElseThrow().getDurationMinutes();
+        mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.durationMinutes").value(pythonBasics));
+    }
+
+    @Test
+    void roadmapFileCannotDeclareADuration() throws Exception {
+        RoadmapDefinition base = roadmapSeeder.readDefault();
+        RoadmapDefinition.StepDefinition first = base.steps().get(0);
+        RoadmapDefinition withDuration = new RoadmapDefinition(base.id(), base.title(), base.description(),
+                List.of(new RoadmapDefinition.StepDefinition(first.id(), first.title(), first.description(),
+                        List.of(new RoadmapDefinition.CourseDefinition("python-basics", "Python Basics", "s", 45)))));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> roadmapSeeder.load(withDuration))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("computed from its content");
+        assertThat(courseRepository.existsById("python-data-structures")).as("nothing written").isTrue();
+        assertThat(new String(new org.springframework.core.io.ClassPathResource("roadmap/ai-engineer.json")
+                .getInputStream().readAllBytes())).doesNotContain("durationMinutes");
     }
 
     @Test
@@ -144,7 +180,10 @@ class CourseContentIntegrationTest {
             assertThat(contentRepository.findAll()).extracting(CourseContent::getId).containsExactly("python-basics");
             mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                     .andExpect(jsonPath("$.sections.length()").value(1))
-                    .andExpect(jsonPath("$.readingMinutes").value(1));
+                    .andExpect(jsonPath("$.durationMinutes").value(1));
+            // Le cache de structure est vidé : la roadmap affiche la nouvelle durée.
+            mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                    .andExpect(jsonPath("$.steps[0].courses[0].durationMinutes").value(1));
         } finally {
             seeder.load(defaults);
         }
@@ -161,7 +200,7 @@ class CourseContentIntegrationTest {
             mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.sections").isEmpty())
-                    .andExpect(jsonPath("$.readingMinutes").value(0));
+                    .andExpect(jsonPath("$.durationMinutes").value(0));
         } finally {
             seeder.load(defaults);
         }

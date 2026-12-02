@@ -87,7 +87,7 @@ La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présen
    4. Deep Learning
    5. Large Language Models
    6. MLOps
-3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée, par exemple **45 min** ou **1 h 30 min**).
+3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée = temps de lecture de son contenu, par exemple **6 min**).
 4. Sous la progression, un encadré invite à passer le questionnaire de positionnement ; une fois celui-ci passé, il rappelle votre niveau de départ (**Starting level**).
 5. Une pastille indique le statut de chaque étape et de chaque cours :
 
@@ -126,7 +126,7 @@ Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un 
 ## Suivre un cours
 
 1. Sur la roadmap, cliquez sur le titre d'un cours dont la pastille n'est pas **Locked**.
-2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **45 min**), le nombre de sections et le temps de lecture total.
+2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **6 min**) et le nombre de sections. La durée estimée correspond au temps de lecture du cours, calculé à partir de son contenu : c'est la même valeur que dans la roadmap.
 3. Le cours est rédigé en anglais et découpé en sections courtes, chacune lisible en 5 minutes au plus. La mention **Section 2 of 4 · 2 min read** indique où vous en êtes et le temps de lecture de la section ; une fine barre de progression la complète.
 4. Pour avancer, cliquez sur **Next →** ; pour revenir en arrière, sur **← Previous**. Le sommaire (à gauche, ou au-dessus sur un petit écran) liste toutes les sections avec leur durée : cliquez sur l'une d'elles pour y aller directement. Les sections déjà parcourues y sont marquées en vert.
 5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas, ainsi que des encadrés « Remember » et des points clés (« Key takeaways ») pour retenir l'essentiel rapidement.
@@ -141,7 +141,7 @@ Cas particuliers :
 
 - Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider, chacun suivi de son étape entre parenthèses (par exemple **NumPy and pandas (Python)**).
 - Cours inconnu : message **Course not found.**
-- Cours dont le contenu n'est pas encore rédigé (cas d'un cours nouvellement ajouté ; tous les cours actuels sont rédigés) : message **The content of this course is being written. Please come back soon.** (la durée estimée reste affichée).
+- Cours dont le contenu n'est pas encore rédigé (cas d'un cours nouvellement ajouté ; tous les cours actuels sont rédigés) : message **The content of this course is being written. Please come back soon.** (aucune durée n'est affichée : elle est calculée à partir du contenu).
 - Problème de connexion au serveur : un bouton **Retry** permet de réessayer. Si la session a expiré, vous êtes renvoyé vers **Log in**, puis ramené au cours après connexion.
 
 ## Messages d'erreur possibles
@@ -183,6 +183,8 @@ Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
 
 Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur et effacée du navigateur, puis la page **Log in** s'affiche. Le bouton **Retour** du navigateur ne réaffiche plus vos pages : il ramène à **Log in**. Vos sessions ouvertes sur d'autres appareils ne sont pas fermées. Pensez à vous déconnecter sur un ordinateur partagé.
 
+Pour fermer **toutes** vos sessions (appareil perdu, ordinateur partagé oublié) : ouvrez **Profile**, section **Security**, puis cliquez sur **Sign out on all devices**. Toutes vos sessions, sur tous vos appareils, sont fermées et la page **Log in** s'affiche ; reconnectez-vous pour continuer. En cas d'erreur (serveur injoignable), un message l'indique et rien n'est fermé : réessayez.
+
 ## Rester connecté
 
-Après connexion, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes (après la confirmation de votre email, sur l'évaluation initiale). La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.
+Après connexion, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes (après la confirmation de votre email, sur l'évaluation initiale). La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Par sécurité, une session dure au plus 30 jours après la connexion, même si vous utilisez l'application tous les jours : il faut alors vous reconnecter. Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.

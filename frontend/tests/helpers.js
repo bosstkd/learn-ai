@@ -87,8 +87,7 @@ export function sampleCourse(overrides = {}) {
   const section = (order, title, markdown, readingMinutes = 2) => ({ order, title, markdown, wordCount: readingMinutes * 150, readingMinutes })
   return {
     id: 'python-basics', stepId: 'python', stepTitle: 'Python', order: 1, title: 'Python Basics',
-    summary: 'Variables, types, control flow and functions.', durationMinutes: 45, status: 'AVAILABLE',
-    readingMinutes: 6,
+    summary: 'Variables, types, control flow and functions.', durationMinutes: 6, status: 'AVAILABLE',
     sections: [
       section(1, 'Why Python', 'Python is **the** language.\n\n```python\nprint("hi")\n```\n'),
       section(2, 'Variables', 'The norm is $\\lVert v \\rVert$.\n\n![Diagram](assets/vars.svg)\n'),

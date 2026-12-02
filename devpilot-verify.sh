@@ -14,5 +14,6 @@ cd "$ROOT/frontend"
 npm ci --no-audit --no-fund
 npm test
 BASE_HREF=/test/learn-ai/ npm run build
+npm run check:bundle
 
 echo "== OK : compilation et tests réussis =="

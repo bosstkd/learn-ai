@@ -48,6 +48,9 @@ jobs:
       - name: Build
         working-directory: frontend
         run: BASE_HREF=/test/learn-ai/ npm run build
+      - name: Découpage du bundle (KaTeX et langages à la demande)
+        working-directory: frontend
+        run: npm run check:bundle
 
   deployment:
     name: Configuration de déploiement

@@ -25,6 +25,18 @@
         <RouterLink :to="{ name: 'placement' }" class="button-link" data-test="take">Take the placement questionnaire</RouterLink>
       </template>
     </div>
+
+    <h2>Security</h2>
+    <div class="placement-card" data-test="security">
+      <p>
+        Lost a device or signed in on a shared computer? Sign out everywhere: every session, on every device,
+        is closed and you will need to log in again.
+      </p>
+      <p v-if="logoutAllError" class="alert" role="alert" data-test="logout-all-error">{{ logoutAllError }}</p>
+      <button type="button" class="retry-button" data-test="logout-all" :disabled="signingOut" @click="logoutEverywhere">
+        Sign out on all devices
+      </button>
+    </div>
   </section>
 </template>
 
@@ -43,6 +55,22 @@ const route = useRoute()
 const result = ref(null)
 const loading = ref(false)
 const error = ref(null)
+const signingOut = ref(false)
+const logoutAllError = ref(null)
+
+async function logoutEverywhere() {
+  signingOut.value = true
+  logoutAllError.value = null
+  try {
+    await auth.logoutEverywhere()
+    roadmap.clear()
+    await router.push({ name: 'login' })
+  } catch (e) {
+    logoutAllError.value = `Could not sign you out everywhere: ${e.message}`
+  } finally {
+    signingOut.value = false
+  }
+}
 
 function formatDate(iso) {
   const d = new Date(iso)

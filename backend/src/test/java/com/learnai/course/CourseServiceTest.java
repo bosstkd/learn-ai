@@ -46,7 +46,7 @@ class CourseServiceTest {
     @Test
     void accessibleCoursesAreReturnedWithTheirStep() {
         assertThat(find("c12")).isEqualTo(new CourseResponse("c12", "s1", "First", 2, "Course c12", "summary", 30,
-                Status.AVAILABLE, 4, SECTIONS));
+                Status.AVAILABLE, SECTIONS));
         assertThat(find("c11").status()).isEqualTo(Status.VALIDATED);
     }
 
@@ -54,7 +54,6 @@ class CourseServiceTest {
     void courseWithoutWrittenContentHasNoSections() {
         CourseResponse course = find("c11");
         assertThat(course.sections()).isEmpty();
-        assertThat(course.readingMinutes()).isZero();
     }
 
     @Test

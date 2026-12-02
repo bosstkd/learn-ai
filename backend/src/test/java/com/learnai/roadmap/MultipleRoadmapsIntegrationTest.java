@@ -69,9 +69,9 @@ class MultipleRoadmapsIntegrationTest {
         progress.deleteAll();
         seeder.load(new RoadmapDefinition(OTHER, "Data Engineer Roadmap", "Pipelines and warehouses.", List.of(
                 new StepDefinition("de-sql", "SQL", "Query data.", List.of(
-                        new CourseDefinition("de-sql-basics", "SQL Basics", "SELECT and JOIN.", 30))),
+                        new CourseDefinition("de-sql-basics", "SQL Basics", "SELECT and JOIN."))),
                 new StepDefinition("de-pipelines", "Pipelines", "Move data.", List.of(
-                        new CourseDefinition("de-airflow", "Airflow", "Orchestration.", 40))))));
+                        new CourseDefinition("de-airflow", "Airflow", "Orchestration."))))));
         token = Sessions.token(Accounts.register(mvc, mailer, "ada@example.com", "secret123456"));
     }
 

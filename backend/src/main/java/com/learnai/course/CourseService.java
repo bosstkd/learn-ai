@@ -62,9 +62,8 @@ public class CourseService {
         StepView step = access.step();
         CourseView course = access.course();
         List<CourseSection> sections = sectionsOf.apply(course.id());
-        int reading = sections.stream().mapToInt(CourseSection::readingMinutes).sum();
         return new CourseResponse(course.id(), step.id(), step.title(), course.order(), course.title(),
-                course.summary(), course.durationMinutes(), course.status(), reading, sections);
+                course.summary(), course.durationMinutes(), course.status(), sections);
     }
 
     /** Cours accessible et l'étape (module) qui le contient. */

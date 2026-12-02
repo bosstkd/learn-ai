@@ -14,6 +14,14 @@ public record RoadmapDefinition(String id, String title, String description, Lis
         }
     }
 
-    public record CourseDefinition(String id, String title, String summary, int durationMinutes) {
+    /**
+     * {@code durationMinutes} n'est accepté que pour signaler une erreur : la durée d'un cours est calculée à
+     * partir de son contenu ({@link CourseDurations}), un fichier qui la renseigne est refusé au chargement.
+     */
+    public record CourseDefinition(String id, String title, String summary, Integer durationMinutes) {
+
+        public CourseDefinition(String id, String title, String summary) {
+            this(id, title, summary, null);
+        }
     }
 }
