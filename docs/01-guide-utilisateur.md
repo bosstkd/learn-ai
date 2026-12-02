@@ -139,9 +139,9 @@ L'adresse de la page contient la section affichée (par exemple `?section=3`) : 
 
 Cas particuliers :
 
-- Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider.
+- Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider, chacun suivi de son étape entre parenthèses (par exemple **NumPy and pandas (Python)**).
 - Cours inconnu : message **Course not found.**
-- Cours dont le contenu n'est pas encore rédigé : message **The content of this course is being written. Please come back soon.** (la durée estimée reste affichée).
+- Cours dont le contenu n'est pas encore rédigé (cas d'un cours nouvellement ajouté ; tous les cours actuels sont rédigés) : message **The content of this course is being written. Please come back soon.** (la durée estimée reste affichée).
 - Problème de connexion au serveur : un bouton **Retry** permet de réessayer. Si la session a expiré, vous êtes renvoyé vers **Log in**, puis ramené au cours après connexion.
 
 ## Messages d'erreur possibles

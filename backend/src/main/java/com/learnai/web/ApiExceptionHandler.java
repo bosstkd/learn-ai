@@ -12,7 +12,6 @@ import com.learnai.course.CourseNotFoundException;
 import com.learnai.placement.InvalidPlacementAnswersException;
 import com.learnai.placement.PlacementNotFoundException;
 import com.learnai.roadmap.RoadmapNotFoundException;
-import com.learnai.roadmap.RoadmapResponse.Prerequisite;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
@@ -96,14 +95,11 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
     }
 
-    /** 403 : {@code errors} associe chaque cours prérequis manquant (id) à son titre. */
+    /** 403 : {@code missingPrerequisites} liste les cours prérequis manquants ; {@code errors} reste vide. */
     @ExceptionHandler(CourseLockedException.class)
     public ResponseEntity<ApiError> handleCourseLocked(CourseLockedException e) {
-        Map<String, String> missing = new LinkedHashMap<>();
-        for (Prerequisite p : e.getMissingPrerequisites()) {
-            missing.put(p.courseId(), p.courseTitle());
-        }
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiError(e.getMessage(), missing));
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiError(e.getMessage(), Map.of(), e.getMissingPrerequisites()));
     }
 
     /** 400 : {@code errors} associe chaque question en défaut à son message. */

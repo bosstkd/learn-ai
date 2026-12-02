@@ -34,17 +34,19 @@ public class RoadmapSeeder implements ApplicationRunner {
     private final StepRepository stepRepository;
     private final CourseRepository courseRepository;
     private final ObjectMapper objectMapper;
+    private final RoadmapCatalog catalog;
     private final Resource source;
     private final boolean enabled;
 
     public RoadmapSeeder(RoadmapRepository roadmapRepository, StepRepository stepRepository,
-                         CourseRepository courseRepository, ObjectMapper objectMapper,
+                         CourseRepository courseRepository, ObjectMapper objectMapper, RoadmapCatalog catalog,
                          @Value("${app.roadmap.seed-file}") Resource source,
                          @Value("${app.roadmap.seed-enabled}") boolean enabled) {
         this.roadmapRepository = roadmapRepository;
         this.stepRepository = stepRepository;
         this.courseRepository = courseRepository;
         this.objectMapper = objectMapper;
+        this.catalog = catalog;
         this.source = source;
         this.enabled = enabled;
     }
@@ -89,6 +91,7 @@ public class RoadmapSeeder implements ApplicationRunner {
         courseRepository.saveAll(courses);
         stepRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, steps.stream().map(Step::getId).toList());
         courseRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, courses.stream().map(Course::getId).toList());
+        catalog.evict(); // la structure en cache est périmée
     }
 
     private static void validate(RoadmapDefinition d) {

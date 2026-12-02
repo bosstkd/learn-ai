@@ -167,14 +167,14 @@ Ce document n'a aucun effet sur la progression : il sert uniquement à ne plus a
 
 Calculés à chaque appel de `GET /api/roadmap`, pour l'utilisateur du jeton et la roadmap demandée (`roadmapId`, défaut `ai-engineer` ; plusieurs roadmaps peuvent coexister dans les collections, filtrées par `roadmapId`, listées par `GET /api/roadmaps`) :
 
-- Étape **VALIDATED** : tous ses cours sont validés.
+- Étape **VALIDATED** : tous ses cours sont validés et elle en contient au moins un. Une étape sans cours (refusée au chargement, mais possible après une modification directe de la base) n'est jamais validée : elle reste `AVAILABLE` (ou `LOCKED`) et ses étapes dépendantes restent verrouillées, plutôt que d'être débloquées sans examen.
 - Étape **LOCKED** : au moins une de ses étapes prérequises (graphe ci-dessous) n'est pas validée.
 - Étape **IN_PROGRESS** : au moins un de ses cours est commencé ou validé.
 - Étape **AVAILABLE** : sinon.
 - Cours : `VALIDATED` ou `IN_PROGRESS` selon sa progression, sinon `LOCKED` si son étape est verrouillée, `AVAILABLE` sinon.
 - Prérequis manquants (`missingPrerequisites`, étapes LOCKED uniquement) : pour chaque étape prérequise non validée, ses cours non validés et, si elle est elle-même verrouillée, ses propres prérequis manquants ; sans doublon, dans l'ordre du parcours. Vide pour une étape non verrouillée.
 - `prerequisites` : étapes requises directement, avec `validated`.
-- Contrôle d'accès : `CourseService.requireAccessible` (commun aux cours et aux examens) réutilise ce calcul sur la roadmap qui contient le cours (`RoadmapService.roadmapForCourse`, d'après `Course.roadmapId`) ; un cours `LOCKED` est refusé (403). `GET /api/courses/{id}`, `POST /api/courses/{id}/start` et `ProgressService.validateByExam` l'appliquent. Un cours déjà commencé ou validé reste accessible même si son étape est redevenue verrouillée (par exemple après un ajout de cours dans la roadmap).
+- Contrôle d'accès : `CourseService.requireAccessible` (commun aux cours et aux examens) réutilise ce calcul sur la roadmap qui contient le cours (`RoadmapService.roadmapForCourse`, d'après `Course.roadmapId`) ; un cours `LOCKED` est refusé (403, liste des cours manquants dans le champ dédié `ApiError.missingPrerequisites`, `errors` restant réservé aux erreurs par champ). `GET /api/courses/{id}`, `POST /api/courses/{id}/start` et `ProgressService.validateByExam` l'appliquent. Un cours déjà commencé ou validé reste accessible même si son étape est redevenue verrouillée (par exemple après un ajout de cours dans la roadmap).
 - Pourcentage global = cours validés / cours de la roadmap, arrondi à l'entier inférieur (100 % uniquement quand tout est validé). Une progression sur un cours supprimé est ignorée.
 
 ## Graphe de prérequis entre modules
@@ -209,7 +209,7 @@ Application (`PlacementService.submit`) : réponses validées avant toute écrit
 
 Atomicité sans transaction : MongoDB est utilisé sans replica set (serveur autonome, 4.4 ou 7), donc sans transaction multi-documents. L'écriture d'un document étant atomique, un positionnement est appliqué entièrement ou pas du tout : en cas d'erreur, le résultat et les validations précédents restent intacts (testé par `PlacementAtomicityIntegrationTest`, qui simule l'échec de l'enregistrement).
 
-Performance : la roadmap est chargée en cinq requêtes indexées (roadmap, étapes, cours, progression et résultat de positionnement de l'apprenant), indépendamment du nombre de cours ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 100 cours (modules) ; un test Vitest vérifie de même l'affichage de 100 modules en moins de 2 secondes.
+Performance : la structure des roadmaps (roadmap, étapes, cours) ne change qu'au chargement ; `RoadmapCatalog` la garde en mémoire (avec l'index cours → roadmap), la vide à chaque chargement (`RoadmapSeeder.load` appelle `evict()`) et la relit au plus tard après `ROADMAP_CACHE_TTL` (5 min) pour prendre en compte une modification faite directement en base. `GET /api/roadmap` ne lit donc à chaque appel que l'état de l'apprenant (progression, positionnement, « Skip »), et le contrôle d'accès d'un cours (`GET /api/courses/{id}`, démarrage, examen) seulement sa progression et son résultat de positionnement (2 requêtes, vérifié par `CourseAccessQueriesIntegrationTest`), quel que soit le nombre de cours ; un cache vide coûte 3 requêtes indexées de plus. Chaque instance du backend a son propre cache ; un test d'intégration vérifie un temps de réponse inférieur à 2 secondes avec 100 cours (modules) ; un test Vitest vérifie de même l'affichage de 100 modules en moins de 2 secondes.
 
 Affichage côté interface : `components/statuses.js` regroupe les fonctions pures du calcul d'affichage (libellé et classe CSS de chaque statut, statut inconnu affiché comme verrouillé, badge « Validated by placement », module cliquable sauf s'il est verrouillé, formatage des durées `45 min` / `1 h 30 min`, durée totale et restante d'une étape) ; elles sont testées par `tests/statuses.test.js`.
 
@@ -234,7 +234,7 @@ Affichage côté interface : `components/statuses.js` regroupe les fonctions pur
 
 ## Choix techniques
 
-- **Contenu des cours en Markdown versionné** : un fichier par cours dans le dépôt, relu et validé (taille des sections) à chaque démarrage, puis stocké dans MongoDB. Le serveur renvoie le Markdown brut ; le rendu (code coloré, KaTeX) est fait dans le navigateur, et la page de cours est chargée à la demande pour ne pas alourdir le premier affichage.
+- **Contenu des cours en Markdown versionné** : un fichier par cours dans le dépôt (les 25 cours de la roadmap sont rédigés ; un test vérifie qu'aucun n'en manque), relu et validé (taille des sections) à chaque démarrage, puis stocké dans MongoDB. Langue : un test (`EnglishText`) contrôle la prose de chaque cours et les textes de la roadmap (hors code et formules) : aucune lettre accentuée, aucun mot-outil français, espagnol, italien, portugais ou allemand, et au moins 15 % de mots-outils anglais. Cette heuristique complète la relecture éditoriale décrite dans `05-redaction-des-cours.md`. Le serveur renvoie le Markdown brut ; le rendu (code coloré, KaTeX) est fait dans le navigateur, et la page de cours est chargée à la demande pour ne pas alourdir le premier affichage.
 - **Ancrage de l'information** : sections courtes (5 minutes au plus), encadrés « Remember » / moyens mnémotechniques et « Key takeaways » en fin de section, rappel des points clés à la fin du cours.
 
 - **Préfixe d'URL** : l'interface est construite avec `BASE_HREF` (base Vite et historique du routeur) et appelle l'API relativement à ce préfixe, ce qui permet de la servir sous un sous-chemin.

@@ -32,18 +32,16 @@ public class RoadmapService {
     public static final String DEFAULT_ROADMAP_ID = "ai-engineer";
 
     private final RoadmapRepository roadmapRepository;
-    private final StepRepository stepRepository;
-    private final CourseRepository courseRepository;
     private final CourseProgressRepository progressRepository;
     private final PlacementResultRepository placementRepository;
     private final PlacementSkipRepository skipRepository;
+    private final RoadmapCatalog catalog;
 
-    public RoadmapService(RoadmapRepository roadmapRepository, StepRepository stepRepository,
-                          CourseRepository courseRepository, CourseProgressRepository progressRepository,
-                          PlacementResultRepository placementRepository, PlacementSkipRepository skipRepository) {
+    public RoadmapService(RoadmapRepository roadmapRepository, CourseProgressRepository progressRepository,
+                          PlacementResultRepository placementRepository, PlacementSkipRepository skipRepository,
+                          RoadmapCatalog catalog) {
         this.roadmapRepository = roadmapRepository;
-        this.stepRepository = stepRepository;
-        this.courseRepository = courseRepository;
+        this.catalog = catalog;
         this.progressRepository = progressRepository;
         this.placementRepository = placementRepository;
         this.skipRepository = skipRepository;
@@ -55,8 +53,9 @@ public class RoadmapService {
     }
 
     /**
-     * Roadmap {@code roadmapId} de l'apprenant, chargée en 6 requêtes indexées quel que soit le nombre d'étapes
-     * et de cours. Les cours validés par positionnement sont identifiés par leur id : ils ne concernent que la
+     * Roadmap {@code roadmapId} de l'apprenant : 3 requêtes par utilisateur (progression, positionnement,
+     * « Skip ») + la structure de la roadmap, en cache ({@link RoadmapCatalog}, 3 requêtes si absente), quel que
+     * soit le nombre d'étapes et de cours. Les cours validés par positionnement sont identifiés par leur id : ils ne concernent que la
      * roadmap qui les contient.
      *
      * @throws RoadmapNotFoundException roadmap inconnue
@@ -72,12 +71,16 @@ public class RoadmapService {
     }
 
     /**
-     * Roadmap qui contient le cours {@code courseId} (roadmap par défaut si le cours est inconnu : l'appelant
-     * renverra alors 404 via {@code CourseService.requireAccessible}).
+     * Roadmap qui contient le cours {@code courseId}, pour le contrôle d'accès (roadmap par défaut si le cours
+     * est inconnu : l'appelant renverra alors 404 via {@code CourseService.requireAccessible}).
+     * Sans résumé de positionnement ni date de « Skip » : 2 requêtes par appel (progression, positionnement),
+     * la structure venant du cache {@link RoadmapCatalog}.
      */
     public RoadmapResponse roadmapForCourse(String userId, String courseId) {
-        String roadmapId = courseRepository.findById(courseId).map(Course::getRoadmapId).orElse(DEFAULT_ROADMAP_ID);
-        return roadmapFor(userId, roadmapId);
+        String roadmapId = catalog.roadmapIdOfCourse(courseId).orElse(DEFAULT_ROADMAP_ID);
+        Set<String> placementCourses = placementRepository.findById(userId)
+                .map(RoadmapService::placementCourseIds).orElse(Set.of());
+        return load(userId, roadmapId, placementCourses);
     }
 
     /** Identifiants, titres et descriptions des roadmaps disponibles (tri par id). */
@@ -102,13 +105,10 @@ public class RoadmapService {
     }
 
     private RoadmapResponse load(String userId, String roadmapId, Set<String> placementCourses) {
-        Roadmap roadmap = roadmapRepository.findById(roadmapId).orElseThrow(RoadmapNotFoundException::new);
-        List<Step> steps = stepRepository.findByRoadmapIdOrderByOrderAsc(roadmap.getId());
-        Map<String, List<Course>> coursesByStep = courseRepository.findByRoadmapIdOrderByOrderAsc(roadmap.getId())
-                .stream()
-                .collect(Collectors.groupingBy(Course::getStepId));
+        RoadmapCatalog.Structure structure = catalog.structure(roadmapId);
         EffectiveProgress effective = effectiveProgress(progressRepository.findByUserId(userId), placementCourses);
-        return build(roadmap, steps, coursesByStep, effective.progress(), effective.validatedByPlacement());
+        return build(structure.roadmap(), structure.steps(), structure.coursesByStep(), effective.progress(),
+                effective.validatedByPlacement());
     }
 
     private static Set<String> placementCourseIds(PlacementResult result) {
@@ -152,7 +152,9 @@ public class RoadmapService {
     /**
      * Calcule les statuts (fonction pure) à partir du graphe de prérequis ({@link PrerequisiteGraph}).
      * <ul>
-     *   <li>Étape VALIDATED : tous ses cours sont validés.</li>
+     *   <li>Étape VALIDATED : tous ses cours sont validés et elle en a au moins un (une étape vide, refusée au
+     *   chargement mais possible si la base est modifiée à la main, n'est jamais validée : ses suivantes restent
+     *   verrouillées).</li>
      *   <li>Étape LOCKED : au moins un de ses modules prérequis n'est pas VALIDATED (prérequis non déclarés =
      *   étape précédente ; la première étape n'est jamais verrouillée).</li>
      *   <li>Étape IN_PROGRESS : au moins un cours commencé ou validé.</li>
@@ -194,7 +196,8 @@ public class RoadmapService {
             boolean unlocked = required.stream().allMatch(id -> statusById.get(id) == Status.VALIDATED);
 
             Status status;
-            if (validated == courses.size()) {
+            // Une étape sans cours n'est jamais validée (sinon elle débloquerait ses suivantes sans examen).
+            if (!courses.isEmpty() && validated == courses.size()) {
                 status = Status.VALIDATED;
             } else if (!unlocked) {
                 status = Status.LOCKED;

@@ -55,4 +55,14 @@ describe('api client', () => {
     await expect(api.startCourse('ml-fundamentals')).rejects.toMatchObject({ status: 403 })
     expect(unauthorized).not.toHaveBeenCalled()
   })
+
+  it('exposes the missing prerequisites of a locked course separately from field errors', async () => {
+    const missing = [{ stepId: 'python', stepTitle: 'Python', courseId: 'python-basics', courseTitle: 'Python Basics' }]
+    fetchMock.mockReturnValueOnce(jsonResponse(403, { message: 'Locked', errors: {}, missingPrerequisites: missing }))
+    await expect(api.getCourse('math-calculus')).rejects.toMatchObject({
+      status: 403, fieldErrors: {}, missingPrerequisites: missing
+    })
+    fetchMock.mockReturnValueOnce(jsonResponse(404, { message: 'Course not found.', errors: {} }))
+    await expect(api.getCourse('nope')).rejects.toMatchObject({ status: 404, missingPrerequisites: [] })
+  })
 })

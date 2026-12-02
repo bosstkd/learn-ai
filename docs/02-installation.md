@@ -30,6 +30,7 @@
 | `REGISTER_RATE_WINDOW` | `PT1H` | Durée de la fenêtre de limitation des inscriptions (format ISO-8601) |
 | `ROADMAP_SEED` | `true` | Charge (ou met à jour) la roadmap de base au démarrage. `false` pour désactiver. |
 | `ROADMAP_SEED_FILE` | `classpath:roadmap/ai-engineer.json` | Fichier JSON de la roadmap à charger (ex. `file:/chemin/roadmap.json`) |
+| `ROADMAP_CACHE_TTL` | `PT5M` | Durée de vie du cache mémoire de la structure des roadmaps (format ISO-8601). Vidé à chaque chargement ; une modification faite directement en base est prise en compte au plus tard après ce délai. `PT0S` désactive le cache. |
 | `PLACEMENT_FILE` | `classpath:placement/ai-engineer.json` | Questionnaire de positionnement (questions, règles, niveaux). Vérifié au démarrage : de 10 à 15 questions et moins de 10 minutes estimées, sinon le démarrage échoue. |
 | `MAIL_HOST` | vide | Serveur SMTP des emails de vérification (ex. `smtp.ionos.fr`). Vide : aucun email envoyé, le lien de vérification est écrit dans le journal du backend (développement uniquement). |
 | `MAIL_PORT` | `587` | Port SMTP (587 avec STARTTLS, 465 avec `MAIL_SSL=true`) |

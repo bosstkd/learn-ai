@@ -16,9 +16,11 @@ import com.learnai.roadmap.CourseRepository;
 import com.learnai.support.InMemoryMongo;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
+import com.learnai.roadmap.RoadmapDefinition;
+import com.learnai.roadmap.RoadmapSeeder;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,10 +37,6 @@ import org.springframework.test.web.servlet.MvcResult;
 @SpringBootTest
 @AutoConfigureMockMvc
 class CourseContentIntegrationTest {
-
-    /** Mots-outils français : leur présence trahirait un contenu non rédigé en anglais. */
-    private static final Pattern FRENCH_WORDS =
-            Pattern.compile("\\b(le|les|une|est|avec|pour|dans|nous|vous|cours)\\b", Pattern.CASE_INSENSITIVE);
 
     @DynamicPropertySource
     static void mongoProperties(DynamicPropertyRegistry registry) {
@@ -65,6 +63,9 @@ class CourseContentIntegrationTest {
 
     @Autowired
     private CourseContentSeeder seeder;
+
+    @Autowired
+    private RoadmapSeeder roadmapSeeder;
 
     private String token;
 
@@ -98,7 +99,7 @@ class CourseContentIntegrationTest {
                 "python-numpy-pandas", "math-linear-algebra");
         for (Map.Entry<String, String> file : files.entrySet()) {
             assertThat(courseRepository.existsById(file.getKey())).as(file.getKey()).isTrue();
-            assertThat(FRENCH_WORDS.matcher(file.getValue()).find()).as("%s is in English", file.getKey()).isFalse();
+            assertThat(EnglishText.problems(file.getValue())).as("%s is in English", file.getKey()).isEmpty();
         }
         for (CourseContent content : contentRepository.findAll()) {
             assertThat(content.getSections()).isNotEmpty().allSatisfy(s -> {
@@ -106,6 +107,33 @@ class CourseContentIntegrationTest {
                 assertThat(s.readingMinutes()).isBetween(1, 5);
             });
         }
+    }
+
+    @Test
+    void everyCourseOfTheRoadmapHasWrittenContent() throws Exception {
+        RoadmapDefinition roadmap = roadmapSeeder.readDefault();
+        List<String> courseIds = roadmap.steps().stream()
+                .flatMap(s -> s.courses().stream()).map(RoadmapDefinition.CourseDefinition::id).toList();
+        assertThat(courseIds).hasSize(25);
+        assertThat(seeder.readDefault().keySet()).containsExactlyInAnyOrderElementsOf(courseIds);
+        for (String id : courseIds) {
+            assertThat(contentRepository.findById(id)).as(id).get()
+                    .satisfies(c -> assertThat(c.getSections()).hasSizeGreaterThanOrEqualTo(3));
+        }
+        mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.sections").isNotEmpty());
+    }
+
+    @Test
+    void roadmapTextsAreInEnglish() throws Exception {
+        RoadmapDefinition roadmap = roadmapSeeder.readDefault();
+        StringBuilder text = new StringBuilder(roadmap.title()).append(". ").append(roadmap.description());
+        roadmap.steps().forEach(s -> {
+            text.append(' ').append(s.title()).append(". ").append(s.description());
+            s.courses().forEach(c -> text.append(' ').append(c.title()).append(". ").append(c.summary()));
+        });
+        assertThat(EnglishText.problems(text.toString()))
+                .filteredOn(p -> !p.startsWith("too few English")).isEmpty();
     }
 
     @Test

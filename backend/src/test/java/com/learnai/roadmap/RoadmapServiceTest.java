@@ -123,12 +123,13 @@ class RoadmapServiceTest {
     }
 
     @Test
-    void stepWithoutCoursesIsValidatedAndDoesNotBlockTheNextOne() {
+    void firstStepWithoutCoursesIsAvailableButNeverValidated() {
+        // Dette « étape sans cours » : une étape vide n'est plus considérée comme validée.
         RoadmapResponse r = RoadmapService.build(ROADMAP,
                 List.of(new Step("s1", "r", 1, "Empty", "d"), new Step("s2", "r", 2, "Next", "d")),
                 Map.of("s2", List.of(course("c21", "s2", 1))), Map.of());
-        assertThat(stepStatuses(r)).containsExactly(Status.VALIDATED, Status.AVAILABLE);
-        assertThat(r.steps().get(1).missingPrerequisites()).isEmpty();
+        assertThat(stepStatuses(r)).containsExactly(Status.AVAILABLE, Status.LOCKED);
+        assertThat(r.steps().get(1).courses()).allMatch(c -> c.status() == Status.LOCKED);
     }
 
     @Test
@@ -162,5 +163,23 @@ class RoadmapServiceTest {
                 java.util.Set.of());
         assertThat(none.progress()).isEqualTo(Map.of("c11", ProgressStatus.VALIDATED, "c21", ProgressStatus.STARTED));
         assertThat(none.validatedByPlacement()).isEmpty();
+    }
+
+    @Test
+    void stepWithoutCoursesIsNeverValidatedAndKeepsItsSuccessorsLocked() {
+        Map<String, List<Course>> courses = Map.of(
+                "s1", List.of(course("c11", "s1", 1)),
+                "s3", List.of(course("c31", "s3", 1)));
+        RoadmapResponse r = RoadmapService.build(ROADMAP, STEPS, courses, Map.of("c11", ProgressStatus.VALIDATED));
+
+        assertThat(stepStatuses(r)).containsExactly(Status.VALIDATED, Status.AVAILABLE, Status.LOCKED);
+        assertThat(r.steps().get(1).courses()).isEmpty();
+        assertThat(r.steps().get(1).progress()).isEqualTo(new RoadmapResponse.Progress(0, 0, 0));
+        assertThat(r.steps().get(2).prerequisites())
+                .containsExactly(new RoadmapResponse.RequiredStep("s2", "Second", false));
+        assertThat(r.steps().get(2).courses()).allMatch(c -> c.status() == Status.LOCKED);
+
+        RoadmapResponse fresh = RoadmapService.build(ROADMAP, STEPS, courses, Map.of());
+        assertThat(stepStatuses(fresh)).containsExactly(Status.AVAILABLE, Status.LOCKED, Status.LOCKED);
     }
 }

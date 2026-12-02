@@ -1,0 +1,164 @@
+# Machine Learning Fundamentals
+
+## What is machine learning?
+
+In traditional programming, a developer writes explicit rules: "if the email contains these words,
+mark it as spam". In **machine learning** (ML), we give the computer **examples** and let an algorithm
+infer the rules. The result of training is a **model**: a function with learned **parameters** that
+maps inputs to outputs.
+
+Some vocabulary you will use every day:
+
+- **Features** ($\mathbf{x}$): the input variables, such as the size, location and age of a house.
+- **Label** or **target** ($y$): the value we want to predict, such as the price.
+- **Dataset**: a table of examples, one row per example and one column per feature.
+- **Training**: adjusting the parameters to minimise a **loss function** that measures prediction
+  errors.
+- **Inference**: using the trained model on new data.
+- **Hyperparameters**: settings chosen *before* training (tree depth, learning rate), as opposed to
+  parameters learned *during* training.
+
+Formally, we look for a function $f_\theta$ with parameters $\theta$ that minimises the average loss
+over the training set:
+
+$$
+\theta^* = \arg\min_{\theta} \frac{1}{n} \sum_{i=1}^{n} \ell\big(f_\theta(\mathbf{x}_i), y_i\big)
+$$
+
+Machine learning is a good fit when rules are too complex to write by hand (recognising faces), when
+the environment changes (fraud patterns), or when you have lots of data and want to find patterns in
+it. It is a poor fit when a simple rule works, when errors are unacceptable and unexplainable, or when
+you have no relevant data.
+
+## Supervised vs unsupervised learning
+
+The main families of machine learning differ by the kind of data they learn from.
+
+**Supervised learning** uses labelled examples: each input comes with the correct answer. The model
+learns to map $\mathbf{x}$ to $y$. Two task types dominate:
+
+- **Regression**: predict a continuous number (house price, delivery time).
+- **Classification**: predict a category (spam or not, which digit is in the image).
+
+**Unsupervised learning** uses unlabelled data and looks for structure on its own:
+
+- **Clustering**: group similar examples (customer segments).
+- **Dimensionality reduction**: compress many features into a few (PCA, visualisation).
+- **Anomaly detection**: find examples that look unlike the rest.
+
+Other paradigms are worth knowing:
+
+- **Semi-supervised learning**: a few labels and many unlabelled examples.
+- **Self-supervised learning**: labels are created from the data itself, for example predicting the
+  next word in a sentence. This is how large language models are pre-trained.
+- **Reinforcement learning**: an agent learns by trial and error from rewards.
+
+In code, scikit-learn exposes the same interface for both families: `fit` learns, then `predict` or
+`transform` applies.
+
+```python
+from sklearn.linear_model import LinearRegression
+from sklearn.cluster import KMeans
+
+reg = LinearRegression().fit(X_train, y_train)   # supervised: needs y
+predictions = reg.predict(X_test)
+
+km = KMeans(n_clusters=3, n_init=10).fit(X_train)  # unsupervised: no y
+segments = km.labels_
+```
+
+Labels are often the most expensive part of a project, so the choice between paradigms is as much a
+budget question as a technical one.
+
+## Bias, variance and overfitting
+
+The goal of ML is **generalisation**: performing well on new data, not just on the training set. Two
+opposite problems get in the way.
+
+**Underfitting** happens when the model is too simple to capture the real pattern, for example a
+straight line fitted to a curved relationship. Both training error and test error are high. This is a
+**high-bias** situation: the model's assumptions are too strong.
+
+**Overfitting** happens when the model is so flexible that it memorises the training data, including
+its noise. Training error is very low but test error is much higher. This is a **high-variance**
+situation: the model would change a lot if trained on a different sample.
+
+For squared error, the expected test error decomposes into three parts:
+
+$$
+\text{Expected error} = \text{Bias}^2 + \text{Variance} + \text{Irreducible noise}
+$$
+
+Increasing model **complexity** (more features, deeper trees, more polynomial terms) usually reduces
+bias but increases variance. This is the **bias-variance trade-off**: the best model sits at the
+sweet spot where the sum is lowest. The irreducible noise cannot be removed by any model.
+
+```python
+import numpy as np
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+
+for degree in [1, 4, 15]:
+    model = make_pipeline(PolynomialFeatures(degree), LinearRegression())
+    model.fit(X_train, y_train)
+    print(degree, model.score(X_train, y_train), model.score(X_test, y_test))
+```
+
+Typically, degree 1 scores poorly on both sets (underfitting), degree 4 does well on both, and degree
+15 scores almost perfectly on training data but badly on test data (overfitting).
+
+## Fighting overfitting and underfitting
+
+The first step is diagnosis: compare training and validation scores. A **learning curve**, which
+plots both scores against the training set size, makes the situation visible.
+
+If the model **underfits** (both scores poor):
+
+- Use a more expressive model (polynomial features, trees, neural networks).
+- Add better **features** through feature engineering.
+- Reduce regularisation and train longer.
+
+If the model **overfits** (large gap between training and validation):
+
+- Get **more data**: the most reliable cure, as noise averages out.
+- Simplify the model: fewer features, shallower trees, fewer layers.
+- Add **regularisation**, which penalises large weights. Ridge regression adds an L2 penalty:
+
+$$
+L(\mathbf{w}) = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2 + \lambda \lVert \mathbf{w} \rVert_2^2
+$$
+
+  Larger $\lambda$ means a simpler, smoother model. L1 (Lasso) can push weights to exactly zero, which
+  also selects features.
+- Use **early stopping**, **dropout** or **data augmentation** for neural networks.
+- Use **ensembles** such as random forests, which average many models to reduce variance.
+
+Hyperparameters like $\lambda$ must be tuned on a **validation set** or with cross-validation, never
+on the test set.
+
+```python
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import cross_val_score
+
+for alpha in [0.01, 1, 100]:
+    scores = cross_val_score(Ridge(alpha=alpha), X_train, y_train, cv=5)
+    print(alpha, scores.mean())
+```
+
+## Key takeaways
+
+- A model is a function with parameters learned from examples by minimising a loss.
+- Supervised learning uses labels (regression, classification); unsupervised learning finds structure
+  without labels (clustering, dimensionality reduction).
+- Underfitting = high bias, poor scores everywhere; overfitting = high variance, large train/test gap.
+- Expected error = bias squared + variance + irreducible noise.
+- More data, simpler models, regularisation and ensembles fight overfitting.
+- Tune hyperparameters on validation data, never on the test set.
+
+**Self-check:**
+
+1. Is predicting tomorrow's temperature a regression or a classification task?
+2. Training accuracy is 99% and validation accuracy is 70%. What is happening, and what would you try?
+3. What happens to bias and variance when you increase the regularisation strength $\lambda$?
+4. Why must the test set stay untouched until the very end of a project?

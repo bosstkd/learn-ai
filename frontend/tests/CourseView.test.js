@@ -107,13 +107,18 @@ describe('CourseView', () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(403, {
       message: 'This course is locked. Validate its prerequisite modules first.',
-      errors: { 'python-numpy-pandas': 'NumPy and pandas' }
+      errors: {},
+      missingPrerequisites: [
+        { stepId: 'python', stepTitle: 'Python', courseId: 'python-oop-and-modules', courseTitle: 'Modules, Packages and OOP' },
+        { stepId: 'python', stepTitle: 'Python', courseId: 'python-numpy-pandas', courseTitle: 'NumPy and pandas' }
+      ]
     }))
     const { wrapper } = await openCourse('/courses/math-linear-algebra')
 
     const error = wrapper.get('[data-test="course-error"]')
     expect(error.text()).toContain('This course is locked.')
-    expect(error.get('[data-test="course-prerequisites"]').text()).toBe('NumPy and pandas')
+    const items = error.findAll('[data-test="course-prerequisites"] li').map((li) => li.text())
+    expect(items).toEqual(['Modules, Packages and OOP (Python)', 'NumPy and pandas (Python)'])
     expect(wrapper.find('[data-test="course-section"]').exists()).toBe(false)
   })
 

@@ -65,6 +65,8 @@ app:
     # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
     seed-enabled: ${ROADMAP_SEED:true}
     seed-file: ${ROADMAP_SEED_FILE:classpath:roadmap/ai-engineer.json}
+    # Durée de vie du cache mémoire de la structure des roadmaps (vidé à chaque chargement ; PT0S = désactivé).
+    cache-ttl: ${ROADMAP_CACHE_TTL:PT5M}
   courses:
     # Un fichier Markdown par cours (nom = identifiant du cours), chargé avec la roadmap.
     content-pattern: ${COURSE_CONTENT_PATTERN:classpath*:courses/*.md}

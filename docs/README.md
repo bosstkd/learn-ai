@@ -12,7 +12,7 @@ Learn AI est une application web qui accompagne l'apprenant sur une roadmap pour
 - Lecture d'un cours en anglais : depuis la roadmap, un clic sur un cours débloqué ouvre sa page, avec la durée estimée en en-tête et un contenu découpé en sections courtes (5 minutes de lecture au plus) que l'on parcourt avec un sommaire et des boutons précédent/suivant. Le contenu est rendu à partir de Markdown : titres, code coloré, formules mathématiques et images.
 - Questionnaire de positionnement facultatif (13 questions, environ 5 minutes) sur Python, les maths, le machine learning, le deep learning et l'objectif de l'apprenant : chaque module dont le thème obtient un score d'au moins 80 % est marqué « validé par positionnement » (il compte comme validé et reste consultable), et un niveau de départ est affiché. L'apprenant peut l'ignorer et commencer au premier module (ce choix est mémorisé : l'invitation disparaît de la roadmap) ; il se refait depuis la page profil.
 - Déploiement en une commande (`docker compose up`) : interface, API et base de données, servis en HTTPS par Nginx en recette, avec un endpoint de santé (`/api/health`) et une intégration continue qui exécute tous les tests avant de construire les images.
-- Le contenu est rédigé pour les cinq premiers cours (étape Python et Linear Algebra) ; les autres cours affichent un message d'attente. Les examens ne sont pas encore disponibles.
+- Le contenu des 25 cours de la roadmap est rédigé en anglais. Les examens ne sont pas encore disponibles.
 
 ## Sommaire
 
@@ -22,3 +22,4 @@ Learn AI est une application web qui accompagne l'apprenant sur une roadmap pour
 | [02-installation.md](02-installation.md) | Prérequis, configuration, démarrage, déploiement, sauvegarde |
 | [03-architecture.md](03-architecture.md) | Composants, données, choix techniques |
 | [04-api.md](04-api.md) | Référence de l'API REST |
+| [05-redaction-des-cours.md](05-redaction-des-cours.md) | Rédaction, contrôle et relecture du contenu des cours |

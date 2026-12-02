@@ -126,7 +126,7 @@ class MultipleRoadmapsIntegrationTest {
                 .andExpect(jsonPath("$.stepId").value("de-sql"));
         mvc.perform(get("/api/courses/de-airflow").cookie(Sessions.cookie(token)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errors['de-sql-basics']").value("SQL Basics"));
+                .andExpect(jsonPath("$.missingPrerequisites[?(@.courseId == 'de-sql-basics')].courseTitle").value("SQL Basics"));
 
         mvc.perform(post("/api/courses/de-sql-basics/start").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())

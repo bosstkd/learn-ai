@@ -3,10 +3,15 @@
 // par le navigateur (même origine) ; il n'est jamais lisible ni stocké par le JavaScript.
 
 export class ApiError extends Error {
-  constructor(status, message, fieldErrors = {}) {
+  /**
+   * fieldErrors : erreurs par champ ({champ: message}) ;
+   * missingPrerequisites : 403 « cours verrouillé », [{stepId, stepTitle, courseId, courseTitle}] (sinon []).
+   */
+  constructor(status, message, fieldErrors = {}, missingPrerequisites = []) {
     super(message)
     this.status = status
     this.fieldErrors = fieldErrors
+    this.missingPrerequisites = missingPrerequisites
   }
 }
 
@@ -57,7 +62,8 @@ async function request(path, options = {}) {
     throw new ApiError(
       response.status,
       data?.message || 'An unexpected error occurred. Please try again.',
-      data?.errors || {}
+      data?.errors || {},
+      Array.isArray(data?.missingPrerequisites) ? data.missingPrerequisites : []
     )
   }
   return data
@@ -110,7 +116,7 @@ export function startCourse(courseId) {
   return request(`courses/${encodeURIComponent(courseId)}/start`, { method: 'POST' })
 }
 
-/** Cours et ses sections Markdown ; 403 (ApiError.fieldErrors = prérequis manquants) si verrouillé, 404 s'il n'existe pas. */
+/** Cours et ses sections Markdown ; 403 (ApiError.missingPrerequisites = cours prérequis manquants) si verrouillé, 404 s'il n'existe pas. */
 export function getCourse(courseId) {
   return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET' })
 }

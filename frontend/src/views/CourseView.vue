@@ -9,7 +9,7 @@
       <template v-if="error.status === 403">
         <p>Validate these courses first:</p>
         <ul data-test="course-prerequisites">
-          <li v-for="(title, id) in error.fieldErrors" :key="id">{{ title }}</li>
+          <li v-for="p in error.missingPrerequisites" :key="p.courseId">{{ p.courseTitle }} <span class="hint">({{ p.stepTitle }})</span></li>
         </ul>
       </template>
       <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">Retry</button>

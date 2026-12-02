@@ -6,6 +6,8 @@ Base : `/api`. Format JSON. Les erreurs suivent toujours le format :
 { "message": "Message global", "errors": { "champ": "Message du champ" } }
 ```
 
+`errors` est toujours présent (vide si l'erreur ne concerne aucun champ). Seul le 403 « cours verrouillé » ajoute un champ métier dédié, `missingPrerequisites` (voir `GET /api/courses/{courseId}`) ; il est absent des autres réponses d'erreur.
+
 ## POST /api/auth/register
 
 Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email contenant le lien de vérification `<APP_PUBLIC_URL>verify-email?token=…`. Aucune session n'est ouverte (pas de cookie). Accès public.
@@ -290,7 +292,7 @@ Cookie de session requis.
 |---|---|---|
 | 200 | Cours accessible (statut `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED`) | Cours (ci-dessous) |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
-| 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": { "<courseId manquant>": "<titre>" } }` |
+| 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": {}, "missingPrerequisites": [{ "stepId": "python", "stepTitle": "Python", "courseId": "python-numpy-pandas", "courseTitle": "NumPy and pandas" }] }` |
 | 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
 
 Exemple de réponse 200 :
@@ -319,10 +321,10 @@ Exemple de réponse 200 :
 ```
 
 - `durationMinutes` : durée estimée du cours (affichée en en-tête) ; `readingMinutes` : somme des temps de lecture des sections.
-- `sections` : ordonnées par `order` ; vide (et `readingMinutes` à 0) si le contenu du cours n'est pas encore rédigé. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
+- `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
 - Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
 
-En cas de 403, `errors` liste les prérequis manquants (identifiant du cours vers son titre), dans l'ordre du parcours.
+En cas de 403, `missingPrerequisites` liste les cours prérequis manquants (étape et cours, identifiants et titres), dans l'ordre du parcours ; `errors` reste vide (il est réservé aux erreurs par champ).
 
 ## POST /api/courses/{courseId}/start
 

@@ -100,9 +100,13 @@ class CourseAccessIntegrationTest {
         getCourse(ada[1], "math-linear-algebra")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("This course is locked. Validate its prerequisite modules first."))
-                .andExpect(jsonPath("$.errors.length()").value(2))
-                .andExpect(jsonPath("$.errors.python-oop-and-modules").value("Modules, Packages and OOP"))
-                .andExpect(jsonPath("$.errors.python-numpy-pandas").value("NumPy and pandas"));
+                .andExpect(jsonPath("$.errors").isEmpty())
+                .andExpect(jsonPath("$.missingPrerequisites.length()").value(2))
+                .andExpect(jsonPath("$.missingPrerequisites[0].courseId").value("python-oop-and-modules"))
+                .andExpect(jsonPath("$.missingPrerequisites[0].stepId").value("python"))
+                .andExpect(jsonPath("$.missingPrerequisites[0].stepTitle").value("Python"))
+                .andExpect(jsonPath("$.missingPrerequisites[?(@.courseId == 'python-oop-and-modules')].courseTitle").value("Modules, Packages and OOP"))
+                .andExpect(jsonPath("$.missingPrerequisites[?(@.courseId == 'python-numpy-pandas')].courseTitle").value("NumPy and pandas"));
     }
 
     @Test
@@ -140,6 +144,8 @@ class CourseAccessIntegrationTest {
         String[] ada = registerLearner("ada@example.com");
         getCourse(ada[1], "does-not-exist")
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Course not found."));
+                .andExpect(jsonPath("$.message").value("Course not found."))
+                .andExpect(jsonPath("$.errors").isEmpty())
+                .andExpect(jsonPath("$.missingPrerequisites").doesNotExist());
     }
 }

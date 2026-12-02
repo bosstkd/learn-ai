@@ -144,8 +144,8 @@ class ModuleUnlockIntegrationTest {
                 .andExpect(jsonPath("$.status").value("AVAILABLE"));
         // Machine Learning requiert aussi Mathematics.
         getCourse(ada[1], "ml-fundamentals").andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errors.length()").value(4))
-                .andExpect(jsonPath("$.errors.math-statistics").value("Statistics"));
+                .andExpect(jsonPath("$.missingPrerequisites.length()").value(4))
+                .andExpect(jsonPath("$.missingPrerequisites[?(@.courseId == 'math-statistics')].courseTitle").value("Statistics"));
 
         assertThat(passAll(ada[0], MATHS).unlockedSteps()).extracting(UnlockedStep::id)
                 .containsExactly("machine-learning");
@@ -169,8 +169,8 @@ class ModuleUnlockIntegrationTest {
             progressRepository.save(new CourseProgress(ada[0], id, ProgressStatus.VALIDATED, Instant.now()));
         }
         getCourse(ada[1], "ml-fundamentals").andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errors.length()").value(4))
-                .andExpect(jsonPath("$.errors.python-basics").value("Python Basics"));
+                .andExpect(jsonPath("$.missingPrerequisites.length()").value(4))
+                .andExpect(jsonPath("$.missingPrerequisites[?(@.courseId == 'python-basics')].courseTitle").value("Python Basics"));
 
         assertThat(passAll(ada[0], PYTHON).unlockedSteps()).extracting(UnlockedStep::id)
                 .containsExactly("machine-learning");
