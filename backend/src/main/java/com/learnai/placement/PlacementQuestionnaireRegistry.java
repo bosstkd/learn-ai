@@ -1,0 +1,68 @@
+package com.learnai.placement;
+
+import java.time.Clock;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Component;
+
+/**
+ * Versions du questionnaire de positionnement en base. Au démarrage (après les migrations), enregistre la
+ * version courante si elle est nouvelle (insertion seule : une version existante n'est jamais réécrite, plusieurs
+ * instances peuvent démarrer en même temps). Résout ensuite le questionnaire d'une version donnée.
+ */
+@Component
+@Order(5)
+public class PlacementQuestionnaireRegistry implements ApplicationRunner {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PlacementQuestionnaireRegistry.class);
+
+    private final PlacementQuestionnaire questionnaire;
+    private final PlacementQuestionnaireVersionRepository repository;
+    private final Clock clock;
+
+    public PlacementQuestionnaireRegistry(PlacementQuestionnaire questionnaire,
+                                          PlacementQuestionnaireVersionRepository repository, Clock clock) {
+        this.questionnaire = questionnaire;
+        this.repository = repository;
+        this.clock = clock;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        registerCurrent();
+    }
+
+    /** Enregistre la version courante si elle est absente ; renvoie {@code true} si elle vient d'être ajoutée. */
+    public boolean registerCurrent() {
+        String version = questionnaire.version();
+        if (repository.existsById(version)) {
+            return false;
+        }
+        try {
+            repository.insert(new PlacementQuestionnaireVersion(version, questionnaire.definition(), clock.instant()));
+        } catch (DuplicateKeyException e) {
+            return false; // autre instance plus rapide : même contenu
+        }
+        LOG.info("Placement questionnaire version {} registered", version);
+        return true;
+    }
+
+    /**
+     * Questionnaire d'une version : la version courante sans requête, sinon la copie en base ; vide si la
+     * version est inconnue ou absente (résultats antérieurs au versionnement).
+     */
+    public Optional<PlacementDefinition> definition(String version) {
+        if (version == null) {
+            return Optional.empty();
+        }
+        if (version.equals(questionnaire.version())) {
+            return Optional.of(questionnaire.definition());
+        }
+        return repository.findById(version).map(PlacementQuestionnaireVersion::definition);
+    }
+}

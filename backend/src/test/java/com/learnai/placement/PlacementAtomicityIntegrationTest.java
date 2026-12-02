@@ -5,8 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
+import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapResponse.CourseView;
@@ -41,7 +45,7 @@ class PlacementAtomicityIntegrationTest {
     @MockitoSpyBean
     private PlacementResultRepository resultRepository;
 
-    @Autowired
+    @MockitoSpyBean
     private CourseProgressRepository progressRepository;
 
     @Autowired
@@ -53,7 +57,7 @@ class PlacementAtomicityIntegrationTest {
     @BeforeEach
     @AfterEach
     void clean() {
-        reset(resultRepository);
+        reset(resultRepository, progressRepository);
         resultRepository.deleteAll();
         progressRepository.deleteAll();
     }
@@ -79,6 +83,21 @@ class PlacementAtomicityIntegrationTest {
         assertThat(courseStatuses()).isEqualTo(before);
         assertThat(progressRepository.findByUserId(USER)).isEmpty();
         assertThat(placementService.resultFor(USER).level().id()).isEqualTo("QUANTITATIVE");
+    }
+
+    @Test
+    void aSubmissionIsASingleWriteThatNeverTouchesCourseProgress() {
+        placementService.submit(USER, answers("llm-apps", 3, 3, 0, 0));
+        // Retake : annulation des 8 anciennes validations et application des 16 nouvelles, en une écriture.
+        placementService.submit(USER, answers("llm-apps", 3, 3, 3, 3));
+
+        verify(resultRepository, times(2)).save(any());
+        verify(progressRepository, never()).save(any());
+        verify(progressRepository, never()).saveAll(any());
+        verify(progressRepository, never()).insert(any(CourseProgress.class));
+        verify(progressRepository, never()).delete(any());
+        verify(progressRepository, never()).deleteAll(any());
+        assertThat(roadmapService.roadmapFor(USER).progress().validatedCourses()).isEqualTo(16);
     }
 
     @Test

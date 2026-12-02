@@ -14,6 +14,7 @@ import com.learnai.placement.PlacementNotFoundException;
 import com.learnai.roadmap.RoadmapNotFoundException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -106,6 +107,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidPlacementAnswersException.class)
     public ResponseEntity<ApiError> handleInvalidPlacement(InvalidPlacementAnswersException e) {
         return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), e.getErrors()));
+    }
+
+    /**
+     * 409 : écriture simultanée en conflit sur un index unique (deux requêtes concurrentes du même apprenant)
+     * non résolue par le service ; filet de sécurité au lieu d'une erreur 500, la requête peut être renvoyée.
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<ApiError> handleDuplicateKey(DuplicateKeyException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError("Concurrent update, please retry.", Map.of()));
     }
 
     @ExceptionHandler(PlacementNotFoundException.class)

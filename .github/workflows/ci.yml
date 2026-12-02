@@ -27,7 +27,7 @@ jobs:
         run: mvn -B verify
       - name: Tests sur vrai MongoDB 4.4 (image par défaut des machines sans AVX)
         working-directory: backend
-        run: mvn -B test -Dtest=RealMongoIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false -Dlearnai.test.mongo-image=mongo:4.4
+        run: mvn -B test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false -Dlearnai.test.mongo-image=mongo:4.4
 
   frontend:
     name: Frontend (Vitest)
@@ -94,3 +94,41 @@ jobs:
       - name: Arrêt
         if: always()
         run: docker compose -f docker-compose.yml down -v
+
+  # Critère « tableau de bord en moins de 2 s avec 100 modules » dans un vrai navigateur (Chromium), sur la pile
+  # complète (Nginx HTTPS, backend, vrai MongoDB 7) : roadmap de 100 modules chargée par e2e/docker-compose.e2e.yml.
+  e2e:
+    name: Navigateur de bout en bout (Playwright)
+    needs: [backend, frontend, deployment]
+    runs-on: ubuntu-latest
+    env:
+      MONGO_IMAGE: mongo:7
+      COMPOSE_FILES: -f docker-compose.yml -f e2e/docker-compose.e2e.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Installation de Playwright et Chromium
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Roadmap de 100 modules
+        run: node e2e/generate-roadmap.mjs 100
+      - name: Démarrage de la pile
+        run: docker compose $COMPOSE_FILES up -d --build --wait --wait-timeout 300
+      - name: Test navigateur
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: https://localhost
+          E2E_LOGS_CMD: docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml logs --no-color backend
+        run: npm test
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose $COMPOSE_FILES logs
+      - name: Arrêt
+        if: always()
+        run: docker compose $COMPOSE_FILES down -v

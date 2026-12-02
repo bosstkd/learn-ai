@@ -7,11 +7,16 @@ import java.util.Map;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-/** Dernier résultat de positionnement d'un apprenant (un document par apprenant, remplacé à chaque passage). */
+/**
+ * Dernier résultat de positionnement d'un apprenant (un document par apprenant, remplacé à chaque passage).
+ * {@code questionnaireVersion} : version du questionnaire passée ({@link PlacementQuestionnaire#version()},
+ * copie en base dans {@code placement_questionnaires}) ; absente pour les résultats antérieurs au versionnement.
+ */
 @Document(collection = "placement_results")
 public record PlacementResult(
         @Id String userId,
         String questionnaireId,
+        String questionnaireVersion,
         Map<String, String> answers,
         String goalId,
         String levelId,

@@ -154,13 +154,23 @@ Le questionnaire est décrit dans `backend/src/main/resources/placement/ai-engin
 - `levels` : niveaux de départ, un par nombre de thèmes maîtrisés à la suite (0 à nombre de thèmes).
 - `estimatedSeconds` : durée estimée de chaque question ; le total doit rester sous 10 minutes et le nombre de questions (objectif compris) entre 10 et 15.
 
-Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la collection `placement_results` ; le choix d'ignorer le questionnaire dans `placement_skips`.
+Le fichier est relu à chaque démarrage. Chaque contenu différent est une nouvelle version (empreinte calculée automatiquement, rien à incrémenter à la main), copiée dans la collection `placement_questionnaires` : modifier le fichier ne change pas l'affichage des résultats déjà enregistrés, qui gardent les libellés de leur version. Les résultats sont stockés dans la collection `placement_results` ; le choix d'ignorer le questionnaire dans `placement_skips`.
 
 ## Tests
 
 - Tout : `./devpilot-verify.sh` à la racine (compilation, tests backend, tests de la configuration de déploiement, tests Vitest, build de l'interface). Aucun service externe ni Docker n'est requis : les tests d'intégration utilisent un serveur MongoDB en mémoire.
 - Backend seul : `cd backend && mvn test`.
-- Tests sur un vrai MongoDB (Docker requis, ignorés sinon) : `cd backend && mvn test -Dtest=RealMongoIntegrationTest -Dlearnai.test.mongo-image=mongo:7` (image au choix, défaut `mongo:7`).
+- Tests sur un vrai MongoDB (Docker requis, ignorés sinon) : `cd backend && mvn test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' -Dlearnai.test.mongo-image=mongo:7` (image au choix, défaut `mongo:7`) ; comprend le délai réel connexion + roadmap de 100 modules.
+- Test navigateur de bout en bout (Docker et accès Internet requis ; exécuté par la CI) :
+
+```bash
+node e2e/generate-roadmap.mjs 100
+docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml up -d --build --wait
+cd e2e && npm ci && npx playwright install --with-deps chromium && npm test
+docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml down -v
+```
+
+  La surcharge `e2e/docker-compose.e2e.yml` charge une roadmap de 100 modules (vraie roadmap + cours supplémentaires) et vide `MAIL_HOST` (le lien de vérification est lu dans le journal du backend). Variables : `E2E_BASE_URL` (défaut `https://localhost`), `E2E_LOGS_CMD`. À ne pas utiliser sur une base de recette réelle (la roadmap est remplacée).
 - Interface seule : `cd frontend && npm test`.
 - Configuration de déploiement seule : `node --test deploy-tests/*.test.mjs` (fichiers compose, Dockerfiles, Nginx, script TLS ; `openssl` requis pour le test de génération de certificat, ignoré sinon).
 
@@ -168,10 +178,11 @@ Le fichier est relu à chaque démarrage. Les résultats sont stockés dans la c
 
 Le pipeline `.github/workflows/ci.yml` (GitHub Actions) s'exécute à chaque push sur `main` et sur chaque pull request :
 
-1. `backend` : `mvn -B verify` (tests JUnit ; `RealMongoIntegrationTest` s'exécute sur un vrai MongoDB 7 via Testcontainers), puis le même test sur MongoDB 4.4 ;
+1. `backend` : `mvn -B verify` (tests JUnit ; les tests `Real*IntegrationTest` et `*RealMongoIntegrationTest` s'exécutent sur un vrai MongoDB 7 via Testcontainers), puis les mêmes tests sur MongoDB 4.4 ;
 2. `frontend` : `npm ci`, `npm test` (tests Vitest) puis build ;
 3. `deployment` : tests de la configuration de déploiement ;
-4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : validation des fichiers compose, construction des images, démarrage de la pile de recette, puis contrôle de `https://localhost/api/health` (200), de la page d'accueil en HTTPS et de la redirection HTTP → HTTPS ; la pile est ensuite arrêtée et ses volumes supprimés.
+4. `images` (seulement si les trois précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : validation des fichiers compose, construction des images, démarrage de la pile de recette, puis contrôle de `https://localhost/api/health` (200), de la page d'accueil en HTTPS et de la redirection HTTP → HTTPS ; la pile est ensuite arrêtée et ses volumes supprimés ;
+5. `e2e` (après les trois premiers) : pile complète avec MongoDB 7 et une roadmap de 100 modules, puis test Playwright dans Chromium : connexion et affichage du tableau de bord en moins de 2 secondes.
 
 ## Déploiement en recette (HTTPS)
 

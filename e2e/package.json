@@ -1,0 +1,13 @@
+{
+  "name": "learn-ai-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Test navigateur de bout en bout (Playwright) contre la pile Docker complète ; exécuté par la CI.",
+  "scripts": {
+    "generate": "node generate-roadmap.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}

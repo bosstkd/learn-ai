@@ -1,9 +1,5 @@
 package com.learnai.roadmap;
 
-import com.learnai.placement.PlacementResult;
-import com.learnai.placement.PlacementResultRepository;
-import com.learnai.placement.PlacementSkip;
-import com.learnai.placement.PlacementSkipRepository;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
 import com.learnai.progress.ProgressStatus;
@@ -33,18 +29,15 @@ public class RoadmapService {
 
     private final RoadmapRepository roadmapRepository;
     private final CourseProgressRepository progressRepository;
-    private final PlacementResultRepository placementRepository;
-    private final PlacementSkipRepository skipRepository;
+    private final LearnerPlacements placements;
     private final RoadmapCatalog catalog;
 
     public RoadmapService(RoadmapRepository roadmapRepository, CourseProgressRepository progressRepository,
-                          PlacementResultRepository placementRepository, PlacementSkipRepository skipRepository,
-                          RoadmapCatalog catalog) {
+                          LearnerPlacements placements, RoadmapCatalog catalog) {
         this.roadmapRepository = roadmapRepository;
         this.catalog = catalog;
         this.progressRepository = progressRepository;
-        this.placementRepository = placementRepository;
-        this.skipRepository = skipRepository;
+        this.placements = placements;
     }
 
     /** Roadmap par défaut ({@link #DEFAULT_ROADMAP_ID}) de l'apprenant. */
@@ -61,12 +54,10 @@ public class RoadmapService {
      * @throws RoadmapNotFoundException roadmap inconnue
      */
     public RoadmapResponse roadmapFor(String userId, String roadmapId) {
-        Optional<PlacementResult> placement = placementRepository.findById(userId);
-        Set<String> placementCourses = placement.map(RoadmapService::placementCourseIds).orElse(Set.of());
-        RoadmapResponse.PlacementSummary summary = placement
-                .map(r -> new RoadmapResponse.PlacementSummary(r.levelId(), r.levelTitle(), r.completedAt()))
-                .orElse(null);
-        Instant skippedAt = skipRepository.findById(userId).map(PlacementSkip::skippedAt).orElse(null);
+        Optional<LearnerPlacements.Placement> placement = placements.placementOf(userId);
+        Set<String> placementCourses = placement.map(LearnerPlacements.Placement::courseIds).orElse(Set.of());
+        RoadmapResponse.PlacementSummary summary = placement.map(LearnerPlacements.Placement::summary).orElse(null);
+        Instant skippedAt = placements.skippedAt(userId);
         return load(userId, roadmapId, placementCourses).withPlacement(summary, skippedAt);
     }
 
@@ -78,8 +69,8 @@ public class RoadmapService {
      */
     public RoadmapResponse roadmapForCourse(String userId, String courseId) {
         String roadmapId = catalog.roadmapIdOfCourse(courseId).orElse(DEFAULT_ROADMAP_ID);
-        Set<String> placementCourses = placementRepository.findById(userId)
-                .map(RoadmapService::placementCourseIds).orElse(Set.of());
+        Set<String> placementCourses = placements.placementOf(userId)
+                .map(LearnerPlacements.Placement::courseIds).orElse(Set.of());
         return load(userId, roadmapId, placementCourses);
     }
 
@@ -109,11 +100,6 @@ public class RoadmapService {
         EffectiveProgress effective = effectiveProgress(progressRepository.findByUserId(userId), placementCourses);
         return build(structure.roadmap(), structure.steps(), structure.coursesByStep(), effective.progress(),
                 effective.validatedByPlacement());
-    }
-
-    private static Set<String> placementCourseIds(PlacementResult result) {
-        return result.placementCourses() == null ? Set.of()
-                : result.placementCourses().stream().map(PlacementResult.CourseRef::id).collect(Collectors.toSet());
     }
 
     /** Progression effective : statuts par cours et cours dont la validation vient du positionnement. */

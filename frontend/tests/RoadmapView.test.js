@@ -106,6 +106,8 @@ describe('RoadmapView', () => {
     expect(wrapper.findAll('.step')).toHaveLength(3)
   })
 
+  // Indicatif (jsdom, réponse simulée) : la mesure dans un vrai navigateur relié à un vrai MongoDB est faite par
+  // e2e/tests/dashboard.spec.mjs (Playwright, job CI « e2e »).
   it('renders a roadmap of 100 modules in under 2 seconds', async () => {
     loginAs()
     const statuses = ['VALIDATED', 'IN_PROGRESS', 'AVAILABLE', 'LOCKED']

@@ -280,9 +280,11 @@ Réponse :
 - `placementValidatedCourses` : cours validés par ce passage, hors cours déjà validés par examen.
 - `startingPoint` : premier cours non validé de la première étape non validée ; `null` si tout est validé.
 
+Deux envois simultanés du même apprenant réussissent tous les deux ; le dernier enregistré l'emporte. Si un conflit d'écriture simultanée ne peut pas être résolu par le serveur, la réponse est 409 `{ "message": "Concurrent update, please retry.", "errors": {} }` (jamais 500) : renvoyer la requête.
+
 ## GET /api/placement
 
-Dernier résultat de positionnement de l'apprenant (même format que la réponse de `POST /api/placement`). Jeton requis. 404 `{ "message": "No placement result yet.", "errors": {} }` si le questionnaire n'a jamais été passé.
+Dernier résultat de positionnement de l'apprenant (même format que la réponse de `POST /api/placement`). Les titres et libellés (`level`, `goal`) sont ceux de la version du questionnaire passée par l'apprenant, même si le questionnaire a été modifié depuis. Jeton requis. 404 `{ "message": "No placement result yet.", "errors": {} }` si le questionnaire n'a jamais été passé.
 
 ## POST /api/placement/skip
 

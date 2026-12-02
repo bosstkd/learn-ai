@@ -22,6 +22,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Service;
 
 /**
@@ -36,6 +38,7 @@ import org.springframework.stereotype.Service;
 public class PlacementService {
 
     private final PlacementQuestionnaire questionnaire;
+    private final PlacementQuestionnaireRegistry versions;
     private final PlacementResultRepository resultRepository;
     private final PlacementSkipRepository skipRepository;
     private final CourseProgressRepository progressRepository;
@@ -43,10 +46,12 @@ public class PlacementService {
     private final RoadmapService roadmapService;
     private final Clock clock;
 
-    public PlacementService(PlacementQuestionnaire questionnaire, PlacementResultRepository resultRepository,
+    public PlacementService(PlacementQuestionnaire questionnaire, PlacementQuestionnaireRegistry versions,
+                            PlacementResultRepository resultRepository,
                             PlacementSkipRepository skipRepository, CourseProgressRepository progressRepository, CourseRepository courseRepository,
                             RoadmapService roadmapService, Clock clock) {
         this.questionnaire = questionnaire;
+        this.versions = versions;
         this.resultRepository = resultRepository;
         this.skipRepository = skipRepository;
         this.progressRepository = progressRepository;
@@ -84,12 +89,12 @@ public class PlacementService {
                 .toList();
         Set<String> validatedIds = validated.stream().map(CourseRef::id).collect(Collectors.toSet());
 
-        PlacementResult result = new PlacementResult(userId, definition.id(), Map.copyOf(answers),
+        PlacementResult result = new PlacementResult(userId, definition.id(), questionnaire.version(), Map.copyOf(answers),
                 assessment.goal().id(), assessment.level().id(), assessment.level().title(), assessment.domains(),
                 validated, startingPoint(roadmapService.roadmapFor(userId, validatedIds)), now);
         // Unique écriture, atomique sans transaction : elle remplace le résultat précédent, donc à la fois les
         // anciennes validations par positionnement et les nouvelles (elles sont déduites de ce document).
-        resultRepository.save(result);
+        saveConcurrently(resultRepository, result);
         return toResponse(result);
     }
 
@@ -98,8 +103,22 @@ public class PlacementService {
      * modification de la progression ou d'un résultat déjà passé.
      */
     public PlacementSkipResponse skip(String userId) {
-        PlacementSkip skip = skipRepository.save(new PlacementSkip(userId, clock.instant()));
+        PlacementSkip skip = saveConcurrently(skipRepository, new PlacementSkip(userId, clock.instant()));
         return new PlacementSkipResponse(skip.skippedAt());
+    }
+
+    /**
+     * Remplacement (upsert sur {@code _id} = utilisateur) tolérant aux envois simultanés du même apprenant :
+     * deux upserts concurrents d'un document encore absent peuvent se heurter sur l'index {@code _id}
+     * ({@link DuplicateKeyException}) ; le document existe alors, le second remplacement réussit (le dernier
+     * envoi l'emporte, chaque document étant complet et cohérent).
+     */
+    static <T> T saveConcurrently(CrudRepository<T, String> repository, T document) {
+        try {
+            return repository.save(document);
+        } catch (DuplicateKeyException e) {
+            return repository.save(document);
+        }
     }
 
     /** Premier cours non validé de la première étape non validée (toujours accessible). */
@@ -117,8 +136,13 @@ public class PlacementService {
         return null;
     }
 
+    /**
+     * Les titres (niveau, objectif) viennent de la version du questionnaire passée par l'apprenant, conservée
+     * en base. Résultat antérieur au versionnement (ou version introuvable) : questionnaire courant, avec repli
+     * sur le titre de niveau stocké et l'identifiant brut de l'objectif.
+     */
     private PlacementResponse toResponse(PlacementResult r) {
-        PlacementDefinition d = questionnaire.definition();
+        PlacementDefinition d = versions.definition(r.questionnaireVersion()).orElseGet(questionnaire::definition);
         LevelView level = d.levels().stream().filter(l -> l.id().equals(r.levelId())).findFirst()
                 .map(l -> new LevelView(l.id(), l.title(), l.description()))
                 .orElse(new LevelView(r.levelId(), r.levelTitle(), ""));

@@ -18,3 +18,8 @@ __pycache__/
 .vscode/
 *.iml
 .DS_Store
+
+# Test navigateur (e2e/)
+e2e/.generated/
+e2e/test-results/
+e2e/playwright-report/

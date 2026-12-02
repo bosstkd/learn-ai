@@ -75,6 +75,8 @@ Le questionnaire est facultatif. Sur la page d'introduction, cliquez sur **Skip 
 
 Le nouveau résultat remplace l'ancien : les cours validés par le positionnement précédent sont d'abord annulés (un cours que vous aviez commencé redevient « en cours »), puis les nouvelles règles s'appliquent. Les cours validés par examen ne sont jamais retirés.
 
+Ce remplacement se fait d'un seul coup : en cas de panne pendant l'enregistrement, votre résultat précédent reste entièrement en place, sans état intermédiaire. Si vous envoyez vos réponses deux fois (double clic, deux onglets), les deux envois aboutissent et le dernier est retenu. Si le questionnaire est modifié par l'équipe pédagogique, votre résultat reste affiché avec les intitulés (niveau, objectif) de la version que vous avez passée.
+
 ## Consulter la roadmap
 
 La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présente le parcours complet pour devenir AI engineer.
