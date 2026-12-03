@@ -98,6 +98,13 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .topbar-link.router-link-active { text-decoration: underline; }
 .placement-banner { background: #eef2ff; border-left: 3px solid #1e3a8a; padding: 0.6rem 1rem; border-radius: 4px; }
 .reviews-due { margin: 1rem 0; }
+.resume { margin: 1rem 0; }
+.resume h2 { margin: 0 0 0.25rem; font-size: 1.1rem; }
+.resume p { margin: 0 0 0.5rem; }
+.continue-button { display: inline-block; background: #1e3a8a; color: #fff; border-radius: 6px; padding: 0.4rem 1rem; font-weight: 600; text-decoration: none; }
+.continue-button:hover, .continue-button:focus-visible { background: #1e40af; }
+.continue-button--small { padding: 0.15rem 0.6rem; font-size: 0.8rem; }
+.course-sections-read { font-size: 0.8rem; }
 .reviews-due h2 { margin: 0 0 0.25rem; font-size: 1.1rem; }
 .reviews-due ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .roadmap-picker { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }

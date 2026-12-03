@@ -12,6 +12,13 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * le cours (STARTED à l'ouverture, VALIDATED par examen). La validation par positionnement n'y est jamais écrite :
  * elle est déduite de {@code placement_results}. L'ancien format ({@code source=PLACEMENT},
  * {@code statusBeforePlacement}) n'est plus lu ni converti : {@link LegacyProgressFormatGuard} refuse de démarrer s'il en reste.
+ * <p>
+ * Lecture en cours (story #25, écrite par {@code PUT /api/progress/{courseId}}, absente avant la première
+ * ouverture d'une section) : {@code lastSection} (dernière section ouverte), {@code lastSectionAt},
+ * {@code sectionsRead} (nombre de sections lues, ne fait que croître) et {@code totalSections} (sections du cours à
+ * cette date). Copie d'affichage pour la roadmap (une seule requête) : la liste des sections lues qui conditionne
+ * l'examen reste {@code course_section_reads}. {@code updatedAt} ne change pas avec la lecture (il date le
+ * statut et sert à l'annulation conditionnelle d'une validation).
  */
 @Document(collection = "course_progress")
 @CompoundIndex(name = "uk_progress_user_course", def = "{'userId': 1, 'courseId': 1}", unique = true)
@@ -27,6 +34,14 @@ public class CourseProgress {
     private ProgressStatus status;
 
     private Instant updatedAt;
+
+    private Integer lastSection;
+
+    private Instant lastSectionAt;
+
+    private Integer sectionsRead;
+
+    private Integer totalSections;
 
     protected CourseProgress() {
     }
@@ -56,5 +71,21 @@ public class CourseProgress {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Integer getLastSection() {
+        return lastSection;
+    }
+
+    public Instant getLastSectionAt() {
+        return lastSectionAt;
+    }
+
+    public Integer getSectionsRead() {
+        return sectionsRead;
+    }
+
+    public Integer getTotalSections() {
+        return totalSections;
     }
 }

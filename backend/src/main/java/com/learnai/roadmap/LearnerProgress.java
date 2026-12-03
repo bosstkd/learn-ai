@@ -16,4 +16,20 @@ public interface LearnerProgress {
      * validations par positionnement (déduites de {@link LearnerPlacements}).
      */
     Map<String, ProgressStatus> learningStatuses(String userId);
+
+    /**
+     * Statuts ({@link #learningStatuses}) et lecture en cours de chaque cours ({@link CourseActivity}, cours
+     * absent = jamais ouvert depuis la story #25), lus ensemble : une requête.
+     */
+    default Learning learning(String userId) {
+        return new Learning(learningStatuses(userId), Map.of());
+    }
+
+    record Learning(Map<String, ProgressStatus> statuses, Map<String, CourseActivity> activity) {
+
+        public Learning {
+            statuses = Map.copyOf(statuses);
+            activity = Map.copyOf(activity);
+        }
+    }
 }

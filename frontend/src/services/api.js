@@ -195,17 +195,18 @@ export function startCourse(courseId) {
   return request(`courses/${encodeURIComponent(courseId)}/start`, { method: 'POST' })
 }
 
+/**
+ * Section ouverte (story #25) : enregistrée comme dernière section du cours (bouton « Continue » de la roadmap) et
+ * marquée lue ; le cours devient commencé s'il était disponible. Renvoie
+ * {courseId, status, started, lastSection, readSections, totalSections, allSectionsRead}.
+ */
+export function saveCourseProgress(courseId, section) {
+  return request(`progress/${encodeURIComponent(courseId)}`, { method: 'PUT', body: JSON.stringify({ section }) })
+}
+
 /** Cours et ses sections Markdown ; 403 (ApiError.missingPrerequisites = cours prérequis manquants) si verrouillé, 404 s'il n'existe pas. */
 export function getCourse(courseId) {
   return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET' })
-}
-
-/**
- * Marque une section du cours comme lue (idempotent) ; renvoie {courseId, readSections, totalSections,
- * allSectionsRead}. L'examen n'est accessible qu'une fois toutes les sections lues.
- */
-export function markSectionRead(courseId, order) {
-  return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(order)}/read`, { method: 'POST' })
 }
 
 /**

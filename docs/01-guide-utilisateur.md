@@ -137,6 +137,14 @@ Après Machine Learning, Deep Learning et MLOps se débloquent donc en même tem
 4. Si une étape requise ne contient encore aucun cours, elle apparaît dans la liste sous la forme **<étape> has no course yet** (**This step cannot be validated until a course is added to it.**) : il n'y a rien à faire de votre côté, l'étape se débloquera quand des cours y seront ajoutés.
 5. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
 
+### Reprendre là où vous vous êtes arrêté
+
+1. Dès que vous avez ouvert une section d'un cours, la roadmap affiche un encadré **Pick up where you left off** : il rappelle le dernier cours que vous lisiez (non encore validé) et la section où vous en étiez, par exemple **Calculus · Section 3 of 5**.
+2. Cliquez sur **Continue** : le cours s'ouvre directement à cette section.
+3. Dans la liste des cours, chaque cours déjà ouvert indique le nombre de sections lues (par exemple **3/5 sections read**) ; un cours en cours (**In progress**) propose aussi son propre bouton **Continue**, qui rouvre sa dernière section.
+
+La position est enregistrée à chaque changement de section (boutons **Next →**, **← Previous**, sommaire) : elle est retrouvée sur tous vos appareils. Une section affichée est aussitôt marquée comme lue. Un cours validé n'est plus proposé dans l'encadré, mais son nombre de sections lues reste affiché.
+
 Le titre d'un cours débloqué est un lien : cliquez dessus pour l'ouvrir (voir « Suivre un cours »). Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
 
 Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un bouton **Retry** pour réessayer. Si votre session a expiré, vous êtes renvoyé vers la page **Log in**.
@@ -151,7 +159,7 @@ Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un 
 6. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés, puis cliquez sur **Take the exam →** (ou **Retake the exam →** pour un cours déjà validé).
 7. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
 
-Ouvrir un cours disponible le marque comme commencé : sur la roadmap, sa pastille et celle de son étape passent à **In progress**. Le cours n'est validé (pastille **Validated**) qu'après la réussite de son examen.
+Chaque section affichée est enregistrée comme la dernière section ouverte du cours (bouton **Continue** de la roadmap) et marquée comme lue. Ouvrir un cours disponible le marque comme commencé : sur la roadmap, sa pastille et celle de son étape passent à **In progress**. Le cours n'est validé (pastille **Validated**) qu'après la réussite de son examen.
 
 L'adresse de la page contient la section affichée (par exemple `?section=3`) : recharger la page ou l'enregistrer en favori vous ramène à la même section.
 

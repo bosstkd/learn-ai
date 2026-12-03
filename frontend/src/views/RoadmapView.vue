@@ -50,6 +50,15 @@
         {{ t('roadmap.invite.after') }}
       </p>
 
+      <section v-if="roadmap.resume" class="placement-banner resume" data-test="resume">
+        <h2>{{ t('roadmap.resume.title') }}</h2>
+        <p>
+          <strong data-test="resume-course">{{ roadmap.resume.courseTitle }}</strong> ·
+          <span data-test="resume-section">{{ resumeSection }}</span>
+        </p>
+        <RouterLink :to="resumeRoute(roadmap.resume.courseId, roadmap.resume.section)" class="continue-button" data-test="continue">{{ t('roadmap.resume.continue') }}</RouterLink>
+      </section>
+
       <section v-if="showFlashcards" class="placement-banner flashcards-due" data-test="flashcards-due">
         <h2>{{ t('roadmap.flashcards.title') }}</h2>
         <p data-test="flashcards-count">{{ tn('roadmap.flashcards.due', roadmap.flashcardsDue) }}</p>
@@ -78,7 +87,7 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
-import { formatDay } from '../components/statuses'
+import { formatDay, resumeRoute } from '../components/statuses'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t, tn } from '../i18n'
 
@@ -89,6 +98,14 @@ const isDefault = computed(() => !roadmap.value || roadmap.value.id === defaultI
 // Flashcards : compteur affiché dès qu'un cours de la roadmap est validé (son paquet n'est plus vide).
 const showFlashcards = computed(() =>
   typeof roadmap.value?.flashcardsDue === 'number' && (roadmap.value.flashcardsDue > 0 || roadmap.value.progress.validatedCourses > 0))
+// Cours à reprendre (story #25) : « Section 2 of 4 » (nombre de sections inconnu : « Section 2 »).
+const resumeSection = computed(() => {
+  const resume = roadmap.value?.resume
+  if (!resume) return ''
+  return resume.totalSections > 0
+    ? t('roadmap.resume.section', { section: resume.section, total: resume.totalSections })
+    : t('roadmap.resume.sectionOnly', { section: resume.section })
+})
 const heading = computed(() => (isDefault.value ? t('roadmap.defaultHeading') : roadmap.value.title))
 // Positionnement de la roadmap affichée (paramètre omis pour la roadmap par défaut).
 const placementRoute = computed(() =>

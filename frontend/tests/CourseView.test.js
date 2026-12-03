@@ -4,20 +4,32 @@ import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap, sampleRoad
 
 
 /**
- * Serveur simulé : le cours (sections déjà lues = course.readSections) et l'enregistrement des lectures
- * (POST .../sections/{n}/read), qui renvoie les sections lues cumulées.
+ * Serveur simulé : le cours (sections déjà lues = course.readSections), l'enregistrement de la section ouverte
+ * (PUT /api/progress/{id} {section}, story #25), qui renvoie les sections lues cumulées et commence un cours
+ * disponible, et la roadmap (rechargée quand le cours vient d'être commencé).
  */
 function serveCourse(fetchMock, course = sampleCourse()) {
   const read = new Set(course.readSections ?? [])
-  fetchMock.mockImplementation((url) => {
-    const match = /\/sections\/(\d+)\/read$/.exec(url)
-    if (match) {
-      read.add(Number(match[1]))
-      return jsonResponse(200, { courseId: course.id, readSections: [...read].sort(), totalSections: course.sections.length, allSectionsRead: read.size === course.sections.length })
+  let status = course.status
+  fetchMock.mockImplementation((url, options = {}) => {
+    if (/\/api\/progress\//.test(url)) {
+      const section = JSON.parse(options.body).section
+      read.add(section)
+      const started = status === 'AVAILABLE'
+      if (started) status = 'IN_PROGRESS'
+      return jsonResponse(200, {
+        courseId: course.id, status, started, lastSection: section, readSections: [...read].sort(),
+        totalSections: course.sections.length, allSectionsRead: read.size === course.sections.length
+      })
     }
+    if (url.startsWith('/api/roadmap')) return jsonResponse(200, sampleRoadmap())
     return jsonResponse(200, course)
   })
 }
+
+const progressCalls = (fetchMock) => fetchMock.mock.calls
+  .filter(([url]) => url.startsWith('/api/progress/'))
+  .map(([url, options]) => [url, options.method, JSON.parse(options.body).section])
 
 async function openCourse(path = '/courses/python-basics') {
   const mounted = await mountAt(path)
@@ -102,13 +114,12 @@ describe('CourseView', () => {
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(false)
   })
 
-  it('records every displayed section as read, once', async () => {
+  it('records every section change as the last opened section and marks it read', async () => {
     loginAs()
-    serveCourse(fetchMock, sampleCourse({ readSections: [] }))
+    serveCourse(fetchMock, sampleCourse({ readSections: [], status: 'IN_PROGRESS' }))
     const { wrapper } = await openCourse()
-    const reads = () => fetchMock.mock.calls.filter(([url]) => url.endsWith('/read'))
 
-    expect(reads().map(([url, options]) => [url, options.method])).toEqual([['/api/courses/python-basics/sections/1/read', 'POST']])
+    expect(progressCalls(fetchMock)).toEqual([['/api/progress/python-basics', 'PUT', 1]])
     expect(wrapper.find('[data-test="toc-read-1"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="toc-read-2"]').exists()).toBe(false)
 
@@ -116,8 +127,28 @@ describe('CourseView', () => {
     await flushPromises()
     await wrapper.get('[data-test="previous-section"]').trigger('click')
     await flushPromises()
-    expect(reads().map(([url]) => url)).toEqual(['/api/courses/python-basics/sections/1/read', '/api/courses/python-basics/sections/2/read'])
+    // Revenir à une section déjà lue l'enregistre aussi comme dernière section ouverte.
+    expect(progressCalls(fetchMock).map((c) => c[2])).toEqual([1, 2, 1])
     expect(wrapper.find('[data-test="toc-read-2"]').exists()).toBe(true)
+  })
+
+  it('opens the section given in the URL (Continue button of the roadmap) and records it', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=2')
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Variables')
+    expect(progressCalls(fetchMock)).toEqual([['/api/progress/python-basics', 'PUT', 2]])
+  })
+
+  it('keeps showing the section when recording it fails', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse({ status: 'IN_PROGRESS', readSections: [] })))
+      .mockReturnValueOnce(jsonResponse(500, { message: 'Boom' }))
+    const { wrapper } = await openCourse()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Why Python')
+    expect(wrapper.find('[data-test="toc-read-1"]').exists()).toBe(false)
   })
 
   it('unlocks the exam link only once every section has been read', async () => {
@@ -240,33 +271,45 @@ describe('CourseView', () => {
     expect(router.currentRoute.value.name).toBe('roadmap')
   })
 
-  it('records an available course as started and reloads the roadmap', async () => {
+  it('starts an available course by recording its first section, then reloads the roadmap', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+
+    expect(fetchMock.mock.calls.map((c) => [c[0], c[1].method])).toEqual([
+      ['/api/courses/python-basics', 'GET'],
+      ['/api/progress/python-basics', 'PUT'],
+      ['/api/roadmap', 'GET']
+    ])
+    expect(wrapper.find('[data-test="course-heading"]').exists()).toBe(true)
+  })
+
+  it('records an available course without sections as started and reloads the roadmap', async () => {
     loginAs()
     fetchMock
-      .mockReturnValueOnce(jsonResponse(200, sampleCourse()))
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse({ sections: [], readSections: [] })))
       .mockReturnValueOnce(jsonResponse(200, { courseId: 'python-basics', status: 'IN_PROGRESS', started: true }))
       .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
-    const { wrapper } = await openCourse()
+    await openCourse()
 
     expect(fetchMock.mock.calls.map((c) => [c[0], c[1].method])).toEqual([
       ['/api/courses/python-basics', 'GET'],
       ['/api/courses/python-basics/start', 'POST'],
       ['/api/roadmap', 'GET']
     ])
-    expect(wrapper.find('[data-test="course-heading"]').exists()).toBe(true)
   })
 
   it('does not start again a course already in progress or validated', async () => {
     loginAs()
-    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleCourse({ status: 'IN_PROGRESS' })))
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }))
     await openCourse()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/courses/python-basics', '/api/progress/python-basics'])
   })
 
   it('keeps showing the course when recording the start fails', async () => {
     loginAs()
     fetchMock
-      .mockReturnValueOnce(jsonResponse(200, sampleCourse()))
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse({ sections: [], readSections: [] })))
       .mockReturnValueOnce(jsonResponse(500, { message: 'Boom' }))
     const { wrapper, auth } = await openCourse()
 

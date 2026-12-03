@@ -77,7 +77,7 @@ describe('sliding session (expires after 7 days of inactivity)', () => {
     const { router, auth } = await mountAt('/courses/python-basics')
     await flushPromises()
 
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/courses/python-basics/start')
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/progress/python-basics')
     expect(auth.user).toBeNull()
     expect(localStorage.getItem('learnai.session')).toBeNull()
     expect(router.currentRoute.value.name).toBe('login')

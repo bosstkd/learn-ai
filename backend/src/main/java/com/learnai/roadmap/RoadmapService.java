@@ -232,9 +232,40 @@ public class RoadmapService {
     }
 
     private RoadmapResponse load(String userId, RoadmapCatalog.Structure structure, Set<String> placementCourses) {
-        EffectiveProgress effective = effectiveProgress(learnerProgress.learningStatuses(userId), placementCourses);
-        return build(structure.roadmap(), structure.steps(), structure.coursesByStep(), effective.progress(),
-                effective.validatedByPlacement());
+        LearnerProgress.Learning learning = learnerProgress.learning(userId);
+        EffectiveProgress effective = effectiveProgress(learning.statuses(), placementCourses);
+        return withActivity(build(structure.roadmap(), structure.steps(), structure.coursesByStep(),
+                effective.progress(), effective.validatedByPlacement()), learning.activity());
+    }
+
+    /**
+     * Complète la roadmap par la lecture en cours de chaque cours (fonction pure, story #25) : dernière section
+     * ouverte et sections lues de chaque cours, et point de reprise {@link RoadmapResponse#resume()} = cours non
+     * validé et non verrouillé dont une section a été ouverte le plus récemment (à égalité : ordre du parcours).
+     */
+    static RoadmapResponse withActivity(RoadmapResponse roadmap, Map<String, CourseActivity> activity) {
+        if (activity.isEmpty()) {
+            return roadmap;
+        }
+        List<StepView> steps = new ArrayList<>();
+        RoadmapResponse.Resume resume = null;
+        Instant resumeAt = null;
+        for (StepView step : roadmap.steps()) {
+            List<CourseView> courses = new ArrayList<>();
+            for (CourseView course : step.courses()) {
+                CourseActivity a = activity.get(course.id());
+                courses.add(course.withActivity(a));
+                if (a != null && a.lastSectionAt() != null && course.status() != Status.VALIDATED
+                        && course.status() != Status.LOCKED
+                        && (resumeAt == null || a.lastSectionAt().isAfter(resumeAt))) {
+                    resumeAt = a.lastSectionAt();
+                    resume = new RoadmapResponse.Resume(course.id(), course.title(), step.id(), a.lastSection(),
+                            a.sectionsRead(), a.totalSections());
+                }
+            }
+            steps.add(step.withCourses(courses));
+        }
+        return roadmap.withActivity(steps, resume);
     }
 
     /** Progression effective : statuts par cours et cours dont la validation vient du positionnement. */

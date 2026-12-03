@@ -132,7 +132,8 @@ async function load() {
   try {
     course.value = await api.getCourse(route.params.courseId)
     readSet.value = new Set(course.value.readSections ?? [])
-    if (course.value.status === 'AVAILABLE') markStarted(course.value.id)
+    // Un cours avec des sections est commencé par l'enregistrement de la section affichée (saveSection).
+    if (course.value.status === 'AVAILABLE' && !sections.value.length) markStarted(course.value.id)
   } catch (e) {
     // 401 : l'interception globale (installGuards) ferme la session et renvoie à la connexion.
     if (e.status !== 401) error.value = e
@@ -153,22 +154,27 @@ async function markStarted(courseId) {
   }
 }
 
-// Afficher une section la marque comme lue (une seule fois) ; un échec n'empêche pas la lecture (la section sera
-// de nouveau envoyée à son prochain affichage ; 401 : géré par le client API).
-async function markRead(courseId, order) {
+// Chaque section affichée est enregistrée (story #25) : dernière section ouverte (bouton « Continue » de la
+// roadmap) et section lue. Un cours disponible devient alors commencé : la roadmap est rechargée. Un échec
+// n'empêche pas la lecture (nouvel envoi au prochain changement de section ; 401 : géré par le client API).
+async function saveSection(courseId, order) {
   try {
-    const result = await api.markSectionRead(courseId, order)
+    const result = await api.saveCourseProgress(courseId, order)
     if (course.value?.id !== courseId) return
     readSet.value = Array.isArray(result?.readSections)
       ? new Set(result.readSections)
       : new Set([...readSet.value, order])
+    if (result?.status) course.value = { ...course.value, status: result.status }
+    if (result?.started) await roadmap.load()
   } catch {
-    // lecture non enregistrée : sans effet sur l'affichage
+    // position non enregistrée : sans effet sur l'affichage
   }
 }
 
 watch(() => route.params.courseId, (id) => id && load(), { immediate: true })
-watch(() => [course.value?.id, current.value?.order], ([courseId, order]) => {
-  if (courseId && order !== undefined && !readSet.value.has(order)) markRead(courseId, order)
+watch(() => [course.value?.id, current.value?.order], ([courseId, order], previous) => {
+  if (!courseId || order === undefined) return
+  if (previous && previous[0] === courseId && previous[1] === order) return
+  saveSection(courseId, order)
 })
 </script>

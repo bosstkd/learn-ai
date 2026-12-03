@@ -33,6 +33,28 @@ export function isCourseOpenable(course) {
   return STATUSES.includes(course.status) && course.status !== 'LOCKED'
 }
 
+/**
+ * Bouton « Continue » d'un cours (story #25) : cours commencé, non validé, dont une section a déjà été ouverte.
+ */
+export function canContinueCourse(course) {
+  return Number.isInteger(course?.lastSection) && course.lastSection >= 1 && course.status === 'IN_PROGRESS'
+}
+
+/** Route qui ouvre directement la section `section` du cours (page du cours, ?section=n). */
+export function resumeRoute(courseId, section) {
+  return { name: 'course', params: { courseId }, query: { section: String(section) } }
+}
+
+/**
+ * Indicateur « sections lues » d'un cours de la roadmap : {read, total}, ou null si le cours n'a jamais été
+ * ouvert (aucune section connue).
+ */
+export function sectionsRead(course) {
+  const total = Number(course?.totalSections) || 0
+  if (total <= 0 || course?.lastSection == null) return null
+  return { read: Math.min(total, Math.max(0, Number(course.sectionsRead) || 0)), total }
+}
+
 /** Durée estimée lisible : 45 -> « 45 min », 60 -> « 1 h », 90 -> « 1 h 30 min ». */
 export function formatDuration(minutes) {
   const total = Math.max(0, Math.round(Number(minutes) || 0))

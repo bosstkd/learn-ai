@@ -3,6 +3,8 @@ package com.learnai.progress;
 import com.learnai.roadmap.ProgressStatus;
 
 import com.learnai.course.CourseLockedException;
+import com.learnai.course.CourseReadingProgress;
+import com.learnai.course.CourseReadingService;
 import com.learnai.course.CourseService;
 import com.learnai.progress.CourseValidation.UnlockedStep;
 import com.learnai.roadmap.RoadmapResponse;
@@ -38,10 +40,12 @@ public class ProgressService {
     private final CourseProgressRepository progressRepository;
     private final MongoTemplate mongo;
     private final Clock clock;
+    private final CourseReadingService readingService;
 
     public ProgressService(RoadmapService roadmapService, CourseProgressRepository progressRepository,
-                           MongoTemplate mongo, Clock clock) {
+                           MongoTemplate mongo, Clock clock, CourseReadingService readingService) {
         this.roadmapService = roadmapService;
+        this.readingService = readingService;
         this.mongo = mongo;
         this.progressRepository = progressRepository;
         this.clock = clock;
@@ -149,6 +153,50 @@ public class ProgressService {
             return new CourseStart(courseId, Status.IN_PROGRESS, false);
         }
         return new CourseStart(courseId, Status.IN_PROGRESS, true);
+    }
+
+    /**
+     * L'apprenant ouvre la section {@code section} du cours (story #25) : la section est marquée lue
+     * ({@code course_section_reads}, comme {@code POST /api/courses/{id}/sections/{n}/read}) puis enregistrée comme
+     * dernière section ouverte dans {@code course_progress} (le cours devient STARTED s'il n'avait pas de
+     * progression : ouvrir une section, c'est commencer le cours). 2 lectures (progression, positionnement) +
+     * 1 lecture du contenu + 2 écritures atomiques et idempotentes (un rejeu donne le même état) ;
+     * {@code sectionsRead} ne fait que croître ({@code $max}) et {@code updatedAt} (date du statut) n'est pas
+     * modifié. Une ouverture plus ancienne reçue en retard l'emporte sur la plus récente : sans effet pratique
+     * (un seul onglet actif) et corrigé à la section suivante.
+     *
+     * @throws com.learnai.course.CourseNotFoundException  cours inconnu
+     * @throws CourseLockedException                       cours verrouillé
+     * @throws com.learnai.course.SectionNotFoundException le cours n'a pas cette section
+     */
+    public CourseResume recordSection(String userId, String courseId, int section) {
+        RoadmapResponse roadmap = roadmapService.roadmapForCourse(userId, courseId);
+        Status status = CourseService.requireAccessible(roadmap, courseId).course().status();
+        CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section);
+        CourseProgress previous;
+        try {
+            previous = upsertLastSection(userId, courseId, section, reading);
+        } catch (DuplicateKeyException e) {
+            previous = upsertLastSection(userId, courseId, section, reading); // insertion concurrente
+        }
+        boolean started = previous == null && status == Status.AVAILABLE;
+        return new CourseResume(courseId, started ? Status.IN_PROGRESS : status, started, section,
+                reading.readSections(), reading.totalSections(), reading.allSectionsRead());
+    }
+
+    private CourseProgress upsertLastSection(String userId, String courseId, int section,
+                                             CourseReadingProgress reading) {
+        Instant now = clock.instant();
+        Query query = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId));
+        Update update = new Update()
+                .setOnInsert("status", ProgressStatus.STARTED)
+                .setOnInsert("updatedAt", now)
+                .set("lastSection", section)
+                .set("lastSectionAt", now)
+                .max("sectionsRead", reading.readSections().size())
+                .set("totalSections", reading.totalSections());
+        return mongo.findAndModify(query, update, FindAndModifyOptions.options().upsert(true).returnNew(false),
+                CourseProgress.class);
     }
 
     /**

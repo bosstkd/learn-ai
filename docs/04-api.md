@@ -252,6 +252,7 @@ Exemple de réponse (extrait) :
     { "courseId": "python-basics", "courseTitle": "Python Basics", "dueAt": "2026-12-01T10:00:00Z", "lastScorePercent": 100 }
   ],
   "flashcardsDue": 12,
+  "resume": { "courseId": "math-calculus", "courseTitle": "Calculus", "stepId": "mathematics", "section": 3, "sectionsRead": 3, "totalSections": 5 },
   "steps": [
     {
       "id": "python",
@@ -269,7 +270,10 @@ Exemple de réponse (extrait) :
           "durationMinutes": 12,
           "status": "VALIDATED",
           "validatedByPlacement": true,
-          "duration": { "readingMinutes": 6, "practiceMinutes": 2, "examMinutes": 5 }
+          "duration": { "readingMinutes": 6, "practiceMinutes": 2, "examMinutes": 5 },
+          "lastSection": 4,
+          "sectionsRead": 4,
+          "totalSections": 4
         }
       ],
       "missingPrerequisites": [],
@@ -304,6 +308,8 @@ Exemple de réponse (extrait) :
 - `placementAvailable` : `true` si la roadmap a un questionnaire de positionnement. L'interface n'affiche l'invitation au positionnement que si `placementAvailable` est vrai et que `placement` et `placementSkippedAt` sont tous deux `null`.
 - `reviews` : révisions espacées dues maintenant (examens de cours validés de cette roadmap à repasser, voir `GET /api/exams/{courseId}/attempts`), de la plus ancienne échéance à la plus récente ; `[]` si aucune.
 - `flashcardsDue` : nombre de flashcards des cours validés de cette roadmap à réviser aujourd'hui (voir `GET /api/reviews/due`) ; 0 si aucune.
+- `lastSection` (cours) : dernière section ouverte par l'apprenant (`PUT /api/progress/{courseId}`), `null` si le cours n'a jamais été ouvert ; `sectionsRead` / `totalSections` : sections lues / nombre de sections du cours (0 / 0 si jamais ouvert).
+- `resume` : cours à reprendre (bouton « Continue » du tableau de bord) = cours non validé et non verrouillé de cette roadmap dont une section a été ouverte le plus récemment, avec cette section (`section`) ; `null` si aucun.
 
 ## GET /api/roadmaps
 
@@ -419,7 +425,7 @@ Enregistre le choix de l'apprenant d'ignorer le questionnaire de positionnement.
 
 ## GET /api/courses/{courseId}
 
-Renvoie un cours et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. Le cours est cherché dans la roadmap qui le contient (quelle qu'elle soit). Chaque section affichée est signalée par `POST /api/courses/{courseId}/sections/{order}/read` ; l'examen (`GET /api/exams/{courseId}`) n'est servi qu'une fois toutes les sections lues.
+Renvoie un cours et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. Le cours est cherché dans la roadmap qui le contient (quelle qu'elle soit). Chaque section affichée est signalée par `PUT /api/progress/{courseId}` (dernière section ouverte + section lue) ; l'examen (`GET /api/exams/{courseId}`) n'est servi qu'une fois toutes les sections lues.
 
 Cookie de session requis.
 
@@ -465,7 +471,7 @@ En cas de 403, `missingPrerequisites` liste les cours prérequis manquants (éta
 
 ## POST /api/courses/{courseId}/start
 
-Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `course_progress`) : le cours et son étape passent à `IN_PROGRESS` sur la roadmap. L'interface l'appelle à l'ouverture d'un cours `AVAILABLE`. Idempotent : un cours déjà commencé ou validé (par examen ou par positionnement) n'est pas modifié. Pas de corps de requête. Cookie de session requis.
+Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `course_progress`) : le cours et son étape passent à `IN_PROGRESS` sur la roadmap. L'interface l'appelle à l'ouverture d'un cours `AVAILABLE` sans section (sinon `PUT /api/progress/{courseId}` commence le cours). Idempotent : un cours déjà commencé ou validé (par examen ou par positionnement) n'est pas modifié. Pas de corps de requête. Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|
@@ -477,9 +483,26 @@ Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `cou
 - `status` : statut du cours sur la roadmap après l'appel (`IN_PROGRESS` ou `VALIDATED`).
 - `started` : `true` si cet appel a enregistré le début du cours (la roadmap a changé et doit être rechargée), `false` sinon.
 
+## PUT /api/progress/{courseId}
+
+Enregistre la section ouverte par l'apprenant : elle devient la dernière section du cours (`lastSection` dans `course_progress`, bouton « Continue » de la roadmap) et elle est marquée lue (comme `POST /api/courses/{courseId}/sections/{order}/read`). Un cours `AVAILABLE` passe à `IN_PROGRESS` (comme `POST /api/courses/{courseId}/start`) ; un cours validé le reste. L'interface l'appelle à chaque changement de section, y compris à l'ouverture du cours. Idempotent. Cookie de session et jeton CSRF requis.
+
+Corps : `{ "section": 3 }` (numéro de section, à partir de 1).
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Section enregistrée | `{ "courseId": "python-basics", "status": "IN_PROGRESS", "started": false, "lastSection": 3, "readSections": [1, 2, 3], "totalSections": 4, "allSectionsRead": false }` |
+| 400 | `section` absent ou inférieur à 1 | `{ "message": "Invalid request data.", "errors": { "section": "Section is required." } }` (ou `Section must be at least 1.`) |
+| 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Cours verrouillé (rien n'est écrit) | Comme `GET /api/courses/{courseId}` |
+| 404 | Cours inconnu, ou section inexistante (rien n'est écrit) | `{ "message": "Course not found.", "errors": {} }` ou `{ "message": "Section not found.", "errors": {} }` |
+
+- `status` : statut du cours sur la roadmap après l'appel ; `started` : `true` si cet appel a commencé le cours (la roadmap doit être rechargée).
+- `readSections` : numéros des sections lues (croissants) ; `allSectionsRead` : l'examen est accessible.
+
 ## POST /api/courses/{courseId}/sections/{order}/read
 
-Enregistre que l'apprenant a lu la section `order` du cours (collection `course_section_reads`, un document par apprenant et par cours, ajout idempotent). L'interface l'appelle à l'affichage de chaque section. Même contrôle d'accès que le cours. Pas de corps de requête. Cookie de session requis.
+Enregistre que l'apprenant a lu la section `order` du cours (collection `course_section_reads`, un document par apprenant et par cours, ajout idempotent). L'interface utilise désormais `PUT /api/progress/{courseId}`, qui fait la même chose et retient en plus la dernière section ouverte ; cette route ne modifie pas `lastSection`. Même contrôle d'accès que le cours. Pas de corps de requête. Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|

@@ -45,6 +45,16 @@ public class CourseReadingService {
      */
     public CourseReadingProgress markRead(String userId, String courseId, int order) {
         CourseService.requireAccessible(roadmapService.roadmapForCourse(userId, courseId), courseId);
+        return markReadOfAccessibleCourse(userId, courseId, order);
+    }
+
+    /**
+     * Comme {@link #markRead}, pour un appelant qui a déjà vérifié l'accès au cours (pas de relecture de la
+     * roadmap : 1 lecture du contenu + 1 écriture).
+     *
+     * @throws SectionNotFoundException le cours n'a pas cette section
+     */
+    public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order) {
         List<CourseSection> sections = sectionsOf(courseId);
         if (sections.stream().noneMatch(s -> s.order() == order)) {
             throw new SectionNotFoundException();

@@ -79,8 +79,17 @@
             >{{ course.title }}</RouterLink>
             <span v-else class="course-title" data-test="course-title">{{ course.title }}</span>
             <span class="course-summary">{{ course.summary }}</span>
+            <span v-if="sectionsRead(course)" class="course-sections-read hint" :data-test="`sections-read-${course.id}`">{{ t('step.sectionsRead', sectionsRead(course)) }}</span>
           </div>
           <span class="course-meta">
+            <RouterLink
+              v-if="canContinueCourse(course)"
+              :to="resumeRoute(course.id, course.lastSection)"
+              class="continue-button continue-button--small"
+              :data-test="`continue-${course.id}`"
+              :aria-label="t('step.continueLabel', { title: course.title, section: course.lastSection })"
+              @click.stop
+            >{{ t('step.continue') }}</RouterLink>
             <span class="course-duration" data-test="course-duration" :title="durationTitle(course)">{{ formatDuration(course.durationMinutes) }}</span>
             <span class="badge badge--small" :class="`badge--${css(course.status)}`" data-test="course-status">
               {{ courseBadge(course) }}
@@ -95,7 +104,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import {
-  courseBadge, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
+  canContinueCourse, courseBadge, resumeRoute, sectionsRead, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   statusClass, statusLabel, stepDuration
 } from './statuses'
 import { t } from '../i18n'

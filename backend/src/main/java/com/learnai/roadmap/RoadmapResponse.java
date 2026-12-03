@@ -13,10 +13,19 @@ import java.util.List;
  * {@code reviews} : révisions espacées dues (examens de cours validés à repasser), de la plus ancienne à la plus
  * récente ; vide si aucune.
  * {@code flashcardsDue} : nombre de flashcards des cours validés de cette roadmap à réviser aujourd'hui (SM-2).
+ * {@code resume} : cours à reprendre (bouton « Continue » du tableau de bord, story #25) = cours non validé et
+ * accessible de cette roadmap dont une section a été ouverte le plus récemment ; {@code null} si aucun.
  */
 public record RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
                               PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable,
-                              List<DueReview> reviews, int flashcardsDue) {
+                              List<DueReview> reviews, int flashcardsDue, Resume resume) {
+
+    public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
+                           PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable,
+                           List<DueReview> reviews, int flashcardsDue) {
+        this(id, title, description, progress, steps, placement, placementSkippedAt, placementAvailable, reviews,
+                flashcardsDue, null);
+    }
 
     public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
                            PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable,
@@ -41,17 +50,31 @@ public record RoadmapResponse(String id, String title, String description, Progr
 
     public RoadmapResponse withPlacement(PlacementSummary summary, Instant skippedAt, boolean available) {
         return new RoadmapResponse(id, title, description, progress, steps, summary, skippedAt, available, reviews,
-                flashcardsDue);
+                flashcardsDue, resume);
     }
 
     public RoadmapResponse withReviews(List<DueReview> dueReviews) {
         return new RoadmapResponse(id, title, description, progress, steps, placement, placementSkippedAt,
-                placementAvailable, List.copyOf(dueReviews), flashcardsDue);
+                placementAvailable, List.copyOf(dueReviews), flashcardsDue, resume);
     }
 
     public RoadmapResponse withFlashcardsDue(int count) {
         return new RoadmapResponse(id, title, description, progress, steps, placement, placementSkippedAt,
-                placementAvailable, reviews, count);
+                placementAvailable, reviews, count, resume);
+    }
+
+    /** Même roadmap avec les étapes {@code stepViews} (cours complétés par la lecture) et le point de reprise {@code value}. */
+    public RoadmapResponse withActivity(List<StepView> stepViews, Resume value) {
+        return new RoadmapResponse(id, title, description, progress, List.copyOf(stepViews), placement,
+                placementSkippedAt, placementAvailable, reviews, flashcardsDue, value);
+    }
+
+    /**
+     * Point de reprise : dernière section ouverte ({@code section}, à partir de 1) d'un cours, avec le nombre de
+     * sections lues et le nombre de sections du cours.
+     */
+    public record Resume(String courseId, String courseTitle, String stepId, int section, int sectionsRead,
+                         int totalSections) {
     }
 
     /** Révision espacée due : repasser l'examen du cours (validé) pour ancrer durablement ses notions. */
@@ -80,6 +103,11 @@ public record RoadmapResponse(String id, String title, String description, Progr
         public StepView(String id, int order, String title, String description, Status status, Progress progress,
                         List<CourseView> courses, List<Prerequisite> missingPrerequisites) {
             this(id, order, title, description, status, progress, courses, missingPrerequisites, List.of());
+        }
+
+        public StepView withCourses(List<CourseView> views) {
+            return new StepView(id, order, title, description, status, progress, List.copyOf(views),
+                    missingPrerequisites, prerequisites);
         }
     }
 
@@ -119,12 +147,27 @@ public record RoadmapResponse(String id, String title, String description, Progr
      * {@code validatedByPlacement} : cours VALIDATED par le questionnaire de positionnement (et non par examen).
      * {@code durationMinutes} : durée estimée totale = somme des parts de {@code duration} (lecture, pratique,
      * examen).
+     * {@code lastSection} : dernière section ouverte par l'apprenant ({@code null} si jamais ouvert),
+     * {@code sectionsRead} / {@code totalSections} : sections lues / sections du cours (0 / 0 si inconnu).
      */
     public record CourseView(String id, int order, String title, String summary, int durationMinutes,
-                             Status status, boolean validatedByPlacement, CourseDuration duration) {
+                             Status status, boolean validatedByPlacement, CourseDuration duration,
+                             Integer lastSection, int sectionsRead, int totalSections) {
 
         public CourseView {
             duration = duration == null ? CourseDuration.content(durationMinutes, 0) : duration;
+        }
+
+        public CourseView(String id, int order, String title, String summary, int durationMinutes, Status status,
+                          boolean validatedByPlacement, CourseDuration duration) {
+            this(id, order, title, summary, durationMinutes, status, validatedByPlacement, duration, null, 0, 0);
+        }
+
+        /** Même cours avec la lecture en cours de l'apprenant ({@code null} = inchangé). */
+        public CourseView withActivity(CourseActivity activity) {
+            return activity == null ? this : new CourseView(id, order, title, summary, durationMinutes, status,
+                    validatedByPlacement, duration, activity.lastSection(), activity.sectionsRead(),
+                    activity.totalSections());
         }
 
         /** Durée de lecture seule (tests). */
