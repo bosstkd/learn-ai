@@ -76,6 +76,11 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .section-progress { height: 4px; background: #e2e8f0; border-radius: 999px; margin: 0.5rem 0 1rem; overflow: hidden; }
 .section-progress-fill { height: 100%; background: #1e3a8a; transition: width 0.3s ease; }
 .markdown { line-height: 1.65; }
+.markdown .code-block { position: relative; }
+.markdown .code-copy { position: absolute; top: 0.4rem; right: 0.4rem; padding: 0.15rem 0.55rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #1e3a8a; font-size: 0.75rem; cursor: pointer; opacity: 0.85; }
+.markdown .code-copy:hover, .markdown .code-copy:focus-visible { opacity: 1; }
+.markdown .code-copy[data-state="copied"] { color: #15803d; border-color: #86efac; }
+.markdown .code-copy[data-state="failed"] { color: #b91c1c; border-color: #fca5a5; }
 .markdown pre.hljs { padding: 0.9rem 1rem; border-radius: 6px; overflow-x: auto; background: #f6f8fa; font-size: 0.9rem; }
 .markdown code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .markdown :not(pre) > code { background: #f1f5f9; padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.9em; }

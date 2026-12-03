@@ -167,6 +167,11 @@ export const messages = {
     'duration.practice': '{duration} practice',
     'duration.exam': '{duration} exam',
 
+    'markdown.copyCode': 'Copy',
+    'markdown.copyCodeLabel': 'Copy this code to the clipboard',
+    'markdown.copied': 'Copied!',
+    'markdown.copyFailed': 'Copy failed',
+
     'course.loading': 'Loading the course…',
     'course.duration': 'Estimated duration: {duration}',
     'course.sections.one': '{count} section',

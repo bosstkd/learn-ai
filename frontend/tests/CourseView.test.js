@@ -84,6 +84,26 @@ describe('CourseView', () => {
     await vi.waitFor(() => expect(section.find('pre.hljs code.language-python .hljs-built_in').exists()).toBe(true))
   })
 
+  it('lets the learner copy a code example in one click (story #37)', async () => {
+    loginAs()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+
+    const block = await vi.waitFor(() => {
+      const found = wrapper.find('[data-test="course-section"] [data-test="code-block"]')
+      expect(found.exists()).toBe(true)
+      return found
+    })
+    const copy = block.get('[data-test="code-copy"]')
+    expect(copy.text()).toBe('Copy')
+    await copy.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('print("hi")\n')
+    expect(copy.text()).toBe('Copied!')
+  })
+
   it('ends each section with its key takeaways box (story #26)', async () => {
     loginAs()
     serveCourse(fetchMock)

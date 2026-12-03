@@ -9,6 +9,7 @@ import hljs from 'highlight.js/lib/core'
 import { LOADERS, ALIASES } from 'virtual:highlight-languages'
 import { apiUrl } from './services/api'
 import { containsMath, KATEX_OPTIONS } from './mathDetection'
+import { t } from './i18n'
 
 // Langages de coloration : TOUS ceux du highlight.js installé (module virtuel généré par highlightLanguages.mjs),
 // chargés à la demande, un morceau chacun.
@@ -76,6 +77,14 @@ function escapeHtml(text) {
 function createRenderer() {
   // html: false => le HTML brut du Markdown est échappé (pas d'injection via v-html).
   const md = new MarkdownIt({ html: false, linkify: true, typographer: false, highlight })
+
+  // Chaque bloc de code délimité (```) est enveloppé avec un bouton « Copy » (data-copy-code) : le clic est
+  // traité par MarkdownContent.vue (délégation), qui copie le texte brut du <code> voisin.
+  const defaultFence = md.renderer.rules.fence
+  md.renderer.rules.fence = (tokens, idx, options, env, self) =>
+    `<div class="code-block" data-test="code-block"><button type="button" class="code-copy" data-copy-code`
+    + ` data-test="code-copy" aria-label="${escapeHtml(t('markdown.copyCodeLabel'))}">${escapeHtml(t('markdown.copyCode'))}</button>`
+    + `${defaultFence(tokens, idx, options, env, self)}</div>\n`
 
   const defaultImage = md.renderer.rules.image
   md.renderer.rules.image = (tokens, idx, options, env, self) => {
