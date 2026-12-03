@@ -1,5 +1,6 @@
 package com.learnai.progress;
 
+import com.learnai.course.SectionReadCounts;
 import com.learnai.roadmap.CourseActivity;
 import com.learnai.roadmap.LearnerProgress;
 import com.learnai.roadmap.ProgressStatus;
@@ -8,14 +9,20 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** Implémentation de {@link LearnerProgress} sur {@code course_progress} (une requête). */
+/**
+ * Implémentation de {@link LearnerProgress} sur {@code course_progress} (une requête), plus, si un cours a été
+ * ouvert, le nombre de sections lues tiré de la SEULE liste {@code course_section_reads} et des sections actuelles
+ * du cours ({@link SectionReadCounts}, 2 requêtes ; story #94 : plus de copie dans {@code course_progress}).
+ */
 @Component
 public class ProgressRoadmapState implements LearnerProgress {
 
     private final CourseProgressRepository repository;
+    private final SectionReadCounts readCounts;
 
-    public ProgressRoadmapState(CourseProgressRepository repository) {
+    public ProgressRoadmapState(CourseProgressRepository repository, SectionReadCounts readCounts) {
         this.repository = repository;
+        this.readCounts = readCounts;
     }
 
     @Override
@@ -26,23 +33,27 @@ public class ProgressRoadmapState implements LearnerProgress {
     @Override
     public Learning learning(String userId) {
         List<CourseProgress> documents = repository.findByUserId(userId);
-        return new Learning(learningStatuses(documents), activity(documents));
+        List<String> opened = documents.stream().filter(p -> p.getLastSection() != null)
+                .map(CourseProgress::getCourseId).toList();
+        return new Learning(learningStatuses(documents), activity(documents, readCounts.of(userId, opened)));
     }
 
-    /** Lecture en cours par cours (fonction pure) : cours dont une section a été ouverte (story #25). */
-    public static Map<String, CourseActivity> activity(List<CourseProgress> documents) {
+    /**
+     * Lecture en cours par cours (fonction pure) : cours dont une section a été ouverte (story #25), avec le
+     * nombre de sections lues de {@code counts} (cours absent = 0 / 0).
+     */
+    public static Map<String, CourseActivity> activity(List<CourseProgress> documents,
+                                                       Map<String, SectionReadCounts.ReadCount> counts) {
         Map<String, CourseActivity> activity = new HashMap<>();
         for (CourseProgress p : documents) {
             if (p.getLastSection() != null) {
+                SectionReadCounts.ReadCount count = counts.getOrDefault(p.getCourseId(),
+                        new SectionReadCounts.ReadCount(0, 0));
                 activity.put(p.getCourseId(), new CourseActivity(p.getLastSection(), p.getLastSectionAt(),
-                        orZero(p.getSectionsRead()), orZero(p.getTotalSections())));
+                        count.sectionsRead(), count.totalSections()));
             }
         }
         return activity;
-    }
-
-    private static int orZero(Integer value) {
-        return value == null ? 0 : value;
     }
 
     /**

@@ -308,7 +308,7 @@ Exemple de réponse (extrait) :
 - `placementAvailable` : `true` si la roadmap a un questionnaire de positionnement. L'interface n'affiche l'invitation au positionnement que si `placementAvailable` est vrai et que `placement` et `placementSkippedAt` sont tous deux `null`.
 - `reviews` : révisions espacées dues maintenant (examens de cours validés de cette roadmap à repasser, voir `GET /api/exams/{courseId}/attempts`), de la plus ancienne échéance à la plus récente ; `[]` si aucune.
 - `flashcardsDue` : nombre de flashcards des cours validés de cette roadmap à réviser aujourd'hui (voir `GET /api/reviews/due`) ; 0 si aucune.
-- `lastSection` (cours) : dernière section ouverte par l'apprenant (`PUT /api/progress/{courseId}`), `null` si le cours n'a jamais été ouvert ; `sectionsRead` / `totalSections` : sections lues / nombre de sections du cours (0 / 0 si jamais ouvert).
+- `lastSection` (cours) : dernière section ouverte par l'apprenant (`PUT /api/progress/{courseId}`), `null` si le cours n'a jamais été ouvert ; `sectionsRead` / `totalSections` : sections lues (comptées dans la liste unique des sections lues, parmi les sections actuelles du cours) / nombre de sections actuel du cours (0 / 0 si jamais ouvert).
 - `resume` : cours à reprendre (bouton « Continue » du tableau de bord) = cours non validé et non verrouillé de cette roadmap dont une section a été ouverte le plus récemment, avec cette section (`section`) ; `null` si aucun.
 
 ## GET /api/roadmaps
@@ -474,9 +474,26 @@ Exemple de réponse 200 :
 - `readSections` : numéros (`order`) des sections déjà lues par l'apprenant ; l'examen s'ouvre quand toutes le sont.
 - `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `duration.readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
 - Chaque section compte au plus 800 mots (`wordCount`, points clés compris) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
-- `keyTakeaways` : les 3 à 5 points clés qui terminent la section, en anglais (Markdown en ligne : code entre accents graves, gras, formules `$...$`), dans l'ordre ; ils ne figurent pas dans `markdown`. L'interface les affiche dans un encadré « Key takeaways » à la fin de la section et les regroupe sur la page récapitulative du cours (`/courses/{id}/takeaways`, qui lit cette même réponse).
+- `keyTakeaways` : les 3 à 5 points clés qui terminent la section, en anglais (Markdown en ligne : code entre accents graves, gras, formules `$...$`), dans l'ordre ; ils ne figurent pas dans `markdown`. L'interface les affiche dans un encadré « Key takeaways » à la fin de la section et les regroupe sur la page récapitulative du cours (`/courses/{id}/takeaways`, qui lit `GET /api/courses/{courseId}/takeaways`).
 
 En cas de 403, `missingPrerequisites` liste les cours prérequis manquants (étape et cours, identifiants et titres), dans l'ordre du parcours, ainsi que les étapes requises sans aucun cours (`emptyStep: true`, `courseId` et `courseTitle` à `null`) ; `errors` reste vide (il est réservé aux erreurs par champ).
+
+## GET /api/courses/{courseId}/takeaways
+
+Récapitulatif d'un cours : titre et points clés de chaque section, sans le Markdown des sections (réponse bien plus légère que `GET /api/courses/{courseId}`). Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`). Consulter le récapitulatif ne marque aucune section lue. Cookie de session requis.
+
+```json
+{
+  "id": "python-basics", "stepId": "python", "stepTitle": "Python", "order": 1, "title": "Python Basics",
+  "status": "IN_PROGRESS",
+  "sections": [
+    { "order": 1, "title": "Why Python for AI engineering", "keyTakeaways": ["Python is the interface; fast native code does the maths.", "..."] }
+  ],
+  "readSections": [1, 2]
+}
+```
+
+- `sections` : toutes les sections du cours, dans l'ordre (`keyTakeaways` vide pour une section sans encadré) ; `readSections` : sections lues (l'examen s'ouvre quand toutes le sont, ou si le cours est validé).
 
 ## POST /api/courses/{courseId}/start
 
@@ -494,7 +511,7 @@ Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `cou
 
 ## PUT /api/progress/{courseId}
 
-Enregistre la section ouverte par l'apprenant : elle devient la dernière section du cours (`lastSection` dans `course_progress`, bouton « Continue » de la roadmap) et elle est marquée lue (comme `POST /api/courses/{courseId}/sections/{order}/read`). Un cours `AVAILABLE` passe à `IN_PROGRESS` (comme `POST /api/courses/{courseId}/start`) ; un cours validé le reste. L'interface l'appelle à chaque changement de section, y compris à l'ouverture du cours. Idempotent. Cookie de session et jeton CSRF requis.
+Enregistre la section ouverte par l'apprenant : elle devient la dernière section du cours (`lastSection` dans `course_progress`, bouton « Continue » de la roadmap) et elle est marquée lue (collection `course_section_reads`, seule liste des sections lues ; c'est la seule route qui marque une section lue). Un cours `AVAILABLE` passe à `IN_PROGRESS` (comme `POST /api/courses/{courseId}/start`) ; un cours validé le reste. L'interface l'appelle à chaque changement de section, y compris à l'ouverture du cours. Idempotent. Cookie de session et jeton CSRF requis.
 
 Corps : `{ "section": 3 }` (numéro de section, à partir de 1).
 
@@ -508,16 +525,6 @@ Corps : `{ "section": 3 }` (numéro de section, à partir de 1).
 
 - `status` : statut du cours sur la roadmap après l'appel ; `started` : `true` si cet appel a commencé le cours (la roadmap doit être rechargée).
 - `readSections` : numéros des sections lues (croissants) ; `allSectionsRead` : l'examen est accessible.
-
-## POST /api/courses/{courseId}/sections/{order}/read
-
-Enregistre que l'apprenant a lu la section `order` du cours (collection `course_section_reads`, un document par apprenant et par cours, ajout idempotent). L'interface utilise désormais `PUT /api/progress/{courseId}`, qui fait la même chose et retient en plus la dernière section ouverte ; cette route ne modifie pas `lastSection`. Même contrôle d'accès que le cours. Pas de corps de requête. Cookie de session requis.
-
-| Code | Cas | Corps |
-|---|---|---|
-| 200 | Section enregistrée (ou déjà lue) | `{ "courseId": "python-basics", "readSections": [1, 2], "totalSections": 5, "allSectionsRead": false }` |
-| 401, 403 | Comme `GET /api/courses/{courseId}` | |
-| 404 | Cours inconnu, ou section inexistante | `{ "message": "Section not found.", "errors": {} }` |
 
 `GET /api/courses/{courseId}` renvoie aussi `readSections` (numéros des sections déjà lues).
 
@@ -620,14 +627,15 @@ Historique des tentatives de l'apprenant connecté sur l'examen du cours, statis
 
 ## GET /api/reviews/due
 
-Session de révision du jour : flashcards à réviser (répétition espacée SM-2) des cours validés d'une roadmap. Seules les cartes dont la date de révision est atteinte, et les cartes jamais révisées, sont renvoyées : d'abord les cartes déjà révisées (échéance la plus ancienne en premier), puis les nouvelles dans l'ordre du parcours.
+Session de révision du jour : flashcards à réviser (répétition espacée SM-2) des cours validés d'une roadmap. Seules les cartes dont la date de révision est atteinte, les cartes jamais révisées et les répétitions du jour sont renvoyées : d'abord les cartes déjà révisées (échéance la plus ancienne en premier), puis les nouvelles dans l'ordre du parcours, enfin les cartes notées `AGAIN` ou `HARD` aujourd'hui (`repeat: true`, voir `POST /api/reviews/{cardId}`).
 
-Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). Cookie de session requis.
+Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-tête facultatif `X-Time-Zone` : fuseau IANA du navigateur (par exemple `Europe/Paris`), qui définit le « jour » de l'apprenant ; absent, le fuseau retenu lors de sa dernière révision, sinon `FLASHCARDS_DAY_ZONE`. Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|
 | 200 | Session valide | Session du jour (ci-dessous) |
 | 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+| 400 | `X-Time-Zone` n'est pas un fuseau IANA | `{ "message": "Invalid time zone.", "errors": { "timeZone": "Use an IANA time zone such as Europe/London." } }` |
 | 404 | Roadmap inconnue | `{ "message": "Roadmap not found.", "errors": {} }` |
 
 ```json
@@ -648,32 +656,35 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). Cook
       "explanation": "A number written with a decimal point is a float, even when its fractional part is zero.",
       "isNew": false,
       "state": { "repetitions": 2, "intervalDays": 6, "easeFactor": 2.5, "dueAt": "2026-12-03T00:00:00Z", "lastReviewedAt": "2026-11-27T09:00:00Z", "lastRating": "GOOD" },
-      "nextIntervals": { "AGAIN": 1, "HARD": 15, "GOOD": 15, "EASY": 15 }
+      "nextIntervals": { "AGAIN": 1, "HARD": 15, "GOOD": 15, "EASY": 15 },
+      "repeat": false
     }
   ]
 }
 ```
 
 - `state` : `null` pour une carte jamais révisée (`isNew` = `true`).
-- `nextIntervals` : intervalle en jours que donnerait chaque auto-évaluation.
+- `nextIntervals` : intervalle en jours que donnerait chaque auto-évaluation ; pour une répétition du jour (`repeat: true`), 0 (encore aujourd'hui) pour `AGAIN`/`HARD` et l'intervalle déjà programmé pour `GOOD`/`EASY`.
 - `validatedCourses` : nombre de cours validés de la roadmap (0 = paquet vide).
 - Plafond journalier : au plus `newPerDay` nouvelles cartes par jour et par apprenant (`FLASHCARDS_NEW_PER_DAY`, 20 par défaut, toutes roadmaps confondues ; une carte compte le jour de sa première révision). Les cartes déjà révisées et dues sont toujours toutes renvoyées ; les nouvelles cartes au-delà du plafond ne sont pas renvoyées et sont comptées dans `newLaterCount` (présentées les jours suivants, dans l'ordre du parcours). `dueCount`, `newCount` et `flashcardsDue` (roadmap) tiennent compte du plafond.
 - Cartes : une par question de la banque d'examen du cours (`id` = `courseId:questionId`), puis les cartes rédigées du cours s'il en existe (`id` = `courseId:card-<id>`).
 
 ## POST /api/reviews/{cardId}
 
-Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine date de révision (SM-2). Corps : `{ "rating": "GOOD" }` (`AGAIN`, `HARD`, `GOOD` ou `EASY`, casse indifférente). Cookie de session et jeton CSRF requis.
+Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine date de révision (SM-2). Corps : `{ "rating": "GOOD" }` (`AGAIN`, `HARD`, `GOOD` ou `EASY`, casse indifférente). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur) : il est retenu pour l'apprenant (tableau de bord). Cookie de session et jeton CSRF requis.
+
+Répétition le jour même (SM-2 d'origine) : une carte notée `AGAIN` ou `HARD` reçoit son intervalle SM-2 normal ET revient dans la séance du jour (`repeatToday: true`, `card` = la carte à remettre en fin de file, `repeat: true`) jusqu'à minuit (fuseau de l'apprenant) ; ces répétitions ne changent ni l'intervalle, ni le facteur de facilité, ni `dueAt` ; `GOOD` ou `EASY` les termine.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Révision enregistrée | `{ "cardId", "rating", "repetitions", "intervalDays", "easeFactor", "dueAt", "reviewedAt" }` |
-| 400 | Note absente ou inconnue | `{ "message": "Invalid rating.", "errors": { "rating": "Choose AGAIN, HARD, GOOD or EASY." } }` |
+| 200 | Révision enregistrée | `{ "cardId", "rating", "repetitions", "intervalDays", "easeFactor", "dueAt", "reviewedAt", "repeatToday", "card" }` (`card` : `null` si `repeatToday` est `false`) |
+| 400 | Note absente ou inconnue, ou fuseau invalide | `{ "message": "Invalid rating.", "errors": { "rating": "Choose AGAIN, HARD, GOOD or EASY." } }` ou `{ "message": "Invalid time zone.", "errors": { "timeZone": "..." } }` |
 | 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Le cours de la carte n'est pas validé | `{ "message": "Validate this course to add its flashcards to your deck.", "errors": {} }` |
 | 404 | Carte inconnue | `{ "message": "Flashcard not found.", "errors": {} }` |
 | 409 | Carte pas encore due (déjà révisée, éventuellement au même instant depuis un autre onglet), ou nouvelle carte alors que le plafond de nouvelles cartes du jour est atteint | `{ "message": "This flashcard is not due yet.", "errors": {} }` |
 
-`dueAt` est minuit (fuseau `FLASHCARDS_DAY_ZONE`, UTC par défaut) du jour de la révision + `intervalDays` jours.
+`dueAt` est minuit (fuseau de l'apprenant : `X-Time-Zone`, sinon le dernier retenu, sinon `FLASHCARDS_DAY_ZONE`, UTC par défaut) du jour de la révision + `intervalDays` jours.
 
 ## GET /api/courses/assets/{fichier}
 

@@ -50,6 +50,32 @@ describe('api client', () => {
     expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ rating: 'HARD' })
   })
 
+  // Story #94 : le « jour » des révisions suit le fuseau du navigateur, envoyé avec chaque requête de révision.
+  it('sends the time zone of the browser with the flashcard requests', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, { dueCount: 0, cards: [] }))
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Europe/Paris' })
+    try {
+      expect(api.browserTimeZone()).toBe('Europe/Paris')
+      await api.getDueFlashcards()
+      await api.reviewFlashcard('python-basics:types', 'GOOD')
+      for (const [, options] of fetchMock.mock.calls) {
+        expect(options.headers[api.TIME_ZONE_HEADER]).toBe('Europe/Paris')
+      }
+      spy.mockReturnValue({})
+      await api.getDueFlashcards()
+      expect(fetchMock.mock.calls[2][1].headers[api.TIME_ZONE_HEADER]).toBeUndefined()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('reads the key takeaways of a course from their own route', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, { id: 'python-basics', sections: [] }))
+    await api.getCourseTakeaways('python-basics')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/courses/python-basics/takeaways')
+    expect(fetchMock.mock.calls[0][1].method).toBe('GET')
+  })
+
   it('starts a course with a POST', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, { courseId: 'python-basics', status: 'IN_PROGRESS', started: true }))
     const result = await api.startCourse('python-basics')

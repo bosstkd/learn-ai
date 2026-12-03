@@ -11,7 +11,8 @@ Commandes :
   sheet [<courseId>...] [--out DOSSIER] [--pending]
                               fiche de relecture Markdown par cours pour l'expert humain (défaut : review-sheets/,
                               ignoré par git) : empreintes de la version relue, les six points, puis CHAQUE question
-                              de l'examen (options, bonne réponse, explication) avec ses cases à cocher, et la
+                              de l'examen (options, bonne réponse, explication) avec ses cases à cocher, CHAQUE
+                              point clé (« ### Key takeaways ») de chaque section avec sa case, et la
                               commande « record --kind human » à lancer une fois la relecture faite ; --pending :
                               seulement les cours sans relecture humaine à jour
 
@@ -52,6 +53,9 @@ QUESTION_CHECKS = [
     "No option depends on its position (options are shuffled)",
     "The explanation is exact and consistent with the course",
 ]
+# Story #94 : chaque point clé (encadré « ### Key takeaways » de chaque section) est relu un par un.
+TAKEAWAY_CHECK = "Exact, consistent with the section, and worth remembering on its own"
+TAKEAWAYS_HEADING = "### Key takeaways"
 # Story #39 : la correction d'une question ratée renvoie vers une section du cours.
 SECTION_CHECK = "The linked course section is the one that teaches this notion"
 KINDS = ("human", "ai-assisted")
@@ -70,6 +74,32 @@ def section_titles(path):
         elif not fence and line.startswith("## "):
             titles.append(line[3:].strip())
     return titles
+
+
+def key_takeaways(path):
+    """(titre de section, [points clés]) de chaque section « ## », comme CourseMarkdown.keyTakeaways : points de
+    la liste qui suit « ### Key takeaways » (« - » ou « 1. »), une ligne indentée prolongeant le point."""
+    sections, fence, current, points = [], False, None, None
+    if not path.exists():
+        return sections
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        if line.startswith("## "):
+            current, points = (line[3:].strip(), []), None
+            sections.append(current)
+        elif current is not None and line.strip() == TAKEAWAYS_HEADING:
+            points = current[1]
+        elif points is not None and line.strip():
+            item = re.match(r"^(?:-|\d+\.)\s+(.*)$", line)
+            if item:
+                points.append(item.group(1).strip())
+            elif line[:1].isspace() and points:
+                points[-1] += " " + line.strip()
+    return sections
 
 
 def sha256(path):
@@ -144,7 +174,15 @@ class Register:
             "",
         ]
         lines += [f"- [ ] {item}: {CHECK_HELP[item]}" for item in CHECKLIST]
-        lines += ["", "## Exam questions", ""]
+        takeaways = key_takeaways(self.courses / f"{course_id}.md")
+        count = sum(len(points) for _, points in takeaways)
+        lines += ["", "## Key takeaways", "",
+                  f"{count} key takeaways close the sections of this course. Check each one: {TAKEAWAY_CHECK}.", ""]
+        for number, (title, points) in enumerate(takeaways, 1):
+            lines += [f"### Section {number}. {title}", ""]
+            lines += [f"- [ ] {point}" for point in points] or ["- (no key takeaways)"]
+            lines.append("")
+        lines += ["## Exam questions", ""]
         for number, q in enumerate(exam["questions"], 1):
             lines += [f"### {number}. `{q['id']}`: {q['prompt']}", ""]
             short = q.get("type") == "SHORT_ANSWER"

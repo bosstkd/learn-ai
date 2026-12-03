@@ -3,13 +3,13 @@ package com.learnai.flashcard;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
+import com.learnai.user.LearnerTimeZones;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -31,48 +31,69 @@ public class FlashcardService {
     private final RoadmapService roadmaps;
     private final MongoTemplate mongo;
     private final Clock clock;
-    private final ZoneId dayZone;
+    private final LearnerTimeZones zones;
 
     public FlashcardService(FlashcardRepository cards, ReviewStateRepository states, FlashcardRoadmapState deck,
-                            RoadmapService roadmaps, MongoTemplate mongo, Clock clock,
-                            @Value("${app.flashcards.day-zone:UTC}") String dayZone) {
+                            RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones) {
         this.cards = cards;
         this.states = states;
         this.deck = deck;
         this.roadmaps = roadmaps;
         this.mongo = mongo;
         this.clock = clock;
-        this.dayZone = ZoneId.of(dayZone);
+        this.zones = zones;
     }
 
-    /** Session du jour : cartes dues des cours validés de la roadmap (défaut si absente) ; 4 requêtes. */
+    /** Session du jour (fuseau par défaut ou retenu pour l'apprenant). */
     public DueFlashcards due(String userId, String roadmapId) {
+        return due(userId, roadmapId, null);
+    }
+
+    /**
+     * Session du jour : cartes dues des cours validés de la roadmap (défaut si absente), « jour » du fuseau
+     * {@code timeZone} (en-tête du navigateur ; absent = fuseau retenu pour l'apprenant) ; 4 ou 5 requêtes.
+     *
+     * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
+     */
+    public DueFlashcards due(String userId, String roadmapId, String timeZone) {
+        ZoneId zone = zones.resolve(userId, timeZone);
         String id = RoadmapService.roadmapIdOrDefault(roadmapId);
         RoadmapResponse roadmap = roadmaps.progressOf(userId, id);
         List<String> validated = RoadmapService.validatedCourseIds(roadmap);
         Map<String, String> titles = new HashMap<>();
         roadmap.steps().forEach(s -> s.courses().forEach(c -> titles.put(c.id(), c.title())));
-        FlashcardDeck.Session session = deck.session(userId, validated);
+        FlashcardDeck.Session session = deck.session(userId, validated, zone);
         List<FlashcardDeck.DueCard> due = session.cards();
+        Instant now = clock.instant();
         List<DueFlashcards.CardView> views = due.stream()
-                .map(d -> DueFlashcards.CardView.of(d, titles.get(d.card().courseId())))
+                .map(d -> DueFlashcards.CardView.of(d, titles.get(d.card().courseId()), now))
                 .toList();
         long fresh = due.stream().filter(d -> d.state() == null).count();
         return new DueFlashcards(id, views.size(), (int) fresh, validated.size(), views, session.newLater(),
                 deck.newPerDay());
     }
 
+    public ReviewOutcome review(String userId, String cardId, String ratingValue) {
+        return review(userId, cardId, ratingValue, null);
+    }
+
     /**
-     * Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine échéance (SM-2).
+     * Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine échéance (SM-2), au minuit du fuseau
+     * {@code timeZone} (en-tête du navigateur, retenu pour l'apprenant ; absent = fuseau retenu ou par défaut).
+     * Note sous GOOD : la carte est aussi à répéter dans la séance du jour ({@code repeatToday}, {@code card}).
+     * Une répétition du jour ne change pas l'état SM-2 (intervalle, facteur, échéance) : GOOD/EASY la termine,
+     * AGAIN/HARD la fait revenir encore.
      *
      * @throws InvalidRatingException note absente ou inconnue (400)
      * @throws FlashcardNotFoundException carte inconnue (404)
      * @throws FlashcardNotInDeckException cours de la carte non validé (403)
      * @throws FlashcardNotDueException carte pas encore due, révisée au même moment ailleurs, ou nouvelle carte
      *                                   alors que le plafond journalier de nouvelles cartes est atteint (409)
+     * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
      */
-    public ReviewOutcome review(String userId, String cardId, String ratingValue) {
+    public ReviewOutcome review(String userId, String cardId, String ratingValue, String timeZone) {
         Rating rating = Rating.parse(ratingValue).orElseThrow(InvalidRatingException::new);
+        LearnerTimeZones.parse(timeZone); // 400 avant toute lecture
         Flashcard card = cards.findById(cardId).orElseThrow(FlashcardNotFoundException::new);
         RoadmapResponse roadmap = roadmaps.roadmapForCourse(userId, card.courseId());
         if (!RoadmapService.validatedCourseIds(roadmap).contains(card.courseId())) {
@@ -84,13 +105,13 @@ public class FlashcardService {
         if (current != null && !current.isDue(now)) {
             throw new FlashcardNotDueException(current.dueAt());
         }
-        if (current == null && !deck.canIntroduceNewCard(userId)) {
-            throw new FlashcardNotDueException(deck.nextDay());
+        ZoneId zone = zones.remember(userId, timeZone);
+        if (current == null && !deck.canIntroduceNewCard(userId, zone)) {
+            throw new FlashcardNotDueException(deck.nextDay(zone));
         }
-        Sm2.State next = Sm2.next(current == null ? Sm2.State.NEW : current.sm2(), rating);
-        ReviewState updated = new ReviewState(key, userId, cardId, card.courseId(), next.repetitions(),
-                next.intervalDays(), next.easeFactor(), Sm2.dueAt(now, next.intervalDays(), dayZone), now, rating,
-                current == null ? 1 : current.reviews() + 1, current == null ? now : current.introducedAt());
+        ReviewState updated = current != null && current.isRepeat(now)
+                ? repeated(current, rating, now)
+                : scheduled(current, key, userId, card, rating, now, zone);
         if (current == null) {
             try {
                 mongo.insert(updated);
@@ -103,12 +124,41 @@ public class FlashcardService {
                 throw new FlashcardNotDueException(states.findById(key).map(ReviewState::dueAt).orElse(null));
             }
         }
+        boolean repeatToday = updated.isRepeat(now);
+        DueFlashcards.CardView again = repeatToday
+                ? DueFlashcards.CardView.of(card, updated, courseTitle(roadmap, card.courseId()), now) : null;
         return new ReviewOutcome(cardId, rating, updated.repetitions(), updated.intervalDays(),
-                updated.easeFactor(), updated.dueAt(), now);
+                updated.easeFactor(), updated.dueAt(), now, repeatToday, again);
     }
 
-    /** Résultat d'une révision : nouvel état SM-2 et prochaine échéance. */
+    /** Révision programmée (SM-2) ; note sous GOOD => répétition jusqu'à la fin du jour. */
+    private static ReviewState scheduled(ReviewState current, String key, String userId, Flashcard card,
+                                         Rating rating, Instant now, ZoneId zone) {
+        Sm2.State next = Sm2.next(current == null ? Sm2.State.NEW : current.sm2(), rating);
+        return new ReviewState(key, userId, card.id(), card.courseId(), next.repetitions(),
+                next.intervalDays(), next.easeFactor(), Sm2.dueAt(now, next.intervalDays(), zone), now, rating,
+                current == null ? 1 : current.reviews() + 1, current == null ? now : current.introducedAt(),
+                Sm2.repeatToday(rating) ? Sm2.endOfDay(now, zone) : null);
+    }
+
+    /** Répétition du jour : état SM-2 et échéance inchangés ; GOOD/EASY termine la répétition. */
+    private static ReviewState repeated(ReviewState current, Rating rating, Instant now) {
+        return new ReviewState(current.id(), current.userId(), current.cardId(), current.courseId(),
+                current.repetitions(), current.intervalDays(), current.easeFactor(), current.dueAt(), now, rating,
+                current.reviews() + 1, current.introducedAt(), Sm2.repeatToday(rating) ? current.repeatUntil() : null);
+    }
+
+    private static String courseTitle(RoadmapResponse roadmap, String courseId) {
+        return roadmap.steps().stream().flatMap(s -> s.courses().stream()).filter(c -> c.id().equals(courseId))
+                .map(RoadmapResponse.CourseView::title).findFirst().orElse(null);
+    }
+
+    /**
+     * Résultat d'une révision : nouvel état SM-2 et prochaine échéance ; {@code repeatToday} : la carte revient
+     * dans la séance du jour, {@code card} = la carte à remettre en fin de séance (null sinon).
+     */
     public record ReviewOutcome(String cardId, Rating rating, int repetitions, int intervalDays, double easeFactor,
-                                Instant dueAt, Instant reviewedAt) {
+                                Instant dueAt, Instant reviewedAt, boolean repeatToday,
+                                DueFlashcards.CardView card) {
     }
 }

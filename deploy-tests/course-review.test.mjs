@@ -94,6 +94,12 @@ describe('scripts/course-review.py', () => {
 
   test('sheet writes one review sheet per course for the human expert (every exam question)', () => withRepo((dir) => {
     const out = join(dir, 'sheets')
+    // Story #94 : points clés de chaque section (bloc de code ignoré, ligne indentée = suite du point).
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
+      '# Intro', '', '## One', '', 'Text.', '', '```python', '## not a section', '```', '',
+      '### Key takeaways', '', '- First point.', '- Second point', '  continued.', '1. Third point.', '',
+      '## Two', '', 'More text.', ''
+    ].join('\n'))
     const sheet = run(dir, 'sheet', '--out', out)
     assert.equal(sheet.status, 0, sheet.stderr)
     assert.match(sheet.stdout, /1 review sheet\(s\) written/)
@@ -118,6 +124,11 @@ describe('scripts/course-review.py', () => {
     assert.match(text, /True or false\. Correct answer: \*\*False\*\*/)
     assert.match(text, /- \[ \] The statement is unambiguously true or false/)
     assert.match(text, /record intro --kind human --reviewer/)
+    assert.match(text, /^## Key takeaways$/m)
+    assert.match(text, /3 key takeaways close the sections of this course/)
+    assert.match(text, /### Section 1\. One\n\n- \[ \] First point\.\n- \[ \] Second point continued\.\n- \[ \] Third point\./)
+    assert.match(text, /### Section 2\. Two\n\n- \(no key takeaways\)/)
+    assert.doesNotMatch(text, /not a section/)
 
     // --pending : un cours déjà relu par un humain n'a plus de fiche.
     run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok')

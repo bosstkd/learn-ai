@@ -15,19 +15,25 @@ public record DueFlashcards(String roadmapId, int dueCount, int newCount, int va
 
     /**
      * Carte à réviser. {@code state} : null si nouvelle ; {@code nextIntervals} : intervalle (jours) qu'attribuerait
-     * chaque note (SM-2), affiché sur les boutons.
+     * chaque note (SM-2), affiché sur les boutons ; {@code repeat} : répétition du jour d'une carte notée AGAIN ou
+     * HARD (story #94) : intervalles 0 (encore aujourd'hui) pour AGAIN/HARD, intervalle déjà programmé sinon.
      */
     public record CardView(String id, String courseId, String courseTitle, String front, String back,
-                           String explanation, boolean isNew, StateView state, Map<Rating, Integer> nextIntervals) {
+                           String explanation, boolean isNew, StateView state, Map<Rating, Integer> nextIntervals,
+                           boolean repeat) {
 
-        static CardView of(FlashcardDeck.DueCard due, String courseTitle) {
-            Flashcard c = due.card();
-            ReviewState s = due.state();
+        static CardView of(FlashcardDeck.DueCard due, String courseTitle, Instant now) {
+            return of(due.card(), due.state(), courseTitle, now);
+        }
+
+        static CardView of(Flashcard c, ReviewState s, String courseTitle, Instant now) {
             StateView state = s == null ? null
                     : new StateView(s.repetitions(), s.intervalDays(), s.easeFactor(), s.dueAt(), s.lastReviewedAt(),
                             s.lastRating());
+            boolean repeat = s != null && s.isRepeat(now);
+            Sm2.State sm2 = s == null ? Sm2.State.NEW : s.sm2();
             return new CardView(c.id(), c.courseId(), courseTitle, c.front(), c.back(), c.explanation(), s == null,
-                    state, Sm2.previewIntervals(s == null ? Sm2.State.NEW : s.sm2()));
+                    state, repeat ? Sm2.previewRepeatIntervals(sm2) : Sm2.previewIntervals(sm2), repeat);
         }
     }
 

@@ -190,6 +190,13 @@ public class ApiExceptionHandler {
                 Map.of("rating", com.learnai.flashcard.InvalidRatingException.FIELD_MESSAGE)));
     }
 
+    /** 400 : en-tête X-Time-Zone qui n'est pas un fuseau IANA (story #94). */
+    @ExceptionHandler(com.learnai.user.InvalidTimeZoneException.class)
+    public ResponseEntity<ApiError> handleInvalidTimeZone(com.learnai.user.InvalidTimeZoneException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(),
+                Map.of("timeZone", com.learnai.user.InvalidTimeZoneException.FIELD_MESSAGE)));
+    }
+
     @ExceptionHandler(com.learnai.flashcard.FlashcardNotFoundException.class)
     public ResponseEntity<ApiError> handleFlashcardNotFound(com.learnai.flashcard.FlashcardNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));

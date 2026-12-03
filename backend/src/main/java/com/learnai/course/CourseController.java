@@ -3,7 +3,6 @@ package com.learnai.course;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -12,11 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class CourseController {
 
     private final CourseService courseService;
-    private final CourseReadingService readingService;
-
-    public CourseController(CourseService courseService, CourseReadingService readingService) {
+    public CourseController(CourseService courseService) {
         this.courseService = courseService;
-        this.readingService = readingService;
     }
 
     /** Cours de la roadmap : 403 s'il est verrouillé pour l'apprenant, 404 s'il n'existe pas. */
@@ -26,13 +22,11 @@ public class CourseController {
     }
 
     /**
-     * Marque une section comme lue (idempotent) ; 403/404 comme la lecture du cours, 404 {@code Section not found.}
-     * si le cours n'a pas cette section. L'examen n'est accessible qu'une fois toutes les sections lues.
+     * Récapitulatif du cours (story #94) : titres et points clés de chaque section, sans le Markdown ; mêmes
+     * 403/404 que le cours. Consulter le récapitulatif ne marque aucune section lue.
      */
-    @PostMapping("/{courseId}/sections/{order}/read")
-    public CourseReadingProgress markRead(@AuthenticationPrincipal String userId, @PathVariable String courseId,
-                                          @PathVariable int order) {
-        return readingService.markRead(userId, courseId, order);
+    @GetMapping("/{courseId}/takeaways")
+    public CourseTakeaways takeaways(@AuthenticationPrincipal String userId, @PathVariable String courseId) {
+        return courseService.takeawaysFor(userId, courseId);
     }
-
 }

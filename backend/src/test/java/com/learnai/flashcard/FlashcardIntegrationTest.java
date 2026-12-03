@@ -77,6 +77,9 @@ class FlashcardIntegrationTest {
     private FlashcardService service;
 
     @Autowired
+    private com.learnai.user.LearnerTimeZones timeZones;
+
+    @Autowired
     private org.springframework.data.mongodb.core.MongoTemplate mongo;
 
     @Autowired
@@ -268,6 +271,112 @@ class FlashcardIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // --- Story #94 : répétition le jour même (SM-2 d'origine) ---
+
+    @Test
+    void cardsRatedBelowGoodComeBackInTheSameSessionWithoutChangingTheirSchedule() throws Exception {
+        validate(COURSE);
+        int bank = exams.find(COURSE).orElseThrow().questions().size();
+        String cardId = due().get("cards").get(0).get("id").asText();
+        rate(cardId, "AGAIN").andExpect(status().isOk())
+                .andExpect(jsonPath("$.repeatToday").value(true))
+                .andExpect(jsonPath("$.intervalDays").value(1))
+                .andExpect(jsonPath("$.card.id").value(cardId))
+                .andExpect(jsonPath("$.card.repeat").value(true))
+                .andExpect(jsonPath("$.card.isNew").value(false))
+                .andExpect(jsonPath("$.card.nextIntervals.AGAIN").value(0))
+                .andExpect(jsonPath("$.card.nextIntervals.GOOD").value(1));
+        ReviewState first = states.findById(ReviewState.key(userId, cardId)).orElseThrow();
+        assertThat(first.repeatUntil()).isEqualTo(first.dueAt()); // AGAIN : demain minuit dans les deux cas
+
+        // Toujours dans la séance du jour, APRÈS les autres cartes.
+        JsonNode session = due();
+        assertThat(session.get("dueCount").asInt()).isEqualTo(bank);
+        JsonNode last = session.get("cards").get(bank - 1);
+        assertThat(last.get("id").asText()).isEqualTo(cardId);
+        assertThat(last.get("repeat").asBoolean()).isTrue();
+        assertThat(dashboardCount()).isEqualTo(bank);
+
+        // HARD pendant la répétition : encore une fois ; l'état SM-2 ne bouge pas.
+        rate(cardId, "HARD").andExpect(status().isOk()).andExpect(jsonPath("$.repeatToday").value(true))
+                .andExpect(jsonPath("$.repetitions").value(0)).andExpect(jsonPath("$.easeFactor").value(1.96));
+        // GOOD termine la répétition sans changer l'échéance ni le facteur.
+        rate(cardId, "GOOD").andExpect(status().isOk()).andExpect(jsonPath("$.repeatToday").value(false))
+                .andExpect(jsonPath("$.card").doesNotExist())
+                .andExpect(jsonPath("$.repetitions").value(0)).andExpect(jsonPath("$.easeFactor").value(1.96));
+        ReviewState done = states.findById(ReviewState.key(userId, cardId)).orElseThrow();
+        assertThat(done.dueAt()).isEqualTo(first.dueAt());
+        assertThat(done.repeatUntil()).isNull();
+        assertThat(done.reviews()).isEqualTo(3);
+        assertThat(due().get("dueCount").asInt()).isEqualTo(bank - 1);
+        rate(cardId, "AGAIN").andExpect(status().isConflict());
+
+        // HARD sur une révision programmée : intervalle SM-2 normal ET répétition du jour.
+        String second = due().get("cards").get(0).get("id").asText();
+        rate(second, "HARD").andExpect(status().isOk()).andExpect(jsonPath("$.repeatToday").value(true))
+                .andExpect(jsonPath("$.repetitions").value(1));
+        rate(second, "EASY").andExpect(status().isOk()).andExpect(jsonPath("$.repeatToday").value(false));
+    }
+
+    // --- Story #94 : « jour » dans le fuseau de l'apprenant ---
+
+    private ResultActions rateIn(String zone, String cardId, String rating) throws Exception {
+        return mvc.perform(post("/api/reviews/" + cardId).cookie(Sessions.cookie(token)).header("X-Time-Zone", zone)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("rating", rating))));
+    }
+
+    @Test
+    void theReviewDayFollowsTheTimeZoneOfTheLearner() throws Exception {
+        validate(COURSE);
+        String cardId = due().get("cards").get(0).get("id").asText();
+        String zone = "Pacific/Kiritimati"; // UTC+14 : jamais le même jour calendaire que UTC à certaines heures
+        Instant before = Instant.now();
+        rateIn(zone, cardId, "GOOD").andExpect(status().isOk());
+        ReviewState stored = states.findById(ReviewState.key(userId, cardId)).orElseThrow();
+        java.time.ZoneId kiritimati = java.time.ZoneId.of(zone);
+        LocalDate tomorrow = before.atZone(kiritimati).toLocalDate().plusDays(1);
+        assertThat(stored.dueAt()).isIn(tomorrow.atStartOfDay(kiritimati).toInstant(),
+                tomorrow.plusDays(1).atStartOfDay(kiritimati).toInstant());
+        // Le fuseau est retenu pour l'apprenant (tableau de bord, requêtes sans en-tête) ; les autres gardent UTC.
+        assertThat(users.findById(userId).orElseThrow().getTimeZone()).isEqualTo(zone);
+        assertThat(timeZones.zoneOf(userId)).isEqualTo(kiritimati);
+        Accounts.register(mvc, mailer, "utc@example.com", "secret123456");
+        String otherId = users.findByEmail("utc@example.com").orElseThrow().getId();
+        assertThat(timeZones.zoneOf(otherId)).isEqualTo(java.time.ZoneId.of("UTC"));
+        assertThat(users.findById(otherId).orElseThrow().getTimeZone()).isNull();
+
+        // Fuseau inconnu : 400 sans rien écrire.
+        long reviews = states.count();
+        rateIn("Mars/Olympus", due().get("cards").get(0).get("id").asText(), "GOOD")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid time zone."))
+                .andExpect(jsonPath("$.errors.timeZone").isNotEmpty());
+        mvc.perform(get("/api/reviews/due").header("X-Time-Zone", "+02:00").cookie(Sessions.cookie(token)))
+                .andExpect(status().isBadRequest());
+        assertThat(states.count()).isEqualTo(reviews);
+        assertThat(users.findById(userId).orElseThrow().getTimeZone()).isEqualTo(zone);
+    }
+
+    @Test
+    void theDailyLimitOfNewCardsStartsAtMidnightInTheZoneOfTheLearner() throws Exception {
+        validate(COURSE);
+        String cardId = due().get("cards").get(0).get("id").asText();
+        rate(cardId, "GOOD").andExpect(status().isOk());
+        // Introduite il y a 30 heures : hier partout ; aujourd'hui dans aucun fuseau.
+        mongo.updateMulti(new org.springframework.data.mongodb.core.query.Query(),
+                new org.springframework.data.mongodb.core.query.Update().set("introducedAt",
+                        Instant.now().minus(Duration.ofHours(30))), ReviewState.class);
+        for (String zone : java.util.List.of("UTC", "Pacific/Kiritimati", "Pacific/Pago_Pago")) {
+            MvcResult r = mvc.perform(get("/api/reviews/due").header("X-Time-Zone", zone)
+                    .cookie(Sessions.cookie(token))).andExpect(status().isOk()).andReturn();
+            JsonNode session = json.readTree(r.getResponse().getContentAsString());
+            assertThat(session.get("newCount").asInt()).as(zone)
+                    .isEqualTo(exams.find(COURSE).orElseThrow().questions().size() - 1);
+        }
+        // Le GET ne retient pas le fuseau (aucune écriture) : seule une révision le fait.
+        assertThat(users.findById(userId).orElseThrow().getTimeZone()).isNull();
     }
 
     // --- Plafond de nouvelles cartes par jour (dette « pas de plafond ») ---

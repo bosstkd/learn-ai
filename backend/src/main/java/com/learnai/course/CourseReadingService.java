@@ -1,6 +1,5 @@
 package com.learnai.course;
 
-import com.learnai.roadmap.RoadmapService;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -19,21 +18,22 @@ import org.springframework.stereotype.Service;
 
 /**
  * Suivi de lecture des sections d'un cours (story #22) : une section affichée est marquée lue
- * ({@link #markRead}), et l'examen exige que toutes les sections soient lues ({@link #requireAllRead}).
- * Écriture = 1 upsert atomique ({@code $addToSet}) d'un seul document par apprenant et cours : idempotente.
+ * ({@link #markReadOfAccessibleCourse}, appelé par {@code PUT /api/progress/{courseId}} après le contrôle d'accès),
+ * et l'examen exige que toutes les sections soient lues ({@link #requireAllRead}). Écriture = 1 upsert atomique
+ * ({@code $addToSet}) d'un seul document par apprenant et cours : idempotente. {@code course_section_reads} est
+ * la SEULE liste des sections lues (story #94 : plus de copie dans {@code course_progress}, plus de route
+ * {@code POST /api/courses/{id}/sections/{n}/read}).
  */
 @Service
 public class CourseReadingService {
 
-    private final RoadmapService roadmapService;
     private final CourseContentRepository contents;
     private final CourseReadingRepository readings;
     private final MongoTemplate mongo;
     private final Clock clock;
 
-    public CourseReadingService(RoadmapService roadmapService, CourseContentRepository contents,
+    public CourseReadingService(CourseContentRepository contents,
                                 CourseReadingRepository readings, MongoTemplate mongo, Clock clock) {
-        this.roadmapService = roadmapService;
         this.contents = contents;
         this.readings = readings;
         this.mongo = mongo;
@@ -41,18 +41,9 @@ public class CourseReadingService {
     }
 
     /**
-     * Marque la section {@code order} comme lue (contrôle d'accès du cours d'abord : 404/403).
-     *
-     * @throws SectionNotFoundException le cours n'a pas cette section
-     */
-    public CourseReadingProgress markRead(String userId, String courseId, int order) {
-        CourseService.requireAccessible(roadmapService.roadmapForCourse(userId, courseId), courseId);
-        return markReadOfAccessibleCourse(userId, courseId, order);
-    }
-
-    /**
-     * Comme {@link #markRead}, pour un appelant qui a déjà vérifié l'accès au cours (pas de relecture de la
-     * roadmap : 1 lecture du contenu + 1 écriture).
+     * Marque la section {@code order} comme lue, pour un appelant qui a déjà vérifié l'accès au cours (pas de
+     * lecture de la roadmap : 1 lecture du contenu + 1 écriture). {@code readSections} de la réponse = sections
+     * lues qui existent encore dans le cours.
      *
      * @throws SectionNotFoundException le cours n'a pas cette section
      */
@@ -120,7 +111,10 @@ public class CourseReadingService {
     }
 
     static CourseReadingProgress progress(String courseId, List<CourseSection> sections, Collection<Integer> read) {
-        return new CourseReadingProgress(courseId, sorted(read), sections.size(), unread(sections, read).isEmpty());
+        Set<Integer> existing = new java.util.HashSet<>();
+        sections.forEach(s -> existing.add(s.order()));
+        List<Integer> current = read == null ? List.of() : read.stream().filter(existing::contains).toList();
+        return new CourseReadingProgress(courseId, sorted(current), sections.size(), unread(sections, current).isEmpty());
     }
 
     private List<CourseSection> sectionsOf(String courseId) {

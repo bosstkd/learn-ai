@@ -14,11 +14,11 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * {@code statusBeforePlacement}) n'est plus lu ni converti : {@link LegacyProgressFormatGuard} refuse de démarrer s'il en reste.
  * <p>
  * Lecture en cours (story #25, écrite par {@code PUT /api/progress/{courseId}}, absente avant la première
- * ouverture d'une section) : {@code lastSection} (dernière section ouverte), {@code lastSectionAt},
- * {@code sectionsRead} (nombre de sections lues, ne fait que croître) et {@code totalSections} (sections du cours à
- * cette date). Copie d'affichage pour la roadmap (une seule requête) : la liste des sections lues qui conditionne
- * l'examen reste {@code course_section_reads}. {@code updatedAt} ne change pas avec la lecture (il date le
- * statut et sert à l'annulation conditionnelle d'une validation).
+ * ouverture d'une section) : {@code lastSection} (dernière section ouverte) et {@code lastSectionAt}. Les sections
+ * lues ne sont PAS recopiées ici (story #94) : la seule liste est {@code course_section_reads} ; les anciens champs
+ * {@code sectionsRead}/{@code totalSections} sont retirés par la migration {@code 011-progress-section-copies}.
+ * {@code updatedAt} ne change pas avec la lecture (il date le statut et sert à l'annulation conditionnelle d'une
+ * validation).
  */
 @Document(collection = "course_progress")
 @CompoundIndex(name = "uk_progress_user_course", def = "{'userId': 1, 'courseId': 1}", unique = true)
@@ -38,10 +38,6 @@ public class CourseProgress {
     private Integer lastSection;
 
     private Instant lastSectionAt;
-
-    private Integer sectionsRead;
-
-    private Integer totalSections;
 
     protected CourseProgress() {
     }
@@ -79,13 +75,5 @@ public class CourseProgress {
 
     public Instant getLastSectionAt() {
         return lastSectionAt;
-    }
-
-    public Integer getSectionsRead() {
-        return sectionsRead;
-    }
-
-    public Integer getTotalSections() {
-        return totalSections;
     }
 }

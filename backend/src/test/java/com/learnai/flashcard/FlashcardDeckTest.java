@@ -120,4 +120,32 @@ class FlashcardDeckTest {
             org.assertj.core.api.Assertions.assertThatThrownBy(call).isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    /** Story #94 : les cartes notées AGAIN/HARD aujourd'hui reviennent en fin de séance, jusqu'à minuit. */
+    @Test
+    void cardsToRepeatTodayComeAfterTheOthersUntilTheEndOfTheDay() {
+        Flashcard a1 = card("a", "1", 0);
+        Flashcard a2 = card("a", "2", 1);
+        Flashcard a3 = card("a", "3", 2);
+        Flashcard a4 = card("a", "4", 3);
+        Instant tomorrow = Instant.parse("2026-12-04T00:00:00Z");
+        ReviewState again = new ReviewState(ReviewState.key("u", a1.id()), "u", a1.id(), "a", 0, 1, 1.96, tomorrow,
+                NOW.minus(Duration.ofMinutes(5)), Rating.AGAIN, 1, NOW, tomorrow);
+        ReviewState hard = new ReviewState(ReviewState.key("u", a2.id()), "u", a2.id(), "a", 1, 1, 2.36, tomorrow,
+                NOW.minus(Duration.ofMinutes(10)), Rating.HARD, 1, NOW, tomorrow);
+        ReviewState good = new ReviewState(ReviewState.key("u", a3.id()), "u", a3.id(), "a", 1, 1, 2.5, tomorrow,
+                NOW, Rating.GOOD, 1, NOW, null);
+        List<FlashcardDeck.DueCard> due = FlashcardDeck.due(List.of("a"), List.of(a1, a2, a3, a4),
+                List.of(again, hard, good), NOW);
+        // Nouvelle carte d'abord, puis les répétitions (la plus anciennement notée d'abord) ; GOOD n'est pas due.
+        assertThat(due).extracting(d -> d.card().id()).containsExactly("a:4", "a:2", "a:1");
+        assertThat(again.isRepeat(NOW)).isTrue();
+        assertThat(good.isDue(NOW)).isFalse();
+        // Après minuit, la répétition non faite cède la place à l'échéance SM-2 (le lendemain) : due normalement.
+        assertThat(again.isRepeat(tomorrow)).isFalse();
+        assertThat(again.isScheduledDue(tomorrow)).isTrue();
+        // Le plafond de nouvelles cartes ne retient jamais une répétition.
+        assertThat(FlashcardDeck.session(List.of("a"), List.of(a1, a2, a3, a4), List.of(again, hard, good), NOW, 0)
+                .cards()).extracting(d -> d.card().id()).containsExactly("a:2", "a:1");
+    }
 }

@@ -204,6 +204,14 @@ export function saveCourseProgress(courseId, section) {
   return request(`progress/${encodeURIComponent(courseId)}`, { method: 'PUT', body: JSON.stringify({ section }) })
 }
 
+/**
+ * Récapitulatif d'un cours (points clés de chaque section, sans le Markdown) : {id, stepId, stepTitle, order, title,
+ * status, sections: [{order, title, keyTakeaways}], readSections} ; 403/404 comme le cours. N'enregistre aucune lecture.
+ */
+export function getCourseTakeaways(courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}/takeaways`, { method: 'GET' })
+}
+
 /** Cours et ses sections Markdown ; 403 (ApiError.missingPrerequisites = cours prérequis manquants) si verrouillé, 404 s'il n'existe pas. */
 export function getCourse(courseId) {
   return request(`courses/${encodeURIComponent(courseId)}`, { method: 'GET' })
@@ -277,14 +285,34 @@ export function getExamHistory(courseId) {
  * nextIntervals {AGAIN, HARD, GOOD, EASY}} ; seules les cartes dont la date de révision est atteinte).
  */
 export function getDueFlashcards(roadmapId) {
-  return request(withRoadmap('reviews/due', roadmapId), { method: 'GET' })
+  return request(withRoadmap('reviews/due', roadmapId), { method: 'GET', headers: timeZoneHeaders() })
+}
+
+/** En-tête portant le fuseau IANA du navigateur : il définit le « jour » des révisions de l'apprenant. */
+export const TIME_ZONE_HEADER = 'X-Time-Zone'
+
+/** Fuseau IANA du navigateur (ex. « Europe/Paris ») ; null s'il est inconnu. */
+export function browserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null
+  } catch {
+    return null
+  }
+}
+
+function timeZoneHeaders() {
+  const zone = browserTimeZone()
+  return zone ? { [TIME_ZONE_HEADER]: zone } : {}
 }
 
 /**
  * Auto-évaluation d'une carte (AGAIN | HARD | GOOD | EASY) ; renvoie {cardId, rating, repetitions, intervalDays,
- * easeFactor, dueAt, reviewedAt}. 409 si la carte n'est plus due (déjà révisée ailleurs), 403 si son cours n'est
+ * easeFactor, dueAt, reviewedAt, repeatToday, card} (repeatToday : la carte revient en fin de séance, card = la
+ * carte à remettre dans la file, repeat: true). 409 si la carte n'est plus due (déjà révisée ailleurs), 403 si son cours n'est
  * pas validé.
  */
 export function reviewFlashcard(cardId, rating) {
-  return request(`reviews/${encodeURIComponent(cardId)}`, { method: 'POST', body: JSON.stringify({ rating }) })
+  return request(`reviews/${encodeURIComponent(cardId)}`, {
+    method: 'POST', body: JSON.stringify({ rating }), headers: timeZoneHeaders()
+  })
 }

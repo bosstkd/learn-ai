@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import KeyTakeaways from '../src/components/KeyTakeaways.vue'
 import { sectionsWithTakeaways, takeawaysMarkdown } from '../src/components/statuses'
-import { jsonResponse, loginAs, mountAt, sampleCourse } from './helpers'
+import { jsonResponse, loginAs, mountAt, sampleCourse, sampleCourseTakeaways } from './helpers'
 
 async function openSummary(path = '/courses/python-basics/takeaways') {
   const mounted = await mountAt(path)
@@ -55,10 +55,10 @@ describe('CourseTakeawaysView', () => {
 
   it('gathers the key takeaways of every section on one page', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse()))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourseTakeaways()))
     const { wrapper } = await openSummary()
 
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/courses/python-basics')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/courses/python-basics/takeaways')
     expect(wrapper.get('[data-test="takeaways-heading"]').text()).toBe('Key takeaways: Python Basics')
     for (const [order, count] of [[1, 3], [2, 3], [3, 4]]) {
       const section = wrapper.get(`[data-test="takeaways-section-${order}"]`)
@@ -67,13 +67,15 @@ describe('CourseTakeawaysView', () => {
     expect(wrapper.get('[data-test="takeaways-section-3"]').text()).toContain('Write a docstring.')
     expect(wrapper.get('[data-test="takeaways-open-2"]').text()).toBe('2. Variables')
     expect(wrapper.get('[data-test="takeaways-open-2"]').attributes('href')).toBe('/courses/python-basics?section=2')
+    // Story #94 : route dédiée, sans le Markdown du cours.
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/courses/python-basics')).toHaveLength(0)
     // Consulter le récapitulatif n'enregistre aucune lecture.
     expect(fetchMock.mock.calls.filter(([url]) => url.includes('/api/progress/'))).toHaveLength(0)
   })
 
   it('opens a section of the course from the summary', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse()))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourseTakeaways()))
     const { wrapper, router } = await openSummary()
 
     await wrapper.get('[data-test="takeaways-open-3"]').trigger('click')
@@ -84,12 +86,12 @@ describe('CourseTakeawaysView', () => {
 
   it('offers the exam once every section is read, and says what remains otherwise', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ readSections: [1, 2, 3] })))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourseTakeaways({ readSections: [1, 2, 3] })))
     let { wrapper } = await openSummary()
     expect(wrapper.get('[data-test="take-exam"]').attributes('href')).toBe('/courses/python-basics/exam')
     wrapper.unmount()
 
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse()))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourseTakeaways()))
     ;({ wrapper } = await openSummary())
     expect(wrapper.find('[data-test="take-exam"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="exam-locked"]').text()).toContain('1/3')
@@ -97,7 +99,7 @@ describe('CourseTakeawaysView', () => {
 
   it('tells the learner when the course has no takeaways yet', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ sections: [] })))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourseTakeaways({ sections: [] })))
     const { wrapper } = await openSummary()
 
     expect(wrapper.get('[data-test="takeaways-empty"]').exists()).toBe(true)
@@ -120,7 +122,7 @@ describe('CourseTakeawaysView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(500, { message: 'Boom', errors: {} }))
     const { wrapper } = await openSummary()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse()))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourseTakeaways()))
     await wrapper.get('[data-test="retry"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-test="takeaways-section-1"]').exists()).toBe(true)

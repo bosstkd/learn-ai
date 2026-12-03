@@ -74,4 +74,15 @@ class CourseServiceTest {
     void unknownCourseIsNotFound() {
         assertThatThrownBy(() -> find("nope")).isInstanceOf(CourseNotFoundException.class);
     }
+
+    /** Story #94 : sections projetées -> points clés, triées par numéro ; section sans encadré = liste vide. */
+    @Test
+    void takeawaysAreSortedBySectionAndToleratePartialDocuments() {
+        List<CourseTakeaways.SectionTakeaways> takeaways = CourseService.takeaways(List.of(
+                new org.bson.Document("order", 2).append("title", "Two").append("keyTakeaways", List.of("b")),
+                new org.bson.Document("order", 1).append("title", "One")));
+        assertThat(takeaways).containsExactly(
+                new CourseTakeaways.SectionTakeaways(1, "One", List.of()),
+                new CourseTakeaways.SectionTakeaways(2, "Two", List.of("b")));
+    }
 }

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.course.CourseReading;
 import com.learnai.course.CourseReadingRepository;
 import com.learnai.course.CourseReadingService;
 import com.learnai.roadmap.ProgressStatus;
@@ -15,11 +16,16 @@ import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
+import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -62,6 +68,12 @@ class ResumeCourseIntegrationTest {
 
     @Autowired
     private ProgressService progressService;
+
+    @Autowired
+    private ProgressSectionCopiesMigration migration;
+
+    @Autowired
+    private MongoTemplate mongo;
 
     private String userId;
     private String token;
@@ -176,5 +188,54 @@ class ResumeCourseIntegrationTest {
     void requiresASession() throws Exception {
         mvc.perform(put("/api/progress/" + COURSE).contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // --- Story #94 : une seule liste des sections lues ---
+
+    @Test
+    void theRoadmapCountsReadSectionsFromTheSingleReadingListAndTheCurrentSections() throws Exception {
+        open(COURSE, 1).andExpect(status().isOk());
+        // Lecture enregistrée hors de PUT /api/progress (ancien front, rejeu) et section qui n'existe plus
+        // (contenu passé de 5 à 4 sections) : le nombre affiché suit la liste unique et le contenu actuel.
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(CourseReading.key(userId, COURSE))),
+                new Update().addToSet("readSections").each(2, 3, 9), CourseReading.class);
+        roadmap().andExpect(jsonPath("$.steps[0].courses[0].sectionsRead").value(3))
+                .andExpect(jsonPath("$.steps[0].courses[0].totalSections").value(4))
+                .andExpect(jsonPath("$.resume.sectionsRead").value(3));
+        Document stored = mongo.findOne(Query.query(Criteria.where("userId").is(userId)), Document.class,
+                "course_progress");
+        assertThat(stored).doesNotContainKeys("sectionsRead", "totalSections");
+    }
+
+    @Test
+    void theOldSectionCopiesAreRemovedByTheMigrationAndIgnored() throws Exception {
+        open(COURSE, 2).andExpect(status().isOk());
+        mongo.updateFirst(Query.query(Criteria.where("userId").is(userId)),
+                new Update().set("sectionsRead", 4).set("totalSections", 5), "course_progress");
+        roadmap().andExpect(jsonPath("$.steps[0].courses[0].sectionsRead").value(1))
+                .andExpect(jsonPath("$.steps[0].courses[0].totalSections").value(4));
+
+        assertThat(migration.migrate()).isEqualTo(1);
+        assertThat(migration.migrate()).isZero(); // idempotente
+        Document stored = mongo.findOne(Query.query(Criteria.where("userId").is(userId)), Document.class,
+                "course_progress");
+        assertThat(stored).doesNotContainKeys("sectionsRead", "totalSections").containsKey("lastSection");
+
+        // Une copie revenue d'une vieille sauvegarde est effacée à la section suivante.
+        mongo.updateFirst(Query.query(Criteria.where("userId").is(userId)),
+                new Update().set("sectionsRead", 4), "course_progress");
+        open(COURSE, 3).andExpect(status().isOk());
+        assertThat(mongo.findOne(Query.query(Criteria.where("userId").is(userId)), Document.class,
+                "course_progress")).doesNotContainKey("sectionsRead");
+    }
+
+    /** Story #94 : l'ancienne route de lecture d'une section n'existe plus (PUT /api/progress/{id} la remplace). */
+    @Test
+    void theOldSectionReadRouteIsGone() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/courses/" + COURSE + "/sections/1/read").cookie(Sessions.cookie(token)))
+                .andExpect(status().is4xxClientError());
+        assertThat(readings.findAll()).isEmpty();
+        assertThat(progress.findAll()).isEmpty();
     }
 }

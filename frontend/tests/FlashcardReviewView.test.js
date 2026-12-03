@@ -75,6 +75,41 @@ describe('FlashcardReviewView', () => {
     expect(fetchMock.mock.calls[3][0]).toBe('/api/roadmap')
   })
 
+  // Story #94 : SM-2 d'origine, une carte notée Again ou Hard revient en fin de séance (le jour même).
+  it('brings a card rated Again back at the end of the session until it is rated Good', async () => {
+    const [known, fresh] = sampleFlashcards().cards
+    const repeat = { ...fresh, isNew: false, repeat: true, nextIntervals: { AGAIN: 0, HARD: 0, GOOD: 1, EASY: 1 } }
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleFlashcards()))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: known.id, rating: 'GOOD', repeatToday: false, card: null }))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: fresh.id, rating: 'AGAIN', repeatToday: true, card: repeat }))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: fresh.id, rating: 'GOOD', repeatToday: false, card: null }))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap({ flashcardsDue: 0 })))
+    const { wrapper } = await openReviews()
+
+    await reveal(wrapper)
+    expect(wrapper.get('[data-test="reviews-repeat-hint"]').text()).toContain('end of this session')
+    await wrapper.get('[data-test="rate-good"]').trigger('click')
+    await flushPromises()
+    await reveal(wrapper)
+    await wrapper.get('[data-test="rate-again"]').trigger('click')
+    await flushPromises()
+
+    // La carte revient : 3e carte de la séance, marquée « Again today », intervalles « today » pour Again/Hard.
+    expect(wrapper.get('[data-test="reviews-progress"]').text()).toContain('Card 3 of 3')
+    expect(wrapper.get('[data-test="card-front"]').text()).toBe('Which values does range(3) produce?')
+    expect(wrapper.get('[data-test="card-repeat"]').text()).toBe('Again today')
+    expect(wrapper.find('[data-test="card-new"]').exists()).toBe(false)
+    await reveal(wrapper)
+    expect(wrapper.get('[data-test="interval-again"]').text()).toBe('today')
+    expect(wrapper.get('[data-test="interval-good"]').text()).toBe('in 1 day')
+    await wrapper.get('[data-test="rate-good"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="reviews-summary"]').text()).toBe('Well done: you reviewed 3 cards today.')
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/roadmap')
+  })
+
   it('skips a card that is no longer due (reviewed in another tab)', async () => {
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, sampleFlashcards()))

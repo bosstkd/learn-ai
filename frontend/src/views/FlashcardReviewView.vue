@@ -25,6 +25,7 @@
         <p class="hint" data-test="reviews-progress">
           {{ t('reviews.progress', { index: index + 1, total: cards.length }) }}
           <span v-if="current.isNew" class="badge" data-test="card-new">{{ t('reviews.new') }}</span>
+          <span v-if="current.repeat" class="badge" data-test="card-repeat">{{ t('reviews.repeat') }}</span>
         </p>
         <p class="hint" data-test="card-course">{{ current.courseTitle }}</p>
         <p class="flashcard-front" data-test="card-front"><InlineText :text="current.front" /></p>
@@ -35,6 +36,7 @@
           <p class="flashcard-back" data-test="card-back"><strong><InlineText :text="current.back" /></strong></p>
           <p v-if="current.explanation" class="hint" data-test="card-explanation"><InlineText :text="current.explanation" /></p>
           <p class="hint">{{ t('reviews.rateHint') }}</p>
+          <p class="hint" data-test="reviews-repeat-hint">{{ t('reviews.repeatHint') }}</p>
           <div class="rating-buttons" role="group" :aria-label="t('reviews.rateHint')">
             <button
               v-for="r in RATINGS"
@@ -46,7 +48,7 @@
               @click="rate(r.value)"
             >
               <span>{{ r.label }}</span>
-              <small class="hint" :data-test="`interval-${r.key}`">{{ tn('reviews.interval', current.nextIntervals?.[r.value] ?? 1) }}</small>
+              <small class="hint" :data-test="`interval-${r.key}`">{{ intervalLabel(current.nextIntervals?.[r.value] ?? 1) }}</small>
             </button>
           </div>
           <p v-if="rateError" class="alert" role="alert" data-test="rate-error">{{ rateError }}</p>
@@ -99,6 +101,11 @@ async function load() {
   }
 }
 
+// 0 jour = répétition dans la séance du jour (carte notée Again/Hard pendant une répétition).
+function intervalLabel(days) {
+  return days === 0 ? t('reviews.intervalToday') : tn('reviews.interval', days)
+}
+
 function next() {
   index.value += 1
   revealed.value = false
@@ -112,7 +119,9 @@ async function rate(rating) {
   sending.value = true
   rateError.value = null
   try {
-    await api.reviewFlashcard(current.value.id, rating)
+    const outcome = await api.reviewFlashcard(current.value.id, rating)
+    // SM-2 d'origine : une carte notée Again ou Hard revient en fin de séance jusqu'à être notée Good ou Easy.
+    if (outcome?.repeatToday && outcome.card) session.value.cards.push(outcome.card)
     reviewed.value += 1
     next()
   } catch (e) {

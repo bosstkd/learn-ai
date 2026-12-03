@@ -90,4 +90,21 @@ class Sm2Test {
         assertThat(Rating.parse("perfect")).isEmpty();
         assertThat(Rating.parse(null)).isEmpty();
     }
+
+    /** Story #94 : SM-2 d'origine, une note sous 4 (AGAIN, HARD) fait répéter la carte le jour même. */
+    @Test
+    void ratingsBelowFourAreRepeatedTheSameDay() {
+        assertThat(Sm2.repeatToday(Rating.AGAIN)).isTrue();
+        assertThat(Sm2.repeatToday(Rating.HARD)).isTrue();
+        assertThat(Sm2.repeatToday(Rating.GOOD)).isFalse();
+        assertThat(Sm2.repeatToday(Rating.EASY)).isFalse();
+        assertThat(Sm2.previewRepeatIntervals(new Sm2.State(2, 6, 2.36)))
+                .containsEntry(Rating.AGAIN, 0).containsEntry(Rating.HARD, 0)
+                .containsEntry(Rating.GOOD, 6).containsEntry(Rating.EASY, 6);
+        java.time.ZoneId paris = java.time.ZoneId.of("Europe/Paris");
+        assertThat(Sm2.endOfDay(java.time.Instant.parse("2026-12-03T23:30:00Z"), paris))
+                .isEqualTo(java.time.Instant.parse("2026-12-04T23:00:00Z")); // 0 h 30 à Paris : déjà le 4
+        assertThat(Sm2.endOfDay(java.time.Instant.parse("2026-12-03T22:30:00Z"), java.time.ZoneOffset.UTC))
+                .isEqualTo(java.time.Instant.parse("2026-12-04T00:00:00Z"));
+    }
 }

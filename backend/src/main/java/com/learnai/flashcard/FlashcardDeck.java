@@ -54,7 +54,9 @@ public final class FlashcardDeck {
     /**
      * Cartes dues parmi {@code cards}, cours dans l'ordre de {@code courseOrder} (ordre du parcours) : d'abord les
      * cartes déjà révisées, de l'échéance la plus ancienne à la plus récente, puis les nouvelles (ordre du parcours,
-     * puis de la banque). Les cartes des cours absents de {@code courseOrder} sont ignorées.
+     * puis de la banque), enfin les répétitions du jour (cartes notées AGAIN/HARD aujourd'hui, de la plus
+     * anciennement notée à la plus récente : SM-2 d'origine, story #94). Les cartes des cours absents de
+     * {@code courseOrder} sont ignorées.
      */
     public static List<DueCard> due(List<String> courseOrder, List<Flashcard> cards, List<ReviewState> states,
                                     Instant now) {
@@ -66,6 +68,7 @@ public final class FlashcardDeck {
         states.forEach(s -> byCard.put(s.cardId(), s));
         List<DueCard> reviewed = new ArrayList<>();
         List<DueCard> fresh = new ArrayList<>();
+        List<DueCard> repeats = new ArrayList<>();
         List<Flashcard> ordered = cards.stream().filter(c -> rank.containsKey(c.courseId()))
                 .sorted(Comparator.<Flashcard>comparingInt(c -> rank.get(c.courseId()))
                         .thenComparingInt(Flashcard::position).thenComparing(Flashcard::id))
@@ -74,13 +77,18 @@ public final class FlashcardDeck {
             ReviewState state = byCard.get(card.id());
             if (state == null) {
                 fresh.add(new DueCard(card, null));
-            } else if (state.isDue(now)) {
+            } else if (state.isScheduledDue(now)) {
                 reviewed.add(new DueCard(card, state));
+            } else if (state.isRepeat(now)) {
+                repeats.add(new DueCard(card, state));
             }
         }
         reviewed.sort(Comparator.comparing(d -> d.state().dueAt(), Comparator.nullsFirst(Comparator.naturalOrder())));
         List<DueCard> result = new ArrayList<>(reviewed);
         result.addAll(fresh);
+        repeats.sort(Comparator.comparing(d -> d.state().lastReviewedAt(),
+                Comparator.nullsFirst(Comparator.naturalOrder())));
+        result.addAll(repeats);
         return result;
     }
 }

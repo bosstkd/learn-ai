@@ -103,6 +103,40 @@ class CourseContentIntegrationTest {
                 .andExpect(jsonPath("$.sections[0].markdown").value(Matchers.not(Matchers.containsString("Key takeaways"))));
     }
 
+    /** Story #94 : le récapitulatif ne renvoie que les titres et points clés, sans le Markdown des sections. */
+    @Test
+    void takeawaysAreServedWithoutTheMarkdownOfTheSections() throws Exception {
+        List<CourseSection> sections = contentRepository.findById("python-basics").orElseThrow().getSections();
+        MvcResult full = mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn();
+        MvcResult recap = mvc.perform(get("/api/courses/python-basics/takeaways").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("python-basics"))
+                .andExpect(jsonPath("$.stepTitle").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.readSections").isEmpty())
+                .andExpect(jsonPath("$.sections", Matchers.hasSize(sections.size())))
+                .andExpect(jsonPath("$.sections[0].order").value(sections.get(0).order()))
+                .andExpect(jsonPath("$.sections[0].title").value(sections.get(0).title()))
+                .andExpect(jsonPath("$.sections[0].keyTakeaways",
+                        Matchers.contains(sections.get(0).keyTakeaways().toArray())))
+                .andExpect(jsonPath("$.sections[0].markdown").doesNotExist())
+                .andExpect(jsonPath("$.sections[0].wordCount").doesNotExist())
+                .andReturn();
+        // Nettement plus léger que le cours complet.
+        assertThat(recap.getResponse().getContentAsString().length())
+                .isLessThan(full.getResponse().getContentAsString().length() / 2);
+        // Mêmes contrôles que le cours ; consulter le récapitulatif ne marque rien comme lu.
+        mvc.perform(get("/api/courses/ml-fundamentals/takeaways").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.missingPrerequisites").isNotEmpty());
+        mvc.perform(get("/api/courses/nope/takeaways").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/courses/python-basics/takeaways")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.readSections").isEmpty());
+    }
+
     @Test
     void courseDurationAddsReadingPracticeAndExam() throws Exception {
         // Durée = lecture (sections) + pratique (exemples de code) + examen (questions), identique dans la roadmap

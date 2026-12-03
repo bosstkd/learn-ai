@@ -62,6 +62,13 @@ public class User {
     /** Dernier envoi d'un lien de réinitialisation (délai minimal entre deux envois). */
     private Instant passwordResetSentAt;
 
+    /**
+     * Fuseau horaire IANA de l'apprenant (story #94), qui définit son « jour » de révision des flashcards ; envoyé
+     * par le navigateur (en-tête {@link LearnerTimeZones#HEADER}) et retenu à chaque révision. {@code null} =
+     * fuseau par défaut de l'instance ({@code app.flashcards.day-zone}).
+     */
+    private String timeZone;
+
     protected User() {
     }
 
@@ -157,6 +164,10 @@ public class User {
     /** Le mot de passe actuel respecte la règle de cette version (constaté sur le mot de passe en clair). */
     public void markPasswordPolicyChecked(int version) {
         this.passwordPolicyVersion = version;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
     }
 
     public Instant getPasswordChangedAt() {

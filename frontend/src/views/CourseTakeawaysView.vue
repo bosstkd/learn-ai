@@ -63,6 +63,7 @@ const error = ref(null)
 
 const allSections = computed(() => course.value?.sections ?? [])
 const sections = computed(() => sectionsWithTakeaways(course.value))
+// Récapitulatif léger (GET /api/courses/:id/takeaways) : titres et points clés, sans le Markdown des sections.
 // Même règle que la page du cours : l'examen exige d'avoir lu toutes les sections (sauf cours validé). Consulter
 // le récapitulatif ne marque aucune section comme lue.
 const readCount = computed(() => {
@@ -76,7 +77,7 @@ async function load() {
   error.value = null
   course.value = null
   try {
-    course.value = await api.getCourse(route.params.courseId)
+    course.value = await api.getCourseTakeaways(route.params.courseId)
   } catch (e) {
     // 401 : l'interception globale (installGuards) ferme la session et renvoie à la connexion.
     if (e.status !== 401) error.value = e

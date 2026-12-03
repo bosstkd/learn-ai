@@ -15,12 +15,17 @@ import java.util.Map;
  *   <li>dans tous les cas, facteur de facilité EF' = EF + (0,1 - (5 - q) x (0,08 + (5 - q) x 0,02)), au moins
  *   {@link #MIN_EASE_FACTOR} (AGAIN -0,54, HARD -0,14, GOOD inchangé, EASY +0,1).</li>
  * </ul>
+ * Répétition le jour même (SM-2 d'origine, story #94) : une carte notée sous {@link #REPEAT_BELOW_QUALITY} (AGAIN,
+ * HARD) revient à la fin de la séance du jour ({@link #repeatToday}) jusqu'à être notée GOOD ou EASY ; ces
+ * répétitions ne modifient ni l'intervalle ni le facteur de facilité ({@link #previewRepeatIntervals}).
  */
 public final class Sm2 {
 
     public static final double INITIAL_EASE_FACTOR = 2.5;
     public static final double MIN_EASE_FACTOR = 1.3;
     public static final int MAX_INTERVAL_DAYS = 3650;
+    /** Note de qualité minimale pour qu'une carte ne soit pas répétée le jour même. */
+    public static final int REPEAT_BELOW_QUALITY = 4;
 
     private Sm2() {
     }
@@ -56,6 +61,28 @@ public final class Sm2 {
             preview.put(rating, next(state, rating).intervalDays());
         }
         return preview;
+    }
+
+    /** La carte doit-elle être répétée dans la séance du jour (note sous {@link #REPEAT_BELOW_QUALITY}) ? */
+    public static boolean repeatToday(Rating rating) {
+        return rating.quality() < REPEAT_BELOW_QUALITY;
+    }
+
+    /**
+     * Intervalles affichés pour une répétition du jour même : 0 (encore aujourd'hui) pour AGAIN/HARD, intervalle
+     * déjà programmé (inchangé) pour GOOD/EASY.
+     */
+    public static Map<Rating, Integer> previewRepeatIntervals(State state) {
+        Map<Rating, Integer> preview = new EnumMap<>(Rating.class);
+        for (Rating rating : Rating.values()) {
+            preview.put(rating, repeatToday(rating) ? 0 : state.intervalDays());
+        }
+        return preview;
+    }
+
+    /** Fin du jour (minuit suivant, fuseau {@code zone}) de l'instant {@code at} : limite des répétitions du jour. */
+    public static Instant endOfDay(Instant at, ZoneId zone) {
+        return dueAt(at, 1, zone);
     }
 
     /**

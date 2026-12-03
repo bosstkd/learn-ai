@@ -157,12 +157,12 @@ public class ProgressService {
 
     /**
      * L'apprenant ouvre la section {@code section} du cours (story #25) : la section est marquée lue
-     * ({@code course_section_reads}, comme {@code POST /api/courses/{id}/sections/{n}/read}) puis enregistrée comme
+     * ({@code course_section_reads}, seule liste des sections lues) puis enregistrée comme
      * dernière section ouverte dans {@code course_progress} (le cours devient STARTED s'il n'avait pas de
      * progression : ouvrir une section, c'est commencer le cours). 2 lectures (progression, positionnement) +
      * 1 lecture du contenu + 2 écritures atomiques et idempotentes (un rejeu donne le même état) ;
-     * {@code sectionsRead} ne fait que croître ({@code $max}) et {@code updatedAt} (date du statut) n'est pas
-     * modifié. Une ouverture plus ancienne reçue en retard l'emporte sur la plus récente : sans effet pratique
+     * aucune copie des sections lues n'est écrite dans {@code course_progress} (story #94) et {@code updatedAt}
+     * (date du statut) n'est pas modifié. Une ouverture plus ancienne reçue en retard l'emporte sur la plus récente : sans effet pratique
      * (un seul onglet actif) et corrigé à la section suivante.
      *
      * @throws com.learnai.course.CourseNotFoundException  cours inconnu
@@ -175,17 +175,16 @@ public class ProgressService {
         CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section);
         CourseProgress previous;
         try {
-            previous = upsertLastSection(userId, courseId, section, reading);
+            previous = upsertLastSection(userId, courseId, section);
         } catch (DuplicateKeyException e) {
-            previous = upsertLastSection(userId, courseId, section, reading); // insertion concurrente
+            previous = upsertLastSection(userId, courseId, section); // insertion concurrente
         }
         boolean started = previous == null && status == Status.AVAILABLE;
         return new CourseResume(courseId, started ? Status.IN_PROGRESS : status, started, section,
                 reading.readSections(), reading.totalSections(), reading.allSectionsRead());
     }
 
-    private CourseProgress upsertLastSection(String userId, String courseId, int section,
-                                             CourseReadingProgress reading) {
+    private CourseProgress upsertLastSection(String userId, String courseId, int section) {
         Instant now = clock.instant();
         Query query = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId));
         Update update = new Update()
@@ -193,8 +192,8 @@ public class ProgressService {
                 .setOnInsert("updatedAt", now)
                 .set("lastSection", section)
                 .set("lastSectionAt", now)
-                .max("sectionsRead", reading.readSections().size())
-                .set("totalSections", reading.totalSections());
+                .unset("sectionsRead") // ancienne copie (story #94) : la seule liste est course_section_reads
+                .unset("totalSections");
         return mongo.findAndModify(query, update, FindAndModifyOptions.options().upsert(true).returnNew(false),
                 CourseProgress.class);
     }

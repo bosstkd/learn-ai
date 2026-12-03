@@ -90,7 +90,7 @@
 | `FLASHCARDS_NEW_PER_DAY` | `20` | Nombre maximal de nouvelles flashcards présentées par jour et par apprenant (toutes roadmaps confondues, au moins 1) ; les révisions dues ne sont jamais plafonnées. |
 | `FLASHCARD_PATTERN` | `classpath*:flashcards/*.json` | Flashcards rédigées en plus de celles tirées des examens (un fichier facultatif `<courseId>.json` par cours, voir `05-redaction-des-cours.md`) ; fichier invalide => démarrage refusé. |
 | `PLACEMENT_KEY_SWEEP_INTERVAL` | `PT1M` | Intervalle auquel chaque instance renomme les positionnements écrits sous l'ancienne clé (pendant un déploiement progressif, par une instance d'une version antérieure). |
-| `FLASHCARDS_DAY_ZONE` | `UTC` | Fuseau horaire (identifiant IANA, par exemple `Europe/Paris`) qui définit le « jour » des révisions de flashcards : une carte devient à réviser à minuit dans ce fuseau. |
+| `FLASHCARDS_DAY_ZONE` | `UTC` | Fuseau horaire PAR DÉFAUT (identifiant IANA, par exemple `Europe/Paris`) du « jour » des révisions de flashcards. Chaque apprenant a son propre fuseau, envoyé par son navigateur et retenu à chaque révision ; celui-ci ne sert qu'aux apprenants dont le fuseau n'est pas encore connu. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.

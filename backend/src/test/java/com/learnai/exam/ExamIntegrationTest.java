@@ -3,6 +3,7 @@ package com.learnai.exam;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -202,6 +203,12 @@ class ExamIntegrationTest {
 
     // --- Story #22 : lecture complète, 5 à 10 questions, choix et réponses courtes ---
 
+    /** Ouverture d'une section (PUT /api/progress/{id}) : seule route qui marque une section lue (story #94). */
+    private org.springframework.test.web.servlet.RequestBuilder openSection(String courseId, int section) {
+        return put("/api/progress/" + courseId).cookie(Sessions.cookie(token))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"section\":" + section + "}");
+    }
+
     @Test
     void theExamOpensOnlyOnceEverySectionHasBeenRead() throws Exception {
         List<CourseSection> sections = contents.findById("python-basics").orElseThrow().getSections();
@@ -217,8 +224,7 @@ class ExamIntegrationTest {
         submit("python-basics", unloadedAnswers("python-basics")).andExpect(status().isConflict());
 
         for (int i = 0; i < sections.size() - 1; i++) {
-            mvc.perform(post("/api/courses/python-basics/sections/" + sections.get(i).order() + "/read")
-                            .cookie(Sessions.cookie(token)))
+            mvc.perform(openSection("python-basics", sections.get(i).order()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.readSections", Matchers.hasSize(i + 1)))
                     .andExpect(jsonPath("$.totalSections").value(sections.size()))
@@ -230,7 +236,7 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.unreadSections[*].order", Matchers.contains(last)));
         // Lecture idempotente.
         for (int i = 0; i < 2; i++) {
-            mvc.perform(post("/api/courses/python-basics/sections/" + last + "/read").cookie(Sessions.cookie(token)))
+            mvc.perform(openSection("python-basics", last))
                     .andExpect(jsonPath("$.readSections", Matchers.hasSize(sections.size())))
                     .andExpect(jsonPath("$.allSectionsRead").value(true));
         }
@@ -242,14 +248,13 @@ class ExamIntegrationTest {
 
     @Test
     void readingASectionIsCheckedLikeTheCourse() throws Exception {
-        mvc.perform(post("/api/courses/python-basics/sections/999/read").cookie(Sessions.cookie(token)))
+        mvc.perform(openSection("python-basics", 999))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Section not found."));
-        mvc.perform(post("/api/courses/ml-fundamentals/sections/1/read").cookie(Sessions.cookie(token)))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/api/courses/nope/sections/1/read").cookie(Sessions.cookie(token)))
-                .andExpect(status().isNotFound());
-        mvc.perform(post("/api/courses/python-basics/sections/1/read")).andExpect(status().isUnauthorized());
+        mvc.perform(openSection("ml-fundamentals", 1)).andExpect(status().isForbidden());
+        mvc.perform(openSection("nope", 1)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/progress/python-basics").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"section\":1}")).andExpect(status().isUnauthorized());
         assertThat(readings.findAll()).isEmpty();
     }
 

@@ -109,6 +109,16 @@ export function sampleCourse(overrides = {}) {
   }
 }
 
+/** Récapitulatif tel que renvoyé par GET /api/courses/:id/takeaways (story #94 : sans le Markdown des sections). */
+export function sampleCourseTakeaways(overrides = {}) {
+  const { id, stepId, stepTitle, order, title, status, readSections, sections } = sampleCourse()
+  return {
+    id, stepId, stepTitle, order, title, status, readSections,
+    sections: sections.map((s) => ({ order: s.order, title: s.title, keyTakeaways: s.keyTakeaways })),
+    ...overrides
+  }
+}
+
 /** Questionnaire tel que renvoyé par GET /api/placement/questionnaire (4 questions). */
 export function sampleQuestionnaire(overrides = {}) {
   const q = (id, domain, kind, prompt, options) => ({

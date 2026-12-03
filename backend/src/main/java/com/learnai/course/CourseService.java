@@ -6,6 +6,10 @@ import com.learnai.roadmap.RoadmapResponse.StepView;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
 import java.util.List;
+import org.bson.Document;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
 
@@ -17,10 +21,12 @@ public class CourseService {
     private final CourseContentRepository contentRepository;
     private final CourseReadingService readingService;
     private final CourseReviews reviews;
+    private final MongoTemplate mongo;
 
     public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
-                         CourseReadingService readingService, CourseReviews reviews) {
+                         CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo) {
         this.reviews = reviews;
+        this.mongo = mongo;
         this.roadmapService = roadmapService;
         this.contentRepository = contentRepository;
         this.readingService = readingService;
@@ -40,6 +46,37 @@ public class CourseService {
                 id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()))
                 .withReadSections(readingService.readSections(userId, courseId))
                 .withReview(reviews.of(courseId));
+    }
+
+    /**
+     * Récapitulatif du cours (story #94) : même contrôle d'accès que {@link #courseFor} (404/403), puis seulement
+     * les titres et points clés des sections, lus par projection (le Markdown n'est pas chargé).
+     *
+     * @throws CourseNotFoundException cours inconnu
+     * @throws CourseLockedException   cours verrouillé
+     */
+    public CourseTakeaways takeawaysFor(String userId, String courseId) {
+        AccessibleCourse access = requireAccessible(roadmapService.roadmapForCourse(userId, courseId), courseId);
+        CourseView course = access.course();
+        return new CourseTakeaways(course.id(), access.step().id(), access.step().title(), course.order(),
+                course.title(), course.status(), takeawaysOf(course.id()),
+                readingService.readSections(userId, courseId));
+    }
+
+    private List<CourseTakeaways.SectionTakeaways> takeawaysOf(String courseId) {
+        Query query = Query.query(Criteria.where("_id").is(courseId));
+        query.fields().include("sections.order", "sections.title", "sections.keyTakeaways");
+        Document content = mongo.findOne(query, Document.class, mongo.getCollectionName(CourseContent.class));
+        return content == null ? List.of() : takeaways(content.getList("sections", Document.class, List.of()));
+    }
+
+    /** Sections (documents projetés) -> points clés, dans l'ordre des numéros (fonction pure). */
+    static List<CourseTakeaways.SectionTakeaways> takeaways(List<Document> sections) {
+        return sections.stream()
+                .map(s -> new CourseTakeaways.SectionTakeaways(s.getInteger("order", 0), s.getString("title"),
+                        s.getList("keyTakeaways", String.class, List.of())))
+                .sorted(java.util.Comparator.comparingInt(CourseTakeaways.SectionTakeaways::order))
+                .toList();
     }
 
     /**

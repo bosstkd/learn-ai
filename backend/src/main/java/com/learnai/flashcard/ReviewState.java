@@ -14,7 +14,9 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * {@code reviews} : nombre de révisions (sert aussi de condition d'écriture : deux révisions simultanées de la même
  * carte ne s'additionnent pas). {@code introducedAt} : date de la PREMIÈRE révision (carte nouvelle introduite),
  * compte pour le plafond de nouvelles cartes par jour ({@code app.flashcards.new-per-day}) ; null pour un état
- * antérieur à ce plafond (constructeur 11 arguments).
+ * antérieur à ce plafond (constructeur 11 arguments). {@code repeatUntil} (story #94) : carte notée AGAIN ou HARD à
+ * répéter dans la séance du jour ({@link Sm2#repeatToday}) jusqu'à cet instant (minuit suivant, fuseau de
+ * l'apprenant) ; null = aucune répétition en attente (constructeurs 11 et 12 arguments).
  */
 @Document(collection = "flashcard_review_states")
 @CompoundIndexes({
@@ -24,10 +26,17 @@ import org.springframework.data.mongodb.core.mapping.Document;
 })
 public record ReviewState(@Id String id, String userId, String cardId, String courseId, int repetitions,
                           int intervalDays, double easeFactor, Instant dueAt, Instant lastReviewedAt,
-                          Rating lastRating, int reviews, Instant introducedAt) {
+                          Rating lastRating, int reviews, Instant introducedAt, Instant repeatUntil) {
 
     @PersistenceCreator
     public ReviewState {
+    }
+
+    public ReviewState(String id, String userId, String cardId, String courseId, int repetitions, int intervalDays,
+                       double easeFactor, Instant dueAt, Instant lastReviewedAt, Rating lastRating, int reviews,
+                       Instant introducedAt) {
+        this(id, userId, cardId, courseId, repetitions, intervalDays, easeFactor, dueAt, lastReviewedAt, lastRating,
+                reviews, introducedAt, null);
     }
 
     public ReviewState(String id, String userId, String cardId, String courseId, int repetitions, int intervalDays,
@@ -45,8 +54,18 @@ public record ReviewState(@Id String id, String userId, String cardId, String co
         return new Sm2.State(repetitions, intervalDays, easeFactor);
     }
 
-    /** La carte est-elle à réviser à l'instant {@code now} ? */
+    /** La carte est-elle à réviser à l'instant {@code now} (échéance atteinte ou répétition du jour) ? */
     public boolean isDue(Instant now) {
+        return isScheduledDue(now) || isRepeat(now);
+    }
+
+    /** Échéance SM-2 atteinte. */
+    public boolean isScheduledDue(Instant now) {
         return dueAt == null || !dueAt.isAfter(now);
+    }
+
+    /** Répétition du jour même en attente (et échéance pas encore atteinte). */
+    public boolean isRepeat(Instant now) {
+        return repeatUntil != null && now.isBefore(repeatUntil) && !isScheduledDue(now);
     }
 }

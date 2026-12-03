@@ -39,7 +39,8 @@ class DataMigrationRunnerIntegrationTest {
                 com.learnai.placement.PlacementResultErrorToleranceMigration.ID,
                 com.learnai.placement.PlacementKeyMigration.ID,
                 com.learnai.placement.PlacementResultExactVersionMigration.ID,
-                com.learnai.exam.ExamReviewScheduleMigration.ID);
+                com.learnai.exam.ExamReviewScheduleMigration.ID,
+                com.learnai.progress.ProgressSectionCopiesMigration.ID);
         assertThat(runner.known()).as("migrations 005 (story #90) et 006 (story #91) retirées")
                 .doesNotContain(com.learnai.progress.LegacyProgressFormatGuard.REMOVED_MIGRATION,
                         com.learnai.mail.UnsealedOutboxPurge.REMOVED_MIGRATION);
