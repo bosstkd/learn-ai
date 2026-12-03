@@ -19,6 +19,13 @@ The goal of this course is to put every ingredient of a model under version cont
 training run as a searchable **experiment**. Think of it as applying the habits of software engineering
 (Git, reviews, releases) to the whole ML lifecycle, not just to the code.
 
+### Key takeaways
+
+- A model is the product of **code**, **data** and **configuration**; changing any of them can change the model.
+- **Reproducibility** means anyone on the team can rebuild a model or explain exactly how it was built.
+- Reproducibility helps debugging, collaboration, auditability and speed.
+- Apply software engineering habits such as Git, reviews and releases to the whole ML lifecycle.
+
 ## Versioning code, data and configuration
 
 **Code** is the easy part: use Git, commit often, and record the commit hash with every training run.
@@ -53,6 +60,13 @@ train_data: s3://datasets/churn/v3/
 ```
 
 With code, data and configuration versioned, a model becomes the output of a well-defined recipe.
+
+### Key takeaways
+
+- Version code with Git and record the **commit hash** with every training run.
+- Version data with **immutable snapshots**, **content hashes** or tools such as DVC or lakeFS.
+- DVC keeps small pointer files in Git while the data itself lives in remote storage.
+- Keep hyperparameters in committed files, pin dependencies and set **random seeds** explicitly.
 
 ## Tracking experiments
 
@@ -90,6 +104,13 @@ Good habits make tracking valuable: log automatically from the training script (
 experiments meaningful names, record failed runs too, and always evaluate on the same fixed validation
 set so that runs are comparable.
 
+### Key takeaways
+
+- An **experiment tracker** records each run's parameters, metrics, artefacts and environment.
+- Log from the training script automatically, for example with `mlflow.log_params` and `mlflow.log_metric`.
+- Compare runs on the same **fixed validation set** so that their metrics are comparable.
+- Give experiments meaningful names and record failed runs too.
+
 ## The model registry
 
 Once a run produces a good model, it needs a home. A **model registry** is a catalogue of trained models
@@ -111,18 +132,17 @@ Store alongside each version a short **model card**: intended use, training data
 known limitations. This documentation helps reviewers, future teammates and auditors understand what the
 model can and cannot do.
 
-## Key takeaways
-
-- A model is defined by **code**, **data** and **configuration**: version all three.
-- Record the **Git commit**, **dataset version** and **seed** with every run.
-- Use an **experiment tracker** to log parameters, metrics and artefacts automatically.
-- Compare runs on a **fixed validation set**, and keep failed runs too.
-- A **model registry** stores versions with **lineage** and stages; **aliases** make promotion and rollback easy.
-- Attach a **model card** to each version so its intended use and limits are documented.
-
-Self-check questions:
+### Self-check
 
 1. Why is Git alone not enough to version a 50 GB dataset?
 2. What four kinds of information should you log for each training run?
 3. How does a registry alias simplify rolling back a bad model?
 4. What is lineage, and why do auditors care about it?
+
+### Key takeaways
+
+- A **model registry** catalogues trained models with versions, metadata and lifecycle stages.
+- **Lineage** links each registered version to its run, and therefore to its code, data and parameters.
+- A typical lifecycle goes from registered to staging, production and finally archived.
+- **Aliases** such as `champion` make promotion a single operation and rollback a simple alias move.
+- Attach a **model card** describing intended use, training data, evaluation results and known limitations.

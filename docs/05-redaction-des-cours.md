@@ -30,7 +30,19 @@ Règles : la réponse attendue tient en 1 à 3 mots et est enseignée par le cou
 - Le fichier commence par un titre `# Titre du cours` (ignoré à l'affichage), suivi de sections ouvertes par `## Titre de section`.
 - Chaque section se lit en 5 minutes au plus : 800 mots maximum (code compris). Une section vide est refusée.
 - Mise en forme autorisée : listes, tableaux, gras, blocs de code (tous les langages de highlight.js sont colorés, avec leurs alias : voir `02-installation.md`), formules LaTeX (`$...$`, `$$...$$` ; un prix s'écrit « $5 » ou `\$5`, pas « $5$ »), images. Pas de HTML (il est échappé).
-- Ancrage rapide : termes clés en gras, exemples courts, et une dernière section « Key takeaways » (points clés et quelques questions d'auto-évaluation).
+- Ancrage rapide : termes clés en gras, exemples courts, et **chaque section se termine par un bloc `### Key takeaways`** : une liste (`- ` ou `1.`) de 3 à 5 points, un point par ligne (une ligne indentée prolonge le point précédent), rien d'autre après jusqu'à la section suivante. Chaque point doit se comprendre seul (il est aussi affiché sur la page récapitulative du cours) et ne reprendre que ce que la section enseigne. Le bloc est retiré du Markdown de la section et affiché dans un encadré dédié ; il compte dans les 800 mots. Pas de section `## Key takeaways` de fin de cours : les questions d'auto-évaluation vont dans un sous-titre `### Self-check` de la dernière section, avant son bloc de points clés.
+
+```markdown
+## Variables and types
+
+...texte de la section...
+
+### Key takeaways
+
+- A variable is a name attached to a value, created with `=`.
+- Python is dynamically typed: the type belongs to the value.
+- Convert explicitly with `int()`, `float()` and `str()`.
+```
 - Durée de pratique : chaque exemple de code (hors blocs `text`, `txt`, `plaintext`, `output` ou sans langage) compte 1 minute + 1 minute par tranche de 5 lignes non vides, plafonné à 15 minutes. Pour un exercice plus difficile ou plus simple que sa longueur ne le laisse penser, indiquez-le dans la ligne d'ouverture du bloc : ```` ```python difficulty=hard ```` (durée x2) ou `difficulty=easy` (x0,5) ; ou fixez la durée vous-même : `practice=20` (minutes, 0 à 120 ; `practice=0` = exemple à lire seulement). Le langage reste le premier mot (coloration inchangée) ; une valeur invalide est refusée au chargement.
 
 ## Contrôles automatiques
@@ -41,6 +53,7 @@ Exécutés par `mvn verify` (donc par `devpilot-verify.sh` et la CI) :
 |---|---|
 | Chaque cours de la roadmap a un fichier, et chaque fichier correspond à un cours | `CourseContentIntegrationTest.everyCourseOfTheRoadmapHasWrittenContent` |
 | Au moins 3 sections par cours, aucune section vide ni de plus de 800 mots | `CourseContentIntegrationTest`, `CourseMarkdown` (au démarrage) |
+| Chaque section se termine par un bloc `### Key takeaways` de 3 à 5 points, sans rien après ; pas de section « Key takeaways » | `CourseMarkdown` (au démarrage : un cours invalide empêche le démarrage), `CourseMarkdownTest`, `CourseContentIntegrationTest` |
 | Langue de la prose (hors code, formules et liens) des cours, des examens et de la roadmap : aucune lettre accentuée, aucun mot-outil français, espagnol, italien, portugais ou allemand, au moins 15 % de mots-outils anglais | `EnglishText` |
 | Fautes d'anglais fréquentes : faute d'orthographe connue (« recieve », « seperate »…), mot répété (« the the »), article incohérent (« a example », « an model » ; les sigles comme « an LLM » sont ignorés), mélange d'orthographes britannique et américaine dans un même texte (« normalise » et « normalize », « colour » et « color ») | `EnglishText` |
 | Chaque cours et son examen ont été relus dans leur version actuelle, chaque question de l'examen figurant dans le registre | `CourseReviewRegisterTest` (registre ci-dessous) |
@@ -77,7 +90,7 @@ Avant d'intégrer un cours nouveau ou modifié (fichier `.md` ou examen `.json`)
 1. L'anglais (`english`) : orthographe, grammaire, ton clair et homogène. Les cours actuels sont en **anglais britannique** (« behaviour », « normalise », « modelling », « artefact ») ; les identifiants de code et noms d'API gardent leur orthographe (`normalize`, `tokenizer`).
 2. L'exactitude technique (`technical-accuracy`) : définitions, formules, code exécutable avec les bibliothèques citées (imports, signatures, résultats indiqués en commentaire) ; les exemples créent leurs données (par exemple `make_classification`) ou utilisent des variables d'un exemple précédent du même cours.
 3. L'adéquation (`fit-with-summary`) au titre et au résumé du cours dans la roadmap.
-4. Les éléments d'ancrage (`anchoring`) : termes clés en gras, section « Key takeaways » avec des questions d'auto-évaluation (« Self-check questions »).
+4. Les éléments d'ancrage (`anchoring`) : termes clés en gras, encadré « Key takeaways » de 3 à 5 points exacts et autonomes à la fin de chaque section, questions d'auto-évaluation (`### Self-check`) dans la dernière section.
 5. L'examen (`exam`), **question par question** : la bonne réponse est la seule correcte ; les autres options sont fausses mais plausibles (erreurs ou confusions réelles d'un apprenant, pas de réponse absurde ou humoristique qui se devine) et de longueur comparable à la bonne réponse ; aucune option ne dépend de sa position (questions et options sont mélangées à chaque passage) ; l'explication est exacte et cohérente avec le cours.
 6. L'originalité (`originality`) : aucun contenu protégé copié depuis une autre source.
 

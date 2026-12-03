@@ -89,7 +89,8 @@ export function sampleRoadmap(overrides = {}) {
 
 /** Cours tel que renvoyé par GET /api/courses/{id} (3 sections Markdown). */
 export function sampleCourse(overrides = {}) {
-  const section = (order, title, markdown, readingMinutes = 2) => ({ order, title, markdown, wordCount: readingMinutes * 150, readingMinutes })
+  // keyTakeaways (story #26) : 3 à 5 points clés en fin de section (Markdown en ligne).
+  const section = (order, title, markdown, keyTakeaways, readingMinutes = 2) => ({ order, title, markdown, wordCount: readingMinutes * 150, readingMinutes, keyTakeaways })
   return {
     id: 'python-basics', stepId: 'python', stepTitle: 'Python', order: 1, title: 'Python Basics',
     summary: 'Variables, types, control flow and functions.', durationMinutes: 12, status: 'AVAILABLE',
@@ -97,9 +98,12 @@ export function sampleCourse(overrides = {}) {
     // Sections déjà lues (story #22) : la première, pour que l'ouverture n'envoie pas de lecture.
     readSections: [1],
     sections: [
-      section(1, 'Why Python', 'Python is **the** language.\n\n```python\nprint("hi")\n```\n'),
-      section(2, 'Variables', 'The norm is $\\lVert v \\rVert$.\n\n![Diagram](assets/vars.svg)\n'),
-      section(3, 'Functions', 'Use `def`.\n')
+      section(1, 'Why Python', 'Python is **the** language.\n\n```python\nprint("hi")\n```\n',
+        ['Python is the **glue** of AI.', 'Run code with `python file.py`.', 'Indentation is syntax.']),
+      section(2, 'Variables', 'The norm is $\\lVert v \\rVert$.\n\n![Diagram](assets/vars.svg)\n',
+        ['A variable names a value.', 'Types belong to values.', 'Use f-strings.']),
+      section(3, 'Functions', 'Use `def`.\n',
+        ['Define functions with `def`.', 'Return a value with `return`.', 'Keep functions small.', 'Write a docstring.'])
     ],
     ...overrides
   }

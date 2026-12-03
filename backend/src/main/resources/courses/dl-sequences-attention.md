@@ -37,6 +37,13 @@ RNNs have two well-known weaknesses:
 In an encoder-decoder RNN (used for translation), the whole input is squeezed into a single final
 vector. That **bottleneck** is exactly what attention was invented to remove.
 
+### Key takeaways
+
+- An RNN reads a sequence step by step, carrying a hidden state that summarises the past.
+- RNNs reuse the same weights at every step, so they handle sequences of any length.
+- RNNs suffer from vanishing gradients and cannot be parallelised across the sequence.
+- Encoder-decoder RNNs squeeze the whole input into one vector, a bottleneck attention removes.
+
 ## The attention mechanism
 
 **Attention** lets a model look back at every position of the input and decide, for the current step,
@@ -75,6 +82,13 @@ When queries, keys and values all come from the same sequence, this is called **
 every token can directly "see" every other token, whatever the distance between them. The path between
 two distant words is one step long instead of up to $n$ steps in an RNN.
 
+### Key takeaways
+
+- Attention computes a weighted average of values, weighted by query-key similarity.
+- Scaled dot-product attention: $\text{softmax}(QK^\top / \sqrt{d_k})\,V$.
+- Dividing by $\sqrt{d_k}$ stops the softmax from saturating and the gradients from vanishing.
+- Self-attention connects every token to every other token in a single step.
+
 ## The Transformer architecture
 
 The **Transformer** (introduced in the 2017 paper "Attention Is All You Need") drops recurrence
@@ -109,6 +123,13 @@ mask = np.triu(np.ones((n, n)), k=1).astype(bool)  # True above the diagonal
 scores[mask] = -np.inf                              # future tokens get weight 0
 ```
 
+### Key takeaways
+
+- A Transformer block combines multi-head self-attention and a position-wise feed-forward network.
+- Residual connections and layer normalisation keep deep stacks of blocks stable.
+- Attention has no notion of order, so Transformers add positional information to embeddings.
+- Decoder-only Transformers use a causal mask and power most large language models.
+
 ## Why Transformers won
 
 Transformers replaced RNNs in most natural language processing tasks, and later in vision and audio, for
@@ -130,20 +151,15 @@ As an AI engineer, you will rarely implement a Transformer from scratch, but und
 explains many practical behaviours: why context windows are limited, why long prompts are slower and
 more expensive, and why models generate text token by token.
 
-## Key takeaways
-
-- **RNNs** read a sequence step by step through a hidden state; they suffer from vanishing gradients
-  and cannot be parallelised over time.
-- **Attention** computes a weighted average of values, weighted by query-key similarity:
-  $\text{softmax}(QK^\top / \sqrt{d_k})\,V$.
-- **Self-attention** connects every token to every other token in one step.
-- A **Transformer block** = multi-head self-attention + feed-forward network, wrapped in residual
-  connections and layer normalisation, plus positional information.
-- **Decoder-only** Transformers with a causal mask power most large language models.
-- The cost of attention grows **quadratically** with sequence length.
-
-Self-check questions:
+### Self-check
 
 1. Why do we divide the attention scores by $\sqrt{d_k}$?
 2. What does the causal mask prevent, and which model family needs it?
 3. Name two reasons why Transformers train faster than RNNs on large datasets.
+
+### Key takeaways
+
+- Transformers process all positions at once during training, which fits GPUs perfectly.
+- Any two tokens interact in one attention step, which helps with long-range dependencies.
+- Transformer performance improves predictably as parameters, data and compute grow.
+- The cost of attention grows quadratically with sequence length: $O(n^2 d)$.

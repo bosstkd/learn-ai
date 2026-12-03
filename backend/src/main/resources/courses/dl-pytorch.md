@@ -32,6 +32,13 @@ Tensors support **broadcasting** like NumPy: a tensor of shape (64, 10) plus one
 vector to every row. Conversion is cheap: `torch.from_numpy(arr)` and `tensor.numpy()` (for a CPU tensor
 that does not require gradients) share memory.
 
+### Key takeaways
+
+- A PyTorch tensor is an n-dimensional array that can live on a GPU and track gradients.
+- When something breaks, check the **shape**, **dtype** and **device** of each tensor.
+- Classification labels are `int64`, while model inputs and weights usually use `float32`.
+- Tensors in one operation must be on the same device, for example after `.to(device)`.
+
 ## Autograd
 
 **Autograd** is PyTorch's automatic differentiation engine. When a tensor is created with
@@ -60,6 +67,13 @@ Three rules to remember:
 Model weights are `torch.nn.Parameter` objects, which are tensors with `requires_grad=True` by default.
 So in practice you never call autograd directly on weights: you compute a loss and call
 `loss.backward()`, and every parameter receives its gradient.
+
+### Key takeaways
+
+- Autograd records operations on tensors with `requires_grad=True` in a computational graph.
+- Calling `loss.backward()` fills the `.grad` attribute of every parameter.
+- Gradients accumulate, so call `optimizer.zero_grad()` before every training step.
+- Use `with torch.no_grad():` for evaluation and inference to save memory and time.
 
 ## Models and optimisers
 
@@ -104,6 +118,13 @@ long run is to **overfit a single small batch**: if the loss does not drop close
 hundred steps, there is a bug in the model, the loss or the data pipeline, and more training will not
 fix it.
 
+### Key takeaways
+
+- Models subclass `nn.Module`: declare layers in `__init__` and the computation in `forward`.
+- With `nn.CrossEntropyLoss`, the last layer outputs raw logits because the loss applies the softmax itself.
+- AdamW is the usual default optimiser; the learning rate is the most important hyperparameter.
+- Overfitting a single small batch is a quick sanity check before any long run.
+
 ## The training loop
 
 Unlike higher-level libraries, PyTorch makes you write the **training loop** yourself. Data is served in
@@ -145,21 +166,17 @@ To reuse the model later, rebuild the same class, call `model.load_state_dict(to
 and switch to `model.eval()` before making predictions. For speed on modern GPUs, mixed precision
 (`torch.autocast`) runs most operations in 16-bit floats and can nearly halve training time.
 
-## Key takeaways
-
-- PyTorch gives full control: you write the model, the loop and the evaluation yourself.
-- Tensors are GPU-ready arrays; always check **shape**, **dtype** and **device**.
-- Autograd builds a graph and `loss.backward()` fills `.grad` for every parameter.
-- Gradients accumulate: call `optimizer.zero_grad()` every step.
-- Models subclass `nn.Module`; AdamW is a strong default optimiser.
-- Save `state_dict()` for the best validation epoch and stop early when progress stalls.
-- Training loop: forward, loss, zero_grad, backward, step; evaluate under `torch.no_grad()` and
-  `model.eval()`.
-
-**Self-check:**
+### Self-check
 
 1. Why should the last layer output raw logits when using `nn.CrossEntropyLoss`?
 2. What happens if you forget `optimizer.zero_grad()`?
 3. During validation, which call switches dropout off, and which one saves memory by disabling
    gradient tracking?
 4. How do you move a model and a batch of data onto the GPU?
+
+### Key takeaways
+
+- PyTorch makes you write the training loop yourself, with data served by a `DataLoader`.
+- Training step: forward, loss, `zero_grad`, `backward`, `step`.
+- Call `model.train()` for training and `model.eval()` for validation and prediction.
+- Save the `state_dict()` of the best validation epoch and stop early when progress stalls.

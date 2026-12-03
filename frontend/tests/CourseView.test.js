@@ -84,6 +84,48 @@ describe('CourseView', () => {
     await vi.waitFor(() => expect(section.find('pre.hljs code.language-python .hljs-built_in').exists()).toBe(true))
   })
 
+  it('ends each section with its key takeaways box (story #26)', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+
+    const box = () => wrapper.get('[data-test="course-section"] [data-test="key-takeaways"]')
+    expect(box().get('h3').text()).toBe('Key takeaways')
+    expect(box().attributes('aria-labelledby')).toBe('takeaways-1')
+    expect(box().findAll('li').map((li) => li.text())).toEqual(['Python is the glue of AI.', 'Run code with python file.py.', 'Indentation is syntax.'])
+    expect(box().get('li strong').text()).toBe('glue')
+    expect(box().get('li code').text()).toBe('python file.py')
+    // Après le contenu de la section, avant la navigation.
+    const html = wrapper.get('[data-test="course-section"]').html()
+    expect(html.indexOf('key-takeaways')).toBeGreaterThan(html.indexOf('print'))
+
+    await wrapper.get('[data-test="toc-3"]').trigger('click')
+    await flushPromises()
+    expect(box().findAll('li')).toHaveLength(4)
+  })
+
+  it('links to the key takeaways summary from the header and the end of the course', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper, router } = await openCourse('/courses/python-basics?section=3')
+
+    expect(wrapper.get('[data-test="course-takeaways-link"]').attributes('href')).toBe('/courses/python-basics/takeaways')
+    await wrapper.get('[data-test="review-takeaways"]').trigger('click')
+    await flushPromises()
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('course-takeaways'))
+  })
+
+  it('shows no takeaways box nor summary link for sections without takeaways', async () => {
+    loginAs()
+    const course = sampleCourse()
+    course.sections = course.sections.map(({ keyTakeaways, ...s }) => s)
+    serveCourse(fetchMock, course)
+    const { wrapper } = await openCourse()
+
+    expect(wrapper.find('[data-test="key-takeaways"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="course-takeaways-link"]').exists()).toBe(false)
+  })
+
   it('navigates between sections with next, previous and the table of contents', async () => {
     loginAs()
     serveCourse(fetchMock)

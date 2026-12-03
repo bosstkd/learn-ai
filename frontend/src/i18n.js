@@ -179,6 +179,16 @@ export const messages = {
     'course.retakeExam': 'Retake the exam',
     'course.examLocked': 'The exam unlocks once every section has been read ({read}/{total} read so far).',
     'course.sectionRead': 'Read',
+    'course.allTakeaways': 'All key takeaways',
+    'course.reviewTakeaways': 'Review the key takeaways of every section',
+
+    'takeaways.title': 'Key takeaways',
+    'takeaways.backToCourse': 'Back to the course',
+    'takeaways.loading': 'Loading the key takeaways…',
+    'takeaways.heading': 'Key takeaways: {course}',
+    'takeaways.intro': 'The essentials of each section on one page. Try to recall each section before reading its points, then open the section again if a point surprises you.',
+    'takeaways.empty': 'The content of this course is being written: no key takeaways yet.',
+    'takeaways.sectionTitle': '{index}. {title}',
 
     'exam.backToCourse': 'Back to the course',
     'exam.loading': 'Loading the exam…',

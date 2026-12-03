@@ -38,6 +38,14 @@ rolls = rng.integers(1, 7, size=100_000)
 print((rolls % 2 == 0).mean())  # close to 0.5
 ```
 
+### Key takeaways
+
+- Probabilities lie between 0 and 1, and the probabilities of all possible outcomes sum to 1.
+- Conditional probability $P(A \mid B) = \frac{P(A \cap B)}{P(B)}$ restricts attention to cases where $B$ happened.
+- $A$ and $B$ are independent when $P(A \cap B) = P(A) P(B)$.
+- A supervised model estimates $P(y \mid \mathbf{x})$, the probability of a label given the input features.
+- A Monte Carlo estimate approximates a probability by counting outcomes over many random trials.
+
 ## Random variables and expectation
 
 A **random variable** is a quantity whose value depends on chance, for example the number of clicks
@@ -67,6 +75,14 @@ $$
 
 In machine learning, the training loss is itself an expectation: the average loss over the data
 distribution, which we approximate with the average over our training examples.
+
+### Key takeaways
+
+- A random variable is described by a PMF (discrete) or a PDF (continuous).
+- For a continuous variable, probabilities are areas under the density curve.
+- Expectation is a long-run average and is linear: $\mathbb{E}[aX + bY] = a\mathbb{E}[X] + b\mathbb{E}[Y]$.
+- Variance measures spread around the mean; the standard deviation is its square root.
+- The training loss is an expectation, approximated by the average over the training examples.
 
 ## Common distributions
 
@@ -103,6 +119,14 @@ print(np.mean(np.abs(samples - 170) < 20))    # about 0.95
 Choosing a loss often amounts to choosing a distribution: mean squared error corresponds to assuming
 Gaussian noise, and cross-entropy corresponds to Bernoulli or categorical labels.
 
+### Key takeaways
+
+- Bernoulli, categorical and normal distributions map directly to common losses and outputs.
+- A softmax output layer produces the parameters of a categorical distribution.
+- By the central limit theorem, the average of many independent variables tends to be normal.
+- About 68% of normal values lie within one standard deviation of the mean, and about 95% within two.
+- Mean squared error assumes Gaussian noise; cross-entropy suits Bernoulli or categorical labels.
+
 ## Bayes' theorem
 
 **Bayes' theorem** tells you how to update a belief when new evidence arrives. It follows directly
@@ -138,18 +162,16 @@ datasets.
 Bayes' theorem powers the **Naive Bayes** classifier (used for spam filtering), which assumes features
 are independent given the class, and it underlies the whole field of **Bayesian** machine learning.
 
-## Key takeaways
-
-- Probabilities lie between 0 and 1; conditional probability $P(A \mid B)$ restricts attention to
-  cases where $B$ happened.
-- A random variable is described by a PMF (discrete) or a PDF (continuous).
-- Expectation is a long-run average and is linear; variance measures spread.
-- Bernoulli, categorical and normal distributions map directly to common losses and outputs.
-- Bayes' theorem: posterior is proportional to likelihood times prior.
-- Rare events need strong evidence: always account for the base rate.
-
-**Self-check:**
+### Self-check
 
 1. If $A$ and $B$ are independent with $P(A) = 0.3$ and $P(B) = 0.5$, what is $P(A \cap B)$?
 2. Which distribution does a softmax output layer parameterise?
 3. In the disease example, what would happen to the posterior if the disease affected 20% of people?
+
+### Key takeaways
+
+- Bayes' theorem: $P(H \mid E) = \frac{P(E \mid H) \, P(H)}{P(E)}$, so the posterior is proportional to likelihood times prior.
+- The prior is the belief before the evidence, and the posterior is the updated belief.
+- Rare events need strong evidence: always account for the base rate.
+- Ignoring the prior is the base rate fallacy, which also makes accuracy misleading on imbalanced datasets.
+- The Naive Bayes classifier assumes features are independent given the class.

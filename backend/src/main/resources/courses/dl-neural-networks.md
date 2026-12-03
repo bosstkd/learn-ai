@@ -36,6 +36,13 @@ $$
 where $W$ is a weight matrix and $f$ is an **activation function**. With enough hidden units, an MLP
 can approximate any continuous function (the **universal approximation theorem**).
 
+### Key takeaways
+
+- A perceptron outputs 1 when $\mathbf{w} \cdot \mathbf{x} + b > 0$, which draws a straight line through the input space.
+- A single perceptron only solves linearly separable problems, so it cannot learn XOR.
+- A multi-layer perceptron stacks layers that each compute $\mathbf{h} = f(W\mathbf{x} + \mathbf{b})$.
+- With enough hidden units, an MLP can approximate any continuous function.
+
 ## Activation functions
 
 Without a non-linear activation, stacking layers is useless: a composition of linear maps is still a
@@ -72,6 +79,13 @@ print(softmax(np.array([2.0, 1.0, 0.1])))   # [0.659 0.242 0.099]
 Rule of thumb: ReLU (or GELU) in hidden layers; sigmoid for binary output, softmax for multi-class
 output, and no activation for regression output.
 
+### Key takeaways
+
+- Without non-linear activations, stacked layers collapse into a single linear map.
+- Sigmoid and tanh saturate, which causes vanishing gradients in deep networks.
+- ReLU, $\max(0, z)$, is the default for hidden layers; Leaky ReLU and GELU avoid dead units.
+- Use sigmoid for binary output, softmax for multi-class output and no activation for regression output.
+
 ## Loss functions and gradient descent
 
 Training means finding weights that make predictions close to targets. A **loss function** measures
@@ -96,6 +110,13 @@ adds helpful noise. One full pass over the training data is called an **epoch**.
 
 The remaining question is how to compute $\nabla_\theta L$ efficiently for millions of weights. That is
 the job of backpropagation.
+
+### Key takeaways
+
+- Use mean squared error for regression and cross-entropy for classification.
+- Gradient descent updates the weights with $\theta \leftarrow \theta - \eta \, \nabla_\theta L$.
+- A learning rate that is too large makes training diverge; one that is too small makes it crawl.
+- Mini-batch stochastic gradient descent estimates the gradient on small batches; one epoch is a full pass over the data.
 
 ## Backpropagation
 
@@ -138,17 +159,17 @@ This also explains vanishing gradients: multiplying many small derivatives $f'(z
 gradients shrink towards zero. ReLU, careful initialisation and normalisation layers fight this. You
 will rarely write backpropagation by hand: frameworks such as PyTorch do it automatically (autograd).
 
-## Key takeaways
-
-- A neuron computes $f(\mathbf{w} \cdot \mathbf{x} + b)$; layers stack neurons into matrices.
-- One perceptron is linear; hidden layers plus non-linear activations solve problems like XOR.
-- ReLU or GELU in hidden layers; sigmoid or softmax at the output for classification.
-- The loss measures error; gradient descent updates $\theta \leftarrow \theta - \eta \nabla_\theta L$.
-- Backpropagation is the chain rule applied backwards, layer by layer.
-
-**Self-check:**
+### Self-check
 
 1. Why is a deep network without activation functions no better than linear regression?
 2. What happens if the learning rate is far too large?
 3. Why do sigmoid hidden layers make deep networks hard to train?
 4. Which output activation and loss would you use for a 10-class problem?
+
+### Key takeaways
+
+- Backpropagation is the chain rule applied backwards, layer by layer, to get every gradient.
+- Training alternates a forward pass that stores intermediate values and a backward pass that propagates gradients.
+- The backward pass costs only a small constant factor more than the forward pass.
+- Multiplying many small derivatives causes vanishing gradients; ReLU, initialisation and normalisation help.
+- Frameworks such as PyTorch compute gradients automatically with autograd.

@@ -24,6 +24,13 @@ hand-designed.
 CNNs are also used beyond images: 1D convolutions for audio and time series, 3D convolutions for video
 and medical scans.
 
+### Key takeaways
+
+- CNNs exploit locality: each neuron looks only at a small patch, its receptive field.
+- Weight sharing reuses the same small kernel at every position of the image.
+- Fully connected layers on raw images need huge numbers of weights and ignore spatial structure.
+- Features are hierarchical: edges, then textures and parts, then whole objects.
+
 ## The convolution operation
 
 A **convolution layer** slides a small kernel (for example 3 x 3) over the input. At each position it
@@ -62,6 +69,13 @@ print(sum(p.numel() for p in conv.parameters()))   # 16 * 3 * 3 * 3 + 16 = 448
 Only 448 parameters, whatever the image size: that is weight sharing at work. A ReLU activation
 normally follows each convolution.
 
+### Key takeaways
+
+- A convolution slides a small kernel over the input and computes a dot product at each position.
+- Each learned kernel produces one output channel and spans every input channel.
+- Output width: $\lfloor (W - k + 2p)/s \rfloor + 1$; padding 1 with a 3 x 3 kernel keeps the size.
+- `nn.Conv2d(3, 16, 3)` has 448 parameters, whatever the image size, thanks to weight sharing.
+
 ## Pooling and architecture
 
 **Pooling** layers downsample feature maps, reducing computation and making the network more tolerant
@@ -92,6 +106,13 @@ class SmallCNN(nn.Module):
 evolution of these ideas: LeNet (1998, digits), AlexNet (2012, the ImageNet breakthrough on GPUs), VGG
 (deep stacks of 3 x 3 convolutions) and **ResNet** (2015), whose **skip connections** $\mathbf{y} =
 F(\mathbf{x}) + \mathbf{x}$ let gradients flow through networks with over 100 layers.
+
+### Key takeaways
+
+- Pooling downsamples feature maps and has no learnable parameters.
+- A 2 x 2 max pool with stride 2 halves height and width.
+- Classic CNNs repeat convolution, activation and pooling, with channels growing as resolution shrinks.
+- ResNet skip connections $\mathbf{y} = F(\mathbf{x}) + \mathbf{x}$ let gradients flow through very deep networks.
 
 ## Image classification in practice
 
@@ -127,17 +148,16 @@ Train the new head first, then optionally **fine-tune** the whole network with a
 Evaluate with accuracy and a per-class confusion matrix to spot classes that get mixed up. Vision
 Transformers now compete with CNNs on large datasets, but CNNs remain efficient, robust defaults.
 
-## Key takeaways
-
-- CNNs use locality and weight sharing: small kernels slide over the whole image.
-- Output size: $\lfloor (W - k + 2p)/s \rfloor + 1$; padding 1 with a 3 x 3 kernel keeps the size.
-- Pooling downsamples; channels grow as resolution shrinks.
-- Features are hierarchical: edges, then textures and parts, then objects.
-- In practice: normalise, augment the training set, and start from a pretrained model.
-
-**Self-check:**
+### Self-check
 
 1. How many parameters does `nn.Conv2d(3, 16, 3)` have, and why does it not depend on image size?
 2. What is the output width of a 32-pixel input with $k=5$, $p=0$, $s=1$?
 3. Why do skip connections help very deep networks?
 4. Why should random data augmentation not be applied to the test set when measuring performance?
+
+### Key takeaways
+
+- Image classifiers output one logit per class and are trained with cross-entropy.
+- Normalise inputs with the dataset mean and standard deviation of each channel.
+- Apply data augmentation such as random crops and flips to the training set only.
+- Transfer learning: start from a pretrained network, replace its final layer, then optionally fine-tune.

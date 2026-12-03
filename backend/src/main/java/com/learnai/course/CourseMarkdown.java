@@ -9,6 +9,9 @@ import java.util.regex.Pattern;
  * Découpe le Markdown d'un cours en sections : chaque titre de niveau 2 ({@code ## Titre}) ouvre une section.
  * Le texte placé avant le premier {@code ##} (titre H1 du fichier, par exemple) est ignoré.
  * Les lignes situées dans un bloc de code délimité (``` ou ~~~) ne sont jamais prises pour des titres.
+ * Chaque section se termine par un encadré {@code ### Key takeaways} : une liste (puces ou numéros) de
+ * {@value #MIN_KEY_TAKEAWAYS} à {@value #MAX_KEY_TAKEAWAYS} points, rien d'autre après (story #26). Il est retiré
+ * du Markdown de la section et exposé dans {@link CourseSection#keyTakeaways()}.
  */
 public final class CourseMarkdown {
 
@@ -45,6 +48,15 @@ public final class CourseMarkdown {
     /** Langages de bloc qui ne sont pas des exemples à pratiquer. */
     static final java.util.Set<String> NON_PRACTICE_LANGUAGES = java.util.Set.of("", "text", "txt", "plaintext", "output");
 
+    /** Titre de l'encadré qui termine chaque section (story #26). */
+    public static final String KEY_TAKEAWAYS_HEADING = "Key takeaways";
+
+    /** Nombre de points clés exigé à la fin de chaque section. */
+    public static final int MIN_KEY_TAKEAWAYS = 3;
+    public static final int MAX_KEY_TAKEAWAYS = 5;
+
+    private static final Pattern TAKEAWAYS_HEADING = Pattern.compile("^###\\s+Key takeaways\\s*#*\\s*$");
+    private static final Pattern LIST_ITEM = Pattern.compile("^(?:[-*+]|\\d{1,2}[.)])\\s+(.*)$");
     private static final Pattern FENCE_INFO = Pattern.compile("^\\s{0,3}(`{3,}|~{3,})\\s*([^\\s`{]*)(.*)$");
     private static final Pattern ATTRIBUTE = Pattern.compile("(?:^|\\s)(practice|difficulty)=(\\S*)");
     private static final Pattern SECTION_HEADING = Pattern.compile("^##\\s+(.+?)\\s*#*\\s*$");
@@ -55,7 +67,8 @@ public final class CourseMarkdown {
     }
 
     /**
-     * @throws IllegalArgumentException aucune section, section vide ou section de plus de {@link #MAX_SECTION_WORDS} mots
+     * @throws IllegalArgumentException aucune section, section vide, section de plus de {@link #MAX_SECTION_WORDS} mots
+     *                                  ou section qui ne se termine pas par ses points clés (voir {@link #keyTakeaways})
      */
     public static List<CourseSection> split(String courseId, String markdown) {
         List<CourseSection> sections = new ArrayList<>();
@@ -205,6 +218,69 @@ public final class CourseMarkdown {
             throw new IllegalArgumentException("Section '" + title + "' of course '" + courseId + "' has " + words
                     + " words (max " + MAX_SECTION_WORDS + ").");
         }
-        return new CourseSection(order, title, body + "\n", words, readingMinutes(words));
+        Takeaways takeaways = keyTakeaways(courseId, title, body);
+        if (takeaways.markdown().isEmpty()) {
+            throw new IllegalArgumentException("Section '" + title + "' of course '" + courseId
+                    + "' has key takeaways but no content.");
+        }
+        return new CourseSection(order, title, takeaways.markdown() + "\n", words, readingMinutes(words),
+                takeaways.points());
+    }
+
+    /** Contenu d'une section sans son encadré final, et les points clés de cet encadré. */
+    record Takeaways(String markdown, List<String> points) {
+    }
+
+    /**
+     * Sépare l'encadré {@code ### Key takeaways} qui termine une section (titre hors bloc de code, puis
+     * uniquement des éléments de liste ; un élément peut continuer sur les lignes indentées suivantes).
+     *
+     * @throws IllegalArgumentException encadré absent, suivi d'autre chose qu'une liste, ou nombre de points hors
+     *                                  [{@value #MIN_KEY_TAKEAWAYS}, {@value #MAX_KEY_TAKEAWAYS}]
+     */
+    static Takeaways keyTakeaways(String courseId, String title, String body) {
+        String where = "Section '" + title + "' of course '" + courseId + "'";
+        List<String> lines = List.of(body.split("\n", -1));
+        int heading = -1;
+        String fence = null;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            Matcher fenceMatcher = FENCE.matcher(line);
+            if (fenceMatcher.find()) {
+                String marker = fenceMatcher.group(1);
+                if (fence == null) {
+                    fence = marker;
+                } else if (marker.charAt(0) == fence.charAt(0) && marker.length() >= fence.length()) {
+                    fence = null;
+                }
+            } else if (fence == null && TAKEAWAYS_HEADING.matcher(line).matches()) {
+                heading = i;
+            }
+        }
+        if (heading < 0) {
+            throw new IllegalArgumentException(where + " must end with a '### " + KEY_TAKEAWAYS_HEADING
+                    + "' list of " + MIN_KEY_TAKEAWAYS + " to " + MAX_KEY_TAKEAWAYS + " points.");
+        }
+        List<String> points = new ArrayList<>();
+        for (String line : lines.subList(heading + 1, lines.size())) {
+            Matcher item = LIST_ITEM.matcher(line);
+            if (line.isBlank()) {
+                continue;
+            }
+            if (item.matches() && !item.group(1).isBlank()) {
+                points.add(item.group(1).strip());
+            } else if (!points.isEmpty() && Character.isWhitespace(line.charAt(0))) {
+                int last = points.size() - 1;
+                points.set(last, points.get(last) + " " + line.strip());
+            } else {
+                throw new IllegalArgumentException(where + ": only a list may follow '### " + KEY_TAKEAWAYS_HEADING
+                        + "' (found '" + line.strip() + "').");
+            }
+        }
+        if (points.size() < MIN_KEY_TAKEAWAYS || points.size() > MAX_KEY_TAKEAWAYS) {
+            throw new IllegalArgumentException(where + " has " + points.size() + " key takeaways (expected "
+                    + MIN_KEY_TAKEAWAYS + " to " + MAX_KEY_TAKEAWAYS + ").");
+        }
+        return new Takeaways(String.join("\n", lines.subList(0, heading)).strip(), List.copyOf(points));
     }
 }

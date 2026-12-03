@@ -1,0 +1,89 @@
+<template>
+  <!-- Page récapitulative d'un cours (story #26) : les points clés de toutes ses sections. -->
+  <section class="course-page takeaways-page">
+    <RouterLink :to="{ name: 'course', params: { courseId: route.params.courseId } }" class="back-link" data-test="back-to-course">← {{ t('takeaways.backToCourse') }}</RouterLink>
+
+    <p v-if="loading" data-test="loading">{{ t('takeaways.loading') }}</p>
+
+    <div v-else-if="error" class="alert" role="alert" data-test="takeaways-error">
+      <p class="alert-title">{{ error.message }}</p>
+      <template v-if="error.status === 403">
+        <p>{{ t('common.validateFirst') }}</p>
+        <ul data-test="course-prerequisites">
+          <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}</li>
+        </ul>
+      </template>
+      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
+    </div>
+
+    <template v-else-if="course">
+      <header class="course-header" data-test="takeaways-header">
+        <p class="course-step">{{ course.stepTitle }}</p>
+        <h1 data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
+        <p class="hint">{{ t('takeaways.intro') }}</p>
+      </header>
+
+      <p v-if="!sections.length" class="hint" data-test="takeaways-empty">{{ t('takeaways.empty') }}</p>
+
+      <template v-else>
+        <article v-for="s in sections" :key="s.order" class="takeaways-section" :data-test="`takeaways-section-${s.order}`">
+          <h2 class="takeaways-section-title">
+            <RouterLink :to="{ name: 'course', params: { courseId: course.id }, query: { section: String(s.order) } }" :data-test="`takeaways-open-${s.order}`">
+              {{ t('takeaways.sectionTitle', { index: s.order, title: s.title }) }}
+            </RouterLink>
+          </h2>
+          <KeyTakeaways :points="s.keyTakeaways" :heading-id="`takeaways-${s.order}`" />
+        </article>
+
+        <div class="course-end" data-test="takeaways-end">
+          <RouterLink v-if="examOpen" :to="{ name: 'exam', params: { courseId: course.id } }" class="exam-link" data-test="take-exam">
+            {{ course.status === 'VALIDATED' ? t('course.retakeExam') : t('course.takeExam') }} →
+          </RouterLink>
+          <p v-else class="hint exam-locked" data-test="exam-locked">
+            {{ t('course.examLocked', { read: readCount, total: allSections.length }) }}
+          </p>
+        </div>
+      </template>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import KeyTakeaways from '../components/KeyTakeaways.vue'
+import * as api from '../services/api'
+import { prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'
+import { t } from '../i18n'
+
+const route = useRoute()
+const course = ref(null)
+const loading = ref(false)
+const error = ref(null)
+
+const allSections = computed(() => course.value?.sections ?? [])
+const sections = computed(() => sectionsWithTakeaways(course.value))
+// Même règle que la page du cours : l'examen exige d'avoir lu toutes les sections (sauf cours validé). Consulter
+// le récapitulatif ne marque aucune section comme lue.
+const readCount = computed(() => {
+  const read = new Set(course.value?.readSections ?? [])
+  return allSections.value.filter((s) => read.has(s.order)).length
+})
+const examOpen = computed(() => course.value?.status === 'VALIDATED' || readCount.value === allSections.value.length)
+
+async function load() {
+  loading.value = true
+  error.value = null
+  course.value = null
+  try {
+    course.value = await api.getCourse(route.params.courseId)
+  } catch (e) {
+    // 401 : l'interception globale (installGuards) ferme la session et renvoie à la connexion.
+    if (e.status !== 401) error.value = e
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(() => route.params.courseId, (id) => id && load(), { immediate: true })
+</script>

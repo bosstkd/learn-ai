@@ -31,6 +31,13 @@ X, _ = make_blobs(n_samples=500, centers=4, n_features=5, random_state=0)  # lab
 X_scaled = StandardScaler().fit_transform(X)
 ```
 
+### Key takeaways
+
+- Unsupervised learning finds structure in unlabelled inputs $X$, with no target $y$.
+- The three main tasks are clustering, dimensionality reduction and anomaly detection.
+- With no ground truth, validate results with internal scores, visual inspection and domain experts.
+- Scale features before any distance-based method, otherwise large-valued columns dominate every distance.
+
 ## Clustering
 
 **k-means** is the classic algorithm. You choose the number of clusters $k$, and the algorithm
@@ -65,6 +72,14 @@ k-means assumes roughly spherical clusters of similar size. Alternatives:
   dendrogram you can cut at any level.
 - **Gaussian mixture models** give soft, probabilistic cluster memberships.
 
+### Key takeaways
+
+- The k-means algorithm alternates assigning points to the nearest centroid and moving each centroid to the mean of its points.
+- The k-means objective is inertia, the sum of squared distances to the closest centroid.
+- Choose $k$ with the elbow of the inertia curve or by maximising the silhouette score.
+- The k-means algorithm assumes roughly spherical clusters of similar size.
+- DBSCAN finds clusters of any shape without $k$ and labels isolated points as noise.
+
 ## Dimensionality reduction
 
 Real datasets can have hundreds or thousands of features. In high dimensions distances become less
@@ -92,6 +107,14 @@ preprocessing step.
 In modern AI systems, **embeddings** produced by neural networks play a similar role: they map text or
 images to dense vectors where geometry reflects meaning. Clustering and PCA are often applied on top of
 those embeddings.
+
+### Key takeaways
+
+- In high dimensions, distances become less meaningful: this is the curse of dimensionality.
+- PCA projects onto orthogonal components ordered by the variance they capture.
+- The principal components are the eigenvectors of the covariance matrix.
+- `PCA(n_components=0.95)` keeps enough components to retain 95% of the variance.
+- Non-linear methods such as t-SNE and UMAP are for visualisation, not for general preprocessing.
 
 ## Anomaly detection
 
@@ -122,20 +145,17 @@ networks whose reconstruction error is high for unusual inputs.
 The `contamination` parameter sets the expected share of anomalies and therefore the threshold. Tune it
 with domain experts, and evaluate on a small labelled sample when you can.
 
-## Key takeaways
-
-- Unsupervised learning finds structure in unlabelled data: clusters, compact representations, outliers.
-- Scale features before any distance-based method.
-- k-means needs $k$ and likes round clusters; DBSCAN finds arbitrary shapes and noise.
-- PCA keeps maximum variance in fewer dimensions; t-SNE and UMAP are for visualisation.
-- Isolation Forest flags points that are easy to isolate.
-- Validate results with domain knowledge, since there is no ground truth.
-- Unsupervised methods often feed supervised ones: cluster labels, PCA components or anomaly scores
-  can become new features.
-
-**Self-check:**
+### Self-check
 
 1. Why does k-means give poor clusters on unscaled data?
 2. What does `PCA(n_components=0.95)` keep?
 3. Why are anomalies isolated faster by random splits?
 4. When would you choose DBSCAN rather than k-means?
+
+### Key takeaways
+
+- Anomaly detection learns what normal data looks like and flags what does not fit.
+- A z-score rule flags values with $|z| > 3$, but only suits a single bell-shaped feature.
+- Isolation Forest flags points isolated after very few random splits as anomalies.
+- Local Outlier Factor, centroid distance and autoencoder reconstruction error are other options.
+- The `contamination` parameter sets the expected share of anomalies; tune it with domain experts.

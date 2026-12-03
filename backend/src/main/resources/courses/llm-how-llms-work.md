@@ -30,6 +30,13 @@ Tokens matter in practice because almost everything is measured in tokens:
 Tokenisation also explains some odd behaviours. A model may struggle to count the letters in a word
 or to reverse a string, because it never sees the individual characters, only token IDs.
 
+### Key takeaways
+
+- LLMs read tokens, subword units from a fixed vocabulary, each mapped to an embedding.
+- Byte Pair Encoding repeatedly merges the most frequent adjacent pair into a new token.
+- For English, one token is about 4 characters or 0.75 words.
+- Prices, context limits and latency are all counted in tokens.
+
 ## Pre-training: predicting the next token
 
 An LLM is a decoder-only Transformer trained on a simple objective: **next-token prediction**. Given
@@ -57,6 +64,13 @@ Remember that an LLM has a **knowledge cutoff**: it only knows what was in its t
 not look things up unless you give it the information, which is the motivation for retrieval-augmented
 generation (covered in a later lesson).
 
+### Key takeaways
+
+- Pre-training is next-token prediction on huge corpora with a cross-entropy loss.
+- Pre-training is self-supervised: the labels are the next tokens of the text itself.
+- Instruction tuning and preference tuning turn a base model into a helpful assistant.
+- An LLM has a knowledge cutoff and only knows what was in its training data.
+
 ## Context windows
 
 The **context window** is the maximum number of tokens the model can process in one call, including
@@ -83,6 +97,13 @@ print(fits(prompt_tokens=120_000, max_output=4_000, window=128_000))  # True
 
 During generation, the model reuses previously computed keys and values (the **KV cache**) so that
 each new token only requires computing attention for one new position.
+
+### Key takeaways
+
+- The context window holds both the input and the generated output.
+- An LLM remembers nothing between calls except what you send again.
+- Long conversations cost more and run slower, so truncate or summarise the history.
+- Long context is not perfect recall: put key instructions at the beginning or the end.
 
 ## Sampling: from probabilities to text
 
@@ -116,17 +137,15 @@ Use a low temperature for extraction, classification or code; a higher one for b
 outputs are sampled, the same prompt can give different answers: design your application and your
 tests with this non-determinism in mind.
 
-## Key takeaways
-
-- Text becomes **tokens** (subword units); limits, prices and latency are counted in tokens.
-- **Pre-training** = next-token prediction on huge corpora with a cross-entropy loss.
-- **Instruction tuning** and **preference tuning** turn a base model into an assistant.
-- The **context window** holds input + output; the model remembers nothing else between calls.
-- **Temperature**, **top-k** and **top-p** control how the next token is sampled.
-- LLMs have a **knowledge cutoff** and can produce fluent but wrong answers.
-
-Self-check questions:
+### Self-check
 
 1. Why might a model fail to count the letters in a long word?
 2. What happens to the output distribution when the temperature goes towards 0?
 3. Why does a long chat conversation become slower and more expensive?
+
+### Key takeaways
+
+- Text is generated autoregressively, one token at a time, from the logits of each step.
+- Temperature below 1 sharpens the distribution; above 1 flattens it; towards 0 it becomes greedy.
+- Top-k keeps the $k$ most likely tokens; top-p keeps the smallest set reaching probability $p$.
+- Use a low temperature for extraction and code, and design tests for non-deterministic outputs.

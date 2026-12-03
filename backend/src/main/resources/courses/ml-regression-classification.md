@@ -46,6 +46,14 @@ Practical tips:
   (L2) or **Lasso** (L1) regularisation helps.
 - Look at the **residuals** $y_i - \hat{y}_i$: visible patterns mean the model misses structure.
 
+### Key takeaways
+
+- Linear regression predicts $\mathbf{w}^\top \mathbf{x} + b$ and minimises the mean squared error.
+- Each weight gives the change in prediction when its feature increases by one unit, all others fixed.
+- The MSE of a linear model is convex, so the normal equation and gradient descent reach the same answer.
+- Polynomial or interaction features let a linear model fit curves while staying linear in its weights.
+- Scale features, use Ridge or Lasso against multicollinearity, and check the residuals for patterns.
+
 ## Logistic regression
 
 For classification, we need probabilities, not unbounded numbers. **Logistic regression** takes the
@@ -87,6 +95,14 @@ Moving the threshold trades **precision** for **recall**: a fraud detector may a
 alarms to miss fewer frauds. Logistic regression is fast, usually well calibrated and interpretable, which
 makes it the go-to **baseline** for classification. A logistic regression is also exactly a neural
 network with a single neuron and a sigmoid activation.
+
+### Key takeaways
+
+- Logistic regression applies the sigmoid $\sigma(z) = 1 / (1 + e^{-z})$ to a linear score to output a probability.
+- Despite its name, logistic regression is a classification model with a linear decision boundary.
+- It is trained by minimising binary cross-entropy, which heavily penalises confident wrong predictions.
+- Moving the threshold away from 0.5 trades precision for recall.
+- Fast, interpretable and usually well calibrated, it is the go-to baseline for classification.
 
 ## Decision trees
 
@@ -131,6 +147,13 @@ print(export_text(tree, feature_names=list(feature_names)))
 print(tree.score(X_test, y_test))
 ```
 
+### Key takeaways
+
+- A decision tree asks a sequence of yes/no questions about the features until it reaches a leaf.
+- Splits are chosen greedily to make child nodes pure; a pure node has Gini impurity $G = 0$.
+- Trees are easy to explain, need no feature scaling and capture non-linear interactions.
+- An unrestricted tree memorises the training set, so limit `max_depth` or `min_samples_leaf`, or prune it.
+
 ## Ensembles: bagging and boosting
 
 An **ensemble** combines many models to get a stronger one. Trees are ideal building blocks because
@@ -171,19 +194,17 @@ print(forest.score(X_test, y_test), boost.score(X_test, y_test))
 A good workflow: start with a linear or logistic baseline, then try a random forest, then gradient
 boosting, and keep the more complex model only if it clearly wins on validation data.
 
-## Key takeaways
-
-- Linear regression predicts $\mathbf{w}^\top \mathbf{x} + b$ and minimises mean squared error.
-- Logistic regression applies a sigmoid to a linear score, outputs probabilities and minimises
-  cross-entropy; the threshold trades precision for recall.
-- Decision trees split on features to create pure leaves; they are interpretable but overfit easily.
-- Bagging (random forests) averages independent trees to reduce variance.
-- Boosting (gradient boosting) adds trees sequentially to correct errors and reduce bias.
-- Always start with a simple baseline before reaching for ensembles.
-
-**Self-check:**
+### Self-check
 
 1. Why is logistic regression called a classification model despite its name?
 2. What does a Gini impurity of 0 tell you about a node?
 3. Which ensemble method mainly reduces variance, and which mainly reduces bias?
 4. Why do tree-based models not need feature scaling?
+
+### Key takeaways
+
+- Bagging trains models independently on resamples and averages them, which mainly reduces variance.
+- A random forest is bagging of deep trees where each split considers a random subset of features.
+- Boosting adds small trees sequentially to correct the current errors, which mainly reduces bias.
+- Gradient boosting needs careful tuning and early stopping on a validation set to avoid overfitting.
+- Start with a linear or logistic baseline and keep a complex model only if it clearly wins on validation data.

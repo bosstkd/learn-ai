@@ -23,6 +23,13 @@ notify the customer". When the steps are fixed and known, a simple **workflow** 
 calls) is cheaper, faster and easier to test. A good rule of thumb: start with the simplest design that
 works and add autonomy only when it clearly pays off.
 
+### Key takeaways
+
+- **Tool use** lets a model emit a structured request; your code executes the tool and returns the result.
+- An **agent** is a loop where the model chooses an action, observes the result and repeats until done.
+- Almost every agent combines a **model**, **tools** and a **loop** with memory of actions and observations.
+- Prefer a fixed **workflow** when the steps are known; add autonomy only when it clearly pays off.
+
 ## Defining tools
 
 Most model APIs describe tools with a **JSON Schema**: a name, a natural-language description and the
@@ -54,6 +61,13 @@ Good tool design follows a few principles:
 - **Small, typed inputs**: enums and required fields reduce invalid calls.
 - **Useful outputs**: return concise, structured data and readable error messages such as
   `"No order found with id 42"` so the model can recover.
+
+### Key takeaways
+
+- Tools are described by a name, a natural-language description and a **JSON Schema** of their arguments.
+- The description is the only thing the model reads to decide when and how to use a tool.
+- The model never runs code: your application validates the **tool call**, runs the function and returns a **tool result**.
+- Good tools have one clear job, precise descriptions, small typed inputs and readable error messages.
 
 ## The agent loop
 
@@ -91,6 +105,14 @@ Several patterns build on this loop:
 Keep the loop observable: log every model call, tool call, argument and result. When an agent misbehaves,
 this **trace** is your main debugging tool.
 
+### Key takeaways
+
+- The agent loop calls the model, executes requested tools, appends results and repeats until a final answer.
+- Always stop the loop with a safety limit such as `max_steps`.
+- **ReAct** alternates reasoning and acting, using each **observation** to plan the next move.
+- Common patterns built on the loop are planning, routing, orchestrator and workers, and memory.
+- Log every model call, tool call, argument and result: the **trace** is your main debugging tool.
+
 ## Reliability, safety and cost
 
 Agents fail in ways a single model call does not. Errors compound: if each step is 95% reliable, a
@@ -114,17 +136,16 @@ Finally, **evaluate** agents like any other system. Build a set of realistic tas
 run the agent on them after every prompt or tool change, and track success rate, number of steps, latency
 and cost. An agent that is slightly less clever but predictable and cheap is usually the better product.
 
-## Key takeaways
-
-- **Tool use** lets a model request actions; your code executes them and returns the results.
-- An **agent** is a loop: model decides, tool acts, **observation** feeds the next decision.
-- Clear tool names, descriptions and **schemas** matter as much as the prompt.
-- Prefer a fixed **workflow** when steps are known; use agents when the path is open-ended.
-- Always add **guardrails**: limits, validation, **least privilege** and human approval for risky actions.
-- Treat tool output as untrusted: **prompt injection** is a real attack.
-
-Self-check questions:
+### Self-check
 
 1. Who actually executes a tool call: the model or your application?
 2. Why does reliability drop as the number of agent steps grows?
 3. Name two guardrails you would add before letting an agent send emails.
+
+### Key takeaways
+
+- Errors compound: ten steps at 95% reliability succeed only about 60% of the time.
+- **Guardrails** include step and budget limits, argument validation, timeouts and retries.
+- Apply **least privilege** to tools and require human approval for irreversible actions.
+- Tool output is untrusted input: **prompt injection** can hide instructions in pages or emails.
+- Evaluate agents on realistic tasks, tracking success rate, number of steps, latency and cost.

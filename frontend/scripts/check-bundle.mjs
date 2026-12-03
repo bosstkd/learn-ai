@@ -21,16 +21,37 @@ function only(prefix, ext) {
 const course = only('CourseView-', '.js')
 const katex = only('katex-', '.js')
 const entry = files.find((f) => /^index-.*\.js$/.test(f) && readFileSync(join(dir, f), 'utf8').includes('CourseView-'))
+/**
+ * Morceaux chargés avec la page de cours : CourseView et ses imports STATIQUES (morceaux partagés avec d'autres pages
+ * paresseuses, par exemple le rendu Markdown commun à la page récapitulative des points clés), hors morceau
+ * d'entrée (déjà chargé) ; les imports dynamiques (KaTeX, langages) en sont exclus.
+ */
+function staticClosure(start) {
+  const seen = new Set()
+  const pending = [start]
+  while (pending.length) {
+    const file = pending.pop()
+    if (seen.has(file)) continue
+    seen.add(file)
+    const code = readFileSync(join(dir, file), 'utf8')
+    for (const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*)["']\.\/([\w.-]+\.js)["']/g)) {
+      if (!/^index-/.test(m[1]) && files.includes(m[1])) pending.push(m[1])
+    }
+  }
+  return [...seen]
+}
+
 if (course) {
-  const code = readFileSync(join(dir, course), 'utf8')
+  const loaded = staticClosure(course)
+  const code = loaded.map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
   // Le code d'analyse du plugin @vscode/markdown-it-katex (quelques ko) y est, sans KaTeX, pour détecter les
   // formules (frontend/mathRules.mjs) ; la bibliothèque KaTeX elle-même (« KaTeX parse error ») ne doit pas y être.
   if (code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
   if (!code.includes('math_inline')) errors.push(`${course} does not contain the formula detection rules`)
   if (code.includes('nonlocal')) errors.push(`${course} embeds the Python highlighting language`)
-  const size = gzipKb(course)
+  const size = loaded.reduce((sum, f) => sum + gzipKb(f), 0)
   if (size > LIMITS.courseViewGzipKb) errors.push(`${course} is ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb})`)
-  console.log(`${course}: ${statSync(join(dir, course)).size} bytes, ${size.toFixed(1)} kB gzip`)
+  console.log(`${loaded.join(' + ')}: ${loaded.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)} bytes, ${size.toFixed(1)} kB gzip`)
 }
 if (katex && !readFileSync(join(dir, katex), 'utf8').includes('KaTeX parse error')) errors.push(`${katex} does not contain KaTeX`)
 if (!entry) errors.push('entry chunk not found')

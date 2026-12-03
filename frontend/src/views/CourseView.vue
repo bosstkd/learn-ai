@@ -27,6 +27,7 @@
           <span v-if="sections.length" data-test="course-reading">
             {{ tn('course.sections', sections.length) }}
           </span>
+          <RouterLink v-if="hasTakeaways" :to="takeawaysRoute" data-test="course-takeaways-link">{{ t('course.allTakeaways') }}</RouterLink>
         </p>
       </header>
 
@@ -61,9 +62,13 @@
           </div>
           <h2 :id="`section-title-${current.order}`" data-test="section-title">{{ current.title }}</h2>
           <MarkdownContent :source="current.markdown" />
+          <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
 
           <div v-if="isLast" class="course-end" data-test="course-end">
             <p>{{ t('course.end') }}</p>
+            <p v-if="hasTakeaways">
+              <RouterLink :to="takeawaysRoute" data-test="review-takeaways">{{ t('course.reviewTakeaways') }} →</RouterLink>
+            </p>
             <RouterLink v-if="examOpen" :to="{ name: 'exam', params: { courseId: course.id } }" class="exam-link" data-test="take-exam">
               {{ course.status === 'VALIDATED' ? t('course.retakeExam') : t('course.takeExam') }} →
             </RouterLink>
@@ -90,9 +95,10 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
+import KeyTakeaways from '../components/KeyTakeaways.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel } from '../components/statuses'
+import { durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'
 import { t, tn } from '../i18n'
 
 const route = useRoute()
@@ -110,6 +116,9 @@ const readSet = ref(new Set())
 const readCount = computed(() => sections.value.filter((s) => readSet.value.has(s.order)).length)
 const examOpen = computed(() => course.value?.status === 'VALIDATED' || readCount.value === sections.value.length)
 const breakdown = computed(() => durationBreakdown(course.value?.duration))
+// Page récapitulative des points clés (story #26), proposée si au moins une section en a.
+const hasTakeaways = computed(() => sectionsWithTakeaways(course.value).length > 0)
+const takeawaysRoute = computed(() => ({ name: 'course-takeaways', params: { courseId: course.value?.id } }))
 
 // La section affichée est portée par l'URL (?section=2) : rechargement et partage gardent la position.
 const index = computed(() => {

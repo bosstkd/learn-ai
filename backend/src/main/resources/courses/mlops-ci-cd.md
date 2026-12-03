@@ -24,6 +24,14 @@ A mature ML system typically has three automated loops:
 
 You do not need all three on day one. Start with CI on the code, then automate training, then deployment.
 
+### Key takeaways
+
+- **CI** builds and tests every change; **CD** automatically ships changes that pass the checks.
+- ML CI/CD must handle three moving parts: **code**, **data** and **models**.
+- Automation brings consistency, speed and safety compared with manual deployments.
+- A mature ML system has three loops: **CI**, **continuous training (CT)** and **CD**.
+- Start with CI on the code, then automate training, then deployment.
+
 ## Testing ML code and data
 
 An ML test suite has several layers, from fast to slow:
@@ -57,6 +65,14 @@ change moves the prediction the right way (higher debt should not lower the defa
 
 Keep CI fast: use small samples and fixed seeds on pull requests, and run expensive full training in a
 separate, scheduled pipeline.
+
+### Key takeaways
+
+- Test in layers: unit tests, **data validation**, model tests and integration tests.
+- **Data validation** checks schema, types, ranges, missing values and row counts of incoming data.
+- **Invariance tests** check that irrelevant changes, such as a customer's name, do not change the prediction.
+- **Directional tests** check that a meaningful change moves the prediction the right way.
+- Keep CI fast with small samples and fixed seeds; run full training in a separate scheduled pipeline.
 
 ## Automating training and deployment
 
@@ -100,6 +116,13 @@ The CD part then takes over: build the serving image, deploy it to **staging**, 
 tests, and promote it to **production**, often with a canary rollout. Every artefact is tagged with the
 Git commit and model version so any deployment can be traced and rolled back.
 
+### Key takeaways
+
+- A CI pipeline is a set of jobs defined in a file committed with the code, such as a GitHub Actions workflow.
+- **Continuous training** pulls and validates data, trains, evaluates, logs and registers a candidate model.
+- CD builds the serving image, deploys to **staging**, runs tests, then promotes to **production**.
+- Tag every artefact with the Git commit and model version so deployments can be traced and rolled back.
+
 ## Quality gates and governance
 
 Automation is only safe if the pipeline knows when to stop. A **quality gate** is an automatic check that
@@ -124,18 +147,17 @@ Good governance also means: secrets stored in the CI system's secret manager (ne
 reproducible environments pinned in lock files or images, and an audit trail linking each production
 model to its data, code, pipeline run and approver.
 
-## Key takeaways
-
-- ML CI/CD must handle three moving parts: **code**, **data** and **models**.
-- Test in layers: unit tests, **data validation**, model and **behavioural tests**, integration tests.
-- Keep pull request checks fast; run full training in scheduled **continuous training** pipelines.
-- Deploy through **staging** with traceable versions and gradual rollouts.
-- **Quality gates** compare the candidate with the **champion** and block bad models automatically.
-- Keep secrets in the CI secret manager and trace every deployment to its commit and model version.
-
-Self-check questions:
+### Self-check
 
 1. Give one example of a directional test for a loan default model.
 2. Why compare a candidate with the champion instead of only using a fixed threshold?
 3. Which steps would you run on every pull request, and which on a schedule?
 4. What does an invariance test check?
+
+### Key takeaways
+
+- A **quality gate** automatically blocks promotion when a condition fails.
+- Compare the candidate with the **champion** on the same test set, not only with a fixed threshold.
+- Check important **slices** and operational budgets such as model size, latency and memory.
+- High-impact models may require a **manual approval** with the evaluation report attached.
+- Keep secrets in the CI secret manager and link each production model to its data, code, run and approver.

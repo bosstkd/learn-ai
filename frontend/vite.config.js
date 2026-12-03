@@ -21,6 +21,9 @@ export default defineConfig({
       output: {
         // KaTeX (JS) dans un morceau nommé, chargé seulement par une section qui contient une formule.
         manualChunks(id) {
+          // Assistants CommonJS de Rollup (partagés par highlight.js, markdown-it et KaTeX) : morceau à part, sinon
+          // ils atterrissent dans « katex » et la page de cours importe KaTeX statiquement.
+          if (id.includes('commonjsHelpers')) return 'commonjs-helpers'
           if (/node_modules\/(katex|@vscode\/markdown-it-katex)\//.test(id)) return 'katex'
         }
       }

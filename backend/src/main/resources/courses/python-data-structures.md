@@ -30,6 +30,13 @@ height, width = shape     # unpacking
 
 > **Remember:** list = shopping list you keep editing; tuple = coordinates carved in stone.
 
+### Key takeaways
+
+- A list is an ordered, mutable collection: `append` adds an item and `scores[0] = x` replaces one.
+- Indexing starts at `0`, and negative indexes such as `scores[-1]` count from the end.
+- Slicing uses `start:stop:step` with `stop` excluded; `scores[::-1]` gives a reversed copy.
+- A tuple cannot be modified; use it for fixed groups of values such as a matrix shape.
+
 ## Dictionaries and sets
 
 A **dictionary** maps unique keys to values. Lookups by key are very fast, whatever the size.
@@ -63,6 +70,14 @@ Sets support algebra: `a | b` (union), `a & b` (intersection), `a - b` (differen
 | Look up a value by name | `dict` |
 | Unique items, fast `in` test | `set` |
 
+### Key takeaways
+
+- A dictionary maps unique keys to values, and lookups by key are very fast.
+- `config.get("lr", 0.01)` returns a default value when the key is missing.
+- A set stores unique values without order, ideal for deduplication and membership tests.
+- Sets support union `a | b`, intersection `a & b` and difference `a - b`.
+- Use lists for ordered items, dicts for lookups by key and sets for unique values.
+
 ## Comprehensions
 
 A **comprehension** builds a new collection from an existing one in a single, readable expression.
@@ -88,6 +103,7 @@ expression on the left*.
 
 ### Key takeaways
 
-1. Lists and dicts cover 90% of your needs.
-2. Use sets for uniqueness and fast membership.
-3. Comprehensions replace simple loops that build collections.
+- Comprehensions replace simple loops that build collections.
+- The pattern `[x * x for x in range(5) if x % 2 == 0]` adds an optional filter.
+- The same syntax builds dictionaries `{w: len(w) for w in words}` and sets.
+- If a comprehension no longer fits on one line, write a regular `for` loop instead.

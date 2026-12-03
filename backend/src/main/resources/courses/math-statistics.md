@@ -36,6 +36,14 @@ print(df.corr())
 The single outlier pulls the mean far above the median. A large gap between the two is a quick sign
 of a **skewed** distribution, which often calls for a log transform before modelling.
 
+### Key takeaways
+
+- The mean $\bar{x}$ is sensitive to extreme values, while the median is robust to outliers.
+- Standard deviation and IQR measure spread; the IQR is often used to flag outliers.
+- The Pearson coefficient $r$ lies between -1 and 1 and measures linear association only.
+- Correlation is not causation: two variables can rise together for a shared reason.
+- A large gap between mean and median signals a skewed distribution, often fixed with a log transform.
+
 ## Sampling and estimation
 
 We almost never observe a whole **population** (all customers, all possible images). We observe a
@@ -73,6 +81,14 @@ sample = rng.choice(population, size=400)
 print(sample.mean(), sample.std(ddof=1) / np.sqrt(len(sample)))
 ```
 
+### Key takeaways
+
+- A statistic computed on a sample estimates a population parameter such as the true mean $\mu$.
+- A sample must be representative; selection bias, survivorship bias and distribution shift produce biased models.
+- The standard error of the mean is $\mathrm{SE}(\bar{x}) = s / \sqrt{n}$.
+- Precision grows with $\sqrt{n}$: four times the data halves the standard error.
+- The central limit theorem makes the sample mean approximately normal for large $n$.
+
 ## Confidence intervals
 
 A point estimate such as "the mean session length is 12.4 minutes" hides its uncertainty. A
@@ -105,6 +121,14 @@ print(f"95% CI for the mean: [{low:.2f}, {high:.2f}]")
 
 Confidence intervals are very useful when comparing models: if model A scores 0.84 and model B scores
 0.85 on a small test set, overlapping intervals warn you that the difference may be noise.
+
+### Key takeaways
+
+- A 95% interval for a mean with a large sample is approximately $\bar{x} \pm 1.96 \times s / \sqrt{n}$.
+- A 95% interval comes from a procedure that captures the true value in about 95% of repeated samples.
+- The true mean is fixed, and the interval is random, not the other way round.
+- The bootstrap resamples the data with replacement and works for almost any statistic, such as a median or F1 score.
+- Overlapping intervals on a small test set warn that a gap between two models may be noise.
 
 ## Hypothesis testing
 
@@ -141,19 +165,16 @@ $\alpha = 0.05$, you expect one false positive by chance alone. Corrections such
 (divide $\alpha$ by the number of tests) help. Finally, statistical significance is not practical
 significance: a tiny improvement can be significant with millions of users and still be worthless.
 
-## Key takeaways
-
-- Describe data first: mean versus median, standard deviation, IQR, correlation.
-- A sample must be representative; biased samples produce biased models.
-- The standard error shrinks with $\sqrt{n}$: four times the data halves the error.
-- A 95% confidence interval comes from a procedure that captures the true value 95% of the time; the
-  bootstrap works for almost any statistic.
-- A p-value is the probability of data this extreme under $H_0$, not the probability that $H_0$ is
-  true.
-- Watch for multiple testing and for effects that are significant but too small to matter.
-
-**Self-check:**
+### Self-check
 
 1. Why is the median preferred to the mean for describing salaries?
 2. How many times more data do you need to divide the standard error by three?
 3. Your A/B test gives $p = 0.03$. What exactly does that number mean?
+
+### Key takeaways
+
+- A p-value is the probability of data at least this extreme if $H_0$ were true, not the probability that $H_0$ is true.
+- If $p < \alpha$, reject $H_0$; otherwise you fail to reject it, which does not prove it.
+- A Type I error is a false positive with rate $\alpha$; a Type II error is a missed effect with rate $\beta$.
+- Testing many variants invites p-hacking; Bonferroni divides $\alpha$ by the number of tests.
+- A statistically significant effect can still be too small to matter in practice.

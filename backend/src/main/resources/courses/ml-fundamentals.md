@@ -30,6 +30,14 @@ the environment changes (fraud patterns), or when you have lots of data and want
 it. It is a poor fit when a simple rule works, when errors are unacceptable and unexplainable, or when
 you have no relevant data.
 
+### Key takeaways
+
+- Machine learning infers rules from examples instead of having a developer write them by hand.
+- A model is a function $f_\theta$ whose parameters are learned by minimising a loss over the training set.
+- Features are the inputs, the label is the value to predict, and inference applies the trained model to new data.
+- Hyperparameters are chosen before training, whereas parameters are learned during training.
+- Machine learning is a poor fit when a simple rule works or when you have no relevant data.
+
 ## Supervised vs unsupervised learning
 
 The main families of machine learning differ by the kind of data they learn from.
@@ -74,6 +82,14 @@ segments = km.labels_
 Labels are often the most expensive part of a project, so the choice between paradigms is as much a
 budget question as a technical one.
 
+### Key takeaways
+
+- Supervised learning uses labelled examples: regression predicts numbers, classification predicts categories.
+- Unsupervised learning finds structure without labels: clustering, dimensionality reduction and anomaly detection.
+- Self-supervised learning creates labels from the data itself, which is how large language models are pre-trained.
+- In scikit-learn, `fit` learns, then `predict` or `transform` applies the model.
+- Labels are often the most expensive part of a project, so the choice of paradigm is also a budget question.
+
 ## Bias, variance and overfitting
 
 The goal of ML is **generalisation**: performing well on new data, not just on the training set. Two
@@ -117,6 +133,14 @@ for degree in [1, 4, 15]:
 Typically, degree 1 scores poorly on both sets (underfitting), degree 4 does well on both, and degree
 15 scores almost perfectly on training data but badly on test data (overfitting).
 
+### Key takeaways
+
+- The goal is generalisation: performing well on new data, not just on the training set.
+- Underfitting means high bias: training and test errors are both high.
+- Overfitting means high variance: training error is very low, but test error is much higher.
+- For squared error, expected error = bias squared + variance + irreducible noise.
+- More complexity usually lowers bias but raises variance; the best model minimises their sum.
+
 ## Fighting overfitting and underfitting
 
 The first step is diagnosis: compare training and validation scores. A **learning curve**, which
@@ -158,19 +182,17 @@ for alpha in [0.01, 1, 100]:
     print(alpha, scores.mean())
 ```
 
-## Key takeaways
-
-- A model is a function with parameters learned from examples by minimising a loss.
-- Supervised learning uses labels (regression, classification); unsupervised learning finds structure
-  without labels (clustering, dimensionality reduction).
-- Underfitting = high bias, poor scores everywhere; overfitting = high variance, large train/test gap.
-- Expected error = bias squared + variance + irreducible noise.
-- More data, simpler models, regularisation and ensembles fight overfitting.
-- Tune hyperparameters on validation data, never on the test set.
-
-**Self-check:**
+### Self-check
 
 1. Is predicting tomorrow's temperature a regression or a classification task?
 2. Training accuracy is 99% and validation accuracy is 70%. What is happening, and what would you try?
 3. What happens to bias and variance when you increase the regularisation strength $\lambda$?
 4. Why must the test set stay untouched until the very end of a project?
+
+### Key takeaways
+
+- Compare training and validation scores, for example with a learning curve, to diagnose the problem.
+- Against underfitting, use a more expressive model, better features and less regularisation.
+- Against overfitting, get more data, simplify the model, add regularisation or use ensembles.
+- Ridge adds an L2 penalty $\lambda \lVert \mathbf{w} \rVert_2^2$; Lasso (L1) can push weights to exactly zero.
+- Tune hyperparameters such as $\lambda$ on validation data or with cross-validation, never on the test set.

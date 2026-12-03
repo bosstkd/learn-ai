@@ -455,7 +455,12 @@ Exemple de réponse 200 :
       "title": "Why Python for AI engineering",
       "markdown": "Python is the working language of AI engineering...\n\n```python\nprint(\"Hello, AI engineer!\")\n```\n",
       "wordCount": 196,
-      "readingMinutes": 1
+      "readingMinutes": 1,
+      "keyTakeaways": [
+        "Python is the interface; fast native code does the maths.",
+        "Use scripts for repeatable work and notebooks for exploration.",
+        "Indentation is part of the syntax: four spaces group code instead of braces."
+      ]
     }
   ],
   "readSections": [1]
@@ -465,7 +470,8 @@ Exemple de réponse 200 :
 - `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté déclarée : voir `GET /api/roadmap`), `examMinutes` (1 minute par question posée à un passage de l'examen, soit 5, 0 sans examen).
 - `readSections` : numéros (`order`) des sections déjà lues par l'apprenant ; l'examen s'ouvre quand toutes le sont.
 - `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `duration.readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
-- Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
+- Chaque section compte au plus 800 mots (`wordCount`, points clés compris) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
+- `keyTakeaways` : les 3 à 5 points clés qui terminent la section, en anglais (Markdown en ligne : code entre accents graves, gras, formules `$...$`), dans l'ordre ; ils ne figurent pas dans `markdown`. L'interface les affiche dans un encadré « Key takeaways » à la fin de la section et les regroupe sur la page récapitulative du cours (`/courses/{id}/takeaways`, qui lit cette même réponse).
 
 En cas de 403, `missingPrerequisites` liste les cours prérequis manquants (étape et cours, identifiants et titres), dans l'ordre du parcours, ainsi que les étapes requises sans aucun cours (`emptyStep: true`, `courseId` et `courseTitle` à `null`) ; `errors` reste vide (il est réservé aux erreurs par champ).
 

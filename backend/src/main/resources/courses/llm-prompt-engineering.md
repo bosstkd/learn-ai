@@ -36,6 +36,13 @@ Other habits that help: tell the model what to do rather than only what not to d
 ("If the answer is not in the text, reply 'unknown'") to reduce invented answers; and put the most
 important instructions at the start or at the end of long prompts.
 
+### Key takeaways
+
+- A prompt is a specification: write, version and test it like code.
+- State the task, the audience, the constraints and the output format.
+- Use delimiters to separate instructions from data.
+- Give the model a way out, such as replying 'unknown', to reduce invented answers.
+
 ## Few-shot examples
 
 Instructions describe the task; **examples** show it. Providing a few input/output pairs inside the
@@ -65,6 +72,13 @@ For tasks that need reasoning (multistep maths, planning), asking the model to *
 before giving its final answer, known as **chain-of-thought** prompting, often improves accuracy. If
 your application only needs the final result, ask for the reasoning and the answer in separate,
 clearly labelled parts so that your code can extract the answer.
+
+### Key takeaways
+
+- Few-shot prompting puts input/output examples in the prompt; zero-shot uses none.
+- In-context learning infers the pattern from examples without updating any weights.
+- Keep examples diverse, consistent and few, because every example costs tokens on each call.
+- Chain-of-thought prompting can improve accuracy on multistep reasoning.
 
 ## Structured outputs
 
@@ -99,6 +113,13 @@ Good practices:
 
 Use a **low temperature** for extraction and classification to make outputs more stable.
 
+### Key takeaways
+
+- Ask for JSON that follows a precise schema, then validate it before use.
+- Structured output features constrain decoding to a schema; JSON mode only guarantees valid JSON.
+- Function calling returns the name and arguments of a function that your code executes.
+- Plan for failures: retry with the error message or fall back to a safe default.
+
 ## Iterating, testing and security
 
 Prompts are **iterated**, not written once. A reliable workflow:
@@ -119,19 +140,15 @@ system prompt". Mitigations include delimiting untrusted data, never giving the 
 permissions than needed, validating outputs, and requiring human confirmation for sensitive actions.
 No prompt alone is a complete defence.
 
-## Key takeaways
-
-- A prompt is a **specification**: state task, audience, constraints and output format.
-- Use **delimiters** to separate instructions from data, and give the model a way to say "unknown".
-- **Few-shot** examples teach format and style through **in-context learning**; keep them diverse and
-  consistent.
-- **Chain-of-thought** can improve multistep reasoning.
-- Ask for **JSON with a schema**, use structured output features, and always **validate**.
-- Iterate with an **evaluation set** and version your prompts.
-- Treat inputs as untrusted: **prompt injection** is a real risk.
-
-Self-check questions:
+### Self-check
 
 1. What is the difference between zero-shot and few-shot prompting?
 2. Why should you validate a model's JSON output even when you asked for JSON?
 3. How would you check that a new prompt version is really better than the old one?
+
+### Key takeaways
+
+- Iterate on prompts with an evaluation set of 20 to 100 realistic inputs.
+- Change one thing at a time and measure the results on the whole set.
+- Keep prompts in version control and re-run the evaluation when the prompt or model changes.
+- Treat user content and retrieved documents as untrusted: prompt injection is a real risk.

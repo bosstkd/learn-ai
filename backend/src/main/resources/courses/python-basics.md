@@ -23,9 +23,9 @@ print("Hello, AI engineer!")
 
 ### Key takeaways
 
-1. Python is the interface; fast native code does the maths.
-2. Use scripts for repeatable work and notebooks for exploration.
-3. Indentation is part of the syntax.
+- Python is the interface; fast native code does the maths.
+- Use scripts for repeatable work and notebooks for exploration.
+- Indentation is part of the syntax: four spaces group code instead of braces.
 
 ## Variables and types
 
@@ -64,6 +64,14 @@ print(f"{model_name} has {layers} layers, lr={learning_rate}")
 What does `type(3 / 2)` return? A `float` (`1.5`): the `/` operator always produces a float. Use `//`
 for integer division (`3 // 2 == 1`) and `%` for the remainder.
 
+### Key takeaways
+
+- A variable is a name attached to a value, created with `=` and no declaration keyword.
+- Python is dynamically typed: the type belongs to the value, inspected with `type()`.
+- Convert explicitly with `int()`, `float()` and `str()`; type hints are not enforced at runtime.
+- The `/` operator always returns a float; `//` divides to an integer and `%` gives the remainder.
+- Build readable messages with f-strings such as `f"{name} has {layers} layers"`.
+
 ## Control flow
 
 Programs make decisions with `if`, `elif` and `else`:
@@ -100,6 +108,13 @@ Comparison operators are `==`, `!=`, `<`, `<=`, `>`, `>=`; combine conditions wi
 
 > **Mnemonic — "IF-FOR-WHILE":** *if* decides once, *for* walks a collection, *while* waits for a condition.
 
+### Key takeaways
+
+- Make decisions with `if`, `elif` and `else`, combining conditions with `and`, `or`, `not`.
+- A `for` loop walks any sequence; `range(n)` produces the numbers from 0 to n-1.
+- A `while` loop repeats as long as its condition is true.
+- Use `break` to leave a loop early and `continue` to skip to the next iteration.
+
 ## Functions
 
 A function packages reusable logic. Define it with `def`, give it parameters, and `return` a result:
@@ -127,10 +142,12 @@ train(lr=0.01)          # keyword argument
 The text in triple quotes is a **docstring**: tools and `help()` display it. Write one for every function you
 share with others.
 
+You are now ready for the exam: variables, types, control flow and functions.
+
 ### Key takeaways
 
-1. `def name(params) -> type:` then an indented body.
-2. `return` sends a value back; without it the function returns `None`.
-3. Prefer small functions that do one thing — they are easier to test.
-
-You are now ready for the exam: variables, types, control flow and functions.
+- Define a function with `def name(params) -> type:` followed by an indented body.
+- `return` sends a value back; without it the function returns `None`.
+- Default values and keyword arguments such as `train(lr=0.01)` make calls readable.
+- Write a docstring in triple quotes for every function you share; `help()` displays it.
+- Prefer small functions that do one thing — they are easier to test.

@@ -92,7 +92,12 @@ class CourseContentIntegrationTest {
                 .andExpect(jsonPath("$.sections[0].title").value("Why Python for AI engineering"))
                 .andExpect(jsonPath("$.sections[0].markdown").value(Matchers.containsString("```python")))
                 .andExpect(jsonPath("$.sections[0].wordCount").value(Matchers.lessThanOrEqualTo(800)))
-                .andExpect(jsonPath("$.sections[0].readingMinutes").value(Matchers.lessThanOrEqualTo(5)));
+                .andExpect(jsonPath("$.sections[0].readingMinutes").value(Matchers.lessThanOrEqualTo(5)))
+                // Story #26 : l'encadré de fin de section est exposé à part, hors du Markdown.
+                .andExpect(jsonPath("$.sections[0].keyTakeaways.length()").value(Matchers.both(
+                        Matchers.greaterThanOrEqualTo(3)).and(Matchers.lessThanOrEqualTo(5))))
+                .andExpect(jsonPath("$.sections[0].keyTakeaways[0]").value(Matchers.not(Matchers.emptyString())))
+                .andExpect(jsonPath("$.sections[0].markdown").value(Matchers.not(Matchers.containsString("Key takeaways"))));
     }
 
     @Test
@@ -160,6 +165,11 @@ class CourseContentIntegrationTest {
             assertThat(content.getSections()).isNotEmpty().allSatisfy(s -> {
                 assertThat(s.wordCount()).isBetween(1, CourseMarkdown.MAX_SECTION_WORDS);
                 assertThat(s.readingMinutes()).isBetween(1, 5);
+                // Story #26 : chaque section se termine par 3 à 5 points clés ; plus de section « Key takeaways ».
+                assertThat(s.keyTakeaways()).as("%s / %s", content.getId(), s.title())
+                        .hasSizeBetween(CourseMarkdown.MIN_KEY_TAKEAWAYS, CourseMarkdown.MAX_KEY_TAKEAWAYS)
+                        .allSatisfy(point -> assertThat(point).isNotBlank());
+                assertThat(s.title()).isNotEqualToIgnoringCase(CourseMarkdown.KEY_TAKEAWAYS_HEADING);
             });
         }
     }
@@ -211,7 +221,7 @@ class CourseContentIntegrationTest {
     void seedingIsIdempotentAndRemovesDeletedContent() throws Exception {
         Map<String, String> defaults = seeder.readDefault();
         try {
-            seeder.load(Map.of("python-basics", "## Only\nShort text."));
+            seeder.load(Map.of("python-basics", "## Only\nShort text.\n### Key takeaways\n- One.\n- Two.\n- Three.\n"));
             assertThat(contentRepository.findAll()).extracting(CourseContent::getId).containsExactly("python-basics");
             mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                     .andExpect(jsonPath("$.sections.length()").value(1))

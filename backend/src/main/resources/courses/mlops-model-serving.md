@@ -24,6 +24,13 @@ mismatch between the two, called **training-serving skew**, is one of the most c
 quality loss. Package the preprocessing with the model (for example as a single pipeline object) instead of
 rewriting it in the serving code.
 
+### Key takeaways
+
+- Use **online** inference for low latency, **batch** for large scheduled scoring and **streaming** for events.
+- If nobody needs the answer within seconds, batch is simpler, cheaper and easier to debug.
+- **Training-serving skew** happens when serving preprocessing differs from training preprocessing.
+- Package the preprocessing with the model instead of rewriting it in the serving code.
+
 ## Exposing a model behind an API
 
 For online inference, the classic approach is to wrap the model in a small web service. In Python,
@@ -64,6 +71,13 @@ For large deep learning models and LLMs, dedicated **inference servers** (such a
 vLLM) add GPU management, **dynamic batching** of concurrent requests and optimised runtimes. The API
 contract stays the same: request in, prediction out.
 
+### Key takeaways
+
+- **FastAPI** wraps a model in a web service and validates inputs with type hints.
+- Load the model once at startup, never inside the request handler.
+- Validate inputs with a schema, return the **model version** and expose a **health endpoint**.
+- Inference servers such as Triton, TorchServe or vLLM add GPU management and **dynamic batching**.
+
 ## Packaging with containers
 
 "It works on my machine" is not acceptable in production. A **container** packages the code, the model,
@@ -97,6 +111,14 @@ Some good practices:
 Containers are then deployed on an orchestrator such as Kubernetes or a managed container service, which
 handles **scaling** (more replicas when traffic grows), restarts and rolling updates.
 
+### Key takeaways
+
+- A **container** packages code, model, Python version and dependencies into one reproducible image.
+- Use a slim base image, pinned dependencies and image tags with real versions, never only `latest`.
+- Copy `requirements.txt` before the code so Docker can cache the dependency layer.
+- Run as a non-root user and pass secrets as environment variables, not inside the image.
+- Orchestrators such as Kubernetes handle scaling, restarts and rolling updates.
+
 ## Batch jobs and safe rollouts
 
 A **batch inference job** is often just a script run on a schedule by a workflow tool (cron, Airflow,
@@ -128,18 +150,17 @@ For online services, never replace a model blindly. Safer **rollout strategies**
 Finally, measure what matters for serving: **latency percentiles** (p50, p95, p99), throughput, error
 rate and cost per thousand predictions.
 
-## Key takeaways
-
-- Choose the pattern first: **online** for low latency, **batch** for large scheduled scoring, **streaming** for events.
-- Reuse the exact training preprocessing to avoid **training-serving skew**.
-- Load the model once, validate inputs, return the model version and expose a health check.
-- **Containers** make serving reproducible; tag images with real versions.
-- Roll out new models gradually with **shadow**, **canary** or **blue-green** strategies.
-- Make batch jobs **idempotent** and watch **p95** and p99 latency, not just the average.
-
-Self-check questions:
+### Self-check
 
 1. Would you serve nightly email recommendations online or in batch? Why?
 2. What is training-serving skew, and how do you prevent it?
 3. What is the difference between a shadow deployment and a canary release?
 4. Why should the model be loaded at startup rather than inside the request handler?
+
+### Key takeaways
+
+- A batch inference job is often a script run on a schedule by a workflow tool.
+- Make batch jobs **idempotent**: rerunning the same date overwrites results instead of duplicating them.
+- **Shadow deployment** logs the new model's answers on live traffic without returning them to users.
+- **Canary**, **A/B** and **blue-green** rollouts limit risk and make rollback fast.
+- Track **latency percentiles** (p50, p95, p99), throughput, error rate and cost per thousand predictions.

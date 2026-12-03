@@ -27,6 +27,13 @@ A useful mental model is to monitor in layers:
 Problems usually appear in the lower layers first. Catching them there gives you time to act before users
 or revenue are affected.
 
+### Key takeaways
+
+- Models can degrade without any code change because **the world changes**.
+- **Data drift** changes the input distribution; **concept drift** changes the link between inputs and target.
+- Data quality issues and **training-serving skew** also cause silent degradation.
+- Monitor in layers: system health, input data, model outputs, then business and quality metrics.
+
 ## Detecting drift
 
 Drift detection compares a **reference** distribution (usually the training or validation data) with a
@@ -62,6 +69,14 @@ suddenly flags 30%, something has changed, even before you know the true labels.
 Remember that drift is a signal, not a verdict. Seasonal patterns are normal; set thresholds with
 historical data and investigate before retraining automatically.
 
+### Key takeaways
+
+- Drift detection compares a **reference** distribution with a recent **production window**.
+- **PSI** sums $(c_i - r_i)\ln(c_i / r_i)$ over bins: below 0.1 is stable, above 0.25 is a significant shift.
+- The **Kolmogorov-Smirnov test** measures the largest gap between two cumulative distributions.
+- Watch new categories and the **prediction distribution**, which can warn you before labels arrive.
+- Drift is a signal, not a verdict: set thresholds with historical data and investigate before retraining.
+
 ## Measuring quality in production
 
 Drift tells you that inputs changed; it does not tell you whether the model is still correct. For that
@@ -84,6 +99,13 @@ prompt injection attempts.
 
 To make all this possible, **log every prediction** with a request ID, timestamp, model version, inputs
 (or a privacy-safe summary) and output. Without these logs, you cannot debug, evaluate or retrain.
+
+### Key takeaways
+
+- Drift does not prove the model is wrong: measuring quality needs **ground truth labels**, which often arrive late.
+- Combine **delayed evaluation**, **proxy metrics**, human review and online experiments.
+- Evaluate LLM applications with a fixed evaluation set, automatic checks, **LLM-as-a-judge** and user feedback.
+- **Log every prediction** with a request ID, timestamp, model version, inputs and output.
 
 ## Alerts, costs and the feedback loop
 
@@ -109,17 +131,16 @@ be to fix a broken pipeline, retrain on recent data through the continuous train
 to the previous model version in the registry. Each incident should improve your tests and alerts so the
 same problem is caught earlier next time.
 
-## Key takeaways
-
-- Models degrade because the world changes: **data drift**, **concept drift** and quality issues.
-- **Monitor in layers**: system health, input data, predictions, then business quality.
-- Compare production windows with a reference using statistics such as **PSI** or the **KS test**.
-- Labels arrive late: combine **delayed evaluation**, **proxy metrics**, human review and A/B tests.
-- **Log every prediction** with its model version; track cost per request and tokens for LLMs.
-- **Alerts** must be actionable and close the **feedback loop**: retraining, fixes or rollback.
-
-Self-check questions:
+### Self-check
 
 1. What is the difference between data drift and concept drift?
 2. Why can the prediction distribution warn you before labels are available?
 3. Name two ways to reduce the cost of an LLM feature without changing its quality much.
+
+### Key takeaways
+
+- Turn key metrics into dashboards and **alerts** with clear thresholds and owners.
+- Alert only on what requires action to avoid **alert fatigue**.
+- Track cost per request, GPU utilisation and, for LLMs, input and output tokens.
+- Reduce costs with caching, routing to smaller models, batching and shorter prompts.
+- Close the **feedback loop**: fix pipelines, retrain or roll back, then improve tests and alerts.

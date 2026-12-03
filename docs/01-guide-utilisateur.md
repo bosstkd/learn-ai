@@ -155,9 +155,19 @@ Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un 
 2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **12 min**) et le nombre de sections. La durée estimée additionne le temps de lecture, le temps de pratique des exemples de code à reproduire (selon leur longueur : environ 1 minute plus 1 minute par tranche de 5 lignes ; davantage pour un exercice que l'auteur a marqué difficile) et le temps de l'examen (environ 1 minute par question) ; son détail est affiché entre parenthèses, par exemple **(6 min reading · 2 min practice · 5 min exam)**. C'est la même valeur que dans la roadmap.
 3. Le cours est rédigé en anglais et découpé en sections courtes, chacune lisible en 5 minutes au plus. La mention **Section 2 of 4 · 2 min read** indique où vous en êtes et le temps de lecture de la section ; une fine barre de progression la complète.
 4. Pour avancer, cliquez sur **Next →** ; pour revenir en arrière, sur **← Previous**. Le sommaire (à gauche, ou au-dessus sur un petit écran) liste toutes les sections avec leur durée : cliquez sur l'une d'elles pour y aller directement. Les sections déjà parcourues y sont marquées en vert.
-5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas, ainsi que des encadrés « Remember » et des points clés (« Key takeaways ») pour retenir l'essentiel rapidement.
-6. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés, puis cliquez sur **Take the exam →** (ou **Retake the exam →** pour un cours déjà validé).
-7. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
+5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas et des encadrés « Remember ».
+6. Chaque section se termine par un encadré bleu **Key takeaways** : 3 à 5 points clés, en anglais, qui résument l'essentiel de ce que vous venez de lire. Relisez-les avant de passer à la section suivante, en essayant d'abord de vous les rappeler de mémoire.
+7. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés, puis cliquez sur **Take the exam →** (ou **Retake the exam →** pour un cours déjà validé).
+8. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
+
+### Page récapitulative des points clés
+
+Le lien **All key takeaways** de l'en-tête du cours (ou **Review the key takeaways of every section →** à la dernière section) ouvre une page qui regroupe les points clés de toutes les sections du cours, section par section. C'est l'outil idéal pour réviser avant l'examen ou plusieurs jours après :
+
+1. Lisez le titre d'une section et essayez de vous rappeler ce qu'elle enseigne avant de lire ses points.
+2. Si un point vous surprend, cliquez sur le titre de la section (par exemple **2. Variables and types**) pour la rouvrir.
+3. En bas de page, **Take the exam →** mène à l'examen si toutes les sections ont été lues ; sinon, un message indique combien de sections restent à lire. Consulter cette page ne marque aucune section comme lue.
+4. **← Back to the course** ramène à la page du cours.
 
 Chaque section affichée est enregistrée comme la dernière section ouverte du cours (bouton **Continue** de la roadmap) et marquée comme lue. Ouvrir un cours disponible le marque comme commencé : sur la roadmap, sa pastille et celle de son étape passent à **In progress**. Le cours n'est validé (pastille **Validated**) qu'après la réussite de son examen.
 

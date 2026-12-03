@@ -181,3 +181,21 @@ export function inlineCodeParts(text) {
   if (rest) parts.push({ text: rest, code: false })
   return parts
 }
+
+/**
+ * Markdown d'une liste de points clés (story #26) : un élément de liste par point (Markdown en ligne : code,
+ * gras, formules). Un point qui commencerait comme un marqueur de liste (« 3. », « - ») est échappé pour rester
+ * du texte.
+ */
+export function takeawaysMarkdown(points) {
+  return (points ?? [])
+    .map((p) => String(p).trim().replace(/\s*\n\s*/g, ' '))
+    .filter((p) => p.length > 0)
+    .map((p) => `- ${p.replace(/^(\d+)([.)])/, '$1\\$2').replace(/^([-*+])(\s)/, '\\$1$2')}`)
+    .join('\n')
+}
+
+/** Sections d'un cours qui ont des points clés (page récapitulative), dans l'ordre du cours. */
+export function sectionsWithTakeaways(course) {
+  return (course?.sections ?? []).filter((s) => Array.isArray(s.keyTakeaways) && s.keyTakeaways.length > 0)
+}

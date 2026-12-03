@@ -39,6 +39,13 @@ Here `embed` stands for any embedding model call. Two rules: use the **same mode
 and queries (vectors from different models are not comparable), and re-embed everything if you change
 model.
 
+### Key takeaways
+
+- An embedding is a dense vector that represents the meaning of a piece of content.
+- Texts with similar meaning get close embeddings, even when they share no words.
+- Similarity is usually cosine similarity, which is the dot product for normalised vectors.
+- Use the same embedding model for documents and queries, and re-embed everything if it changes.
+
 ## Vector search
 
 To search a collection, you embed every document once and store the vectors. At query time you embed
@@ -62,6 +69,13 @@ Pure vector search can miss exact matches such as product codes, error messages 
 **Hybrid search** combines vector similarity with classic keyword scoring (such as BM25) and merges
 the two rankings. A **reranker**, a slower but more precise model that scores each (query, document)
 pair, can then reorder the top candidates.
+
+### Key takeaways
+
+- Vector search embeds the query and returns the k nearest neighbours.
+- Approximate nearest neighbour indexes such as HNSW trade a little recall for large speed-ups.
+- Vector databases store vectors with text and metadata, and filters restrict each search.
+- **Hybrid search** adds keyword scoring, and **reranking** reorders the top candidates.
 
 ## Retrieval-augmented generation
 
@@ -97,6 +111,13 @@ def answer(question: str, k: int = 4) -> str:
 RAG reduces **hallucinations**, keeps answers up to date without retraining, and makes them
 verifiable through citations. Updating knowledge is as simple as re-indexing a document.
 
+### Key takeaways
+
+- RAG fetches relevant information at query time and puts it in the prompt.
+- Indexing: load and clean documents, split them into chunks, embed and store them.
+- Querying: retrieve the top-k chunks, build the prompt, generate a grounded answer with citations.
+- RAG reduces hallucinations and keeps answers up to date without retraining.
+
 ## Making RAG work in practice
 
 Most RAG failures come from **retrieval**, not from the LLM: if the right chunk is not retrieved, the
@@ -117,20 +138,15 @@ model cannot answer correctly. Points to watch:
 - answer metrics: **faithfulness** (is every claim supported by the sources?) and **relevance** (does
   it answer the question?), graded by people or by an LLM judge.
 
-## Key takeaways
-
-- An **embedding** maps content to a vector; similar meaning = high **cosine similarity**.
-- Use the **same embedding model** for documents and queries.
-- **Vector search** returns the k nearest neighbours; **ANN** indexes such as HNSW make it fast at
-  scale.
-- **Hybrid search** and **reranking** improve on pure vector search.
-- **RAG** = retrieve relevant chunks, put them in the prompt, generate a grounded answer with
-  citations.
-- Most RAG problems are **retrieval** problems: tune chunking, top-k and queries, and measure
-  recall@k and faithfulness.
-
-Self-check questions:
+### Self-check
 
 1. Why can semantic search find a document that shares no words with the query?
 2. What is the trade-off made by approximate nearest neighbour indexes?
 3. Your RAG assistant gives a wrong answer: what would you check first?
+
+### Key takeaways
+
+- Most RAG failures come from retrieval, not from the LLM.
+- Tune chunk size, top-k and query rewriting to improve retrieval.
+- Filter by metadata so that users never retrieve documents they may not see.
+- Evaluate retrieval with recall@k and answers with faithfulness and relevance.

@@ -37,6 +37,13 @@ def numerical_derivative(f, x, h=1e-6):
 print(numerical_derivative(f, 2.0))  # about 7.0, since f'(x) = 2x + 3
 ```
 
+### Key takeaways
+
+- A derivative is a slope: how fast a function changes when its input changes.
+- Positive means increasing, negative means decreasing, and zero means locally flat.
+- Power rule: $\frac{d}{dx} x^n = n x^{n-1}$; also $\frac{d}{dx} e^x = e^x$ and $\frac{d}{dx} \ln x = \frac{1}{x}$.
+- A finite difference $\frac{f(x + h) - f(x - h)}{2h}$ checks a derivative or handwritten gradient code numerically.
+
 ## Partial derivatives and the gradient
 
 Real models have many parameters, so the loss is a function of many variables, for example
@@ -65,6 +72,14 @@ steepest descent. At a minimum of a smooth function, the gradient is the zero ve
 For a model with a million weights, the gradient of the loss is a vector of a million numbers, one per
 weight. Each number answers the question: "if I nudge this weight up slightly, does the loss go up or
 down, and by how much?"
+
+### Key takeaways
+
+- A partial derivative changes one variable and keeps the others fixed, treated as constants.
+- The gradient $\nabla f$ stacks all partial derivatives into a vector.
+- The gradient points towards steepest ascent, so $-\nabla f$ points towards steepest descent.
+- At a minimum of a smooth function, the gradient is the zero vector.
+- A model with a million weights has a gradient of a million numbers, one per weight.
 
 ## The chain rule
 
@@ -100,6 +115,13 @@ y = (3 * x + 1) ** 2
 y.backward()
 print(x.grad)  # tensor(42.) = 6 * (3 * 2 + 1)
 ```
+
+### Key takeaways
+
+- The chain rule multiplies local derivatives along a composition: $\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}$.
+- The sigmoid $\sigma(z) = \frac{1}{1 + e^{-z}}$ has the derivative $\sigma(z)(1 - \sigma(z))$.
+- Backpropagation is the chain rule applied systematically from the loss back to every weight.
+- Frameworks such as PyTorch compute gradients with automatic differentiation, for example `y.backward()`.
 
 ## Gradient descent
 
@@ -139,19 +161,17 @@ per parameter.
 Loss surfaces of deep networks are not convex, so gradient descent finds a good **local minimum**
 rather than a guaranteed global one. In practice, these solutions work very well.
 
-## Key takeaways
-
-- A derivative is a slope: how fast a function changes when its input changes.
-- A partial derivative changes one variable and keeps the others fixed.
-- The gradient stacks all partial derivatives and points towards steepest ascent.
-- The chain rule multiplies local derivatives along a composition; backpropagation is the chain rule
-  applied to a network.
-- Gradient descent updates parameters with $\mathbf{w} \leftarrow \mathbf{w} - \eta \nabla L$.
-- The learning rate controls the step size: too small is slow, too large diverges.
-
-**Self-check:**
+### Self-check
 
 1. What is the gradient of $f(x, y) = x^2 + 2xy$?
 2. Why do we move in the direction of $-\nabla L$ rather than $+\nabla L$?
 3. What symptom suggests the learning rate is too large?
 4. How would you check a handwritten gradient function numerically?
+
+### Key takeaways
+
+- Gradient descent updates parameters with $\mathbf{w} \leftarrow \mathbf{w} - \eta \nabla L$.
+- The learning rate controls the step size: too small is slow, too large diverges.
+- Stochastic gradient descent uses a small random mini-batch per step: noisier but much cheaper.
+- Optimisers such as momentum and Adam smooth the steps and adapt the learning rate per parameter.
+- On non-convex loss surfaces, gradient descent finds a good local minimum, not a guaranteed global one.
