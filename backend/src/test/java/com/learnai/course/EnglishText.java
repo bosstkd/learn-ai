@@ -1,5 +1,7 @@
 package com.learnai.course;
 
+import com.learnai.markdown.ProseMarkdown;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -119,11 +121,6 @@ public final class EnglishText {
     /** Répétitions grammaticalement correctes. */
     private static final Set<String> ALLOWED_REPEATS = Set.of("that", "had", "is", "very", "bye");
 
-    private static final Pattern FENCED_CODE = Pattern.compile("(?ms)^\\s{0,3}(`{3,}|~{3,}).*?^\\s{0,3}\\1[^\\n]*$");
-    private static final Pattern DISPLAY_MATH = Pattern.compile("(?s)\\$\\$.*?\\$\\$");
-    private static final Pattern INLINE_MATH = Pattern.compile("\\$[^$\\n]+\\$");
-    private static final Pattern INLINE_CODE = Pattern.compile("`[^`\\n]*`");
-    private static final Pattern LINK_TARGET = Pattern.compile("\\]\\([^)]*\\)");
     private static final Pattern WORD = Pattern.compile("[\\p{L}']+");
     /** Mot répété : même mot (insensible à la casse) séparé seulement par des blancs. */
     private static final Pattern REPEATED = Pattern.compile("(?i)\\b(\\p{L}+)[ \\t]+\\1\\b");
@@ -138,14 +135,12 @@ public final class EnglishText {
     private EnglishText() {
     }
 
-    /** Texte rédigé, sans blocs de code, formules, code en ligne, cibles de liens ni locutions latines. */
+    /**
+     * Texte rédigé, sans blocs de code, formules, code en ligne, cibles de liens ni locutions latines. Le découpage
+     * du Markdown est {@link ProseMarkdown} : le MÊME que celui du contrôle grammatical (content-check).
+     */
     static String prose(String markdown) {
-        String text = FENCED_CODE.matcher(markdown.replace("\r\n", "\n")).replaceAll(" ");
-        text = DISPLAY_MATH.matcher(text).replaceAll(" ");
-        // Formule ou code en ligne -> jeton neutre « 0 » (pas un mot) : « an `x` file » ne devient pas « an file ».
-        text = INLINE_MATH.matcher(text).replaceAll(" 0 ");
-        text = INLINE_CODE.matcher(text).replaceAll(" 0 ");
-        text = LINK_TARGET.matcher(text).replaceAll("] ");
+        String text = ProseMarkdown.prose(markdown);
         for (String phrase : LOAN_PHRASES) {
             text = Pattern.compile("(?i)\\b" + Pattern.quote(phrase) + "\\b").matcher(text).replaceAll(" ");
         }

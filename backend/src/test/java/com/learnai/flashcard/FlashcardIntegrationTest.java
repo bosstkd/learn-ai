@@ -76,6 +76,15 @@ class FlashcardIntegrationTest {
     @Autowired
     private FlashcardService service;
 
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongo;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private org.springframework.core.io.support.ResourcePatternResolver resolver;
+
     private String userId;
     private String token;
 
@@ -259,5 +268,88 @@ class FlashcardIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // --- Plafond de nouvelles cartes par jour (dette « pas de plafond ») ---
+
+    @Test
+    void aPlacementThatValidatesManyCoursesOnlyAddsTheDailyNumberOfNewCards() throws Exception {
+        for (String course : java.util.List.of("python-basics", "python-data-structures", "python-oop-and-modules")) {
+            validate(course);
+        }
+        int all = java.util.stream.Stream.of("python-basics", "python-data-structures", "python-oop-and-modules")
+                .mapToInt(c -> exams.find(c).orElseThrow().questions().size()).sum();
+        assertThat(all).isGreaterThan(20);
+        JsonNode session = due();
+        assertThat(session.get("newPerDay").asInt()).isEqualTo(20);
+        assertThat(session.get("dueCount").asInt()).isEqualTo(20);
+        assertThat(session.get("newCount").asInt()).isEqualTo(20);
+        assertThat(session.get("newLaterCount").asInt()).isEqualTo(all - 20);
+        assertThat(dashboardCount()).isEqualTo(20);
+
+        // Chaque nouvelle carte révisée consomme le plafond du jour ; au-delà, une nouvelle carte est refusée.
+        for (JsonNode card : session.get("cards")) {
+            rate(card.get("id").asText(), "GOOD").andExpect(status().isOk());
+        }
+        assertThat(states.findAll()).allSatisfy(s -> assertThat(s.introducedAt()).isNotNull());
+        JsonNode after = due();
+        assertThat(after.get("dueCount").asInt()).isZero();
+        assertThat(after.get("newLaterCount").asInt()).isEqualTo(all - 20);
+        assertThat(dashboardCount()).isZero();
+        String waiting = cards.findByCourseIdIn(java.util.List.of("python-oop-and-modules")).get(0).id();
+        rate(waiting, "GOOD").andExpect(status().isConflict());
+
+        // Le lendemain (introductions datées de la veille), le plafond est de nouveau disponible.
+        Instant yesterday = Instant.now().minus(Duration.ofDays(1));
+        mongo.updateMulti(new org.springframework.data.mongodb.core.query.Query(),
+                new org.springframework.data.mongodb.core.query.Update().set("introducedAt", yesterday),
+                ReviewState.class);
+        JsonNode nextDay = due();
+        assertThat(nextDay.get("newCount").asInt()).isEqualTo(Math.min(20, all - 20));
+        rate(waiting, "GOOD").andExpect(status().isOk());
+    }
+
+    // --- Cartes rédigées et états orphelins (dette « contenu dérivé des examens ») ---
+
+    @Test
+    void authoredCardsAreSeededAfterTheExamCardsAndRemovedCardsTakeTheirReviewStatesAlong() throws Exception {
+        AuthoredFlashcards authored = new AuthoredFlashcards(objectMapper, resolver, exams,
+                "classpath*:flashcards-it/*.json");
+        FlashcardSeeder withAuthored = new FlashcardSeeder(exams, authored, cards, mongo);
+        try {
+            int bank = exams.find(COURSE).orElseThrow().questions().size();
+            assertThat(withAuthored.load()).isEqualTo(2);
+            Flashcard slicing = cards.findById(Flashcard.authoredIdOf(COURSE, "slicing")).orElseThrow();
+            assertThat(slicing.authored()).isTrue();
+            assertThat(slicing.position()).isEqualTo(bank);
+            assertThat(slicing.back()).isEqualTo("A new list with the items at index 1 and 2");
+
+            validate(COURSE);
+            JsonNode session = due();
+            assertThat(session.get("dueCount").asInt()).isEqualTo(bank + 2);
+            assertThat(session.get("cards").get(bank).get("id").asText()).isEqualTo(slicing.id());
+            rate(slicing.id(), "GOOD").andExpect(status().isOk());
+            rate(Flashcard.idOf(COURSE, "types"), "GOOD").andExpect(status().isOk());
+            // État laissé par une version antérieure (carte disparue avant cette correction).
+            states.save(new ReviewState(ReviewState.key(userId, "python-basics:gone"), userId, "python-basics:gone",
+                    COURSE, 1, 1, 2.5, Instant.now(), Instant.now(), Rating.GOOD, 1));
+        } finally {
+            seeder.load(); // fichiers livrés : la carte rédigée disparaît
+        }
+        assertThat(cards.findById(Flashcard.authoredIdOf(COURSE, "slicing"))).isEmpty();
+        assertThat(states.findById(ReviewState.key(userId, Flashcard.authoredIdOf(COURSE, "slicing")))).isEmpty();
+        assertThat(states.findById(ReviewState.key(userId, "python-basics:gone"))).isEmpty();
+        assertThat(states.findById(ReviewState.key(userId, Flashcard.idOf(COURSE, "types")))).isPresent();
+    }
+
+    @Test
+    void shippedAuthoredCardsAreInEnglish() throws Exception {
+        AuthoredFlashcards shipped = new AuthoredFlashcards(objectMapper, resolver, exams,
+                "classpath*:flashcards/*.json");
+        shipped.decks().forEach((courseId, deck) -> deck.cards().forEach(card -> {
+            String text = card.front() + "\n" + card.back() + "\n" + (card.explanation() == null ? "" : card.explanation());
+            assertThat(com.learnai.course.EnglishText.problems(text, com.learnai.course.EnglishText.exceptionsFor(courseId)))
+                    .as("%s/%s", courseId, card.id()).filteredOn(p -> !p.startsWith("too few English")).isEmpty();
+        }));
     }
 }

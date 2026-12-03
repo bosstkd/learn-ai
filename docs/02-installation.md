@@ -79,14 +79,17 @@
 | `MAIL_ALERT_WEBHOOK_TIMEOUT` | `PT10S` | Délai maximal d'un appel au webhook (asynchrone : aucune requête utilisateur n'attend) ; échec journalisé en erreur |
 | `MAIL_RETRY_DELAY` | `PT1M` | Délai avant la première nouvelle tentative, doublé à chaque échec (1, 2, 4, 8, 16 min par défaut) |
 | `MAIL_OUTBOX_POLL_INTERVAL` | `PT30S` | Intervalle de reprise des emails dus (nouvelles tentatives, envois interrompus par un redémarrage) |
-| `EMAIL_VERIFICATION_TTL` | `P1D` | Durée de validité d'un lien de vérification |
+| `EMAIL_VERIFICATION_TTL` | `P1D` | Durée de validité d'un lien de vérification ; la durée écrite dans l'email en découle (« expires in 24 hours ») |
 | `EMAIL_VERIFICATION_RESEND_COOLDOWN` | `PT1M` | Délai minimal entre deux envois de lien pour un même compte (confirmation, avis « compte existant », réinitialisation du mot de passe) |
-| `PASSWORD_RESET_TTL` | `PT1H` | Durée de validité du lien « mot de passe oublié » (usage unique) |
+| `PASSWORD_RESET_TTL` | `PT1H` | Durée de validité du lien « mot de passe oublié » (usage unique) ; la durée écrite dans l'email en découle (« expires in 1 hour ») |
 | `UNVERIFIED_ACCOUNT_RETENTION` | `P7D` | Un compte jamais confirmé est supprimé après cette durée (comptée depuis l'inscription), une fois son dernier lien expiré ; l'adresse redevient libre. Au moins `EMAIL_VERIFICATION_TTL`. |
 | `UNVERIFIED_ACCOUNT_PURGE_INTERVAL` | `PT1H` | Intervalle de la purge des comptes jamais confirmés |
 | `APP_PUBLIC_URL` | `http://localhost:5173/` | Adresse publique de l'interface, préfixe compris, utilisée dans les liens des emails. **URL absolue obligatoire** (`http://` ou `https://`, ex. `https://learnai.example.org/`) : le backend refuse de démarrer avec un simple chemin. Le lien ne dépend jamais de l'en-tête `Host` de la requête (falsifiable). |
 | `EXAM_PATTERN` | `classpath*:exams/*.json` | Examens des cours (un fichier JSON par cours, nom = identifiant du cours), validés au démarrage. |
-| `EXAM_RETRY_DELAY` | `PT10M` | Délai (ISO-8601) après un examen échoué avant de pouvoir le repasser (`PT0S` = aucun). |
+| `EXAM_RETRY_DELAY` | `PT10M` | Délai (ISO-8601) après un examen échoué avant de pouvoir le repasser (`PT0S` = aucun). L'écran d'examen affiche cette valeur (renvoyée par l'API), jamais une durée figée. |
+| `FLASHCARDS_NEW_PER_DAY` | `20` | Nombre maximal de nouvelles flashcards présentées par jour et par apprenant (toutes roadmaps confondues, au moins 1) ; les révisions dues ne sont jamais plafonnées. |
+| `FLASHCARD_PATTERN` | `classpath*:flashcards/*.json` | Flashcards rédigées en plus de celles tirées des examens (un fichier facultatif `<courseId>.json` par cours, voir `05-redaction-des-cours.md`) ; fichier invalide => démarrage refusé. |
+| `PLACEMENT_KEY_SWEEP_INTERVAL` | `PT1M` | Intervalle auquel chaque instance renomme les positionnements écrits sous l'ancienne clé (pendant un déploiement progressif, par une instance d'une version antérieure). |
 | `FLASHCARDS_DAY_ZONE` | `UTC` | Fuseau horaire (identifiant IANA, par exemple `Europe/Paris`) qui définit le « jour » des révisions de flashcards : une carte devient à réviser à minuit dans ce fuseau. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 

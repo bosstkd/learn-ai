@@ -60,4 +60,64 @@ class FlashcardDeckTest {
                 new Flashcard("python-basics:len", "python-basics", "len", 1,
                         "Which built-in gives the length of a list?", "len()", "len works on any sequence."));
     }
+
+    /** Dette « pas de plafond » : les révisions dues passent toutes, les nouvelles au-delà du reste attendent. */
+    @Test
+    void theDailyLimitHoldsBackNewCardsButNeverDueReviews() {
+        Flashcard a1 = card("a", "1", 0);
+        Flashcard a2 = card("a", "2", 1);
+        Flashcard a3 = card("a", "3", 2);
+        Flashcard b1 = card("b", "1", 0);
+        Flashcard b2 = card("b", "2", 1);
+        List<ReviewState> states = List.of(state(b2, NOW.minus(Duration.ofDays(1))));
+        List<Flashcard> cards = List.of(a1, a2, a3, b1, b2);
+
+        FlashcardDeck.Session two = FlashcardDeck.session(List.of("a", "b"), cards, states, NOW, 2);
+        assertThat(two.cards()).extracting(d -> d.card().id()).containsExactly("b:2", "a:1", "a:2");
+        assertThat(two.newLater()).isEqualTo(2);
+
+        FlashcardDeck.Session none = FlashcardDeck.session(List.of("a", "b"), cards, states, NOW, -3);
+        assertThat(none.cards()).extracting(d -> d.card().id()).containsExactly("b:2");
+        assertThat(none.newLater()).isEqualTo(4);
+
+        assertThat(FlashcardDeck.session(List.of("a", "b"), cards, states, NOW, 100).cards()).hasSize(5);
+    }
+
+    @Test
+    void cardsIntroducedTodayAreCountedFromTheirFirstReview() {
+        Flashcard a1 = card("a", "1", 0);
+        Instant today = Instant.parse("2026-12-03T00:00:00Z");
+        ReviewState old = state(a1, NOW);
+        ReviewState introducedYesterday = new ReviewState("u|x", "u", "x", "a", 1, 1, 2.5, NOW, NOW, Rating.GOOD, 1,
+                today.minusSeconds(1));
+        ReviewState introducedToday = new ReviewState("u|y", "u", "y", "a", 1, 1, 2.5, NOW, NOW, Rating.GOOD, 1,
+                today);
+        assertThat(FlashcardRoadmapState.introducedSince(List.of(old, introducedYesterday, introducedToday), today))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void authoredCardsHaveTheirOwnIdsAndInvalidFilesAreRejected() {
+        AuthoredFlashcards.Deck deck = new AuthoredFlashcards.Deck("python-basics", List.of(
+                new AuthoredFlashcards.Card("slicing", "Front?", "Back", null)));
+        AuthoredFlashcards.validate(deck, "python-basics", true);
+        assertThat(Flashcard.authoredIdOf("python-basics", "slicing")).isEqualTo("python-basics:card-slicing");
+
+        org.assertj.core.api.ThrowableAssert.ThrowingCallable[] invalid = {
+            () -> AuthoredFlashcards.validate(deck, "other", true),
+            () -> AuthoredFlashcards.validate(deck, "python-basics", false),
+            () -> AuthoredFlashcards.validate(new AuthoredFlashcards.Deck("python-basics", List.of()),
+                    "python-basics", true),
+            () -> AuthoredFlashcards.validate(new AuthoredFlashcards.Deck("python-basics", List.of(
+                    new AuthoredFlashcards.Card("Bad Id", "F?", "B", null))), "python-basics", true),
+            () -> AuthoredFlashcards.validate(new AuthoredFlashcards.Deck("python-basics", List.of(
+                    new AuthoredFlashcards.Card("a", "F?", "B", null), new AuthoredFlashcards.Card("a", "G?", "B", null))),
+                    "python-basics", true),
+            () -> AuthoredFlashcards.validate(new AuthoredFlashcards.Deck("python-basics", List.of(
+                    new AuthoredFlashcards.Card("a", "F?", " ", null))), "python-basics", true)
+        };
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call : invalid) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(call).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
 }

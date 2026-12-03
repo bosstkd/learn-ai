@@ -460,7 +460,8 @@ class ExamIntegrationTest {
     void aFailedExamCanBeRetakenOnlyTenMinutesLater() throws Exception {
         submit("python-basics", answers("python-basics", 2)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.passed").value(false))
-                .andExpect(jsonPath("$.history.retryAvailableAt").isNotEmpty());
+                .andExpect(jsonPath("$.history.retryAvailableAt").isNotEmpty())
+                .andExpect(jsonPath("$.history.retryDelaySeconds").value(600));
         java.time.Instant failedAt = attempts.findAll().get(0).attemptedAt();
 
         String retryAfter = mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))

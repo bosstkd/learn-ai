@@ -40,6 +40,23 @@ Règles vrai/faux : affirmation sans ambiguïté ni piège de formulation, qui n
 
 Règles réponse courte : la réponse attendue tient en 1 à 3 mots et est enseignée par le cours ; l'énoncé n'admet qu'une réponse et ne la contient pas (contrôlé) ; la première réponse acceptée est celle montrée après la correction ; les variantes réelles (abréviation, forme longue, pluriel) sont listées, au plus 40 caractères chacune. Inutile de lister les variantes de casse, de guillemets, d'accents graves, de point final, de `()` final ou de trait d'union entre lettres : la comparaison les ignore (`ExamDefinition.normalizeAnswer`). Les réponses acceptées ne sont pas contrôlées par LanguageTool (ce sont des termes) ; l'énoncé et l'explication le sont.
 
+## Flashcards rédigées (facultatives)
+
+Chaque question d'examen devient automatiquement une flashcard (recto = énoncé, verso = bonne réponse). Pour ajouter des cartes qui ne sont pas des questions d'examen (définition, formule, piège fréquent), créez `backend/src/main/resources/flashcards/<courseId>.json` :
+
+```json
+{
+  "courseId": "python-basics",
+  "cards": [
+    { "id": "slicing", "front": "What does `values[1:3]` return for a list?",
+      "back": "A new list with the items at index 1 and 2",
+      "explanation": "The stop index of a slice is excluded." }
+  ]
+}
+```
+
+Règles (contrôlées au démarrage, sinon refus de démarrer) : `courseId` = nom du fichier et cours existant (qui a un examen) ; `id` en minuscules, chiffres et tirets, unique dans le fichier ; recto et verso non vides (500 caractères au plus), rectos distincts ; `explanation` facultative. L'identifiant de la carte (`<courseId>:card-<id>`) est indépendant des questions de l'examen : le garder stable conserve la progression des apprenants ; supprimer une carte (ou une question d'examen) efface aussi ses états de révision. Les textes sont en anglais britannique et passent les mêmes contrôles que les cours (`content-check`, `EnglishText`).
+
 ## Règles de forme
 
 - Langue : **anglais uniquement**, y compris les commentaires et identifiants des exemples de code.

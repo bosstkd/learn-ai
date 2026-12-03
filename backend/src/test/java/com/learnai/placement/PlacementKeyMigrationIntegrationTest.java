@@ -66,6 +66,9 @@ class PlacementKeyMigrationIntegrationTest {
     private DataMigrationRunner runner;
 
     @Autowired
+    private PlacementKeySweep sweep;
+
+    @Autowired
     private PlacementResultRepository results;
 
     @Autowired
@@ -177,5 +180,38 @@ class PlacementKeyMigrationIntegrationTest {
         mvc.perform(get("/api/placement").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level.id").value("PROGRAMMER"));
+    }
+
+    /**
+     * Déploiement progressif : une ancienne instance écrit encore sous l'ancienne clé après la migration ; le
+     * balayage périodique le renomme sans attendre un redémarrage.
+     */
+    @Test
+    void legacyKeysWrittenByAnOlderInstanceWhileRunningAreRenamedByThePeriodicSweep() throws Exception {
+        assertThat(runner.applied()).contains(PlacementKeyMigration.ID);
+        assertThat(migration.hasLegacyKeys()).isFalse();
+        assertThat(sweep.sweep()).isZero();
+
+        // Ce qu'écrit une instance d'avant l'uniformisation : _id = ObjectId de l'apprenant, sans roadmapId.
+        mongo.getCollection("placement_results").insertOne(legacyResult(new ObjectId(userId), "2026-11-30T10:00:00Z"));
+        mongo.getCollection("placement_skips").insertOne(new Document("_id", new ObjectId(userId))
+                .append("skippedAt", Date.from(Instant.parse("2026-11-30T09:00:00Z"))));
+        assertThat(migration.hasLegacyKeys()).isTrue();
+
+        assertThat(sweep.sweep()).isEqualTo(2);
+
+        assertThat(migration.hasLegacyKeys()).isFalse();
+        assertThat(sweep.sweep()).isZero();
+        assertThat(raw("placement_skips", userId + "|ai-engineer")).isNotNull();
+        mvc.perform(get("/api/placement").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level.id").value("PROGRAMMER"));
+    }
+
+    @Test
+    void theSweepIsScheduled() throws Exception {
+        org.springframework.scheduling.annotation.Scheduled scheduled = PlacementKeySweep.class
+                .getMethod("sweep").getAnnotation(org.springframework.scheduling.annotation.Scheduled.class);
+        assertThat(scheduled.fixedDelayString()).contains("app.placement.key-sweep-interval");
     }
 }

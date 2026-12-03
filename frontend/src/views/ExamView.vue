@@ -6,6 +6,7 @@
 
     <div v-else-if="cooldown" class="exam-cooldown" role="status" data-test="exam-cooldown">
       <p class="alert-title">{{ t('exam.cooldownTitle') }}</p>
+      <p v-if="retryRuleLabel(cooldown.history)" class="hint" data-test="exam-retry-rule">{{ retryRuleLabel(cooldown.history) }}</p>
       <p v-if="retryWaitLabel(cooldown.retryAvailableAt, now)" data-test="exam-retry-wait">{{ retryWaitLabel(cooldown.retryAvailableAt, now) }}</p>
       <template v-else>
         <p data-test="exam-cooldown-over">{{ t('exam.cooldownReady') }}</p>
@@ -43,6 +44,7 @@
         <p class="hint">
           {{ tn('exam.intro', exam.questions.length, { threshold: exam.passThresholdPercent }) }}
         </p>
+        <p v-if="!result && retryRuleLabel(history)" class="hint" data-test="exam-retry-rule">{{ retryRuleLabel(history) }}</p>
         <p v-if="exam.questionBankSize > exam.questions.length" class="hint" data-test="exam-bank">
           {{ t('exam.bank', { bank: exam.questionBankSize }) }}
         </p>
@@ -151,7 +153,7 @@ import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import {
   attemptsSummary, formatDay, isEmptyStepPrerequisite, mistakesCount, nextReviewLabel, prerequisiteKey,
-  prerequisiteLabel, retryWaitLabel, retryWaitMs, sectionsToReview
+  prerequisiteLabel, retryRuleLabel, retryWaitLabel, retryWaitMs, sectionsToReview
 } from '../components/statuses'
 import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
 import { t, tn } from '../i18n'
@@ -174,7 +176,7 @@ const submitting = ref(false)
 const submitError = ref(null)
 // Examen rechargé parce que l'envoi ne correspondait plus au dernier tirage (409 : autre onglet, déjà corrigé).
 const reloaded = ref(false)
-// Story #23 : examen échoué il y a moins de 10 minutes (429) : {retryAvailableAt, history}.
+// Story #23 : examen échoué il y a moins que le délai configuré (429) : {retryAvailableAt, history}.
 const cooldown = ref(null)
 // Heure courante (ms), rafraîchie chaque seconde tant qu'un délai est en cours (compte à rebours).
 const now = ref(Date.now())

@@ -82,7 +82,7 @@ Confirme l'adresse email avec le jeton du lien reçu et ouvre une session. Accè
 | Code | Cas | Corps |
 |---|---|---|
 | 200 | Email confirmé, session ouverte | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session |
-| 400 | Jeton absent, inconnu, déjà utilisé, remplacé par un plus récent ou expiré (24 h, `EMAIL_VERIFICATION_TTL`) | `{ "message": "This verification link is invalid or has expired.", "errors": { "token": "..." } }` |
+| 400 | Jeton absent, inconnu, déjà utilisé, remplacé par un plus récent ou expiré (`EMAIL_VERIFICATION_TTL`, 24 h par défaut) | `{ "message": "This verification link is invalid or has expired.", "errors": { "token": "..." } }` |
 
 Le jeton est à usage unique.
 
@@ -150,7 +150,7 @@ Change le mot de passe à partir des identifiants actuels, ferme toutes les sess
 
 ## POST /api/auth/forgot-password
 
-Mot de passe oublié : envoie un lien de réinitialisation `<APP_PUBLIC_URL>reset-password?token=…` (valable 1 h, `PASSWORD_RESET_TTL`, usage unique ; un nouveau lien périme le précédent). Accès public.
+Mot de passe oublié : envoie un lien de réinitialisation `<APP_PUBLIC_URL>reset-password?token=…` (valable `PASSWORD_RESET_TTL`, 1 h par défaut, durée écrite dans l'email, usage unique ; un nouveau lien périme le précédent). Accès public.
 
 ```json
 { "email": "ada@example.com" }
@@ -534,7 +534,7 @@ L'examen n'est accessible qu'une fois **toutes les sections du cours lues** (voi
 
 Un cours déjà validé (par examen ou positionnement) reste accessible sans cette condition (révisions espacées). Un cours sans contenu rédigé n'a aucune section à lire.
 
-Seuil et délai : l'examen est réussi à partir de **80 %** de bonnes réponses (`passThresholdPercent`, soit 4 sur 5). Après un **échec**, l'examen ne peut être repassé qu'au bout de **10 minutes** (`EXAM_RETRY_DELAY`) : pendant ce délai, ce `GET` (comme l'envoi) répond 429 avec l'en-tête `Retry-After` (secondes restantes, arrondi supérieur) et la fin du délai ; aucun tirage n'est fait. Après une réussite, aucun délai.
+Seuil et délai : l'examen est réussi à partir de **80 %** de bonnes réponses (`passThresholdPercent`, soit 4 sur 5). Après un **échec**, l'examen ne peut être repassé qu'au bout du délai configuré (`EXAM_RETRY_DELAY`, **10 minutes** par défaut ; valeur renvoyée dans `history.retryDelaySeconds`) : pendant ce délai, ce `GET` (comme l'envoi) répond 429 avec l'en-tête `Retry-After` (secondes restantes, arrondi supérieur) et la fin du délai ; aucun tirage n'est fait. Après une réussite, aucun délai.
 
 ```json
 { "message": "Please wait before retaking this exam: review the course in the meantime.", "errors": {},
@@ -558,7 +558,7 @@ Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répo
   ],
   "history": { "attempts": 0, "passedAttempts": 0, "bestScorePercent": null, "lastScorePercent": null,
     "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
-    "reviewDue": false, "recent": [], "retryAvailableAt": null },
+    "reviewDue": false, "recent": [], "retryAvailableAt": null, "retryDelaySeconds": 600 },
   "questionBankSize": 12
 }
 ```
@@ -568,7 +568,7 @@ Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répo
 
 ## POST /api/exams/{courseId}/attempts
 
-Corrige l'examen côté serveur (les bonnes réponses ne sont jamais envoyées avant cette correction). Une réponse courte est juste si, une fois normalisée (casse, espaces, guillemets ou accents graves englobants, point final et `()` final ignorés, trait d'union entre lettres = espace), elle est égale à l'une des réponses acceptées de la question. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 4 bonnes réponses sur 5), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Seules les questions du dernier tirage (`GET /api/exams/{courseId}`) sont corrigées (`total` = 5). L'examen n'étant tiré qu'après la lecture de toutes les sections, l'envoi n'a pas à revérifier cette condition. Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions posées et ratées) ; le tirage est alors oublié (un même tirage ne se corrige qu'une fois) et l'examen peut être repassé sans limite de nombre après un nouveau `GET` (après un échec, pas avant 10 minutes : voir ci-dessous). Un envoi refusé (400, 403, 404, 409) n'enregistre rien. Cookie de session requis.
+Corrige l'examen côté serveur (les bonnes réponses ne sont jamais envoyées avant cette correction). Une réponse courte est juste si, une fois normalisée (casse, espaces, guillemets ou accents graves englobants, point final et `()` final ignorés, trait d'union entre lettres = espace), elle est égale à l'une des réponses acceptées de la question. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 4 bonnes réponses sur 5), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Seules les questions du dernier tirage (`GET /api/exams/{courseId}`) sont corrigées (`total` = 5). L'examen n'étant tiré qu'après la lecture de toutes les sections, l'envoi n'a pas à revérifier cette condition. Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions posées et ratées) ; le tirage est alors oublié (un même tirage ne se corrige qu'une fois) et l'examen peut être repassé sans limite de nombre après un nouveau `GET` (après un échec, pas avant la fin du délai `EXAM_RETRY_DELAY` : voir ci-dessous). Un envoi refusé (400, 403, 404, 409) n'enregistre rien. Cookie de session requis.
 
 Si l'apprenant a refait son questionnaire de positionnement pendant la correction et que le cours est de ce fait redevenu verrouillé, la validation est annulée et la réponse est un 403 avec `missingPrerequisites` (comme pour un cours verrouillé).
 
@@ -600,7 +600,7 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
     "averageScorePercent": 50, "lastAttemptAt": "2026-12-02T10:00:00Z", "reviewLevel": 1,
     "nextReviewAt": "2026-12-03T10:00:00Z", "reviewDue": false,
     "recent": [{ "attemptedAt": "2026-12-02T10:00:00Z", "correct": 4, "total": 5, "scorePercent": 80, "passed": true }],
-    "retryAvailableAt": null }
+    "retryAvailableAt": null, "retryDelaySeconds": 600 }
 }
 ```
 
@@ -615,7 +615,8 @@ Historique des tentatives de l'apprenant connecté sur l'examen du cours, statis
 - `recent` : les 10 dernières tentatives, de la plus récente à la plus ancienne.
 - `reviewLevel` (0 à 7) et `nextReviewAt` : répétition espacée. Une réussite faite à l'échéance (ou la première) fait monter d'un niveau et programme la révision suivante 1, 3, 7, 14, 30, 60 puis 120 jours plus tard ; repasser l'examen avant l'échéance ne change rien ; un échec après une réussite ramène au niveau 0 et programme une révision le lendemain. `nextReviewAt` est `null` tant que l'examen n'a jamais été réussi.
 - `reviewDue` : `true` si `nextReviewAt` est passée (le cours figure alors dans `reviews` de `GET /api/roadmap`).
-- `retryAvailableAt` : si la dernière tentative est un échec de moins de 10 minutes, date à partir de laquelle l'examen peut être repassé ; `null` sinon (nouvelle tentative possible tout de suite).
+- `retryDelaySeconds` : délai imposé après un échec, tel qu'il est configuré (`EXAM_RETRY_DELAY`, 600 par défaut ; 0 = aucun) ; l'interface l'affiche (« If you do not pass, you can try again after 10 minutes. ») au lieu d'une valeur figée.
+- `retryAvailableAt` : si la dernière tentative est un échec plus récent que ce délai, date à partir de laquelle l'examen peut être repassé ; `null` sinon (nouvelle tentative possible tout de suite).
 
 ## GET /api/reviews/due
 
@@ -635,6 +636,8 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). Cook
   "dueCount": 2,
   "newCount": 1,
   "validatedCourses": 1,
+  "newLaterCount": 0,
+  "newPerDay": 20,
   "cards": [
     {
       "id": "python-basics:types",
@@ -654,6 +657,8 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). Cook
 - `state` : `null` pour une carte jamais révisée (`isNew` = `true`).
 - `nextIntervals` : intervalle en jours que donnerait chaque auto-évaluation.
 - `validatedCourses` : nombre de cours validés de la roadmap (0 = paquet vide).
+- Plafond journalier : au plus `newPerDay` nouvelles cartes par jour et par apprenant (`FLASHCARDS_NEW_PER_DAY`, 20 par défaut, toutes roadmaps confondues ; une carte compte le jour de sa première révision). Les cartes déjà révisées et dues sont toujours toutes renvoyées ; les nouvelles cartes au-delà du plafond ne sont pas renvoyées et sont comptées dans `newLaterCount` (présentées les jours suivants, dans l'ordre du parcours). `dueCount`, `newCount` et `flashcardsDue` (roadmap) tiennent compte du plafond.
+- Cartes : une par question de la banque d'examen du cours (`id` = `courseId:questionId`), puis les cartes rédigées du cours s'il en existe (`id` = `courseId:card-<id>`).
 
 ## POST /api/reviews/{cardId}
 
@@ -666,7 +671,7 @@ Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine date de r�
 | 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Le cours de la carte n'est pas validé | `{ "message": "Validate this course to add its flashcards to your deck.", "errors": {} }` |
 | 404 | Carte inconnue | `{ "message": "Flashcard not found.", "errors": {} }` |
-| 409 | Carte pas encore due (déjà révisée, éventuellement au même instant depuis un autre onglet) | `{ "message": "This flashcard is not due yet.", "errors": {} }` |
+| 409 | Carte pas encore due (déjà révisée, éventuellement au même instant depuis un autre onglet), ou nouvelle carte alors que le plafond de nouvelles cartes du jour est atteint | `{ "message": "This flashcard is not due yet.", "errors": {} }` |
 
 `dueAt` est minuit (fuseau `FLASHCARDS_DAY_ZONE`, UTC par défaut) du jour de la révision + `intervalDays` jours.
 

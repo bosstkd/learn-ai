@@ -14,12 +14,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
 /**
- * Écrit au démarrage les flashcards de chaque cours dans {@code flashcards}, à partir de la banque de questions de
- * son examen ({@link ExamCatalog}) : une carte par question. Idempotent : seules les cartes nouvelles ou modifiées
- * sont écrites, celles dont la question a disparu sont supprimées (leurs états de révision ne sont plus lus).
+ * Écrit au démarrage les flashcards de chaque cours dans {@code flashcards} : une carte par question de la banque
+ * de son examen ({@link ExamCatalog}), puis les cartes rédigées du cours ({@link AuthoredFlashcards}). Idempotent :
+ * seules les cartes nouvelles ou modifiées sont écrites ; une carte disparue (question retirée ou renommée, carte
+ * rédigée retirée) est supprimée AVEC les états de révision qui la visent ({@code flashcard_review_states}, aussi
+ * ceux laissés par une version antérieure) : plus aucun état orphelin en base.
  */
 @Component
 @Order(6)
@@ -28,11 +33,16 @@ public class FlashcardSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(FlashcardSeeder.class);
 
     private final ExamCatalog exams;
+    private final AuthoredFlashcards authored;
     private final FlashcardRepository repository;
+    private final MongoTemplate mongo;
 
-    public FlashcardSeeder(ExamCatalog exams, FlashcardRepository repository) {
+    public FlashcardSeeder(ExamCatalog exams, AuthoredFlashcards authored, FlashcardRepository repository,
+                           MongoTemplate mongo) {
         this.exams = exams;
+        this.authored = authored;
         this.repository = repository;
+        this.mongo = mongo;
     }
 
     @Override
@@ -44,7 +54,11 @@ public class FlashcardSeeder implements ApplicationRunner {
     public int load() {
         List<Flashcard> wanted = exams.all().values().stream()
                 .sorted(Comparator.comparing(ExamDefinition::courseId))
-                .flatMap(exam -> cardsOf(exam).stream()).toList();
+                .flatMap(exam -> {
+                    List<Flashcard> cards = new ArrayList<>(cardsOf(exam));
+                    cards.addAll(authored.cardsOf(exam.courseId(), cards.size()));
+                    return cards.stream();
+                }).toList();
         Map<String, Flashcard> existing = new HashMap<>();
         repository.findAll().forEach(c -> existing.put(c.id(), c));
         List<Flashcard> changed = wanted.stream().filter(c -> !c.equals(existing.get(c.id()))).toList();
@@ -56,8 +70,16 @@ public class FlashcardSeeder implements ApplicationRunner {
         if (!removed.isEmpty()) {
             repository.deleteAllById(removed);
         }
-        log.info("Flashcards: {} cards, {} written, {} removed", wanted.size(), changed.size(), removed.size());
+        long orphans = purgeOrphanStates(wantedIds);
+        log.info("Flashcards: {} cards, {} written, {} removed, {} orphan review state(s) deleted", wanted.size(),
+                changed.size(), removed.size(), orphans);
         return changed.size() + removed.size();
+    }
+
+    /** Supprime les états de révision dont la carte n'existe plus ({@code cardId} hors des cartes écrites). */
+    long purgeOrphanStates(Set<String> cardIds) {
+        Query orphan = Query.query(Criteria.where("cardId").nin(cardIds));
+        return mongo.remove(orphan, ReviewState.class).getDeletedCount();
     }
 
     /**

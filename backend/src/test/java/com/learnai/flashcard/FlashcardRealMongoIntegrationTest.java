@@ -77,4 +77,18 @@ class FlashcardRealMongoIntegrationTest {
                 .explain();
         assertThat(plan.toJson()).contains("IXSCAN").contains("ix_flashcard_review_states_user_course");
     }
+
+    /** Plafond journalier : la requête unique (cours OU introduites aujourd'hui) passe par les deux index. */
+    @Test
+    void theDailyLimitQueryUsesAnIndexForEachBranch() {
+        assertThat(mongo.getCollection("flashcard_review_states").listIndexes().map(d -> d.getString("name")))
+                .contains("ix_flashcard_review_states_user_introduced", "ix_flashcard_review_states_card");
+        Document query = new Document("userId", USER).append("$or", java.util.List.of(
+                new Document("courseId", new Document("$in", java.util.List.of(COURSE))),
+                new Document("introducedAt", new Document("$gte", java.util.Date.from(Instant.now())))));
+        String plan = mongo.getCollection("flashcard_review_states").find(query).explain().toJson();
+        assertThat(plan).contains("IXSCAN").doesNotContain("COLLSCAN");
+        progress.save(new CourseProgress(USER, COURSE, ProgressStatus.VALIDATED, Instant.now()));
+        assertThat(service.due(USER, null).dueCount()).isPositive();
+    }
 }

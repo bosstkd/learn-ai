@@ -2,7 +2,9 @@ package com.learnai.flashcard;
 
 import java.time.Instant;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.PersistenceCreator;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
@@ -10,13 +12,29 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * = {@link #key}) : écrit à la première révision ; une carte d'un cours validé sans état est NOUVELLE (due tout
  * de suite). {@code dueAt} : début du jour (fuseau {@code app.flashcards.day-zone}) où la carte redevient due ;
  * {@code reviews} : nombre de révisions (sert aussi de condition d'écriture : deux révisions simultanées de la même
- * carte ne s'additionnent pas).
+ * carte ne s'additionnent pas). {@code introducedAt} : date de la PREMIÈRE révision (carte nouvelle introduite),
+ * compte pour le plafond de nouvelles cartes par jour ({@code app.flashcards.new-per-day}) ; null pour un état
+ * antérieur à ce plafond (constructeur 11 arguments).
  */
 @Document(collection = "flashcard_review_states")
-@CompoundIndex(name = "ix_flashcard_review_states_user_course", def = "{'userId': 1, 'courseId': 1}")
+@CompoundIndexes({
+        @CompoundIndex(name = "ix_flashcard_review_states_user_course", def = "{'userId': 1, 'courseId': 1}"),
+        @CompoundIndex(name = "ix_flashcard_review_states_user_introduced", def = "{'userId': 1, 'introducedAt': 1}"),
+        @CompoundIndex(name = "ix_flashcard_review_states_card", def = "{'cardId': 1}")
+})
 public record ReviewState(@Id String id, String userId, String cardId, String courseId, int repetitions,
                           int intervalDays, double easeFactor, Instant dueAt, Instant lastReviewedAt,
-                          Rating lastRating, int reviews) {
+                          Rating lastRating, int reviews, Instant introducedAt) {
+
+    @PersistenceCreator
+    public ReviewState {
+    }
+
+    public ReviewState(String id, String userId, String cardId, String courseId, int repetitions, int intervalDays,
+                       double easeFactor, Instant dueAt, Instant lastReviewedAt, Rating lastRating, int reviews) {
+        this(id, userId, cardId, courseId, repetitions, intervalDays, easeFactor, dueAt, lastReviewedAt, lastRating,
+                reviews, null);
+    }
 
     public static String key(String userId, String cardId) {
         return userId + "|" + cardId;

@@ -112,6 +112,19 @@ describe('FlashcardReviewView', () => {
     expect(wrapper.get('[data-test="reviews-no-deck"]').exists()).toBe(true)
   })
 
+  // Plafond journalier de nouvelles cartes : celles qui attendent sont annoncées, jamais présentées d'un coup.
+  it('announces the new cards held back by the daily limit', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleFlashcards({ newLaterCount: 16, newPerDay: 20 })))
+    let { wrapper } = await openReviews()
+    expect(wrapper.get('[data-test="reviews-new-later"]').text())
+      .toBe('16 more new cards will join your reviews in the next days (at most 20 new cards a day).')
+    expect(wrapper.findAll('[data-test^="card-python"]')).toHaveLength(1)
+
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleFlashcards()));
+    ({ wrapper } = await openReviews())
+    expect(wrapper.find('[data-test="reviews-new-later"]').exists()).toBe(false)
+  })
+
   it('reviews the cards of the chosen roadmap', async () => {
     localStorage.setItem(SELECTED_ROADMAP_KEY, 'data-roadmap')
     fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards({ roadmapId: 'data-roadmap' })))

@@ -34,4 +34,26 @@ class EmailContentTest {
         assertThat(VerificationEmail.body("https://x.org/")).doesNotContain("paste this code")
                 .contains("https://x.org/\n\nThis link can be used once");
     }
+
+    @Test
+    void theValidityIsWrittenFromTheDuration() {
+        assertThat(LinkValidity.describe(java.time.Duration.ofDays(1))).isEqualTo("24 hours");
+        assertThat(LinkValidity.describe(java.time.Duration.ofHours(1))).isEqualTo("1 hour");
+        assertThat(LinkValidity.describe(java.time.Duration.ofMinutes(90))).isEqualTo("1 hour 30 minutes");
+        assertThat(LinkValidity.describe(java.time.Duration.ofMinutes(1))).isEqualTo("1 minute");
+        assertThat(LinkValidity.describe(java.time.Duration.ofMinutes(45))).isEqualTo("45 minutes");
+        assertThat(LinkValidity.describe(java.time.Duration.ofDays(7))).isEqualTo("7 days");
+        assertThat(LinkValidity.describe(java.time.Duration.ofHours(36))).isEqualTo("36 hours");
+        assertThat(LinkValidity.describe(java.time.Duration.ofSeconds(30))).isEqualTo("30 seconds");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> LinkValidity.describe(java.time.Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(VerificationEmail.body("https://x.org/", java.time.Duration.ofHours(48)))
+                .contains("expires in 2 days.");
+        assertThat(PasswordResetEmail.body("https://x.org/", java.time.Duration.ofMinutes(15)))
+                .contains("expires in 15 minutes.");
+        // Défauts = configuration par défaut (P1D, PT1H).
+        assertThat(VerificationEmail.body("https://x.org/")).contains("expires in 24 hours.");
+        assertThat(PasswordResetEmail.body("https://x.org/")).contains("expires in 1 hour.");
+    }
 }

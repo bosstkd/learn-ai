@@ -198,6 +198,8 @@ export function sampleFlashcards(overrides = {}) {
     dueCount: 2,
     newCount: 1,
     validatedCourses: 2,
+    newLaterCount: 0,
+    newPerDay: 20,
     cards: [
       {
         id: 'python-basics:types', courseId: 'python-basics', courseTitle: 'Python Basics',

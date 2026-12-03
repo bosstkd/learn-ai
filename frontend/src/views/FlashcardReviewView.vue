@@ -11,6 +11,9 @@
     </div>
 
     <template v-else-if="session">
+      <p v-if="session.newLaterCount > 0" class="hint" data-test="reviews-new-later">
+        {{ tn('reviews.newLater', session.newLaterCount, { limit: session.newPerDay }) }}
+      </p>
       <div v-if="!current" class="placement-banner" data-test="reviews-done">
         <p v-if="reviewed > 0" data-test="reviews-summary">{{ tn('reviews.done', reviewed) }}</p>
         <p v-else-if="session.validatedCourses === 0" data-test="reviews-no-deck">{{ t('reviews.noDeck') }}</p>

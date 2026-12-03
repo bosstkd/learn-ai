@@ -6,10 +6,12 @@ import java.util.Map;
 
 /**
  * Session de révision du jour ({@code GET /api/reviews/due}) : {@code dueCount} cartes dues (dont {@code newCount}
- * jamais révisées) des {@code validatedCourses} cours validés de la roadmap {@code roadmapId}.
+ * jamais révisées) des {@code validatedCourses} cours validés de la roadmap {@code roadmapId}. Plafond journalier :
+ * au plus {@code newPerDay} nouvelles cartes par jour (toutes roadmaps) ; {@code newLaterCount} nouvelles cartes
+ * attendent les jours suivants.
  */
 public record DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses,
-                            List<CardView> cards) {
+                            List<CardView> cards, int newLaterCount, int newPerDay) {
 
     /**
      * Carte à réviser. {@code state} : null si nouvelle ; {@code nextIntervals} : intervalle (jours) qu'attribuerait

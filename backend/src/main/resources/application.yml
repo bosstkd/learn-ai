@@ -163,6 +163,11 @@ app:
     # Fuseau qui définit le « jour » des révisions par répétition espacée (SM-2, story #24) : une carte dont
     # l'intervalle est de N jours redevient due à minuit (ce fuseau) N jours après sa révision.
     day-zone: ${FLASHCARDS_DAY_ZONE:UTC}
+    # Nouvelles cartes présentées au plus par jour et par apprenant (toutes roadmaps confondues, >= 1) : un
+    # positionnement qui valide de nombreux cours ne rend pas des dizaines de cartes dues d'un coup.
+    new-per-day: ${FLASHCARDS_NEW_PER_DAY:20}
+    # Cartes rédigées en plus de celles tirées des examens : un fichier <courseId>.json par cours (facultatif).
+    pattern: ${FLASHCARD_PATTERN:classpath*:flashcards/*.json}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.
@@ -173,6 +178,9 @@ app:
     # Versions du questionnaire (placement_questionnaires) qui ne sont plus courantes : supprimées au démarrage
     # après ce délai si aucun résultat ne les référence.
     version-retention: ${PLACEMENT_VERSION_RETENTION:P30D}
+    # Déploiement progressif : chaque instance recherche à cet intervalle les positionnements écrits sous
+    # l'ancienne clé par une instance plus ancienne et les renomme (migration 008 rejouée).
+    key-sweep-interval: ${PLACEMENT_KEY_SWEEP_INTERVAL:PT1M}
 
 management:
   endpoints:

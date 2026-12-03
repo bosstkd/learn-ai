@@ -150,4 +150,16 @@ describe('exam corrections (story #39)', () => {
     expect(mistakesCount(corrections)).toBe(4)
     expect(sectionsToReview(undefined)).toEqual([])
   })
+
+  it('states the configured retry delay, never a fixed value', async () => {
+    const { retryRuleLabel, formatDelay } = await import('../src/components/statuses')
+    expect(retryRuleLabel({ retryDelaySeconds: 600 })).toBe('If you do not pass, you can try again after 10 minutes.')
+    expect(retryRuleLabel({ retryDelaySeconds: 60 })).toContain('after 1 minute.')
+    expect(retryRuleLabel({ retryDelaySeconds: 0 })).toBeNull()
+    expect(retryRuleLabel({})).toBeNull()
+    expect(retryRuleLabel(null)).toBeNull()
+    expect(formatDelay(30)).toBe('30 seconds')
+    expect(formatDelay(1)).toBe('1 second')
+    expect(formatDelay(7200)).toBe('2 h')
+  })
 })

@@ -168,6 +168,10 @@ export const messages = {
     'prerequisite.emptyStep': '{step} has no course yet',
 
     'duration.minutes': '{minutes} min',
+    'duration.seconds.one': '{count} second',
+    'duration.seconds.other': '{count} seconds',
+    'duration.minutesLong.one': '{count} minute',
+    'duration.minutesLong.other': '{count} minutes',
     'duration.hours': '{hours} h',
     'duration.hoursMinutes': '{hours} h {minutes} min',
     'duration.reading': '{duration} reading',
@@ -218,6 +222,7 @@ export const messages = {
     'exam.unlocked': 'Unlocked: {steps}',
     'exam.validated': 'The course is validated.',
     'exam.reviewPlanned': 'Retake this exam on {date}: spaced reviews anchor it for good.',
+    'exam.retryRule': 'If you do not pass, you can try again after {delay}.',
     'exam.tryAgainHint': 'Review the explanations below, reread the course, then try again.',
     'exam.readFirst': 'Read every section of the course before taking the exam. Still to read:',
     'exam.shortAnswerLabel': 'Type your answer (a few words)',
@@ -307,7 +312,9 @@ export const messages = {
     'reviews.done.other': 'Well done: you reviewed {count} cards today.',
     'reviews.empty': 'No card to review today: come back tomorrow.',
     'reviews.noDeck': 'Your deck is empty: validate a course to add its flashcards.',
-    'reviews.backToRoadmap': 'Back to the roadmap'
+    'reviews.backToRoadmap': 'Back to the roadmap',
+    'reviews.newLater.one': '{count} more new card will join your reviews in the next days (at most {limit} new cards a day).',
+    'reviews.newLater.other': '{count} more new cards will join your reviews in the next days (at most {limit} new cards a day).'
   }
 }
 

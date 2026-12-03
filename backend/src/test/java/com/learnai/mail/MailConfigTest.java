@@ -25,7 +25,7 @@ class MailConfigTest {
 
     private VerificationMailer mailer(String host, String username, String from) {
         return config.verificationMailer(host, 587, "smtp", username, "pw", from, "learn AI",
-                true, true, false, false, Duration.ofSeconds(10));
+                true, true, false, false, Duration.ofSeconds(10), Duration.ofDays(1), Duration.ofHours(1));
     }
 
     @Test
@@ -99,6 +99,33 @@ class MailConfigTest {
         assertThat(sent.getValue().getContent().toString())
                 .contains("https://x.org/login").contains("https://x.org/forgot-password").contains("already exists")
                 .doesNotContain("administrator");
+    }
+
+    /** Dette « durées en dur » : le texte suit EMAIL_VERIFICATION_TTL et PASSWORD_RESET_TTL. */
+    @Test
+    void theValidityWrittenInTheEmailsFollowsTheConfiguredTtls() throws Exception {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(sender.createMimeMessage()).thenAnswer(i -> new MimeMessage(Session.getInstance(new Properties())));
+        VerificationMailer mailer = config.verificationMailer("smtp.example.org", 587, "smtp", "user", "pw",
+                "noreply@example.org", "learn AI", true, true, false, false, Duration.ofSeconds(10),
+                Duration.ofDays(3), Duration.ofMinutes(30));
+        // Bean réel : on remplace seulement le serveur SMTP pour capter les messages.
+        SmtpVerificationMailer smtp = new SmtpVerificationMailer(sender, "noreply@example.org", "learn AI",
+                Duration.ofDays(3), Duration.ofMinutes(30));
+        assertThat(mailer).isInstanceOf(SmtpVerificationMailer.class);
+
+        smtp.sendVerification("ada@example.com", "https://x.org/verify-email?token=abc");
+        smtp.sendPasswordReset("ada@example.com", "https://x.org/reset-password?token=def");
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(sender, org.mockito.Mockito.times(2)).send(sent.capture());
+        assertThat(sent.getAllValues().get(0).getContent().toString()).contains("expires in 3 days.")
+                .doesNotContain("24 hours");
+        assertThat(sent.getAllValues().get(1).getContent().toString()).contains("expires in 30 minutes.")
+                .doesNotContain("1 hour");
+        assertThatThrownBy(() -> config.verificationMailer("smtp.example.org", 587, "smtp", "user", "pw",
+                "noreply@example.org", "learn AI", true, true, false, false, Duration.ofSeconds(10),
+                Duration.ZERO, Duration.ofHours(1))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

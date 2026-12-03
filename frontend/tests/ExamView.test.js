@@ -363,6 +363,26 @@ describe('ExamView', () => {
       expect(wrapper.get('[data-test="exam-heading"]').text()).toBe('Python Basics')
     })
 
+    // Dette « délai figé » : la règle affichée vient de l'API (EXAM_RETRY_DELAY), jamais d'une valeur en dur.
+    it('states the retry delay configured on the server', async () => {
+      const history = { ...failedHistory, retryAvailableAt: null, retryDelaySeconds: 1800 }
+      fetchMock.mockReturnValueOnce(jsonResponse(200, sampleExam({ history })))
+      const { wrapper } = await openExam()
+      expect(wrapper.get('[data-test="exam-retry-rule"]').text()).toBe('If you do not pass, you can try again after 30 minutes.')
+    })
+
+    it('states the configured delay on the waiting screen and hides the rule when there is no delay', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(429, { message: 'Please wait.', errors: {}, retryAvailableAt: RETRY_AT }))
+        .mockReturnValueOnce(jsonResponse(200, { ...failedHistory, retryDelaySeconds: 5400 }))
+      const { wrapper } = await openExam()
+      expect(wrapper.get('[data-test="exam-cooldown"] [data-test="exam-retry-rule"]').text()).toContain('after 1 h 30 min.')
+
+      fetchMock.mockReturnValueOnce(jsonResponse(200, sampleExam({ history: { ...failedHistory, retryAvailableAt: null, retryDelaySeconds: 0 } })))
+      const other = await openExam()
+      expect(other.wrapper.find('[data-test="exam-retry-rule"]').exists()).toBe(false)
+    })
+
     it('switches to the waiting screen when the same draw is sent again right after a failure', async () => {
       fetchMock
         .mockReturnValueOnce(jsonResponse(200, sampleExam()))

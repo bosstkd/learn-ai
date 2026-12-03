@@ -117,6 +117,17 @@ class ExamHistoryTest {
         assertThat(ExamHistory.of(failed, T0, java.time.Duration.ZERO).retryAvailableAt()).isNull();
     }
 
+    /** Dette « délai figé » : l'historique porte le délai configuré, affiché tel quel par l'interface. */
+    @Test
+    void theHistoryCarriesTheConfiguredRetryDelay() {
+        List<ExamAttempt> failed = List.of(attempt("c", T0, 40, false));
+        assertThat(ExamHistory.of(failed, T0).retryDelaySeconds()).isEqualTo(600);
+        ExamHistory longer = ExamHistory.of(failed, T0, java.time.Duration.ofMinutes(25));
+        assertThat(longer.retryDelaySeconds()).isEqualTo(1500);
+        assertThat(longer.retryAvailableAt()).isEqualTo(T0.plusSeconds(1500));
+        assertThat(ExamHistory.of(List.of(), T0, java.time.Duration.ZERO).retryDelaySeconds()).isZero();
+    }
+
     @Test
     void aPassedLastAttemptOrNoAttemptAllowsAnImmediateRetry() {
         assertThat(ExamHistory.of(List.of(), T0).retryAvailableAt()).isNull();

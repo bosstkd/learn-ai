@@ -21,6 +21,37 @@ public final class FlashcardDeck {
     }
 
     /**
+     * Session du jour : {@code cards} = cartes dues présentées ; {@code newLater} = nouvelles cartes retenues par
+     * le plafond journalier (présentées les jours suivants).
+     */
+    public record Session(List<DueCard> cards, int newLater) {
+    }
+
+    /**
+     * Comme {@link #due} mais au plus {@code newAllowed} nouvelles cartes (reste du plafond journalier) : les
+     * révisions dues sont toujours toutes présentées ; les nouvelles au-delà attendent les jours suivants (dans
+     * l'ordre du parcours, donc les premiers cours d'abord).
+     */
+    public static Session session(List<String> courseOrder, List<Flashcard> cards, List<ReviewState> states,
+                                  Instant now, int newAllowed) {
+        List<DueCard> all = due(courseOrder, cards, states, now);
+        List<DueCard> kept = new ArrayList<>();
+        int fresh = 0;
+        int later = 0;
+        for (DueCard card : all) {
+            if (card.state() != null) {
+                kept.add(card);
+            } else if (fresh < Math.max(0, newAllowed)) {
+                kept.add(card);
+                fresh++;
+            } else {
+                later++;
+            }
+        }
+        return new Session(List.copyOf(kept), later);
+    }
+
+    /**
      * Cartes dues parmi {@code cards}, cours dans l'ordre de {@code courseOrder} (ordre du parcours) : d'abord les
      * cartes déjà révisées, de l'échéance la plus ancienne à la plus récente, puis les nouvelles (ordre du parcours,
      * puis de la banque). Les cartes des cours absents de {@code courseOrder} sont ignorées.

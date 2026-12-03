@@ -136,6 +136,24 @@ export function retryWaitLabel(retryAvailableAt, nowMs = Date.now()) {
   return tn('exam.retryIn', Math.ceil(remaining / 60000), { time: formatTime(retryAvailableAt) })
 }
 
+/**
+ * Règle du délai après un échec, avec la valeur CONFIGURÉE côté serveur (`history.retryDelaySeconds`,
+ * `EXAM_RETRY_DELAY`) : null si aucun délai ou valeur absente (jamais de durée figée dans l'interface).
+ */
+export function retryRuleLabel(history) {
+  const seconds = Number(history?.retryDelaySeconds)
+  if (!Number.isFinite(seconds) || seconds <= 0) return null
+  return t('exam.retryRule', { delay: formatDelay(seconds) })
+}
+
+/** Délai lisible : « 45 seconds », « 10 minutes », « 1 h 30 min » (heures via formatDuration). */
+export function formatDelay(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds) || 0))
+  if (s < 60) return tn('duration.seconds', s)
+  const minutes = Math.round(s / 60)
+  return minutes < 60 ? tn('duration.minutesLong', minutes) : formatDuration(minutes)
+}
+
 /** Millisecondes restantes avant de pouvoir repasser l'examen (0 si possible tout de suite ou date absente). */
 export function retryWaitMs(retryAvailableAt, nowMs = Date.now()) {
   if (!retryAvailableAt) return 0

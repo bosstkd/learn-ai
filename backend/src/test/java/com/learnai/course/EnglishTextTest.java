@@ -82,4 +82,14 @@ class EnglishTextTest {
         assertThat(EnglishText.exceptionsFor("no-such-course")).isEmpty();
         assertThat(EnglishText.exceptions()).allSatisfy((course, words) -> assertThat(words).isNotEmpty());
     }
+
+    /** Dette « découpage en double » : liens, images, tableaux et emphase lus comme par content-check. */
+    @Test
+    void theMarkdownIsSplitByTheSharedParser() {
+        String text = ENGLISH + "\nSee the [course notes](https://fr.example.org/le-cours-pour-vous) and the table.\n"
+                + "![Le schéma des données](assets/schema.svg)\n\n| Term | Meaning |\n|---|---|\n| `lr` | the step size |\n";
+        assertThat(EnglishText.problems(text)).isEmpty();
+        assertThat(EnglishText.prose(text)).isEqualTo(com.learnai.markdown.ProseMarkdown.prose(text))
+                .doesNotContain("schéma").doesNotContain("pour");
+    }
 }

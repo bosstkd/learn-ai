@@ -32,7 +32,9 @@ public class MailConfig {
             @Value("${app.mail.starttls:true}") boolean starttls,
             @Value("${app.mail.ssl:false}") boolean ssl,
             @Value("${app.mail.debug:false}") boolean debug,
-            @Value("${app.mail.timeout:PT10S}") Duration timeout) {
+            @Value("${app.mail.timeout:PT10S}") Duration timeout,
+            @Value("${app.verification.token-ttl:P1D}") Duration verificationTtl,
+            @Value("${app.password-reset.token-ttl:PT1H}") Duration passwordResetTtl) {
         if (host.isBlank()) {
             LOG.warn("MAIL_HOST is not set: verification links are logged instead of being emailed.");
             return new LoggingVerificationMailer();
@@ -43,7 +45,7 @@ public class MailConfig {
         }
         return new SmtpVerificationMailer(
                 sender(host, port, protocol, username, password, auth, starttls, ssl, debug, timeout),
-                sender, fromName);
+                sender, fromName, verificationTtl, passwordResetTtl);
     }
 
     static JavaMailSenderImpl sender(String host, int port, String protocol, String username, String password,

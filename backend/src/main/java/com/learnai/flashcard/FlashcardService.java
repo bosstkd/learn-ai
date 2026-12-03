@@ -52,12 +52,14 @@ public class FlashcardService {
         List<String> validated = RoadmapService.validatedCourseIds(roadmap);
         Map<String, String> titles = new HashMap<>();
         roadmap.steps().forEach(s -> s.courses().forEach(c -> titles.put(c.id(), c.title())));
-        List<FlashcardDeck.DueCard> due = deck.dueCards(userId, validated);
+        FlashcardDeck.Session session = deck.session(userId, validated);
+        List<FlashcardDeck.DueCard> due = session.cards();
         List<DueFlashcards.CardView> views = due.stream()
                 .map(d -> DueFlashcards.CardView.of(d, titles.get(d.card().courseId())))
                 .toList();
         long fresh = due.stream().filter(d -> d.state() == null).count();
-        return new DueFlashcards(id, views.size(), (int) fresh, validated.size(), views);
+        return new DueFlashcards(id, views.size(), (int) fresh, validated.size(), views, session.newLater(),
+                deck.newPerDay());
     }
 
     /**
@@ -66,7 +68,8 @@ public class FlashcardService {
      * @throws InvalidRatingException note absente ou inconnue (400)
      * @throws FlashcardNotFoundException carte inconnue (404)
      * @throws FlashcardNotInDeckException cours de la carte non validé (403)
-     * @throws FlashcardNotDueException carte pas encore due, ou révisée au même moment ailleurs (409)
+     * @throws FlashcardNotDueException carte pas encore due, révisée au même moment ailleurs, ou nouvelle carte
+     *                                   alors que le plafond journalier de nouvelles cartes est atteint (409)
      */
     public ReviewOutcome review(String userId, String cardId, String ratingValue) {
         Rating rating = Rating.parse(ratingValue).orElseThrow(InvalidRatingException::new);
@@ -81,10 +84,13 @@ public class FlashcardService {
         if (current != null && !current.isDue(now)) {
             throw new FlashcardNotDueException(current.dueAt());
         }
+        if (current == null && !deck.canIntroduceNewCard(userId)) {
+            throw new FlashcardNotDueException(deck.nextDay());
+        }
         Sm2.State next = Sm2.next(current == null ? Sm2.State.NEW : current.sm2(), rating);
         ReviewState updated = new ReviewState(key, userId, cardId, card.courseId(), next.repetitions(),
                 next.intervalDays(), next.easeFactor(), Sm2.dueAt(now, next.intervalDays(), dayZone), now, rating,
-                current == null ? 1 : current.reviews() + 1);
+                current == null ? 1 : current.reviews() + 1, current == null ? now : current.introducedAt());
         if (current == null) {
             try {
                 mongo.insert(updated);

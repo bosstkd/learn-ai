@@ -27,7 +27,9 @@ import org.springframework.stereotype.Component;
  * Par document : copie sous la nouvelle clé (si un document existe déjà sous cette clé, le plus récent selon
  * {@code completedAt}/{@code skippedAt} est gardé), puis suppression de l'ancien conditionnée par sa date
  * (un ancien document modifié entre-temps est retraité au passage suivant). Idempotente ; si d'anciennes clés
- * réapparaissent (sauvegarde restaurée), {@link LegacyPlacementResultRecovery} la rejoue au démarrage.
+ * réapparaissent (sauvegarde restaurée), {@link LegacyPlacementResultRecovery} la rejoue au démarrage ; si une
+ * ancienne instance en écrit pendant un déploiement progressif, {@link PlacementKeySweep} la rejoue en cours de
+ * fonctionnement.
  */
 @Component
 public class PlacementKeyMigration implements DataMigration {
@@ -63,6 +65,12 @@ public class PlacementKeyMigration implements DataMigration {
     public long legacyKeys() {
         return mongo.getCollection(RESULTS).countDocuments(legacyKeyFilter())
                 + mongo.getCollection(SKIPS).countDocuments(legacyKeyFilter());
+    }
+
+    /** Existe-t-il au moins un document sous une ancienne clé ? (lecture limitée à un document) */
+    public boolean hasLegacyKeys() {
+        return mongo.getCollection(RESULTS).find(legacyKeyFilter()).limit(1).first() != null
+                || mongo.getCollection(SKIPS).find(legacyKeyFilter()).limit(1).first() != null;
     }
 
     /** {@code _id} sans séparateur : ancienne clé (chaîne ou ObjectId) de la roadmap par défaut. */

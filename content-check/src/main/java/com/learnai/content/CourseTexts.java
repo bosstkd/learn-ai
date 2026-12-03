@@ -14,7 +14,9 @@ import org.languagetool.markup.AnnotatedText;
 
 /**
  * Textes rédigés à contrôler : chaque cours ({@code courses/<courseId>.md}) et, pour son examen
- * ({@code exams/<courseId>.json}), chaque énoncé, option et explication (fragments analysés séparément).
+ * ({@code exams/<courseId>.json}), chaque énoncé, option et explication, et pour ses flashcards rédigées
+ * ({@code flashcards/<courseId>.json}, facultatif) chaque recto, verso et explication (fragments analysés
+ * séparément).
  */
 public final class CourseTexts {
 
@@ -57,6 +59,15 @@ public final class CourseTexts {
                         fragment(texts, courseId, "exam " + id + "/option " + o.path("id").asText(),
                                 o.path("label").asText());
                     }
+                }
+            }
+            Path flashcards = contentDir.resolve("flashcards").resolve(courseId + ".json");
+            if (Files.exists(flashcards)) {
+                for (JsonNode card : new ObjectMapper().readTree(flashcards.toFile()).path("cards")) {
+                    String id = card.path("id").asText();
+                    fragment(texts, courseId, "flashcard " + id + "/front", card.path("front").asText());
+                    fragment(texts, courseId, "flashcard " + id + "/back", card.path("back").asText());
+                    fragment(texts, courseId, "flashcard " + id + "/explanation", card.path("explanation").asText());
                 }
             }
         } catch (IOException e) {
