@@ -1,0 +1,80 @@
+package com.learnai.course;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.course.CourseReviews.Kind;
+import com.learnai.course.CourseReviews.Review;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Dette « relecture humaine des cours non faite » : l'état de relecture est connu de l'application (registre livré),
+ * montré à l'apprenant, et une diffusion publique ({@code CONTENT_REQUIRE_HUMAN_REVIEW=true}) refuse de démarrer
+ * tant qu'un cours n'a pas de relecture humaine de sa version actuelle.
+ */
+class CourseReviewsTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static JsonNode entry(String kind, String course, String exam) throws Exception {
+        return JSON.readTree("{\"courseSha256\":\"" + course + "\",\"examSha256\":\"" + exam
+                + "\",\"reviewedAt\":\"2026-12-01\",\"reviewerKind\":\"" + kind + "\"}");
+    }
+
+    @Test
+    void aReviewOnlyCountsForTheVersionThatWasReviewed() throws Exception {
+        assertThat(CourseReviews.reviewOf(entry("human", "c", "e"), "c", "e"))
+                .isEqualTo(new Review(Kind.HUMAN, LocalDate.parse("2026-12-01")));
+        assertThat(CourseReviews.reviewOf(entry("ai-assisted", "c", "e"), "c", "e").kind()).isEqualTo(Kind.AI_ASSISTED);
+        assertThat(CourseReviews.reviewOf(entry("human", "c", "e"), "changed", "e")).isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(entry("human", "c", "e"), "c", "changed")).isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(entry("robot", "c", "e"), "c", "e")).isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(JSON.missingNode(), "c", "e")).isEqualTo(Review.NONE);
+    }
+
+    @Test
+    void theShippedRegisterCoversEveryCourseWithItsCurrentVersion() {
+        CourseReviews reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);
+        assertThat(reviews.courseIds()).hasSizeGreaterThanOrEqualTo(25);
+        assertThat(reviews.summary()).doesNotContainKey(Kind.NOT_REVIEWED);
+        assertThat(reviews.of("python-basics").kind()).isIn(Kind.AI_ASSISTED, Kind.HUMAN);
+        assertThat(reviews.of("unknown-course")).isEqualTo(Review.NONE);
+    }
+
+    @Test
+    void aPublicReleaseRefusesToStartWhileACourseAwaitsAHumanReview() {
+        CourseReviews reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);
+        if (reviews.summary().getOrDefault(Kind.AI_ASSISTED, 0L) == 0) {
+            return; // tous relus par un expert : rien à refuser
+        }
+        assertThatThrownBy(() -> new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", true))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CONTENT_REQUIRE_HUMAN_REVIEW")
+                .hasMessageContaining("python-basics")
+                .hasMessageContaining("--kind human");
+    }
+
+    @Test
+    void aPublicReleaseStartsOnceEveryCourseHasAHumanReview(@TempDir Path dir) throws Exception {
+        Path courses = Files.createDirectories(dir.resolve("courses"));
+        Files.writeString(courses.resolve("solo.md"), "# Solo\r\n\r\n## One\r\n\r\nText.\r\n");
+        String sha = CourseReviews.sha256(new org.springframework.core.io.FileSystemResource(courses.resolve("solo.md")));
+        Path register = dir.resolve("register.json");
+        // Pas d'examen sur le classpath pour « solo » : seule l'empreinte du cours compte.
+        Files.writeString(register, JSON.writeValueAsString(Map.of("courses", Map.of("solo", Map.of(
+                "courseSha256", sha, "examSha256", "-", "reviewedAt", "2026-12-02", "reviewerKind", "human")))));
+        CourseReviews reviews = new CourseReviews("file:" + register, "file:" + courses + "/*.md", true);
+        assertThat(reviews.of("solo").kind()).isEqualTo(Kind.HUMAN);
+
+        Files.writeString(courses.resolve("solo.md"), "# Solo\n\n## One\n\nChanged after the review.\n");
+        assertThatThrownBy(() -> new CourseReviews("file:" + register, "file:" + courses + "/*.md", true))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("solo");
+    }
+}

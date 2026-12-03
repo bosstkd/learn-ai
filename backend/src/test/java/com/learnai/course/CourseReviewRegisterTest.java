@@ -22,7 +22,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Registre de relecture éditoriale des cours ({@code src/test/resources/course-reviews.json}, procédure dans
+ * Registre de relecture éditoriale des cours ({@code src/main/resources/course-reviews.json}, procédure dans
  * docs/05-redaction-des-cours.md) : chaque cours et son examen ont été relus dans leur version actuelle.
  * L'empreinte SHA-256 enregistrée doit correspondre au fichier : toute modification d'un cours ou d'un examen
  * exige une nouvelle relecture, tracée en mettant à jour son entrée (empreintes, date, relecteur, notes) avec
@@ -35,7 +35,7 @@ class CourseReviewRegisterTest {
 
     private static final Path COURSES = Path.of("src/main/resources/courses");
     private static final Path EXAMS = Path.of("src/main/resources/exams");
-    private static final Path REGISTER = Path.of("src/test/resources/course-reviews.json");
+    private static final Path REGISTER = Path.of("src/main/resources/course-reviews.json");
     /** Points de la relecture (docs/05-redaction-des-cours.md, « Relecture éditoriale »). */
     static final Set<String> CHECKLIST = Set.of("english", "technical-accuracy", "fit-with-summary", "anchoring",
             "exam", "originality");
@@ -88,7 +88,7 @@ class CourseReviewRegisterTest {
                 stale.add(id + ": exam changed since its review, new examSha256 = " + exam);
             }
         }
-        assertThat(stale).as("review again, then update src/test/resources/course-reviews.json").isEmpty();
+        assertThat(stale).as("review again, then update src/main/resources/course-reviews.json").isEmpty();
     }
 
     @Test

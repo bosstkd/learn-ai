@@ -21,9 +21,11 @@ import org.springframework.stereotype.Service;
  * Compteur partagé entre instances (MongoDB, incrément atomique).
  * <p>
  * Adresse PARTAGÉE ({@link ClientAddress#shared()} : proxy de confiance sans X-Forwarded-For, tous les visiteurs
- * arrivent avec l'adresse du proxy) : compteur distinct ({@code shared|ip}) avec la limite
- * {@code REGISTER_SHARED_MAX_ATTEMPTS} (200 par défaut) au lieu de bloquer tout le monde après 10 requêtes ; la
- * preuve de travail adaptative reste le frein principal.
+ * arrivent avec l'adresse du proxy) : deux compteurs. Par NAVIGATEUR ({@code shared|}{@link ClientAddress#addressKey()},
+ * cookie visiteur ; toutes les requêtes sans cookie partagent {@code |v|none}) avec la limite ordinaire
+ * {@code REGISTER_MAX_ATTEMPTS} : un visiteur ne consomme pas la limite des autres ; puis plafond de l'adresse
+ * entière ({@code shared|ip}, {@code REGISTER_SHARED_MAX_ATTEMPTS}, 200 par défaut) contre un client qui jette ses
+ * cookies. Une requête refusée par son compteur de navigateur n'entame pas le plafond commun.
  */
 @Service
 public class RegistrationRateLimiter {
@@ -62,9 +64,15 @@ public class RegistrationRateLimiter {
     /** Compte une tentative pour ce client ; lève {@link RegistrationRateLimitedException} au-delà de la limite. */
     public void acquire(ClientAddress client) {
         Instant now = Instant.now(clock);
-        String clientKey = client.shared() ? "shared|" + client.ip() : client.ip();
-        int limit = client.shared() ? sharedMaxAttempts : maxAttempts;
-        RegistrationAttempt attempt = increment(clientKey, now);
+        if (!client.shared()) {
+            check(increment(client.ip(), now), maxAttempts, now);
+            return;
+        }
+        check(increment("shared|" + client.addressKey(), now), maxAttempts, now);
+        check(increment("shared|" + client.ip(), now), sharedMaxAttempts, now);
+    }
+
+    private static void check(RegistrationAttempt attempt, int limit, Instant now) {
         if (attempt.getCount() > limit) {
             Duration remaining = Duration.between(now, attempt.getExpiresAt());
             throw new RegistrationRateLimitedException(remaining.isNegative() ? Duration.ZERO : remaining);

@@ -58,6 +58,23 @@ describe('CourseView', () => {
     expect(options.credentials).toBe('same-origin')
   })
 
+  it('says when a course still awaits a review by a human expert', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ review: { kind: 'AI_ASSISTED', reviewedAt: '2026-12-03' } })))
+    let { wrapper } = await openCourse()
+    expect(wrapper.get('[data-test="course-review-notice"]').text()).toContain('a review by a human expert is still pending')
+    wrapper.unmount()
+
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ review: { kind: 'NOT_REVIEWED', reviewedAt: null } })))
+    ;({ wrapper } = await openCourse())
+    expect(wrapper.get('[data-test="course-review-notice"]').text()).toContain('has not been reviewed yet')
+    wrapper.unmount()
+
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ review: { kind: 'HUMAN', reviewedAt: '2026-12-03' } })))
+    ;({ wrapper } = await openCourse())
+    expect(wrapper.find('[data-test="course-review-notice"]').exists()).toBe(false)
+  })
+
   it('shows the estimated duration in the header', async () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ durationMinutes: 75 })))

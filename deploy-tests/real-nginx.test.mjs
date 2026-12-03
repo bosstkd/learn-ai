@@ -173,8 +173,8 @@ describe('vrai nginx : site HTTPS servi, contrôles de scripts/smoke-checks.sh',
       `https://localhost:${site.ports.https}/api/health`])
     ok(api)
     assert.equal(seen.at(-1).headers['x-forwarded-for'], '127.0.0.1')
-    // Sans proxy de confiance, l'adresse n'est jamais signalée partagée (valeur du client écrasée).
-    assert.equal(seen.at(-1).headers['x-learnai-shared-address'], '0')
+    // Sans proxy de confiance, l'adresse n'est jamais signalée partagée (en-tête du client retiré).
+    assert.equal(seen.at(-1).headers['x-learnai-shared-address'], undefined)
     assert.equal(seen.at(-1).headers['x-forwarded-proto'], 'https')
     writeFileSync(join(site.acme, '.well-known/acme-challenge/jeton'), 'preuve')
     const challenge = await runAsync('curl', ['-s', `http://localhost:${site.ports.http}/.well-known/acme-challenge/jeton`])
@@ -182,8 +182,10 @@ describe('vrai nginx : site HTTPS servi, contrôles de scripts/smoke-checks.sh',
   })
 })
 
+const SHARED_SECRET = 'real-nginx-shared-secret_0123456789abcdef'
+
 describe('vrai nginx : proxy de confiance sans X-Forwarded-For signalé au backend (adresse partagée)', { skip }, () => {
-  test('pair de confiance sans X-Forwarded-For => 1 ; avec => 0 et adresse du visiteur', async () => {
+  test('pair de confiance sans X-Forwarded-For => secret partagé ; avec => en-tête retiré et adresse du visiteur', async () => {
     const seen = []
     const backend = createServer((req, res) => {
       seen.push(req.headers)
@@ -194,16 +196,16 @@ describe('vrai nginx : proxy de confiance sans X-Forwarded-For signalé au backe
     const ports = { http: await freePort() } // HTTP seul : start() attend ce port
     // curl se connecte depuis 127.0.0.1 : il joue le proxy amont de confiance.
     const site = renderSite({ ports, backendPort: backend.address().port,
-      env: { TLS_ENABLED: 'false', TRUSTED_PROXIES: '127.0.0.1' } })
+      env: { TLS_ENABLED: 'false', TRUSTED_PROXIES: '127.0.0.1', SHARED_ADDRESS_SECRET: SHARED_SECRET } })
     try {
       ok(site.run())
       await site.start()
       const url = `http://127.0.0.1:${ports.http}/api/health`
       ok(await runAsync('curl', ['-s', url]))
-      assert.equal(seen.at(-1)['x-learnai-shared-address'], '1')
+      assert.equal(seen.at(-1)['x-learnai-shared-address'], SHARED_SECRET)
       assert.equal(seen.at(-1)['x-forwarded-for'], '127.0.0.1')
-      ok(await runAsync('curl', ['-s', '-H', 'X-Forwarded-For: 203.0.113.7', '-H', 'X-LearnAI-Shared-Address: 1', url]))
-      assert.equal(seen.at(-1)['x-learnai-shared-address'], '0')
+      ok(await runAsync('curl', ['-s', '-H', 'X-Forwarded-For: 203.0.113.7', '-H', `X-LearnAI-Shared-Address: ${SHARED_SECRET}`, url]))
+      assert.equal(seen.at(-1)['x-learnai-shared-address'], undefined)
       assert.equal(seen.at(-1)['x-forwarded-for'], '203.0.113.7')
     } finally {
       await site.stop()

@@ -48,13 +48,24 @@ services:
       REGISTER_RATE_WINDOW: ${REGISTER_RATE_WINDOW:-PT1H}
       # Preuve de travail exigée à chaque inscription (~2^n empreintes SHA-256 dans le navigateur ; 0 = désactivée).
       REGISTER_POW_DIFFICULTY: ${REGISTER_POW_DIFFICULTY:-17}
-      # Vague d'inscriptions (toutes IP) : +1 bit dès N inscriptions/heure puis par doublement, au plus 6 bits.
+      # Vague d'inscriptions (toutes IP) : +1 bit dès N inscriptions/heure puis par doublement, au plus 3 bits (x8 :
+      # aussi payé par les vrais visiteurs, donc plafond bas).
       REGISTER_POW_ADAPTIVE_THRESHOLD: ${REGISTER_POW_ADAPTIVE_THRESHOLD:-50}
-      REGISTER_POW_MAX_EXTRA_BITS: ${REGISTER_POW_MAX_EXTRA_BITS:-6}
+      REGISTER_POW_MAX_EXTRA_BITS: ${REGISTER_POW_MAX_EXTRA_BITS:-3}
+      # Hausse PAR ADRESSE (IP, ou navigateur derrière une adresse partagée) : +1 bit par inscription récente à
+      # partir de la 2e, au plus 8 bits (x256) : la série d'une même adresse coûte de plus en plus cher.
+      REGISTER_POW_ADDRESS_THRESHOLD: ${REGISTER_POW_ADDRESS_THRESHOLD:-2}
+      REGISTER_POW_ADDRESS_MAX_EXTRA_BITS: ${REGISTER_POW_ADDRESS_MAX_EXTRA_BITS:-8}
       # Proxy de confiance sans X-Forwarded-For (adresse commune à tous) : limite d'inscription distincte.
       REGISTER_SHARED_MAX_ATTEMPTS: ${REGISTER_SHARED_MAX_ATTEMPTS:-200}
-      # Le backend n'est joignable que par le Nginx du projet, qui écrase X-LearnAI-Shared-Address : en-tête cru.
+      # En-tête X-LearnAI-Shared-Address de Nginx cru S'IL PORTE LE SECRET partagé : SHARED_ADDRESS_SECRET (.env),
+      # sinon fichier généré au premier démarrage sur le volume proxy-secret (lu en lecture seule par web). Un client
+      # qui joindrait le backend sans passer par Nginx ne peut pas le forger.
       TRUST_SHARED_ADDRESS_HEADER: "true"
+      SHARED_ADDRESS_SECRET: ${SHARED_ADDRESS_SECRET:-}
+      SHARED_ADDRESS_SECRET_FILE: /var/lib/learnai-proxy/shared-address-secret
+      # Diffusion publique : true => le backend refuse de démarrer si un cours n'a pas de relecture humaine.
+      CONTENT_REQUIRE_HUMAN_REVIEW: ${CONTENT_REQUIRE_HUMAN_REVIEW:-false}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
@@ -86,6 +97,7 @@ services:
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080/test/learn-ai/}
     volumes:
       - backend-secrets:/var/lib/learnai
+      - proxy-secret:/var/lib/learnai-proxy
     depends_on:
       mongo:
         condition: service_healthy
@@ -104,6 +116,11 @@ services:
       # web n'est joignable que par le proxy amont (aucun port publié) : son X-Forwarded-For donne l'adresse
       # réelle de chaque visiteur (limites par IP), au lieu de l'adresse du proxy partagée par tous.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}
+      # Secret de l'en-tête d'adresse partagée (écrit par le backend sur le volume proxy-secret).
+      SHARED_ADDRESS_SECRET: ${SHARED_ADDRESS_SECRET:-}
+      SHARED_ADDRESS_SECRET_FILE: /run/learnai-proxy/shared-address-secret
+    volumes:
+      - proxy-secret:/run/learnai-proxy:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -113,3 +130,4 @@ services:
 volumes:
   mongo-data:
   backend-secrets:
+  proxy-secret:

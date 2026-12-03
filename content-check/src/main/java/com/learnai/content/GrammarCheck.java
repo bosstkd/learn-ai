@@ -19,6 +19,9 @@ import org.languagetool.rules.spelling.SpellingCheckRule;
  * Toutes les règles de LanguageTool sont actives, y compris les règles de style désactivées par défaut
  * (« picky »), SAUF celles de {@link #DISABLED_RULES}, désactivées pour tout le projet avec leur raison. Une
  * alerte légitime dans un seul cours se déclare dans {@code grammar-exceptions.txt} ({@link GrammarExceptions}).
+ * <p>
+ * LanguageTool laisse passer certains accords sujet-verbe (« The results was better ») : les règles du projet
+ * {@link AgreementCheck} (identifiants {@code LEARNAI_*}) complètent ses alertes.
  */
 public final class GrammarCheck {
 
@@ -32,10 +35,12 @@ public final class GrammarCheck {
     private static GrammarCheck instance;
 
     private final JLanguageTool tool;
+    private final AgreementCheck agreement;
 
     private GrammarCheck() {
         tool = new JLanguageTool(Languages.getLanguageForShortCode("en-GB"));
         DISABLED_RULES.keySet().forEach(tool::disableRule);
+        agreement = new AgreementCheck(tool);
     }
 
     /** Instance partagée (la création charge les dictionnaires : plusieurs secondes). */
@@ -76,6 +81,11 @@ public final class GrammarCheck {
                     source.substring(from, to), match.getMessage().replaceAll("</?suggestion>", "\""), context,
                     match.getRule() instanceof SpellingCheckRule));
         }
+        for (AgreementCheck.Mistake mistake : agreement.check(text.getPlainText())) {
+            issues.add(new Issue(mistake.ruleId(), "GRAMMAR", mistake.covered(),
+                    "Subject-verb agreement: " + AgreementCheck.RULES.get(mistake.ruleId()) + ".",
+                    mistake.sentence(), false));
+        }
         return issues;
     }
 
@@ -83,6 +93,7 @@ public final class GrammarCheck {
     public Set<String> ruleIds() {
         Set<String> ids = new java.util.HashSet<>();
         tool.getAllRules().forEach(r -> ids.add(r.getId()));
+        ids.addAll(AgreementCheck.RULES.keySet());
         return ids;
     }
 }

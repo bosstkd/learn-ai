@@ -1,0 +1,141 @@
+package com.learnai.course;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.stereotype.Component;
+
+/**
+ * État de la relecture éditoriale de chaque cours, lu au démarrage dans le registre LIVRÉ avec l'application
+ * ({@code classpath:course-reviews.json}, tenu par {@code scripts/course-review.py}) : une relecture ne vaut que pour
+ * la version relue (empreintes SHA-256 du cours et de son examen, fins de ligne normalisées, comme le script).
+ * <ul>
+ *   <li>{@link Kind#HUMAN} : relu par un expert humain ; {@link Kind#AI_ASSISTED} : relecture assistée par IA
+ *   seulement ; {@link Kind#NOT_REVIEWED} : absent du registre ou modifié depuis sa relecture.</li>
+ *   <li>Exposé à l'apprenant ({@link CourseResponse#review()}) : l'interface signale un cours pas encore relu par
+ *   un expert.</li>
+ *   <li>{@code CONTENT_REQUIRE_HUMAN_REVIEW=true} (diffusion publique) : démarrage REFUSÉ si un cours livré n'a pas
+ *   de relecture humaine de sa version actuelle (le contrôle des tests {@code LEARNAI_RELEASE=1} est ainsi aussi
+ *   appliqué au déploiement).</li>
+ * </ul>
+ */
+@Component
+public class CourseReviews {
+
+    /** Type de relecture de la version actuelle d'un cours. */
+    public enum Kind { HUMAN, AI_ASSISTED, NOT_REVIEWED }
+
+    /** Relecture d'un cours telle qu'exposée à l'apprenant ({@code reviewedAt} null si NOT_REVIEWED). */
+    public record Review(Kind kind, LocalDate reviewedAt) {
+        public static final Review NONE = new Review(Kind.NOT_REVIEWED, null);
+    }
+
+    private static final Logger LOG = LoggerFactory.getLogger(CourseReviews.class);
+
+    private final Map<String, Review> reviews;
+
+    public CourseReviews(@Value("${app.content.review-register:classpath:course-reviews.json}") String register,
+                         @Value("${app.content.course-files:classpath*:courses/*.md}") String courseFiles,
+                         @Value("${app.content.require-human-review:false}") boolean requireHumanReview) {
+        ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+        this.reviews = load(resolver, register, courseFiles);
+        List<String> pending = reviews.entrySet().stream().filter(e -> e.getValue().kind() != Kind.HUMAN)
+                .map(Map.Entry::getKey).toList();
+        if (requireHumanReview && !pending.isEmpty()) {
+            throw new IllegalStateException("CONTENT_REQUIRE_HUMAN_REVIEW=true but " + pending.size()
+                    + " course(s) have no human review of their current version: " + String.join(", ", pending)
+                    + ". Record it with scripts/course-review.py record <ids> --kind human.");
+        }
+        if (!pending.isEmpty()) {
+            LOG.warn("{} of {} course(s) await a human expert review (shown to learners); "
+                    + "set CONTENT_REQUIRE_HUMAN_REVIEW=true for a public release.", pending.size(), reviews.size());
+        }
+    }
+
+    /** Relecture de la version actuelle du cours ({@link Review#NONE} si inconnue). */
+    public Review of(String courseId) {
+        return reviews.getOrDefault(courseId, Review.NONE);
+    }
+
+    /** Nombre de cours par type de relecture. */
+    public Map<Kind, Long> summary() {
+        Map<Kind, Long> counts = new TreeMap<>();
+        reviews.values().forEach(r -> counts.merge(r.kind(), 1L, Long::sum));
+        return counts;
+    }
+
+    private static Map<String, Review> load(ResourcePatternResolver resolver, String register, String courseFiles) {
+        try {
+            Resource registerFile = resolver.getResource(register);
+            JsonNode entries = registerFile.exists()
+                    ? new ObjectMapper().readTree(registerFile.getInputStream()).path("courses")
+                    : new ObjectMapper().createObjectNode();
+            Map<String, Review> result = new TreeMap<>();
+            for (Resource course : resolver.getResources(courseFiles)) {
+                String name = course.getFilename();
+                if (name == null || !name.endsWith(".md")) {
+                    continue;
+                }
+                String id = name.substring(0, name.length() - ".md".length());
+                Resource exam = resolver.getResource("classpath:exams/" + id + ".json");
+                result.put(id, reviewOf(entries.path(id), sha256(course), exam.exists() ? sha256(exam) : null));
+            }
+            return result;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the course review register " + register, e);
+        }
+    }
+
+    /** Relecture d'un cours (pure) : valable seulement si les empreintes enregistrées sont celles des fichiers. */
+    static Review reviewOf(JsonNode entry, String courseSha, String examSha) {
+        if (entry == null || entry.isMissingNode() || !courseSha.equals(entry.path("courseSha256").asText())
+                || (examSha != null && !examSha.equals(entry.path("examSha256").asText()))) {
+            return Review.NONE;
+        }
+        LocalDate date;
+        try {
+            date = LocalDate.parse(entry.path("reviewedAt").asText());
+        } catch (DateTimeParseException e) {
+            return Review.NONE;
+        }
+        return switch (entry.path("reviewerKind").asText()) {
+            case "human" -> new Review(Kind.HUMAN, date);
+            case "ai-assisted" -> new Review(Kind.AI_ASSISTED, date);
+            default -> Review.NONE;
+        };
+    }
+
+    /** SHA-256 hexadécimal du texte, fins de ligne normalisées (même calcul que scripts/course-review.py). */
+    static String sha256(Resource resource) throws IOException {
+        try (InputStream in = resource.getInputStream()) {
+            String text = new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Identifiants des cours connus (tests). */
+    List<String> courseIds() {
+        return new ArrayList<>(reviews.keySet());
+    }
+}

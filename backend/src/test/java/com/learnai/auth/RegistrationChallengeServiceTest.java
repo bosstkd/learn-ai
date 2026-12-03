@@ -81,4 +81,14 @@ class RegistrationChallengeServiceTest {
         assertThatCode(() -> service(0).verify(null)).doesNotThrowAnyException();
         assertThatThrownBy(() -> service(31)).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void anAddressPaysOneMoreBitPerRecentRegistrationFromTheThresholdOnCapped() {
+        assertThat(RegistrationChallengeService.addressExtraBits(0, 2, 8)).isZero();
+        assertThat(RegistrationChallengeService.addressExtraBits(1.9, 2, 8)).isZero();
+        assertThat(RegistrationChallengeService.addressExtraBits(2, 2, 8)).isEqualTo(1);
+        assertThat(RegistrationChallengeService.addressExtraBits(5.5, 2, 8)).isEqualTo(4);
+        assertThat(RegistrationChallengeService.addressExtraBits(500, 2, 8)).isEqualTo(8);
+        assertThat(RegistrationChallengeService.addressExtraBits(500, 0, 8)).isZero();
+    }
 }

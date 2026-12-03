@@ -19,8 +19,11 @@
 # TRUSTED_PROXIES : adresses/plages (CIDR, séparées par espaces ou virgules) des proxys amont de confiance ;
 #   leur X-Forwarded-For donne l'adresse cliente réelle (limites par IP du backend). Vide = aucun (défaut).
 #   Requête d'un de ces proxys SANS X-Forwarded-For : l'adresse vue est celle du proxy, commune à tous les
-#   visiteurs ; Nginx le signale au backend (en-tête X-LearnAI-Shared-Address: 1, fichier généré
-#   learnai-client-address.conf) qui applique alors des limites adaptées au lieu de bloquer tout le monde.
+#   visiteurs ; Nginx le signale au backend (en-tête X-LearnAI-Shared-Address = SECRET partagé avec le backend,
+#   fichier généré learnai-client-address.conf) qui applique alors des limites adaptées au lieu de bloquer tout le
+#   monde. Secret : SHARED_ADDRESS_SECRET, sinon contenu de SHARED_ADDRESS_SECRET_FILE (fichier généré par le
+#   backend sur un volume partagé, monté en lecture seule ici) ; sans secret, l'adresse partagée n'est pas signalée
+#   (avertissement). Un client qui joint le backend directement ne peut pas forger l'en-tête.
 # LEARNAI_SITE_RENDER_ONLY=1 : régénère seulement la configuration (appel par la surveillance).
 # LEARNAI_SITE_MODE=certificate : seulement l'entretien du certificat (renouvellement local, alerte d'expiration),
 #   jamais d'émission si absent (appel périodique par la surveillance).
@@ -57,6 +60,8 @@ MODE="${LEARNAI_SITE_MODE:-full}"
 REAL_IP_CONF="${LEARNAI_REAL_IP_CONF:-/etc/nginx/learnai-real-ip.conf}"
 CLIENT_ADDRESS_CONF="${LEARNAI_CLIENT_ADDRESS_CONF:-/etc/nginx/learnai-client-address.conf}"
 TRUSTED_PROXIES="${TRUSTED_PROXIES:-}"
+SHARED_ADDRESS_SECRET="${SHARED_ADDRESS_SECRET:-}"
+SHARED_ADDRESS_SECRET_FILE="${SHARED_ADDRESS_SECRET_FILE:-}"
 
 log() { echo "learnai-site: $*"; }
 die() { log "$*" >&2; exit 1; }
@@ -264,8 +269,13 @@ write_real_ip() {
     fi
   } > "$REAL_IP_CONF.tmp" || exit 1
   mv "$REAL_IP_CONF.tmp" "$REAL_IP_CONF"
-  # Niveau http : $learnai_shared_address = 1 si le pair TCP est un proxy de confiance et n'a pas envoyé
-  # X-Forwarded-For (adresse commune à tous les visiteurs), 0 sinon (toujours 0 sans proxy de confiance).
+  # Niveau http : $learnai_shared_address = SECRET si le pair TCP est un proxy de confiance et n'a pas envoyé
+  # X-Forwarded-For (adresse commune à tous les visiteurs), vide sinon (en-tête alors retiré : une valeur envoyée
+  # par le client n'atteint jamais le backend).
+  secret=$(shared_address_secret)
+  if [ -n "$(printf '%s' "$proxies" | tr -d ' ')" ] && [ -z "$secret" ]; then
+    log "ATTENTION : TRUSTED_PROXIES sans SHARED_ADDRESS_SECRET ni SHARED_ADDRESS_SECRET_FILE lisible : une adresse partagée (proxy sans X-Forwarded-For) ne sera pas signalée au backend"
+  fi
   {
     echo "# Généré par 40-learnai-site.sh à partir de TRUSTED_PROXIES."
     echo "geo \$realip_remote_addr \$learnai_trusted_peer {"
@@ -275,14 +285,30 @@ write_real_ip() {
     done
     echo "}"
     echo "map \"\$learnai_trusted_peer:\$http_x_forwarded_for\" \$learnai_shared_address {"
-    echo "    default 0;"
-    echo "    \"1:\" 1;"
+    echo "    default \"\";"
+    if [ -n "$secret" ]; then
+      echo "    \"1:\" \"$secret\";"
+    fi
     echo "}"
   } > "$CLIENT_ADDRESS_CONF.tmp" || exit 1
   mv "$CLIENT_ADDRESS_CONF.tmp" "$CLIENT_ADDRESS_CONF"
   if grep -q set_real_ip_from "$REAL_IP_CONF"; then
     log "adresse cliente lue dans X-Forwarded-For des proxys de confiance : $proxies"
   fi
+}
+
+# Secret de l'en-tête X-LearnAI-Shared-Address (vide si aucun) ; valeur invalide => échec.
+shared_address_secret() {
+  value="$SHARED_ADDRESS_SECRET"
+  if [ -z "$value" ] && [ -n "$SHARED_ADDRESS_SECRET_FILE" ] && [ -r "$SHARED_ADDRESS_SECRET_FILE" ]; then
+    value=$(tr -d ' \r\n' < "$SHARED_ADDRESS_SECRET_FILE")
+  fi
+  [ -z "$value" ] && return 0
+  case "$value" in
+    *[!A-Za-z0-9_-]*) die "secret d'adresse partagée invalide (caractères A-Z a-z 0-9 - _ attendus)" ;;
+  esac
+  [ "${#value}" -ge 32 ] || die "secret d'adresse partagée trop court (32 caractères minimum)"
+  printf '%s' "$value"
 }
 
 validate_tls_settings() {

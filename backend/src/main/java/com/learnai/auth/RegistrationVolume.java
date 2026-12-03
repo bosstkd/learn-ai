@@ -22,6 +22,8 @@ import org.springframework.stereotype.Component;
  * {@code $inc} atomique, TTL). {@link #recent()} = fenêtre courante + fenêtre précédente pondérée par la part non
  * écoulée de la fenêtre courante (fenêtre glissante approchée : pas de chute brutale au changement de fenêtre).
  * Sert à durcir la preuve de travail pendant une vague d'inscriptions ({@link RegistrationChallengeService}).
+ * Compte aussi, par adresse cliente ({@link ClientAddress#addressKey()}), les inscriptions récentes de cette adresse
+ * (documents {@code a|<adresse>|<fenêtre>}) : la hausse la plus forte vise l'adresse qui inscrit en série.
  */
 @Component
 public class RegistrationVolume {
@@ -44,28 +46,52 @@ public class RegistrationVolume {
         this.window = window;
     }
 
-    /** Inscriptions récentes (fenêtre glissante approchée) ; 0 si non suivi. */
+    /** Inscriptions récentes, toutes adresses confondues (fenêtre glissante approchée) ; 0 si non suivi. */
     public double recent() {
+        return recent(null).global();
+    }
+
+    /**
+     * Inscriptions récentes toutes adresses confondues ET depuis cette adresse ({@code address} = clé de
+     * {@link ClientAddress#addressKey()}, null = sans objet => 0) : une seule lecture.
+     */
+    public Recent recent(String address) {
         if (mongo == null) {
-            return 0;
+            return new Recent(0, 0);
         }
         Instant now = clock.instant();
         Instant start = windowStart(now);
         Instant previous = start.minus(window);
-        List<Window> counters = mongo.find(Query.query(Criteria.where("_id").in(key(start), key(previous))),
-                Window.class);
-        long current = counters.stream().filter(w -> w.id().equals(key(start))).mapToLong(Window::count).sum();
-        long before = counters.stream().filter(w -> w.id().equals(key(previous))).mapToLong(Window::count).sum();
-        return weighted(current, before, Duration.between(start, now).toMillis() / (double) window.toMillis());
+        List<String> ids = address == null
+                ? List.of(key(null, start), key(null, previous))
+                : List.of(key(null, start), key(null, previous), key(address, start), key(address, previous));
+        List<Window> counters = mongo.find(Query.query(Criteria.where("_id").in(ids)), Window.class);
+        double elapsed = Duration.between(start, now).toMillis() / (double) window.toMillis();
+        double global = weighted(count(counters, key(null, start)), count(counters, key(null, previous)), elapsed);
+        double fromAddress = address == null ? 0
+                : weighted(count(counters, key(address, start)), count(counters, key(address, previous)), elapsed);
+        return new Recent(global, fromAddress);
     }
 
-    /** Compte une inscription (preuve acceptée). */
+    /** Compte une inscription (preuve acceptée), toutes adresses confondues. */
     public void record() {
+        record(null);
+    }
+
+    /** Compte une inscription (preuve acceptée) au total et, si {@code address} n'est pas null, pour cette adresse. */
+    public void record(String address) {
         if (mongo == null) {
             return;
         }
         Instant start = windowStart(clock.instant());
-        Query query = Query.query(Criteria.where("_id").is(key(start)));
+        increment(key(null, start), start);
+        if (address != null) {
+            increment(key(address, start), start);
+        }
+    }
+
+    private void increment(String id, Instant start) {
+        Query query = Query.query(Criteria.where("_id").is(id));
         // Conservé deux fenêtres : il sert encore de « fenêtre précédente ».
         Update update = new Update().inc("count", 1).setOnInsert("expiresAt", start.plus(window.multipliedBy(2)));
         try {
@@ -73,6 +99,14 @@ public class RegistrationVolume {
         } catch (DuplicateKeyException e) {
             mongo.upsert(query, update, Window.class); // création simultanée par une autre instance
         }
+    }
+
+    private static long count(List<Window> counters, String id) {
+        return counters.stream().filter(w -> w.id().equals(id)).mapToLong(Window::count).sum();
+    }
+
+    /** Volume récent : total (toutes adresses) et depuis l'adresse demandée. */
+    public record Recent(double global, double address) {
     }
 
     /** Fenêtre glissante approchée (pure) : courante + précédente × part non écoulée. */
@@ -86,8 +120,9 @@ public class RegistrationVolume {
         return Instant.ofEpochMilli(Math.floorDiv(now.toEpochMilli(), size) * size);
     }
 
-    private static String key(Instant start) {
-        return String.valueOf(start.toEpochMilli());
+    /** Total : {@code <epoch ms>} (format historique) ; par adresse : {@code a|<adresse>|<epoch ms>}. */
+    private static String key(String address, Instant start) {
+        return address == null ? String.valueOf(start.toEpochMilli()) : "a|" + address + "|" + start.toEpochMilli();
     }
 
     /** Compteur d'une fenêtre (collection {@code registration_volume}). */

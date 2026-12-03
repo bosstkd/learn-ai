@@ -121,10 +121,10 @@ class CourseMarkdownTest {
                 .containsExactly("python");
         assertThat(CourseMarkdown.codeExamples(sections.get(1).markdown())).extracting(CourseMarkdown.CodeExample::language)
                 .containsExactly("bash");
-        // Une ligne chacun : 1 min de base + 1 min pour la première tranche de lignes.
-        assertThat(CourseMarkdown.practiceMinutes(sections)).isEqualTo(4);
+        // Une ligne de code linéaire chacun (difficulté déduite : easy) : (1 min de base + 1 min) x 0,5.
+        assertThat(CourseMarkdown.practiceMinutes(sections)).isEqualTo(2);
         CourseContent content = new CourseContent("c", sections);
-        assertThat(content.getPracticeMinutes()).isEqualTo(4);
+        assertThat(content.getPracticeMinutes()).isEqualTo(2);
         assertThat(content.getDurationMinutes()).isEqualTo(CourseMarkdown.totalMinutes(sections));
     }
 
@@ -143,14 +143,57 @@ class CourseMarkdownTest {
     /** Dette « Estimation de la durée de pratique » : la longueur et la difficulté de l'exemple comptent. */
     @Test
     void practiceTimeGrowsWithTheLengthOfTheExample() {
-        assertThat(practice(block("python", 1))).isEqualTo(2);
-        assertThat(practice(block("python", 5))).isEqualTo(2);
-        assertThat(practice(block("python", 6))).isEqualTo(3);
-        assertThat(practice(block("python", 23))).isEqualTo(6);
+        assertThat(practice(block("python difficulty=normal", 1))).isEqualTo(2);
+        assertThat(practice(block("python difficulty=normal", 5))).isEqualTo(2);
+        assertThat(practice(block("python difficulty=normal", 6))).isEqualTo(3);
+        assertThat(practice(block("python difficulty=normal", 23))).isEqualTo(6);
         // Plafond de l'estimation automatique.
-        assertThat(practice(block("python", 200))).isEqualTo(CourseMarkdown.MAX_ESTIMATED_PRACTICE_MINUTES);
+        assertThat(practice(block("python difficulty=normal", 200)))
+                .isEqualTo(CourseMarkdown.MAX_ESTIMATED_PRACTICE_MINUTES);
         // Bloc vide : la base seule.
         assertThat(practice(block("python", 0))).isEqualTo(1);
+    }
+
+    /** Dette « difficulté des exercices déclarée à la main » : sans annotation, elle est déduite du code. */
+    @Test
+    void withoutAnnotationTheDifficultyIsInferredFromTheStructureOfTheCode() {
+        assertThat(CourseMarkdown.inferDifficulty(List.of("import numpy as np", "x = np.zeros(3)",
+                "# for comments do not count", "print(x.shape)"))).isEqualTo("easy");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("total = 0", "for value in values:",
+                "    total += value", "print(total)"))).isEqualTo("normal");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("def train(model, batches):",
+                "    for batch in batches:", "        if batch is None:", "            continue",
+                "        model.step(batch)"))).isEqualTo("hard");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("@app.get(\"/health\")", "async def health():",
+                "    return {\"status\": \"UP\"}"))).isEqualTo("normal");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("squares = [x * x for x in range(10)]")))
+                .isEqualTo("normal");
+        assertThat(CourseMarkdown.inferDifficulty(List.of())).isEqualTo("easy");
+
+        // Même longueur (4 lignes => 2 min en difficulté normale), durée différente selon la structure.
+        assertThat(practice("```python\nimport math\nx = 1\ny = 2\nprint(math.hypot(x, y))\n```\n")).isEqualTo(1);
+        assertThat(practice("```python\ndef f(rows):\n    for r in rows:\n        if r:\n            yield r\n```\n"))
+                .isEqualTo(4);
+        // L'annotation reste prioritaire sur la déduction.
+        assertThat(practice("```python difficulty=hard\nimport math\nx = 1\ny = 2\nprint(x)\n```\n")).isEqualTo(4);
+        assertThat(CourseMarkdown.codeExamples("```python\nx = 1\n```\n").get(0).difficultyDeclared()).isFalse();
+        assertThat(CourseMarkdown.codeExamples("```python difficulty=easy\nx = 1\n```\n").get(0).difficultyDeclared())
+                .isTrue();
+    }
+
+    /** Les vrais cours profitent de la déduction : des exemples de chaque niveau, aucun à annoter à la main. */
+    @Test
+    void theRealCoursesHaveExamplesOfEveryInferredDifficulty() throws Exception {
+        java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
+        try (var files = java.nio.file.Files.list(java.nio.file.Path.of("src/main/resources/courses"))) {
+            for (var file : files.filter(f -> f.toString().endsWith(".md")).toList()) {
+                for (CourseMarkdown.CodeExample example : CourseMarkdown.codeExamples(
+                        java.nio.file.Files.readString(file))) {
+                    counts.merge(example.difficulty(), 1, Integer::sum);
+                }
+            }
+        }
+        assertThat(counts).containsKeys("easy", "normal", "hard");
     }
 
     @Test

@@ -84,8 +84,19 @@ function commonComposeChecks(file) {
   }
   assert.match(env.REGISTER_MAX_ATTEMPTS, /^\d+$/)
   assert.equal(env.REGISTER_RATE_WINDOW, 'PT1H')
-  // Adresse partagée (proxy sans X-Forwarded-For) : en-tête de Nginx cru (backend jamais publié), limite distincte.
+  // Adresse partagée (proxy sans X-Forwarded-For) : en-tête de Nginx cru seulement s'il porte le secret partagé
+  // (fichier généré par le backend sur le volume proxy-secret, lu en lecture seule par web), limite distincte.
   assert.equal(env.TRUST_SHARED_ADDRESS_HEADER, 'true')
+  assert.equal(env.SHARED_ADDRESS_SECRET_FILE, '/var/lib/learnai-proxy/shared-address-secret')
+  assert.equal(rawEnv.SHARED_ADDRESS_SECRET, '${SHARED_ADDRESS_SECRET:-}')
+  assert.ok(volumesOf(backend).some((v) => v.source === 'proxy-secret' && v.target === "/var/lib/learnai-proxy" && !v.readOnly),
+    'backend écrit le secret sur le volume proxy-secret')
+  const webEnv = environmentOf(config.services.web)
+  assert.equal(webEnv.SHARED_ADDRESS_SECRET_FILE, '/run/learnai-proxy/shared-address-secret')
+  assert.equal(environmentOf(raw.services.web).SHARED_ADDRESS_SECRET, '${SHARED_ADDRESS_SECRET:-}')
+  assert.ok(volumesOf(config.services.web).some((v) => v.source === 'proxy-secret' && v.target === "/run/learnai-proxy" && v.readOnly),
+    'web lit le secret en lecture seule')
+  assert.ok('proxy-secret' in config.volumes)
   assert.equal(backend.ports, undefined, 'backend joignable seulement par Nginx')
   assert.equal(env.REGISTER_SHARED_MAX_ATTEMPTS, '200')
   assert.equal(env.REGISTER_POW_ADAPTIVE_THRESHOLD, '50')
@@ -110,7 +121,8 @@ describe('docker compose', () => {
     assert.equal(environmentOf(compose('docker-compose.yml', { HTTPS_PORT: '8444' }).config.services.web).HTTPS_PUBLIC_PORT, '8444')
     assert.deepEqual(volumesOf(services.web), [
       { source: 'web-certs', target: '/etc/nginx/certs', readOnly: false },
-      { source: 'acme-webroot', target: '/var/www/acme', readOnly: true }
+      { source: 'acme-webroot', target: '/var/www/acme', readOnly: true },
+      { source: 'proxy-secret', target: '/run/learnai-proxy', readOnly: true }
     ])
   })
 
@@ -260,7 +272,7 @@ const NO_REAL_IP = join(mkdtempSync(join(tmpdir(), 'learnai-real-ip-')), 'real-i
 writeFileSync(NO_REAL_IP, '# aucun proxy de confiance\n')
 const NO_CLIENT_ADDRESS = join(dirname(NO_REAL_IP), 'client-address.conf')
 writeFileSync(NO_CLIENT_ADDRESS, 'geo $realip_remote_addr $learnai_trusted_peer { default 0; }\n' +
-  'map "$learnai_trusted_peer:$http_x_forwarded_for" $learnai_shared_address { default 0; "1:" 1; }\n')
+  'map "$learnai_trusted_peer:$http_x_forwarded_for" $learnai_shared_address { default ""; }\n')
 
 function loadSite(text, file, headersFile, realIpFile = NO_REAL_IP, clientAddressFile = NO_CLIENT_ADDRESS) {
   const resolve = (path) => {
@@ -471,9 +483,38 @@ describe('adresse cliente réelle derrière un proxy de confiance (TRUSTED_PROXI
         assert.match(readFileSync(box.clientAddress, 'utf8'), /10\.0\.0\.0\/8 1;\n    172\.16\.0\.0\/12 1;\n    192\.168\.0\.0\/16 1;\n    fd00::\/8 1;/)
         const map = all(site(box), 'map').find((d) => d.args[1] === '$learnai_shared_address')
         assert.ok(map, 'map $learnai_shared_address')
+        // Sans secret partagé avec le backend : l'adresse partagée n'est pas signalée (avertissement).
+        assert.doesNotMatch(readFileSync(box.clientAddress, 'utf8'), /"1:"/)
+        assert.match(result.stdout, /SHARED_ADDRESS_SECRET/)
       })
     }
   })
+
+  test('adresse partagée signalée par le SECRET partagé avec le backend (fichier du volume, ou variable)', () => withBox((box) => {
+    const secretFile = join(box.dir, 'shared-address-secret')
+    const secret = 'Abc_def-0123456789abcdefghijklmnopqrstuv'
+    writeFileSync(secretFile, secret + '\n')
+    let result = run(box, { TRUSTED_PROXIES: '10.0.0.0/8', SHARED_ADDRESS_SECRET_FILE: secretFile })
+    assert.equal(result.status, 0, result.stderr)
+    const conf = readFileSync(box.clientAddress, 'utf8')
+    assert.match(conf, new RegExp(`default "";\\n    "1:" "${secret}";`))
+    assert.doesNotMatch(result.stdout, /ATTENTION/)
+    const map = all(site(box), 'map').find((d) => d.args[1] === '$learnai_shared_address')
+    assert.ok(map, 'map $learnai_shared_address')
+    // La variable l'emporte sur le fichier.
+    result = run(box, { TRUSTED_PROXIES: '10.0.0.0/8', SHARED_ADDRESS_SECRET_FILE: secretFile,
+      SHARED_ADDRESS_SECRET: 'x'.repeat(40) })
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(readFileSync(box.clientAddress, 'utf8'), new RegExp(`"1:" "${'x'.repeat(40)}";`))
+  }))
+
+  test('secret d\'adresse partagée invalide (injection, trop court) : démarrage refusé', () => withBox((box) => {
+    for (const bad of ['short-secret', 'a'.repeat(40) + '"; return 200; "']) {
+      const result = run(box, { TRUSTED_PROXIES: '10.0.0.0/8', SHARED_ADDRESS_SECRET: bad })
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /secret d'adresse partagée/)
+    }
+  }))
 
   test('valeur invalide (injection de directive) : démarrage refusé', () => withBox((box) => {
     const result = run(box, { TRUSTED_PROXIES: '10.0.0.0/8; return 200' })

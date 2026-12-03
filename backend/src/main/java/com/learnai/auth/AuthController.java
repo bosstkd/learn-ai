@@ -48,8 +48,8 @@ public class AuthController {
 
     /** Défi de preuve de travail à résoudre avant l'inscription (public, sans état). */
     @GetMapping("/register-challenge")
-    public RegistrationChallengeResponse registerChallenge() {
-        return registrationChallenges.issue();
+    public RegistrationChallengeResponse registerChallenge(HttpServletRequest http) {
+        return registrationChallenges.issue(clientAddresses.of(http));
     }
 
     /**
@@ -59,8 +59,9 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request,
                                                          HttpServletRequest http) {
-        registrationLimiter.acquire(clientAddresses.of(http));
-        registrationChallenges.verify(request.proof());
+        ClientAddress address = clientAddresses.of(http);
+        registrationLimiter.acquire(address);
+        registrationChallenges.verify(request.proof(), address);
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
@@ -159,10 +160,13 @@ public class AuthController {
                 : ResponseEntity.ok(user);
     }
 
-    /** Client d'une tentative de connexion : adresse IP et appareil de confiance reconnu pour cet email. */
+    /**
+     * Client d'une tentative de connexion : adresse (IP, ou IP + navigateur derrière une adresse partagée :
+     * {@link ClientAddress#addressKey()}) et appareil de confiance reconnu pour cet email.
+     */
     private LoginClient client(HttpServletRequest http, String email) {
         ClientAddress address = clientAddresses.of(http);
-        return new LoginClient(address.ip(),
+        return new LoginClient(address.addressKey(),
                 trustedDevices.recognise(http, AuthService.normalizeEmail(email)).orElse(null), address.shared());
     }
 

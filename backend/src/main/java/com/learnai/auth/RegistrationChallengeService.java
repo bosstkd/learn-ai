@@ -31,6 +31,14 @@ import org.springframework.stereotype.Service;
  * d'un bit à chaque doublement du volume, au plus {@code REGISTER_POW_MAX_EXTRA_BITS} bits ({@link #extraBits}) :
  * une création de comptes en masse coûte de plus en plus cher, même avec beaucoup d'adresses IP. Un défi émis
  * juste avant une hausse reste accepté avec un bit de moins (jamais sous la difficulté de base).
+ * <p>
+ * Pour ne pas faire payer la vague aux vrais visiteurs, la hausse GLOBALE est plafonnée bas
+ * ({@code REGISTER_POW_MAX_EXTRA_BITS}=3 : au plus x8, quelques secondes) et la hausse forte vise l'ADRESSE qui
+ * inscrit en série ({@link ClientAddress#addressKey()} : IP, ou navigateur derrière une adresse partagée) : un bit
+ * par inscription récente de cette adresse au-delà de {@code REGISTER_POW_ADDRESS_THRESHOLD} - 1 (2 par défaut),
+ * au plus {@code REGISTER_POW_ADDRESS_MAX_EXTRA_BITS} (8, x256) ({@link #addressExtraBits}). La difficulté exigée
+ * à la vérification est celle de l'adresse qui SOUMET la preuve (un défi obtenu depuis une autre adresse ne passe
+ * pas).
  */
 @Service
 public class RegistrationChallengeService {
@@ -50,12 +58,14 @@ public class RegistrationChallengeService {
     private final RegistrationVolume volume;
     private final long adaptiveThreshold;
     private final int maxExtraBits;
+    private final long addressThreshold;
+    private final int addressMaxExtraBits;
     private volatile int lastLoggedExtra;
 
     /** Difficulté fixe (sans adaptation au volume). */
     public RegistrationChallengeService(MongoTemplate mongo, Clock clock, JwtService jwtService, int difficulty,
                                         Duration ttl) {
-        this(mongo, clock, jwtService, difficulty, ttl, RegistrationVolume.NONE, 0, 0);
+        this(mongo, clock, jwtService, difficulty, ttl, RegistrationVolume.NONE, 0, 0, 0, 0);
     }
 
     @Autowired
@@ -64,9 +74,12 @@ public class RegistrationChallengeService {
                                         @Value("${app.registration.challenge-ttl:PT10M}") Duration ttl,
                                         RegistrationVolume volume,
                                         @Value("${app.registration.pow-adaptive-threshold:50}") long adaptiveThreshold,
-                                        @Value("${app.registration.pow-max-extra-bits:6}") int maxExtraBits) {
-        if (adaptiveThreshold < 0 || maxExtraBits < 0) {
-            throw new IllegalStateException("REGISTER_POW_ADAPTIVE_THRESHOLD and REGISTER_POW_MAX_EXTRA_BITS must be >= 0.");
+                                        @Value("${app.registration.pow-max-extra-bits:3}") int maxExtraBits,
+                                        @Value("${app.registration.pow-address-threshold:2}") long addressThreshold,
+                                        @Value("${app.registration.pow-address-max-extra-bits:8}") int addressMaxExtraBits) {
+        if (adaptiveThreshold < 0 || maxExtraBits < 0 || addressThreshold < 0 || addressMaxExtraBits < 0) {
+            throw new IllegalStateException("REGISTER_POW_ADAPTIVE_THRESHOLD, REGISTER_POW_MAX_EXTRA_BITS, "
+                    + "REGISTER_POW_ADDRESS_THRESHOLD and REGISTER_POW_ADDRESS_MAX_EXTRA_BITS must be >= 0.");
         }
         if (difficulty < 0 || difficulty > MAX_DIFFICULTY) {
             throw new IllegalStateException("REGISTER_POW_DIFFICULTY must be between 0 and " + MAX_DIFFICULTY + ".");
@@ -82,6 +95,8 @@ public class RegistrationChallengeService {
         this.volume = volume;
         this.adaptiveThreshold = adaptiveThreshold;
         this.maxExtraBits = maxExtraBits;
+        this.addressThreshold = addressThreshold;
+        this.addressMaxExtraBits = addressMaxExtraBits;
     }
 
     /** Difficulté de base (configurée). */
@@ -89,12 +104,24 @@ public class RegistrationChallengeService {
         return difficulty;
     }
 
-    /** Difficulté exigée maintenant : base + bits ajoutés selon le volume récent d'inscriptions. */
+    /** Difficulté exigée maintenant, sans tenir compte de l'adresse : base + hausse globale. */
     public int currentDifficulty() {
-        if (difficulty == 0 || adaptiveThreshold == 0 || maxExtraBits == 0) {
+        return currentDifficulty(null);
+    }
+
+    /**
+     * Difficulté exigée maintenant pour ce client : base + hausse globale (volume toutes adresses) + hausse de son
+     * adresse (volume de cette adresse) ; une seule lecture.
+     */
+    public int currentDifficulty(ClientAddress client) {
+        boolean global = adaptiveThreshold > 0 && maxExtraBits > 0;
+        boolean perAddress = client != null && addressThreshold > 0 && addressMaxExtraBits > 0;
+        if (difficulty == 0 || (!global && !perAddress)) {
             return difficulty;
         }
-        int extra = extraBits(volume.recent(), adaptiveThreshold, maxExtraBits);
+        RegistrationVolume.Recent recent = volume.recent(perAddress ? client.addressKey() : null);
+        int addressExtra = perAddress ? addressExtraBits(recent.address(), addressThreshold, addressMaxExtraBits) : 0;
+        int extra = global ? extraBits(recent.global(), adaptiveThreshold, maxExtraBits) : 0;
         if (extra != lastLoggedExtra) {
             lastLoggedExtra = extra;
             if (extra > 0) {
@@ -103,7 +130,18 @@ public class RegistrationChallengeService {
                 LOG.info("Registration proof of work back to its base difficulty ({} bits).", difficulty);
             }
         }
-        return Math.min(MAX_DIFFICULTY, difficulty + extra);
+        return Math.min(MAX_DIFFICULTY, difficulty + extra + addressExtra);
+    }
+
+    /**
+     * Bits ajoutés pour une adresse (fonction pure) : 0 sous le seuil, puis un bit par inscription récente de cette
+     * adresse à partir du seuil (coût doublé à chaque compte créé), plafonné à {@code maxExtra}.
+     */
+    static int addressExtraBits(double recent, long threshold, int maxExtra) {
+        if (threshold <= 0 || recent < threshold) {
+            return 0;
+        }
+        return (int) Math.min(maxExtra, (long) Math.floor(recent) - threshold + 1);
     }
 
     /**
@@ -119,7 +157,12 @@ public class RegistrationChallengeService {
     }
 
     public RegistrationChallengeResponse issue() {
-        int current = currentDifficulty();
+        return issue(null);
+    }
+
+    /** Défi à la difficulté exigée pour ce client (null = sans hausse par adresse). */
+    public RegistrationChallengeResponse issue(ClientAddress client) {
+        int current = currentDifficulty(client);
         byte[] nonce = new byte[16];
         random.nextBytes(nonce);
         Instant expiresAt = clock.instant().plus(ttl);
@@ -132,6 +175,11 @@ public class RegistrationChallengeService {
      * @throws InvalidRegistrationProofException preuve absente, falsifiée, expirée, insuffisante ou rejouée
      */
     public void verify(RegistrationProof proof) {
+        verify(proof, null);
+    }
+
+    /** Comme {@link #verify(RegistrationProof)}, à la difficulté exigée pour le client qui soumet la preuve. */
+    public void verify(RegistrationProof proof, ClientAddress client) {
         if (difficulty == 0) {
             return;
         }
@@ -157,7 +205,7 @@ public class RegistrationChallengeService {
         }
         // Un défi émis avant une hausse de la difficulté de base n'est plus accepté ; pendant une vague, un bit de
         // tolérance (défi obtenu juste avant une hausse adaptative).
-        int minimum = Math.max(difficulty, currentDifficulty() - 1);
+        int minimum = Math.max(difficulty, currentDifficulty(client) - 1);
         if (!clock.instant().isBefore(expiresAt) || required < minimum
                 || leadingZeroBits(sha256(proof.challenge() + ":" + proof.nonce())) < required) {
             throw new InvalidRegistrationProofException();
@@ -167,7 +215,7 @@ public class RegistrationChallengeService {
         } catch (DuplicateKeyException e) {
             throw new InvalidRegistrationProofException();
         }
-        volume.record();
+        volume.record(client == null || addressThreshold == 0 || addressMaxExtraBits == 0 ? null : client.addressKey());
     }
 
     static int leadingZeroBits(byte[] hash) {

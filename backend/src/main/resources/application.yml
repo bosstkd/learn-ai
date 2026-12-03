@@ -40,8 +40,8 @@ app:
     # emails ; anti-énumération, anti-création en masse et anti-envoi massif).
     max-attempts: ${REGISTER_MAX_ATTEMPTS:10}
     window: ${REGISTER_RATE_WINDOW:PT1H}
-    # Adresse PARTAGÉE (proxy de confiance sans X-Forwarded-For, signalé par Nginx) : compteur distinct, limite plus
-    # haute (sinon tous les visiteurs seraient bloqués ensemble après REGISTER_MAX_ATTEMPTS requêtes).
+    # Adresse PARTAGÉE (proxy de confiance sans X-Forwarded-For, signalé par Nginx) : REGISTER_MAX_ATTEMPTS par
+    # navigateur (cookie LEARNAI_VISITOR) + plafond de l'adresse entière REGISTER_SHARED_MAX_ATTEMPTS.
     shared-max-attempts: ${REGISTER_SHARED_MAX_ATTEMPTS:200}
     # Preuve de travail exigée à l'inscription (bits à zéro en tête de SHA-256 ; ~2^n calculs dans le navigateur).
     # 0 = désactivée. Défi à usage unique, valable REGISTER_CHALLENGE_TTL.
@@ -49,14 +49,24 @@ app:
     challenge-ttl: ${REGISTER_CHALLENGE_TTL:PT10M}
     # Difficulté adaptative (vague d'inscriptions, toutes IP confondues) : +1 bit (coût x2) dès
     # REGISTER_POW_ADAPTIVE_THRESHOLD inscriptions sur la fenêtre glissante REGISTER_POW_ADAPTIVE_WINDOW, puis +1 bit
-    # à chaque doublement, au plus REGISTER_POW_MAX_EXTRA_BITS bits (0 = difficulté fixe).
+    # à chaque doublement, au plus REGISTER_POW_MAX_EXTRA_BITS bits (0 = difficulté fixe) : plafond bas (x8) payé
+    # aussi par les vrais visiteurs pendant la vague.
     pow-adaptive-threshold: ${REGISTER_POW_ADAPTIVE_THRESHOLD:50}
     pow-adaptive-window: ${REGISTER_POW_ADAPTIVE_WINDOW:PT1H}
-    pow-max-extra-bits: ${REGISTER_POW_MAX_EXTRA_BITS:6}
+    pow-max-extra-bits: ${REGISTER_POW_MAX_EXTRA_BITS:3}
+    # Hausse PAR ADRESSE (IP, ou navigateur derrière une adresse partagée) : +1 bit par inscription récente de
+    # l'adresse à partir de la REGISTER_POW_ADDRESS_THRESHOLD-ième, au plus REGISTER_POW_ADDRESS_MAX_EXTRA_BITS (0 = off).
+    pow-address-threshold: ${REGISTER_POW_ADDRESS_THRESHOLD:2}
+    pow-address-max-extra-bits: ${REGISTER_POW_ADDRESS_MAX_EXTRA_BITS:8}
   client:
-    # true UNIQUEMENT si le backend n'est joignable qu'au travers du Nginx du projet (images Docker) : l'en-tête
-    # X-LearnAI-Shared-Address (proxy de confiance sans X-Forwarded-For), toujours écrasé par Nginx, est alors cru.
+    # true si le backend est derrière le Nginx du projet (images Docker) : l'en-tête X-LearnAI-Shared-Address (proxy
+    # de confiance sans X-Forwarded-For) est cru S'IL PORTE LE SECRET partagé avec Nginx (SHARED_ADDRESS_SECRET, ou
+    # fichier SHARED_ADDRESS_SECRET_FILE généré s'il manque) ; true sans secret => démarrage refusé.
     trust-shared-address-header: ${TRUST_SHARED_ADDRESS_HEADER:false}
+    shared-address-secret: ${SHARED_ADDRESS_SECRET:}
+    shared-address-secret-file: ${SHARED_ADDRESS_SECRET_FILE:}
+    # Cookie visiteur (adresse partagée seulement) : distingue les navigateurs derrière un même proxy.
+    visitor-cookie-ttl: ${VISITOR_COOKIE_TTL:P365D}
   login:
     # Blocage temporaire d'un email POUR UNE ADRESSE IP après N échecs consécutifs depuis cette adresse.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
@@ -140,6 +150,10 @@ app:
   courses:
     # Un fichier Markdown par cours (nom = identifiant du cours), chargé avec la roadmap.
     content-pattern: ${COURSE_CONTENT_PATTERN:classpath*:courses/*.md}
+  content:
+    # Diffusion publique : true => démarrage refusé si un cours livré n'a pas de relecture HUMAINE de sa version
+    # actuelle (registre classpath:course-reviews.json, scripts/course-review.py record --kind human).
+    require-human-review: ${CONTENT_REQUIRE_HUMAN_REVIEW:false}
   exams:
     # Un fichier JSON d'examen par cours (nom = identifiant du cours), validé au démarrage.
     pattern: ${EXAM_PATTERN:classpath*:exams/*.json}

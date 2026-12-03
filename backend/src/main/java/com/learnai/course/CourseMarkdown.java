@@ -25,8 +25,8 @@ public final class CourseMarkdown {
      * Temps de pratique d'un exemple de code (le reproduire, l'exécuter, le modifier), estimé d'après sa LONGUEUR :
      * {@link #PRACTICE_BASE_MINUTES} + une minute par tranche de {@link #PRACTICE_LINES_PER_MINUTE} lignes non
      * vides, plafonné à {@link #MAX_ESTIMATED_PRACTICE_MINUTES}, puis multiplié selon la DIFFICULTÉ déclarée dans
-     * la ligne d'ouverture du bloc ({@code ```python difficulty=hard} : easy x0.5, normal x1 (défaut), hard x2,
-     * arrondi supérieur). {@code practice=N} (0 à {@link #MAX_DECLARED_PRACTICE_MINUTES}) remplace l'estimation
+     * la ligne d'ouverture du bloc ({@code ```python difficulty=hard} : easy x0.5, normal x1, hard x2, arrondi
+     * supérieur) ou, sans annotation, DÉDUITE de la structure du code ({@link #inferDifficulty}). {@code practice=N} (0 à {@link #MAX_DECLARED_PRACTICE_MINUTES}) remplace l'estimation
      * (0 = exemple à lire seulement). Les blocs de texte brut ({@link #NON_PRACTICE_LANGUAGES} : sortie de
      * console, schéma...) ne comptent pas.
      */
@@ -139,7 +139,12 @@ public final class CourseMarkdown {
      * Exemple de code à pratiquer : langage, nombre de lignes non vides, annotations de la ligne d'ouverture
      * ({@code declaredMinutes} = {@code practice=N} ou {@code null} ; {@code difficulty} = easy|normal|hard).
      */
-    record CodeExample(String language, int lines, Integer declaredMinutes, String difficulty) {
+    record CodeExample(String language, int lines, Integer declaredMinutes, String difficulty,
+                       boolean difficultyDeclared) {
+
+        CodeExample(String language, int lines, Integer declaredMinutes, String difficulty) {
+            this(language, lines, declaredMinutes, difficulty, true);
+        }
 
         /** Estimation (voir {@link CourseMarkdown#PRACTICE_BASE_MINUTES}). */
         int practiceMinutes() {
@@ -158,32 +163,78 @@ public final class CourseMarkdown {
         String fence = null;
         String language = null;
         String attributes = null;
-        int lines = 0;
+        List<String> code = new ArrayList<>();
         for (String line : markdown.replace("\r\n", "\n").split("\n", -1)) {
             Matcher m = FENCE_INFO.matcher(line);
             if (fence != null && m.find() && m.group(2).isEmpty() && m.group(3).isBlank()
                     && m.group(1).charAt(0) == fence.charAt(0) && m.group(1).length() >= fence.length()) {
                 if (!NON_PRACTICE_LANGUAGES.contains(language)) {
-                    examples.add(example(language, lines, attributes));
+                    examples.add(example(language, code, attributes));
                 }
                 fence = null;
             } else if (fence != null) {
                 if (!line.isBlank()) {
-                    lines++;
+                    code.add(line);
                 }
             } else if (m.reset().find()) {
                 fence = m.group(1);
                 language = m.group(2).toLowerCase(java.util.Locale.ROOT);
                 attributes = m.group(3);
-                lines = 0;
+                code = new ArrayList<>();
             }
         }
         return examples;
     }
 
-    private static CodeExample example(String language, int lines, String attributes) {
+    /** Débuts de ligne d'une structure de contrôle (Python, shell, langages à accolades). */
+    private static final Pattern CONTROL_FLOW = Pattern.compile(
+            "^\\s*(?:\\}\\s*)?(?:if|elif|else|for|while|try|except|finally|with|match|case|catch|switch|do|then|fi|done)\\b");
+    /** Définitions de fonction ou de classe. */
+    private static final Pattern DEFINITION = Pattern.compile(
+            "^\\s*(?:async\\s+)?(?:def|class|function|fn|func)\\s|\\blambda\\b|=>");
+    /** Constructions avancées : décorateur, générateur, asynchrone, compréhension. */
+    private static final Pattern ADVANCED = Pattern.compile(
+            "^\\s*@\\w|\\byield\\b|\\bawait\\b|\\basync\\b|[\\[({][^\\])}]*\\bfor\\b[^\\])}]*\\bin\\b");
+
+    /**
+     * Difficulté d'un exemple sans annotation, déduite de sa STRUCTURE (pure) : un point par critère présent
+     * (structure de contrôle ; définition de fonction/classe ; imbrication d'au moins 2 niveaux ; construction
+     * avancée : décorateur, générateur, async, compréhension ; au moins 6 structures/définitions). Code linéaire
+     * (0 point : appels, affectations) => easy ; 1-2 points => normal ; 3 et plus => hard. Les commentaires
+     * ({@code #}, {@code //}) sont ignorés.
+     */
+    static String inferDifficulty(List<String> codeLines) {
+        int control = 0;
+        int definitions = 0;
+        int maxDepth = 0;
+        boolean advanced = false;
+        for (String raw : codeLines) {
+            String line = raw.replace("\t", "    ");
+            String trimmed = line.strip();
+            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("//")) {
+                continue;
+            }
+            int indent = line.length() - line.stripLeading().length();
+            maxDepth = Math.max(maxDepth, indent / 4);
+            if (CONTROL_FLOW.matcher(line).find()) {
+                control++;
+            }
+            if (DEFINITION.matcher(line).find()) {
+                definitions++;
+            }
+            if (ADVANCED.matcher(line).find()) {
+                advanced = true;
+            }
+        }
+        int score = (control > 0 ? 1 : 0) + (definitions > 0 ? 1 : 0) + (maxDepth >= 2 ? 1 : 0)
+                + (advanced ? 1 : 0) + (control + definitions >= 6 ? 1 : 0);
+        return score == 0 ? "easy" : score >= 3 ? "hard" : "normal";
+    }
+
+    private static CodeExample example(String language, List<String> code, String attributes) {
+        int lines = code.size();
         Integer declared = null;
-        String difficulty = "normal";
+        String difficulty = null;
         Matcher a = ATTRIBUTE.matcher(attributes);
         while (a.find()) {
             String value = a.group(2);
@@ -201,7 +252,9 @@ public final class CourseMarkdown {
                 difficulty = value;
             }
         }
-        return new CodeExample(language, lines, declared, difficulty);
+        return difficulty == null
+                ? new CodeExample(language, lines, declared, inferDifficulty(code), false)
+                : new CodeExample(language, lines, declared, difficulty, true);
     }
 
     public static int readingMinutes(int words) {

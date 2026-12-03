@@ -39,7 +39,7 @@ public final class JwtSecrets {
             return checked(secret, "JWT_SECRET");
         }
         if (secretFile != null && !secretFile.isBlank()) {
-            return checked(readOrCreate(Path.of(secretFile.trim())), "JWT_SECRET_FILE");
+            return checked(readOrCreate(Path.of(secretFile.trim()), "rw-------", "JWT secret"), "JWT_SECRET_FILE");
         }
         if (required) {
             throw new IllegalStateException("JWT_SECRET (or JWT_SECRET_FILE) is required: "
@@ -59,18 +59,22 @@ public final class JwtSecrets {
         return bytes;
     }
 
-    private static String readOrCreate(Path file) {
+    /**
+     * Secret lu dans {@code file}, généré (48 octets aléatoires, base64url) avec les droits POSIX
+     * {@code permissions} s'il n'existe pas encore ; {@code label} sert aux messages.
+     */
+    static String readOrCreate(Path file, String permissions, String label) {
         try {
             if (!Files.exists(file)) {
-                create(file);
+                create(file, permissions, label);
             }
             return Files.readString(file, StandardCharsets.UTF_8).trim();
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read or create JWT_SECRET_FILE " + file, e);
+            throw new UncheckedIOException("Cannot read or create the " + label + " file " + file, e);
         }
     }
 
-    private static void create(Path file) throws IOException {
+    private static void create(Path file, String permissions, String label) throws IOException {
         byte[] random = new byte[GENERATED_BYTES];
         RANDOM.nextBytes(random);
         String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
@@ -85,10 +89,10 @@ public final class JwtSecrets {
             return; // créé entre-temps par une autre instance : on le relit.
         }
         try {
-            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(permissions));
         } catch (UnsupportedOperationException e) {
             // Système de fichiers non POSIX : droits par défaut.
         }
-        LOG.info("JWT secret generated in {}", file);
+        LOG.info("{} generated in {}", label, file);
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Registre de relecture des cours (backend/src/test/resources/course-reviews.json).
+"""Registre de relecture des cours (backend/src/main/resources/course-reviews.json).
 
 Commandes :
   status                      état de chaque cours : type de relecture (human / ai-assisted), à jour ou non
@@ -82,7 +82,7 @@ class Register:
         self.root = Path(root)
         self.courses = self.root / "backend/src/main/resources/courses"
         self.exams = self.root / "backend/src/main/resources/exams"
-        self.file = self.root / "backend/src/test/resources/course-reviews.json"
+        self.file = self.root / "backend/src/main/resources/course-reviews.json"
         self.data = json.loads(self.file.read_text(encoding="utf-8"))
 
     def course_ids(self):

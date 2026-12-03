@@ -31,6 +31,9 @@
         </p>
       </header>
 
+      <!-- Relecture éditoriale de la version actuelle : signalée tant qu'un expert humain ne l'a pas relue. -->
+      <p v-if="reviewNotice" class="hint course-review-notice" role="note" data-test="course-review-notice">{{ reviewNotice }}</p>
+
       <p v-if="!sections.length" class="hint" data-test="course-empty">
         {{ t('course.empty') }}
       </p>
@@ -116,6 +119,12 @@ const readSet = ref(new Set())
 const readCount = computed(() => sections.value.filter((s) => readSet.value.has(s.order)).length)
 const examOpen = computed(() => course.value?.status === 'VALIDATED' || readCount.value === sections.value.length)
 const breakdown = computed(() => durationBreakdown(course.value?.duration))
+const reviewNotice = computed(() => {
+  const kind = course.value?.review?.kind
+  if (kind === 'AI_ASSISTED') return t('course.reviewPending')
+  if (kind === 'NOT_REVIEWED') return t('course.reviewMissing')
+  return ''
+})
 // Page récapitulative des points clés (story #26), proposée si au moins une section en a.
 const hasTakeaways = computed(() => sectionsWithTakeaways(course.value).length > 0)
 const takeawaysRoute = computed(() => ({ name: 'course-takeaways', params: { courseId: course.value?.id } }))

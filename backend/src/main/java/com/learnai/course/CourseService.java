@@ -16,9 +16,11 @@ public class CourseService {
     private final RoadmapService roadmapService;
     private final CourseContentRepository contentRepository;
     private final CourseReadingService readingService;
+    private final CourseReviews reviews;
 
     public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
-                         CourseReadingService readingService) {
+                         CourseReadingService readingService, CourseReviews reviews) {
+        this.reviews = reviews;
         this.roadmapService = roadmapService;
         this.contentRepository = contentRepository;
         this.readingService = readingService;
@@ -36,7 +38,8 @@ public class CourseService {
     public CourseResponse courseFor(String userId, String courseId) {
         return find(roadmapService.roadmapForCourse(userId, courseId), courseId,
                 id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()))
-                .withReadSections(readingService.readSections(userId, courseId));
+                .withReadSections(readingService.readSections(userId, courseId))
+                .withReview(reviews.of(courseId));
     }
 
     /**

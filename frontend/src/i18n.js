@@ -184,6 +184,8 @@ export const messages = {
     'course.sections.one': '{count} section',
     'course.sections.other': '{count} sections',
     'course.empty': 'The content of this course is being written. Please come back soon.',
+    'course.reviewPending': 'This course was checked with AI assistance; a review by a human expert is still pending. Report anything that looks wrong.',
+    'course.reviewMissing': 'This version of the course has not been reviewed yet. Report anything that looks wrong.',
     'course.toc': 'Course sections',
     'course.position': 'Section {index} of {total} · {minutes} min read',
     'course.end': 'You reached the end of this course. Take a moment to recall the key takeaways before the exam.',

@@ -35,7 +35,7 @@ function withRepo(fn) {
     writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\r\n\r\n## One\r\n\r\nText.\r\n')
     writeFileSync(join(dir, 'backend/src/main/resources/exams/intro.json'),
       JSON.stringify({ courseId: 'intro', questions: [question('q1', 1), question('q2'), shortAnswer('s1'), trueFalse('t1')] }))
-    writeFileSync(join(dir, 'backend/src/test/resources/course-reviews.json'), JSON.stringify({ courses: {} }))
+    writeFileSync(join(dir, 'backend/src/main/resources/course-reviews.json'), JSON.stringify({ courses: {} }))
     fn(dir)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -43,7 +43,7 @@ function withRepo(fn) {
 }
 
 const run = (dir, ...args) => spawnSync('python3', [SCRIPT, '--root', dir, ...args], { encoding: 'utf8' })
-const register = (dir) => JSON.parse(readFileSync(join(dir, 'backend/src/test/resources/course-reviews.json'), 'utf8'))
+const register = (dir) => JSON.parse(readFileSync(join(dir, 'backend/src/main/resources/course-reviews.json'), 'utf8'))
 
 describe('scripts/course-review.py', () => {
   test('a missing review fails the check', () => withRepo((dir) => {

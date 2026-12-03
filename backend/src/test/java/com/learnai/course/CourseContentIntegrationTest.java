@@ -87,6 +87,9 @@ class CourseContentIntegrationTest {
                 .andExpect(jsonPath("$.title").value("Python Basics"))
                 .andExpect(jsonPath("$.durationMinutes").value(Matchers.greaterThan(0)))
                 .andExpect(jsonPath("$.readingMinutes").doesNotExist())
+                // Relecture de la version actuelle (registre livré) : assistée par IA, en attente d'un expert.
+                .andExpect(jsonPath("$.review.kind").value("AI_ASSISTED"))
+                .andExpect(jsonPath("$.review.reviewedAt").value(Matchers.matchesPattern("\\d{4}-\\d{2}-\\d{2}")))
                 .andExpect(jsonPath("$.sections.length()").value(4))
                 .andExpect(jsonPath("$.sections[0].order").value(1))
                 .andExpect(jsonPath("$.sections[0].title").value("Why Python for AI engineering"))

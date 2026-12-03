@@ -9,7 +9,8 @@ RUN mvn -B -q -DskipTests package
 # Étape 2 : exécution
 FROM eclipse-temurin:17-jre
 RUN useradd --system --uid 1001 app \
-    && mkdir -p /var/lib/learnai && chown app /var/lib/learnai && chmod 700 /var/lib/learnai
+    && mkdir -p /var/lib/learnai && chown app /var/lib/learnai && chmod 700 /var/lib/learnai \
+    && mkdir -p /var/lib/learnai-proxy && chown app /var/lib/learnai-proxy && chmod 755 /var/lib/learnai-proxy
 WORKDIR /app
 # Production : refus de démarrer sans secret JWT (JWT_SECRET, ou JWT_SECRET_FILE généré sur un volume).
 ENV JWT_SECRET_REQUIRED=true

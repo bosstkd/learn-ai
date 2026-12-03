@@ -9,7 +9,7 @@
 # MONGO_UPGRADE_TEST=1 : ajoute la montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh ;
 #                  exige Docker et AVX ; toujours exécutée par la CI).
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
-#                  version actuelle (registre backend/src/test/resources/course-reviews.json, scripts/course-review.py).
+#                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py).
 # E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
 #                  moins de 2 s (médiane, client distant simulé), SANS Docker (vrai MongoDB 4.4 local, backend,
 #                  vite preview) ; télécharge une fois Chromium, mongod et (Debian/Ubuntu, sans sudo) les bibliothèques
@@ -24,6 +24,8 @@ echo "== Backend : compilation + tests (Maven) =="
 
 echo "== Cours : grammaire, style et orthographe en anglais britannique (LanguageTool, projet content-check) =="
 (cd "$ROOT/content-check" && mvn -B -q verify)
+echo "== Cours : syntaxe des exemples de code (python, shell, json) =="
+python3 -I "$ROOT/scripts/check-code-blocks.py"
 if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
   echo "== Diffusion publique : relecture humaine de chaque cours exigée (LEARNAI_RELEASE=1) =="
   python3 "$ROOT/scripts/course-review.py" check --require-human
