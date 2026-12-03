@@ -189,6 +189,23 @@ Quand des révisions sont dues, la roadmap affiche en haut une section **Time to
 
 Un cours verrouillé n'a pas d'examen accessible : la liste des cours à valider d'abord s'affiche.
 
+## Réviser chaque jour avec les flashcards
+
+Les flashcards (cartes de révision) ancrent durablement les notions grâce à la répétition espacée : une carte bien connue revient de moins en moins souvent, une carte oubliée revient dès le lendemain.
+
+1. Validez un cours (par son examen ou par le questionnaire de positionnement) : ses cartes rejoignent aussitôt votre paquet. Chaque carte reprend une question de l'examen du cours, avec sa réponse et une explication.
+2. Sur la roadmap, la section **Flashcards** indique le nombre de cartes à réviser aujourd'hui (par exemple **12 cards to review today**). Elle apparaît dès qu'un cours de la roadmap est validé.
+3. Cliquez sur **Start today's review** : la page **Daily review** présente une carte à la fois (**Card 1 of 12**), avec le cours d'origine. Une carte jamais révisée porte la mention **New**.
+4. Lisez la question (recto) et cherchez la réponse de mémoire, puis cliquez sur **Show answer** : la réponse (verso) et son explication s'affichent.
+5. Évaluez-vous honnêtement avec l'un des quatre boutons ; chacun indique quand la carte reviendra :
+   - **Again** : vous aviez oublié ; la carte reviendra demain et repart du début ;
+   - **Hard** : retrouvée avec difficulté ; l'intervalle grandit moins vite ;
+   - **Good** : retrouvée après réflexion ;
+   - **Easy** : retrouvée sans effort ; l'intervalle grandit plus vite.
+6. La carte suivante s'affiche. À la fin, un message récapitule le nombre de cartes révisées et le compteur de la roadmap est mis à jour ; **All caught up: come back tomorrow.** s'affiche quand il ne reste rien à réviser.
+
+Les intervalles suivent l'algorithme SM-2 : 1 jour après la première bonne réponse, 6 jours après la deuxième, puis l'intervalle précédent multiplié par un facteur de facilité propre à chaque carte (2,5 au départ, augmenté par **Easy**, diminué par **Hard** et **Again**). Une carte devient à réviser à minuit le jour prévu (fuseau réglé par l'exploitant, UTC par défaut). Seules les cartes du jour sont présentées : une carte déjà révisée aujourd'hui (par exemple dans un autre onglet) est simplement passée. Les cartes proposées sont celles de la roadmap affichée.
+
 ## Messages d'erreur possibles
 
 | Message affiché | Signification | Que faire |

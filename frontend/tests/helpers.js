@@ -178,3 +178,29 @@ export function samplePlacements({ withResult = true } = {}) {
     { roadmapId: 'data', roadmapTitle: 'Data Engineer', defaultRoadmap: false, result: null, skippedAt: '2026-11-20T10:00:00Z' }
   ]
 }
+
+/** Session de révision du jour (GET /api/reviews/due) : une carte déjà révisée puis une nouvelle. */
+export function sampleFlashcards(overrides = {}) {
+  const intervals = { AGAIN: 1, HARD: 1, GOOD: 1, EASY: 1 }
+  return {
+    roadmapId: 'ai-engineer',
+    dueCount: 2,
+    newCount: 1,
+    validatedCourses: 2,
+    cards: [
+      {
+        id: 'python-basics:types', courseId: 'python-basics', courseTitle: 'Python Basics',
+        front: 'What is the type of `3.0`?', back: 'float', explanation: 'A decimal point makes a float.',
+        isNew: false,
+        state: { repetitions: 2, intervalDays: 6, easeFactor: 2.5, dueAt: '2026-12-03T00:00:00Z', lastReviewedAt: '2026-11-27T09:00:00Z', lastRating: 'GOOD' },
+        nextIntervals: { AGAIN: 1, HARD: 15, GOOD: 15, EASY: 15 }
+      },
+      {
+        id: 'python-basics:range', courseId: 'python-basics', courseTitle: 'Python Basics',
+        front: 'Which values does `range(3)` produce?', back: '0, 1, 2', explanation: 'range(n) stops before n.',
+        isNew: true, state: null, nextIntervals: intervals
+      }
+    ],
+    ...overrides
+  }
+}

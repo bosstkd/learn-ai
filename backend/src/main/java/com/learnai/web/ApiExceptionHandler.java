@@ -183,4 +183,27 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handlePlacementNotFound(PlacementNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
     }
+
+    @ExceptionHandler(com.learnai.flashcard.InvalidRatingException.class)
+    public ResponseEntity<ApiError> handleInvalidRating(com.learnai.flashcard.InvalidRatingException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(),
+                Map.of("rating", com.learnai.flashcard.InvalidRatingException.FIELD_MESSAGE)));
+    }
+
+    @ExceptionHandler(com.learnai.flashcard.FlashcardNotFoundException.class)
+    public ResponseEntity<ApiError> handleFlashcardNotFound(com.learnai.flashcard.FlashcardNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** 403 : carte d'un cours non encore validé (pas dans le paquet de l'apprenant). */
+    @ExceptionHandler(com.learnai.flashcard.FlashcardNotInDeckException.class)
+    public ResponseEntity<ApiError> handleFlashcardNotInDeck(com.learnai.flashcard.FlashcardNotInDeckException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** 409 : carte pas encore due (déjà révisée) ; l'interface passe à la suivante. */
+    @ExceptionHandler(com.learnai.flashcard.FlashcardNotDueException.class)
+    public ResponseEntity<ApiError> handleFlashcardNotDue(com.learnai.flashcard.FlashcardNotDueException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage(), Map.of()));
+    }
 }

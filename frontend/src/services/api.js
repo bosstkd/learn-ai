@@ -269,3 +269,21 @@ export function submitPlacement(answers, roadmapId) {
 export function getExamHistory(courseId) {
   return request(`exams/${encodeURIComponent(courseId)}/attempts`, { method: 'GET' })
 }
+
+/**
+ * Session de révision du jour (flashcards des cours validés de la roadmap, SM-2) : {roadmapId, dueCount, newCount,
+ * validatedCourses, cards} (cards : {id, courseId, courseTitle, front, back, explanation, isNew, state,
+ * nextIntervals {AGAIN, HARD, GOOD, EASY}} ; seules les cartes dont la date de révision est atteinte).
+ */
+export function getDueFlashcards(roadmapId) {
+  return request(withRoadmap('reviews/due', roadmapId), { method: 'GET' })
+}
+
+/**
+ * Auto-évaluation d'une carte (AGAIN | HARD | GOOD | EASY) ; renvoie {cardId, rating, repetitions, intervalDays,
+ * easeFactor, dueAt, reviewedAt}. 409 si la carte n'est plus due (déjà révisée ailleurs), 403 si son cours n'est
+ * pas validé.
+ */
+export function reviewFlashcard(cardId, rating) {
+  return request(`reviews/${encodeURIComponent(cardId)}`, { method: 'POST', body: JSON.stringify({ rating }) })
+}

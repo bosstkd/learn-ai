@@ -251,6 +251,7 @@ Exemple de réponse (extrait) :
   "reviews": [
     { "courseId": "python-basics", "courseTitle": "Python Basics", "dueAt": "2026-12-01T10:00:00Z", "lastScorePercent": 100 }
   ],
+  "flashcardsDue": 12,
   "steps": [
     {
       "id": "python",
@@ -302,6 +303,7 @@ Exemple de réponse (extrait) :
 - `placementSkippedAt` : date à laquelle l'apprenant a choisi d'ignorer le questionnaire de cette roadmap (`POST /api/placement/skip`), `null` sinon.
 - `placementAvailable` : `true` si la roadmap a un questionnaire de positionnement. L'interface n'affiche l'invitation au positionnement que si `placementAvailable` est vrai et que `placement` et `placementSkippedAt` sont tous deux `null`.
 - `reviews` : révisions espacées dues maintenant (examens de cours validés de cette roadmap à repasser, voir `GET /api/exams/{courseId}/attempts`), de la plus ancienne échéance à la plus récente ; `[]` si aucune.
+- `flashcardsDue` : nombre de flashcards des cours validés de cette roadmap à réviser aujourd'hui (voir `GET /api/reviews/due`) ; 0 si aucune.
 
 ## GET /api/roadmaps
 
@@ -578,6 +580,59 @@ Historique des tentatives de l'apprenant connecté sur l'examen du cours, statis
 - `reviewLevel` (0 à 7) et `nextReviewAt` : répétition espacée. Une réussite faite à l'échéance (ou la première) fait monter d'un niveau et programme la révision suivante 1, 3, 7, 14, 30, 60 puis 120 jours plus tard ; repasser l'examen avant l'échéance ne change rien ; un échec après une réussite ramène au niveau 0 et programme une révision le lendemain. `nextReviewAt` est `null` tant que l'examen n'a jamais été réussi.
 - `reviewDue` : `true` si `nextReviewAt` est passée (le cours figure alors dans `reviews` de `GET /api/roadmap`).
 - `retryAvailableAt` : si la dernière tentative est un échec de moins de 10 minutes, date à partir de laquelle l'examen peut être repassé ; `null` sinon (nouvelle tentative possible tout de suite).
+
+## GET /api/reviews/due
+
+Session de révision du jour : flashcards à réviser (répétition espacée SM-2) des cours validés d'une roadmap. Seules les cartes dont la date de révision est atteinte, et les cartes jamais révisées, sont renvoyées : d'abord les cartes déjà révisées (échéance la plus ancienne en premier), puis les nouvelles dans l'ordre du parcours.
+
+Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). Cookie de session requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Session valide | Session du jour (ci-dessous) |
+| 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+| 404 | Roadmap inconnue | `{ "message": "Roadmap not found.", "errors": {} }` |
+
+```json
+{
+  "roadmapId": "ai-engineer",
+  "dueCount": 2,
+  "newCount": 1,
+  "validatedCourses": 1,
+  "cards": [
+    {
+      "id": "python-basics:types",
+      "courseId": "python-basics",
+      "courseTitle": "Python Basics",
+      "front": "What is the type of the value 3.0 in Python?",
+      "back": "float",
+      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero.",
+      "isNew": false,
+      "state": { "repetitions": 2, "intervalDays": 6, "easeFactor": 2.5, "dueAt": "2026-12-03T00:00:00Z", "lastReviewedAt": "2026-11-27T09:00:00Z", "lastRating": "GOOD" },
+      "nextIntervals": { "AGAIN": 1, "HARD": 15, "GOOD": 15, "EASY": 15 }
+    }
+  ]
+}
+```
+
+- `state` : `null` pour une carte jamais révisée (`isNew` = `true`).
+- `nextIntervals` : intervalle en jours que donnerait chaque auto-évaluation.
+- `validatedCourses` : nombre de cours validés de la roadmap (0 = paquet vide).
+
+## POST /api/reviews/{cardId}
+
+Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine date de révision (SM-2). Corps : `{ "rating": "GOOD" }` (`AGAIN`, `HARD`, `GOOD` ou `EASY`, casse indifférente). Cookie de session et jeton CSRF requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Révision enregistrée | `{ "cardId", "rating", "repetitions", "intervalDays", "easeFactor", "dueAt", "reviewedAt" }` |
+| 400 | Note absente ou inconnue | `{ "message": "Invalid rating.", "errors": { "rating": "Choose AGAIN, HARD, GOOD or EASY." } }` |
+| 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Le cours de la carte n'est pas validé | `{ "message": "Validate this course to add its flashcards to your deck.", "errors": {} }` |
+| 404 | Carte inconnue | `{ "message": "Flashcard not found.", "errors": {} }` |
+| 409 | Carte pas encore due (déjà révisée, éventuellement au même instant depuis un autre onglet) | `{ "message": "This flashcard is not due yet.", "errors": {} }` |
+
+`dueAt` est minuit (fuseau `FLASHCARDS_DAY_ZONE`, UTC par défaut) du jour de la révision + `intervalDays` jours.
 
 ## GET /api/courses/assets/{fichier}
 

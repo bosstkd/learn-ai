@@ -122,6 +122,11 @@ export const messages = {
     'roadmap.invite.before': 'Already know some of this?',
     'roadmap.invite.link': 'Take the 5-minute placement questionnaire',
     'roadmap.invite.after': 'to start at the right level.',
+    'roadmap.flashcards.title': 'Flashcards',
+    'roadmap.flashcards.due.one': '{count} card to review today',
+    'roadmap.flashcards.due.other': '{count} cards to review today',
+    'roadmap.flashcards.start': 'Start today\'s review',
+    'roadmap.flashcards.none': 'All caught up: come back tomorrow.',
     'roadmap.reviews.title': 'Time to review',
     'roadmap.reviews.intro': 'Spaced repetition: retake these exams now to anchor what you learned.',
     'roadmap.reviews.detail': 'last score {score}%, due since {date}',
@@ -232,7 +237,26 @@ export const messages = {
     'placementResult.noCourse': 'No course was validated by placement.',
     'placementResult.goal': 'Your goal:',
     'placementResult.mastered': 'Mastered',
-    'placementResult.toLearn': 'To learn'
+    'placementResult.toLearn': 'To learn',
+
+    'reviews.title': 'Daily review',
+    'reviews.intro': 'Spaced repetition: recall the answer before turning the card, then rate how well you remembered it. Cards you know well come back less often.',
+    'reviews.loading': 'Loading your flashcards…',
+    'reviews.progress': 'Card {index} of {total}',
+    'reviews.new': 'New',
+    'reviews.showAnswer': 'Show answer',
+    'reviews.rateHint': 'How well did you remember it?',
+    'reviews.rating.again': 'Again',
+    'reviews.rating.hard': 'Hard',
+    'reviews.rating.good': 'Good',
+    'reviews.rating.easy': 'Easy',
+    'reviews.interval.one': 'in {count} day',
+    'reviews.interval.other': 'in {count} days',
+    'reviews.done.one': 'Well done: you reviewed {count} card today.',
+    'reviews.done.other': 'Well done: you reviewed {count} cards today.',
+    'reviews.empty': 'No card to review today: come back tomorrow.',
+    'reviews.noDeck': 'Your deck is empty: validate a course to add its flashcards.',
+    'reviews.backToRoadmap': 'Back to the roadmap'
   }
 }
 

@@ -50,6 +50,13 @@
         {{ t('roadmap.invite.after') }}
       </p>
 
+      <section v-if="showFlashcards" class="placement-banner flashcards-due" data-test="flashcards-due">
+        <h2>{{ t('roadmap.flashcards.title') }}</h2>
+        <p data-test="flashcards-count">{{ tn('roadmap.flashcards.due', roadmap.flashcardsDue) }}</p>
+        <RouterLink v-if="roadmap.flashcardsDue > 0" :to="{ name: 'reviews' }" class="course-link" data-test="start-flashcards">{{ t('roadmap.flashcards.start') }}</RouterLink>
+        <p v-else class="hint" data-test="flashcards-none">{{ t('roadmap.flashcards.none') }}</p>
+      </section>
+
       <section v-if="roadmap.reviews?.length" class="placement-banner reviews-due" data-test="reviews-due">
         <h2>{{ t('roadmap.reviews.title') }}</h2>
         <p class="hint">{{ t('roadmap.reviews.intro') }}</p>
@@ -73,12 +80,15 @@ import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
 import { formatDay } from '../components/statuses'
 import { useRoadmapStore } from '../stores/roadmap'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 
 const store = useRoadmapStore()
 const roadmap = computed(() => store.roadmap)
 const defaultId = computed(() => store.roadmaps.find((r) => r.defaultRoadmap)?.id ?? 'ai-engineer')
 const isDefault = computed(() => !roadmap.value || roadmap.value.id === defaultId.value)
+// Flashcards : compteur affiché dès qu'un cours de la roadmap est validé (son paquet n'est plus vide).
+const showFlashcards = computed(() =>
+  typeof roadmap.value?.flashcardsDue === 'number' && (roadmap.value.flashcardsDue > 0 || roadmap.value.progress.validatedCourses > 0))
 const heading = computed(() => (isDefault.value ? t('roadmap.defaultHeading') : roadmap.value.title))
 // Positionnement de la roadmap affichée (paramètre omis pour la roadmap par défaut).
 const placementRoute = computed(() =>

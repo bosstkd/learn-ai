@@ -28,11 +28,14 @@ public class RoadmapService {
     private final LearnerProgress learnerProgress;
     private final LearnerPlacements placements;
     private final LearnerReviews reviews;
+    private final LearnerFlashcards flashcards;
     private final RoadmapCatalog catalog;
 
     public RoadmapService(RoadmapRepository roadmapRepository, LearnerProgress learnerProgress,
-                          LearnerPlacements placements, LearnerReviews reviews, RoadmapCatalog catalog) {
+                          LearnerPlacements placements, LearnerReviews reviews, LearnerFlashcards flashcards,
+                          RoadmapCatalog catalog) {
         this.reviews = reviews;
+        this.flashcards = flashcards;
         this.roadmapRepository = roadmapRepository;
         this.catalog = catalog;
         this.learnerProgress = learnerProgress;
@@ -51,8 +54,8 @@ public class RoadmapService {
 
     /**
      * Roadmap {@code roadmapId} de l'apprenant : 3 requêtes par utilisateur (progression, positionnement,
-     * « Skip ») + 1 pour les révisions dues s'il a validé au moins un cours de la roadmap (échéances dues de ces
-     * cours seulement, filtrées côté serveur) + la structure de la roadmap, en cache ({@link RoadmapCatalog}, 3 requêtes si absente), quel que
+     * « Skip ») + 1 pour les révisions dues et 2 pour le nombre de flashcards dues s'il a validé au moins un cours
+     * de la roadmap (données de ces cours seulement, filtrées côté serveur) + la structure de la roadmap, en cache ({@link RoadmapCatalog}, 3 requêtes si absente), quel que
      * soit le nombre d'étapes et de cours. Le positionnement et le « Skip » lus sont ceux de cette roadmap.
      *
      * @throws RoadmapNotFoundException roadmap inconnue
@@ -65,11 +68,24 @@ public class RoadmapService {
         Instant skippedAt = placements.skippedAt(userId, roadmapId);
         RoadmapResponse roadmap = load(userId, structure, placementCourses)
                 .withPlacement(summary, skippedAt, placements.questionnaireAvailable(roadmapId));
-        return roadmap.withReviews(dueReviews(roadmap, reviews.dueReviews(userId, validatedCourseIds(roadmap))));
+        List<String> validated = validatedCourseIds(roadmap);
+        return roadmap.withReviews(dueReviews(roadmap, reviews.dueReviews(userId, validated)))
+                .withFlashcardsDue(flashcards.dueCount(userId, validated));
+    }
+
+    /**
+     * Statuts de la roadmap {@code roadmapId} pour l'apprenant, sans résumé de positionnement, révisions ni
+     * flashcards : 2 requêtes (progression, positionnement) + la structure en cache.
+     *
+     * @throws RoadmapNotFoundException roadmap inconnue
+     */
+    public RoadmapResponse progressOf(String userId, String roadmapId) {
+        RoadmapCatalog.Structure structure = catalog.structure(roadmapId);
+        return load(userId, structure, placementCoursesOf(userId, roadmapId));
     }
 
     /** Cours VALIDATED de la roadmap (seuls ceux-là peuvent avoir une révision affichée), dans l'ordre du parcours. */
-    static List<String> validatedCourseIds(RoadmapResponse roadmap) {
+    public static List<String> validatedCourseIds(RoadmapResponse roadmap) {
         List<String> ids = new ArrayList<>();
         for (StepView step : roadmap.steps()) {
             for (CourseView course : step.courses()) {

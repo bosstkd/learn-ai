@@ -38,6 +38,18 @@ describe('api client', () => {
     expect(history.attempts).toBe(2)
   })
 
+  it('reads the flashcards due today and sends a self-rating', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, { dueCount: 0, cards: [] }))
+    await api.getDueFlashcards()
+    await api.getDueFlashcards('data-roadmap')
+    await api.reviewFlashcard('python-basics:types', 'HARD')
+    expect(fetchMock.mock.calls.map(([u]) => u)).toEqual([
+      '/api/reviews/due', '/api/reviews/due?roadmapId=data-roadmap', '/api/reviews/python-basics%3Atypes'
+    ])
+    expect(fetchMock.mock.calls[2][1].method).toBe('POST')
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ rating: 'HARD' })
+  })
+
   it('starts a course with a POST', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, { courseId: 'python-basics', status: 'IN_PROGRESS', started: true }))
     const result = await api.startCourse('python-basics')

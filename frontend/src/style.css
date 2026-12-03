@@ -150,3 +150,16 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
 .exam-attempt--passed span:first-of-type { color: #166534; }
 .exam-attempt--failed span:first-of-type { color: #92400e; }
 .exam-cooldown { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; background: #fef3c7; color: #92400e; }
+
+/* Révision des flashcards (répétition espacée) */
+.flashcard { border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem 1.25rem; margin-top: 1rem; background: #fff; }
+.flashcard-front { font-size: 1.2rem; font-weight: 600; }
+.flashcard-back { font-size: 1.1rem; border-top: 1px dashed #cbd5e1; padding-top: 0.75rem; }
+.rating-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.rating { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+.rating--again { background: #b91c1c; }
+.rating--hard { background: #b45309; }
+.rating--good { background: #15803d; }
+.rating--easy { background: #1d4ed8; }
+.rating small { color: inherit; opacity: 0.9; }
+@media (max-width: 480px) { .rating-buttons { grid-template-columns: repeat(2, 1fr); } }

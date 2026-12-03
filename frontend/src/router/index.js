@@ -15,6 +15,7 @@ import { onSessionRenewed, onUnauthorized } from '../services/api'
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
 const CourseView = () => import('../views/CourseView.vue')
 const ExamView = () => import('../views/ExamView.vue')
+const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
 
 export const routes = [
   { path: '/', redirect: { name: 'roadmap' } },
@@ -32,6 +33,8 @@ export const routes = [
   { path: '/change-password', name: 'change-password', component: ChangePasswordView },
   { path: '/courses/:courseId', name: 'course', component: CourseView, meta: { requiresAuth: true } },
   { path: '/courses/:courseId/exam', name: 'exam', component: ExamView, meta: { requiresAuth: true } },
+  // Révision du jour des flashcards (répétition espacée SM-2) de la roadmap choisie.
+  { path: '/reviews', name: 'reviews', component: FlashcardReviewView, meta: { requiresAuth: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 

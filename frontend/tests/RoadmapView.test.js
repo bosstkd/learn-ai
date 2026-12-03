@@ -331,5 +331,35 @@ describe('RoadmapView — roadmap selector and refused session', () => {
     const { wrapper } = await openRoadmap()
     expect(wrapper.find('[data-test="reviews-due"]').exists()).toBe(false)
   })
-})
 
+  it('shows how many flashcards are due today, with a link to the review session', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ flashcardsDue: 12 })))
+    const { wrapper } = await openRoadmap()
+
+    expect(wrapper.get('[data-test="flashcards-count"]').text()).toBe('12 cards to review today')
+    expect(wrapper.get('[data-test="start-flashcards"]').attributes('href')).toBe('/reviews')
+  })
+
+  it('says when every flashcard is reviewed for today', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ flashcardsDue: 1 })))
+    let { wrapper } = await openRoadmap()
+    expect(wrapper.get('[data-test="flashcards-count"]').text()).toBe('1 card to review today')
+
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ flashcardsDue: 0 })));
+    ({ wrapper } = await openRoadmap())
+    expect(wrapper.get('[data-test="flashcards-count"]').text()).toBe('0 cards to review today')
+    expect(wrapper.get('[data-test="flashcards-none"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="start-flashcards"]').exists()).toBe(false)
+  })
+
+  it('hides the flashcards while no course of the roadmap is validated', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({
+      flashcardsDue: 0, progress: { validatedCourses: 0, totalCourses: 5, percent: 0 }
+    })))
+    const { wrapper } = await openRoadmap()
+    expect(wrapper.find('[data-test="flashcards-due"]').exists()).toBe(false)
+  })
+})

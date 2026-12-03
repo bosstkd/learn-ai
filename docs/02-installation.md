@@ -79,6 +79,7 @@
 | `APP_PUBLIC_URL` | `http://localhost:5173/` | Adresse publique de l'interface, préfixe compris, utilisée dans les liens des emails. **URL absolue obligatoire** (`http://` ou `https://`, ex. `https://learnai.example.org/`) : le backend refuse de démarrer avec un simple chemin. Le lien ne dépend jamais de l'en-tête `Host` de la requête (falsifiable). |
 | `EXAM_PATTERN` | `classpath*:exams/*.json` | Examens des cours (un fichier JSON par cours, nom = identifiant du cours), validés au démarrage. |
 | `EXAM_RETRY_DELAY` | `PT10M` | Délai (ISO-8601) après un examen échoué avant de pouvoir le repasser (`PT0S` = aucun). |
+| `FLASHCARDS_DAY_ZONE` | `UTC` | Fuseau horaire (identifiant IANA, par exemple `Europe/Paris`) qui définit le « jour » des révisions de flashcards : une carte devient à réviser à minuit dans ce fuseau. |
 | `COURSE_CONTENT_PATTERN` | `classpath*:courses/*.md` | Fichiers Markdown du contenu des cours (ex. `file:/chemin/courses/*.md`). Chargés si `ROADMAP_SEED` vaut `true`. |
 
 Générer un secret : `openssl rand -base64 48`. Ne jamais l'enregistrer dans le dépôt.
