@@ -154,6 +154,13 @@ class ExamIntegrationTest {
         return answers;
     }
 
+    /** Fait comme si le délai après un échec (story #23) était écoulé : les tentatives sont vieillies d'autant. */
+    private void waitOutRetryDelay() {
+        attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
+                a.attemptedAt().minus(ExamHistory.RETRY_DELAY), a.correct(), a.total(), a.scorePercent(),
+                a.passed(), a.missedQuestionIds(), a.questionIds())).toList());
+    }
+
     /** Réponses justes aux premières questions de la banque, SANS charger l'examen (cours verrouillé). */
     private Map<String, String> unloadedAnswers(String courseId) {
         return answersFor(courseId, catalog.find(courseId).orElseThrow().questions().stream()
@@ -385,6 +392,7 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.passed").value(false))
                 .andExpect(jsonPath("$.history.attempts").value(1))
                 .andExpect(jsonPath("$.history.nextReviewAt").doesNotExist());
+        waitOutRetryDelay();
         submit("python-basics", answers("python-basics", 5)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.passed").value(true))
                 .andExpect(jsonPath("$.history.attempts").value(2))
@@ -409,6 +417,92 @@ class ExamIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    // --- Seuil de validation et nouvelle tentative (story #23) ---
+
+    @Test
+    void threeCorrectAnswersOutOfFiveAreBelowTheEightyPercentThreshold() throws Exception {
+        submit("python-basics", answers("python-basics", 3)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.scorePercent").value(60))
+                .andExpect(jsonPath("$.passThresholdPercent").value(80))
+                .andExpect(jsonPath("$.passed").value(false))
+                .andExpect(jsonPath("$.validation").doesNotExist());
+        assertThat(progress.findByUserId(userId)).isEmpty();
+    }
+
+    @Test
+    void aFailedExamCanBeRetakenOnlyTenMinutesLater() throws Exception {
+        submit("python-basics", answers("python-basics", 2)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(false))
+                .andExpect(jsonPath("$.history.retryAvailableAt").isNotEmpty());
+        java.time.Instant failedAt = attempts.findAll().get(0).attemptedAt();
+
+        String retryAfter = mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value("Please wait before retaking this exam: review the course in the meantime."))
+                .andExpect(jsonPath("$.retryAvailableAt").value(failedAt.plus(ExamHistory.RETRY_DELAY).toString()))
+                .andExpect(jsonPath("$.errors").isEmpty())
+                .andReturn().getResponse().getHeader("Retry-After");
+        assertThat(Long.parseLong(retryAfter)).isBetween(500L, 600L);
+        assertThat(draws.findAll()).isEmpty(); // aucun tirage pendant le délai
+        // L'historique reste consultable et annonce la fin du délai.
+        mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.retryAvailableAt").value(failedAt.plus(ExamHistory.RETRY_DELAY).toString()))
+                .andExpect(jsonPath("$.recent[0].attemptedAt").isNotEmpty())
+                .andExpect(jsonPath("$.recent[0].scorePercent").value(40));
+
+        waitOutRetryDelay();
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.history.retryAvailableAt").doesNotExist());
+    }
+
+    @Test
+    void aSecondSubmissionOfTheSameDrawRightAfterAFailureIsRefused() throws Exception {
+        List<String> drawn = load("python-basics");
+        // Deux onglets envoient le même tirage : le premier échoue, le second arrive pendant le délai.
+        ExamDraw draw = draws.findAll().get(0);
+        submit("python-basics", answersFor("python-basics", drawn, 1)).andExpect(status().isOk());
+        draws.save(draw);
+        submit("python-basics", answersFor("python-basics", drawn, 5)).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.retryAvailableAt").isNotEmpty());
+        assertThat(attempts.findAll()).hasSize(1);
+        assertThat(progress.findByUserId(userId)).isEmpty();
+    }
+
+    @Test
+    void aPassedExamCanBeRetakenRightAway() throws Exception {
+        submit("python-basics", answers("python-basics", 4)).andExpect(jsonPath("$.passed").value(true))
+                .andExpect(jsonPath("$.history.retryAvailableAt").doesNotExist());
+        assertThat(load("python-basics")).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT);
+    }
+
+    @Test
+    void questionsAndOptionsAreShuffledAtEveryAttempt() throws Exception {
+        readEverySection("python-basics");
+        Set<List<String>> orders = new HashSet<>();
+        Set<String> optionOrders = new HashSet<>();
+        for (int i = 0; i < 15; i++) {
+            com.fasterxml.jackson.databind.JsonNode exam = json.readTree(mvc.perform(get("/api/exams/python-basics")
+                    .cookie(Sessions.cookie(token))).andExpect(status().isOk()).andReturn().getResponse()
+                    .getContentAsString());
+            List<String> ids = new ArrayList<>();
+            exam.get("questions").forEach(q -> {
+                ids.add(q.get("id").asText());
+                List<String> options = new ArrayList<>();
+                q.get("options").forEach(o -> options.add(o.get("id").asText()));
+                if (!options.isEmpty()) {
+                    optionOrders.add(q.get("id").asText() + ":" + String.join(",", options));
+                }
+            });
+            orders.add(ids);
+        }
+        assertThat(orders).hasSizeGreaterThan(1);
+        Map<String, Long> perQuestion = new java.util.HashMap<>();
+        optionOrders.forEach(o -> perQuestion.merge(o.substring(0, o.indexOf(':')), 1L, Long::sum));
+        assertThat(perQuestion.values()).anyMatch(n -> n > 1); // une même question, options dans un autre ordre
+    }
+
     @Test
     void invalidOrLockedSubmissionsAreNotRecorded() throws Exception {
         submit("ml-fundamentals", unloadedAnswers("ml-fundamentals")).andExpect(status().isForbidden());
@@ -422,6 +516,7 @@ class ExamIntegrationTest {
         List<String> first = load("python-basics");
         submit("python-basics", answersFor("python-basics", first, 3)).andExpect(status().isOk()); // 4e, 5e ratées
         Set<String> missed = Set.of(first.get(3), first.get(4));
+        waitOutRetryDelay();
         for (int i = 0; i < 5; i++) {
             List<String> next = load("python-basics");
             assertThat(next).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT);

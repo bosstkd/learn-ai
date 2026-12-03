@@ -146,7 +146,7 @@ export function samplePlacement(overrides = {}) {
 export function sampleExam(overrides = {}) {
   const q = (id, prompt) => ({ id, type: 'CHOICE', prompt, options: [{ id: 'a', label: `${id} A` }, { id: 'b', label: `${id} B` }] })
   return {
-    courseId: 'python-basics', courseTitle: 'Python Basics', passThresholdPercent: 75,
+    courseId: 'python-basics', courseTitle: 'Python Basics', passThresholdPercent: 80,
     questions: [q('q1', 'First?'), q('q2', 'Second?')],
     ...overrides
   }
@@ -161,7 +161,7 @@ export function sampleShortAnswerQuestion(id = 's1', prompt = 'Which keyword def
 export function sampleExamResult(passed = true, overrides = {}) {
   const c = (questionId, ok) => ({ questionId, answer: ok ? 'a' : 'b', correctOptionId: 'a', expectedAnswer: null, correct: ok, explanation: `Because ${questionId}.` })
   return {
-    courseId: 'python-basics', correct: passed ? 2 : 1, total: 2, scorePercent: passed ? 100 : 50, passThresholdPercent: 75,
+    courseId: 'python-basics', correct: passed ? 2 : 1, total: 2, scorePercent: passed ? 100 : 50, passThresholdPercent: 80,
     passed,
     corrections: [c('q1', true), c('q2', passed)],
     validation: passed

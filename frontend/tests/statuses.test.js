@@ -105,4 +105,19 @@ describe('inlineCodeParts', () => {
     expect(inlineCodeParts('``')).toEqual([])
     expect(inlineCodeParts(null)).toEqual([])
   })
+
+  it('tells how long to wait before retaking a failed exam (story #23)', async () => {
+    const { retryWaitLabel, retryWaitMs, formatDateTime } = await import('../src/components/statuses')
+    const at = '2026-12-03T14:10:00Z'
+    const now = Date.parse('2026-12-03T14:00:00Z')
+    expect(retryWaitMs(at, now)).toBe(600000)
+    expect(retryWaitLabel(at, now)).toMatch(/^You can try again in 10 minutes \(at \d\d:\d\d\)\./)
+    expect(retryWaitLabel(at, now + 599001)).toContain('in 1 minute (at')
+    expect(retryWaitLabel(at, now + 600000)).toBeNull()
+    expect(retryWaitLabel(null, now)).toBeNull()
+    expect(retryWaitMs('nope', now)).toBe(0)
+    expect(formatDateTime('2026-12-02T09:30:00Z')).toContain('2 December 2026, ')
+    expect(formatDateTime('nope')).toBe('nope')
+  })
 })
+

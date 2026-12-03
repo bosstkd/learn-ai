@@ -138,6 +138,8 @@ app:
   exams:
     # Un fichier JSON d'examen par cours (nom = identifiant du cours), validé au démarrage.
     pattern: ${EXAM_PATTERN:classpath*:exams/*.json}
+    # Délai imposé après un examen échoué avant de pouvoir le repasser (story #23 ; PT0S = aucun).
+    retry-delay: ${EXAM_RETRY_DELAY:PT10M}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.

@@ -17,10 +17,17 @@ import java.util.List;
  *   <li>Jamais réussi : pas de révision ({@code nextReviewAt} {@code null}).</li>
  * </ul>
  * {@code recent} : les {@link #RECENT_ATTEMPTS} dernières tentatives, de la plus récente à la plus ancienne.
+ * <p>
+ * Délai après un échec (story #23) : {@code retryAvailableAt} = date à partir de laquelle l'examen peut être
+ * repassé si la DERNIÈRE tentative est un échec datant de moins que le délai ({@link #RETRY_DELAY} par défaut,
+ * 10 minutes) ; {@code null} si une nouvelle tentative est possible tout de suite.
  */
 public record ExamHistory(int attempts, int passedAttempts, Integer bestScorePercent, Integer lastScorePercent,
                           Integer averageScorePercent, Instant lastAttemptAt, int reviewLevel, Instant nextReviewAt,
-                          boolean reviewDue, List<AttemptView> recent) {
+                          boolean reviewDue, List<AttemptView> recent, Instant retryAvailableAt) {
+
+    /** Délai par défaut entre un échec et la tentative suivante. */
+    public static final Duration RETRY_DELAY = Duration.ofMinutes(10);
 
     static final List<Duration> REVIEW_INTERVALS = List.of(Duration.ofDays(1), Duration.ofDays(3),
             Duration.ofDays(7), Duration.ofDays(14), Duration.ofDays(30), Duration.ofDays(60), Duration.ofDays(120));
@@ -36,8 +43,16 @@ public record ExamHistory(int attempts, int passedAttempts, Integer bestScorePer
         return of(List.of(), Instant.EPOCH);
     }
 
-    /** @param attempts tentatives d'un apprenant sur un cours, dans n'importe quel ordre */
+    /** Historique avec le délai par défaut après un échec ({@link #RETRY_DELAY}). */
     public static ExamHistory of(List<ExamAttempt> attempts, Instant now) {
+        return of(attempts, now, RETRY_DELAY);
+    }
+
+    /**
+     * @param attempts   tentatives d'un apprenant sur un cours, dans n'importe quel ordre
+     * @param retryDelay délai imposé après un échec avant de repasser l'examen ({@code PT0S} = aucun)
+     */
+    public static ExamHistory of(List<ExamAttempt> attempts, Instant now, Duration retryDelay) {
         List<ExamAttempt> chronological = attempts.stream()
                 .sorted(Comparator.comparing(ExamAttempt::attemptedAt)).toList();
         int level = 0;
@@ -69,7 +84,16 @@ public record ExamHistory(int attempts, int passedAttempts, Integer bestScorePer
         return new ExamHistory(count, passed, count == 0 ? null : best,
                 last == null ? null : last.scorePercent(), count == 0 ? null : (int) (sum / count),
                 last == null ? null : last.attemptedAt(), level, due, due != null && !now.isBefore(due),
-                List.copyOf(recent));
+                List.copyOf(recent), retryAvailableAt(last, now, retryDelay));
+    }
+
+    /** Fin du délai après l'échec {@code last}, ou {@code null} si l'examen peut être repassé à {@code now}. */
+    static Instant retryAvailableAt(ExamAttempt last, Instant now, Duration retryDelay) {
+        if (last == null || last.passed()) {
+            return null;
+        }
+        Instant available = last.attemptedAt().plus(retryDelay);
+        return now.isBefore(available) ? available : null;
     }
 
     /** Questions ratées à la dernière tentative (vide s'il n'y en a pas). */

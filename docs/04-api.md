@@ -500,13 +500,20 @@ L'examen n'est accessible qu'une fois **toutes les sections du cours lues** (voi
 
 Un cours déjà validé (par examen ou positionnement) reste accessible sans cette condition (révisions espacées). Un cours sans contenu rédigé n'a aucune section à lire.
 
+Seuil et délai : l'examen est réussi à partir de **80 %** de bonnes réponses (`passThresholdPercent`, soit 4 sur 5). Après un **échec**, l'examen ne peut être repassé qu'au bout de **10 minutes** (`EXAM_RETRY_DELAY`) : pendant ce délai, ce `GET` (comme l'envoi) répond 429 avec l'en-tête `Retry-After` (secondes restantes, arrondi supérieur) et la fin du délai ; aucun tirage n'est fait. Après une réussite, aucun délai.
+
+```json
+{ "message": "Please wait before retaking this exam: review the course in the meantime.", "errors": {},
+  "retryAvailableAt": "2026-12-03T14:10:00Z" }
+```
+
 Deux types de question (`type`) : `CHOICE` (choix unique parmi `options`, répondre par l'identifiant de l'option) et `SHORT_ANSWER` (réponse tapée de quelques mots, `options` vide, `maxAnswerLength` = 200 caractères). Chaque appel TIRE 5 questions dans la banque de l'examen (10 questions par cours, dont 2 à réponse courte), avec chaque type à proportion de sa part dans la banque (1 réponse courte et 4 choix uniques) : d'abord celles ratées à la tentative précédente, puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
 
 ```json
 {
   "courseId": "python-basics",
   "courseTitle": "Python Basics",
-  "passThresholdPercent": 75,
+  "passThresholdPercent": 80,
   "questions": [
     { "id": "types", "type": "CHOICE", "prompt": "What is the type of the value 3.0 in Python?",
       "options": [{ "id": "b", "label": "float" }, { "id": "a", "label": "int" }] },
@@ -515,7 +522,7 @@ Deux types de question (`type`) : `CHOICE` (choix unique parmi `options`, répon
   ],
   "history": { "attempts": 0, "passedAttempts": 0, "bestScorePercent": null, "lastScorePercent": null,
     "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
-    "reviewDue": false, "recent": [] },
+    "reviewDue": false, "recent": [], "retryAvailableAt": null },
   "questionBankSize": 10
 }
 ```
@@ -525,7 +532,7 @@ Deux types de question (`type`) : `CHOICE` (choix unique parmi `options`, répon
 
 ## POST /api/exams/{courseId}/attempts
 
-Corrige l'examen côté serveur (les bonnes réponses ne sont jamais envoyées avant cette correction). Une réponse courte est juste si, une fois normalisée (casse, espaces, guillemets ou accents graves englobants, point final et `()` final ignorés, trait d'union entre lettres = espace), elle est égale à l'une des réponses acceptées de la question. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 4 bonnes réponses sur 5), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Seules les questions du dernier tirage (`GET /api/exams/{courseId}`) sont corrigées (`total` = 5). L'examen n'étant tiré qu'après la lecture de toutes les sections, l'envoi n'a pas à revérifier cette condition. Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions posées et ratées) ; le tirage est alors oublié (un même tirage ne se corrige qu'une fois) et l'examen peut être repassé sans limite après un nouveau `GET`. Un envoi refusé (400, 403, 404, 409) n'enregistre rien. Cookie de session requis.
+Corrige l'examen côté serveur (les bonnes réponses ne sont jamais envoyées avant cette correction). Une réponse courte est juste si, une fois normalisée (casse, espaces, guillemets ou accents graves englobants, point final et `()` final ignorés, trait d'union entre lettres = espace), elle est égale à l'une des réponses acceptées de la question. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 4 bonnes réponses sur 5), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Seules les questions du dernier tirage (`GET /api/exams/{courseId}`) sont corrigées (`total` = 5). L'examen n'étant tiré qu'après la lecture de toutes les sections, l'envoi n'a pas à revérifier cette condition. Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions posées et ratées) ; le tirage est alors oublié (un même tirage ne se corrige qu'une fois) et l'examen peut être repassé sans limite de nombre après un nouveau `GET` (après un échec, pas avant 10 minutes : voir ci-dessous). Un envoi refusé (400, 403, 404, 409) n'enregistre rien. Cookie de session requis.
 
 Si l'apprenant a refait son questionnaire de positionnement pendant la correction et que le cours est de ce fait redevenu verrouillé, la validation est annulée et la réponse est un 403 avec `missingPrerequisites` (comme pour un cours verrouillé).
 
@@ -538,11 +545,12 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
 | 200 | Examen corrigé | Résultat (ci-dessous) |
 | 400 | Question sans réponse, réponse hors des options, réponse courte vide (`Please type a short answer.`) ou de plus de 200 caractères, ou question inconnue | `{ "message": "Invalid exam answers.", "errors": { "range": "Please choose one of the options." } }` |
 | 401, 403, 404 | Comme `GET /api/exams/{courseId}` | |
+| 429 | Délai après un échec non écoulé (envoi d'un même tirage depuis un autre onglet juste après un échec) | Comme pour `GET /api/exams/{courseId}` ; rien n'est enregistré |
 | 409 | L'envoi ne correspond pas au dernier tirage : examen jamais chargé, rechargé depuis (autre onglet), déjà corrigé, ou réponse à une question de la banque non tirée | `{ "message": "This exam is no longer current, please reload it.", "errors": {} }` (l'interface recharge l'examen) |
 
 ```json
 {
-  "courseId": "python-basics", "correct": 4, "total": 5, "scorePercent": 80, "passThresholdPercent": 75, "passed": true,
+  "courseId": "python-basics", "correct": 4, "total": 5, "scorePercent": 80, "passThresholdPercent": 80, "passed": true,
   "corrections": [
     { "questionId": "types", "answer": "b", "correctOptionId": "b", "expectedAnswer": null, "correct": true,
       "explanation": "A number written with a decimal point is a float, even when its fractional part is zero." },
@@ -553,7 +561,8 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
   "history": { "attempts": 2, "passedAttempts": 1, "bestScorePercent": 80, "lastScorePercent": 80,
     "averageScorePercent": 50, "lastAttemptAt": "2026-12-02T10:00:00Z", "reviewLevel": 1,
     "nextReviewAt": "2026-12-03T10:00:00Z", "reviewDue": false,
-    "recent": [{ "attemptedAt": "2026-12-02T10:00:00Z", "correct": 4, "total": 5, "scorePercent": 80, "passed": true }] }
+    "recent": [{ "attemptedAt": "2026-12-02T10:00:00Z", "correct": 4, "total": 5, "scorePercent": 80, "passed": true }],
+    "retryAvailableAt": null }
 }
 ```
 
@@ -568,6 +577,7 @@ Historique des tentatives de l'apprenant connecté sur l'examen du cours, statis
 - `recent` : les 10 dernières tentatives, de la plus récente à la plus ancienne.
 - `reviewLevel` (0 à 7) et `nextReviewAt` : répétition espacée. Une réussite faite à l'échéance (ou la première) fait monter d'un niveau et programme la révision suivante 1, 3, 7, 14, 30, 60 puis 120 jours plus tard ; repasser l'examen avant l'échéance ne change rien ; un échec après une réussite ramène au niveau 0 et programme une révision le lendemain. `nextReviewAt` est `null` tant que l'examen n'a jamais été réussi.
 - `reviewDue` : `true` si `nextReviewAt` est passée (le cours figure alors dans `reviews` de `GET /api/roadmap`).
+- `retryAvailableAt` : si la dernière tentative est un échec de moins de 10 minutes, date à partir de laquelle l'examen peut être repassé ; `null` sinon (nouvelle tentative possible tout de suite).
 
 ## GET /api/courses/assets/{fichier}
 

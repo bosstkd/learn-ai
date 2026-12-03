@@ -4,6 +4,19 @@
 
     <p v-if="loading" data-test="loading">{{ t('exam.loading') }}</p>
 
+    <div v-else-if="cooldown" class="exam-cooldown" role="status" data-test="exam-cooldown">
+      <p class="alert-title">{{ t('exam.cooldownTitle') }}</p>
+      <p v-if="retryWaitLabel(cooldown.retryAvailableAt, now)" data-test="exam-retry-wait">{{ retryWaitLabel(cooldown.retryAvailableAt, now) }}</p>
+      <template v-else>
+        <p data-test="exam-cooldown-over">{{ t('exam.cooldownReady') }}</p>
+        <button type="button" class="nav-button" data-test="exam-start" @click="load()">{{ t('exam.start') }}</button>
+      </template>
+      <p v-if="cooldown.history?.attempts" class="hint" data-test="exam-history">
+        <span data-test="exam-attempts">{{ attemptsSummary(cooldown.history) }}</span>
+      </p>
+      <ExamAttemptHistory :history="cooldown.history" />
+    </div>
+
     <div v-else-if="error" class="alert" role="alert" data-test="exam-error">
       <p class="alert-title">{{ errorTitle }}</p>
       <template v-if="error.status === 403 && error.unreadSections?.length">
@@ -41,6 +54,7 @@
         <p v-if="!result && missedFirst" class="hint" data-test="exam-missed-first">
           {{ t('exam.missedFirst') }}
         </p>
+        <ExamAttemptHistory :history="history" />
       </header>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
@@ -55,6 +69,9 @@
           {{ t('exam.reviewPlanned', { date: formatDay(result.history.nextReviewAt) }) }}
         </p>
         <p v-else>{{ t('exam.tryAgainHint') }}</p>
+        <p v-if="!result.passed && retryWaitLabel(result.history?.retryAvailableAt, now)" data-test="exam-retry-wait">
+          {{ retryWaitLabel(result.history?.retryAvailableAt, now) }}
+        </p>
       </div>
 
       <form novalidate @submit.prevent="submit">
@@ -77,7 +94,7 @@
       </form>
 
       <div v-if="result" class="section-nav">
-        <button v-if="!result.passed" type="button" class="nav-button" data-test="exam-retry" @click="retry">{{ t('exam.retry') }}</button>
+        <button v-if="!result.passed" type="button" class="nav-button" data-test="exam-retry" :disabled="retryBlocked" @click="retry">{{ t('exam.retry') }}</button>
         <RouterLink :to="{ name: 'roadmap' }" data-test="exam-to-roadmap">{{ t('common.backToRoadmap') }}</RouterLink>
       </div>
     </template>
@@ -85,13 +102,15 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import {
-  attemptsSummary, formatDay, isEmptyStepPrerequisite, nextReviewLabel, prerequisiteKey, prerequisiteLabel
+  attemptsSummary, formatDay, isEmptyStepPrerequisite, nextReviewLabel, prerequisiteKey, prerequisiteLabel,
+  retryWaitLabel, retryWaitMs
 } from '../components/statuses'
+import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
 import { t, tn } from '../i18n'
 import ExamChoiceQuestion from '../components/ExamChoiceQuestion.vue'
 import ExamShortAnswerQuestion from '../components/ExamShortAnswerQuestion.vue'
@@ -112,6 +131,32 @@ const submitting = ref(false)
 const submitError = ref(null)
 // Examen rechargé parce que l'envoi ne correspondait plus au dernier tirage (409 : autre onglet, déjà corrigé).
 const reloaded = ref(false)
+// Story #23 : examen échoué il y a moins de 10 minutes (429) : {retryAvailableAt, history}.
+const cooldown = ref(null)
+// Heure courante (ms), rafraîchie chaque seconde tant qu'un délai est en cours (compte à rebours).
+const now = ref(Date.now())
+let ticker = null
+
+function tick() {
+  now.value = Date.now()
+  const pending = cooldown.value?.retryAvailableAt ?? result.value?.history?.retryAvailableAt
+  if (!retryWaitMs(pending, now.value)) stopTicker()
+}
+
+function startTicker() {
+  now.value = Date.now()
+  if (!ticker) ticker = setInterval(tick, 1000)
+}
+
+function stopTicker() {
+  if (ticker) clearInterval(ticker)
+  ticker = null
+}
+
+onUnmounted(stopTicker)
+
+// Délai encore en cours après l'échec qui vient d'être corrigé : « Try again » désactivé.
+const retryBlocked = computed(() => retryWaitMs(result.value?.history?.retryAvailableAt, now.value) > 0)
 
 const errorTitle = computed(() =>
   error.value?.status === 404 && error.value.message === EXAM_NOT_FOUND ? t('exam.noExam') : error.value?.message)
@@ -139,11 +184,20 @@ async function load({ afterConflict = false } = {}) {
   loading.value = true
   error.value = null
   exam.value = null
+  cooldown.value = null
+  stopTicker()
   reset()
   try {
     exam.value = await api.getExam(courseId.value)
   } catch (e) {
-    error.value = e
+    if (e.status === 429 && e.retryAvailableAt) {
+      // Échec récent : le serveur impose un délai ; l'historique reste consultable pendant l'attente.
+      cooldown.value = { retryAvailableAt: e.retryAvailableAt, history: null }
+      startTicker()
+      cooldown.value.history = await api.getExamHistory(courseId.value).catch(() => null)
+    } else {
+      error.value = e
+    }
   } finally {
     loading.value = false
   }
@@ -160,11 +214,21 @@ async function submit() {
     result.value = await api.submitExam(courseId.value, { ...answers })
     // Cours validé : statuts et modules débloqués à jour sur la roadmap.
     if (result.value.passed) await roadmap.load()
+    else if (result.value.history?.retryAvailableAt) startTicker()
   } catch (e) {
     if (e.status === 409) {
       // Les questions tirées ont changé (examen rechargé ailleurs ou déjà corrigé) : nouveau tirage.
       submitting.value = false
       await load({ afterConflict: true })
+      return
+    }
+    if (e.status === 429 && e.retryAvailableAt) {
+      // Tirage envoyé une seconde fois juste après un échec (autre onglet) : attente imposée.
+      submitting.value = false
+      exam.value = null
+      cooldown.value = { retryAvailableAt: e.retryAvailableAt, history: null }
+      startTicker()
+      cooldown.value.history = await api.getExamHistory(courseId.value).catch(() => null)
       return
     }
     submitError.value = e.message

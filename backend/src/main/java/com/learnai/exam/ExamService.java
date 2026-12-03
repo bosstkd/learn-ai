@@ -19,7 +19,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.random.RandomGenerator;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -39,12 +41,16 @@ import org.springframework.stereotype.Service;
  * scores, statistiques et répétition espacée ({@link ExamHistory}) ; l'échéance de révision qui en découle est
  * enregistrée à part ({@link ExamReviewSchedules}) pour que la roadmap n'ait pas à relire les tentatives. L'ordre des questions tirées et de leurs
  * options est mélangé à chaque chargement.
+ * <p>
+ * Délai après un échec (story #23) : tant que la dernière tentative est un échec datant de moins de
+ * {@code app.exams.retry-delay} (env {@code EXAM_RETRY_DELAY}, défaut PT10M), le chargement ET l'envoi sont
+ * refusés (429 {@link ExamRetryTooSoonException}, aucun tirage ni tentative enregistrés).
  */
 @Service
 public class ExamService {
 
-    /** Score minimal (en %) pour réussir : {@code correct * 100 >= PASS_THRESHOLD_PERCENT * total}. */
-    public static final int PASS_THRESHOLD_PERCENT = 75;
+    /** Score minimal (en %) pour réussir (story #23 : 80 %, soit 4 bonnes réponses sur 5) : {@code correct * 100 >= PASS_THRESHOLD_PERCENT * total}. */
+    public static final int PASS_THRESHOLD_PERCENT = 80;
 
     private final ExamCatalog catalog;
     private final RoadmapService roadmapService;
@@ -55,17 +61,24 @@ public class ExamService {
     private final CourseReadingService readings;
     private final Clock clock;
     private final RandomGenerator random;
+    private final Duration retryDelay;
 
     @Autowired
     public ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
                        ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
-                       CourseReadingService readings, Clock clock) {
-        this(catalog, roadmapService, progressService, attempts, draws, schedules, readings, clock, new Random());
+                       CourseReadingService readings, Clock clock,
+                       @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay) {
+        this(catalog, roadmapService, progressService, attempts, draws, schedules, readings, clock, new Random(),
+                retryDelay);
     }
 
     ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
                 ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
-                CourseReadingService readings, Clock clock, RandomGenerator random) {
+                CourseReadingService readings, Clock clock, RandomGenerator random, Duration retryDelay) {
+        if (retryDelay == null || retryDelay.isNegative()) {
+            throw new IllegalArgumentException("app.exams.retry-delay must be zero or positive");
+        }
+        this.retryDelay = retryDelay;
         this.catalog = catalog;
         this.roadmapService = roadmapService;
         this.progressService = progressService;
@@ -87,20 +100,31 @@ public class ExamService {
             readings.requireAllRead(userId, courseId);
         }
         List<ExamAttempt> previous = attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId);
+        Instant now = clock.instant();
+        ExamHistory history = requireRetryAllowed(previous, now);
         List<ExamResponse.QuestionView> questions = presentationOrder(
                 draw(exam.questions(), previous, exam.questionsPerAttempt(), random),
                 Set.copyOf(ExamHistory.missedLastTime(previous)), random);
         draws.save(new ExamDraw(ExamDraw.key(userId, courseId), userId, courseId,
-                questions.stream().map(ExamResponse.QuestionView::id).toList(), clock.instant()));
+                questions.stream().map(ExamResponse.QuestionView::id).toList(), now));
         return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT, questions,
-                ExamHistory.of(previous, clock.instant()), exam.questions().size());
+                history, exam.questions().size());
+    }
+
+    /** Historique des tentatives ; 429 si la dernière est un échec trop récent (story #23). */
+    private ExamHistory requireRetryAllowed(List<ExamAttempt> previous, Instant now) {
+        ExamHistory history = ExamHistory.of(previous, now, retryDelay);
+        if (history.retryAvailableAt() != null) {
+            throw new ExamRetryTooSoonException(history.retryAvailableAt(), now);
+        }
+        return history;
     }
 
     /** Historique des tentatives de l'apprenant sur l'examen du cours (sans contrôle d'accès : ses propres données). */
     public ExamHistory history(String userId, String courseId) {
         catalog.find(courseId).orElseThrow(ExamNotFoundException::new);
         return ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
-                clock.instant());
+                clock.instant(), retryDelay);
     }
 
     public ExamResult submit(String userId, String courseId, Map<String, String> answers) {
@@ -108,6 +132,9 @@ public class ExamService {
         CourseService.requireAccessible(roadmap.current(), courseId);
         ExamDefinition exam = catalog.find(courseId).orElseThrow(ExamNotFoundException::new);
         ExamDraw drawn = draws.findById(ExamDraw.key(userId, courseId)).orElseThrow(StaleExamException::new);
+        // Envoi concurrent d'un même tirage (deux onglets) : le second arrive après l'échec du premier.
+        requireRetryAllowed(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
+                clock.instant());
         ExamResult graded = grade(exam, drawn.questionIds(), answers);
         // Validation d'abord : une tentative réussie n'est enregistrée que si le cours a bien été validé
         // (403 si un nouveau positionnement vient de le verrouiller).
@@ -120,7 +147,7 @@ public class ExamService {
                 List.copyOf(drawn.questionIds())));
         draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
         ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
-                now);
+                now, retryDelay);
         // Échéance de révision lue par la roadmap (état dérivé des tentatives, recalculé en entier).
         schedules.record(userId, courseId, history);
         return new ExamResult(graded.courseId(), graded.correct(), graded.total(), graded.scorePercent(),

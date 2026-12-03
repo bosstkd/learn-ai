@@ -143,3 +143,10 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
 .exam-result { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
 .exam-result--passed { background: #dcfce7; color: #166534; }
 .exam-result--failed { background: #fef3c7; color: #92400e; }
+.exam-attempt-history { margin: 0.5rem 0 1rem; }
+.exam-attempt-history__title { font-size: 1rem; margin: 0 0 0.25rem; }
+.exam-attempt-history__list { margin: 0; padding-left: 1.25rem; }
+.exam-attempt-history__list li { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.exam-attempt--passed span:first-of-type { color: #166534; }
+.exam-attempt--failed span:first-of-type { color: #92400e; }
+.exam-cooldown { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; background: #fef3c7; color: #92400e; }

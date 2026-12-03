@@ -90,6 +90,37 @@ export function formatDay(iso) {
   return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
+/** Date et heure courtes d'une tentative : « 2 December 2026, 14:05 » (texte brut si la date est invalide). */
+export function formatDateTime(iso) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return String(iso)
+  return `${formatDay(iso)}, ${formatTime(iso)}`
+}
+
+/** Heure locale « 14:05 » (texte brut si la date est invalide). */
+export function formatTime(iso) {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+}
+
+/**
+ * Délai après un échec (story #23) : « You can try again in 7 minutes (at 14:32). » tant que `retryAvailableAt`
+ * (ISO, fourni par l'API) est dans le futur par rapport à `nowMs`, sinon null (nouvelle tentative possible).
+ * Minutes arrondies au supérieur.
+ */
+export function retryWaitLabel(retryAvailableAt, nowMs = Date.now()) {
+  const remaining = retryWaitMs(retryAvailableAt, nowMs)
+  if (!remaining) return null
+  return tn('exam.retryIn', Math.ceil(remaining / 60000), { time: formatTime(retryAvailableAt) })
+}
+
+/** Millisecondes restantes avant de pouvoir repasser l'examen (0 si possible tout de suite ou date absente). */
+export function retryWaitMs(retryAvailableAt, nowMs = Date.now()) {
+  if (!retryAvailableAt) return 0
+  const at = new Date(retryAvailableAt).getTime()
+  return Number.isNaN(at) ? 0 : Math.max(0, at - nowMs)
+}
+
 /**
  * Prochaine révision espacée d'un examen (historique renvoyé par l'API) : null si aucune n'est prévue (jamais
  * réussi), « Review due now » si elle est échue, sinon « Next review: <date> ».

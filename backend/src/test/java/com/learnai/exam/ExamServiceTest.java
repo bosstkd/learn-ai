@@ -20,11 +20,25 @@ class ExamServiceTest {
             List.of(question("q1"), question("q2"), question("q3"), question("q4")));
 
     @Test
-    void threeCorrectAnswersOutOfFourPass() {
+    void theCourseIsValidatedFromEightyPercent() {
+        assertThat(ExamService.PASS_THRESHOLD_PERCENT).isEqualTo(80);
+        ExamDefinition five = new ExamDefinition("c",
+                List.of(question("q1"), question("q2"), question("q3"), question("q4"), question("q5")));
+        ExamResult fourOfFive = ExamService.grade(five, Map.of("q1", "a", "q2", "a", "q3", "a", "q4", "a", "q5", "b"));
+        assertThat(fourOfFive.scorePercent()).isEqualTo(80);
+        assertThat(fourOfFive.passThresholdPercent()).isEqualTo(80);
+        assertThat(fourOfFive.passed()).isTrue();
+        ExamResult threeOfFive = ExamService.grade(five, Map.of("q1", "a", "q2", "a", "q3", "a", "q4", "b", "q5", "b"));
+        assertThat(threeOfFive.scorePercent()).isEqualTo(60);
+        assertThat(threeOfFive.passed()).isFalse();
+    }
+
+    @Test
+    void threeCorrectAnswersOutOfFourAreBelowTheThreshold() {
         ExamResult result = ExamService.grade(EXAM, Map.of("q1", "a", "q2", "a", "q3", "a", "q4", "b"));
         assertThat(result.correct()).isEqualTo(3);
         assertThat(result.scorePercent()).isEqualTo(75);
-        assertThat(result.passed()).isTrue();
+        assertThat(result.passed()).isFalse(); // 75 % < 80 %
         assertThat(result.validation()).isNull();
         assertThat(result.corrections()).extracting(ExamResult.Correction::correct)
                 .containsExactly(true, true, true, false);
@@ -205,7 +219,7 @@ class ExamServiceTest {
 
         ExamResult wrong = ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "s1", "lambda"));
         assertThat(wrong.corrections().get(2).correct()).isFalse();
-        assertThat(wrong.passed()).isFalse(); // 2/3 = 66 % < 75 %
+        assertThat(wrong.passed()).isFalse(); // 2/3 = 66 % < 80 %
         assertThatThrownBy(() -> ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "s1", " ")))
                 .isInstanceOfSatisfying(InvalidExamAnswersException.class,
                         e -> assertThat(e.getErrors()).containsEntry("s1", "Please type a short answer."));

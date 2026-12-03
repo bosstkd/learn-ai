@@ -104,4 +104,26 @@ class ExamHistoryTest {
                 ExamHistory.of(List.of(attempt("c", T0, 25, false)), day(2)));
         assertThat(failed.dueAt()).isNull(); // jamais réussi : pas de révision
     }
+
+    // --- Délai après un échec (story #23) ---
+
+    @Test
+    void aFailedLastAttemptBlocksARetryForTenMinutes() {
+        List<ExamAttempt> failed = List.of(attempt("c", T0, 40, false));
+        assertThat(ExamHistory.RETRY_DELAY).isEqualTo(java.time.Duration.ofMinutes(10));
+        assertThat(ExamHistory.of(failed, T0).retryAvailableAt()).isEqualTo(T0.plusSeconds(600));
+        assertThat(ExamHistory.of(failed, T0.plusSeconds(599)).retryAvailableAt()).isEqualTo(T0.plusSeconds(600));
+        assertThat(ExamHistory.of(failed, T0.plusSeconds(600)).retryAvailableAt()).isNull();
+        assertThat(ExamHistory.of(failed, T0, java.time.Duration.ZERO).retryAvailableAt()).isNull();
+    }
+
+    @Test
+    void aPassedLastAttemptOrNoAttemptAllowsAnImmediateRetry() {
+        assertThat(ExamHistory.of(List.of(), T0).retryAvailableAt()).isNull();
+        assertThat(ExamHistory.of(List.of(attempt("c", T0, 40, false), attempt("c", T0.plusSeconds(60), 100, true)),
+                T0.plusSeconds(61)).retryAvailableAt()).isNull();
+        // Seule la DERNIÈRE tentative compte.
+        assertThat(ExamHistory.of(List.of(attempt("c", T0, 100, true), attempt("c", T0.plusSeconds(60), 0, false)),
+                T0.plusSeconds(61)).retryAvailableAt()).isEqualTo(T0.plusSeconds(660));
+    }
 }

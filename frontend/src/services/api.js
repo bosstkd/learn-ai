@@ -7,10 +7,12 @@ export class ApiError extends Error {
   /**
    * fieldErrors : erreurs par champ ({champ: message}) ;
    * missingPrerequisites : 403 « cours verrouillé », [{stepId, stepTitle, courseId, courseTitle}] (sinon []) ;
-   * unreadSections : 403 « examen avant la fin de la lecture », [{order, title}] (sinon []).
+   * unreadSections : 403 « examen avant la fin de la lecture », [{order, title}] (sinon []) ;
+   * retryAvailableAt : 429 « examen repassé trop tôt après un échec », date ISO de fin du délai (sinon null).
    */
-  constructor(status, message, fieldErrors = {}, missingPrerequisites = [], unreadSections = []) {
+  constructor(status, message, fieldErrors = {}, missingPrerequisites = [], unreadSections = [], retryAvailableAt = null) {
     super(message)
+    this.retryAvailableAt = retryAvailableAt
     this.status = status
     this.fieldErrors = fieldErrors
     this.missingPrerequisites = missingPrerequisites
@@ -105,7 +107,8 @@ async function request(path, options = {}) {
       data?.message || t('api.unexpected'),
       data?.errors || {},
       Array.isArray(data?.missingPrerequisites) ? data.missingPrerequisites : [],
-      Array.isArray(data?.unreadSections) ? data.unreadSections : []
+      Array.isArray(data?.unreadSections) ? data.unreadSections : [],
+      typeof data?.retryAvailableAt === 'string' ? data.retryAvailableAt : null
     )
   }
   return data

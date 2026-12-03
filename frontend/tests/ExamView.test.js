@@ -240,4 +240,114 @@ describe('ExamView', () => {
     await answer(wrapper, { q1: 'b' })
     expect(wrapper.get('[data-test="correction-q1"] code').text()).toBe('eval()')
   })
+
+  // --- Seuil de validation, délai après un échec, historique (story #23) ---
+
+  describe('after a failed attempt', () => {
+    const NOW = new Date('2026-12-03T14:00:00Z')
+    const RETRY_AT = '2026-12-03T14:10:00Z'
+    const failedHistory = {
+      attempts: 2, passedAttempts: 0, bestScorePercent: 60, lastScorePercent: 40, averageScorePercent: 50,
+      reviewLevel: 0, nextReviewAt: null, reviewDue: false, retryAvailableAt: RETRY_AT,
+      recent: [
+        { attemptedAt: '2026-12-03T14:00:00Z', correct: 2, total: 5, scorePercent: 40, passed: false },
+        { attemptedAt: '2026-12-02T09:30:00Z', correct: 3, total: 5, scorePercent: 60, passed: false }
+      ]
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+      vi.setSystemTime(NOW)
+    })
+
+    afterEach(() => vi.useRealTimers())
+
+    it('disables "Try again" until the ten-minute delay is over', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false, { history: failedHistory })))
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+      const { wrapper } = await openExam()
+      await answer(wrapper, { q1: 'a', q2: 'b' })
+
+      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toMatch(/^You can try again in 10 minutes \(at \d\d:\d\d\)/)
+      expect(wrapper.get('[data-test="exam-retry"]').attributes('disabled')).toBeDefined()
+
+      vi.advanceTimersByTime(9 * 60 * 1000 + 30 * 1000)
+      await flushPromises()
+      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toContain('in 1 minute (at')
+
+      vi.advanceTimersByTime(30 * 1000)
+      await flushPromises()
+      expect(wrapper.find('[data-test="exam-retry-wait"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="exam-retry"]').attributes('disabled')).toBeUndefined()
+      await wrapper.get('[data-test="exam-retry"]').trigger('click')
+      await flushPromises()
+      expect(fetchMock.mock.calls[2][0]).toBe('/api/exams/python-basics')
+    })
+
+    it('shows the waiting time and the attempt history when the exam is reopened too early (429)', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(429, { message: 'Please wait before retaking this exam: review the course in the meantime.', errors: {}, retryAvailableAt: RETRY_AT }, { 'Retry-After': '600' }))
+        .mockReturnValueOnce(jsonResponse(200, failedHistory))
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+      const { wrapper } = await openExam()
+
+      expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics/attempts')
+      expect(wrapper.find('[data-test="exam-error"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="exam-cooldown"]').text()).toContain('Take a short break')
+      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toContain('in 10 minutes')
+      expect(wrapper.find('[data-test="exam-start"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="attempt-0"] [data-test="attempt-score"]').text()).toBe('40% (2/5)')
+      expect(wrapper.get('[data-test="attempt-0"] [data-test="attempt-outcome"]').text()).toBe('not passed')
+      expect(wrapper.get('[data-test="attempt-1"] [data-test="attempt-date"]').text()).toContain('2 December 2026')
+      expect(wrapper.get('[data-test="attempt-1"] time').attributes('datetime')).toBe('2026-12-02T09:30:00Z')
+
+      vi.advanceTimersByTime(10 * 60 * 1000)
+      await flushPromises()
+      expect(wrapper.get('[data-test="exam-cooldown-over"]').exists()).toBe(true)
+      await wrapper.get('[data-test="exam-start"]').trigger('click')
+      await flushPromises()
+      expect(fetchMock.mock.calls[2][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.get('[data-test="exam-heading"]').text()).toBe('Python Basics')
+    })
+
+    it('switches to the waiting screen when the same draw is sent again right after a failure', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(429, { message: 'Please wait.', errors: {}, retryAvailableAt: RETRY_AT }))
+        .mockReturnValueOnce(jsonResponse(200, failedHistory))
+      const { wrapper } = await openExam()
+      await answer(wrapper, { q1: 'a', q2: 'a' })
+
+      expect(wrapper.get('[data-test="exam-cooldown"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="submit-error"]').exists()).toBe(false)
+      expect(wrapper.findAll('[data-test^="attempt-"][data-test$="0"]').length).toBeGreaterThan(0)
+    })
+  })
+
+  it('lists the date and score of every recent attempt with the exam', async () => {
+    const history = {
+      attempts: 2, passedAttempts: 1, bestScorePercent: 100, lastScorePercent: 100, averageScorePercent: 70,
+      reviewLevel: 1, nextReviewAt: '2026-12-04T10:00:00Z', reviewDue: false, retryAvailableAt: null,
+      recent: [
+        { attemptedAt: '2026-12-03T10:00:00Z', correct: 5, total: 5, scorePercent: 100, passed: true },
+        { attemptedAt: '2026-12-02T10:00:00Z', correct: 2, total: 5, scorePercent: 40, passed: false }
+      ]
+    }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam({ history })))
+    const { wrapper } = await openExam()
+
+    const rows = wrapper.findAll('[data-test="exam-attempt-list"] li')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].get('[data-test="attempt-score"]').text()).toBe('100% (5/5)')
+    expect(rows[0].get('[data-test="attempt-outcome"]').text()).toBe('passed')
+    expect(rows[1].get('[data-test="attempt-date"]').text()).toContain('2 December 2026')
+  })
+
+  it('announces the 80% threshold', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+    const { wrapper } = await openExam()
+    expect(wrapper.text()).toContain('answer at least 80% correctly')
+  })
 })

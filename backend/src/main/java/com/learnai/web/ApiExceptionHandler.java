@@ -98,6 +98,15 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage(), Map.of()));
     }
 
+    /** 429 + Retry-After : examen repassé moins de 10 minutes après un échec ({@code retryAvailableAt}). */
+    @ExceptionHandler(com.learnai.exam.ExamRetryTooSoonException.class)
+    public ResponseEntity<ApiError> handleExamRetryTooSoon(com.learnai.exam.ExamRetryTooSoonException e) {
+        long seconds = (e.getRetryAfter().toMillis() + 999) / 1000; // arrondi supérieur
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, seconds)))
+                .body(new ApiError(e.getMessage(), Map.of(), null, null, e.getRetryAvailableAt()));
+    }
+
     /** 400 : {@code errors} associe chaque question en défaut à son message. */
     @ExceptionHandler(InvalidExamAnswersException.class)
     public ResponseEntity<ApiError> handleInvalidExamAnswers(InvalidExamAnswersException e) {
