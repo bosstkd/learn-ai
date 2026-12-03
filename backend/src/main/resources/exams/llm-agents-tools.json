@@ -192,6 +192,27 @@
       ],
       "correctOptionId": "b",
       "explanation": "Logging the whole loop shows which decision or tool result went wrong. Without the trace, you can only guess at the cause."
+    },
+    {
+      "id": "react-pattern",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the agent pattern in which the model alternates between thinking about what to do and acting through tools?",
+      "acceptedAnswers": [
+        "ReAct",
+        "reason and act",
+        "reason + act"
+      ],
+      "explanation": "ReAct stands for reason plus act: each tool observation feeds the next round of reasoning until the model gives a final answer."
+    },
+    {
+      "id": "least-privilege",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which guardrail principle says that each tool should receive only the minimum permissions it needs?",
+      "acceptedAnswers": [
+        "least privilege",
+        "principle of least privilege"
+      ],
+      "explanation": "With least privilege, a misled or faulty agent can do little damage; a read-only database user is safer than an admin account."
     }
   ]
 }

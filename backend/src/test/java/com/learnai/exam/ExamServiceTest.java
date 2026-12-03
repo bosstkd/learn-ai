@@ -168,8 +168,104 @@ class ExamServiceTest {
 
     @Test
     void anAttemptLastsAsLongAsTheQuestionsAsked() {
-        assertThat(new ExamDefinition("c", BANK).questionsPerAttempt()).isEqualTo(4);
-        assertThat(new ExamDefinition("c", BANK).estimatedMinutes()).isEqualTo(4);
+        assertThat(new ExamDefinition("c", BANK).questionsPerAttempt()).isEqualTo(5);
+        assertThat(new ExamDefinition("c", BANK).estimatedMinutes()).isEqualTo(5);
         assertThat(new ExamDefinition("c", BANK.subList(0, 3)).estimatedMinutes()).isEqualTo(3);
+    }
+
+    // --- Réponses courtes (story #22) ---
+
+    private static final Question SHORT = Question.shortAnswer("s1", "Which keyword defines a function?",
+            List.of("def", "def keyword"), "Functions start with `def`.");
+
+    @Test
+    void aShortAnswerIsComparedLeniently() {
+        assertThat(SHORT.accepts("def")).isTrue();
+        assertThat(SHORT.accepts("  `DEF`. ")).isTrue();
+        assertThat(SHORT.accepts("\"def()\"")).isTrue();
+        assertThat(SHORT.accepts("def   keyword")).isTrue();
+        assertThat(SHORT.accepts("define")).isFalse();
+        assertThat(SHORT.accepts("")).isFalse();
+        assertThat(SHORT.accepts(null)).isFalse();
+        assertThat(ExamDefinition.normalizeAnswer("Self-Attention")).isEqualTo("self attention");
+        assertThat(ExamDefinition.normalizeAnswer("-1")).isEqualTo("-1");
+        assertThat(ExamDefinition.normalizeAnswer("pd.read_csv()")).isEqualTo("pd.read_csv");
+    }
+
+    @Test
+    void shortAnswersAreGradedOnTheServerWithTheExpectedAnswer() {
+        ExamDefinition exam = new ExamDefinition("c", List.of(question("q1"), question("q2"), SHORT));
+        ExamResult result = ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "s1", " Def "));
+        assertThat(result.correct()).isEqualTo(3);
+        ExamResult.Correction c = result.corrections().get(2);
+        assertThat(c.answer()).isEqualTo("Def");
+        assertThat(c.correctOptionId()).isNull();
+        assertThat(c.expectedAnswer()).isEqualTo("def");
+        assertThat(result.corrections().get(0).expectedAnswer()).isNull();
+
+        ExamResult wrong = ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "s1", "lambda"));
+        assertThat(wrong.corrections().get(2).correct()).isFalse();
+        assertThat(wrong.passed()).isFalse(); // 2/3 = 66 % < 75 %
+        assertThatThrownBy(() -> ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "s1", " ")))
+                .isInstanceOfSatisfying(InvalidExamAnswersException.class,
+                        e -> assertThat(e.getErrors()).containsEntry("s1", "Please type a short answer."));
+        assertThatThrownBy(() -> ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "s1",
+                "x".repeat(ExamDefinition.MAX_SHORT_ANSWER_LENGTH + 1))))
+                .isInstanceOf(InvalidExamAnswersException.class);
+    }
+
+    @Test
+    void shortAnswerQuestionsAreServedWithoutAnyAnswer() {
+        ExamResponse.QuestionView view = ExamService.presentationOrder(List.of(SHORT), java.util.Set.of(),
+                new java.util.Random(1)).get(0);
+        assertThat(view.type()).isEqualTo(ExamDefinition.QuestionType.SHORT_ANSWER);
+        assertThat(view.options()).isEmpty();
+        assertThat(view.maxAnswerLength()).isEqualTo(ExamDefinition.MAX_SHORT_ANSWER_LENGTH);
+        assertThat(ExamService.presentationOrder(List.of(question("q1")), java.util.Set.of(),
+                new java.util.Random(1)).get(0).maxAnswerLength()).isNull();
+    }
+
+    @Test
+    void everyAttemptContainsEachTypeOfQuestionOfTheBank() {
+        List<Question> bank = new java.util.ArrayList<>(BANK);
+        bank.add(Question.shortAnswer("s1", "P1?", List.of("one"), "E1"));
+        bank.add(Question.shortAnswer("s2", "P2?", List.of("two"), "E2"));
+        for (long seed = 0; seed < 40; seed++) {
+            List<Question> drawn = ExamService.draw(bank, List.of(), 5, new java.util.Random(seed));
+            assertThat(drawn).hasSize(5).doesNotHaveDuplicates();
+            // 2 réponses courtes sur 10 : exactement 1 par passage de 5.
+            assertThat(drawn).filteredOn(Question::isShortAnswer).hasSize(1);
+        }
+        // Deux passages réussis successifs couvrent toute la banque, sans répétition.
+        for (long seed = 0; seed < 40; seed++) {
+            List<String> first = ids(ExamService.draw(bank, List.of(), 5, new java.util.Random(seed)));
+            List<String> second = ids(ExamService.draw(bank, List.of(asked(0, first, List.of())), 5,
+                    new java.util.Random(seed + 100)));
+            assertThat(second).doesNotContainAnyElementsOf(first);
+        }
+        // Questions ratées toujours reposées, même avec la garantie de type.
+        List<ExamAttempt> history = List.of(asked(0, List.of("q1", "q2", "q3", "q4", "s1"), List.of("q1", "q2")));
+        for (long seed = 0; seed < 20; seed++) {
+            assertThat(ids(ExamService.draw(bank, history, 5, new java.util.Random(seed))))
+                    .contains("q1", "q2", "s2");
+        }
+    }
+
+    @Test
+    void shortAnswerDefinitionsAreValidated() {
+        assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"), question("q2"),
+                Question.shortAnswer("s", "P", List.of(), "E"))).validate("c"))
+                .hasMessageContaining("acceptedAnswers is required");
+        assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"), question("q2"),
+                Question.shortAnswer("s", "P", List.of("Def", "`def`"), "E"))).validate("c"))
+                .hasMessageContaining("distinct");
+        assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"), question("q2"),
+                Question.shortAnswer("s", "P", List.of("x".repeat(41)), "E"))).validate("c"))
+                .hasMessageContaining("characters");
+        assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"), question("q2"),
+                new Question("s", "P", List.of(new Option("a", "A")), "a", "E",
+                        ExamDefinition.QuestionType.SHORT_ANSWER, List.of("x")))).validate("c"))
+                .hasMessageContaining("no options");
+        new ExamDefinition("c", List.of(question("q1"), question("q2"), SHORT)).validate("c");
     }
 }

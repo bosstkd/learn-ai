@@ -268,7 +268,7 @@ Exemple de réponse (extrait) :
           "durationMinutes": 12,
           "status": "VALIDATED",
           "validatedByPlacement": true,
-          "duration": { "readingMinutes": 6, "practiceMinutes": 2, "examMinutes": 4 }
+          "duration": { "readingMinutes": 6, "practiceMinutes": 2, "examMinutes": 5 }
         }
       ],
       "missingPrerequisites": [],
@@ -301,7 +301,7 @@ Exemple de réponse (extrait) :
 - `placement`, `placementSkippedAt` et `placementAvailable` concernent la roadmap renvoyée (un positionnement par roadmap).
 - `placementSkippedAt` : date à laquelle l'apprenant a choisi d'ignorer le questionnaire de cette roadmap (`POST /api/placement/skip`), `null` sinon.
 - `placementAvailable` : `true` si la roadmap a un questionnaire de positionnement. L'interface n'affiche l'invitation au positionnement que si `placementAvailable` est vrai et que `placement` et `placementSkippedAt` sont tous deux `null`.
-- `reviews` : révisions espacées dues maintenant (examens de cours validés de cette roadmap à repasser, voir `GET /api/courses/{courseId}/exam/history`), de la plus ancienne échéance à la plus récente ; `[]` si aucune.
+- `reviews` : révisions espacées dues maintenant (examens de cours validés de cette roadmap à repasser, voir `GET /api/exams/{courseId}/attempts`), de la plus ancienne échéance à la plus récente ; `[]` si aucune.
 
 ## GET /api/roadmaps
 
@@ -417,7 +417,7 @@ Enregistre le choix de l'apprenant d'ignorer le questionnaire de positionnement.
 
 ## GET /api/courses/{courseId}
 
-Renvoie un cours et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. Le cours est cherché dans la roadmap qui le contient (quelle qu'elle soit). L'examen est servi par `GET /api/courses/{courseId}/exam`.
+Renvoie un cours et son contenu (sections Markdown en anglais) si l'apprenant connecté y a accès. Le cours est cherché dans la roadmap qui le contient (quelle qu'elle soit). Chaque section affichée est signalée par `POST /api/courses/{courseId}/sections/{order}/read` ; l'examen (`GET /api/exams/{courseId}`) n'est servi qu'une fois toutes les sections lues.
 
 Cookie de session requis.
 
@@ -439,7 +439,7 @@ Exemple de réponse 200 :
   "title": "Python Basics",
   "summary": "Variables, types, control flow and functions.",
   "durationMinutes": 12,
-  "duration": { "readingMinutes": 6, "practiceMinutes": 2, "examMinutes": 4 },
+  "duration": { "readingMinutes": 6, "practiceMinutes": 2, "examMinutes": 5 },
   "status": "AVAILABLE",
   "sections": [
     {
@@ -449,11 +449,13 @@ Exemple de réponse 200 :
       "wordCount": 196,
       "readingMinutes": 1
     }
-  ]
+  ],
+  "readSections": [1]
 }
 ```
 
-- `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté déclarée : voir `GET /api/roadmap`), `examMinutes` (1 minute par question de l'examen du cours, 0 sans examen).
+- `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté déclarée : voir `GET /api/roadmap`), `examMinutes` (1 minute par question posée à un passage de l'examen, soit 5, 0 sans examen).
+- `readSections` : numéros (`order`) des sections déjà lues par l'apprenant ; l'examen s'ouvre quand toutes le sont.
 - `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `duration.readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
 - Chaque section compte au plus 800 mots (`wordCount`) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
 
@@ -473,11 +475,32 @@ Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `cou
 - `status` : statut du cours sur la roadmap après l'appel (`IN_PROGRESS` ou `VALIDATED`).
 - `started` : `true` si cet appel a enregistré le début du cours (la roadmap a changé et doit être rechargée), `false` sinon.
 
-## GET /api/courses/{courseId}/exam
+## POST /api/courses/{courseId}/sections/{order}/read
 
-Examen de fin de cours (questions à choix unique, en anglais), sans les bonnes réponses ni les explications. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`) ; 404 `Exam not found.` si le cours n'a pas d'examen. Cookie de session requis.
+Enregistre que l'apprenant a lu la section `order` du cours (collection `course_section_reads`, un document par apprenant et par cours, ajout idempotent). L'interface l'appelle à l'affichage de chaque section. Même contrôle d'accès que le cours. Pas de corps de requête. Cookie de session requis.
 
-Chaque appel TIRE 4 questions dans la banque de l'examen (8 questions par cours) : d'abord celles ratées à la tentative précédente, puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Section enregistrée (ou déjà lue) | `{ "courseId": "python-basics", "readSections": [1, 2], "totalSections": 5, "allSectionsRead": false }` |
+| 401, 403 | Comme `GET /api/courses/{courseId}` | |
+| 404 | Cours inconnu, ou section inexistante | `{ "message": "Section not found.", "errors": {} }` |
+
+`GET /api/courses/{courseId}` renvoie aussi `readSections` (numéros des sections déjà lues).
+
+## GET /api/exams/{courseId}
+
+Examen de fin de cours (en anglais), sans les bonnes réponses ni les explications. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`) ; 404 `Exam not found.` si le cours n'a pas d'examen. Cookie de session requis.
+
+L'examen n'est accessible qu'une fois **toutes les sections du cours lues** (voir ci-dessus) ; sinon 403 :
+
+```json
+{ "message": "Read every section of the course before taking the exam.", "errors": {},
+  "unreadSections": [{ "order": 4, "title": "Functions" }] }
+```
+
+Un cours déjà validé (par examen ou positionnement) reste accessible sans cette condition (révisions espacées). Un cours sans contenu rédigé n'a aucune section à lire.
+
+Deux types de question (`type`) : `CHOICE` (choix unique parmi `options`, répondre par l'identifiant de l'option) et `SHORT_ANSWER` (réponse tapée de quelques mots, `options` vide, `maxAnswerLength` = 200 caractères). Chaque appel TIRE 5 questions dans la banque de l'examen (10 questions par cours, dont 2 à réponse courte), avec chaque type à proportion de sa part dans la banque (1 réponse courte et 4 choix uniques) : d'abord celles ratées à la tentative précédente, puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
 
 ```json
 {
@@ -485,55 +508,59 @@ Chaque appel TIRE 4 questions dans la banque de l'examen (8 questions par cours)
   "courseTitle": "Python Basics",
   "passThresholdPercent": 75,
   "questions": [
-    { "id": "types", "prompt": "What is the type of the value 3.0 in Python?",
-      "options": [{ "id": "b", "label": "float" }, { "id": "a", "label": "int" }] }
+    { "id": "types", "type": "CHOICE", "prompt": "What is the type of the value 3.0 in Python?",
+      "options": [{ "id": "b", "label": "float" }, { "id": "a", "label": "int" }] },
+    { "id": "continue", "type": "SHORT_ANSWER", "prompt": "Which Python keyword skips the rest of the current loop iteration and jumps to the next one?",
+      "options": [], "maxAnswerLength": 200 }
   ],
   "history": { "attempts": 0, "passedAttempts": 0, "bestScorePercent": null, "lastScorePercent": null,
     "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
     "reviewDue": false, "recent": [] },
-  "questionBankSize": 8
+  "questionBankSize": 10
 }
 ```
 
-- `history` : historique des tentatives de l'apprenant (voir `GET .../exam/history`).
+- `history` : historique des tentatives de l'apprenant (voir `GET /api/exams/{courseId}/attempts`).
 - `questionBankSize` : nombre de questions de la banque dans laquelle `questions` a été tiré.
 
-## POST /api/courses/{courseId}/exam
+## POST /api/exams/{courseId}/attempts
 
-Corrige l'examen. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 3 bonnes réponses sur 4), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Seules les questions du dernier tirage (`GET .../exam`) sont corrigées (`total` = 4). Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions posées et ratées) ; le tirage est alors oublié (un même tirage ne se corrige qu'une fois) et l'examen peut être repassé sans limite après un nouveau `GET`. Un envoi refusé (400, 403, 404, 409) n'enregistre rien. Cookie de session requis.
+Corrige l'examen côté serveur (les bonnes réponses ne sont jamais envoyées avant cette correction). Une réponse courte est juste si, une fois normalisée (casse, espaces, guillemets ou accents graves englobants, point final et `()` final ignorés, trait d'union entre lettres = espace), elle est égale à l'une des réponses acceptées de la question. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 4 bonnes réponses sur 5), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Seules les questions du dernier tirage (`GET /api/exams/{courseId}`) sont corrigées (`total` = 5). L'examen n'étant tiré qu'après la lecture de toutes les sections, l'envoi n'a pas à revérifier cette condition. Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions posées et ratées) ; le tirage est alors oublié (un même tirage ne se corrige qu'une fois) et l'examen peut être repassé sans limite après un nouveau `GET`. Un envoi refusé (400, 403, 404, 409) n'enregistre rien. Cookie de session requis.
 
 Si l'apprenant a refait son questionnaire de positionnement pendant la correction et que le cours est de ce fait redevenu verrouillé, la validation est annulée et la réponse est un 403 avec `missingPrerequisites` (comme pour un cours verrouillé).
 
 ```json
-{ "answers": { "types": "b", "range": "c", "return": "c", "why": "b" } }
+{ "answers": { "types": "b", "range": "c", "return": "c", "why": "b", "continue": "continue" } }
 ```
 
 | Code | Cas | Corps |
 |---|---|---|
 | 200 | Examen corrigé | Résultat (ci-dessous) |
-| 400 | Question sans réponse, réponse hors des options ou question inconnue | `{ "message": "Invalid exam answers.", "errors": { "range": "Please choose one of the options." } }` |
-| 401, 403, 404 | Comme `GET .../exam` | |
+| 400 | Question sans réponse, réponse hors des options, réponse courte vide (`Please type a short answer.`) ou de plus de 200 caractères, ou question inconnue | `{ "message": "Invalid exam answers.", "errors": { "range": "Please choose one of the options." } }` |
+| 401, 403, 404 | Comme `GET /api/exams/{courseId}` | |
 | 409 | L'envoi ne correspond pas au dernier tirage : examen jamais chargé, rechargé depuis (autre onglet), déjà corrigé, ou réponse à une question de la banque non tirée | `{ "message": "This exam is no longer current, please reload it.", "errors": {} }` (l'interface recharge l'examen) |
 
 ```json
 {
-  "courseId": "python-basics", "correct": 4, "total": 4, "scorePercent": 100, "passThresholdPercent": 75, "passed": true,
+  "courseId": "python-basics", "correct": 4, "total": 5, "scorePercent": 80, "passThresholdPercent": 75, "passed": true,
   "corrections": [
-    { "questionId": "types", "answer": "b", "correctOptionId": "b", "correct": true,
-      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero." }
+    { "questionId": "types", "answer": "b", "correctOptionId": "b", "expectedAnswer": null, "correct": true,
+      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero." },
+    { "questionId": "continue", "answer": "break", "correctOptionId": null, "expectedAnswer": "continue", "correct": false,
+      "explanation": "`continue` jumps to the next iteration, whereas `break` leaves the loop." }
   ],
   "validation": { "courseId": "python-basics", "stepId": "python", "stepValidated": false, "unlockedSteps": [] },
-  "history": { "attempts": 2, "passedAttempts": 1, "bestScorePercent": 100, "lastScorePercent": 100,
-    "averageScorePercent": 62, "lastAttemptAt": "2026-12-02T10:00:00Z", "reviewLevel": 1,
+  "history": { "attempts": 2, "passedAttempts": 1, "bestScorePercent": 80, "lastScorePercent": 80,
+    "averageScorePercent": 50, "lastAttemptAt": "2026-12-02T10:00:00Z", "reviewLevel": 1,
     "nextReviewAt": "2026-12-03T10:00:00Z", "reviewDue": false,
-    "recent": [{ "attemptedAt": "2026-12-02T10:00:00Z", "correct": 4, "total": 4, "scorePercent": 100, "passed": true }] }
+    "recent": [{ "attemptedAt": "2026-12-02T10:00:00Z", "correct": 4, "total": 5, "scorePercent": 80, "passed": true }] }
 }
 ```
 
-- `corrections` : pour chaque question, la réponse donnée, la bonne réponse et une explication (rappel immédiat, ancrage).
+- `corrections` : pour chaque question, la réponse donnée, la bonne réponse (`correctOptionId` pour un choix, `expectedAnswer` pour une réponse courte) et une explication (rappel immédiat, ancrage).
 - `validation` : `null` si l'examen n'est pas réussi ; sinon `stepValidated` (le module du cours est entièrement validé) et `unlockedSteps` (`[{id, title}]`, modules débloqués par cette validation, dans l'ordre du parcours).
 
-## GET /api/courses/{courseId}/exam/history
+## GET /api/exams/{courseId}/attempts
 
 Historique des tentatives de l'apprenant connecté sur l'examen du cours, statistiques et prochaine révision espacée. Pas de contrôle d'accès au cours (ce sont les données de l'apprenant) ; 404 `Exam not found.` si le cours n'a pas d'examen. Cookie de session requis. Même objet que le champ `history` ci-dessus :
 

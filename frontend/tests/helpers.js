@@ -94,6 +94,8 @@ export function sampleCourse(overrides = {}) {
     id: 'python-basics', stepId: 'python', stepTitle: 'Python', order: 1, title: 'Python Basics',
     summary: 'Variables, types, control flow and functions.', durationMinutes: 12, status: 'AVAILABLE',
     duration: { readingMinutes: 6, practiceMinutes: 2, examMinutes: 4 },
+    // Sections déjà lues (story #22) : la première, pour que l'ouverture n'envoie pas de lecture.
+    readSections: [1],
     sections: [
       section(1, 'Why Python', 'Python is **the** language.\n\n```python\nprint("hi")\n```\n'),
       section(2, 'Variables', 'The norm is $\\lVert v \\rVert$.\n\n![Diagram](assets/vars.svg)\n'),
@@ -142,7 +144,7 @@ export function samplePlacement(overrides = {}) {
 
 /** Examen tel que renvoyé par GET /api/courses/{id}/exam (sans les bonnes réponses). */
 export function sampleExam(overrides = {}) {
-  const q = (id, prompt) => ({ id, prompt, options: [{ id: 'a', label: `${id} A` }, { id: 'b', label: `${id} B` }] })
+  const q = (id, prompt) => ({ id, type: 'CHOICE', prompt, options: [{ id: 'a', label: `${id} A` }, { id: 'b', label: `${id} B` }] })
   return {
     courseId: 'python-basics', courseTitle: 'Python Basics', passThresholdPercent: 75,
     questions: [q('q1', 'First?'), q('q2', 'Second?')],
@@ -150,9 +152,14 @@ export function sampleExam(overrides = {}) {
   }
 }
 
-/** Correction telle que renvoyée par POST /api/courses/{id}/exam. */
+/** Question à réponse courte telle que servie par GET /api/exams/{id}. */
+export function sampleShortAnswerQuestion(id = 's1', prompt = 'Which keyword defines a function?') {
+  return { id, type: 'SHORT_ANSWER', prompt, options: [], maxAnswerLength: 200 }
+}
+
+/** Correction telle que renvoyée par POST /api/exams/{id}/attempts. */
 export function sampleExamResult(passed = true, overrides = {}) {
-  const c = (questionId, ok) => ({ questionId, answer: ok ? 'a' : 'b', correctOptionId: 'a', correct: ok, explanation: `Because ${questionId}.` })
+  const c = (questionId, ok) => ({ questionId, answer: ok ? 'a' : 'b', correctOptionId: 'a', expectedAnswer: null, correct: ok, explanation: `Because ${questionId}.` })
   return {
     courseId: 'python-basics', correct: passed ? 2 : 1, total: 2, scorePercent: passed ? 100 : 50, passThresholdPercent: 75,
     passed,

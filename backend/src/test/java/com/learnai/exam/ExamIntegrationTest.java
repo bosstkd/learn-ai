@@ -7,6 +7,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.course.CourseContentRepository;
+import com.learnai.course.CourseReading;
+import com.learnai.course.CourseReadingRepository;
+import com.learnai.course.CourseSection;
 import com.learnai.course.EnglishText;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
@@ -36,7 +40,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Dette « Endpoints d'examen absents » : GET/POST /api/courses/{id}/exam, protégés comme le cours. */
+/**
+ * Examen de fin de cours : {@code GET /api/exams/{courseId}}, {@code POST /api/exams/{courseId}/attempts}, protégés
+ * comme le cours et, story #22, servis seulement une fois toutes les sections lues.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ExamIntegrationTest {
@@ -79,6 +86,12 @@ class ExamIntegrationTest {
     @Autowired
     private ExamReviewScheduleRepository schedules;
 
+    @Autowired
+    private CourseContentRepository contents;
+
+    @Autowired
+    private CourseReadingRepository readings;
+
     private String userId;
     private String token;
 
@@ -88,19 +101,32 @@ class ExamIntegrationTest {
         progress.deleteAll();
         attempts.deleteAll();
         draws.deleteAll();
+        readings.deleteAll();
         MvcResult registered = Accounts.register(mvc, mailer, "ada@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
         token = Sessions.token(registered);
     }
 
     private ResultActions submit(String courseId, Map<String, String> answers) throws Exception {
-        return mvc.perform(post("/api/courses/" + courseId + "/exam").cookie(Sessions.cookie(token))
+        return mvc.perform(post("/api/exams/" + courseId + "/attempts").cookie(Sessions.cookie(token))
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("answers", answers))));
     }
 
-    /** Charge l'examen (nouveau tirage) et renvoie les identifiants des questions tirées, dans l'ordre affiché. */
+    /** Toutes les sections du cours sont lues (story #22 : condition d'accès à l'examen). */
+    private void readEverySection(String courseId) {
+        List<Integer> orders = contents.findById(courseId).orElseThrow().getSections().stream()
+                .map(CourseSection::order).toList();
+        readings.save(new CourseReading(CourseReading.key(userId, courseId), userId, courseId, orders,
+                java.time.Instant.now()));
+    }
+
+    /**
+     * Charge l'examen (nouveau tirage, sections lues au préalable) et renvoie les identifiants des questions
+     * tirées, dans l'ordre affiché.
+     */
     private List<String> load(String courseId) throws Exception {
-        MvcResult loaded = mvc.perform(get("/api/courses/" + courseId + "/exam").cookie(Sessions.cookie(token)))
+        readEverySection(courseId);
+        MvcResult loaded = mvc.perform(get("/api/exams/" + courseId).cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk()).andReturn();
         List<String> ids = new ArrayList<>();
         json.readTree(loaded.getResponse().getContentAsString()).get("questions")
@@ -119,9 +145,11 @@ class ExamIntegrationTest {
         for (String id : questionIds) {
             ExamDefinition.Question q = catalog.find(courseId).orElseThrow().questions().stream()
                     .filter(x -> x.id().equals(id)).findFirst().orElseThrow();
-            String wrong = q.options().stream().map(ExamDefinition.Option::id)
-                    .filter(o -> !o.equals(q.correctOptionId())).findFirst().orElseThrow();
-            answers.put(q.id(), i++ < correct ? q.correctOptionId() : wrong);
+            String right = q.isShortAnswer() ? "  `" + q.acceptedAnswers().get(0).toUpperCase() + "`. " : q.correctOptionId();
+            String wrong = q.isShortAnswer() ? "something else entirely" : q.options().stream()
+                    .map(ExamDefinition.Option::id).filter(o -> !o.equals(q.correctOptionId())).findFirst()
+                    .orElseThrow();
+            answers.put(q.id(), i++ < correct ? right : wrong);
         }
         return answers;
     }
@@ -141,6 +169,7 @@ class ExamIntegrationTest {
             exam.questions().forEach(q -> {
                 text.append(q.prompt()).append('\n').append(q.explanation()).append('\n');
                 q.options().forEach(o -> text.append(o.label()).append('\n'));
+                q.acceptedAnswers().forEach(a -> text.append(a).append('\n'));
             });
             assertThat(EnglishText.problems(text.toString(), EnglishText.exceptionsFor(c.getId())))
                     .as("exam of " + c.getId()).isEmpty();
@@ -149,7 +178,8 @@ class ExamIntegrationTest {
 
     @Test
     void theExamIsServedWithoutItsAnswers() throws Exception {
-        mvc.perform(get("/api/courses/python-basics/exam").cookie(Sessions.cookie(token)))
+        readEverySection("python-basics");
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.courseId").value("python-basics"))
                 .andExpect(jsonPath("$.courseTitle").isNotEmpty())
@@ -157,21 +187,142 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.questions", Matchers.hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT)))
                 .andExpect(jsonPath("$.questionBankSize").value(
                         catalog.find("python-basics").orElseThrow().questions().size()))
-                .andExpect(jsonPath("$.questions[0].options[0].label").isNotEmpty())
+                .andExpect(jsonPath("$.questions[?(@.type == 'CHOICE')].options[0].label",
+                        Matchers.everyItem(Matchers.not(Matchers.emptyString()))))
                 .andExpect(jsonPath("$.questions[0].correctOptionId").doesNotExist())
                 .andExpect(jsonPath("$.questions[0].explanation").doesNotExist());
     }
 
+    // --- Story #22 : lecture complète, 5 à 10 questions, choix et réponses courtes ---
+
+    @Test
+    void theExamOpensOnlyOnceEverySectionHasBeenRead() throws Exception {
+        List<CourseSection> sections = contents.findById("python-basics").orElseThrow().getSections();
+        assertThat(sections).hasSizeGreaterThanOrEqualTo(3);
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Read every section of the course before taking the exam."))
+                .andExpect(jsonPath("$.unreadSections", Matchers.hasSize(sections.size())))
+                .andExpect(jsonPath("$.unreadSections[0].order").value(sections.get(0).order()))
+                .andExpect(jsonPath("$.unreadSections[0].title").value(sections.get(0).title()))
+                .andExpect(jsonPath("$.missingPrerequisites").doesNotExist());
+        // Pas de tirage : un envoi est refusé (409) sans rien enregistrer.
+        submit("python-basics", unloadedAnswers("python-basics")).andExpect(status().isConflict());
+
+        for (int i = 0; i < sections.size() - 1; i++) {
+            mvc.perform(post("/api/courses/python-basics/sections/" + sections.get(i).order() + "/read")
+                            .cookie(Sessions.cookie(token)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.readSections", Matchers.hasSize(i + 1)))
+                    .andExpect(jsonPath("$.totalSections").value(sections.size()))
+                    .andExpect(jsonPath("$.allSectionsRead").value(false));
+        }
+        int last = sections.get(sections.size() - 1).order();
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.unreadSections[*].order", Matchers.contains(last)));
+        // Lecture idempotente.
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/courses/python-basics/sections/" + last + "/read").cookie(Sessions.cookie(token)))
+                    .andExpect(jsonPath("$.readSections", Matchers.hasSize(sections.size())))
+                    .andExpect(jsonPath("$.allSectionsRead").value(true));
+        }
+        mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.readSections", Matchers.hasSize(sections.size())));
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token))).andExpect(status().isOk());
+        assertThat(attempts.findAll()).isEmpty();
+    }
+
+    @Test
+    void readingASectionIsCheckedLikeTheCourse() throws Exception {
+        mvc.perform(post("/api/courses/python-basics/sections/999/read").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Section not found."));
+        mvc.perform(post("/api/courses/ml-fundamentals/sections/1/read").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/courses/nope/sections/1/read").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/courses/python-basics/sections/1/read")).andExpect(status().isUnauthorized());
+        assertThat(readings.findAll()).isEmpty();
+    }
+
+    @Test
+    void aValidatedCourseKeepsItsExamOpenForReviews() throws Exception {
+        progress.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, java.time.Instant.now()));
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token))).andExpect(status().isOk());
+    }
+
+    @Test
+    void anAttemptMixesMultipleChoiceAndShortAnswerQuestions() throws Exception {
+        assertThat(ExamDefinition.QUESTIONS_PER_ATTEMPT).isBetween(ExamDefinition.MIN_QUESTIONS_PER_ATTEMPT,
+                ExamDefinition.MAX_QUESTIONS_PER_ATTEMPT);
+        readEverySection("python-basics");
+        MvcResult loaded = mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions", Matchers.hasSize(Matchers.allOf(
+                        Matchers.greaterThanOrEqualTo(5), Matchers.lessThanOrEqualTo(10)))))
+                .andExpect(jsonPath("$.questions[?(@.type == 'CHOICE')]").isNotEmpty())
+                .andExpect(jsonPath("$.questions[?(@.type == 'SHORT_ANSWER')].maxAnswerLength",
+                        Matchers.everyItem(Matchers.is(ExamDefinition.MAX_SHORT_ANSWER_LENGTH))))
+                .andExpect(jsonPath("$.questions[?(@.type == 'SHORT_ANSWER')].options[*]").isEmpty())
+                .andExpect(jsonPath("$..acceptedAnswers").isEmpty())
+                .andExpect(jsonPath("$..correctOptionId").isEmpty())
+                .andReturn();
+        List<String> ids = new ArrayList<>();
+        List<String> shortIds = new ArrayList<>();
+        json.readTree(loaded.getResponse().getContentAsString()).get("questions").forEach(q -> {
+            ids.add(q.get("id").asText());
+            if ("SHORT_ANSWER".equals(q.get("type").asText())) {
+                shortIds.add(q.get("id").asText());
+            }
+        });
+        assertThat(shortIds).isNotEmpty();
+        // Toutes justes : la réponse courte est comparée sans tenir compte de la casse ni des accents graves.
+        MvcResult graded = submit("python-basics", answersFor("python-basics", ids, ids.size()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correct").value(ids.size()))
+                .andExpect(jsonPath("$.scorePercent").value(100))
+                .andReturn();
+        String shortId = shortIds.get(0);
+        ExamDefinition.Question q = catalog.find("python-basics").orElseThrow().questions().stream()
+                .filter(x -> x.id().equals(shortId)).findFirst().orElseThrow();
+        com.fasterxml.jackson.databind.JsonNode correction = null;
+        for (com.fasterxml.jackson.databind.JsonNode c : json.readTree(graded.getResponse().getContentAsString())
+                .get("corrections")) {
+            if (c.get("questionId").asText().equals(shortId)) {
+                correction = c;
+            }
+        }
+        assertThat(correction).isNotNull();
+        assertThat(correction.get("expectedAnswer").asText()).isEqualTo(q.acceptedAnswers().get(0));
+        assertThat(correction.get("correctOptionId").isNull()).isTrue();
+        assertThat(correction.get("correct").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aBlankShortAnswerIsRejected() throws Exception {
+        List<String> ids = load("python-basics");
+        Map<String, String> answers = answersFor("python-basics", ids, ids.size());
+        String shortId = ids.stream().filter(id -> catalog.find("python-basics").orElseThrow().questions().stream()
+                .anyMatch(q -> q.id().equals(id) && q.isShortAnswer())).findFirst().orElseThrow();
+        answers.put(shortId, "   ");
+        submit("python-basics", answers).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors." + shortId).value("Please type a short answer."));
+        answers.put(shortId, "x".repeat(ExamDefinition.MAX_SHORT_ANSWER_LENGTH + 1));
+        submit("python-basics", answers).andExpect(status().isBadRequest());
+        assertThat(attempts.findAll()).isEmpty();
+    }
+
     @Test
     void lockedUnknownOrAnonymousAccessIsRejected() throws Exception {
-        mvc.perform(get("/api/courses/ml-fundamentals/exam").cookie(Sessions.cookie(token)))
+        mvc.perform(get("/api/exams/ml-fundamentals").cookie(Sessions.cookie(token)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.missingPrerequisites").isNotEmpty());
         submit("ml-fundamentals", unloadedAnswers("ml-fundamentals")).andExpect(status().isForbidden());
-        mvc.perform(get("/api/courses/nope/exam").cookie(Sessions.cookie(token)))
+        mvc.perform(get("/api/exams/nope").cookie(Sessions.cookie(token)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Course not found."));
-        mvc.perform(get("/api/courses/python-basics/exam")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/exams/python-basics")).andExpect(status().isUnauthorized());
         assertThat(progress.findByUserId(userId)).isEmpty();
     }
 
@@ -202,7 +353,7 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
         String startedId = progress.findByUserIdAndCourseId(userId, "python-basics").orElseThrow().getId();
 
-        submit("python-basics", answers("python-basics", 3)).andExpect(status().isOk())
+        submit("python-basics", answers("python-basics", 4)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.passed").value(true))
                 .andExpect(jsonPath("$.validation.courseId").value("python-basics"))
                 .andExpect(jsonPath("$.validation.stepValidated").value(false))
@@ -234,27 +385,27 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.passed").value(false))
                 .andExpect(jsonPath("$.history.attempts").value(1))
                 .andExpect(jsonPath("$.history.nextReviewAt").doesNotExist());
-        submit("python-basics", answers("python-basics", 4)).andExpect(status().isOk())
+        submit("python-basics", answers("python-basics", 5)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.passed").value(true))
                 .andExpect(jsonPath("$.history.attempts").value(2))
                 .andExpect(jsonPath("$.history.passedAttempts").value(1))
                 .andExpect(jsonPath("$.history.bestScorePercent").value(100))
                 .andExpect(jsonPath("$.history.lastScorePercent").value(100))
-                .andExpect(jsonPath("$.history.averageScorePercent").value(62))
+                .andExpect(jsonPath("$.history.averageScorePercent").value(60))
                 .andExpect(jsonPath("$.history.reviewLevel").value(1))
                 .andExpect(jsonPath("$.history.nextReviewAt").isNotEmpty())
                 .andExpect(jsonPath("$.history.reviewDue").value(false))
                 .andExpect(jsonPath("$.history.recent[0].scorePercent").value(100))
-                .andExpect(jsonPath("$.history.recent[1].scorePercent").value(25));
+                .andExpect(jsonPath("$.history.recent[1].scorePercent").value(20));
 
         assertThat(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, "python-basics"))
                 .extracting(ExamAttempt::passed).containsExactly(false, true);
-        mvc.perform(get("/api/courses/python-basics/exam/history").cookie(Sessions.cookie(token)))
+        mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.attempts").value(2));
-        mvc.perform(get("/api/courses/python-basics/exam").cookie(Sessions.cookie(token)))
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
                 .andExpect(jsonPath("$.history.attempts").value(2));
-        mvc.perform(get("/api/courses/nope/exam/history").cookie(Sessions.cookie(token)))
+        mvc.perform(get("/api/exams/nope/attempts").cookie(Sessions.cookie(token)))
                 .andExpect(status().isNotFound());
     }
 
@@ -269,12 +420,12 @@ class ExamIntegrationTest {
     @Test
     void questionsMissedLastTimeComeFirst() throws Exception {
         List<String> first = load("python-basics");
-        submit("python-basics", answersFor("python-basics", first, 3)).andExpect(status().isOk()); // 4e ratée
-        String missed = first.get(3);
+        submit("python-basics", answersFor("python-basics", first, 3)).andExpect(status().isOk()); // 4e, 5e ratées
+        Set<String> missed = Set.of(first.get(3), first.get(4));
         for (int i = 0; i < 5; i++) {
-            mvc.perform(get("/api/courses/python-basics/exam").cookie(Sessions.cookie(token)))
-                    .andExpect(jsonPath("$.questions[0].id").value(missed))
-                    .andExpect(jsonPath("$.questions", Matchers.hasSize(4)));
+            List<String> next = load("python-basics");
+            assertThat(next).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT);
+            assertThat(Set.copyOf(next.subList(0, 2))).isEqualTo(missed);
         }
     }
 
@@ -291,7 +442,7 @@ class ExamIntegrationTest {
             assertThat(seen).as("all-correct attempts never repeat a question before the bank is used up")
                     .doesNotContainAnyElementsOf(drawn);
             seen.addAll(drawn);
-            submit("python-basics", answersFor("python-basics", drawn, 4)).andExpect(status().isOk())
+            submit("python-basics", answersFor("python-basics", drawn, drawn.size())).andExpect(status().isOk())
                     .andExpect(jsonPath("$.total").value(ExamDefinition.QUESTIONS_PER_ATTEMPT));
         }
         assertThat(seen).hasSize(bank);

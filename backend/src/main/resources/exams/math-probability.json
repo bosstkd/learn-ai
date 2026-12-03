@@ -192,6 +192,29 @@
       ],
       "correctOptionId": "a",
       "explanation": "A softmax turns raw scores into K probabilities that sum to 1, which are exactly the parameters of a categorical distribution over K classes, and cross-entropy is the matching loss."
+    },
+    {
+      "id": "monte-carlo",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of an estimate obtained by counting how often an event occurs in many random simulated trials?",
+      "acceptedAnswers": [
+        "Monte Carlo",
+        "Monte Carlo estimate",
+        "Monte Carlo method",
+        "Monte Carlo simulation"
+      ],
+      "explanation": "A Monte Carlo estimate replaces a calculation with simulation: the share of trials in which the event occurs approaches its probability."
+    },
+    {
+      "id": "prior",
+      "type": "SHORT_ANSWER",
+      "prompt": "In Bayes' theorem, what is the term for your belief about a hypothesis before you see any evidence?",
+      "acceptedAnswers": [
+        "prior",
+        "the prior",
+        "prior probability"
+      ],
+      "explanation": "The prior is combined with the likelihood of the evidence to give the posterior, your updated belief."
     }
   ]
 }

@@ -192,6 +192,28 @@
       ],
       "correctOptionId": "b",
       "explanation": "If each run used different validation data, a better score might only reflect an easier set. A fixed set isolates the effect of the changes being tested."
+    },
+    {
+      "id": "model-card",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the short document stored with each model version that describes its intended use, training data, evaluation results and known limitations?",
+      "acceptedAnswers": [
+        "model card",
+        "model cards"
+      ],
+      "explanation": "A model card helps reviewers, future teammates and auditors understand what a model can and cannot do."
+    },
+    {
+      "id": "random-seed",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which value should be set explicitly in the configuration so that the random choices of a training run can be repeated?",
+      "acceptedAnswers": [
+        "random seed",
+        "seed",
+        "random seeds",
+        "seeds"
+      ],
+      "explanation": "Fixing the random seed makes shuffling and initialisation repeatable, which is needed to rebuild the same model."
     }
   ]
 }

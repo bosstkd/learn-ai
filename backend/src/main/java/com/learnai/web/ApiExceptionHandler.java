@@ -125,6 +125,18 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
     }
 
+    /** 403 : examen demandé avant d'avoir lu toutes les sections ; {@code unreadSections} les liste. */
+    @ExceptionHandler(com.learnai.course.CourseNotReadException.class)
+    public ResponseEntity<ApiError> handleCourseNotRead(com.learnai.course.CourseNotReadException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiError(e.getMessage(), Map.of(), null, e.getUnreadSections()));
+    }
+
+    @ExceptionHandler(com.learnai.course.SectionNotFoundException.class)
+    public ResponseEntity<ApiError> handleSectionNotFound(com.learnai.course.SectionNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
     @ExceptionHandler(CourseNotFoundException.class)
     public ResponseEntity<ApiError> handleCourseNotFound(CourseNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));

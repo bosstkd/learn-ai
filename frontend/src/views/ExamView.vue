@@ -6,7 +6,15 @@
 
     <div v-else-if="error" class="alert" role="alert" data-test="exam-error">
       <p class="alert-title">{{ errorTitle }}</p>
-      <template v-if="error.status === 403">
+      <template v-if="error.status === 403 && error.unreadSections?.length">
+        <p>{{ t('exam.readFirst') }}</p>
+        <ul class="exam-unread" data-test="exam-unread">
+          <li v-for="s in error.unreadSections" :key="s.order" :data-test="`unread-${s.order}`">
+            <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(s.order) } }">{{ s.title }}</RouterLink>
+          </li>
+        </ul>
+      </template>
+      <template v-else-if="error.status === 403">
         <p>{{ t('common.validateFirst') }}</p>
         <ul data-test="exam-prerequisites">
           <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}<span v-if="!isEmptyStepPrerequisite(p)" class="hint"> ({{ p.stepTitle }})</span></li>
@@ -50,28 +58,16 @@
       </div>
 
       <form novalidate @submit.prevent="submit">
-        <fieldset
+        <component
+          :is="q.type === 'SHORT_ANSWER' ? ExamShortAnswerQuestion : ExamChoiceQuestion"
           v-for="(q, i) in exam.questions"
           :key="q.id"
-          class="exam-question"
-          :data-test="`question-${q.id}`"
+          v-model="answers[q.id]"
+          :question="q"
+          :number="i + 1"
+          :correction="correctionOf(q.id)"
           :disabled="Boolean(result)"
-        >
-          <legend>{{ i + 1 }}. <InlineText :text="q.prompt" /></legend>
-          <label v-for="o in q.options" :key="o.id" class="exam-option" :class="optionClass(q.id, o.id)">
-            <input
-              v-model="answers[q.id]"
-              type="radio"
-              :name="q.id"
-              :value="o.id"
-              :data-test="`option-${q.id}-${o.id}`"
-            />
-            <InlineText :text="o.label" />
-          </label>
-          <p v-if="correctionOf(q.id)" class="hint" :data-test="`correction-${q.id}`">
-            {{ correctionOf(q.id).correct ? t('exam.correct') : t('exam.incorrect') }} <InlineText :text="correctionOf(q.id).explanation" />
-          </p>
-        </fieldset>
+        />
 
         <div v-if="submitError" class="alert" role="alert" data-test="submit-error">{{ submitError }}</div>
 
@@ -97,7 +93,8 @@ import {
   attemptsSummary, formatDay, isEmptyStepPrerequisite, nextReviewLabel, prerequisiteKey, prerequisiteLabel
 } from '../components/statuses'
 import { t, tn } from '../i18n'
-import InlineText from '../components/InlineText.vue'
+import ExamChoiceQuestion from '../components/ExamChoiceQuestion.vue'
+import ExamShortAnswerQuestion from '../components/ExamShortAnswerQuestion.vue'
 
 // Message du serveur pour un cours sans examen (comparé, jamais affiché tel quel).
 const EXAM_NOT_FOUND = 'Exam not found.'
@@ -130,13 +127,6 @@ function correctionOf(questionId) {
   return result.value?.corrections?.find((c) => c.questionId === questionId) ?? null
 }
 
-function optionClass(questionId, optionId) {
-  const c = correctionOf(questionId)
-  if (!c) return null
-  if (optionId === c.correctOptionId) return 'exam-option--correct'
-  return optionId === c.answer ? 'exam-option--wrong' : null
-}
-
 function reset() {
   for (const key of Object.keys(answers)) delete answers[key]
   result.value = null
@@ -161,7 +151,7 @@ async function load({ afterConflict = false } = {}) {
 
 async function submit() {
   submitError.value = null
-  if (exam.value.questions.some((q) => !answers[q.id])) {
+  if (exam.value.questions.some((q) => !answers[q.id]?.trim())) {
     submitError.value = t('exam.answerRequired')
     return
   }

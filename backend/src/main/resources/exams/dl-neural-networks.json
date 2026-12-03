@@ -192,6 +192,26 @@
       ],
       "correctOptionId": "b",
       "explanation": "Backpropagation multiplies the derivatives of every layer, and the sigmoid derivative is close to zero when it saturates. ReLU, whose gradient is 1 for positive inputs, avoids most of this shrinking."
+    },
+    {
+      "id": "universal-approximation",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which theorem states that a multi-layer perceptron with enough hidden units can approximate any continuous function?",
+      "acceptedAnswers": [
+        "universal approximation theorem",
+        "universal approximation"
+      ],
+      "explanation": "Hidden layers with non-linear activations give an MLP enough expressive power to approximate any continuous function, given enough units."
+    },
+    {
+      "id": "epoch",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for one full pass over the training data?",
+      "acceptedAnswers": [
+        "epoch",
+        "an epoch"
+      ],
+      "explanation": "Mini-batch gradient descent updates the weights many times per epoch, once for each batch of examples."
     }
   ]
 }

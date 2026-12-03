@@ -192,6 +192,28 @@
       ],
       "correctOptionId": "c",
       "explanation": "Recall@k evaluates the retrieval stage on its own, which matters because most RAG failures come from retrieval. Whether claims are supported by the sources is measured by faithfulness."
+    },
+    {
+      "id": "cosine-similarity",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which measure, based on the angle between two vectors, is usually used to compare embeddings?",
+      "acceptedAnswers": [
+        "cosine similarity",
+        "cosine"
+      ],
+      "explanation": "Cosine similarity is high when two vectors point in similar directions; for vectors normalised to length 1 it is simply the dot product."
+    },
+    {
+      "id": "reranker",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the slower but more precise model that scores each query and document pair to reorder the top candidates of a search?",
+      "acceptedAnswers": [
+        "reranker",
+        "re-ranker",
+        "rerankers",
+        "reranking model"
+      ],
+      "explanation": "A reranker is too slow to score a whole collection, so it only reorders the few candidates returned by a fast first search."
     }
   ]
 }

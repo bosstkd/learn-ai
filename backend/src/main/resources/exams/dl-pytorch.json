@@ -192,6 +192,27 @@
       ],
       "correctOptionId": "b",
       "explanation": "A working network should drive the loss close to zero on a few examples after a few hundred steps. If it cannot, longer training will not help, so fix the bug before any long run."
+    },
+    {
+      "id": "dataloader",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which PyTorch class serves the training examples in shuffled mini-batches inside the training loop?",
+      "acceptedAnswers": [
+        "DataLoader",
+        "data loader",
+        "torch.utils.data.DataLoader"
+      ],
+      "explanation": "The `DataLoader` class wraps a dataset and yields batches of the chosen size, optionally shuffled, ready for the forward pass."
+    },
+    {
+      "id": "detach",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which tensor method returns a tensor cut from the computational graph, for example to log a value?",
+      "acceptedAnswers": [
+        "detach",
+        ".detach"
+      ],
+      "explanation": "Calling `.detach()` gives a tensor that autograd no longer tracks, so logging or plotting it does not keep the graph in memory."
     }
   ]
 }

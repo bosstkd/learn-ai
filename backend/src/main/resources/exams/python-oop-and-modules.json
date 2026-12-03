@@ -192,6 +192,27 @@
       ],
       "correctOptionId": "b",
       "explanation": "A subclass inherits every method of its parent and can add or override some, just as PyTorch networks reuse `torch.nn.Module`."
+    },
+    {
+      "id": "pip-freeze",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which `pip` command lists the exact versions of the installed packages so that you can save them to `requirements.txt`?",
+      "acceptedAnswers": [
+        "pip freeze",
+        "freeze"
+      ],
+      "explanation": "`pip freeze > requirements.txt` records the precise versions, and a teammate restores them with `pip install -r requirements.txt`."
+    },
+    {
+      "id": "torch-module",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which class from `torch.nn` do your PyTorch networks inherit from?",
+      "acceptedAnswers": [
+        "torch.nn.Module",
+        "nn.Module",
+        "Module"
+      ],
+      "explanation": "PyTorch networks subclass `torch.nn.Module`, the same inheritance pattern as `Classifier(Model)` in the lesson."
     }
   ]
 }

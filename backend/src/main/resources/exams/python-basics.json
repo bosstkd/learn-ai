@@ -192,6 +192,26 @@
       ],
       "correctOptionId": "b",
       "explanation": "Parameters not passed in the call keep their default values, and a keyword argument sets only the parameter it names."
+    },
+    {
+      "id": "docstring",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for the text in triple quotes at the top of a function body, which `help()` displays?",
+      "acceptedAnswers": [
+        "docstring",
+        "docstrings",
+        "doc string"
+      ],
+      "explanation": "A docstring documents what a function does; tools and `help()` show it, so write one for every function you share."
+    },
+    {
+      "id": "continue",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which Python keyword skips the rest of the current loop iteration and jumps to the next one?",
+      "acceptedAnswers": [
+        "continue"
+      ],
+      "explanation": "`continue` moves straight to the next iteration, whereas `break` leaves the loop entirely."
     }
   ]
 }

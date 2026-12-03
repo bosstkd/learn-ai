@@ -192,6 +192,26 @@
       ],
       "correctOptionId": "a",
       "explanation": "Fast pull request checks give quick feedback without blocking developers. Expensive full training belongs in a separate, scheduled continuous training pipeline."
+    },
+    {
+      "id": "continuous-training",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the automated loop that retrains the model on a schedule or when new data arrives?",
+      "acceptedAnswers": [
+        "continuous training",
+        "CT"
+      ],
+      "explanation": "Continuous training sits between CI and CD: it pulls fresh data, retrains, evaluates and registers a candidate model."
+    },
+    {
+      "id": "staging",
+      "type": "SHORT_ANSWER",
+      "prompt": "To which environment does the CD part deploy a new serving image first, to run integration and smoke tests before production?",
+      "acceptedAnswers": [
+        "staging",
+        "staging environment"
+      ],
+      "explanation": "Staging mirrors production closely enough to catch problems before users see them, and only then is the version promoted."
     }
   ]
 }

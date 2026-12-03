@@ -128,7 +128,7 @@ class CourseContentIntegrationTest {
                 .andExpect(jsonPath("$.durationMinutes").value(total))
                 .andExpect(jsonPath("$.duration.readingMinutes").value(pythonBasics.getDurationMinutes()))
                 .andExpect(jsonPath("$.duration.practiceMinutes").value(pythonBasics.getPracticeMinutes()))
-                .andExpect(jsonPath("$.duration.examMinutes").value(4));
+                .andExpect(jsonPath("$.duration.examMinutes").value(com.learnai.exam.ExamDefinition.QUESTIONS_PER_ATTEMPT * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION));
     }
 
     @Test
@@ -217,10 +217,10 @@ class CourseContentIntegrationTest {
                     .andExpect(jsonPath("$.sections.length()").value(1))
                     .andExpect(jsonPath("$.duration.readingMinutes").value(1))
                     .andExpect(jsonPath("$.duration.practiceMinutes").value(0))
-                    .andExpect(jsonPath("$.durationMinutes").value(1 + 4)); // + examen de 4 questions
+                    .andExpect(jsonPath("$.durationMinutes").value(1 + com.learnai.exam.ExamDefinition.QUESTIONS_PER_ATTEMPT * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION)); // + examen de 5 questions
             // Le cache de structure est vidé : la roadmap affiche la nouvelle durée.
             mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
-                    .andExpect(jsonPath("$.steps[0].courses[0].durationMinutes").value(5));
+                    .andExpect(jsonPath("$.steps[0].courses[0].durationMinutes").value(1 + com.learnai.exam.ExamDefinition.QUESTIONS_PER_ATTEMPT * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION));
         } finally {
             seeder.load(defaults);
         }
@@ -238,8 +238,8 @@ class CourseContentIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.sections").isEmpty())
                     .andExpect(jsonPath("$.duration.readingMinutes").value(0))
-                    .andExpect(jsonPath("$.duration.examMinutes").value(4))
-                    .andExpect(jsonPath("$.durationMinutes").value(4)); // seul l'examen reste à estimer
+                    .andExpect(jsonPath("$.duration.examMinutes").value(com.learnai.exam.ExamDefinition.QUESTIONS_PER_ATTEMPT * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION))
+                    .andExpect(jsonPath("$.durationMinutes").value(com.learnai.exam.ExamDefinition.QUESTIONS_PER_ATTEMPT * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION)); // seul l'examen reste à estimer
         } finally {
             seeder.load(defaults);
         }

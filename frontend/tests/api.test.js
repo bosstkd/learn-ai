@@ -33,7 +33,7 @@ describe('api client', () => {
   it('reads the exam history of a course', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, { attempts: 2 }))
     const history = await api.getExamHistory('python-basics')
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/courses/python-basics/exam/history')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts')
     expect(fetchMock.mock.calls[0][1].method).toBe('GET')
     expect(history.attempts).toBe(2)
   })

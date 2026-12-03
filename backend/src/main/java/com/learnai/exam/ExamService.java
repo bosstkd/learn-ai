@@ -1,9 +1,11 @@
 package com.learnai.exam;
 
+import com.learnai.course.CourseReadingService;
 import com.learnai.course.CourseService;
 import com.learnai.progress.CourseValidation;
 import com.learnai.progress.ProgressService;
 import com.learnai.roadmap.RoadmapService;
+import com.learnai.roadmap.Status;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,7 +24,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * Examen de fin de cours. Accès contrôlé comme le cours ({@link CourseService#requireAccessible} : 404 cours
- * inconnu, 403 cours verrouillé) ; un examen réussi valide le cours ({@link ProgressService#validateByExam}),
+ * inconnu, 403 cours verrouillé) puis, tant que le cours n'est pas validé, 403 si une section n'a pas été lue
+ * ({@link CourseReadingService#requireAllRead}, story #22 ; l'envoi n'a pas à le revérifier : il exige un tirage,
+ * qui n'est fait qu'après ce contrôle, et une lecture n'est jamais retirée) ; un examen réussi valide le cours ({@link ProgressService#validateByExam}),
  * sur le même instantané de roadmap que le contrôle d'accès (2 lectures + 1 écriture).
  * <p>
  * Banque de questions (story #88) : chaque chargement TIRE {@link ExamDefinition#questionsPerAttempt()} questions
@@ -48,25 +52,27 @@ public class ExamService {
     private final ExamAttemptRepository attempts;
     private final ExamDrawRepository draws;
     private final ExamReviewSchedules schedules;
+    private final CourseReadingService readings;
     private final Clock clock;
     private final RandomGenerator random;
 
     @Autowired
     public ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
                        ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
-                       Clock clock) {
-        this(catalog, roadmapService, progressService, attempts, draws, schedules, clock, new Random());
+                       CourseReadingService readings, Clock clock) {
+        this(catalog, roadmapService, progressService, attempts, draws, schedules, readings, clock, new Random());
     }
 
     ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
                 ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
-                Clock clock, RandomGenerator random) {
+                CourseReadingService readings, Clock clock, RandomGenerator random) {
         this.catalog = catalog;
         this.roadmapService = roadmapService;
         this.progressService = progressService;
         this.attempts = attempts;
         this.draws = draws;
         this.schedules = schedules;
+        this.readings = readings;
         this.clock = clock;
         this.random = random;
     }
@@ -75,6 +81,11 @@ public class ExamService {
         RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
         CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap.current(), courseId);
         ExamDefinition exam = catalog.find(courseId).orElseThrow(ExamNotFoundException::new);
+        // Story #22 : examen accessible une fois toutes les sections lues ; un cours déjà validé (examen ou
+        // positionnement) reste accessible pour les révisions espacées.
+        if (access.course().status() != Status.VALIDATED) {
+            readings.requireAllRead(userId, courseId);
+        }
         List<ExamAttempt> previous = attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId);
         List<ExamResponse.QuestionView> questions = presentationOrder(
                 draw(exam.questions(), previous, exam.questionsPerAttempt(), random),
@@ -137,7 +148,35 @@ public class ExamService {
         candidates.sort(Comparator
                 .comparing((ExamDefinition.Question q) -> !missed.contains(q.id()))
                 .thenComparing(q -> lastAsked.get(q.id()), Comparator.nullsFirst(Comparator.naturalOrder())));
-        return List.copyOf(candidates.subList(0, Math.min(count, candidates.size())));
+        // Story #22 : chaque type de question de la banque (choix, réponse courte) figure dans le passage, à
+        // proportion de sa part dans la banque (au moins 1, au plus ceil(count x part)) : la mieux classée de
+        // chaque type d'abord, puis le reste dans l'ordre de priorité sans dépasser le quota du type. Ainsi deux
+        // passages réussis parcourent toute la banque sans répétition (le quota ne peut retarder qu'une
+        // question ratée au passage suivant).
+        Map<ExamDefinition.QuestionType, Integer> inBank = new HashMap<>();
+        bank.forEach(q -> inBank.merge(q.type(), 1, Integer::sum));
+        Map<ExamDefinition.QuestionType, Integer> quota = new HashMap<>();
+        inBank.forEach((type, n) -> quota.put(type, Math.max(1, (count * n + bank.size() - 1) / bank.size())));
+        Map<ExamDefinition.QuestionType, Integer> taken = new HashMap<>();
+        Set<ExamDefinition.Question> chosen = new LinkedHashSet<>();
+        for (ExamDefinition.Question q : candidates) {
+            if (chosen.size() < count && !taken.containsKey(q.type())) {
+                chosen.add(q);
+                taken.put(q.type(), 1);
+            }
+        }
+        for (ExamDefinition.Question q : candidates) {
+            if (chosen.size() < count && !chosen.contains(q) && taken.get(q.type()) < quota.get(q.type())) {
+                chosen.add(q);
+                taken.merge(q.type(), 1, Integer::sum);
+            }
+        }
+        for (ExamDefinition.Question q : candidates) { // quotas arrondis trop bas : complément par priorité
+            if (chosen.size() < count) {
+                chosen.add(q);
+            }
+        }
+        return candidates.stream().filter(chosen::contains).toList();
     }
 
     /**
@@ -157,7 +196,7 @@ public class ExamService {
         for (ExamDefinition.Question q : concat(missed, others)) {
             List<ExamDefinition.Option> options = new ArrayList<>(q.options());
             shuffle(options, random);
-            views.add(new ExamResponse.QuestionView(q.id(), q.prompt(), List.copyOf(options)));
+            views.add(ExamResponse.QuestionView.of(q, List.copyOf(options)));
         }
         return views;
     }
@@ -173,6 +212,20 @@ public class ExamService {
         for (int i = list.size() - 1; i > 0; i--) {
             Collections.swap(list, i, random.nextInt(i + 1));
         }
+    }
+
+    /** Réponse inutilisable (message renvoyé dans {@code errors}) ou {@code null}. */
+    private static String answerProblem(ExamDefinition.Question q, String answer) {
+        if (!q.isShortAnswer()) {
+            return answer == null || q.options().stream().noneMatch(o -> o.id().equals(answer))
+                    ? "Please choose one of the options." : null;
+        }
+        if (answer == null || answer.isBlank()) {
+            return "Please type a short answer.";
+        }
+        return answer.strip().length() > ExamDefinition.MAX_SHORT_ANSWER_LENGTH
+                ? "Your answer is too long (" + ExamDefinition.MAX_SHORT_ANSWER_LENGTH + " characters at most)."
+                : null;
     }
 
     /**
@@ -207,13 +260,15 @@ public class ExamService {
         for (String id : drawn) {
             ExamDefinition.Question q = bank.get(id);
             String answer = given.get(q.id());
-            if (answer == null || q.options().stream().noneMatch(o -> o.id().equals(answer))) {
-                errors.put(q.id(), "Please choose one of the options.");
+            String problem = answerProblem(q, answer);
+            if (problem != null) {
+                errors.put(q.id(), problem);
                 continue;
             }
-            boolean ok = answer.equals(q.correctOptionId());
+            boolean ok = q.accepts(answer);
             correct += ok ? 1 : 0;
-            corrections.add(new ExamResult.Correction(q.id(), answer, q.correctOptionId(), ok, q.explanation()));
+            corrections.add(new ExamResult.Correction(q.id(), q.isShortAnswer() ? answer.strip() : answer,
+                    q.correctOptionId(), ok, q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null));
         }
         for (String id : given.keySet()) {
             if (!bank.containsKey(id)) {

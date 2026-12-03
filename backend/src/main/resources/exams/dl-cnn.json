@@ -192,6 +192,26 @@
       ],
       "correctOptionId": "c",
       "explanation": "Augmentation creates new training variants to reduce overfitting. The test set must stay fixed so that the score measures the model on real, unchanged images."
+    },
+    {
+      "id": "weight-sharing",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for reusing the same kernel weights at every position of the image?",
+      "acceptedAnswers": [
+        "weight sharing",
+        "parameter sharing"
+      ],
+      "explanation": "Because one small kernel slides over the whole image, a convolution layer has the same number of parameters whatever the image size."
+    },
+    {
+      "id": "receptive-field",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the region of the input that a single neuron of a convolutional network looks at?",
+      "acceptedAnswers": [
+        "receptive field",
+        "receptive fields"
+      ],
+      "explanation": "Each neuron only sees a small patch at first; as layers are stacked, the receptive field grows until deep layers respond to whole objects."
     }
   ]
 }

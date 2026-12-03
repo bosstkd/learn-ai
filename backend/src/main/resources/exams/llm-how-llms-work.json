@@ -192,6 +192,26 @@
       ],
       "correctOptionId": "b",
       "explanation": "Keys and values of past positions do not change, so only the attention of the new position has to be computed. It does not give the model any memory between calls."
+    },
+    {
+      "id": "bpe",
+      "type": "SHORT_ANSWER",
+      "prompt": "Name the subword tokenisation method that starts from single bytes and repeatedly merges the most frequent adjacent pair into a new token.",
+      "acceptedAnswers": [
+        "Byte Pair Encoding",
+        "BPE"
+      ],
+      "explanation": "With Byte Pair Encoding, common words become a single token while rare words are split into pieces, and it can always fall back to bytes."
+    },
+    {
+      "id": "greedy-decoding",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which decoding strategy always picks the single most likely next token?",
+      "acceptedAnswers": [
+        "greedy decoding",
+        "greedy"
+      ],
+      "explanation": "Greedy decoding is deterministic but often repetitive; a temperature close to 0 gives the same behaviour."
     }
   ]
 }

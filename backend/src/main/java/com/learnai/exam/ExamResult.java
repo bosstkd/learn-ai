@@ -18,7 +18,17 @@ public record ExamResult(String courseId, int correct, int total, int scorePerce
         this(courseId, correct, total, scorePercent, passThresholdPercent, passed, corrections, validation, null);
     }
 
+    /**
+     * Correction d'une question : {@code answer} = réponse donnée (identifiant d'option ou texte tapé) ;
+     * {@code correctOptionId} pour un choix ({@code null} sinon) ; {@code expectedAnswer} = réponse attendue d'une
+     * question à réponse courte ({@code null} pour un choix).
+     */
     public record Correction(String questionId, String answer, String correctOptionId, boolean correct,
-                             String explanation) {
+                             String explanation, String expectedAnswer) {
+
+        public Correction(String questionId, String answer, String correctOptionId, boolean correct,
+                          String explanation) {
+            this(questionId, answer, correctOptionId, correct, explanation, null);
+        }
     }
 }

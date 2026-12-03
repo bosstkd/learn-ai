@@ -192,6 +192,27 @@
       ],
       "correctOptionId": "d",
       "explanation": "A mini-batch gives a noisier but far cheaper estimate of the gradient, and that noise can even help the optimiser escape poor regions of the loss surface."
+    },
+    {
+      "id": "power-rule",
+      "type": "SHORT_ANSWER",
+      "prompt": "Name the differentiation rule which states that the derivative of x to the power n is n times x to the power n minus one.",
+      "acceptedAnswers": [
+        "power rule",
+        "the power rule"
+      ],
+      "explanation": "The power rule is why the derivative of x squared is 2x: the exponent comes down and drops by one."
+    },
+    {
+      "id": "autodiff",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which technique lets frameworks such as PyTorch compute gradients for you?",
+      "acceptedAnswers": [
+        "automatic differentiation",
+        "autodiff",
+        "autograd"
+      ],
+      "explanation": "Automatic differentiation applies the chain rule systematically through the recorded operations, so you never write backpropagation by hand."
     }
   ]
 }

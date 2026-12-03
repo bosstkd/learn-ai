@@ -36,6 +36,11 @@ CHECK_HELP = {
     "exam": "every question below has been reviewed one by one",
     "originality": "original text, no copied material",
 }
+SHORT_ANSWER_CHECKS = [
+    "Only one answer fits the prompt, and the prompt does not give it away",
+    "Every accepted answer is correct; usual variants are listed (case, quotes and a final full stop are ignored)",
+    "The explanation is exact and consistent with the course",
+]
 QUESTION_CHECKS = [
     "The answer marked correct is the only correct one",
     "Every distractor is wrong but plausible (a real learner mistake), of comparable length",
@@ -112,7 +117,7 @@ class Register:
             f"- Course file: `backend/src/main/resources/courses/{course_id}.md` (SHA-256 `{course}`)",
             f"- Exam file: `backend/src/main/resources/exams/{course_id}.json` (SHA-256 `{exam_sha}`)",
             f"- Current register entry: {state} ({kind or 'none'})",
-            f"- Exam bank: {len(questions)} questions (4 are drawn at each attempt)",
+            f"- Exam bank: {len(questions)} questions (5 are drawn at each attempt, at least one short answer)",
             "",
             "## Course checklist",
             "",
@@ -121,11 +126,14 @@ class Register:
         lines += ["", "## Exam questions", ""]
         for number, q in enumerate(exam["questions"], 1):
             lines += [f"### {number}. `{q['id']}`: {q['prompt']}", ""]
-            for o in q["options"]:
+            short = q.get("type") == "SHORT_ANSWER"
+            if short:
+                lines.append("Short answer. Accepted: " + ", ".join(f"`{a}`" for a in q["acceptedAnswers"]))
+            for o in q.get("options") or []:
                 mark = "**correct**" if o["id"] == q["correctOptionId"] else "distractor"
                 lines.append(f"- {o['id']}) {o['label']} ({mark})")
             lines += ["", f"Explanation: {q['explanation']}", ""]
-            lines += [f"- [ ] {item}" for item in QUESTION_CHECKS]
+            lines += [f"- [ ] {item}" for item in (SHORT_ANSWER_CHECKS if short else QUESTION_CHECKS)]
             lines += ["- Comments:", ""]
         lines += [
             "## Recording the review",

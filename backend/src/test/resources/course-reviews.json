@@ -2,8 +2,8 @@
   "courses": {
     "dl-cnn": {
       "courseSha256": "7abe3bd5d7767a91d72412c58c374b5a95899e8c9c7f716318d76a14fdf32775",
-      "examSha256": "3e6fa8d2bfc49b3f132ffb523f5261eefe1771e49215628f34a5d3f0db73f56c",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "ebcf3c28a13218e0bf9546b11e2c8055b332a7f6d75c1e82f1c8f17a646391b7",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -14,7 +14,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Question d'auto-évaluation 4 précisée (augmentation aléatoire hors mesure sur le test) ; examen : « pretrained » homogénéisé. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Question d'auto-évaluation 4 précisée (augmentation aléatoire hors mesure sur le test) ; examen : « pretrained » homogénéisé. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "why",
         "pooling",
@@ -23,13 +23,15 @@
         "size",
         "params",
         "skip",
-        "augment"
+        "augment",
+        "weight-sharing",
+        "receptive-field"
       ]
     },
     "dl-neural-networks": {
       "courseSha256": "c29635c08472ff58af100bf5986a1d518c35cc93f0a11b12da2805fdf46009b2",
-      "examSha256": "7803b997a9484e8a0ad7e32297fc62d83940fb69e44057166da1c02c0fc7fe7c",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "7e9f7a90236d6019500164aafe541882232aa5ea0cab7ee49a63b281f4ee06a6",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -40,7 +42,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Leaky ReLU n'est pas lisse (seule GELU l'est) ; coût de la rétropropagation corrigé (facteur constant, environ deux fois la passe avant). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Leaky ReLU n'est pas lisse (seule GELU l'est) ; coût de la rétropropagation corrigé (facteur constant, environ deux fois la passe avant). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "activation",
         "relu",
@@ -49,13 +51,15 @@
         "xor",
         "rate",
         "output",
-        "sigmoid"
+        "sigmoid",
+        "universal-approximation",
+        "epoch"
       ]
     },
     "dl-pytorch": {
       "courseSha256": "28963b83a0ea9a9fb6b12f8b4b0b13c8d15dffd110c71ae4de8cd9283e8500c3",
-      "examSha256": "5e6593a6e08f43e90712c64f7c6b69957c8ee43e086b251dca21a1ee16fc2d2e",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "73665da83e362eb6d1d67e47e69b14bbf7643bae2f594932177a13286c3e5948",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -66,7 +70,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Question d'auto-évaluation 3 reformulée (model.eval() coupe le dropout, torch.no_grad() économise la mémoire). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Question d'auto-évaluation 3 reformulée (model.eval() coupe le dropout, torch.no_grad() économise la mémoire). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "tensor",
         "autograd",
@@ -75,13 +79,15 @@
         "logits",
         "eval",
         "nograd",
-        "overfit"
+        "overfit",
+        "dataloader",
+        "detach"
       ]
     },
     "dl-sequences-attention": {
       "courseSha256": "5ac234d644e5906b3e9ad3d9ef7ce3b8aaa7eaf284d63be9917da73521d2038e",
-      "examSha256": "046d2efb445eee42b2cfdfa1a738627f062ebfb9d163583f00df80891ce10f5f",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "0439ab8f4e8b620c822712022d227c412b65b070ed028690fa0b5d26fa0e81e0",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -92,7 +98,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Chemin dans un RNN : « jusqu'à n étapes » au lieu de « n étapes ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Chemin dans un RNN : « jusqu'à n étapes » au lieu de « n étapes ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "rnn",
         "attention",
@@ -101,13 +107,15 @@
         "scaling",
         "causal-mask",
         "positions",
-        "quadratic"
+        "quadratic",
+        "hidden-state",
+        "self-attention"
       ]
     },
     "llm-agents-tools": {
       "courseSha256": "4c85be267cfe8234ef48c5097048909c42ee18727a9db3691cc639caa5b0c65c",
-      "examSha256": "a78eb5b40afbf79bc2dc2369d3813ea4b5330d10b6fffc5bff9fcf8446c7b923",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "88f6ccabb9bb90569184bb9995c16bc00730b8eac9a97b740664b00abc081440",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -118,7 +126,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "agent",
         "tool",
@@ -127,13 +135,15 @@
         "workflow",
         "injection",
         "compound",
-        "trace"
+        "trace",
+        "react-pattern",
+        "least-privilege"
       ]
     },
     "llm-embeddings-rag": {
       "courseSha256": "1ccef29a35829dba07754d4534cdf3df72c14720b5d736fa5a2dcae782291476",
-      "examSha256": "580afa9e63696352aa76c7d10b7362aa853dd099f5177b28a1fd6500f4037236",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "849ba3645e1e773597996208d5c0e1604bd501e0f222ca84daef1d404d605d97",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -144,7 +154,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Grammaire : « almost no words in common ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Grammaire : « almost no words in common ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "embedding",
         "search",
@@ -153,13 +163,15 @@
         "same-model",
         "ann",
         "hybrid",
-        "recall-at-k"
+        "recall-at-k",
+        "cosine-similarity",
+        "reranker"
       ]
     },
     "llm-fine-tuning": {
       "courseSha256": "9109b6600ab4dff7b59b4ce612fd3ab14b81531e2ed21f87f6b3e15f464280ef",
-      "examSha256": "43d9213b33fea1bbd2143afa87ff2b98078aeae192ea52c667ca91d3cc344a0b",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "3f5b77112cd60723f765c708159082824d13350754500dbccdada46d4e1f3414",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -170,7 +182,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "when",
         "data",
@@ -179,13 +191,15 @@
         "overfitting",
         "forgetting",
         "qlora",
-        "leakage"
+        "leakage",
+        "jsonl-format",
+        "adapter-files"
       ]
     },
     "llm-how-llms-work": {
       "courseSha256": "a7d3cebfc81be4f2cfb2d7758fa2407a75c45d85751e825fa76826dfdaf3185a",
-      "examSha256": "1c541c9f5e08c77a71ea0d9ab81471b2b096b37ee9f128aadc233a8959776b6b",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "987184a6fca619773a1bb5841904f6e40eae36ffa5390cf64e80565b264cedd3",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -196,7 +210,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Pré-entraînement : les étiquettes sont les jetons suivants (tokens), pas les mots. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Pré-entraînement : les étiquettes sont les jetons suivants (tokens), pas les mots. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "token",
         "pretrain",
@@ -205,13 +219,15 @@
         "letters",
         "assistant",
         "window-budget",
-        "kv-cache"
+        "kv-cache",
+        "bpe",
+        "greedy-decoding"
       ]
     },
     "llm-prompt-engineering": {
       "courseSha256": "5ed2334605c223ddf58c9f38f410b8621b507775c7be88068646c5eab797742c",
-      "examSha256": "3e6f42bd7216db796e09de817207a81b89651bb528502c3ce1d4e47961775435",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "7917b8bbc22da019aa22f6276311e0d8c638cdef36e34943b50ce2f236f755bb",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -222,7 +238,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Distinction sortie structurée (schéma garanti) / mode JSON (JSON valide seulement). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Distinction sortie structurée (schéma garanti) / mode JSON (JSON valide seulement). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "clear",
         "fewshot",
@@ -231,13 +247,15 @@
         "delimiters",
         "step-by-step",
         "compare-prompts",
-        "json-mode"
+        "json-mode",
+        "zero-shot",
+        "in-context-learning"
       ]
     },
     "math-calculus": {
       "courseSha256": "1a4f8c3125c3a0d9eeb4fa29acdf5324d56da30b7bcf18a2286bf192119a8b89",
-      "examSha256": "0c90dd60a8837676d7d8deef8bfda3338d12923f646ca0088bcc9a1dbfd75663",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "427115e5453f4166a14b03d5049ff96ee0a3cbc6c9887e60cc8f662459e906f9",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -248,7 +266,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "deriv",
         "gradient",
@@ -257,13 +275,15 @@
         "partial",
         "finite-difference",
         "backprop",
-        "sgd"
+        "sgd",
+        "power-rule",
+        "autodiff"
       ]
     },
     "math-linear-algebra": {
       "courseSha256": "d9ab924492ae423576bc1f417e634d1dd1bae84da7d8504f6895470b4d111c9c",
-      "examSha256": "1668c40b342fbc99301cbf6f928a613aa281e48b79d77439f824bcd1e23e02c3",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "8778393d832f8f58bc9b430cf474f2026592bec00213a3e41257021d7ada2632",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -274,7 +294,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "dot",
         "orth",
@@ -283,13 +303,15 @@
         "norm",
         "order",
         "transpose",
-        "matrix-vector"
+        "matrix-vector",
+        "identity",
+        "cosine-opposite"
       ]
     },
     "math-probability": {
       "courseSha256": "a9750d1d699c0ed6f55c08142d420056b3ca8bc4e9d164ee69243c05e0c94c02",
-      "examSha256": "38fdf70bd1b9c4ecd6604b00600ec69f68de0f9078d521d69bbeee4903007e2e",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "2dc49beab551b1e5dd9a33dd6271bb7d3cf506cb1ffe786fdb3410a6fe083da5",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -300,7 +322,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Théorème central limite : hypothèse de variance finie ajoutée. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Théorème central limite : hypothèse de variance finie ajoutée. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "coin",
         "expect",
@@ -309,13 +331,15 @@
         "density",
         "linearity",
         "base-rate",
-        "softmax"
+        "softmax",
+        "monte-carlo",
+        "prior"
       ]
     },
     "math-statistics": {
       "courseSha256": "1c114e5e7bca08f573b86712568131accf29aac14d3d57e529db639dc107893d",
-      "examSha256": "37777f1ff10d4a7dcb2600cdd1542dbb783a8b349f8bbfbe1c155263649d3fd3",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "f969e32c7a098509180c0f8efebeb90a277259148e16f7df749396a7291fe2b0",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -326,7 +350,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Notation beta du taux d'erreur de type II introduite avant la puissance 1 - beta. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Notation beta du taux d'erreur de type II introduite avant la puissance 1 - beta. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "median",
         "sample",
@@ -335,13 +359,15 @@
         "sqrt-n",
         "bootstrap",
         "type-one",
-        "multiple-tests"
+        "multiple-tests",
+        "p-hacking",
+        "power"
       ]
     },
     "ml-fundamentals": {
       "courseSha256": "eb0b978dea4d75e3b473c6baecc1f3d8255ac033d5e1962bedf05492e6790164",
-      "examSha256": "e04be1f03eb0147b4a74b76cc016ff28275fcd03353f27bb303d3e1336beea75",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "514677a92584a25b3acaa66999e565f9e37ce3cc489a513ec29bfc4e219ab1f8",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -352,7 +378,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Données créées dans les exemples scikit-learn (make_regression, données courbes) pour qu'ils s'exécutent. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Données créées dans les exemples scikit-learn (make_regression, données courbes) pour qu'ils s'exécutent. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "supervised",
         "overfit",
@@ -361,13 +387,15 @@
         "hyperparameter",
         "regression-task",
         "self-supervised",
-        "lambda"
+        "lambda",
+        "reinforcement-learning",
+        "learning-curve"
       ]
     },
     "ml-model-evaluation": {
       "courseSha256": "a3028ae98264519fe97fb0a6974350ca404deea98a2b93f50a108b5c6f27c89e",
-      "examSha256": "b68e49da736ab60f054a5a942d25f189306e943abe2ee7bbe3df0e2f0e26e527",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "6cc0538afdebb08b75545d71b7698d2593631d83297c2f60a616a3e329d09abc",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -378,7 +406,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Données d'exemple ajoutées (make_classification déséquilibré) ; MAE « moins sensible » aux valeurs aberrantes ; fit après cross_val_score. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Données d'exemple ajoutées (make_classification déséquilibré) ; MAE « moins sensible » aux valeurs aberrantes ; fit après cross_val_score. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "test",
         "cv",
@@ -387,13 +415,15 @@
         "leakage",
         "time-split",
         "precision",
-        "rmse"
+        "rmse",
+        "stratify-argument",
+        "f1-score"
       ]
     },
     "ml-regression-classification": {
       "courseSha256": "eb14292304d4e479bc7b0967ad80a4b915780d0954b6f338d217879ff512341c",
-      "examSha256": "23683437e6d24738db6050217fa25df79ff17f7abb7554bff80f03dd85157232",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "389bf4eb3921097d811d3c03f752fd86588a1ee079f5ae31d63fdb63ff2c7d91",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -404,7 +434,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Convexité formulée correctement ; données ajoutées aux exemples ; calibration « généralement bonne » ; encodage des catégories pour les arbres scikit-learn. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Convexité formulée correctement ; données ajoutées aux exemples ; calibration « généralement bonne » ; encodage des catégories pour les arbres scikit-learn. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "linear",
         "logistic",
@@ -413,13 +443,15 @@
         "gini",
         "forest",
         "threshold",
-        "polynomial"
+        "polynomial",
+        "sigmoid-name",
+        "bagging-name"
       ]
     },
     "ml-unsupervised": {
       "courseSha256": "fd4950b219233fc101289529ecac028aa16e7f7df8b8075831fafaec34385d75",
-      "examSha256": "b83aeadc7a658193de567fb187efde7845af2d468ade6737993b0671e1a7462f",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "66b1ade131693da967ac36a88c1542e607706c631fe74af9f5d9d628a732cdec",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -430,7 +462,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Données make_blobs ajoutées au premier exemple. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Données make_blobs ajoutées au premier exemple. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "labels",
         "kmeans",
@@ -439,13 +471,15 @@
         "scaling",
         "dbscan",
         "isolation",
-        "tsne"
+        "tsne",
+        "inertia",
+        "silhouette"
       ]
     },
     "mlops-ci-cd": {
       "courseSha256": "5adeb53d40ee7415d73271cfdab6c1fa4171b407f7252a445ff424e5c79ac290",
-      "examSha256": "b2969a8ccc709852a839664d84b08314b51dc48325bf28d932244721309613c4",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "f8618f1e27bd269be765591badaa28abd46ee4219469822b312003bb19a92b09",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -456,7 +490,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Orthographe britannique (artefact) ; tolérance sur la comparaison champion/candidat ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Orthographe britannique (artefact) ; tolérance sur la comparaison champion/candidat ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "why",
         "datatest",
@@ -465,13 +499,15 @@
         "invariance",
         "directional",
         "champion",
-        "fastci"
+        "fastci",
+        "continuous-training",
+        "staging"
       ]
     },
     "mlops-experiment-tracking": {
       "courseSha256": "4d77d25532295c17d6ed20433418122e57318b6644edae9feb7f98fe8500e59c",
-      "examSha256": "e5b998127373f6295a896956b5b4ac6435b7f702aeb8d2d600472b2fd1bb150b",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "1d6e2d984754f4f29e0e46b8a43a969a0d85e4c6c7c08d9d01509c420f3849bc",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -482,7 +518,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Commande DVC corrigée (data/.gitignore) ; orthographe britannique (artefact) ; termes clés en gras. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Commande DVC corrigée (data/.gitignore) ; orthographe britannique (artefact) ; termes clés en gras. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "repro",
         "tracking",
@@ -491,13 +527,15 @@
         "pointer",
         "rollback",
         "lineage",
-        "fixedset"
+        "fixedset",
+        "model-card",
+        "random-seed"
       ]
     },
     "mlops-model-serving": {
       "courseSha256": "f4b0bf0fc4aa950930f3efa6027ff3e53c943925efcccba82466b0ca7035af4a",
-      "examSha256": "52a8b3a3b31840108a6c3da2475de97db678e3bd3e648aa5642d0f17954961a8",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "1283c7f6fd06b93fb69091f3eac38e5593e44b05c5dc139d132d84a99953337f",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -508,7 +546,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "online",
         "container",
@@ -517,13 +555,15 @@
         "skew",
         "startup",
         "shadow",
-        "idempotent"
+        "idempotent",
+        "fastapi",
+        "blue-green"
       ]
     },
     "mlops-monitoring": {
       "courseSha256": "f3263cf47405a133dae64913acff711a591fce43606fe33c861b48559be4d774",
-      "examSha256": "19f208564d5bacb674fb94deb61a3bbcee1928e8b05dabe97f0eef3a80b4e68a",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "11a97861d0135becfef3eb093bdb706d8ce582c90707b0102499f85122df08f8",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -534,7 +574,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Formule du PSI explicitée ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Formule du PSI explicitée ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "degrade",
         "drift",
@@ -543,13 +583,15 @@
         "concept",
         "psi",
         "outputs",
-        "cost"
+        "cost",
+        "ks-test",
+        "alert-fatigue"
       ]
     },
     "python-basics": {
       "courseSha256": "ca861580c5d6e50cef07b56ccd8a9e750e07a834bfc062cceb515a77fb588539",
-      "examSha256": "112df3ebca799236f0061832f6ad23b48f1d94c1254f06533ef821432d4b3c72",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "7b8d3cacdb0f98242e3e419cf1f5961e4db4b6f22506af0e92521c65d23f040b",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -560,7 +602,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "types",
         "range",
@@ -569,13 +611,15 @@
         "floor-division",
         "type-hints",
         "break",
-        "defaults"
+        "defaults",
+        "docstring",
+        "continue"
       ]
     },
     "python-data-structures": {
       "courseSha256": "ce931363223396021e0a4e4fe99f378197ca3e152667f8d83aa1e86cbdbf5154",
-      "examSha256": "f19f0ef9ceb92bae659f159d9fc84af6c2a589f5c06e769b85e14b053b0f5cea",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "acd698efea5b1c085abd2d5c9d1bfad1c1830d18a6ce23490a7d7dfde93aba3c",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -586,7 +630,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "tuple",
         "dict",
@@ -595,13 +639,15 @@
         "slicing",
         "get-default",
         "intersection",
-        "unpacking"
+        "unpacking",
+        "len",
+        "dict-items"
       ]
     },
     "python-numpy-pandas": {
       "courseSha256": "fc66781dd91a0c836f6abe0143a2f49fe0c519b8dcf82c485b82c21a6bed7790",
-      "examSha256": "2c3d0a6b7517e2adc1ab716b2e16d4c4d2e3d707e643d6c9fd16782d97ec0f60",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "61be525d24d6f64316a365fec348e56d58ef8d7f135a551888b910f759c9ea3c",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -612,7 +658,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "vector",
         "broadcast",
@@ -621,13 +667,15 @@
         "axis",
         "filter",
         "dot-product",
-        "series"
+        "series",
+        "ndarray",
+        "read-csv"
       ]
     },
     "python-oop-and-modules": {
       "courseSha256": "071ba9af2397b69111de7ae89cb6a6fafe82f2229a2ac327b8147710eb177ea3",
-      "examSha256": "91b8796d7666721ec023e67d75de064d532f51dea608261e327545d811fe2dd0",
-      "reviewedAt": "2026-12-02",
+      "examSha256": "07b2354374e41c0bf131ae40798290bb8fe3cd73acc4c9243468a62b66372f0b",
+      "reviewedAt": "2026-12-03",
       "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
       "reviewerKind": "ai-assisted",
       "checked": [
@@ -638,7 +686,7 @@
         "exam",
         "originality"
       ],
-      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review.",
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une.",
       "examQuestionsReviewed": [
         "venv",
         "init",
@@ -647,7 +695,9 @@
         "main-guard",
         "package",
         "requirements",
-        "inheritance"
+        "inheritance",
+        "pip-freeze",
+        "torch-module"
       ]
     }
   }

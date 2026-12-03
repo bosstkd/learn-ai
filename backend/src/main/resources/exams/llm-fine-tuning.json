@@ -192,6 +192,29 @@
       ],
       "correctOptionId": "d",
       "explanation": "The score then measures memory rather than real ability on new inputs. Keeping the held-out test set strictly separate from the training data avoids this."
+    },
+    {
+      "id": "jsonl-format",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the file format, with one record per line, in which fine-tuning datasets are commonly stored?",
+      "acceptedAnswers": [
+        "JSONL",
+        "JSON Lines",
+        ".jsonl"
+      ],
+      "explanation": "A JSONL file holds one JSON object per line, so each line is one complete training example in chat format."
+    },
+    {
+      "id": "adapter-files",
+      "type": "SHORT_ANSWER",
+      "prompt": "What are the small files produced by LoRA training, which can be swapped on top of one shared base model, called?",
+      "acceptedAnswers": [
+        "adapters",
+        "adapter",
+        "LoRA adapters",
+        "LoRA adapter"
+      ],
+      "explanation": "LoRA keeps the base model frozen and stores only the low-rank update, so each task needs a tiny adapter instead of a full copy of the model."
     }
   ]
 }

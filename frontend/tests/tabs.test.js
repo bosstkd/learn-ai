@@ -20,7 +20,7 @@ describe('session synchronised across browser tabs', () => {
   beforeEach(() => {
     localStorage.clear()
     fetchMock = vi.fn((url) => {
-      if (url.endsWith('/exam')) return jsonResponse(200, sampleExam())
+      if (url.includes('/api/exams/')) return jsonResponse(200, sampleExam())
       if (url.includes('placement')) return jsonResponse(404, { message: 'No placement result yet.', errors: {} })
       return jsonResponse(200, sampleRoadmap())
     })

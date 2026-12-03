@@ -135,6 +135,11 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
 .exam-option input { width: auto; }
 .exam-option--correct { background: #dcfce7; }
 .exam-option--wrong { background: #fee2e2; }
+.exam-short-answer { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.3rem 0.4rem; }
+.exam-answer--correct { background: #dcfce7; }
+.exam-answer--wrong { background: #fee2e2; }
+.exam-unread { margin: 0.5rem 0 0; }
+.exam-locked { margin-top: 0.5rem; }
 .exam-result { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
 .exam-result--passed { background: #dcfce7; color: #166534; }
 .exam-result--failed { background: #fef3c7; color: #92400e; }

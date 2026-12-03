@@ -192,6 +192,26 @@
       ],
       "correctOptionId": "d",
       "explanation": "Matching a schema requires a structured output feature, and even then the content can be wrong. The code must still validate the result and plan for failures."
+    },
+    {
+      "id": "zero-shot",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for prompting a model with instructions but without any input and output examples?",
+      "acceptedAnswers": [
+        "zero-shot prompting",
+        "zero-shot"
+      ],
+      "explanation": "Zero-shot prompting relies on instructions alone; adding a few example pairs turns it into few-shot prompting."
+    },
+    {
+      "id": "in-context-learning",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the capability that lets a model infer a pattern from examples given in the prompt, without any weight being updated?",
+      "acceptedAnswers": [
+        "in-context learning",
+        "ICL"
+      ],
+      "explanation": "In-context learning happens at inference time: the examples shape the answer, but the model itself does not change."
     }
   ]
 }

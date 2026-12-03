@@ -41,13 +41,14 @@
               <button
                 type="button"
                 class="toc-item"
-                :class="{ 'toc-item--current': i === index, 'toc-item--read': i < index }"
+                :class="{ 'toc-item--current': i === index, 'toc-item--read': readSet.has(s.order) }"
                 :aria-current="i === index ? 'step' : undefined"
                 :data-test="`toc-${s.order}`"
                 @click="goTo(i)"
               >
                 <span class="toc-title">{{ s.title }}</span>
-                <span class="toc-time">{{ t('duration.minutes', { minutes: s.readingMinutes }) }}</span>
+                <span class="toc-time">{{ t('duration.minutes', { minutes: s.readingMinutes }) }}<span
+                  v-if="readSet.has(s.order)" class="toc-read" :data-test="`toc-read-${s.order}`"> · {{ t('course.sectionRead') }}</span></span>
               </button>
             </li>
           </ol>
@@ -63,9 +64,12 @@
 
           <div v-if="isLast" class="course-end" data-test="course-end">
             <p>{{ t('course.end') }}</p>
-            <RouterLink :to="{ name: 'exam', params: { courseId: course.id } }" class="exam-link" data-test="take-exam">
+            <RouterLink v-if="examOpen" :to="{ name: 'exam', params: { courseId: course.id } }" class="exam-link" data-test="take-exam">
               {{ course.status === 'VALIDATED' ? t('course.retakeExam') : t('course.takeExam') }} →
             </RouterLink>
+            <p v-else class="hint exam-locked" data-test="exam-locked">
+              {{ t('course.examLocked', { read: readCount, total: sections.length }) }}
+            </p>
           </div>
 
           <div class="section-nav">
@@ -101,6 +105,10 @@ const error = ref(null)
 const sectionEl = ref(null)
 
 const sections = computed(() => course.value?.sections ?? [])
+// Sections lues (numéros) : l'examen n'est accessible (côté serveur aussi) qu'une fois toutes les sections lues.
+const readSet = ref(new Set())
+const readCount = computed(() => sections.value.filter((s) => readSet.value.has(s.order)).length)
+const examOpen = computed(() => course.value?.status === 'VALIDATED' || readCount.value === sections.value.length)
 const breakdown = computed(() => durationBreakdown(course.value?.duration))
 
 // La section affichée est portée par l'URL (?section=2) : rechargement et partage gardent la position.
@@ -123,6 +131,7 @@ async function load() {
   course.value = null
   try {
     course.value = await api.getCourse(route.params.courseId)
+    readSet.value = new Set(course.value.readSections ?? [])
     if (course.value.status === 'AVAILABLE') markStarted(course.value.id)
   } catch (e) {
     // 401 : l'interception globale (installGuards) ferme la session et renvoie à la connexion.
@@ -144,5 +153,22 @@ async function markStarted(courseId) {
   }
 }
 
+// Afficher une section la marque comme lue (une seule fois) ; un échec n'empêche pas la lecture (la section sera
+// de nouveau envoyée à son prochain affichage ; 401 : géré par le client API).
+async function markRead(courseId, order) {
+  try {
+    const result = await api.markSectionRead(courseId, order)
+    if (course.value?.id !== courseId) return
+    readSet.value = Array.isArray(result?.readSections)
+      ? new Set(result.readSections)
+      : new Set([...readSet.value, order])
+  } catch {
+    // lecture non enregistrée : sans effet sur l'affichage
+  }
+}
+
 watch(() => route.params.courseId, (id) => id && load(), { immediate: true })
+watch(() => [course.value?.id, current.value?.order], ([courseId, order]) => {
+  if (courseId && order !== undefined && !readSet.value.has(order)) markRead(courseId, order)
+})
 </script>

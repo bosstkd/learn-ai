@@ -192,6 +192,25 @@
       ],
       "correctOptionId": "b",
       "explanation": "Even with no real effect, 20 tests at 0.05 produce about one false positive, so a correction such as Bonferroni (here p below 0.0025) is needed before trusting it."
+    },
+    {
+      "id": "p-hacking",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for testing many variants or metrics until one of them comes out significant?",
+      "acceptedAnswers": [
+        "p-hacking"
+      ],
+      "explanation": "With enough tests, chance alone produces a false positive, so corrections such as Bonferroni are needed when you test many things."
+    },
+    {
+      "id": "power",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for the probability that a test detects a real effect, equal to 1 minus beta?",
+      "acceptedAnswers": [
+        "power",
+        "statistical power"
+      ],
+      "explanation": "Power is the complement of the Type II error rate, and it grows with the sample size and the effect size."
     }
   ]
 }

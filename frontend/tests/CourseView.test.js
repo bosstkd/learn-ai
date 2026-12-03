@@ -3,6 +3,22 @@ import { flushPromises } from '@vue/test-utils'
 import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap, sampleRoadmaps } from './helpers'
 
 
+/**
+ * Serveur simulé : le cours (sections déjà lues = course.readSections) et l'enregistrement des lectures
+ * (POST .../sections/{n}/read), qui renvoie les sections lues cumulées.
+ */
+function serveCourse(fetchMock, course = sampleCourse()) {
+  const read = new Set(course.readSections ?? [])
+  fetchMock.mockImplementation((url) => {
+    const match = /\/sections\/(\d+)\/read$/.exec(url)
+    if (match) {
+      read.add(Number(match[1]))
+      return jsonResponse(200, { courseId: course.id, readSections: [...read].sort(), totalSections: course.sections.length, allSectionsRead: read.size === course.sections.length })
+    }
+    return jsonResponse(200, course)
+  })
+}
+
 async function openCourse(path = '/courses/python-basics') {
   const mounted = await mountAt(path)
   await flushPromises()
@@ -58,7 +74,7 @@ describe('CourseView', () => {
 
   it('navigates between sections with next, previous and the table of contents', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse()))
+    serveCourse(fetchMock)
     const { wrapper, router } = await openCourse()
     const title = () => wrapper.get('[data-test="section-title"]').text()
 
@@ -84,6 +100,49 @@ describe('CourseView', () => {
     await flushPromises()
     expect(title()).toBe('Variables')
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(false)
+  })
+
+  it('records every displayed section as read, once', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ readSections: [] }))
+    const { wrapper } = await openCourse()
+    const reads = () => fetchMock.mock.calls.filter(([url]) => url.endsWith('/read'))
+
+    expect(reads().map(([url, options]) => [url, options.method])).toEqual([['/api/courses/python-basics/sections/1/read', 'POST']])
+    expect(wrapper.find('[data-test="toc-read-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="toc-read-2"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="next-section"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="previous-section"]').trigger('click')
+    await flushPromises()
+    expect(reads().map(([url]) => url)).toEqual(['/api/courses/python-basics/sections/1/read', '/api/courses/python-basics/sections/2/read'])
+    expect(wrapper.find('[data-test="toc-read-2"]').exists()).toBe(true)
+  })
+
+  it('unlocks the exam link only once every section has been read', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ readSections: [3] }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=3')
+
+    // Section 1 et 2 jamais affichées : l'examen reste fermé.
+    expect(wrapper.find('[data-test="take-exam"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="exam-locked"]').text()).toBe('The exam unlocks once every section has been read (1/3 read so far).')
+
+    await wrapper.get('[data-test="toc-1"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="toc-2"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="toc-3"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="take-exam"]').text()).toContain('Take the exam')
+  })
+
+  it('keeps the exam open for a validated course (spaced reviews)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'VALIDATED', readSections: [] }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=3')
+    expect(wrapper.get('[data-test="take-exam"]').text()).toContain('Retake the exam')
   })
 
   it('opens the section given in the URL and falls back to the first one when invalid', async () => {

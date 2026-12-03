@@ -192,6 +192,26 @@
       ],
       "correctOptionId": "b",
       "explanation": "A larger penalty on the weights gives a smoother, simpler model, which trades some extra bias for lower variance; too large a lambda leads to underfitting."
+    },
+    {
+      "id": "reinforcement-learning",
+      "type": "SHORT_ANSWER",
+      "prompt": "Name the learning paradigm in which an agent learns by trial and error from rewards.",
+      "acceptedAnswers": [
+        "reinforcement learning",
+        "RL"
+      ],
+      "explanation": "No labelled answers are given: the agent tries actions and adjusts its behaviour according to the rewards it receives."
+    },
+    {
+      "id": "learning-curve",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the plot that shows training and validation scores against the training set size?",
+      "acceptedAnswers": [
+        "learning curve",
+        "learning curves"
+      ],
+      "explanation": "Plotting both scores as the data grows reveals the diagnosis: two poor scores mean underfitting, a large persistent gap means overfitting."
     }
   ]
 }

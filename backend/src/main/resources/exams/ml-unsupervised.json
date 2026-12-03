@@ -192,6 +192,25 @@
       ],
       "correctOptionId": "b",
       "explanation": "These non-linear methods place similar points close together in a 2D plot, which is useful for exploration. Distances between distant clusters are not reliable, so they are not a general preprocessing step."
+    },
+    {
+      "id": "inertia",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for the sum of squared distances between each point and its closest centroid, which k-means minimises?",
+      "acceptedAnswers": [
+        "inertia"
+      ],
+      "explanation": "k-means alternates assignment and centroid updates to reduce the inertia, and plotting it against k helps to find an elbow."
+    },
+    {
+      "id": "silhouette",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which clustering score lies between -1 and 1, with higher values meaning tight and well-separated clusters?",
+      "acceptedAnswers": [
+        "silhouette score",
+        "silhouette"
+      ],
+      "explanation": "Without ground truth labels, the silhouette score is an internal measure of cluster quality that can guide the choice of k."
     }
   ]
 }

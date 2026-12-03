@@ -192,6 +192,27 @@
       ],
       "correctOptionId": "a",
       "explanation": "Most requests are easy and do not need the largest model. Caching, batching and shorter prompts are other levers the lesson lists."
+    },
+    {
+      "id": "ks-test",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which statistical test measures the largest gap between two cumulative distributions?",
+      "acceptedAnswers": [
+        "Kolmogorov-Smirnov test",
+        "KS test",
+        "Kolmogorov-Smirnov",
+        "K-S test"
+      ],
+      "explanation": "The Kolmogorov-Smirnov test compares a reference window with a production window to detect drift in a numerical feature."
+    },
+    {
+      "id": "alert-fatigue",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for the problem that arises when so many alerts fire for things needing no action that people start ignoring them?",
+      "acceptedAnswers": [
+        "alert fatigue"
+      ],
+      "explanation": "To avoid alert fatigue, alert only on what requires action and send the rest to dashboards."
     }
   ]
 }

@@ -192,6 +192,25 @@
       ],
       "correctOptionId": "b",
       "explanation": "Unpacking assigns the items of the tuple to the names in order, so `height` gets `28` and `width` gets `32`."
+    },
+    {
+      "id": "len",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which built-in function returns the number of items in a list?",
+      "acceptedAnswers": [
+        "len"
+      ],
+      "explanation": "`len(scores)` counts the items of a list; it works on tuples, dictionaries and sets too."
+    },
+    {
+      "id": "dict-items",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which dictionary method lets a `for` loop read every key together with its value?",
+      "acceptedAnswers": [
+        "items",
+        "dict.items"
+      ],
+      "explanation": "`for key, value in config.items():` yields each key and value as a pair, which you unpack in the loop header."
     }
   ]
 }

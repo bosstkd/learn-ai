@@ -6,13 +6,15 @@ import { t } from '../i18n'
 export class ApiError extends Error {
   /**
    * fieldErrors : erreurs par champ ({champ: message}) ;
-   * missingPrerequisites : 403 « cours verrouillé », [{stepId, stepTitle, courseId, courseTitle}] (sinon []).
+   * missingPrerequisites : 403 « cours verrouillé », [{stepId, stepTitle, courseId, courseTitle}] (sinon []) ;
+   * unreadSections : 403 « examen avant la fin de la lecture », [{order, title}] (sinon []).
    */
-  constructor(status, message, fieldErrors = {}, missingPrerequisites = []) {
+  constructor(status, message, fieldErrors = {}, missingPrerequisites = [], unreadSections = []) {
     super(message)
     this.status = status
     this.fieldErrors = fieldErrors
     this.missingPrerequisites = missingPrerequisites
+    this.unreadSections = unreadSections
   }
 }
 
@@ -102,7 +104,8 @@ async function request(path, options = {}) {
       response.status,
       data?.message || t('api.unexpected'),
       data?.errors || {},
-      Array.isArray(data?.missingPrerequisites) ? data.missingPrerequisites : []
+      Array.isArray(data?.missingPrerequisites) ? data.missingPrerequisites : [],
+      Array.isArray(data?.unreadSections) ? data.unreadSections : []
     )
   }
   return data
@@ -195,21 +198,32 @@ export function getCourse(courseId) {
 }
 
 /**
- * Examen du cours, sans les bonnes réponses : {courseId, courseTitle, passThresholdPercent, questions, history}
- * (questions ratées la dernière fois en premier, ordre mélangé ; history = tentatives et prochaine révision).
- * 403/404 comme le cours.
+ * Marque une section du cours comme lue (idempotent) ; renvoie {courseId, readSections, totalSections,
+ * allSectionsRead}. L'examen n'est accessible qu'une fois toutes les sections lues.
  */
-export function getExam(courseId) {
-  return request(`courses/${encodeURIComponent(courseId)}/exam`, { method: 'GET' })
+export function markSectionRead(courseId, order) {
+  return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(order)}/read`, { method: 'POST' })
 }
 
 /**
- * Envoie les réponses ({questionId: optionId}) ; renvoie {correct, total, scorePercent, passed, corrections,
- * validation, history} (validation = {stepValidated, unlockedSteps} si l'examen est réussi, sinon null ;
- * history = tentatives, cette tentative comprise, et prochaine révision espacée). Chaque envoi corrigé est conservé.
+ * Examen du cours, sans les bonnes réponses : {courseId, courseTitle, passThresholdPercent, questions, history}
+ * (questions : {id, type: CHOICE|SHORT_ANSWER, prompt, options, maxAnswerLength?} ; ratées la dernière fois en
+ * premier, ordre mélangé ; history = tentatives et prochaine révision). 403/404 comme le cours, et 403
+ * (ApiError.unreadSections) tant qu'une section du cours n'a pas été lue.
+ */
+export function getExam(courseId) {
+  return request(`exams/${encodeURIComponent(courseId)}`, { method: 'GET' })
+}
+
+/**
+ * Envoie les réponses ({questionId: optionId ou texte de la réponse courte}) ; renvoie {correct, total,
+ * scorePercent, passed, corrections, validation, history} (corrections : {questionId, answer, correctOptionId,
+ * expectedAnswer, correct, explanation} ; validation = {stepValidated, unlockedSteps} si l'examen est réussi, sinon
+ * null ; history = tentatives, cette tentative comprise, et prochaine révision espacée). Chaque envoi corrigé est
+ * conservé.
  */
 export function submitExam(courseId, answers) {
-  return request(`courses/${encodeURIComponent(courseId)}/exam`, { method: 'POST', body: JSON.stringify({ answers }) })
+  return request(`exams/${encodeURIComponent(courseId)}/attempts`, { method: 'POST', body: JSON.stringify({ answers }) })
 }
 
 /** Questions du positionnement (sans les bonnes réponses) ; roadmapId omis = roadmap par défaut (idem pour les fonctions placement suivantes). */
@@ -250,5 +264,5 @@ export function submitPlacement(answers, roadmapId) {
  * averageScorePercent, lastAttemptAt, reviewLevel, nextReviewAt, reviewDue, recent[]}. 404 si pas d'examen.
  */
 export function getExamHistory(courseId) {
-  return request(`courses/${encodeURIComponent(courseId)}/exam/history`, { method: 'GET' })
+  return request(`exams/${encodeURIComponent(courseId)}/attempts`, { method: 'GET' })
 }

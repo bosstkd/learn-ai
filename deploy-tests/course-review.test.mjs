@@ -17,6 +17,11 @@ const question = (id) => ({
   options: [{ id: 'a', label: `Wrong ${id}` }, { id: 'b', label: `Right ${id}` }]
 })
 
+const shortAnswer = (id) => ({
+  id, type: 'SHORT_ANSWER', prompt: `Short ${id}?`, acceptedAnswers: [`answer ${id}`, `alt ${id}`],
+  explanation: `Since ${id}.`
+})
+
 function withRepo(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'learnai-review-'))
   try {
@@ -25,7 +30,7 @@ function withRepo(fn) {
     mkdirSync(join(dir, 'backend/src/test/resources'), { recursive: true })
     writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\r\n\r\n## One\r\n\r\nText.\r\n')
     writeFileSync(join(dir, 'backend/src/main/resources/exams/intro.json'),
-      JSON.stringify({ courseId: 'intro', questions: [question('q1'), question('q2')] }))
+      JSON.stringify({ courseId: 'intro', questions: [question('q1'), question('q2'), shortAnswer('s1')] }))
     writeFileSync(join(dir, 'backend/src/test/resources/course-reviews.json'), JSON.stringify({ courses: {} }))
     fn(dir)
   } finally {
@@ -51,7 +56,7 @@ describe('scripts/course-review.py', () => {
     assert.equal(entry.courseSha256, createHash('sha256').update(lf).digest('hex'))
     assert.equal(entry.reviewerKind, 'ai-assisted')
     assert.equal(entry.reviewedAt, '2026-12-02')
-    assert.deepEqual(entry.examQuestionsReviewed, ['q1', 'q2'])
+    assert.deepEqual(entry.examQuestionsReviewed, ['q1', 'q2', 's1'])
     assert.deepEqual(entry.checked, ['english', 'technical-accuracy', 'fit-with-summary', 'anchoring', 'exam', 'originality'])
     assert.equal(run(dir, 'check').status, 0)
 
@@ -97,6 +102,10 @@ describe('scripts/course-review.py', () => {
     assert.match(text, /- b\) Right q1 \(\*\*correct\*\*\)/)
     assert.match(text, /- a\) Wrong q1 \(distractor\)/)
     assert.match(text, /Explanation: Because q2\./)
+    // Réponse courte : réponses acceptées et cases propres à ce type, sans options.
+    assert.match(text, /### 3\. `s1`: Short s1\?/)
+    assert.match(text, /Short answer\. Accepted: `answer s1`, `alt s1`/)
+    assert.match(text, /- \[ \] Only one answer fits the prompt/)
     assert.match(text, /record intro --kind human --reviewer/)
 
     // --pending : un cours déjà relu par un humain n'a plus de fiche.

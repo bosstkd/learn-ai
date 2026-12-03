@@ -165,6 +165,8 @@ export const messages = {
     'course.end': 'You reached the end of this course. Take a moment to recall the key takeaways before the exam.',
     'course.takeExam': 'Take the exam',
     'course.retakeExam': 'Retake the exam',
+    'course.examLocked': 'The exam unlocks once every section has been read ({read}/{total} read so far).',
+    'course.sectionRead': 'Read',
 
     'exam.backToCourse': 'Back to the course',
     'exam.loading': 'Loading the exam…',
@@ -181,6 +183,9 @@ export const messages = {
     'exam.validated': 'The course is validated.',
     'exam.reviewPlanned': 'Retake this exam on {date}: spaced reviews anchor it for good.',
     'exam.tryAgainHint': 'Review the explanations below, reread the course, then try again.',
+    'exam.readFirst': 'Read every section of the course before taking the exam. Still to read:',
+    'exam.shortAnswerLabel': 'Type your answer (a few words)',
+    'exam.expectedAnswer': 'Expected answer:',
     'exam.correct': '✓ Correct.',
     'exam.incorrect': '✗ Incorrect.',
     'exam.answerRequired': 'Please answer every question.',

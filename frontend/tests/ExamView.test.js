@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { jsonResponse, loginAs, mountAt, sampleExam, sampleExamResult, sampleRoadmap } from './helpers'
+import { jsonResponse, loginAs, mountAt, sampleExam, sampleExamResult, sampleRoadmap, sampleShortAnswerQuestion } from './helpers'
 
 async function openExam(path = '/courses/python-basics/exam') {
   const mounted = await mountAt(path)
@@ -32,7 +32,7 @@ describe('ExamView', () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
     const { wrapper } = await openExam()
 
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/courses/python-basics/exam')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics')
     expect(wrapper.get('[data-test="exam-heading"]').text()).toBe('Python Basics')
     expect(wrapper.get('[data-test="question-q1"]').text()).toContain('1. First?')
     expect(wrapper.findAll('input[type="radio"]')).toHaveLength(4)
@@ -57,7 +57,7 @@ describe('ExamView', () => {
     await answer(wrapper, { q1: 'a', q2: 'a' })
 
     const [url, options] = fetchMock.mock.calls[1]
-    expect(url).toBe('/api/courses/python-basics/exam')
+    expect(url).toBe('/api/exams/python-basics/attempts')
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({ answers: { q1: 'a', q2: 'a' } })
     expect(wrapper.get('[data-test="exam-score"]').text()).toContain('Passed — 2/2 (100%)')
@@ -84,7 +84,7 @@ describe('ExamView', () => {
     await flushPromises()
     // Nouvelle tentative : l'examen est rechargé (nouvel ordre, questions ratées en premier).
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[2][0]).toBe('/api/courses/python-basics/exam')
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/exams/python-basics')
     expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="option-q1-a"]').element.checked).toBe(false)
   })
@@ -98,6 +98,58 @@ describe('ExamView', () => {
 
     expect(wrapper.get('[data-test="exam-error"]').text()).toContain('This course is locked.')
     expect(wrapper.get('[data-test="exam-prerequisites"]').text()).toContain('Python Basics')
+  })
+
+  it('sends the learner back to the unread sections before the exam', async () => {
+    fetchMock.mockReturnValue(jsonResponse(403, {
+      message: 'Read every section of the course before taking the exam.', errors: {},
+      unreadSections: [{ order: 2, title: 'Variables' }, { order: 3, title: 'Functions' }]
+    }))
+    const { wrapper } = await openExam()
+
+    expect(wrapper.get('[data-test="exam-error"]').text()).toContain('Read every section of the course before taking the exam.')
+    expect(wrapper.find('[data-test="exam-prerequisites"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="unread-2"]').text()).toBe('Variables')
+    expect(wrapper.get('[data-test="unread-3"] a').attributes('href')).toBe('/courses/python-basics?section=3')
+  })
+
+  it('asks short-answer questions with a text field and shows the expected answer after grading', async () => {
+    const exam = sampleExam({ questions: [...sampleExam().questions, sampleShortAnswerQuestion()] })
+    const result = sampleExamResult(false, {
+      correct: 2, total: 3, scorePercent: 66,
+      corrections: [
+        ...sampleExamResult(true).corrections,
+        { questionId: 's1', answer: 'lambda', correctOptionId: null, expectedAnswer: 'def', correct: false, explanation: 'Functions start with `def`.' }
+      ]
+    })
+    fetchMock.mockReturnValueOnce(jsonResponse(200, exam)).mockReturnValueOnce(jsonResponse(200, result))
+    const { wrapper } = await openExam()
+
+    const field = wrapper.get('[data-test="answer-s1"]')
+    expect(field.attributes('type')).toBe('text')
+    expect(field.attributes('maxlength')).toBe('200')
+    expect(wrapper.find('[data-test^="option-s1"]').exists()).toBe(false)
+
+    // Réponse vide (espaces) : refusée avant l'envoi.
+    await wrapper.get('[data-test="option-q1-a"]').setValue(true)
+    await wrapper.get('[data-test="option-q2-a"]').setValue(true)
+    await field.setValue('   ')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="submit-error"]').text()).toBe('Please answer every question.')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await field.setValue('lambda')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    const [url, options] = fetchMock.mock.calls[1]
+    expect(url).toBe('/api/exams/python-basics/attempts')
+    expect(JSON.parse(options.body)).toEqual({ answers: { q1: 'a', q2: 'a', s1: 'lambda' } })
+    expect(wrapper.get('[data-test="exam-score"]').text()).toContain('2/3 (66%)')
+    expect(wrapper.get('[data-test="expected-s1"]').text()).toBe('Expected answer: def.')
+    expect(wrapper.get('[data-test="correction-s1"]').text()).toContain('Functions start with')
+    expect(wrapper.get('[data-test="answer-s1"]').classes()).toContain('exam-answer--wrong')
+    expect(wrapper.get('[data-test="question-s1"]').attributes('disabled')).toBeDefined()
   })
 
   it('tells when a course has no exam yet', async () => {
@@ -162,7 +214,7 @@ describe('ExamView', () => {
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[2][0]).toBe('/api/courses/python-basics/exam')
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/exams/python-basics')
     expect(wrapper.get('[data-test="exam-reloaded"]').text()).toContain('new set of questions')
     expect(wrapper.find('[data-test="question-q1"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="question-q7"]').text()).toContain('Seventh?')

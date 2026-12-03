@@ -8,6 +8,22 @@ Ce document décrit comment le contenu pédagogique est rédigé, contrôlé aut
 - Les images vont dans `backend/src/main/resources/courses/assets/` et sont référencées par un chemin relatif (`assets/schema.svg`).
 - Le contenu est chargé dans MongoDB à chaque démarrage du backend (collection `course_contents`) : modifier un fichier puis redémarrer suffit.
 
+## Examens : choix unique et réponses courtes
+
+Chaque cours a un examen `backend/src/main/resources/exams/<courseId>.json` : une banque d'au moins 10 questions (5 sont tirées à chaque passage), dont au moins une à choix unique et au moins une à réponse courte (vérifié par `ExamQualityTest`). Une question sans `type` est à choix unique (`options`, `correctOptionId`, `explanation`). Une question à réponse courte s'écrit ainsi :
+
+```json
+{
+  "id": "continue",
+  "type": "SHORT_ANSWER",
+  "prompt": "Which Python keyword skips the rest of the current loop iteration and jumps to the next one?",
+  "acceptedAnswers": ["continue"],
+  "explanation": "`continue` jumps to the next iteration, whereas `break` leaves the loop."
+}
+```
+
+Règles : la réponse attendue tient en 1 à 3 mots et est enseignée par le cours ; l'énoncé n'admet qu'une réponse et ne la contient pas (contrôlé) ; la première réponse acceptée est celle montrée après la correction ; les variantes réelles (abréviation, forme longue, pluriel) sont listées, au plus 40 caractères chacune. Inutile de lister les variantes de casse, de guillemets, d'accents graves, de point final, de `()` final ou de trait d'union entre lettres : la comparaison les ignore (`ExamDefinition.normalizeAnswer`). Les réponses acceptées ne sont pas contrôlées par LanguageTool (ce sont des termes) ; l'énoncé et l'explication le sont.
+
 ## Règles de forme
 
 - Langue : **anglais uniquement**, y compris les commentaires et identifiants des exemples de code.
@@ -98,10 +114,10 @@ python3 scripts/course-review.py check --require-human # diffusion publique
 python3 scripts/course-review.py sheet --pending       # fiches de relecture pour l'expert (review-sheets/)
 ```
 
-Fiche de relecture : `sheet [<courseId>...] [--out DOSSIER] [--pending]` écrit un fichier Markdown par cours (par défaut dans `review-sheets/`, ignoré par git ; `--pending` : seulement les cours sans relecture humaine à jour). Elle donne les empreintes de la version à relire, les six points à cocher, puis **chaque question de l'examen** avec ses options (bonne réponse signalée), son explication et quatre cases (seule bonne réponse, distracteurs plausibles, pas d'option positionnelle, explication exacte), et se termine par la commande `record --kind human` à lancer une fois la relecture faite. C'est le document à remettre à l'expert humain.
+Fiche de relecture : `sheet [<courseId>...] [--out DOSSIER] [--pending]` écrit un fichier Markdown par cours (par défaut dans `review-sheets/`, ignoré par git ; `--pending` : seulement les cours sans relecture humaine à jour). Elle donne les empreintes de la version à relire, les six points à cocher, puis **chaque question de l'examen** avec ses options (bonne réponse signalée), son explication et quatre cases (seule bonne réponse, distracteurs plausibles, pas d'option positionnelle, explication exacte) ; pour une réponse courte, les réponses acceptées et trois cases (une seule réponse possible et non donnée par l'énoncé, réponses acceptées correctes avec leurs variantes, explication exacte), et se termine par la commande `record --kind human` à lancer une fois la relecture faite. C'est le document à remettre à l'expert humain.
 
 ### Relecture humaine avant une diffusion publique
 
 Une diffusion publique exige que **chaque** cours ait été relu par un expert humain dans sa version actuelle : `LEARNAI_RELEASE=1 ./devpilot-verify.sh` (ou `cd backend && mvn verify -Dlearnai.release=true`) échoue sinon, en listant les cours en attente. L'expert relit le cours et son examen selon les six points ci-dessus, puis inscrit sa relecture avec `record --kind human` (son nom, ses notes) ; toute modification ultérieure du cours ou de l'examen rend la relecture périmée et exige une nouvelle relecture.
 
-État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, `reviewerKind: ai-assisted`, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée, puis corrections signalées par LanguageTool). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Les 100 questions ont ensuite été relues une à une (même jour) : les distracteurs absurdes ou trop faciles à écarter ont été réécrits en erreurs plausibles, et la bonne réponse, qui était l'option la plus longue dans 69 questions sur 100, ne l'est plus que dans 1 (code de même forme). Chaque examen est ensuite devenu une banque de 8 questions (4 questions ajoutées par cours, soit 200 questions au total) : les 100 nouvelles questions ont été rédigées et relues une à une avec la même assistance IA, contrôlées par `ExamQualityTest`, `EnglishText` et LanguageTool, et inscrites au registre (`examQuestionsReviewed`). **Aucun cours ni aucune question n'a encore été relu par un expert humain** : la diffusion publique reste bloquée tant que cette relecture n'est pas inscrite ; `python3 scripts/course-review.py sheet --pending` prépare les fiches à lui remettre.
+État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, `reviewerKind: ai-assisted`, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée, puis corrections signalées par LanguageTool). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Les 100 questions ont ensuite été relues une à une (même jour) : les distracteurs absurdes ou trop faciles à écarter ont été réécrits en erreurs plausibles, et la bonne réponse, qui était l'option la plus longue dans 69 questions sur 100, ne l'est plus que dans 1 (code de même forme). Chaque examen est ensuite devenu une banque de 8 questions (4 questions ajoutées par cours, soit 200 questions au total) : les 100 nouvelles questions ont été rédigées et relues une à une avec la même assistance IA, contrôlées par `ExamQualityTest`, `EnglishText` et LanguageTool, et inscrites au registre (`examQuestionsReviewed`). Le 3 décembre 2026, 2 questions à réponse courte ont été ajoutées à chaque examen (banques de 10, 50 nouvelles questions), relues une à une avec la même assistance IA, contrôlées de la même façon et inscrites au registre. **Aucun cours ni aucune question n'a encore été relu par un expert humain** : la diffusion publique reste bloquée tant que cette relecture n'est pas inscrite ; `python3 scripts/course-review.py sheet --pending` prépare les fiches à lui remettre.

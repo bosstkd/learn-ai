@@ -15,15 +15,18 @@ public class CourseService {
 
     private final RoadmapService roadmapService;
     private final CourseContentRepository contentRepository;
+    private final CourseReadingService readingService;
 
-    public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository) {
+    public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
+                         CourseReadingService readingService) {
         this.roadmapService = roadmapService;
         this.contentRepository = contentRepository;
+        this.readingService = readingService;
     }
 
     /**
      * Renvoie le cours et ses sections s'il est accessible à l'apprenant (le contenu n'est lu qu'après le
-     * contrôle d'accès).
+     * contrôle d'accès), avec les sections déjà lues par l'apprenant.
      *
      * Le cours est cherché dans la roadmap qui le contient ({@link RoadmapService#roadmapForCourse}).
      *
@@ -32,7 +35,8 @@ public class CourseService {
      */
     public CourseResponse courseFor(String userId, String courseId) {
         return find(roadmapService.roadmapForCourse(userId, courseId), courseId,
-                id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()));
+                id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()))
+                .withReadSections(readingService.readSections(userId, courseId));
     }
 
     /**

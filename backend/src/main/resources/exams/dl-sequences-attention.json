@@ -192,6 +192,25 @@
       ],
       "correctOptionId": "b",
       "explanation": "Every token is compared with every other token, which gives a cost in the square of the length. This is why long prompts are slower and context windows are limited."
+    },
+    {
+      "id": "hidden-state",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the vector that a recurrent network carries from one step to the next to summarise everything seen so far?",
+      "acceptedAnswers": [
+        "hidden state",
+        "hidden states"
+      ],
+      "explanation": "At each step the RNN combines the previous hidden state with the current input, which is why the computation cannot be parallelised over time."
+    },
+    {
+      "id": "self-attention",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for attention in which the queries, keys and values all come from the same sequence?",
+      "acceptedAnswers": [
+        "self-attention"
+      ],
+      "explanation": "With self-attention every token can directly see every other token, so the path between two distant words is a single step."
     }
   ]
 }

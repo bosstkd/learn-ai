@@ -192,6 +192,26 @@
       ],
       "correctOptionId": "b",
       "explanation": "A job may be retried after a failure or rerun by mistake. Overwriting results for that date, rather than appending, keeps downstream tables correct."
+    },
+    {
+      "id": "fastapi",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which Python web framework does the lesson use to wrap a model in an HTTP service that validates inputs with type hints?",
+      "acceptedAnswers": [
+        "FastAPI"
+      ],
+      "explanation": "FastAPI validates requests from type hints and generates documentation automatically, so bad inputs fail with a clear 422 error."
+    },
+    {
+      "id": "blue-green",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which rollout strategy keeps the old version running alongside the new one so that a rollback is an instant switch?",
+      "acceptedAnswers": [
+        "blue-green deployment",
+        "blue-green",
+        "blue/green"
+      ],
+      "explanation": "In a blue-green deployment both versions stay ready, so traffic can be switched back at once if the new model misbehaves."
     }
   ]
 }

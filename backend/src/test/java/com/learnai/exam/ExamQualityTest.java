@@ -50,7 +50,8 @@ class ExamQualityTest {
         List<String> longest = new ArrayList<>();
         for (ExamDefinition exam : exams.values()) {
             int inExam = 0;
-            for (ExamDefinition.Question q : exam.questions()) {
+            List<ExamDefinition.Question> choices = exam.questions().stream().filter(q -> !q.isShortAnswer()).toList();
+            for (ExamDefinition.Question q : choices) {
                 total++;
                 if (correctIsStrictlyLongest(q)) {
                     longest.add(exam.courseId() + "/" + q.id());
@@ -58,7 +59,7 @@ class ExamQualityTest {
                 }
             }
             assertThat(inExam * 2).as(exam.courseId() + ": correct answer is the longest option too often")
-                    .isLessThanOrEqualTo(exam.questions().size());
+                    .isLessThanOrEqualTo(choices.size());
         }
         assertThat(total).isGreaterThanOrEqualTo(200);
         assertThat(longest.size() * 100).as("correct answer is the longest option in " + longest)
@@ -70,6 +71,29 @@ class ExamQualityTest {
         assertThat(exams).isNotEmpty();
         exams.values().forEach(exam -> assertThat(exam.questions().size()).as(exam.courseId())
                 .isGreaterThanOrEqualTo(ExamDefinition.MIN_BANK_SIZE));
+    }
+
+    /** Story #22 : un passage pose 5 à 10 questions, à choix ET à réponse courte (au moins une de chaque). */
+    @Test
+    void everyExamMixesMultipleChoiceAndShortAnswerQuestions() {
+        assertThat(ExamDefinition.QUESTIONS_PER_ATTEMPT).isBetween(ExamDefinition.MIN_QUESTIONS_PER_ATTEMPT,
+                ExamDefinition.MAX_QUESTIONS_PER_ATTEMPT);
+        exams.values().forEach(exam -> {
+            assertThat(exam.questionsPerAttempt()).as(exam.courseId()).isBetween(
+                    ExamDefinition.MIN_QUESTIONS_PER_ATTEMPT, ExamDefinition.MAX_QUESTIONS_PER_ATTEMPT);
+            assertThat(exam.questions()).as(exam.courseId()).anyMatch(ExamDefinition.Question::isShortAnswer)
+                    .anyMatch(q -> !q.isShortAnswer());
+        });
+    }
+
+    /** Une réponse courte ne doit pas figurer dans son propre énoncé (sinon elle est donnée). */
+    @Test
+    void aShortAnswerIsNotGivenAwayByItsPrompt() {
+        exams.values().forEach(exam -> exam.questions().stream().filter(ExamDefinition.Question::isShortAnswer)
+                .forEach(q -> q.acceptedAnswers().forEach(a -> assertThat(
+                        " " + ExamDefinition.normalizeAnswer(q.prompt().replaceAll("[^\\p{L}\\p{N}._ -]", " ")) + " ")
+                        .as(exam.courseId() + "/" + q.id() + " prompt contains " + a)
+                        .doesNotContain(" " + ExamDefinition.normalizeAnswer(a) + " "))));
     }
 
     @Test
