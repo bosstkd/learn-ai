@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "The power rule gives 2x."
+      "explanation": "The power rule gives 2x.",
+      "section": 1
     },
     {
       "id": "gradient",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The gradient points uphill; gradient descent moves the opposite way."
+      "explanation": "The gradient points uphill; gradient descent moves the opposite way.",
+      "section": 2
     },
     {
       "id": "chain",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "The chain rule multiplies the derivatives of the nested functions."
+      "explanation": "The chain rule multiplies the derivatives of the nested functions.",
+      "section": 3
     },
     {
       "id": "lr",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Too large steps jump over the minimum and the loss can explode."
+      "explanation": "Too large steps jump over the minimum and the loss can explode.",
+      "section": 4
     },
     {
       "id": "partial",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "To differentiate with respect to x you treat y as a constant, so the x squared y term gives 2xy and the 3y term, which has no x, contributes 0."
+      "explanation": "To differentiate with respect to x you treat y as a constant, so the x squared y term gives 2xy and the 3y term, which has no x, contributes 0.",
+      "section": 2
     },
     {
       "id": "finite-difference",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A finite difference such as (f(x + h) - f(x - h)) / 2h approximates the derivative directly from the function, so a large gap reveals a bug in the handwritten gradient."
+      "explanation": "A finite difference such as (f(x + h) - f(x - h)) / 2h approximates the derivative directly from the function, so a large gap reveals a bug in the handwritten gradient.",
+      "section": 1
     },
     {
       "id": "backprop",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Backpropagation multiplies local derivatives along the network and reuses intermediate results, so the whole gradient costs about as much as one forward pass."
+      "explanation": "Backpropagation multiplies local derivatives along the network and reuses intermediate results, so the whole gradient costs about as much as one forward pass.",
+      "section": 3
     },
     {
       "id": "sgd",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "A mini-batch gives a noisier but far cheaper estimate of the gradient, and that noise can even help the optimiser escape poor regions of the loss surface."
+      "explanation": "A mini-batch gives a noisier but far cheaper estimate of the gradient, and that noise can even help the optimiser escape poor regions of the loss surface.",
+      "section": 4
     },
     {
       "id": "power-rule",
@@ -201,7 +209,8 @@
         "power rule",
         "the power rule"
       ],
-      "explanation": "The power rule is why the derivative of x squared is 2x: the exponent comes down and drops by one."
+      "explanation": "The power rule is why the derivative of x squared is 2x: the exponent comes down and drops by one.",
+      "section": 1
     },
     {
       "id": "autodiff",
@@ -212,21 +221,24 @@
         "autodiff",
         "autograd"
       ],
-      "explanation": "Automatic differentiation applies the chain rule systematically through the recorded operations, so you never write backpropagation by hand."
+      "explanation": "Automatic differentiation applies the chain rule systematically through the recorded operations, so you never write backpropagation by hand.",
+      "section": 3
     },
     {
       "id": "tf-flat-minimum",
       "type": "TRUE_FALSE",
       "prompt": "At a minimum of a smooth function, the derivative is zero.",
       "correctOptionId": "true",
-      "explanation": "The tangent is flat at a minimum, so the slope is zero; this is why gradient descent steps become tiny as it gets close to one."
+      "explanation": "The tangent is flat at a minimum, so the slope is zero; this is why gradient descent steps become tiny as it gets close to one.",
+      "section": 1
     },
     {
       "id": "tf-constant-derivative",
       "type": "TRUE_FALSE",
       "prompt": "The derivative of a constant function is 1.",
       "correctOptionId": "false",
-      "explanation": "A constant does not change, so its derivative is 0; for example, the derivative of 3x + 5 is 3 because the 5 contributes nothing."
+      "explanation": "A constant does not change, so its derivative is 0; for example, the derivative of 3x + 5 is 3 because the 5 contributes nothing.",
+      "section": 1
     }
   ]
 }

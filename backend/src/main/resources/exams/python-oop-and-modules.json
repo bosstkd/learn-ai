@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Each project gets its own set of installed packages and versions."
+      "explanation": "Each project gets its own set of installed packages and versions.",
+      "section": 2
     },
     {
       "id": "init",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Python calls __init__ right after creating the object."
+      "explanation": "Python calls __init__ right after creating the object.",
+      "section": 3
     },
     {
       "id": "self",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "self is the instance on which the method was called."
+      "explanation": "self is the instance on which the method was called.",
+      "section": 3
     },
     {
       "id": "pip",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "pip install downloads and installs a package into the active environment."
+      "explanation": "pip install downloads and installs a package into the active environment.",
+      "section": 2
     },
     {
       "id": "main-guard",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Top-level code runs on every import, and `__name__` equals `'__main__'` only when the file is executed as a script."
+      "explanation": "Top-level code runs on every import, and `__name__` equals `'__main__'` only when the file is executed as a script.",
+      "section": 1
     },
     {
       "id": "package",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "A folder containing an `__init__.py` file is a package, which lets you write imports such as `from data.loaders import load_csv`."
+      "explanation": "A folder containing an `__init__.py` file is a package, which lets you write imports such as `from data.loaders import load_csv`.",
+      "section": 1
     },
     {
       "id": "requirements",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "The `-r` flag tells pip to read the package list from the file; `pip freeze` only writes the current versions into it."
+      "explanation": "The `-r` flag tells pip to read the package list from the file; `pip freeze` only writes the current versions into it.",
+      "section": 2
     },
     {
       "id": "inheritance",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A subclass inherits every method of its parent and can add or override some, just as PyTorch networks reuse `torch.nn.Module`."
+      "explanation": "A subclass inherits every method of its parent and can add or override some, just as PyTorch networks reuse `torch.nn.Module`.",
+      "section": 3
     },
     {
       "id": "pip-freeze",
@@ -201,7 +209,8 @@
         "pip freeze",
         "freeze"
       ],
-      "explanation": "`pip freeze > requirements.txt` records the precise versions, and a teammate restores them with `pip install -r requirements.txt`."
+      "explanation": "`pip freeze > requirements.txt` records the precise versions, and a teammate restores them with `pip install -r requirements.txt`.",
+      "section": 2
     },
     {
       "id": "torch-module",
@@ -212,21 +221,24 @@
         "nn.Module",
         "Module"
       ],
-      "explanation": "PyTorch networks subclass `torch.nn.Module`, the same inheritance pattern as `Classifier(Model)` in the lesson."
+      "explanation": "PyTorch networks subclass `torch.nn.Module`, the same inheritance pattern as `Classifier(Model)` in the lesson.",
+      "section": 3
     },
     {
       "id": "tf-module-file",
       "type": "TRUE_FALSE",
       "prompt": "A Python module is simply a `.py` file that other code can import.",
       "correctOptionId": "true",
-      "explanation": "Any `.py` file is a module: `import utils` loads `utils.py`, and a folder of modules can be grouped into a package."
+      "explanation": "Any `.py` file is a module: `import utils` loads `utils.py`, and a folder of modules can be grouped into a package.",
+      "section": 1
     },
     {
       "id": "tf-no-override",
       "type": "TRUE_FALSE",
       "prompt": "A subclass cannot replace a method that it inherits from its parent class.",
       "correctOptionId": "false",
-      "explanation": "Defining a method with the same name in the subclass overrides the inherited one, which is how inheritance specialises behaviour."
+      "explanation": "Defining a method with the same name in the subclass overrides the inherited one, which is how inheritance specialises behaviour.",
+      "section": 3
     }
   ]
 }

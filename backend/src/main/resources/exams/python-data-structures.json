@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Tuples cannot be modified after creation, lists can."
+      "explanation": "Tuples cannot be modified after creation, lists can.",
+      "section": 1
     },
     {
       "id": "dict",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Dictionary values are read with square brackets and the key."
+      "explanation": "Dictionary values are read with square brackets and the key.",
+      "section": 2
     },
     {
       "id": "set",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "A set keeps each element only once."
+      "explanation": "A set keeps each element only once.",
+      "section": 2
     },
     {
       "id": "comprehension",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A list comprehension applies the expression to every element."
+      "explanation": "A list comprehension applies the expression to every element.",
+      "section": 3
     },
     {
       "id": "slicing",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "A slice starts at index `1` and stops before index `3`, so it keeps the items at positions 1 and 2."
+      "explanation": "A slice starts at index `1` and stops before index `3`, so it keeps the items at positions 1 and 2.",
+      "section": 1
     },
     {
       "id": "get-default",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The second argument of `get` is the fallback value; plain indexing with `config['lr']` would raise a `KeyError` instead."
+      "explanation": "The second argument of `get` is the fallback value; plain indexing with `config['lr']` would raise a `KeyError` instead.",
+      "section": 2
     },
     {
       "id": "intersection",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "The `&` operator keeps the values present in both sets; `|` would give the union and `a - b` the difference `{1}`."
+      "explanation": "The `&` operator keeps the values present in both sets; `|` would give the union and `a - b` the difference `{1}`.",
+      "section": 2
     },
     {
       "id": "unpacking",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Unpacking assigns the items of the tuple to the names in order, so `height` gets `28` and `width` gets `32`."
+      "explanation": "Unpacking assigns the items of the tuple to the names in order, so `height` gets `28` and `width` gets `32`.",
+      "section": 1
     },
     {
       "id": "len",
@@ -200,7 +208,8 @@
       "acceptedAnswers": [
         "len"
       ],
-      "explanation": "`len(scores)` counts the items of a list; it works on tuples, dictionaries and sets too."
+      "explanation": "`len(scores)` counts the items of a list; it works on tuples, dictionaries and sets too.",
+      "section": 1
     },
     {
       "id": "dict-items",
@@ -210,21 +219,24 @@
         "items",
         "dict.items"
       ],
-      "explanation": "`for key, value in config.items():` yields each key and value as a pair, which you unpack in the loop header."
+      "explanation": "`for key, value in config.items():` yields each key and value as a pair, which you unpack in the loop header.",
+      "section": 2
     },
     {
       "id": "tf-unique-keys",
       "type": "TRUE_FALSE",
       "prompt": "Two entries of the same dictionary cannot have the same key.",
       "correctOptionId": "true",
-      "explanation": "Assigning to an existing key replaces its value instead of adding a second entry."
+      "explanation": "Assigning to an existing key replaces its value instead of adding a second entry.",
+      "section": 2
     },
     {
       "id": "tf-index-one",
       "type": "TRUE_FALSE",
       "prompt": "In Python, the first item of a list has index 1.",
       "correctOptionId": "false",
-      "explanation": "Indexing starts at 0, so `items[0]` is the first item and `items[-1]` is the last one."
+      "explanation": "Indexing starts at 0, so `items[0]` is the first item and `items[-1]` is the last one.",
+      "section": 1
     }
   ]
 }

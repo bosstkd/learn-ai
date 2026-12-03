@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A small filter slides over the image, so the same pattern is detected everywhere."
+      "explanation": "A small filter slides over the image, so the same pattern is detected everywhere.",
+      "section": 1
     },
     {
       "id": "pooling",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Pooling downsamples the feature maps."
+      "explanation": "Pooling downsamples the feature maps.",
+      "section": 3
     },
     {
       "id": "filter",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Its weights are learned during training."
+      "explanation": "Its weights are learned during training.",
+      "section": 1
     },
     {
       "id": "transfer",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A pretrained model is adapted to a new task with less data."
+      "explanation": "A pretrained model is adapted to a new task with less data.",
+      "section": 4
     },
     {
       "id": "size",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "The formula gives `(32 - 5 + 0) / 1 + 1 = 28`. Keeping the width at 32 would need a padding of 2 on each side."
+      "explanation": "The formula gives `(32 - 5 + 0) / 1 + 1 = 28`. Keeping the width at 32 would need a padding of 2 on each side.",
+      "section": 2
     },
     {
       "id": "params",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Each of the 16 kernels has 3 x 3 x 3 = 27 weights plus one bias, so 16 x 28 = 448. Thanks to weight sharing the count does not depend on the image size."
+      "explanation": "Each of the 16 kernels has 3 x 3 x 3 = 27 weights plus one bias, so 16 x 28 = 448. Thanks to weight sharing the count does not depend on the image size.",
+      "section": 2
     },
     {
       "id": "skip",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "With an output of F(x) + x, the gradient has a direct path through the addition, so it does not vanish across many layers. Each block only has to learn a correction to its input."
+      "explanation": "With an output of F(x) + x, the gradient has a direct path through the addition, so it does not vanish across many layers. Each block only has to learn a correction to its input.",
+      "section": 3
     },
     {
       "id": "augment",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Augmentation creates new training variants to reduce overfitting. The test set must stay fixed so that the score measures the model on real, unchanged images."
+      "explanation": "Augmentation creates new training variants to reduce overfitting. The test set must stay fixed so that the score measures the model on real, unchanged images.",
+      "section": 4
     },
     {
       "id": "weight-sharing",
@@ -201,7 +209,8 @@
         "weight sharing",
         "parameter sharing"
       ],
-      "explanation": "Because one small kernel slides over the whole image, a convolution layer has the same number of parameters whatever the image size."
+      "explanation": "Because one small kernel slides over the whole image, a convolution layer has the same number of parameters whatever the image size.",
+      "section": 2
     },
     {
       "id": "receptive-field",
@@ -211,21 +220,24 @@
         "receptive field",
         "receptive fields"
       ],
-      "explanation": "Each neuron only sees a small patch at first; as layers are stacked, the receptive field grows until deep layers respond to whole objects."
+      "explanation": "Each neuron only sees a small patch at first; as layers are stacked, the receptive field grows until deep layers respond to whole objects.",
+      "section": 1
     },
     {
       "id": "tf-pooling-weights",
       "type": "TRUE_FALSE",
       "prompt": "A max pooling layer has no weights to learn.",
       "correctOptionId": "true",
-      "explanation": "Max pooling only keeps the largest value of each window, so there is nothing to train; it shrinks the feature maps."
+      "explanation": "Max pooling only keeps the largest value of each window, so there is nothing to train; it shrinks the feature maps.",
+      "section": 3
     },
     {
       "id": "tf-stacked-receptive-field",
       "type": "TRUE_FALSE",
       "prompt": "Stacking two 3 x 3 convolutions gives a smaller receptive field than a single 3 x 3 convolution.",
       "correctOptionId": "false",
-      "explanation": "Each layer widens the view: two stacked 3 x 3 convolutions see a 5 x 5 region of the input, with fewer weights than one 5 x 5 kernel."
+      "explanation": "Each layer widens the view: two stacked 3 x 3 convolutions see a 5 x 5 region of the input, with fewer weights than one 5 x 5 kernel.",
+      "section": 1
     }
   ]
 }

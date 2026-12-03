@@ -135,7 +135,8 @@ public class ExamService {
         // Envoi concurrent d'un même tirage (deux onglets) : le second arrive après l'échec du premier.
         requireRetryAllowed(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 clock.instant());
-        ExamResult graded = grade(exam, drawn.questionIds(), answers);
+        // Story #39 : titres des sections du cours, pour renvoyer chaque question vers la section à relire.
+        ExamResult graded = grade(exam, drawn.questionIds(), answers, readings.sectionTitles(courseId));
         // Validation d'abord : une tentative réussie n'est enregistrée que si le cours a bien été validé
         // (403 si un nouveau positionnement vient de le verrouiller).
         CourseValidation validation = graded.passed()
@@ -273,6 +274,16 @@ public class ExamService {
      * @throws InvalidExamAnswersException réponses manquantes, inconnues ou hors des options
      */
     static ExamResult grade(ExamDefinition exam, List<String> asked, Map<String, String> answers) {
+        return grade(exam, asked, answers, Map.of());
+    }
+
+    /**
+     * Correction (fonction pure) des questions tirées, chaque correction renvoyant vers la section du cours de sa
+     * question ({@link ExamDefinition.Question#section()}) si {@code sectionTitles} (numéro -> titre des sections
+     * du cours) la contient, sinon sans lien (story #39).
+     */
+    static ExamResult grade(ExamDefinition exam, List<String> asked, Map<String, String> answers,
+                            Map<Integer, String> sectionTitles) {
         Map<String, String> given = answers == null ? Map.of() : answers;
         Map<String, ExamDefinition.Question> bank = new LinkedHashMap<>();
         exam.questions().forEach(q -> bank.put(q.id(), q));
@@ -294,8 +305,11 @@ public class ExamService {
             }
             boolean ok = q.accepts(answer);
             correct += ok ? 1 : 0;
+            ExamResult.SectionLink section = q.section() != null && sectionTitles.containsKey(q.section())
+                    ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section())) : null;
             corrections.add(new ExamResult.Correction(q.id(), q.isShortAnswer() ? answer.strip() : answer,
-                    q.correctOptionId(), ok, q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null));
+                    q.correctOptionId(), ok, q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null,
+                    section));
         }
         for (String id : given.keySet()) {
             if (!bank.containsKey(id)) {

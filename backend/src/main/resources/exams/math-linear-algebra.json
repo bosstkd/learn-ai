@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "1 times 3 plus 2 times 4 gives 11."
+      "explanation": "1 times 3 plus 2 times 4 gives 11.",
+      "section": 2
     },
     {
       "id": "orth",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "A zero dot product means the vectors are perpendicular."
+      "explanation": "A zero dot product means the vectors are perpendicular.",
+      "section": 2
     },
     {
       "id": "shape",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The inner dimensions must match, and the result keeps the outer ones."
+      "explanation": "The inner dimensions must match, and the result keeps the outer ones.",
+      "section": 3
     },
     {
       "id": "cosine",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Cosine similarity divides the dot product by the product of the norms."
+      "explanation": "Cosine similarity divides the dot product by the product of the norms.",
+      "section": 2
     },
     {
       "id": "norm",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "The norm is the square root of the sum of squared components: `sqrt(9 + 16) = 5`."
+      "explanation": "The norm is the square root of the sum of squared components: `sqrt(9 + 16) = 5`.",
+      "section": 1
     },
     {
       "id": "order",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Matrix multiplication is not commutative, and `BA` may even be undefined when the shapes do not match."
+      "explanation": "Matrix multiplication is not commutative, and `BA` may even be undefined when the shapes do not match.",
+      "section": 3
     },
     {
       "id": "transpose",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Transposing a product reverses the order of the factors, which keeps the inner dimensions compatible."
+      "explanation": "Transposing a product reverses the order of the factors, which keeps the inner dimensions compatible.",
+      "section": 3
     },
     {
       "id": "matrix-vector",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Each entry is the dot product of one row of `W` with `x`: `1*3 + 2*4 = 11` and `0*3 + 1*4 = 4`."
+      "explanation": "Each entry is the dot product of one row of `W` with `x`: `1*3 + 2*4 = 11` and `0*3 + 1*4 = 4`.",
+      "section": 3
     },
     {
       "id": "identity",
@@ -202,7 +210,8 @@
         "identity",
         "I"
       ],
-      "explanation": "The identity matrix has ones on its diagonal and zeros elsewhere, so `I x = x` for every vector `x`."
+      "explanation": "The identity matrix has ones on its diagonal and zeros elsewhere, so `I x = x` for every vector `x`.",
+      "section": 3
     },
     {
       "id": "cosine-opposite",
@@ -214,21 +223,24 @@
         "minus one",
         "minus 1"
       ],
-      "explanation": "Cosine similarity ranges from -1 for opposite directions to 1 for the same direction, because the cosine of 180 degrees is -1."
+      "explanation": "Cosine similarity ranges from -1 for opposite directions to 1 for the same direction, because the cosine of 180 degrees is -1.",
+      "section": 2
     },
     {
       "id": "tf-self-dot",
       "type": "TRUE_FALSE",
       "prompt": "The dot product of a vector with itself equals the square of its length.",
       "correctOptionId": "true",
-      "explanation": "It sums the squares of the components: for (6, 8), the dot product with itself is 36 + 64 = 100, the square of the length 10."
+      "explanation": "It sums the squares of the components: for (6, 8), the dot product with itself is 36 + 64 = 100, the square of the length 10.",
+      "section": 2
     },
     {
       "id": "tf-same-rows",
       "type": "TRUE_FALSE",
       "prompt": "Any two matrices can be multiplied as long as they have the same number of rows.",
       "correctOptionId": "false",
-      "explanation": "The product AB needs the number of columns of A to equal the number of rows of B; a (4, 2) matrix times a (2, 5) matrix gives a (4, 5) matrix."
+      "explanation": "The product AB needs the number of columns of A to equal the number of rows of B; a (4, 2) matrix times a (2, 5) matrix gives a (4, 5) matrix.",
+      "section": 3
     }
   ]
 }

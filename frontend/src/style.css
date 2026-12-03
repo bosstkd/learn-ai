@@ -160,6 +160,16 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
 .exam-result { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
 .exam-result--passed { background: #dcfce7; color: #166534; }
 .exam-result--failed { background: #fef3c7; color: #92400e; }
+.exam-status { display: inline-block; margin: 0 0 0.5rem; padding: 0.15rem 0.6rem; border-radius: 999px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
+.exam-status--validated { background: #166534; color: #fff; }
+.exam-status--not-validated { background: #92400e; color: #fff; }
+.exam-score { font-size: 1.35rem; }
+.exam-correction { margin-top: 0.6rem; padding: 0.5rem 0.75rem; border-left: 4px solid; border-radius: 4px; }
+.exam-correction p { margin: 0.2rem 0; }
+.exam-correction--correct { border-color: #16a34a; background: #f0fdf4; }
+.exam-correction--wrong { border-color: #dc2626; background: #fef2f2; }
+.exam-correction-status { font-weight: 700; }
+.exam-explanation-label { font-weight: 600; }
 .exam-attempt-history { margin: 0.5rem 0 1rem; }
 .exam-attempt-history__title { font-size: 1rem; margin: 0 0 0.25rem; }
 .exam-attempt-history__list { margin: 0; padding-left: 1.25rem; }

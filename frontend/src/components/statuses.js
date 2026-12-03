@@ -199,3 +199,44 @@ export function takeawaysMarkdown(points) {
 export function sectionsWithTakeaways(course) {
   return (course?.sections ?? []).filter((s) => Array.isArray(s.keyTakeaways) && s.keyTakeaways.length > 0)
 }
+
+// --- Correction expliquée (story #39) ---------------------------------------------------------------------
+
+/** Libellé d'une option d'une question à choix (identifiant inconnu : l'identifiant lui-même). */
+function optionLabel(question, optionId) {
+  return question?.options?.find((o) => o.id === optionId)?.label ?? optionId ?? ''
+}
+
+/** Réponse donnée, telle qu'affichée à la correction : libellé de l'option choisie ou texte tapé. */
+export function givenAnswer(question, correction) {
+  if (!correction) return ''
+  return question?.type === 'SHORT_ANSWER' ? correction.answer ?? '' : optionLabel(question, correction.answer)
+}
+
+/** Bonne réponse : libellé de l'option juste, ou réponse attendue d'une question à réponse courte. */
+export function correctAnswer(question, correction) {
+  if (!correction) return ''
+  return question?.type === 'SHORT_ANSWER'
+    ? correction.expectedAnswer ?? ''
+    : optionLabel(question, correction.correctOptionId)
+}
+
+/**
+ * Sections du cours à relire après un examen : celles des questions ratées, sans doublon, dans l'ordre du cours,
+ * avec le nombre d'erreurs de chacune : [{order, title, mistakes}].
+ */
+export function sectionsToReview(corrections) {
+  const byOrder = new Map()
+  for (const c of corrections ?? []) {
+    if (c.correct || !c.section) continue
+    const entry = byOrder.get(c.section.order) ?? { order: c.section.order, title: c.section.title, mistakes: 0 }
+    entry.mistakes += 1
+    byOrder.set(c.section.order, entry)
+  }
+  return [...byOrder.values()].sort((a, b) => a.order - b.order)
+}
+
+/** Nombre de questions ratées. */
+export function mistakesCount(corrections) {
+  return (corrections ?? []).filter((c) => !c.correct).length
+}

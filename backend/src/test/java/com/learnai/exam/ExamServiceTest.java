@@ -46,6 +46,29 @@ class ExamServiceTest {
         assertThat(result.corrections().get(3).explanation()).isEqualTo("Because.");
     }
 
+    /** Story #39 : lien vers la section du cours de chaque question, seulement si le cours a cette section. */
+    @Test
+    void correctionsLinkToTheCourseSectionOfTheirQuestion() {
+        ExamDefinition exam = new ExamDefinition("c", List.of(question("q1").withSection(2),
+                question("q2").withSection(9), question("q3"), question("q4").withSection(1)));
+        ExamResult result = ExamService.grade(exam, List.of("q1", "q2", "q3", "q4"),
+                Map.of("q1", "b", "q2", "b", "q3", "a", "q4", "a"), Map.of(1, "Intro", 2, "Details"));
+        assertThat(result.corrections()).extracting(ExamResult.Correction::section).containsExactly(
+                new ExamResult.SectionLink(2, "Details"), null, null, new ExamResult.SectionLink(1, "Intro"));
+        assertThat(result.corrections().get(0).answer()).isEqualTo("b");
+        assertThat(result.corrections().get(0).correctOptionId()).isEqualTo("a");
+        // Sans titres de sections (cours sans contenu) : aucun lien.
+        assertThat(ExamService.grade(exam, Map.of("q1", "b", "q2", "b", "q3", "a", "q4", "a")).corrections())
+                .extracting(ExamResult.Correction::section).containsOnlyNulls();
+    }
+
+    @Test
+    void aSectionNumberMustBePositive() {
+        ExamDefinition exam = new ExamDefinition("c",
+                List.of(question("q1"), question("q2"), question("q3").withSection(0)));
+        assertThatThrownBy(() -> exam.validate("c")).hasMessageContaining("section");
+    }
+
     @Test
     void twoCorrectAnswersOutOfFourFail() {
         ExamResult result = ExamService.grade(EXAM, Map.of("q1", "a", "q2", "a", "q3", "b", "q4", "b"));

@@ -3,7 +3,10 @@ package com.learnai.exam;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.course.CourseMarkdown;
+import com.learnai.course.CourseSection;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -13,6 +16,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 /**
@@ -42,6 +46,29 @@ class ExamQualityTest {
                 .findFirst().orElseThrow().label().length();
         return q.options().stream().filter(o -> !o.id().equals(q.correctOptionId()))
                 .allMatch(o -> o.label().length() < correct);
+    }
+
+    /**
+     * Story #39 : la correction d'une question ratée renvoie vers la section du cours qui enseigne la notion ;
+     * chaque question livrée indique donc une section qui existe dans le cours ({@code courses/<courseId>.md}).
+     */
+    @Test
+    void everyQuestionPointsToAnExistingSectionOfItsCourse() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (ExamDefinition exam : exams.values()) {
+            Resource md = new PathMatchingResourcePatternResolver()
+                    .getResource("classpath:courses/" + exam.courseId() + ".md");
+            List<CourseSection> sections = CourseMarkdown.split(exam.courseId(),
+                    md.getContentAsString(StandardCharsets.UTF_8));
+            Set<Integer> orders = new HashSet<>();
+            sections.forEach(s -> orders.add(s.order()));
+            for (ExamDefinition.Question q : exam.questions()) {
+                if (q.section() == null || !orders.contains(q.section())) {
+                    problems.add(exam.courseId() + "/" + q.id() + " -> " + q.section());
+                }
+            }
+        }
+        assertThat(problems).as("questions without an existing course section").isEmpty();
     }
 
     @Test

@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SCRIPT = join(ROOT, 'scripts', 'course-review.py')
 
-const question = (id) => ({
-  id, prompt: `Prompt ${id}?`, correctOptionId: 'b', explanation: `Because ${id}.`,
+const question = (id, section) => ({
+  id, prompt: `Prompt ${id}?`, correctOptionId: 'b', explanation: `Because ${id}.`, section,
   options: [{ id: 'a', label: `Wrong ${id}` }, { id: 'b', label: `Right ${id}` }]
 })
 
@@ -34,7 +34,7 @@ function withRepo(fn) {
     mkdirSync(join(dir, 'backend/src/test/resources'), { recursive: true })
     writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\r\n\r\n## One\r\n\r\nText.\r\n')
     writeFileSync(join(dir, 'backend/src/main/resources/exams/intro.json'),
-      JSON.stringify({ courseId: 'intro', questions: [question('q1'), question('q2'), shortAnswer('s1'), trueFalse('t1')] }))
+      JSON.stringify({ courseId: 'intro', questions: [question('q1', 1), question('q2'), shortAnswer('s1'), trueFalse('t1')] }))
     writeFileSync(join(dir, 'backend/src/test/resources/course-reviews.json'), JSON.stringify({ courses: {} }))
     fn(dir)
   } finally {
@@ -106,6 +106,9 @@ describe('scripts/course-review.py', () => {
     assert.match(text, /- b\) Right q1 \(\*\*correct\*\*\)/)
     assert.match(text, /- a\) Wrong q1 \(distractor\)/)
     assert.match(text, /Explanation: Because q2\./)
+    // Story #39 : section du cours liée à la question, avec sa case à cocher (absente sans section).
+    assert.match(text, /Course section linked in the correction: 1\. One/)
+    assert.equal(text.match(/- \[ \] The linked course section is the one that teaches this notion/g).length, 1)
     // Réponse courte : réponses acceptées et cases propres à ce type, sans options.
     assert.match(text, /### 3\. `s1`: Short s1\?/)
     assert.match(text, /Short answer\. Accepted: `answer s1`, `alt s1`/)

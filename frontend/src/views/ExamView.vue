@@ -58,9 +58,25 @@
       </header>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
-        <p class="alert-title" data-test="exam-score">
+        <p class="exam-status" :class="result.passed ? 'exam-status--validated' : 'exam-status--not-validated'" data-test="exam-status">
+          {{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
+        </p>
+        <p class="alert-title exam-score" data-test="exam-score">
           {{ result.passed ? t('exam.passed') : t('exam.notPassed') }} — {{ result.correct }}/{{ result.total }} ({{ result.scorePercent }}%)
         </p>
+        <p class="hint" data-test="exam-threshold">{{ t('exam.threshold', { threshold: result.passThresholdPercent }) }}</p>
+        <p data-test="exam-mistakes">
+          {{ mistakes ? tn('exam.mistakes', mistakes) : t('exam.noMistakes') }}
+        </p>
+        <div v-if="reviewSections.length" data-test="exam-review-sections">
+          <p>{{ t('exam.reviewSectionsTitle') }}</p>
+          <ul>
+            <li v-for="s in reviewSections" :key="s.order" :data-test="`review-${s.order}`">
+              <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(s.order) } }">{{ t('exam.reviewSectionItem', { order: s.order, title: s.title }) }}</RouterLink>
+              <span class="hint"> ({{ tn('exam.sectionMistakes', s.mistakes) }})</span>
+            </li>
+          </ul>
+        </div>
         <p v-if="result.passed && result.validation?.unlockedSteps?.length" data-test="unlocked-steps">
           {{ t('exam.unlocked', { steps: result.validation.unlockedSteps.map((s) => s.title).join(', ') }) }}
         </p>
@@ -103,6 +119,7 @@
             :question="q"
             :number="i + 1"
             :correction="correctionOf(q.id)"
+            :course-id="courseId"
             :disabled="Boolean(result)"
           />
         </div>
@@ -133,8 +150,8 @@ import { useRoute } from 'vue-router'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import {
-  attemptsSummary, formatDay, isEmptyStepPrerequisite, nextReviewLabel, prerequisiteKey, prerequisiteLabel,
-  retryWaitLabel, retryWaitMs
+  attemptsSummary, formatDay, isEmptyStepPrerequisite, mistakesCount, nextReviewLabel, prerequisiteKey,
+  prerequisiteLabel, retryWaitLabel, retryWaitMs, sectionsToReview
 } from '../components/statuses'
 import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
 import { t, tn } from '../i18n'
@@ -209,6 +226,10 @@ function goTo(index) {
   const total = exam.value?.questions.length ?? 0
   current.value = Math.min(Math.max(index, 0), Math.max(total - 1, 0))
 }
+
+// Story #39 : bilan de la correction (erreurs, sections du cours à relire).
+const mistakes = computed(() => mistakesCount(result.value?.corrections))
+const reviewSections = computed(() => sectionsToReview(result.value?.corrections))
 
 function correctionOf(questionId) {
   return result.value?.corrections?.find((c) => c.questionId === questionId) ?? null

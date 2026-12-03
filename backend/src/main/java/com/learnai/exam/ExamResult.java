@@ -21,14 +21,25 @@ public record ExamResult(String courseId, int correct, int total, int scorePerce
     /**
      * Correction d'une question : {@code answer} = réponse donnée (identifiant d'option ou texte tapé) ;
      * {@code correctOptionId} pour un choix ({@code null} sinon) ; {@code expectedAnswer} = réponse attendue d'une
-     * question à réponse courte ({@code null} pour un choix).
+     * question à réponse courte ({@code null} pour un choix) ; {@code section} (story #39) : section du cours qui
+     * enseigne la notion (lien de révision, surtout utile si la réponse est fausse), {@code null} si la question
+     * n'en indique pas ou si le cours n'a pas (ou plus) cette section.
      */
     public record Correction(String questionId, String answer, String correctOptionId, boolean correct,
-                             String explanation, String expectedAnswer) {
+                             String explanation, String expectedAnswer, SectionLink section) {
+
+        public Correction(String questionId, String answer, String correctOptionId, boolean correct,
+                          String explanation, String expectedAnswer) {
+            this(questionId, answer, correctOptionId, correct, explanation, expectedAnswer, null);
+        }
 
         public Correction(String questionId, String answer, String correctOptionId, boolean correct,
                           String explanation) {
-            this(questionId, answer, correctOptionId, correct, explanation, null);
+            this(questionId, answer, correctOptionId, correct, explanation, null, null);
         }
+    }
+
+    /** Section du cours à relire : {@code order} (paramètre {@code ?section=} de la page du cours) et titre. */
+    public record SectionLink(int order, String title) {
     }
 }

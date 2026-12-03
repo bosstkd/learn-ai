@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Texts with similar meaning get vectors that are close together."
+      "explanation": "Texts with similar meaning get vectors that are close together.",
+      "section": 1
     },
     {
       "id": "search",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Nearest neighbours in embedding space are semantically similar."
+      "explanation": "Nearest neighbours in embedding space are semantically similar.",
+      "section": 2
     },
     {
       "id": "rag",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "RAG grounds the answer in retrieved, up-to-date sources."
+      "explanation": "RAG grounds the answer in retrieved, up-to-date sources.",
+      "section": 3
     },
     {
       "id": "chunk",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Smaller chunks give more precise retrieval and fit in the prompt."
+      "explanation": "Smaller chunks give more precise retrieval and fit in the prompt.",
+      "section": 3
     },
     {
       "id": "same-model",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Each model builds its own vector space, so distances between spaces are meaningless. Changing the model therefore means re-embedding every document."
+      "explanation": "Each model builds its own vector space, so distances between spaces are meaningless. Changing the model therefore means re-embedding every document.",
+      "section": 1
     },
     {
       "id": "ann",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Brute force is exact but too slow for millions of vectors. HNSW walks a multi-layer graph towards close vectors, which is fast but uses a lot of memory."
+      "explanation": "Brute force is exact but too slow for millions of vectors. HNSW walks a multi-layer graph towards close vectors, which is fast but uses a lot of memory.",
+      "section": 2
     },
     {
       "id": "hybrid",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Rare names, error messages and codes carry little meaning for an embedding but are easy to match by keyword. The two rankings are merged, and a reranker can then reorder the top candidates."
+      "explanation": "Rare names, error messages and codes carry little meaning for an embedding but are easy to match by keyword. The two rankings are merged, and a reranker can then reorder the top candidates.",
+      "section": 2
     },
     {
       "id": "recall-at-k",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Recall@k evaluates the retrieval stage on its own, which matters because most RAG failures come from retrieval. Whether claims are supported by the sources is measured by faithfulness."
+      "explanation": "Recall@k evaluates the retrieval stage on its own, which matters because most RAG failures come from retrieval. Whether claims are supported by the sources is measured by faithfulness.",
+      "section": 4
     },
     {
       "id": "cosine-similarity",
@@ -201,7 +209,8 @@
         "cosine similarity",
         "cosine"
       ],
-      "explanation": "Cosine similarity is high when two vectors point in similar directions; for vectors normalised to length 1 it is simply the dot product."
+      "explanation": "Cosine similarity is high when two vectors point in similar directions; for vectors normalised to length 1 it is simply the dot product.",
+      "section": 1
     },
     {
       "id": "reranker",
@@ -213,21 +222,24 @@
         "rerankers",
         "reranking model"
       ],
-      "explanation": "A reranker is too slow to score a whole collection, so it only reorders the few candidates returned by a fast first search."
+      "explanation": "A reranker is too slow to score a whole collection, so it only reorders the few candidates returned by a fast first search.",
+      "section": 2
     },
     {
       "id": "tf-close-meanings",
       "type": "TRUE_FALSE",
       "prompt": "Two texts with similar meanings get embeddings that are close to each other.",
       "correctOptionId": "true",
-      "explanation": "An embedding model places texts in a vector space where distance reflects meaning, which is what makes semantic search possible."
+      "explanation": "An embedding model places texts in a vector space where distance reflects meaning, which is what makes semantic search possible.",
+      "section": 1
     },
     {
       "id": "tf-rag-weights",
       "type": "TRUE_FALSE",
       "prompt": "RAG changes the weights of the model so that it remembers the indexed documents.",
       "correctOptionId": "false",
-      "explanation": "RAG leaves the model unchanged: it retrieves relevant chunks at question time and adds them to the prompt."
+      "explanation": "RAG leaves the model unchanged: it retrieves relevant chunks at question time and adds them to the prompt.",
+      "section": 3
     }
   ]
 }

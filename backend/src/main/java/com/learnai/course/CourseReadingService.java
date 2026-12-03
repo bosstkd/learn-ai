@@ -4,7 +4,9 @@ import com.learnai.roadmap.RoadmapService;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.dao.DuplicateKeyException;
@@ -93,6 +95,16 @@ public class CourseReadingService {
         if (!unread.isEmpty()) {
             throw new CourseNotReadException(unread);
         }
+    }
+
+    /**
+     * Numéro -> titre des sections du cours, dans l'ordre (vide si le cours n'a pas de contenu) : liens de révision
+     * de la correction d'un examen (story #39 ; 1 lecture du contenu).
+     */
+    public Map<Integer, String> sectionTitles(String courseId) {
+        Map<Integer, String> titles = new LinkedHashMap<>();
+        sectionsOf(courseId).forEach(s -> titles.put(s.order(), s.title()));
+        return titles;
     }
 
     /** Sections non lues (fonction pure), dans l'ordre du cours. */

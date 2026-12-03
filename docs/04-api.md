@@ -586,9 +586,11 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
   "courseId": "python-basics", "correct": 4, "total": 5, "scorePercent": 80, "passThresholdPercent": 80, "passed": true,
   "corrections": [
     { "questionId": "types", "answer": "b", "correctOptionId": "b", "expectedAnswer": null, "correct": true,
-      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero." },
+      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero.",
+      "section": { "order": 2, "title": "Variables and types" } },
     { "questionId": "continue", "answer": "break", "correctOptionId": null, "expectedAnswer": "continue", "correct": false,
-      "explanation": "`continue` jumps to the next iteration, whereas `break` leaves the loop." }
+      "explanation": "`continue` jumps to the next iteration, whereas `break` leaves the loop.",
+      "section": { "order": 3, "title": "Control flow" } }
   ],
   "validation": { "courseId": "python-basics", "stepId": "python", "stepValidated": false, "unlockedSteps": [] },
   "history": { "attempts": 2, "passedAttempts": 1, "bestScorePercent": 80, "lastScorePercent": 80,
@@ -599,7 +601,7 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
 }
 ```
 
-- `corrections` : pour chaque question, la réponse donnée, la bonne réponse (`correctOptionId` pour un choix ou un vrai/faux, `expectedAnswer` pour une réponse courte) et une explication (rappel immédiat, ancrage).
+- `corrections` : pour chaque question, la réponse donnée (`answer` : identifiant d'option ou texte tapé), la bonne réponse (`correctOptionId` pour un choix ou un vrai/faux, `expectedAnswer` pour une réponse courte), une explication (rappel immédiat, ancrage) et `section` : `{order, title}` de la section du cours qui enseigne la notion (lien de révision : page du cours `?section=<order>`), `null` si la question n'indique pas de section ou si le cours n'a pas cette section.
 - `validation` : `null` si l'examen n'est pas réussi ; sinon `stepValidated` (le module du cours est entièrement validé) et `unlockedSteps` (`[{id, title}]`, modules débloqués par cette validation, dans l'ordre du parcours).
 
 ## GET /api/exams/{courseId}/attempts

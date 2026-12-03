@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Online serving answers each request with low latency."
+      "explanation": "Online serving answers each request with low latency.",
+      "section": 1
     },
     {
       "id": "container",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Containers bundle code, model and dependencies for consistent deployments."
+      "explanation": "Containers bundle code, model and dependencies for consistent deployments.",
+      "section": 3
     },
     {
       "id": "canary",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Problems are detected on a small share of traffic before a full rollout."
+      "explanation": "Problems are detected on a small share of traffic before a full rollout.",
+      "section": 4
     },
     {
       "id": "batch",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Batch jobs are simple and cheap when latency does not matter."
+      "explanation": "Batch jobs are simple and cheap when latency does not matter.",
+      "section": 1
     },
     {
       "id": "skew",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Skew silently lowers quality because the model receives features it was not trained on. Packaging the preprocessing with the model, as one pipeline object, prevents it."
+      "explanation": "Skew silently lowers quality because the model receives features it was not trained on. Packaging the preprocessing with the model, as one pipeline object, prevents it.",
+      "section": 1
     },
     {
       "id": "startup",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Reading and deserialising a model takes far longer than a single prediction. Loading it once keeps latency low for every request that follows."
+      "explanation": "Reading and deserialising a model takes far longer than a single prediction. Loading it once keeps latency low for every request that follows.",
+      "section": 2
     },
     {
       "id": "shadow",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The new model receives a copy of live traffic without any risk to users. Its outputs can be checked against the current model before any real rollout."
+      "explanation": "The new model receives a copy of live traffic without any risk to users. Its outputs can be checked against the current model before any real rollout.",
+      "section": 4
     },
     {
       "id": "idempotent",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A job may be retried after a failure or rerun by mistake. Overwriting results for that date, rather than appending, keeps downstream tables correct."
+      "explanation": "A job may be retried after a failure or rerun by mistake. Overwriting results for that date, rather than appending, keeps downstream tables correct.",
+      "section": 4
     },
     {
       "id": "fastapi",
@@ -200,7 +208,8 @@
       "acceptedAnswers": [
         "FastAPI"
       ],
-      "explanation": "FastAPI validates requests from type hints and generates documentation automatically, so bad inputs fail with a clear 422 error."
+      "explanation": "FastAPI validates requests from type hints and generates documentation automatically, so bad inputs fail with a clear 422 error.",
+      "section": 2
     },
     {
       "id": "blue-green",
@@ -211,21 +220,24 @@
         "blue-green",
         "blue/green"
       ],
-      "explanation": "In a blue-green deployment both versions stay ready, so traffic can be switched back at once if the new model misbehaves."
+      "explanation": "In a blue-green deployment both versions stay ready, so traffic can be switched back at once if the new model misbehaves.",
+      "section": 4
     },
     {
       "id": "tf-health-endpoint",
       "type": "TRUE_FALSE",
       "prompt": "A health endpoint lets the platform check that a model service is alive.",
       "correctOptionId": "true",
-      "explanation": "The platform calls it regularly and restarts or stops routing traffic to an instance that does not answer."
+      "explanation": "The platform calls it regularly and restarts or stops routing traffic to an instance that does not answer.",
+      "section": 2
     },
     {
       "id": "tf-skip-validation",
       "type": "TRUE_FALSE",
       "prompt": "Validating the input of a prediction API is unnecessary because the model can handle any value.",
       "correctOptionId": "false",
-      "explanation": "Invalid or missing fields can produce silent nonsense predictions or crashes; the API should reject them with a clear error before calling the model."
+      "explanation": "Invalid or missing fields can produce silent nonsense predictions or crashes; the API should reject them with a clear error before calling the model.",
+      "section": 2
     }
   ]
 }

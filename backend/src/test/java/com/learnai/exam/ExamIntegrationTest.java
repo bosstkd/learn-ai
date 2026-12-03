@@ -358,6 +358,29 @@ class ExamIntegrationTest {
         assertThat(progress.findByUserId(userId)).isEmpty();
     }
 
+    /** Story #39 : chaque correction renvoie vers la section du cours qui enseigne la notion (numéro + titre). */
+    @Test
+    void everyCorrectionLinksToTheCourseSectionOfItsQuestion() throws Exception {
+        Map<Integer, String> titles = Map.of(1, "Why Python for AI engineering", 2, "Variables and types",
+                3, "Control flow", 4, "Functions");
+        MvcResult graded = submit("python-basics", answers("python-basics", 2)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(false))
+                .andReturn();
+        Map<String, ExamDefinition.Question> bank = new java.util.HashMap<>();
+        catalog.find("python-basics").orElseThrow().questions().forEach(q -> bank.put(q.id(), q));
+        int failed = 0;
+        for (com.fasterxml.jackson.databind.JsonNode c : json.readTree(graded.getResponse().getContentAsString())
+                .get("corrections")) {
+            ExamDefinition.Question q = bank.get(c.get("questionId").asText());
+            assertThat(c.get("answer").asText()).isNotBlank();
+            assertThat(c.get("explanation").asText()).isEqualTo(q.explanation());
+            assertThat(c.get("section").get("order").asInt()).isEqualTo(q.section());
+            assertThat(c.get("section").get("title").asText()).isEqualTo(titles.get(q.section()));
+            failed += c.get("correct").asBoolean() ? 0 : 1;
+        }
+        assertThat(failed).isEqualTo(3);
+    }
+
     @Test
     void aPassedExamValidatesTheStartedCourse() throws Exception {
         mvc.perform(post("/api/courses/python-basics/start").cookie(Sessions.cookie(token)))

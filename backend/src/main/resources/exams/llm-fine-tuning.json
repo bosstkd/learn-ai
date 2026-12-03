@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Fine-tuning shapes behaviour; RAG is better for changing knowledge."
+      "explanation": "Fine-tuning shapes behaviour; RAG is better for changing knowledge.",
+      "section": 1
     },
     {
       "id": "data",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A few hundred clean, consistent examples beat many noisy ones."
+      "explanation": "A few hundred clean, consistent examples beat many noisy ones.",
+      "section": 2
     },
     {
       "id": "lora",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Parameter-efficient methods like LoRA are cheaper than full fine-tuning."
+      "explanation": "Parameter-efficient methods like LoRA are cheaper than full fine-tuning.",
+      "section": 3
     },
     {
       "id": "eval",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A separate evaluation set shows whether the fine-tuning really helped."
+      "explanation": "A separate evaluation set shows whether the fine-tuning really helped.",
+      "section": 4
     },
     {
       "id": "overfitting",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The model is memorising the training examples instead of learning the task. Fewer epochs, more data or a lower learning rate usually help."
+      "explanation": "The model is memorising the training examples instead of learning the task. Fewer epochs, more data or a lower learning rate usually help.",
+      "section": 4
     },
     {
       "id": "forgetting",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Training on a narrow task can damage general skills or safety behaviour learned earlier. Testing a few general prompts alongside the task metrics reveals it."
+      "explanation": "Training on a narrow task can damage general skills or safety behaviour learned earlier. Testing a few general prompts alongside the task metrics reveals it.",
+      "section": 4
     },
     {
       "id": "qlora",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Only the small low-rank adapter is trained, as in LoRA, while the quantised base stays frozen. This cuts memory further, so large models fit on modest GPUs."
+      "explanation": "Only the small low-rank adapter is trained, as in LoRA, while the quantised base stays frozen. This cuts memory further, so large models fit on modest GPUs.",
+      "section": 3
     },
     {
       "id": "leakage",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "The score then measures memory rather than real ability on new inputs. Keeping the held-out test set strictly separate from the training data avoids this."
+      "explanation": "The score then measures memory rather than real ability on new inputs. Keeping the held-out test set strictly separate from the training data avoids this.",
+      "section": 4
     },
     {
       "id": "jsonl-format",
@@ -202,7 +210,8 @@
         "JSON Lines",
         ".jsonl"
       ],
-      "explanation": "A JSONL file holds one JSON object per line, so each line is one complete training example in chat format."
+      "explanation": "A JSONL file holds one JSON object per line, so each line is one complete training example in chat format.",
+      "section": 2
     },
     {
       "id": "adapter-files",
@@ -214,21 +223,24 @@
         "LoRA adapters",
         "LoRA adapter"
       ],
-      "explanation": "LoRA keeps the base model frozen and stores only the low-rank update, so each task needs a tiny adapter instead of a full copy of the model."
+      "explanation": "LoRA keeps the base model frozen and stores only the low-rank update, so each task needs a tiny adapter instead of a full copy of the model.",
+      "section": 3
     },
     {
       "id": "tf-less-than-pretraining",
       "type": "TRUE_FALSE",
       "prompt": "Fine-tuning usually needs far less data and compute than pre-training a model from scratch.",
       "correctOptionId": "true",
-      "explanation": "Fine-tuning starts from a pre-trained model and adapts it with hundreds or thousands of examples, instead of the vast corpus used in pre-training."
+      "explanation": "Fine-tuning starts from a pre-trained model and adapts it with hundreds or thousands of examples, instead of the vast corpus used in pre-training.",
+      "section": 1
     },
     {
       "id": "tf-weekly-facts",
       "type": "TRUE_FALSE",
       "prompt": "Fine-tuning is the best way to keep a model up to date with facts that change every week.",
       "correctOptionId": "false",
-      "explanation": "Knowledge that changes often belongs in a RAG index, which can be updated at once; fine-tuning suits a stable style, format or task."
+      "explanation": "Knowledge that changes often belongs in a RAG index, which can be updated at once; fine-tuning suits a stable style, format or task.",
+      "section": 1
     }
   ]
 }

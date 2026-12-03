@@ -52,9 +52,24 @@ QUESTION_CHECKS = [
     "No option depends on its position (options are shuffled)",
     "The explanation is exact and consistent with the course",
 ]
+# Story #39 : la correction d'une question ratée renvoie vers une section du cours.
+SECTION_CHECK = "The linked course section is the one that teaches this notion"
 KINDS = ("human", "ai-assisted")
 # Un relecteur humain est nommé : pas de mention d'une IA (« IA », « AI », « assistée »...).
 AI_MENTION = re.compile(r"\b(IA|AI|assist[ée]e?|assisted|LLM|GPT|Claude)\b", re.IGNORECASE)
+
+
+def section_titles(path):
+    """Titres des sections « ## » du cours, dans l'ordre (hors blocs de code), comme CourseMarkdown.split."""
+    titles, fence = [], False
+    if not path.exists():
+        return titles
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            fence = not fence
+        elif not fence and line.startswith("## "):
+            titles.append(line[3:].strip())
+    return titles
 
 
 def sha256(path):
@@ -116,6 +131,7 @@ class Register:
         course, exam_sha, questions = self.current(course_id)
         exam = json.loads((self.exams / f"{course_id}.json").read_text(encoding="utf-8"))
         state, kind = self.state(course_id)
+        titles = section_titles(self.courses / f"{course_id}.md")
         lines = [
             f"# Review sheet: {course_id}",
             "",
@@ -141,8 +157,13 @@ class Register:
                 mark = "**correct**" if o["id"] == q["correctOptionId"] else "distractor"
                 lines.append(f"- {o['id']}) {o['label']} ({mark})")
             lines += ["", f"Explanation: {q['explanation']}", ""]
+            if q.get("section") is not None:
+                title = titles[q["section"] - 1] if 0 < q["section"] <= len(titles) else "MISSING SECTION"
+                lines += [f"Course section linked in the correction: {q['section']}. {title}", ""]
             lines += [f"- [ ] {item}" for item in (SHORT_ANSWER_CHECKS if short
                                                          else TRUE_FALSE_CHECKS if true_false else QUESTION_CHECKS)]
+            if q.get("section") is not None:
+                lines.append(f"- [ ] {SECTION_CHECK}")
             lines += ["- Comments:", ""]
         lines += [
             "## Recording the review",

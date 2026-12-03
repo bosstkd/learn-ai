@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  correctAnswer, givenAnswer, mistakesCount, sectionsToReview,
   durationBreakdown, inlineCodeParts,
   isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   STATUSES, courseBadge, formatDuration, isCourseOpenable, statusClass, statusLabel, stepDuration
@@ -121,3 +122,32 @@ describe('inlineCodeParts', () => {
   })
 })
 
+
+describe('exam corrections (story #39)', () => {
+  const choice = { id: 'q', type: 'CHOICE', options: [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }] }
+  const short = { id: 's', type: 'SHORT_ANSWER', options: [] }
+
+  it('labels the given and the correct answers', () => {
+    const c = { answer: 'b', correctOptionId: 'a', correct: false }
+    expect(givenAnswer(choice, c)).toBe('Beta')
+    expect(correctAnswer(choice, c)).toBe('Alpha')
+    expect(givenAnswer(short, { answer: 'lambda', expectedAnswer: 'def' })).toBe('lambda')
+    expect(correctAnswer(short, { answer: 'lambda', expectedAnswer: 'def' })).toBe('def')
+    expect(givenAnswer(choice, null)).toBe('')
+  })
+
+  it('lists the sections of the missed questions once, in course order', () => {
+    const corrections = [
+      { correct: false, section: { order: 3, title: 'C' } },
+      { correct: true, section: { order: 1, title: 'A' } },
+      { correct: false, section: { order: 2, title: 'B' } },
+      { correct: false, section: { order: 3, title: 'C' } },
+      { correct: false, section: null }
+    ]
+    expect(sectionsToReview(corrections)).toEqual([
+      { order: 2, title: 'B', mistakes: 1 }, { order: 3, title: 'C', mistakes: 2 }
+    ])
+    expect(mistakesCount(corrections)).toBe(4)
+    expect(sectionsToReview(undefined)).toEqual([])
+  })
+})

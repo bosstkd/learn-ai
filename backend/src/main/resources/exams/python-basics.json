@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero."
+      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero.",
+      "section": 2
     },
     {
       "id": "range",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "range(n) starts at 0 and stops before n."
+      "explanation": "range(n) starts at 0 and stops before n.",
+      "section": 3
     },
     {
       "id": "return",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Without an explicit return, a function returns None."
+      "explanation": "Without an explicit return, a function returns None.",
+      "section": 4
     },
     {
       "id": "why",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Python is chosen for its rich scientific and machine learning ecosystem, not for raw speed."
+      "explanation": "Python is chosen for its rich scientific and machine learning ecosystem, not for raw speed.",
+      "section": 1
     },
     {
       "id": "floor-division",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The `//` operator performs integer division and drops the fractional part, whereas `/` would give `3.5` and `%` the remainder `1`."
+      "explanation": "The `//` operator performs integer division and drops the fractional part, whereas `/` would give `3.5` and `%` the remainder `1`.",
+      "section": 2
     },
     {
       "id": "type-hints",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Type hints document intent and help editors and checkers spot mistakes, but the interpreter itself ignores them."
+      "explanation": "Type hints document intent and help editors and checkers spot mistakes, but the interpreter itself ignores them.",
+      "section": 2
     },
     {
       "id": "break",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "After `break`, execution continues with the first statement after the loop; skipping a single iteration is the job of `continue`."
+      "explanation": "After `break`, execution continues with the first statement after the loop; skipping a single iteration is the job of `continue`.",
+      "section": 3
     },
     {
       "id": "defaults",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Parameters not passed in the call keep their default values, and a keyword argument sets only the parameter it names."
+      "explanation": "Parameters not passed in the call keep their default values, and a keyword argument sets only the parameter it names.",
+      "section": 4
     },
     {
       "id": "docstring",
@@ -202,7 +210,8 @@
         "docstrings",
         "doc string"
       ],
-      "explanation": "A docstring documents what a function does; tools and `help()` show it, so write one for every function you share."
+      "explanation": "A docstring documents what a function does; tools and `help()` show it, so write one for every function you share.",
+      "section": 4
     },
     {
       "id": "continue",
@@ -211,21 +220,24 @@
       "acceptedAnswers": [
         "continue"
       ],
-      "explanation": "`continue` moves straight to the next iteration, whereas `break` leaves the loop entirely."
+      "explanation": "`continue` moves straight to the next iteration, whereas `break` leaves the loop entirely.",
+      "section": 3
     },
     {
       "id": "tf-true-division",
       "type": "TRUE_FALSE",
       "prompt": "In Python, the expression `10 / 4` evaluates to `2.5`.",
       "correctOptionId": "true",
-      "explanation": "The `/` operator always performs true division and returns a float, even when both operands are integers."
+      "explanation": "The `/` operator always performs true division and returns a float, even when both operands are integers.",
+      "section": 2
     },
     {
       "id": "tf-curly-braces",
       "type": "TRUE_FALSE",
       "prompt": "Python decides which lines belong to an `if` block by looking for curly braces.",
       "correctOptionId": "false",
-      "explanation": "Python uses indentation: the lines indented under the `if` line form its block, and the block ends where the indentation returns."
+      "explanation": "Python uses indentation: the lines indented under the `if` line form its block, and the block ends where the indentation returns.",
+      "section": 1
     }
   ]
 }

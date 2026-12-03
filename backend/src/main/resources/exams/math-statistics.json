@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "The median depends on the middle of the data, not on extreme values."
+      "explanation": "The median depends on the middle of the data, not on extreme values.",
+      "section": 1
     },
     {
       "id": "sample",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "The standard error decreases with the square root of the sample size."
+      "explanation": "The standard error decreases with the square root of the sample size.",
+      "section": 2
     },
     {
       "id": "pvalue",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A small p-value means the observation is surprising under the null hypothesis."
+      "explanation": "A small p-value means the observation is surprising under the null hypothesis.",
+      "section": 4
     },
     {
       "id": "ci",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The 95% refers to the procedure that builds the interval."
+      "explanation": "The 95% refers to the procedure that builds the interval.",
+      "section": 3
     },
     {
       "id": "sqrt-n",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "The standard error is s divided by the square root of n, so precision only grows with the square root of the sample size and halving the error needs four times the data."
+      "explanation": "The standard error is s divided by the square root of n, so precision only grows with the square root of the sample size and halving the error needs four times the data.",
+      "section": 2
     },
     {
       "id": "bootstrap",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Recomputing the statistic on many resamples drawn with replacement approximates its sampling distribution, so it works even when no formula for the interval is available."
+      "explanation": "Recomputing the statistic on many resamples drawn with replacement approximates its sampling distribution, so it works even when no formula for the interval is available.",
+      "section": 3
     },
     {
       "id": "type-one",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "A Type I error is a false positive and its rate equals the significance level alpha, whereas missing a real effect is a Type II error."
+      "explanation": "A Type I error is a false positive and its rate equals the significance level alpha, whereas missing a real effect is a Type II error.",
+      "section": 4
     },
     {
       "id": "multiple-tests",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Even with no real effect, 20 tests at 0.05 produce about one false positive, so a correction such as Bonferroni (here p below 0.0025) is needed before trusting it."
+      "explanation": "Even with no real effect, 20 tests at 0.05 produce about one false positive, so a correction such as Bonferroni (here p below 0.0025) is needed before trusting it.",
+      "section": 4
     },
     {
       "id": "p-hacking",
@@ -200,7 +208,8 @@
       "acceptedAnswers": [
         "p-hacking"
       ],
-      "explanation": "With enough tests, chance alone produces a false positive, so corrections such as Bonferroni are needed when you test many things."
+      "explanation": "With enough tests, chance alone produces a false positive, so corrections such as Bonferroni are needed when you test many things.",
+      "section": 4
     },
     {
       "id": "power",
@@ -210,21 +219,24 @@
         "power",
         "statistical power"
       ],
-      "explanation": "Power is the complement of the Type II error rate, and it grows with the sample size and the effect size."
+      "explanation": "Power is the complement of the Type II error rate, and it grows with the sample size and the effect size.",
+      "section": 4
     },
     {
       "id": "tf-sd-unit",
       "type": "TRUE_FALSE",
       "prompt": "The standard deviation is expressed in the same unit as the data.",
       "correctOptionId": "true",
-      "explanation": "It is the square root of the variance, which is in squared units; a standard deviation of heights measured in centimetres is in centimetres too."
+      "explanation": "It is the square root of the variance, which is in squared units; a standard deviation of heights measured in centimetres is in centimetres too.",
+      "section": 1
     },
     {
       "id": "tf-p-value-meaning",
       "type": "TRUE_FALSE",
       "prompt": "A p-value of 0.03 means there is a 3% chance that the null hypothesis is true.",
       "correctOptionId": "false",
-      "explanation": "A p-value is the probability of data at least as extreme as yours if the null hypothesis were true; it says nothing directly about the chance that the hypothesis is true."
+      "explanation": "A p-value is the probability of data at least as extreme as yours if the null hypothesis were true; it says nothing directly about the chance that the hypothesis is true.",
+      "section": 4
     }
   ]
 }

@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "When the world changes, the patterns learned earlier become less accurate."
+      "explanation": "When the world changes, the patterns learned earlier become less accurate.",
+      "section": 1
     },
     {
       "id": "drift",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Drift is detected by comparing current inputs with the training distribution."
+      "explanation": "Drift is detected by comparing current inputs with the training distribution.",
+      "section": 1
     },
     {
       "id": "labels",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Proxy metrics and delayed labels are used until ground truth arrives."
+      "explanation": "Proxy metrics and delayed labels are used until ground truth arrives.",
+      "section": 3
     },
     {
       "id": "alert",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Actionable alerts avoid fatigue and lead to a response."
+      "explanation": "Actionable alerts avoid fatigue and lead to a response.",
+      "section": 4
     },
     {
       "id": "concept",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "In concept drift the inputs may look the same while their meaning for the target changes. Input drift checks alone can therefore miss it, so quality must also be measured."
+      "explanation": "In concept drift the inputs may look the same while their meaning for the target changes. Input drift checks alone can therefore miss it, so quality must also be measured.",
+      "section": 1
     },
     {
       "id": "psi",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "By the usual rule, below 0.1 is stable, 0.1 to 0.25 is moderate and above 0.25 is significant. Drift is still a signal, so investigate before retraining."
+      "explanation": "By the usual rule, below 0.1 is stable, 0.1 to 0.25 is moderate and above 0.25 is significant. Drift is still a signal, so investigate before retraining.",
+      "section": 2
     },
     {
       "id": "outputs",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Labels such as churn or loan default can take weeks or months to arrive. A shift in outputs is an early warning that something upstream or in the world has changed."
+      "explanation": "Labels such as churn or loan default can take weeks or months to arrive. A shift in outputs is an early warning that something upstream or in the world has changed.",
+      "section": 3
     },
     {
       "id": "cost",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Most requests are easy and do not need the largest model. Caching, batching and shorter prompts are other levers the lesson lists."
+      "explanation": "Most requests are easy and do not need the largest model. Caching, batching and shorter prompts are other levers the lesson lists.",
+      "section": 4
     },
     {
       "id": "ks-test",
@@ -203,7 +211,8 @@
         "Kolmogorov-Smirnov",
         "K-S test"
       ],
-      "explanation": "The Kolmogorov-Smirnov test compares a reference window with a production window to detect drift in a numerical feature."
+      "explanation": "The Kolmogorov-Smirnov test compares a reference window with a production window to detect drift in a numerical feature.",
+      "section": 2
     },
     {
       "id": "alert-fatigue",
@@ -212,21 +221,24 @@
       "acceptedAnswers": [
         "alert fatigue"
       ],
-      "explanation": "To avoid alert fatigue, alert only on what requires action and send the rest to dashboards."
+      "explanation": "To avoid alert fatigue, alert only on what requires action and send the rest to dashboards.",
+      "section": 4
     },
     {
       "id": "tf-log-predictions",
       "type": "TRUE_FALSE",
       "prompt": "Logging the inputs and predictions of a model makes it possible to analyse problems later.",
       "correctOptionId": "true",
-      "explanation": "Without these logs you cannot measure drift, replay a failing case or build new training data from production."
+      "explanation": "Without these logs you cannot measure drift, replay a failing case or build new training data from production.",
+      "section": 3
     },
     {
       "id": "tf-drift-accuracy",
       "type": "TRUE_FALSE",
       "prompt": "Data drift always means that the accuracy of the model has dropped.",
       "correctOptionId": "false",
-      "explanation": "Drift is a change in the input distribution; it is a warning to investigate, and the model may still perform well on the new data."
+      "explanation": "Drift is a change in the input distribution; it is a warning to investigate, and the model may still perform well on the new data.",
+      "section": 3
     }
   ]
 }

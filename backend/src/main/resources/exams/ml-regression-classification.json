@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Linear regression outputs a number on a continuous scale."
+      "explanation": "Linear regression outputs a number on a continuous scale.",
+      "section": 1
     },
     {
       "id": "logistic",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The sigmoid function maps the score to a probability."
+      "explanation": "The sigmoid function maps the score to a probability.",
+      "section": 2
     },
     {
       "id": "tree",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Each node splits the data on a feature until a leaf gives the answer."
+      "explanation": "Each node splits the data on a feature until a leaf gives the answer.",
+      "section": 3
     },
     {
       "id": "boosting",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Boosting trains models sequentially on the remaining errors."
+      "explanation": "Boosting trains models sequentially on the remaining errors.",
+      "section": 4
     },
     {
       "id": "gini",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Gini impurity is one minus the sum of squared class shares, so it is 0 only when one class has a share of 1. Tree building looks for splits that make child nodes as pure as this."
+      "explanation": "Gini impurity is one minus the sum of squared class shares, so it is 0 only when one class has a share of 1. Tree building looks for splits that make child nodes as pure as this.",
+      "section": 3
     },
     {
       "id": "forest",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "A random forest is bagging: trees trained on resamples with random feature subsets make different errors, and averaging them cancels much of the variance. Fitting residuals is what boosting does to reduce bias."
+      "explanation": "A random forest is bagging: trees trained on resamples with random feature subsets make different errors, and averaging them cancels much of the variance. Fitting residuals is what boosting does to reduce bias.",
+      "section": 4
     },
     {
       "id": "threshold",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "With a lower threshold, more probabilities count as class 1, so fewer positives are missed but more false alarms appear. The weights are unchanged; only the decision rule moves."
+      "explanation": "With a lower threshold, more probabilities count as class 1, so fewer positives are missed but more false alarms appear. The weights are unchanged; only the decision rule moves.",
+      "section": 2
     },
     {
       "id": "polynomial",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Features such as the square of an input let the prediction curve, yet it is still a weighted sum, so training and interpretation stay those of a linear model."
+      "explanation": "Features such as the square of an input let the prediction curve, yet it is still a weighted sum, so training and interpretation stay those of a linear model.",
+      "section": 1
     },
     {
       "id": "sigmoid-name",
@@ -202,7 +210,8 @@
         "sigmoid function",
         "logistic function"
       ],
-      "explanation": "The sigmoid maps any real score to a probability, which is then compared with a threshold to choose the class."
+      "explanation": "The sigmoid maps any real score to a probability, which is then compared with a threshold to choose the class.",
+      "section": 2
     },
     {
       "id": "bagging-name",
@@ -212,21 +221,24 @@
         "bagging",
         "bootstrap aggregating"
       ],
-      "explanation": "Bagging (bootstrap aggregating) averages independent models so that their individual errors cancel out; a random forest is bagging of deep trees."
+      "explanation": "Bagging (bootstrap aggregating) averages independent models so that their individual errors cancel out; a random forest is bagging of deep trees.",
+      "section": 4
     },
     {
       "id": "tf-deep-tree",
       "type": "TRUE_FALSE",
       "prompt": "A decision tree that is allowed to grow without limit can fit its training data almost perfectly.",
       "correctOptionId": "true",
-      "explanation": "With enough splits every leaf ends up pure, so a deep tree memorises noise; limit its depth or combine many trees."
+      "explanation": "With enough splits every leaf ends up pure, so a deep tree memorises noise; limit its depth or combine many trees.",
+      "section": 3
     },
     {
       "id": "tf-tree-scaling",
       "type": "TRUE_FALSE",
       "prompt": "Rescaling a feature changes the predictions of a decision tree.",
       "correctOptionId": "false",
-      "explanation": "A tree only compares each feature with a threshold, so rescaling moves the threshold but leaves the splits and predictions unchanged."
+      "explanation": "A tree only compares each feature with a threshold, so rescaling moves the threshold but leaves the splits and predictions unchanged.",
+      "section": 3
     }
   ]
 }

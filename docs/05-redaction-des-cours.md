@@ -10,7 +10,7 @@ Ce document décrit comment le contenu pédagogique est rédigé, contrôlé aut
 
 ## Examens : choix unique, vrai/faux et réponses courtes
 
-Chaque cours a un examen `backend/src/main/resources/exams/<courseId>.json` : une banque d'au moins 10 questions (5 sont tirées à chaque passage), dont au moins une à choix unique, une vrai/faux et une à réponse courte (vérifié par `ExamQualityTest` ; banques livrées : 8 + 2 + 2). Une question sans `type` est à choix unique (`options`, `correctOptionId`, `explanation`). Une question à réponse courte s'écrit ainsi :
+Chaque cours a un examen `backend/src/main/resources/exams/<courseId>.json` : une banque d'au moins 10 questions (5 sont tirées à chaque passage), dont au moins une à choix unique, une vrai/faux et une à réponse courte (vérifié par `ExamQualityTest` ; banques livrées : 8 + 2 + 2). Une question sans `type` est à choix unique (`options`, `correctOptionId`, `explanation`). Chaque question indique aussi `section` : le numéro (à partir de 1, dans l'ordre des titres `## ` du cours) de la section qui enseigne la notion évaluée ; après la correction, une question ratée renvoie vers cette section (**Review this in the lesson: …**). `ExamQualityTest` exige une section existante pour chaque question livrée ; choisissez la section où la notion est expliquée, pas seulement citée (la fiche de relecture affiche la section liée avec une case à cocher). Une question à réponse courte s'écrit ainsi :
 
 ```json
 {
@@ -18,7 +18,8 @@ Chaque cours a un examen `backend/src/main/resources/exams/<courseId>.json` : un
   "type": "SHORT_ANSWER",
   "prompt": "Which Python keyword skips the rest of the current loop iteration and jumps to the next one?",
   "acceptedAnswers": ["continue"],
-  "explanation": "`continue` jumps to the next iteration, whereas `break` leaves the loop."
+  "explanation": "`continue` jumps to the next iteration, whereas `break` leaves the loop.",
+  "section": 3
 }
 ```
 
@@ -30,7 +31,8 @@ Une question vrai/faux est une **affirmation** (terminée par un point, jamais p
   "type": "TRUE_FALSE",
   "prompt": "Python decides which lines belong to an `if` block by looking for curly braces.",
   "correctOptionId": "false",
-  "explanation": "Python uses indentation: the lines indented under the `if` line form its block."
+  "explanation": "Python uses indentation: the lines indented under the `if` line form its block.",
+  "section": 3
 }
 ```
 
@@ -148,4 +150,4 @@ Fiche de relecture : `sheet [<courseId>...] [--out DOSSIER] [--pending]` écrit 
 
 Une diffusion publique exige que **chaque** cours ait été relu par un expert humain dans sa version actuelle : `LEARNAI_RELEASE=1 ./devpilot-verify.sh` (ou `cd backend && mvn verify -Dlearnai.release=true`) échoue sinon, en listant les cours en attente. L'expert relit le cours et son examen selon les six points ci-dessus, puis inscrit sa relecture avec `record --kind human` (son nom, ses notes) ; toute modification ultérieure du cours ou de l'examen rend la relecture périmée et exige une nouvelle relecture.
 
-État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, `reviewerKind: ai-assisted`, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée, puis corrections signalées par LanguageTool). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Les 100 questions ont ensuite été relues une à une (même jour) : les distracteurs absurdes ou trop faciles à écarter ont été réécrits en erreurs plausibles, et la bonne réponse, qui était l'option la plus longue dans 69 questions sur 100, ne l'est plus que dans 1 (code de même forme). Chaque examen est ensuite devenu une banque de 8 questions (4 questions ajoutées par cours, soit 200 questions au total) : les 100 nouvelles questions ont été rédigées et relues une à une avec la même assistance IA, contrôlées par `ExamQualityTest`, `EnglishText` et LanguageTool, et inscrites au registre (`examQuestionsReviewed`). Le 3 décembre 2026, 2 questions à réponse courte ont été ajoutées à chaque examen (banques de 10, 50 nouvelles questions), puis 2 affirmations vrai/faux (une vraie, une fausse ; banques de 12, 50 nouvelles questions), relues une à une avec la même assistance IA, contrôlées de la même façon et inscrites au registre. **Aucun cours ni aucune question n'a encore été relu par un expert humain** : la diffusion publique reste bloquée tant que cette relecture n'est pas inscrite ; `python3 scripts/course-review.py sheet --pending` prépare les fiches à lui remettre.
+État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, `reviewerKind: ai-assisted`, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée, puis corrections signalées par LanguageTool). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Les 100 questions ont ensuite été relues une à une (même jour) : les distracteurs absurdes ou trop faciles à écarter ont été réécrits en erreurs plausibles, et la bonne réponse, qui était l'option la plus longue dans 69 questions sur 100, ne l'est plus que dans 1 (code de même forme). Chaque examen est ensuite devenu une banque de 8 questions (4 questions ajoutées par cours, soit 200 questions au total) : les 100 nouvelles questions ont été rédigées et relues une à une avec la même assistance IA, contrôlées par `ExamQualityTest`, `EnglishText` et LanguageTool, et inscrites au registre (`examQuestionsReviewed`). Le 3 décembre 2026, 2 questions à réponse courte ont été ajoutées à chaque examen (banques de 10, 50 nouvelles questions), puis 2 affirmations vrai/faux (une vraie, une fausse ; banques de 12, 50 nouvelles questions), relues une à une avec la même assistance IA, contrôlées de la même façon et inscrites au registre. Le même jour, chaque question a été rattachée à la section du cours qui enseigne sa notion (champ `section`) : rattachements proposés par similarité lexicale entre la question et les sections, les cas ambigus (environ 60 sur 300) vérifiés un à un dans le texte du cours, puis inscrits au registre. **Aucun cours ni aucune question n'a encore été relu par un expert humain** : la diffusion publique reste bloquée tant que cette relecture n'est pas inscrite ; `python3 scripts/course-review.py sheet --pending` prépare les fiches à lui remettre.

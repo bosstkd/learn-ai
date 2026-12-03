@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Text is split into tokens before entering the model."
+      "explanation": "Text is split into tokens before entering the model.",
+      "section": 1
     },
     {
       "id": "pretrain",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The model learns by predicting the next token on huge text corpora."
+      "explanation": "The model learns by predicting the next token on huge text corpora.",
+      "section": 2
     },
     {
       "id": "context",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Only the tokens within the context window are available to the model."
+      "explanation": "Only the tokens within the context window are available to the model.",
+      "section": 3
     },
     {
       "id": "temperature",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Higher temperature flattens the probabilities, so less likely tokens are picked more often."
+      "explanation": "Higher temperature flattens the probabilities, so less likely tokens are picked more often.",
+      "section": 4
     },
     {
       "id": "letters",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Subword tokenisation turns a word into one or a few IDs, so the characters inside them are never seen directly. Reversing a string is hard for the same reason."
+      "explanation": "Subword tokenisation turns a word into one or a few IDs, so the characters inside them are never seen directly. Reversing a string is hard for the same reason.",
+      "section": 1
     },
     {
       "id": "assistant",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "A base model is only a text completer; training on instructions with good answers, then on human preferences, turns it into an assistant. Its knowledge cutoff does not change."
+      "explanation": "A base model is only a text completer; training on instructions with good answers, then on human preferences, turns it into an assistant. Its knowledge cutoff does not change.",
+      "section": 2
     },
     {
       "id": "window-budget",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "The window must hold both the prompt and the answer, so a long prompt leaves less room for output. Past turns are only visible if they are sent again."
+      "explanation": "The window must hold both the prompt and the answer, so a long prompt leaves less room for output. Past turns are only visible if they are sent again.",
+      "section": 3
     },
     {
       "id": "kv-cache",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Keys and values of past positions do not change, so only the attention of the new position has to be computed. It does not give the model any memory between calls."
+      "explanation": "Keys and values of past positions do not change, so only the attention of the new position has to be computed. It does not give the model any memory between calls.",
+      "section": 3
     },
     {
       "id": "bpe",
@@ -201,7 +209,8 @@
         "Byte Pair Encoding",
         "BPE"
       ],
-      "explanation": "With Byte Pair Encoding, common words become a single token while rare words are split into pieces, and it can always fall back to bytes."
+      "explanation": "With Byte Pair Encoding, common words become a single token while rare words are split into pieces, and it can always fall back to bytes.",
+      "section": 1
     },
     {
       "id": "greedy-decoding",
@@ -211,21 +220,24 @@
         "greedy decoding",
         "greedy"
       ],
-      "explanation": "Greedy decoding is deterministic but often repetitive; a temperature close to 0 gives the same behaviour."
+      "explanation": "Greedy decoding is deterministic but often repetitive; a temperature close to 0 gives the same behaviour.",
+      "section": 4
     },
     {
       "id": "tf-tokeniser-counts",
       "type": "TRUE_FALSE",
       "prompt": "The same sentence can use a different number of tokens with two different tokenisers.",
       "correctOptionId": "true",
-      "explanation": "Each model has its own vocabulary, so token counts, and the cost and context they use, depend on the tokeniser."
+      "explanation": "Each model has its own vocabulary, so token counts, and the cost and context they use, depend on the tokeniser.",
+      "section": 1
     },
     {
       "id": "tf-memory-between-calls",
       "type": "TRUE_FALSE",
       "prompt": "An LLM keeps a memory of earlier conversations between separate API calls.",
       "correctOptionId": "false",
-      "explanation": "Each call only sees the tokens sent with it, so a chat application must resend the history it wants the model to use."
+      "explanation": "Each call only sees the tokens sent with it, so a chat application must resend the history it wants the model to use.",
+      "section": 3
     }
   ]
 }

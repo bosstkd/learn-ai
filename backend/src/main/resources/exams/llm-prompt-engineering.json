@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Clear instructions state the task, the format and the audience."
+      "explanation": "Clear instructions state the task, the format and the audience.",
+      "section": 1
     },
     {
       "id": "fewshot",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Showing examples guides the model towards the expected format."
+      "explanation": "Showing examples guides the model towards the expected format.",
+      "section": 2
     },
     {
       "id": "structured",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Structured outputs can be checked and used by programs."
+      "explanation": "Structured outputs can be checked and used by programs.",
+      "section": 3
     },
     {
       "id": "injection",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Inputs from users or documents may contain instructions that hijack the model."
+      "explanation": "Inputs from users or documents may contain instructions that hijack the model.",
+      "section": 4
     },
     {
       "id": "delimiters",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Clear boundaries show where the instructions end and the data begins. They also help, without fully protecting, against instructions hidden in untrusted text."
+      "explanation": "Clear boundaries show where the instructions end and the data begins. They also help, without fully protecting, against instructions hidden in untrusted text.",
+      "section": 1
     },
     {
       "id": "step-by-step",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Chain-of-thought prompting gives the model room to work through intermediate steps before answering. The extra reasoning costs tokens, so ask for the final answer in a separate labelled part."
+      "explanation": "Chain-of-thought prompting gives the model room to work through intermediate steps before answering. The extra reasoning costs tokens, so ask for the final answer in a separate labelled part.",
+      "section": 2
     },
     {
       "id": "compare-prompts",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "A single lucky example proves nothing; a set of realistic inputs with expected outputs measures the real effect. Change one thing at a time so that the cause stays clear."
+      "explanation": "A single lucky example proves nothing; a set of realistic inputs with expected outputs measures the real effect. Change one thing at a time so that the cause stays clear.",
+      "section": 4
     },
     {
       "id": "json-mode",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Matching a schema requires a structured output feature, and even then the content can be wrong. The code must still validate the result and plan for failures."
+      "explanation": "Matching a schema requires a structured output feature, and even then the content can be wrong. The code must still validate the result and plan for failures.",
+      "section": 3
     },
     {
       "id": "zero-shot",
@@ -201,7 +209,8 @@
         "zero-shot prompting",
         "zero-shot"
       ],
-      "explanation": "Zero-shot prompting relies on instructions alone; adding a few example pairs turns it into few-shot prompting."
+      "explanation": "Zero-shot prompting relies on instructions alone; adding a few example pairs turns it into few-shot prompting.",
+      "section": 2
     },
     {
       "id": "in-context-learning",
@@ -211,21 +220,24 @@
         "in-context learning",
         "ICL"
       ],
-      "explanation": "In-context learning happens at inference time: the examples shape the answer, but the model itself does not change."
+      "explanation": "In-context learning happens at inference time: the examples shape the answer, but the model itself does not change.",
+      "section": 2
     },
     {
       "id": "tf-audience",
       "type": "TRUE_FALSE",
       "prompt": "Telling the model who the audience is and what the output is for usually improves the answer.",
       "correctOptionId": "true",
-      "explanation": "Context such as the audience, the goal and the expected length lets the model choose the right level of detail instead of guessing."
+      "explanation": "Context such as the audience, the goal and the expected length lets the model choose the right level of detail instead of guessing.",
+      "section": 1
     },
     {
       "id": "tf-injection-instruction",
       "type": "TRUE_FALSE",
       "prompt": "Telling the model to ignore malicious instructions is enough to prevent prompt injection.",
       "correctOptionId": "false",
-      "explanation": "Instructions alone cannot fully stop injection; limit what the model can do, separate untrusted data with delimiters and check the outputs."
+      "explanation": "Instructions alone cannot fully stop injection; limit what the model can do, separate untrusted data with delimiters and check the outputs.",
+      "section": 4
     }
   ]
 }

@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "NumPy applies operations to whole arrays in optimised compiled code."
+      "explanation": "NumPy applies operations to whole arrays in optimised compiled code.",
+      "section": 1
     },
     {
       "id": "broadcast",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Broadcasting stretches both arrays to the common shape (3, 4)."
+      "explanation": "Broadcasting stretches both arrays to the common shape (3, 4).",
+      "section": 2
     },
     {
       "id": "dataframe",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A DataFrame is a two-dimensional labelled table."
+      "explanation": "A DataFrame is a two-dimensional labelled table.",
+      "section": 3
     },
     {
       "id": "mean",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "df.mean() aggregates each column by default."
+      "explanation": "df.mean() aggregates each column by default.",
+      "section": 3
     },
     {
       "id": "axis",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "With `axis=0` the mean is taken down the rows, which leaves one value per column, so three values."
+      "explanation": "With `axis=0` the mean is taken down the rows, which leaves one value per column, so three values.",
+      "section": 2
     },
     {
       "id": "filter",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "The comparison alone builds a boolean `Series`; passing it inside `df[...]` selects the rows where it is `True`."
+      "explanation": "The comparison alone builds a boolean `Series`; passing it inside `df[...]` selects the rows where it is `True`.",
+      "section": 3
     },
     {
       "id": "dot-product",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "The `@` operator computes the dot product: the element-wise products `0.5`, `-2.0` and `6.0` are summed into a single number."
+      "explanation": "The `@` operator computes the dot product: the element-wise products `0.5`, `-2.0` and `6.0` are summed into a single number.",
+      "section": 1
     },
     {
       "id": "series",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Each column is a labelled `Series` that shares the index of the table, which is why it keeps the row labels when you select it."
+      "explanation": "Each column is a labelled `Series` that shares the index of the table, which is why it keeps the row labels when you select it.",
+      "section": 3
     },
     {
       "id": "ndarray",
@@ -202,7 +210,8 @@
         "np.ndarray",
         "numpy.ndarray"
       ],
-      "explanation": "The `ndarray` keeps its numbers side by side in memory, which lets optimised C code process whole arrays at once."
+      "explanation": "The `ndarray` keeps its numbers side by side in memory, which lets optimised C code process whole arrays at once.",
+      "section": 1
     },
     {
       "id": "read-csv",
@@ -213,21 +222,24 @@
         "read_csv",
         "pandas.read_csv"
       ],
-      "explanation": "`pd.read_csv(\"data.csv\")` returns a DataFrame that you can then explore with `df.head()` or `df.describe()`."
+      "explanation": "`pd.read_csv(\"data.csv\")` returns a DataFrame that you can then explore with `df.head()` or `df.describe()`.",
+      "section": 3
     },
     {
       "id": "tf-elementwise",
       "type": "TRUE_FALSE",
       "prompt": "Multiplying a NumPy array by 2 multiplies every element by 2.",
       "correctOptionId": "true",
-      "explanation": "NumPy applies arithmetic element by element, so `np.array([1, 2]) * 2` gives `[2, 4]` without any Python loop."
+      "explanation": "NumPy applies arithmetic element by element, so `np.array([1, 2]) * 2` gives `[2, 4]` without any Python loop.",
+      "section": 1
     },
     {
       "id": "tf-groupby-single",
       "type": "TRUE_FALSE",
       "prompt": "`df.groupby('team').mean()` returns a single number for the whole DataFrame.",
       "correctOptionId": "false",
-      "explanation": "It splits the rows by the values of `team` and computes the mean of each numeric column for every group, giving one row per team."
+      "explanation": "It splits the rows by the values of `team` and computes the mean of each numeric column for every group, giving one row per team.",
+      "section": 3
     }
   ]
 }

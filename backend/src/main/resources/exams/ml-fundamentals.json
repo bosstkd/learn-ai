@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Supervised learning learns from examples paired with the expected answer."
+      "explanation": "Supervised learning learns from examples paired with the expected answer.",
+      "section": 2
     },
     {
       "id": "overfit",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Overfitting means the model memorised the training data instead of generalising."
+      "explanation": "Overfitting means the model memorised the training data instead of generalising.",
+      "section": 3
     },
     {
       "id": "bias",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "A model that is too simple misses the structure of the data."
+      "explanation": "A model that is too simple misses the structure of the data.",
+      "section": 3
     },
     {
       "id": "regularisation",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Regularisation penalises overly complex models."
+      "explanation": "Regularisation penalises overly complex models.",
+      "section": 4
     },
     {
       "id": "hyperparameter",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "A hyperparameter is chosen before training and tuned on validation data, while weights, biases and split thresholds are learned during training."
+      "explanation": "A hyperparameter is chosen before training and tuned on validation data, while weights, biases and split thresholds are learned during training.",
+      "section": 1
     },
     {
       "id": "regression-task",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "The target is a continuous number learned from labelled examples, so it is regression; predicting a category such as hot or cold would be classification."
+      "explanation": "The target is a continuous number learned from labelled examples, so it is regression; predicting a category such as hot or cold would be classification.",
+      "section": 2
     },
     {
       "id": "self-supervised",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Self-supervised learning creates the labels from the data itself: the next word of a sentence is the target, so huge amounts of unlabelled text can be used."
+      "explanation": "Self-supervised learning creates the labels from the data itself: the next word of a sentence is the target, so huge amounts of unlabelled text can be used.",
+      "section": 2
     },
     {
       "id": "lambda",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "A larger penalty on the weights gives a smoother, simpler model, which trades some extra bias for lower variance; too large a lambda leads to underfitting."
+      "explanation": "A larger penalty on the weights gives a smoother, simpler model, which trades some extra bias for lower variance; too large a lambda leads to underfitting.",
+      "section": 4
     },
     {
       "id": "reinforcement-learning",
@@ -201,7 +209,8 @@
         "reinforcement learning",
         "RL"
       ],
-      "explanation": "No labelled answers are given: the agent tries actions and adjusts its behaviour according to the rewards it receives."
+      "explanation": "No labelled answers are given: the agent tries actions and adjusts its behaviour according to the rewards it receives.",
+      "section": 2
     },
     {
       "id": "learning-curve",
@@ -211,21 +220,24 @@
         "learning curve",
         "learning curves"
       ],
-      "explanation": "Plotting both scores as the data grows reveals the diagnosis: two poor scores mean underfitting, a large persistent gap means overfitting."
+      "explanation": "Plotting both scores as the data grows reveals the diagnosis: two poor scores mean underfitting, a large persistent gap means overfitting.",
+      "section": 4
     },
     {
       "id": "tf-labels",
       "type": "TRUE_FALSE",
       "prompt": "In supervised learning, every training example comes with the answer the model should predict.",
       "correctOptionId": "true",
-      "explanation": "These answers are the labels; unsupervised learning finds structure in data without them."
+      "explanation": "These answers are the labels; unsupervised learning finds structure in data without them.",
+      "section": 2
     },
     {
       "id": "tf-more-features",
       "type": "TRUE_FALSE",
       "prompt": "Adding more features always makes a model more accurate on new data.",
       "correctOptionId": "false",
-      "explanation": "Irrelevant or noisy features give the model more ways to fit noise, which can hurt its results on new data; useful features help, extra ones do not."
+      "explanation": "Irrelevant or noisy features give the model more ways to fit noise, which can hurt its results on new data; useful features help, extra ones do not.",
+      "section": 3
     }
   ]
 }

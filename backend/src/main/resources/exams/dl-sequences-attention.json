@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Information must flow step by step, which is slow and loses distant context."
+      "explanation": "Information must flow step by step, which is slow and loses distant context.",
+      "section": 1
     },
     {
       "id": "attention",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Attention computes a weighted mix of all positions."
+      "explanation": "Attention computes a weighted mix of all positions.",
+      "section": 2
     },
     {
       "id": "qkv",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Query-key scores, after a softmax, weight the values."
+      "explanation": "Query-key scores, after a softmax, weight the values.",
+      "section": 2
     },
     {
       "id": "won",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Parallel training on large datasets made Transformers far more efficient."
+      "explanation": "Parallel training on large datasets made Transformers far more efficient.",
+      "section": 4
     },
     {
       "id": "scaling",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Large dot products push the softmax towards a single weight of 1, where gradients vanish. Making the weights sum to one is the job of the softmax itself."
+      "explanation": "Large dot products push the softmax towards a single weight of 1, where gradients vanish. Making the weights sum to one is the job of the softmax itself.",
+      "section": 2
     },
     {
       "id": "causal-mask",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "Scores of future positions are set to minus infinity before the softmax, so they get a weight of 0. This lets the model learn to generate text one token at a time."
+      "explanation": "Scores of future positions are set to minus infinity before the softmax, so they get a weight of 0. This lets the model learn to generate text one token at a time.",
+      "section": 3
     },
     {
       "id": "positions",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Without positions, shuffling the tokens would give the same result. Fixed sinusoidal patterns or learned and rotary encodings restore the notion of order."
+      "explanation": "Without positions, shuffling the tokens would give the same result. Fixed sinusoidal patterns or learned and rotary encodings restore the notion of order.",
+      "section": 3
     },
     {
       "id": "quadratic",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Every token is compared with every other token, which gives a cost in the square of the length. This is why long prompts are slower and context windows are limited."
+      "explanation": "Every token is compared with every other token, which gives a cost in the square of the length. This is why long prompts are slower and context windows are limited.",
+      "section": 4
     },
     {
       "id": "hidden-state",
@@ -201,7 +209,8 @@
         "hidden state",
         "hidden states"
       ],
-      "explanation": "At each step the RNN combines the previous hidden state with the current input, which is why the computation cannot be parallelised over time."
+      "explanation": "At each step the RNN combines the previous hidden state with the current input, which is why the computation cannot be parallelised over time.",
+      "section": 1
     },
     {
       "id": "self-attention",
@@ -210,21 +219,24 @@
       "acceptedAnswers": [
         "self-attention"
       ],
-      "explanation": "With self-attention every token can directly see every other token, so the path between two distant words is a single step."
+      "explanation": "With self-attention every token can directly see every other token, so the path between two distant words is a single step.",
+      "section": 2
     },
     {
       "id": "tf-parallel-tokens",
       "type": "TRUE_FALSE",
       "prompt": "During training, a Transformer processes all the tokens of a sequence in parallel.",
       "correctOptionId": "true",
-      "explanation": "Unlike a recurrent network, which must go step by step, self-attention compares every token with every other one at once, which suits GPUs."
+      "explanation": "Unlike a recurrent network, which must go step by step, self-attention compares every token with every other one at once, which suits GPUs.",
+      "section": 4
     },
     {
       "id": "tf-heads-share-projections",
       "type": "TRUE_FALSE",
       "prompt": "In multi-head attention, every head uses the same query, key and value projections.",
       "correctOptionId": "false",
-      "explanation": "Each head has its own projections, so different heads can attend to different relations between tokens; their outputs are then combined."
+      "explanation": "Each head has its own projections, so different heads can attend to different relations between tokens; their outputs are then combined.",
+      "section": 3
     }
   ]
 }

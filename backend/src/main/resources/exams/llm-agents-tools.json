@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "An agent plans, calls tools, observes results and continues."
+      "explanation": "An agent plans, calls tools, observes results and continues.",
+      "section": 1
     },
     {
       "id": "tool",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "The model decides when to call the tool from its description and schema."
+      "explanation": "The model decides when to call the tool from its description and schema.",
+      "section": 2
     },
     {
       "id": "loop",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "The application executes the call and sends the result back to the model."
+      "explanation": "The application executes the call and sends the result back to the model.",
+      "section": 1
     },
     {
       "id": "safety",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Least privilege, human confirmation and step limits reduce risk and cost."
+      "explanation": "Least privilege, human confirmation and step limits reduce risk and cost.",
+      "section": 4
     },
     {
       "id": "workflow",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "A fixed workflow is cheaper, faster and easier to test than an agent. Autonomy should be added only when the path to the answer is open-ended."
+      "explanation": "A fixed workflow is cheaper, faster and easier to test than an agent. Autonomy should be added only when the path to the answer is open-ended.",
+      "section": 1
     },
     {
       "id": "injection",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Tool results are untrusted input that can contain hostile instructions. Tool output must never grant new permissions, and risky actions need explicit approval."
+      "explanation": "Tool results are untrusted input that can contain hostile instructions. Tool output must never grant new permissions, and risky actions need explicit approval.",
+      "section": 4
     },
     {
       "id": "compound",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Errors compound across steps: 0.95 raised to the power of ten is close to 0.6. This is why agents need limits, validation and evaluation."
+      "explanation": "Errors compound across steps: 0.95 raised to the power of ten is close to 0.6. This is why agents need limits, validation and evaluation.",
+      "section": 4
     },
     {
       "id": "trace",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Logging the whole loop shows which decision or tool result went wrong. Without the trace, you can only guess at the cause."
+      "explanation": "Logging the whole loop shows which decision or tool result went wrong. Without the trace, you can only guess at the cause.",
+      "section": 3
     },
     {
       "id": "react-pattern",
@@ -202,7 +210,8 @@
         "reason and act",
         "reason + act"
       ],
-      "explanation": "ReAct stands for reason plus act: each tool observation feeds the next round of reasoning until the model gives a final answer."
+      "explanation": "ReAct stands for reason plus act: each tool observation feeds the next round of reasoning until the model gives a final answer.",
+      "section": 3
     },
     {
       "id": "least-privilege",
@@ -212,21 +221,24 @@
         "least privilege",
         "principle of least privilege"
       ],
-      "explanation": "With least privilege, a misled or faulty agent can do little damage; a read-only database user is safer than an admin account."
+      "explanation": "With least privilege, a misled or faulty agent can do little damage; a read-only database user is safer than an admin account.",
+      "section": 4
     },
     {
       "id": "tf-step-limit",
       "type": "TRUE_FALSE",
       "prompt": "An agent loop should have a maximum number of steps so that it cannot run forever.",
       "correctOptionId": "true",
-      "explanation": "A step limit and a budget stop a confused agent from looping and running up costs; the agent then reports what it achieved."
+      "explanation": "A step limit and a budget stop a confused agent from looping and running up costs; the agent then reports what it achieved.",
+      "section": 3
     },
     {
       "id": "tf-more-tools",
       "type": "TRUE_FALSE",
       "prompt": "Giving an agent more tools always makes it more reliable.",
       "correctOptionId": "false",
-      "explanation": "Each extra tool is another choice the model can get wrong; a small set of well-described tools is easier to use correctly and safer."
+      "explanation": "Each extra tool is another choice the model can get wrong; a small set of well-described tools is easier to use correctly and safer.",
+      "section": 2
     }
   ]
 }

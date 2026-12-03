@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "The flips are independent: 1/2 times 1/2."
+      "explanation": "The flips are independent: 1/2 times 1/2.",
+      "section": 1
     },
     {
       "id": "expect",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "(1 + 2 + 3 + 4 + 5 + 6) / 6 = 3.5."
+      "explanation": "(1 + 2 + 3 + 4 + 5 + 6) / 6 = 3.5.",
+      "section": 2
     },
     {
       "id": "bayes",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Bayes' theorem updates a prior belief with the likelihood of the evidence."
+      "explanation": "Bayes' theorem updates a prior belief with the likelihood of the evidence.",
+      "section": 4
     },
     {
       "id": "normal",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "The normal (Gaussian) distribution is the bell curve."
+      "explanation": "The normal (Gaussian) distribution is the bell curve.",
+      "section": 3
     },
     {
       "id": "density",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "For a continuous variable, the probability of an interval is the integral of the density over that interval, so only areas are probabilities and a narrow peak can rise above 1."
+      "explanation": "For a continuous variable, the probability of an interval is the integral of the density over that interval, so only areas are probabilities and a narrow peak can rise above 1.",
+      "section": 2
     },
     {
       "id": "linearity",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Linearity of expectation holds for any random variables, which is why it simplifies so many derivations; it is variance, not expectation, that needs independence to add up."
+      "explanation": "Linearity of expectation holds for any random variables, which is why it simplifies so many derivations; it is variance, not expectation, that needs independence to add up.",
+      "section": 2
     },
     {
       "id": "base-rate",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "With a prior of only 1%, the 5% of the many healthy people outweighs the 99% of the few sick ones, so the posterior is only about 17%; ignoring this is the base rate fallacy."
+      "explanation": "With a prior of only 1%, the 5% of the many healthy people outweighs the 99% of the few sick ones, so the posterior is only about 17%; ignoring this is the base rate fallacy.",
+      "section": 4
     },
     {
       "id": "softmax",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "A softmax turns raw scores into K probabilities that sum to 1, which are exactly the parameters of a categorical distribution over K classes, and cross-entropy is the matching loss."
+      "explanation": "A softmax turns raw scores into K probabilities that sum to 1, which are exactly the parameters of a categorical distribution over K classes, and cross-entropy is the matching loss.",
+      "section": 3
     },
     {
       "id": "monte-carlo",
@@ -203,7 +211,8 @@
         "Monte Carlo method",
         "Monte Carlo simulation"
       ],
-      "explanation": "A Monte Carlo estimate replaces a calculation with simulation: the share of trials in which the event occurs approaches its probability."
+      "explanation": "A Monte Carlo estimate replaces a calculation with simulation: the share of trials in which the event occurs approaches its probability.",
+      "section": 1
     },
     {
       "id": "prior",
@@ -214,21 +223,24 @@
         "the prior",
         "prior probability"
       ],
-      "explanation": "The prior is combined with the likelihood of the evidence to give the posterior, your updated belief."
+      "explanation": "The prior is combined with the likelihood of the evidence to give the posterior, your updated belief.",
+      "section": 4
     },
     {
       "id": "tf-sum-to-one",
       "type": "TRUE_FALSE",
       "prompt": "The probabilities of all the possible outcomes of a discrete random variable add up to 1.",
       "correctOptionId": "true",
-      "explanation": "One of the outcomes always happens, so their probabilities must sum to 1; this is what a softmax output guarantees."
+      "explanation": "One of the outcomes always happens, so their probabilities must sum to 1; this is what a softmax output guarantees.",
+      "section": 1
     },
     {
       "id": "tf-independent-sum",
       "type": "TRUE_FALSE",
       "prompt": "If two events are independent, the probability that both happen is the sum of their probabilities.",
       "correctOptionId": "false",
-      "explanation": "For independent events you multiply: rolling two sixes with two fair dice has a probability of 1/6 x 1/6 = 1/36."
+      "explanation": "For independent events you multiply: rolling two sixes with two fair dice has a probability of 1/6 x 1/6 = 1/36.",
+      "section": 1
     }
   ]
 }

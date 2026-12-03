@@ -76,9 +76,13 @@ public record ExamDefinition(String courseId, List<Question> questions) {
     /**
      * Question de la banque. {@code type} absent = {@link QuestionType#CHOICE} ; {@code options} vide et
      * {@code correctOptionId} {@code null} pour une réponse courte ; {@code acceptedAnswers} vide pour un choix.
+     * {@code section} (story #39) : numéro ({@code order}, à partir de 1) de la section du cours qui enseigne la
+     * notion évaluée ; la correction d'une question ratée renvoie vers cette section. Facultatif pour le modèle
+     * ({@code null} = pas de lien), obligatoire pour les examens livrés ({@code ExamQualityTest}, qui vérifie
+     * aussi que la section existe dans le cours).
      */
     public record Question(String id, String prompt, List<Option> options, String correctOptionId,
-                           String explanation, QuestionType type, List<String> acceptedAnswers) {
+                           String explanation, QuestionType type, List<String> acceptedAnswers, Integer section) {
 
         public Question {
             type = type == null ? QuestionType.CHOICE : type;
@@ -87,6 +91,17 @@ public record ExamDefinition(String courseId, List<Question> questions) {
                 options = TRUE_FALSE_OPTIONS;
             }
             acceptedAnswers = acceptedAnswers == null ? List.of() : List.copyOf(acceptedAnswers);
+        }
+
+        /** Question sans section de cours associée. */
+        public Question(String id, String prompt, List<Option> options, String correctOptionId,
+                        String explanation, QuestionType type, List<String> acceptedAnswers) {
+            this(id, prompt, options, correctOptionId, explanation, type, acceptedAnswers, null);
+        }
+
+        /** Même question, rattachée à la section {@code order} du cours. */
+        public Question withSection(Integer order) {
+            return new Question(id, prompt, options, correctOptionId, explanation, type, acceptedAnswers, order);
         }
 
         /** Question à choix unique. */
@@ -175,6 +190,8 @@ public record ExamDefinition(String courseId, List<Question> questions) {
             require(notBlank(q.id()) && ids.add(q.id()), "question ids must be unique and not blank");
             require(notBlank(q.prompt()), "question " + q.id() + ": prompt is required");
             require(notBlank(q.explanation()), "question " + q.id() + ": explanation is required");
+            require(q.section() == null || q.section() >= 1,
+                    "question " + q.id() + ": section must be the order of a course section (1 or more)");
             if (q.isShortAnswer()) {
                 validateShortAnswer(q);
                 continue;

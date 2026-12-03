@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Non-linearities let the network represent complex functions."
+      "explanation": "Non-linearities let the network represent complex functions.",
+      "section": 2
     },
     {
       "id": "relu",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "ReLU(x) = max(0, x)."
+      "explanation": "ReLU(x) = max(0, x).",
+      "section": 2
     },
     {
       "id": "backprop",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Backpropagation applies the chain rule from the output back to every weight."
+      "explanation": "Backpropagation applies the chain rule from the output back to every weight.",
+      "section": 4
     },
     {
       "id": "loss",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Cross-entropy compares predicted probabilities with the true class."
+      "explanation": "Cross-entropy compares predicted probabilities with the true class.",
+      "section": 3
     },
     {
       "id": "xor",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "No straight line separates the points (0,1) and (1,0) from (0,0) and (1,1). Stacking neurons into hidden layers with non-linear activations makes such boundaries possible."
+      "explanation": "No straight line separates the points (0,1) and (1,0) from (0,0) and (1,1). Stacking neurons into hidden layers with non-linear activations makes such boundaries possible.",
+      "section": 1
     },
     {
       "id": "rate",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "Each update moves the weights by the learning rate times the gradient, so steps that are too big overshoot the minimum again and again. A learning rate that is too small has the opposite problem: training crawls."
+      "explanation": "Each update moves the weights by the learning rate times the gradient, so steps that are too big overshoot the minimum again and again. A learning rate that is too small has the opposite problem: training crawls.",
+      "section": 3
     },
     {
       "id": "output",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Softmax turns the 10 scores into a probability distribution, and cross-entropy strongly punishes confident wrong answers. No activation with mean squared error is the usual choice for regression."
+      "explanation": "Softmax turns the 10 scores into a probability distribution, and cross-entropy strongly punishes confident wrong answers. No activation with mean squared error is the usual choice for regression.",
+      "section": 3
     },
     {
       "id": "sigmoid",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Backpropagation multiplies the derivatives of every layer, and the sigmoid derivative is close to zero when it saturates. ReLU, whose gradient is 1 for positive inputs, avoids most of this shrinking."
+      "explanation": "Backpropagation multiplies the derivatives of every layer, and the sigmoid derivative is close to zero when it saturates. ReLU, whose gradient is 1 for positive inputs, avoids most of this shrinking.",
+      "section": 2
     },
     {
       "id": "universal-approximation",
@@ -201,7 +209,8 @@
         "universal approximation theorem",
         "universal approximation"
       ],
-      "explanation": "Hidden layers with non-linear activations give an MLP enough expressive power to approximate any continuous function, given enough units."
+      "explanation": "Hidden layers with non-linear activations give an MLP enough expressive power to approximate any continuous function, given enough units.",
+      "section": 1
     },
     {
       "id": "epoch",
@@ -211,21 +220,24 @@
         "epoch",
         "an epoch"
       ],
-      "explanation": "Mini-batch gradient descent updates the weights many times per epoch, once for each batch of examples."
+      "explanation": "Mini-batch gradient descent updates the weights many times per epoch, once for each batch of examples.",
+      "section": 3
     },
     {
       "id": "tf-relu-gradient",
       "type": "TRUE_FALSE",
       "prompt": "The gradient of ReLU is zero for negative inputs.",
       "correctOptionId": "true",
-      "explanation": "ReLU is flat below zero, so a unit whose input stays negative passes no gradient back; such a unit can stop learning."
+      "explanation": "ReLU is flat below zero, so a unit whose input stays negative passes no gradient back; such a unit can stop learning.",
+      "section": 2
     },
     {
       "id": "tf-descent-direction",
       "type": "TRUE_FALSE",
       "prompt": "Gradient descent moves each weight in the same direction as the gradient of the loss.",
       "correctOptionId": "false",
-      "explanation": "The gradient points towards the steepest increase of the loss, so gradient descent steps the opposite way, scaled by the learning rate."
+      "explanation": "The gradient points towards the steepest increase of the loss, so gradient descent steps the opposite way, scaled by the learning rate.",
+      "section": 3
     }
   ]
 }

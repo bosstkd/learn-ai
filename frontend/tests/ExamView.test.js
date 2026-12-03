@@ -77,7 +77,8 @@ describe('ExamView', () => {
     await answer(wrapper, { q1: 'a', q2: 'b' })
 
     expect(wrapper.get('[data-test="exam-score"]').text()).toContain('Not passed yet — 1/2 (50%)')
-    expect(wrapper.get('[data-test="correction-q2"]').text()).toContain('✗ Incorrect. Because q2.')
+    expect(wrapper.get('[data-test="correction-status-q2"]').text()).toBe('✗ Incorrect.')
+    expect(wrapper.get('[data-test="explanation-q2"]').text()).toBe('Why: Because q2.')
     expect(fetchMock).toHaveBeenCalledTimes(2) // pas de rechargement de la roadmap
 
     await wrapper.get('[data-test="exam-retry"]').trigger('click')
@@ -87,6 +88,52 @@ describe('ExamView', () => {
     expect(fetchMock.mock.calls[2][0]).toBe('/api/exams/python-basics')
     expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="option-q1-a"]').element.checked).toBe(false)
+  })
+
+  it('shows the given answer, the correct answer and the explanation of every question (story #39)', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+      .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+    const { wrapper } = await openExam()
+
+    await answer(wrapper, { q1: 'a', q2: 'b' })
+
+    // Bilan clair : statut, score, seuil et nombre d'erreurs.
+    expect(wrapper.get('[data-test="exam-status"]').text()).toBe('Course not validated')
+    expect(wrapper.get('[data-test="exam-status"]').classes()).toContain('exam-status--not-validated')
+    expect(wrapper.get('[data-test="exam-score"]').text()).toContain('1/2 (50%)')
+    expect(wrapper.get('[data-test="exam-threshold"]').text()).toBe('Pass mark: 80%.')
+    expect(wrapper.get('[data-test="exam-mistakes"]').text()).toBe('You missed 1 question: its correction is below.')
+    // Chaque question : réponse donnée (libellé de l'option), bonne réponse, explication.
+    expect(wrapper.get('[data-test="given-q1"]').text()).toBe('Your answer: q1 A')
+    expect(wrapper.get('[data-test="expected-q1"]').text()).toBe('Correct answer: q1 A')
+    expect(wrapper.get('[data-test="explanation-q1"]').text()).toBe('Why: Because q1.')
+    expect(wrapper.get('[data-test="given-q2"]').text()).toBe('Your answer: q2 B')
+    expect(wrapper.get('[data-test="expected-q2"]').text()).toBe('Correct answer: q2 A')
+    expect(wrapper.get('[data-test="correction-q2"]').classes()).toContain('exam-correction--wrong')
+    // Question ratée : lien vers la section du cours ; question réussie : pas de lien.
+    expect(wrapper.find('[data-test="review-section-q1"]').exists()).toBe(false)
+    const link = wrapper.get('[data-test="review-section-q2"] a')
+    expect(link.text()).toBe('Review this in the lesson: 2. Variables and types')
+    expect(link.attributes('href')).toBe('/courses/python-basics?section=2')
+    // Récapitulatif des sections à relire.
+    expect(wrapper.get('[data-test="review-2"]').text()).toBe('2. Variables and types (1 mistake)')
+    expect(wrapper.find('[data-test="review-1"]').exists()).toBe(false)
+  })
+
+  it('shows a validated status without sections to review when every answer is correct', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+      .mockReturnValueOnce(jsonResponse(200, sampleExamResult(true)))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
+    const { wrapper } = await openExam()
+
+    await answer(wrapper, { q1: 'a', q2: 'a' })
+
+    expect(wrapper.get('[data-test="exam-status"]').text()).toBe('Course validated')
+    expect(wrapper.get('[data-test="exam-mistakes"]').text()).toBe('Every answer is correct.')
+    expect(wrapper.find('[data-test="exam-review-sections"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test^="review-section-"]').exists()).toBe(false)
   })
 
   it('lists the missing prerequisites of a locked course', async () => {
@@ -146,7 +193,8 @@ describe('ExamView', () => {
     expect(url).toBe('/api/exams/python-basics/attempts')
     expect(JSON.parse(options.body)).toEqual({ answers: { q1: 'a', q2: 'a', s1: 'lambda' } })
     expect(wrapper.get('[data-test="exam-score"]').text()).toContain('2/3 (66%)')
-    expect(wrapper.get('[data-test="expected-s1"]').text()).toBe('Expected answer: def.')
+    expect(wrapper.get('[data-test="given-s1"]').text()).toBe('Your answer: lambda')
+    expect(wrapper.get('[data-test="expected-s1"]').text()).toBe('Correct answer: def')
     expect(wrapper.get('[data-test="correction-s1"]').text()).toContain('Functions start with')
     expect(wrapper.get('[data-test="answer-s1"]').classes()).toContain('exam-answer--wrong')
     expect(wrapper.get('[data-test="question-s1"]').attributes('disabled')).toBeDefined()
@@ -238,7 +286,10 @@ describe('ExamView', () => {
     expect(question.find('label b').exists()).toBe(false)
 
     await answer(wrapper, { q1: 'b' })
-    expect(wrapper.get('[data-test="correction-q1"] code').text()).toBe('eval()')
+    expect(wrapper.get('[data-test="explanation-q1"] code').text()).toBe('eval()')
+    // Bonne réponse affichée à la correction (story #39) : code en ligne, jamais interprété comme HTML.
+    expect(wrapper.get('[data-test="expected-q1"] code').text()).toBe('<b>x</b>')
+    expect(wrapper.find('[data-test="expected-q1"] b').exists()).toBe(false)
   })
 
   // --- Seuil de validation, délai après un échec, historique (story #23) ---

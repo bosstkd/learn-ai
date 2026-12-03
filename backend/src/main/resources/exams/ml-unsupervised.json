@@ -23,7 +23,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "Unsupervised methods find patterns in data that has no target."
+      "explanation": "Unsupervised methods find patterns in data that has no target.",
+      "section": 1
     },
     {
       "id": "kmeans",
@@ -47,7 +48,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "k-means needs the number of clusters k."
+      "explanation": "k-means needs the number of clusters k.",
+      "section": 2
     },
     {
       "id": "pca",
@@ -71,7 +73,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "PCA projects the data onto the directions of largest variance."
+      "explanation": "PCA projects the data onto the directions of largest variance.",
+      "section": 3
     },
     {
       "id": "anomaly",
@@ -95,7 +98,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Anomaly detection flags points that do not look like the rest."
+      "explanation": "Anomaly detection flags points that do not look like the rest.",
+      "section": 4
     },
     {
       "id": "scaling",
@@ -119,7 +123,8 @@
         }
       ],
       "correctOptionId": "c",
-      "explanation": "k-means assigns points by distance, so a column such as income in euros would outweigh age in years. Standardising gives each feature a comparable influence."
+      "explanation": "k-means assigns points by distance, so a column such as income in euros would outweigh age in years. Standardising gives each feature a comparable influence.",
+      "section": 1
     },
     {
       "id": "dbscan",
@@ -143,7 +148,8 @@
         }
       ],
       "correctOptionId": "d",
-      "explanation": "DBSCAN groups points in dense regions, so it finds clusters of any shape without needing k and labels isolated points as noise. k-means assumes roughly spherical clusters of similar size."
+      "explanation": "DBSCAN groups points in dense regions, so it finds clusters of any shape without needing k and labels isolated points as noise. k-means assumes roughly spherical clusters of similar size.",
+      "section": 2
     },
     {
       "id": "isolation",
@@ -167,7 +173,8 @@
         }
       ],
       "correctOptionId": "a",
-      "explanation": "Anomalies are few and different, so random thresholds separate them quickly. A short average path length in the trees therefore signals an unusual point."
+      "explanation": "Anomalies are few and different, so random thresholds separate them quickly. A short average path length in the trees therefore signals an unusual point.",
+      "section": 4
     },
     {
       "id": "tsne",
@@ -191,7 +198,8 @@
         }
       ],
       "correctOptionId": "b",
-      "explanation": "These non-linear methods place similar points close together in a 2D plot, which is useful for exploration. Distances between distant clusters are not reliable, so they are not a general preprocessing step."
+      "explanation": "These non-linear methods place similar points close together in a 2D plot, which is useful for exploration. Distances between distant clusters are not reliable, so they are not a general preprocessing step.",
+      "section": 3
     },
     {
       "id": "inertia",
@@ -200,7 +208,8 @@
       "acceptedAnswers": [
         "inertia"
       ],
-      "explanation": "k-means alternates assignment and centroid updates to reduce the inertia, and plotting it against k helps to find an elbow."
+      "explanation": "k-means alternates assignment and centroid updates to reduce the inertia, and plotting it against k helps to find an elbow.",
+      "section": 2
     },
     {
       "id": "silhouette",
@@ -210,21 +219,24 @@
         "silhouette score",
         "silhouette"
       ],
-      "explanation": "Without ground truth labels, the silhouette score is an internal measure of cluster quality that can guide the choice of k."
+      "explanation": "Without ground truth labels, the silhouette score is an internal measure of cluster quality that can guide the choice of k.",
+      "section": 2
     },
     {
       "id": "tf-kmeans-starts",
       "type": "TRUE_FALSE",
       "prompt": "K-means can give different clusters depending on its random starting centroids.",
       "correctOptionId": "true",
-      "explanation": "K-means only finds a local optimum, so it is usually run several times from different starts and the best result is kept."
+      "explanation": "K-means only finds a local optimum, so it is usually run several times from different starts and the best result is kept.",
+      "section": 2
     },
     {
       "id": "tf-pca-labels",
       "type": "TRUE_FALSE",
       "prompt": "PCA needs labelled data to find its principal components.",
       "correctOptionId": "false",
-      "explanation": "PCA only looks at the features: it finds the directions in which the data varies most, so it is an unsupervised method."
+      "explanation": "PCA only looks at the features: it finds the directions in which the data varies most, so it is an unsupervised method.",
+      "section": 3
     }
   ]
 }

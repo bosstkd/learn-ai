@@ -168,7 +168,9 @@ export function sampleTrueFalseQuestion(id = 't1', prompt = 'Python lists start 
 
 /** Correction telle que renvoyée par POST /api/exams/{id}/attempts. */
 export function sampleExamResult(passed = true, overrides = {}) {
-  const c = (questionId, ok) => ({ questionId, answer: ok ? 'a' : 'b', correctOptionId: 'a', expectedAnswer: null, correct: ok, explanation: `Because ${questionId}.` })
+  // Story #39 : chaque correction renvoie vers la section du cours qui enseigne la notion.
+  const sections = { q1: { order: 1, title: 'Why Python' }, q2: { order: 2, title: 'Variables and types' } }
+  const c = (questionId, ok) => ({ questionId, answer: ok ? 'a' : 'b', correctOptionId: 'a', expectedAnswer: null, correct: ok, explanation: `Because ${questionId}.`, section: sections[questionId] })
   return {
     courseId: 'python-basics', correct: passed ? 2 : 1, total: 2, scorePercent: passed ? 100 : 50, passThresholdPercent: 80,
     passed,

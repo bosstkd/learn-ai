@@ -13,9 +13,7 @@
       />
       <InlineText :text="o.label" />
     </label>
-    <p v-if="correction" class="hint" :data-test="`correction-${question.id}`">
-      {{ correction.correct ? t('exam.correct') : t('exam.incorrect') }} <InlineText :text="correction.explanation" />
-    </p>
+    <ExamCorrection v-if="correction" :question="question" :correction="correction" :course-id="courseId" />
   </fieldset>
 </template>
 
@@ -24,14 +22,17 @@
 // la réponse envoyée est l'identifiant de l'option choisie.
 import { t } from '../i18n'
 import InlineText from './InlineText.vue'
+import ExamCorrection from './ExamCorrection.vue'
 
 const props = defineProps({
   question: { type: Object, required: true },
   number: { type: Number, required: true },
   modelValue: { type: String, default: '' },
-  // Correction renvoyée par le serveur après l'envoi (null avant) : {correct, correctOptionId, answer, explanation}.
+  // Correction renvoyée par le serveur après l'envoi (null avant) : {correct, correctOptionId, answer, explanation, section}.
   correction: { type: Object, default: null },
-  disabled: { type: Boolean, default: false }
+  disabled: { type: Boolean, default: false },
+  // Cours de l'examen : lien de la correction vers la section à relire (story #39).
+  courseId: { type: String, default: '' }
 })
 defineEmits(['update:modelValue'])
 
