@@ -4,10 +4,15 @@
 Commandes :
   status                      état de chaque cours : type de relecture (human / ai-assisted), à jour ou non
   record <courseId>... --reviewer NOM --kind human|ai-assisted --notes TEXTE [--date AAAA-MM-JJ] [--append-notes]
-                              inscrit la relecture de la version ACTUELLE du cours et de son examen
-                              (empreintes SHA-256, date, relecteur, six points vérifiés, questions de l'examen)
+         [--sheet FICHE.md]   inscrit la relecture de la version ACTUELLE du cours et de son examen
+                              (empreintes SHA-256, date, relecteur, six points vérifiés, questions de l'examen) ;
+                              --kind human EXIGE --sheet : la fiche de relecture remplie (voir « sheet ») de CETTE
+                              version, toutes cases cochées « [x] » (story #95 : chaque affirmation vrai/faux et
+                              chaque lien question -> section confirmés un par un, inscrits dans
+                              « humanConfirmations ») ; avec plusieurs cours, --sheet désigne un DOSSIER de fiches
   check [--require-human]     code 1 si une entrée manque ou n'est plus à jour ; avec --require-human (diffusion
-                              publique), aussi si un cours n'a pas été relu par un humain
+                              publique), aussi si un cours n'a pas été relu par un humain ou si ses affirmations
+                              vrai/faux et ses liens question -> section n'ont pas tous été confirmés
   sheet [<courseId>...] [--out DOSSIER] [--pending]
                               fiche de relecture Markdown par cours pour l'expert humain (défaut : review-sheets/,
                               ignoré par git) : empreintes de la version relue, les six points, puis CHAQUE question
@@ -102,6 +107,14 @@ def key_takeaways(path):
     return sections
 
 
+CHECKBOX = re.compile(r"^- \[( |x|X)\] ")
+
+
+def checkbox_lines(text):
+    """Lignes à cocher d'une fiche, normalisées « - [ ] … » (cochées ou non), dans l'ordre."""
+    return [CHECKBOX.sub("- [ ] ", line.rstrip()) for line in text.splitlines() if CHECKBOX.match(line)]
+
+
 def sha256(path):
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -132,7 +145,41 @@ class Register:
                       and sorted(entry.get("examQuestionsReviewed", [])) == sorted(questions))
         return ("up-to-date" if up_to_date else "stale"), entry.get("reviewerKind", "?")
 
-    def record(self, course_id, reviewer, kind, notes, date, append=False):
+    def exam(self, course_id):
+        return json.loads((self.exams / f"{course_id}.json").read_text(encoding="utf-8"))
+
+    def to_confirm(self, course_id):
+        """Éléments qu'un expert humain doit confirmer un par un : affirmations vrai/faux, liens question -> section."""
+        questions = self.exam(course_id)["questions"]
+        return {
+            "trueFalseStatements": [q["id"] for q in questions if q.get("type") == "TRUE_FALSE"],
+            "sectionLinks": [q["id"] for q in questions if q.get("section") is not None],
+        }
+
+    def confirmed(self, course_id):
+        """Vrai si la relecture humaine à jour confirme TOUTES les affirmations vrai/faux et TOUS les liens."""
+        entry = self.data["courses"].get(course_id) or {}
+        given = entry.get("humanConfirmations") or {}
+        return all(sorted(given.get(k, [])) == sorted(v) for k, v in self.to_confirm(course_id).items())
+
+    def verify_sheet(self, course_id, text):
+        """Fiche remplie par l'expert : version actuelle, aucune case oubliée, toutes les cases de la fiche."""
+        course, exam, _ = self.current(course_id)
+        if course not in text or exam not in text:
+            raise SystemExit(f"{course_id}: the sheet is not the one of the current version "
+                             "(regenerate it with « sheet » and review again).")
+        unticked = [line for line in text.splitlines() if line.startswith("- [ ] ")]
+        if unticked:
+            raise SystemExit(f"{course_id}: {len(unticked)} box(es) not ticked in the sheet, first: {unticked[0]}")
+        expected, given = checkbox_lines(self.sheet(course_id)), checkbox_lines(text)
+        position = 0
+        for line in expected:
+            try:
+                position = given.index(line, position) + 1
+            except ValueError:
+                raise SystemExit(f"{course_id}: box missing from the sheet: {line}")
+
+    def record(self, course_id, reviewer, kind, notes, date, append=False, sheet=None):
         if course_id not in self.course_ids():
             raise SystemExit(f"Unknown course: {course_id}")
         if not reviewer.strip() or not notes.strip():
@@ -141,6 +188,11 @@ class Register:
             raise SystemExit(f"--kind must be one of {KINDS}")
         if kind == "human" and AI_MENTION.search(reviewer):
             raise SystemExit("A human review names the human reviewer (no AI mention in --reviewer).")
+        if kind == "human":
+            if sheet is None:
+                raise SystemExit("A human review requires --sheet: the review sheet of the current version, "
+                                 "every box ticked (python3 scripts/course-review.py sheet " + course_id + ").")
+            self.verify_sheet(course_id, Path(sheet).read_text(encoding="utf-8"))
         course, exam, questions = self.current(course_id)
         previous = self.data["courses"].get(course_id, {}).get("notes", "")
         if append and previous:
@@ -155,12 +207,15 @@ class Register:
             "notes": notes.strip(),
             "examQuestionsReviewed": questions,
         }
+        if kind == "human":
+            self.data["courses"][course_id]["humanConfirmations"] = self.to_confirm(course_id)
 
     def sheet(self, course_id):
         """Fiche de relecture (Markdown) de la version actuelle du cours et de son examen."""
         course, exam_sha, questions = self.current(course_id)
-        exam = json.loads((self.exams / f"{course_id}.json").read_text(encoding="utf-8"))
+        exam = self.exam(course_id)
         state, kind = self.state(course_id)
+        confirm = self.to_confirm(course_id)
         titles = section_titles(self.courses / f"{course_id}.md")
         lines = [
             f"# Review sheet: {course_id}",
@@ -169,6 +224,10 @@ class Register:
             f"- Exam file: `backend/src/main/resources/exams/{course_id}.json` (SHA-256 `{exam_sha}`)",
             f"- Current register entry: {state} ({kind or 'none'})",
             f"- Exam bank: {len(questions)} questions (5 are drawn at each attempt, with at least one short answer and one true/false statement)",
+            f"- To confirm one by one: {len(confirm['trueFalseStatements'])} true/false statement(s) and "
+            f"{len(confirm['sectionLinks'])} question-to-section link(s) (proposed automatically, never confirmed by a human)",
+            "",
+            "Tick every box as `- [x]` (comments may be added). The ticked sheet is required to record the review.",
             "",
             "## Course checklist",
             "",
@@ -206,11 +265,12 @@ class Register:
         lines += [
             "## Recording the review",
             "",
-            "Once every box is ticked (and the files corrected if needed, which changes their SHA-256), run:",
+            "Once every box is ticked (and the files corrected if needed, which changes their SHA-256: then",
+            "regenerate the sheet and review the changes again), run:",
             "",
             "```bash",
             f"python3 scripts/course-review.py record {course_id} --kind human --reviewer \"<your name>\" "
-            "--notes \"<what you checked and corrected>\"",
+            f"--notes \"<what you checked and corrected>\" --sheet review-sheets/{course_id}.md",
             "```",
             "",
         ]
@@ -233,12 +293,15 @@ def main(argv):
     rec.add_argument("--notes", required=True)
     rec.add_argument("--date", default=datetime.date.today().isoformat())
     rec.add_argument("--append-notes", action="store_true", help="ajoute --notes aux notes existantes")
+    rec.add_argument("--sheet", default=None,
+                     help="fiche de relecture remplie (toutes cases cochées), exigée pour --kind human ; "
+                          "dossier de fiches <courseId>.md avec plusieurs cours")
     chk = sub.add_parser("check")
     chk.add_argument("--require-human", action="store_true")
     sht = sub.add_parser("sheet")
     sht.add_argument("course_ids", nargs="*")
     sht.add_argument("--out", default=None, help="dossier de sortie (défaut : <dépôt>/review-sheets)")
-    sht.add_argument("--pending", action="store_true", help="seulement les cours sans relecture humaine à jour")
+    sht.add_argument("--pending", action="store_true", help="seulement les cours sans relecture humaine à jour (ou sans confirmation des vrai/faux et des liens)")
     args = parser.parse_args(argv)
 
     register = Register(args.root)
@@ -248,7 +311,8 @@ def main(argv):
             if course_id not in register.course_ids():
                 raise SystemExit(f"Unknown course: {course_id}")
         if args.pending:
-            ids = [c for c in ids if register.state(c) != ("up-to-date", "human")]
+            ids = [c for c in ids
+                   if register.state(c) != ("up-to-date", "human") or not register.confirmed(c)]
         out = Path(args.out) if args.out else Path(args.root) / "review-sheets"
         out.mkdir(parents=True, exist_ok=True)
         for course_id in ids:
@@ -257,24 +321,37 @@ def main(argv):
         return 0
     if args.command == "record":
         for course_id in args.course_ids:
-            register.record(course_id, args.reviewer, args.kind, args.notes, args.date, args.append_notes)
+            sheet = args.sheet
+            if sheet is not None and Path(sheet).is_dir():
+                sheet = str(Path(sheet) / f"{course_id}.md")
+            register.record(course_id, args.reviewer, args.kind, args.notes, args.date, args.append_notes, sheet)
             print(f"{course_id}: {args.kind} review recorded ({args.date}, {args.reviewer.strip()}).")
         register.save()
         return 0
 
     problems = []
     human = 0
+    pending_true_false = pending_links = 0
     for course_id in register.course_ids():
         state, kind = register.state(course_id)
         human += kind == "human" and state == "up-to-date"
+        if not (kind == "human" and state == "up-to-date" and register.confirmed(course_id)):
+            confirm = register.to_confirm(course_id)
+            pending_true_false += len(confirm["trueFalseStatements"])
+            pending_links += len(confirm["sectionLinks"])
         if args.command == "status":
             print(f"{course_id:32} {state:11} {kind}")
         if state != "up-to-date":
             problems.append(f"{course_id}: review {state}")
         elif args.command == "check" and args.require_human and kind != "human":
             problems.append(f"{course_id}: awaiting a human review (current: {kind})")
+        elif args.command == "check" and args.require_human and not register.confirmed(course_id):
+            problems.append(f"{course_id}: true/false statements or question-to-section links not confirmed "
+                            "by the human review (record it again with --sheet)")
     total = len(register.course_ids())
     print(f"{human}/{total} course(s) reviewed by a human in their current version.")
+    print(f"Awaiting a human confirmation: {pending_true_false} true/false statement(s), "
+          f"{pending_links} question-to-section link(s).")
     if args.command == "check":
         for problem in problems:
             print(problem, file=sys.stderr)

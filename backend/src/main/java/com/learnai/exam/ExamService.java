@@ -31,7 +31,8 @@ import org.springframework.stereotype.Service;
  * qui n'est fait qu'après ce contrôle, et une lecture n'est jamais retirée) ; un examen réussi valide le cours ({@link ProgressService#validateByExam}),
  * sur le même instantané de roadmap que le contrôle d'accès (2 lectures + 1 écriture).
  * <p>
- * Banque de questions (story #88) : chaque chargement TIRE {@link ExamDefinition#questionsPerAttempt()} questions
+ * Banque de questions LUE EN BASE ({@link ExamBank}, collection {@code exam_questions}, écrite au démarrage depuis
+ * les fichiers d'examen par {@link ExamBankSeeder}) ; chaque chargement TIRE {@link ExamDefinition#questionsPerAttempt()} questions
  * ({@link #draw}) : d'abord celles ratées à la dernière tentative, puis celles jamais posées à l'apprenant, puis
  * les moins récemment posées. Le tirage est conservé ({@link ExamDraw}, collection {@code exam_draws}) : l'envoi
  * doit répondre exactement à ces questions (sinon 409 {@link StaleExamException}), et il est oublié après la
@@ -52,7 +53,7 @@ public class ExamService {
     /** Score minimal (en %) pour réussir (story #23 : 80 %, soit 4 bonnes réponses sur 5) : {@code correct * 100 >= PASS_THRESHOLD_PERCENT * total}. */
     public static final int PASS_THRESHOLD_PERCENT = 80;
 
-    private final ExamCatalog catalog;
+    private final ExamBank bank;
     private final RoadmapService roadmapService;
     private final ProgressService progressService;
     private final ExamAttemptRepository attempts;
@@ -64,22 +65,22 @@ public class ExamService {
     private final Duration retryDelay;
 
     @Autowired
-    public ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
+    public ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                        ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
                        CourseReadingService readings, Clock clock,
                        @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay) {
-        this(catalog, roadmapService, progressService, attempts, draws, schedules, readings, clock, new Random(),
+        this(bank, roadmapService, progressService, attempts, draws, schedules, readings, clock, new Random(),
                 retryDelay);
     }
 
-    ExamService(ExamCatalog catalog, RoadmapService roadmapService, ProgressService progressService,
+    ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                 ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
                 CourseReadingService readings, Clock clock, RandomGenerator random, Duration retryDelay) {
         if (retryDelay == null || retryDelay.isNegative()) {
             throw new IllegalArgumentException("app.exams.retry-delay must be zero or positive");
         }
         this.retryDelay = retryDelay;
-        this.catalog = catalog;
+        this.bank = bank;
         this.roadmapService = roadmapService;
         this.progressService = progressService;
         this.attempts = attempts;
@@ -93,7 +94,7 @@ public class ExamService {
     public ExamResponse exam(String userId, String courseId) {
         RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
         CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap.current(), courseId);
-        ExamDefinition exam = catalog.find(courseId).orElseThrow(ExamNotFoundException::new);
+        ExamDefinition exam = bank.find(courseId).orElseThrow(ExamNotFoundException::new);
         // Story #22 : examen accessible une fois toutes les sections lues ; un cours déjà validé (examen ou
         // positionnement) reste accessible pour les révisions espacées.
         if (access.course().status() != Status.VALIDATED) {
@@ -122,7 +123,7 @@ public class ExamService {
 
     /** Historique des tentatives de l'apprenant sur l'examen du cours (sans contrôle d'accès : ses propres données). */
     public ExamHistory history(String userId, String courseId) {
-        catalog.find(courseId).orElseThrow(ExamNotFoundException::new);
+        bank.find(courseId).orElseThrow(ExamNotFoundException::new);
         return ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 clock.instant(), retryDelay);
     }
@@ -130,7 +131,7 @@ public class ExamService {
     public ExamResult submit(String userId, String courseId, Map<String, String> answers) {
         RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
         CourseService.requireAccessible(roadmap.current(), courseId);
-        ExamDefinition exam = catalog.find(courseId).orElseThrow(ExamNotFoundException::new);
+        ExamDefinition exam = bank.find(courseId).orElseThrow(ExamNotFoundException::new);
         ExamDraw drawn = draws.findById(ExamDraw.key(userId, courseId)).orElseThrow(StaleExamException::new);
         // Envoi concurrent d'un même tirage (deux onglets) : le second arrive après l'échec du premier.
         requireRetryAllowed(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),

@@ -55,6 +55,21 @@ function verificationToken(email) {
   throw new Error(`verification link for ${email} not found in the backend logs`)
 }
 
+/** Compte actif créé par l'API (inscription avec preuve de travail puis vérification de l'email). */
+async function registerAccount(request) {
+  const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`
+  // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
+  const csrf = await (await request.get('api/auth/csrf')).json()
+  const headers = { [csrf.headerName]: csrf.token }
+  const { challenge, difficulty } = await (await request.get('api/auth/register-challenge')).json()
+  const proof = { challenge, nonce: solve(challenge, difficulty) }
+  const register = await request.post('api/auth/register', { data: { email, password: PASSWORD, proof }, headers })
+  expect(register.status()).toBe(201)
+  const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) }, headers })
+  expect(verify.ok()).toBeTruthy()
+  return email
+}
+
 /** Une mesure : nouveau contexte (cache vide), réseau distant simulé, connexion puis 100 modules affichés. */
 async function measure(browser, baseURL, email) {
   const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true })
@@ -86,16 +101,7 @@ async function measure(browser, baseURL, email) {
 test('login then dashboard with 100 modules in under 2 seconds for a remote client (median, real MongoDB)',
   async ({ browser, request, baseURL }) => {
     test.setTimeout(60_000 + (RUNS + WARMUP) * 20_000)
-    const email = `e2e-${Date.now()}@example.com`
-    // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
-    const csrf = await (await request.get('api/auth/csrf')).json()
-    const headers = { [csrf.headerName]: csrf.token }
-    const { challenge, difficulty } = await (await request.get('api/auth/register-challenge')).json()
-    const proof = { challenge, nonce: solve(challenge, difficulty) }
-    const register = await request.post('api/auth/register', { data: { email, password: PASSWORD, proof }, headers })
-    expect(register.status()).toBe(201)
-    const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) }, headers })
-    expect(verify.ok()).toBeTruthy()
+    const email = await registerAccount(request)
 
     const timings = []
     for (let run = 0; run < WARMUP + RUNS; run++) {
@@ -108,4 +114,38 @@ test('login then dashboard with 100 modules in under 2 seconds for a remote clie
       `${NETWORK.downloadKbps}/${NETWORK.uploadKbps} kbit/s): median ${result} ms over ${RUNS} runs ` +
       `(min ${Math.min(...timings)}, max ${Math.max(...timings)})`)
     expect(result).toBeLessThan(MAX_MS)
+  })
+
+// Copie d'un exemple de code dans un VRAI navigateur (Chromium) : vrai clic sur le bouton « Copy » d'un cours
+// rédigé, vraie API Clipboard (permissions accordées au contexte), puis relecture du presse-papiers.
+test('the Copy button of a course code example puts the raw code in the real clipboard',
+  async ({ browser, request, baseURL }) => {
+    const email = await registerAccount(request)
+    const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true })
+    try {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL).origin })
+      const page = await context.newPage()
+      await page.goto('login')
+      await page.locator('[data-test="email"]').fill(email)
+      await page.locator('[data-test="password"]').fill(PASSWORD)
+      await page.locator('[data-test="submit"]').click()
+      await expect(page).toHaveURL(/\/roadmap$/)
+
+      await page.goto('courses/python-basics?section=1')
+      const block = page.locator('[data-test="code-block"]').first()
+      const button = block.locator('[data-test="code-copy"]')
+      await expect(button).toHaveText('Copy', { timeout: 15_000 })
+      const expected = await block.locator('pre code').textContent()
+      expect(expected.trim().length).toBeGreaterThan(0)
+
+      await page.evaluate(() => navigator.clipboard.writeText('nothing copied yet'))
+      await button.click()
+      await expect(button).toHaveText('Copied!')
+      await expect(button).toHaveAttribute('data-state', 'copied')
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected)
+      // retour au libellé après 2 s
+      await expect(button).toHaveText('Copy', { timeout: 5_000 })
+    } finally {
+      await context.close()
+    }
   })

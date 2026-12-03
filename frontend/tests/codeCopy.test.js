@@ -22,20 +22,23 @@ afterEach(() => {
 })
 
 describe('code blocks of a lesson', () => {
-  it('wraps every fenced block, highlighted, with a copy button', async () => {
+  it('wraps every code block (fenced or indented), highlighted, with a copy button', async () => {
     const div = document.createElement('div')
     div.innerHTML = await prepareMarkdown(SOURCE)
     const blocks = div.querySelectorAll('[data-test="code-block"]')
-    expect(blocks).toHaveLength(2)
-    const [python, plain] = blocks
+    expect(blocks).toHaveLength(3)
+    const [python, plain, indented] = blocks
     expect(python.querySelector('pre.hljs code.language-python .hljs-keyword').textContent).toBe('import')
     const button = python.querySelector('button[data-test="code-copy"]')
     expect(button.getAttribute('type')).toBe('button')
     expect(button.textContent).toBe('Copy')
     expect(button.getAttribute('aria-label')).toBe('Copy this code to the clipboard')
     expect(plain.querySelector('pre code').textContent).toBe('plain\n')
-    // un bloc indenté n'est pas un exemple délimité : pas de bouton
+    // un bloc indenté de 4 espaces a lui aussi son bouton (texte échappé, sans coloration)
+    expect(indented.querySelector('button[data-test="code-copy"]')).not.toBeNull()
+    expect(indented.querySelector('pre.hljs code.language-text').textContent).toBe('indented\n')
     expect(div.querySelectorAll('pre')).toHaveLength(3)
+    expect(div.querySelectorAll('[data-test="code-copy"]')).toHaveLength(3)
   })
 
   it('copies the raw code of the block in one click, then restores the label', async () => {
@@ -56,6 +59,19 @@ describe('code blocks of a lesson', () => {
     vi.advanceTimersByTime(2000)
     expect(button.text()).toBe('Copy')
     expect(button.attributes('data-state')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('copies the raw text of an indented block (escaped HTML restored)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const wrapper = await mountRendered('Example:\n\n    if a < b:\n        print("<b>")\n')
+    const buttons = wrapper.findAll('[data-test="code-copy"]')
+    expect(buttons).toHaveLength(1)
+    await buttons[0].trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('if a < b:\n    print("<b>")\n')
+    expect(wrapper.find('b').exists()).toBe(false)
     wrapper.unmount()
   })
 

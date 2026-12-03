@@ -77,6 +77,17 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.throws(() => median([]))
   })
 
+  test('le bouton Copy d\'un exemple de code est cliqué dans le vrai navigateur et le presse-papiers relu', () => {
+    const spec = read('e2e/tests/dashboard.spec.mjs')
+    assert.match(spec, /grantPermissions\(\['clipboard-read', 'clipboard-write'\]/)
+    assert.match(spec, /data-test="code-copy"/)
+    assert.match(spec, /button\.click\(\)/)
+    assert.match(spec, /navigator\.clipboard\.readText\(\)/)
+    assert.match(read('frontend/src/markdown.js'), /data-test="code-copy"/)
+    assert.match(read('backend/src/main/resources/courses/python-basics.md'), /^```python/m,
+      'le cours ouvert par le test contient un exemple de code délimité')
+  })
+
   test('scripts/e2e.sh : pile locale sans Docker (vrai MongoDB, backend, vite preview) ou pile Docker', () => {
     const script = read('scripts/e2e.sh')
     assert.match(script, /node "\$ROOT\/e2e\/generate-roadmap\.mjs" 100/)

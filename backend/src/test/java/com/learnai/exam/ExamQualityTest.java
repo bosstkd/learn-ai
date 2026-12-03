@@ -71,6 +71,46 @@ class ExamQualityTest {
         assertThat(problems).as("questions without an existing course section").isEmpty();
     }
 
+    private static List<CourseSection> sectionsOf(String courseId) throws IOException {
+        Resource md = new PathMatchingResourcePatternResolver().getResource("classpath:courses/" + courseId + ".md");
+        return CourseMarkdown.split(courseId, md.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Story #95 : la section liée enseigne vraiment la notion, au sens de {@link SectionRelevance} (elle partage
+     * les termes de la question, autant qu'au moins le tiers de la section la plus proche). Si une section est
+     * déplacée ou renumérotée, ce test échoue tant que le champ {@code section} de l'examen n'a pas été revu.
+     */
+    @Test
+    void everyQuestionSharesItsKeyTermsWithItsLinkedSection() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (ExamDefinition exam : exams.values()) {
+            List<CourseSection> sections = sectionsOf(exam.courseId());
+            for (ExamDefinition.Question q : exam.questions()) {
+                if (q.section() != null && !SectionRelevance.isRelevant(q, q.section(), sections)) {
+                    problems.add(exam.courseId() + "/" + q.id() + " -> section " + q.section() + ", shared terms "
+                            + java.util.Arrays.toString(SectionRelevance.scores(q, sections)));
+                }
+            }
+        }
+        assertThat(problems).as("questions linked to a section that does not teach them").isEmpty();
+    }
+
+    /** Le contrôle précédent détecte un décalage des numéros de section dans CHAQUE cours livré. */
+    @Test
+    void shiftingTheSectionNumbersOfAnyCourseIsDetected() throws IOException {
+        List<String> undetected = new ArrayList<>();
+        for (ExamDefinition exam : exams.values()) {
+            List<CourseSection> sections = sectionsOf(exam.courseId());
+            boolean detected = exam.questions().stream().anyMatch(q ->
+                    !SectionRelevance.isRelevant(q, q.section() % sections.size() + 1, sections));
+            if (!detected) {
+                undetected.add(exam.courseId());
+            }
+        }
+        assertThat(undetected).as("courses whose section renumbering would go unnoticed").isEmpty();
+    }
+
     @Test
     void theCorrectAnswerIsNotGivenAwayByItsLength() {
         int total = 0;

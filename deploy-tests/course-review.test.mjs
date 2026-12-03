@@ -43,6 +43,15 @@ function withRepo(fn) {
 }
 
 const run = (dir, ...args) => spawnSync('python3', [SCRIPT, '--root', dir, ...args], { encoding: 'utf8' })
+/** Fiche de relecture de la version actuelle, remplie par l'expert : toutes les cases cochées. */
+function tickedSheet(dir, course = 'intro') {
+  const out = join(dir, 'filled')
+  assert.equal(run(dir, 'sheet', course, '--out', out).status, 0)
+  const file = join(out, `${course}.md`)
+  writeFileSync(file, readFileSync(file, 'utf8').replaceAll('- [ ] ', '- [x] '))
+  return file
+}
+
 const register = (dir) => JSON.parse(readFileSync(join(dir, 'backend/src/main/resources/course-reviews.json'), 'utf8'))
 
 describe('scripts/course-review.py', () => {
@@ -72,9 +81,12 @@ describe('scripts/course-review.py', () => {
 
   test('a human review unlocks the public release until the course changes again', () => withRepo((dir) => {
     run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'First pass.')
-    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'Checked the maths.', '--append-notes')
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'Checked the maths.', '--append-notes', '--sheet', tickedSheet(dir))
     assert.equal(human.status, 0, human.stderr)
     assert.equal(register(dir).courses.intro.notes, 'First pass. Checked the maths.')
+    // Story #95 : affirmations vrai/faux et liens question -> section confirmés un par un par l'expert.
+    assert.deepEqual(register(dir).courses.intro.humanConfirmations,
+      { trueFalseStatements: ['t1'], sectionLinks: ['q1'] })
     const ok = run(dir, 'check', '--require-human')
     assert.equal(ok.status, 0, ok.stderr)
     assert.match(ok.stdout, /1\/1 course\(s\) reviewed by a human/)
@@ -85,8 +97,55 @@ describe('scripts/course-review.py', () => {
     assert.match(stale.stderr, /intro: review stale/)
   }))
 
+  test('a human review requires the review sheet of the current version with every box ticked', () => withRepo((dir) => {
+    const missing = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok')
+    assert.notEqual(missing.status, 0)
+    assert.match(missing.stderr, /requires --sheet/)
+
+    const file = tickedSheet(dir)
+    const filled = readFileSync(file, 'utf8')
+    // une case vrai/faux oubliée
+    writeFileSync(file, filled.replace('- [x] The statement is unambiguously true or false', '- [ ] The statement is unambiguously true or false'))
+    const unticked = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', file)
+    assert.notEqual(unticked.status, 0)
+    assert.match(unticked.stderr, /1 box\(es\) not ticked/)
+    // la case du lien question -> section supprimée de la fiche
+    writeFileSync(file, filled.replace(/- \[x\] The linked course section.*\n/, ''))
+    const removed = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', file)
+    assert.notEqual(removed.status, 0)
+    assert.match(removed.stderr, /box missing from the sheet: - \[ \] The linked course section/)
+    // fiche d'une version antérieure du cours
+    writeFileSync(file, filled)
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\n\n## One\n\nChanged.\n')
+    const old = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', file)
+    assert.notEqual(old.status, 0)
+    assert.match(old.stderr, /not the one of the current version/)
+    assert.deepEqual(register(dir).courses, {})
+
+    // dossier de fiches (plusieurs cours) : intro.md du dossier
+    const ok = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', dirname(tickedSheet(dir)))
+    assert.equal(ok.status, 0, ok.stderr)
+  }))
+
+  test('the public release requires the true/false statements and the section links to be confirmed', () => withRepo((dir) => {
+    run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', tickedSheet(dir))
+    assert.equal(run(dir, 'check', '--require-human').status, 0)
+    const status = run(dir, 'status')
+    assert.match(status.stdout, /Awaiting a human confirmation: 0 true\/false statement\(s\), 0 question-to-section link\(s\)/)
+
+    // ancienne entrée humaine (avant la story #95) : sans confirmations => diffusion refusée
+    const data = register(dir)
+    delete data.courses.intro.humanConfirmations
+    writeFileSync(join(dir, 'backend/src/main/resources/course-reviews.json'), JSON.stringify(data))
+    const release = run(dir, 'check', '--require-human')
+    assert.equal(release.status, 1)
+    assert.match(release.stderr, /intro: true\/false statements or question-to-section links not confirmed/)
+    assert.equal(run(dir, 'check').status, 0, 'hors diffusion publique, le registre reste valide')
+    assert.match(run(dir, 'status').stdout, /Awaiting a human confirmation: 1 true\/false statement\(s\), 1 question-to-section link\(s\)/)
+  }))
+
   test('a human review must name the human reviewer', () => withRepo((dir) => {
-    const refused = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'James (relecture assistée par IA)', '--notes', 'x')
+    const refused = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'James (relecture assistée par IA)', '--notes', 'x', '--sheet', tickedSheet(dir))
     assert.notEqual(refused.status, 0)
     assert.match(refused.stderr, /human reviewer/)
     assert.deepEqual(register(dir).courses, {})
@@ -131,7 +190,10 @@ describe('scripts/course-review.py', () => {
     assert.doesNotMatch(text, /not a section/)
 
     // --pending : un cours déjà relu par un humain n'a plus de fiche.
-    run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok')
+    assert.match(text, /To confirm one by one: 1 true\/false statement\(s\) and 1 question-to-section link\(s\)/)
+    assert.match(text, /--sheet review-sheets\/intro\.md/)
+    const ticked = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', tickedSheet(dir))
+    assert.equal(ticked.status, 0, ticked.stderr)
     const pending = run(dir, 'sheet', '--pending', '--out', join(dir, 'pending'))
     assert.equal(pending.status, 0, pending.stderr)
     assert.match(pending.stdout, /0 review sheet\(s\) written/)

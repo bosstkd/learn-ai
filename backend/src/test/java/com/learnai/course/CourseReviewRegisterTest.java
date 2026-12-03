@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
@@ -116,15 +117,68 @@ class CourseReviewRegisterTest {
         return Boolean.getBoolean("learnai.release") || "1".equals(System.getenv("LEARNAI_RELEASE"));
     }
 
-    /** Cours dont la version actuelle n'a pas encore été relue par un expert humain. */
-    static List<String> awaitingHumanReview() {
+    /**
+     * Cours dont la version actuelle n'a pas encore été relue par un expert humain, ou dont la relecture humaine
+     * ne confirme pas une à une ses affirmations vrai/faux et ses liens question -> section (story #95).
+     */
+    static List<String> awaitingHumanReview() throws IOException {
         List<String> pending = new ArrayList<>();
         for (String id : courseIds) {
-            if (!"human".equals(reviews.path(id).path("reviewerKind").asText())) {
+            if (!"human".equals(reviews.path(id).path("reviewerKind").asText()) || !confirmsEverything(id)) {
                 pending.add(id);
             }
         }
         return pending;
+    }
+
+    /** Éléments à confirmer un par un par l'expert : {@code trueFalseStatements} et {@code sectionLinks} (ids). */
+    static Map<String, List<String>> toConfirm(String courseId) throws IOException {
+        List<String> trueFalse = new ArrayList<>();
+        List<String> links = new ArrayList<>();
+        new ObjectMapper().readTree(EXAMS.resolve(courseId + ".json").toFile()).path("questions").forEach(q -> {
+            if ("TRUE_FALSE".equals(q.path("type").asText())) {
+                trueFalse.add(q.path("id").asText());
+            }
+            if (q.hasNonNull("section")) {
+                links.add(q.path("id").asText());
+            }
+        });
+        return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links);
+    }
+
+    static boolean confirmsEverything(String courseId) throws IOException {
+        JsonNode given = reviews.path(courseId).path("humanConfirmations");
+        for (Map.Entry<String, List<String>> expected : toConfirm(courseId).entrySet()) {
+            List<String> ids = new ArrayList<>();
+            given.path(expected.getKey()).forEach(n -> ids.add(n.asText()));
+            if (!new TreeSet<>(ids).equals(new TreeSet<>(expected.getValue())) || ids.size() != expected.getValue().size()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Story #95 : les confirmations ne figurent que dans une relecture HUMAINE (inscrite avec la fiche cochée,
+     * {@code record --kind human --sheet}) ; une relecture assistée par IA n'en porte jamais.
+     */
+    @Test
+    void onlyAHumanReviewConfirmsTheTrueFalseStatementsAndTheSectionLinks() throws IOException {
+        for (String id : courseIds) {
+            JsonNode review = reviews.path(id);
+            if (!"human".equals(review.path("reviewerKind").asText())) {
+                assertThat(review.has("humanConfirmations")).as(id + ": confirmations without a human review").isFalse();
+            }
+        }
+        // 50 affirmations vrai/faux (2 par cours) et 300 liens à confirmer dans les cours livrés
+        int trueFalse = 0;
+        int links = 0;
+        for (String id : courseIds) {
+            trueFalse += toConfirm(id).get("trueFalseStatements").size();
+            links += toConfirm(id).get("sectionLinks").size();
+        }
+        assertThat(trueFalse).isEqualTo(2 * courseIds.size());
+        assertThat(links).isEqualTo(12 * courseIds.size());
     }
 
     /**
@@ -133,11 +187,11 @@ class CourseReviewRegisterTest {
      * {@link #everyCourseHasAReviewOfItsCurrentVersion}). Sans ce réglage, le test est ignoré.
      */
     @Test
-    void publicReleaseRequiresAHumanReviewOfEveryCourse() {
+    void publicReleaseRequiresAHumanReviewOfEveryCourse() throws IOException {
         Assumptions.assumeTrue(releaseCheck(), "not a public release build ("
                 + awaitingHumanReview().size() + " course(s) awaiting a human review)");
         assertThat(awaitingHumanReview())
-                .as("record a human review with scripts/course-review.py record <courseId> --kind human ...")
+                .as("record a human review with scripts/course-review.py record <courseId> --kind human --sheet ...")
                 .isEmpty();
     }
 
