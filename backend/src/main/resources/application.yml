@@ -119,6 +119,11 @@ app:
     alert:
       to: ${MAIL_ALERT_TO:}
       interval: ${MAIL_ALERT_INTERVAL:PT1H}
+      # Canal indépendant du SMTP (recommandé) : webhook entrant (Slack, Mattermost, ntfy…) recevant un POST JSON
+      # {"text", "reason", "service", "at"} ; prévient aussi quand l'email d'alerte lui-même échoue (SMTP en panne).
+      # Secret possible dans l'URL : .env uniquement. Vide = pas de webhook.
+      webhook-url: ${MAIL_ALERT_WEBHOOK_URL:}
+      webhook-timeout: ${MAIL_ALERT_WEBHOOK_TIMEOUT:PT10S}
   roadmap:
     # Chargement idempotent des roadmaps au démarrage (script d'initialisation) : un fichier JSON par roadmap.
     # ROADMAP_SEED_FILE (ancien nom, un seul fichier) reste accepté.

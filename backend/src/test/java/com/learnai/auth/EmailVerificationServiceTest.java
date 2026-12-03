@@ -177,4 +177,14 @@ class EmailVerificationServiceTest {
         assertThatThrownBy(() -> new EmailVerificationService(repo, mailer, Clock.systemUTC(),
                 Duration.ZERO, Duration.ofMinutes(1), "https://x.org/")).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void aLoopbackPublicUrlIsDetectedAsUsableOnlyOnThisMachine() {
+        // docker-compose.devpilot.yml sans APP_PUBLIC_URL : avertissement au démarrage, l'email porte le code.
+        assertThat(EmailVerificationService.isLocalOnly("http://localhost:8080/test/learn-ai/")).isTrue();
+        assertThat(EmailVerificationService.isLocalOnly("http://127.0.0.1/")).isTrue();
+        assertThat(EmailVerificationService.isLocalOnly("http://[::1]:8080/")).isTrue();
+        assertThat(EmailVerificationService.isLocalOnly("https://learn.example.org/test/learn-ai/")).isFalse();
+        assertThat(EmailVerificationService.isLocalOnly("https://localhost.example.org/")).isFalse();
+    }
 }

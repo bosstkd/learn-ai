@@ -35,6 +35,7 @@ describe('Forgotten password', () => {
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com' })
     expect(wrapper.get('[data-test="forgot-sent"]').text()).toBe('If an account exists for ada@example.com, a link to choose a new password is on its way.')
+    expect(wrapper.get('[data-test="enter-code"]').attributes('href')).toBe('/reset-password')
   })
 
   it('checks the email before calling the server and shows server errors', async () => {
@@ -124,9 +125,26 @@ describe('Password reset link', () => {
     expect(wrapper.get('[data-test="new-password-error"]').text()).toBe('Password must contain a letter and a digit.')
   })
 
-  it('explains that a link without token is incomplete', async () => {
-    const { wrapper } = await mountAt('/reset-password')
-    expect(wrapper.find('[data-test="reset-invalid"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="reset-form"]').exists()).toBe(false)
+  it('accepts the code pasted from the email when the link cannot be opened', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, authResponse()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+    const { wrapper, router } = await mountAt('/reset-password')
+    expect(wrapper.find('[data-test="reset-code-intro"]').exists()).toBe(true)
+
+    await choose(wrapper, 'brand new password 2')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="reset-code-error"]').text()).toBe('Please paste the code from the email.')
+
+    await wrapper.get('[data-test="reset-code"]').setValue('  code_FROM-mail \n')
+    await choose(wrapper, 'brand new password 2')
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ token: 'code_FROM-mail', newPassword: 'brand new password 2' })
+    expect(router.currentRoute.value.name).toBe('roadmap')
+  })
+
+  it('does not ask for a code when the link carries it', async () => {
+    const { wrapper } = await mountAt('/reset-password?token=abc123')
+    expect(wrapper.find('[data-test="reset-code"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="reset-code-intro"]').exists()).toBe(false)
   })
 })

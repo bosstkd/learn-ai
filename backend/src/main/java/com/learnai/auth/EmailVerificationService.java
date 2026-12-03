@@ -56,6 +56,27 @@ public class EmailVerificationService {
         this.tokenTtl = tokenTtl;
         this.resendCooldown = resendCooldown;
         this.publicUrl = normalizeBase(publicUrl);
+        if (isLocalOnly(this.publicUrl)) {
+            org.slf4j.LoggerFactory.getLogger(EmailVerificationService.class).warn("APP_PUBLIC_URL ({}) points to "
+                    + "this machine: the links in the emails only open here; elsewhere users paste the code copied "
+                    + "in the email. Set APP_PUBLIC_URL to the public address of the interface.", this.publicUrl);
+        }
+    }
+
+    /** Hôte de boucle locale ({@code localhost}, {@code 127.x}, {@code [::1]}) : lien inutilisable ailleurs. */
+    static boolean isLocalOnly(String url) {
+        String host;
+        try {
+            host = java.net.URI.create(url).getHost();
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        if (host == null) {
+            return false;
+        }
+        host = host.toLowerCase(java.util.Locale.ROOT);
+        return host.equals("localhost") || host.endsWith(".localhost") || host.startsWith("127.")
+                || host.equals("[::1]") || host.equals("::1");
     }
 
     /**

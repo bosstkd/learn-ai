@@ -69,10 +69,40 @@ describe('VerifyEmailView', () => {
     const { wrapper } = await mountAt('/verify-email')
     await flushPromises()
 
-    expect(wrapper.get('[data-test="verify-error"]').text()).toContain('invalid or has expired')
+    expect(wrapper.find('[data-test="verify-error"]').exists()).toBe(false)
     await wrapper.get('[data-test="resend-form"]').trigger('submit')
     await flushPromises()
     expect(wrapper.find('[data-test="resend-error"]').exists()).toBe(true)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('confirms the email with the code pasted from the email when the link cannot be opened', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(400, {
+        message: 'This verification link is invalid or has expired.',
+        errors: { token: 'This verification link is invalid or has expired.' }
+      }))
+      .mockReturnValueOnce(jsonResponse(200, authResponse()))
+      .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
+    const { wrapper, router, auth } = await mountAt('/verify-email')
+    await flushPromises()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-test="verify-code-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="verify-code-error"]').text()).toBe('Please paste the code from the email.')
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-test="verify-code"]').setValue('wrong')
+    await wrapper.get('[data-test="verify-code-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="verify-error"]').text()).toContain('invalid or has expired')
+
+    await wrapper.get('[data-test="verify-code"]').setValue('  abc_DEF-123 ')
+    await wrapper.get('[data-test="verify-code-form"]').trigger('submit')
+    await flushPromises()
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ token: 'abc_DEF-123' })
+    expect(auth.isAuthenticated).toBe(true)
+    expect(router.currentRoute.value.name).toBe('placement')
   })
 })

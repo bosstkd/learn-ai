@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.learnai.placement.PlacementResultStepIdMigration;
 import com.learnai.placement.PlacementResultVersionMigration;
-import com.learnai.mail.OutboxLinkSealingMigration;
 import com.learnai.support.InMemoryMongo;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -37,12 +36,13 @@ class DataMigrationRunnerIntegrationTest {
     void migrationsRanAtStartupAreJournaledAndNotRunAgain() {
         assertThat(runner.known()).containsExactly(PlacementResultStepIdMigration.ID,
                 PlacementResultVersionMigration.ID, com.learnai.auth.UncheckedPasswordSessionsMigration.ID,
-                OutboxLinkSealingMigration.ID, com.learnai.placement.PlacementResultErrorToleranceMigration.ID,
+                com.learnai.placement.PlacementResultErrorToleranceMigration.ID,
                 com.learnai.placement.PlacementKeyMigration.ID,
                 com.learnai.placement.PlacementResultExactVersionMigration.ID,
                 com.learnai.exam.ExamReviewScheduleMigration.ID);
-        assertThat(runner.known()).as("migration 005 retirée (story #90)")
-                .doesNotContain(com.learnai.progress.LegacyProgressFormatGuard.REMOVED_MIGRATION);
+        assertThat(runner.known()).as("migrations 005 (story #90) et 006 (story #91) retirées")
+                .doesNotContain(com.learnai.progress.LegacyProgressFormatGuard.REMOVED_MIGRATION,
+                        com.learnai.mail.UnsealedOutboxPurge.REMOVED_MIGRATION);
         assertThat(runner.applied()).containsAll(runner.known());
         assertThat(runner.runPending()).isEmpty();
 

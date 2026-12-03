@@ -195,6 +195,32 @@ class RealMongoIntegrationTest {
         }
     }
 
+    /** Story #91 : le garde-fou de l'ancien format de progression lit des index épars, jamais la collection. */
+    @Test
+    void theLegacyProgressGuardUsesItsSparseIndexes() {
+        new com.learnai.progress.LegacyProgressFormatGuard(mongo).check();
+        Map<String, Document> progressIndexes = indexes("course_progress");
+        org.assertj.core.api.Assertions.assertThat(progressIndexes.get(
+                com.learnai.progress.LegacyProgressFormatGuard.SOURCE_INDEX).getBoolean("sparse")).isTrue();
+        org.assertj.core.api.Assertions.assertThat(progressIndexes.get(
+                com.learnai.progress.LegacyProgressFormatGuard.STATUS_BEFORE_PLACEMENT_INDEX).getBoolean("sparse"))
+                .isTrue();
+        var progress = mongo.getCollection("course_progress");
+        progress.insertOne(new Document("userId", "guard-explain").append("courseId", "c").append("status", "STARTED"));
+        try {
+            List<String> expected = List.of(com.learnai.progress.LegacyProgressFormatGuard.SOURCE_INDEX,
+                    com.learnai.progress.LegacyProgressFormatGuard.STATUS_BEFORE_PLACEMENT_INDEX);
+            List<org.bson.conversions.Bson> filters = com.learnai.progress.LegacyProgressFormatGuard.legacyFilters();
+            for (int i = 0; i < filters.size(); i++) {
+                Document plan = progress.find(filters.get(i)).limit(1).explain();
+                org.assertj.core.api.Assertions.assertThat(plan.toJson()).contains("IXSCAN")
+                        .contains(expected.get(i)).doesNotContain("COLLSCAN");
+            }
+        } finally {
+            progress.deleteMany(new Document("userId", "guard-explain"));
+        }
+    }
+
     /** Filtre des anciennes clés de positionnement ($not + $regex, ObjectId compris) sur le vrai serveur. */
     @Test
     void legacyPlacementKeysAreFoundAndRenamedOnARealServer() {

@@ -423,6 +423,10 @@ class PlacementIntegrationTest {
     void legacyProgressFormatIsNoLongerConvertedAndBlocksStartup() {
         // Migration 005 retirée : la base courante est propre, une ancienne sauvegarde est refusée explicitement.
         legacyGuard.check();
+        java.util.List<String> indexNames = mongoTemplate.getCollection("course_progress").listIndexes()
+                .map(d -> d.getString("name")).into(new java.util.ArrayList<>());
+        org.assertj.core.api.Assertions.assertThat(indexNames).as("contrôle indexé (story #91)")
+                .contains(LegacyProgressFormatGuard.SOURCE_INDEX, LegacyProgressFormatGuard.STATUS_BEFORE_PLACEMENT_INDEX);
         var raw = mongoTemplate.getCollection("course_progress");
         for (Document legacy : java.util.List.of(
                 new Document("userId", userId).append("courseId", "python-basics").append("status", "VALIDATED")

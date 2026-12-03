@@ -13,6 +13,7 @@
         {{ t('register.emailNotSentBefore') }}
         <strong data-test="registered-email">{{ registered.email }}</strong>{{ t('register.emailNotSentAfter') }}
       </div>
+      <p><RouterLink :to="{ name: 'verify-email' }" data-test="enter-code">{{ t('register.enterCode') }}</RouterLink></p>
       <ResendVerification :email="registered.email" />
       <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('register.goToLogin') }}</RouterLink></p>
     </div>

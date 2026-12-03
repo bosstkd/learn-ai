@@ -96,6 +96,7 @@ describe('RegisterView', () => {
     expect(auth.isAuthenticated).toBe(false)
     expect(localStorage.getItem('learnai.session')).toBeNull()
     expect(wrapper.get('[data-test="check-inbox"]').text()).toContain('Check your inbox')
+    expect(wrapper.get('[data-test="enter-code"]').attributes('href')).toBe('/verify-email')
     expect(wrapper.get('[data-test="registered-email"]').text()).toBe('ada@example.com')
     expect(wrapper.find('[data-test="email-sent"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="password"]').exists()).toBe(false)

@@ -5,6 +5,7 @@
       <!-- Message identique que le compte existe ou non (aucune énumération). -->
       <p class="notice" role="status" data-test="forgot-sent">{{ t('forgotPassword.sent', { email: sentTo }) }}</p>
       <p class="hint">{{ t('forgotPassword.sentHint') }}</p>
+      <p><RouterLink :to="{ name: 'reset-password' }" data-test="enter-code">{{ t('forgotPassword.enterCode') }}</RouterLink></p>
     </template>
     <template v-else>
       <p>{{ t('forgotPassword.intro') }}</p>

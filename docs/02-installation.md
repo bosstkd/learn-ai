@@ -68,7 +68,9 @@
 | `MAIL_VOLUME_MAX` | `500` | Plafond global d'emails mis en file par fenêtre, toutes adresses IP et instances confondues ; au-delà, emails refusés et exploitant alerté. `0` = sans plafond |
 | `MAIL_VOLUME_WINDOW` | `PT1H` | Durée de la fenêtre fixe du plafond global |
 | `MAIL_ALERT_TO` | vide | Adresse de l'exploitant prévenue par email quand un email est abandonné ou que le plafond global est atteint. Vide : métriques et journal seulement |
-| `MAIL_ALERT_INTERVAL` | `PT1H` | Au plus une alerte par motif (abandon, plafond) et par intervalle |
+| `MAIL_ALERT_INTERVAL` | `PT1H` | Au plus une alerte par motif (abandon, plafond) et par intervalle, tous canaux confondus |
+| `MAIL_ALERT_WEBHOOK_URL` | vide | Canal d'alerte **indépendant du serveur SMTP** (recommandé) : URL `http(s)://` absolue d'un webhook entrant (Slack, Mattermost, Rocket.Chat, ntfy…) qui reçoit un `POST` JSON `{"text", "reason", "service", "at"}` pour chaque alerte (motifs `abandoned`, `volume-limit`, et `alert-abandoned` quand l'email d'alerte lui-même n'a pas pu partir, SMTP en panne). L'URL contient souvent un secret : `.env` uniquement. Valeur invalide : démarrage refusé |
+| `MAIL_ALERT_WEBHOOK_TIMEOUT` | `PT10S` | Délai maximal d'un appel au webhook (asynchrone : aucune requête utilisateur n'attend) ; échec journalisé en erreur |
 | `MAIL_RETRY_DELAY` | `PT1M` | Délai avant la première nouvelle tentative, doublé à chaque échec (1, 2, 4, 8, 16 min par défaut) |
 | `MAIL_OUTBOX_POLL_INTERVAL` | `PT30S` | Intervalle de reprise des emails dus (nouvelles tentatives, envois interrompus par un redémarrage) |
 | `EMAIL_VERIFICATION_TTL` | `P1D` | Durée de validité d'un lien de vérification |
@@ -112,7 +114,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `MAIL_PASSWORD` | vide | Transmis au backend. **À définir dans `.env`** : sans lui, l'envoi échoue et aucun nouveau compte ne peut être activé. |
 | `MAIL_PROTOCOL`, `MAIL_AUTH`, `MAIL_STARTTLS`, `MAIL_SSL`, `MAIL_DEBUG`, `MAIL_FROM_NAME`, `EMAIL_VERIFICATION_TTL` | voir backend (`MAIL_DEBUG` : `false`) | Transmis au backend |
 | `APP_PUBLIC_URL` | `https://${TLS_SERVER_NAME}:${HTTPS_PORT}${BASE_HREF}` (recette, soit `https://localhost:443/`), `http://localhost:8080/test/learn-ai/` (test) | Transmis au backend (base des liens des emails, URL absolue obligatoire) |
-| `MAIL_VOLUME_MAX`, `MAIL_VOLUME_WINDOW`, `MAIL_ALERT_TO`, `MAIL_ALERT_INTERVAL` | voir backend | Transmis au backend (plafond global d'emails, alertes à l'exploitant) |
+| `MAIL_VOLUME_MAX`, `MAIL_VOLUME_WINDOW`, `MAIL_ALERT_TO`, `MAIL_ALERT_INTERVAL`, `MAIL_ALERT_WEBHOOK_URL` | voir backend | Transmis au backend (plafond global d'emails, alertes à l'exploitant) |
 | `TRUSTED_PROXIES` | vide (recette), `10.0.0.0/8 172.16.0.0/12 192.168.0.0/16` (test) | Transmis au conteneur web (adresse cliente réelle derrière un proxy amont) |
 | `MONGO_IMAGE` | `mongo:4.4` (choisie automatiquement par `scripts/deploy.sh`) | Image MongoDB. 4.4 n'est plus maintenue mais ne requiert pas l'instruction CPU AVX ; **cible : `mongo:7`** sur un processeur compatible (voir « Passer à MongoDB 7 »). |
 | `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
@@ -266,7 +268,7 @@ MAIL_PASSWORD=<mot de passe de la boîte d'envoi>
 
 Sans `MAIL_PASSWORD`, les inscriptions aboutissent mais l'email de vérification n'est pas envoyé (nouvelles tentatives puis abandon, erreurs dans le journal du backend) et les nouveaux comptes ne peuvent pas être activés.
 
-Surveillance des emails : renseigner `MAIL_ALERT_TO` (adresse de l'exploitant) pour être prévenu par email d'un email abandonné ou du plafond global atteint (si le serveur SMTP est en panne, l'alerte échoue aussi : surveiller alors le journal). Les compteurs se lisent depuis le conteneur backend :
+Surveillance des emails : renseigner `MAIL_ALERT_WEBHOOK_URL` (webhook entrant d'une messagerie d'équipe ou d'un service de notification) pour être prévenu d'un email abandonné ou du plafond global atteint **même si le serveur SMTP est en panne** (ce canal prévient aussi quand l'email d'alerte lui-même échoue), et/ou `MAIL_ALERT_TO` (adresse de l'exploitant, alerte par email : elle passe par le même serveur SMTP et échoue avec lui). Sans webhook, le backend l'écrit en avertissement au démarrage. Les compteurs se lisent depuis le conteneur backend :
 
 ```bash
 docker compose exec backend bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /actuator/metrics/learnai.mail.abandoned HTTP/1.0\r\n\r\n" >&3; cat <&3'
@@ -367,7 +369,7 @@ docker compose -f docker-compose.devpilot.yml up -d --build
 
 Même pile, mais `web` écoute en HTTP sur le port 8080 (déclaré avec `expose`, aucun port publié) : un reverse proxy HTTPS amont doit être placé devant. L'interface est construite pour le préfixe `/test/learn-ai/` ; le proxy doit retirer ce préfixe avant de transmettre la requête.
 
-Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (fichier `.env` ou variables de DevPilot) pour que les emails de vérification partent. Le lien envoyé est fixé par `APP_PUBLIC_URL` (URL absolue, jamais l'en-tête `Host`) : par défaut `http://localhost:8080/test/learn-ai/verify-email?token=…` ; fournir l'adresse publique de l'environnement de test (ex. `APP_PUBLIC_URL=https://hôte-de-test/test/learn-ai/`) pour que les liens reçus soient directement utilisables.
+Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (fichier `.env` ou variables de DevPilot) pour que les emails de vérification partent. Le lien envoyé est fixé par `APP_PUBLIC_URL` (URL absolue, jamais l'en-tête `Host`) : par défaut `http://localhost:8080/test/learn-ai/verify-email?token=…` ; fournir l'adresse publique de l'environnement de test (ex. `APP_PUBLIC_URL=https://hôte-de-test/test/learn-ai/`) pour que les liens reçus soient directement cliquables. Sans elle, les emails restent utilisables : ils contiennent aussi un **code** (le jeton du lien) à coller sur la page de l'interface ouverte par **The link does not open? Enter the code from the email** (écran « Check your inbox » après l'inscription, ou après une demande de nouveau mot de passe) ; le backend signale au démarrage (avertissement) une `APP_PUBLIC_URL` qui désigne la machine locale.
 
 ## Sauvegarde et restauration
 

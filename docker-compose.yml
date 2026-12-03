@@ -76,6 +76,9 @@ services:
       MAIL_VOLUME_WINDOW: ${MAIL_VOLUME_WINDOW:-PT1H}
       MAIL_ALERT_TO: ${MAIL_ALERT_TO:-}
       MAIL_ALERT_INTERVAL: ${MAIL_ALERT_INTERVAL:-PT1H}
+      # Canal d'alerte INDÉPENDANT du SMTP (prévient aussi quand le SMTP est en panne) : webhook entrant
+      # (Slack, Mattermost, ntfy…) ; l'URL contient souvent un secret : .env uniquement. Vide = pas de webhook.
+      MAIL_ALERT_WEBHOOK_URL: ${MAIL_ALERT_WEBHOOK_URL:-}
       # Adresse publique de l'interface pour les liens des emails : URL absolue OBLIGATOIRE (un chemin seul est
       # refusé au démarrage) ; par défaut le nom et le port HTTPS publics ci-dessous.
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${TLS_SERVER_NAME:-localhost}:${HTTPS_PORT:-443}${BASE_HREF:-/}}

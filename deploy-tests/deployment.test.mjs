@@ -176,8 +176,13 @@ describe('docker compose', () => {
       assert.equal(env.MAIL_VOLUME_MAX, '500')
       assert.equal(env.MAIL_VOLUME_WINDOW, 'PT1H')
       assert.equal(env.MAIL_ALERT_TO, '')
+      assert.equal(env.MAIL_ALERT_WEBHOOK_URL, '', 'canal indépendant du SMTP, vide par défaut (aucun secret)')
     }
     assert.equal(devpilot({ MAIL_ALERT_TO: 'ops@example.org' }).MAIL_ALERT_TO, 'ops@example.org')
+    for (const env of [recette, devpilot]) {
+      assert.equal(env({ MAIL_ALERT_WEBHOOK_URL: 'https://hooks.example.org/x' }).MAIL_ALERT_WEBHOOK_URL,
+        'https://hooks.example.org/x')
+    }
   })
 
   test('docker-compose.devpilot.yml : web en HTTP sur 8080 (expose), aucun port publié', () => {

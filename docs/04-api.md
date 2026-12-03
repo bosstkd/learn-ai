@@ -73,7 +73,7 @@ Limitation de débit : au plus 10 requêtes (`REGISTER_MAX_ATTEMPTS`) par adress
 
 ## POST /api/auth/verify-email
 
-Confirme l'adresse email avec le jeton du lien reçu et ouvre une session. Accès public.
+Confirme l'adresse email avec le jeton du lien reçu et ouvre une session. Accès public. L'email recopie aussi ce jeton sous forme de code à coller (page `verify-email` de l'interface) : même valeur, même route. Il en va de même pour `reset-password`.
 
 ```json
 { "token": "jeton reçu dans le lien" }

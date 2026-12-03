@@ -60,11 +60,14 @@ export const messages = {
     'forgotPassword.submitting': 'Sending…',
     'forgotPassword.sent': 'If an account exists for {email}, a link to choose a new password is on its way.',
     'forgotPassword.sentHint': 'The link can be used once and expires in 1 hour. Check your spam folder if it does not arrive.',
+    'forgotPassword.enterCode': 'The link does not open? Enter the code from the email',
 
     'resetPassword.title': 'Choose a new password',
     'resetPassword.intro': 'Once your password is changed, every session on your other devices is closed.',
     'resetPassword.submit': 'Save my new password',
-    'resetPassword.invalidLink': 'This password reset link is incomplete. Please request a new one.',
+    'resetPassword.codeIntro': 'Link not working? Paste the code from the email below.',
+    'resetPassword.code': 'Code from the email',
+    'resetPassword.codeRequired': 'Please paste the code from the email.',
     'resetPassword.requestNew': 'Request a new link',
 
     'register.title': 'Create your account',
@@ -76,6 +79,7 @@ export const messages = {
     'register.emailNotSentBefore': 'We could not send the email to',
     'register.emailNotSentAfter': '. Please try again.',
     'register.goToLogin': 'Go to log in',
+    'register.enterCode': 'The link does not open? Enter the code from the email',
     'register.submitting': 'Creating account…',
     'register.submit': 'Create account',
     'register.haveAccount': 'Already have an account?',
@@ -83,8 +87,11 @@ export const messages = {
 
     'verify.title': 'Email confirmation',
     'verify.pending': 'Confirming your email address…',
-    'verify.invalidLink': 'This verification link is invalid or has expired.',
     'verify.resendIntro': 'Enter your email to receive a new confirmation link.',
+    'verify.codeIntro': 'Link not working? Paste the code from the email to confirm your address.',
+    'verify.code': 'Code from the email',
+    'verify.codeSubmit': 'Confirm my email',
+    'verify.codeRequired': 'Please paste the code from the email.',
 
     'resend.done': 'If this account still needs to be confirmed, a new link is on its way. Check your inbox (and your spam folder).',
     'resend.sending': 'Sending…',

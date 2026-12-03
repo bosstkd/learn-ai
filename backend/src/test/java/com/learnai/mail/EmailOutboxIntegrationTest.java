@@ -363,22 +363,26 @@ class EmailOutboxIntegrationTest {
     }
 
     @Test
-    void clearLinksQueuedBeforeEncryptionAreSealedByMigration006() {
+    void clearLinksQueuedBeforeEncryptionAreNeverSentAndDeletedAtStartup() {
+        // Migration 006 retirée : plus besoin qu'elle soit inscrite au journal de chaque environnement.
         var raw = mongo.getCollection("email_outbox");
         String id = OutboxEmail.key(EmailKind.VERIFICATION, TO);
         raw.insertOne(new org.bson.Document("_id", id).append("kind", "VERIFICATION").append("to", TO)
                 .append("link", "https://x.org/verify-email?token=OLD").append("attempts", 0)
                 .append("createdAt", java.util.Date.from(NOW)).append("nextAttemptAt", java.util.Date.from(NOW))
                 .append("expiresAt", java.util.Date.from(NOW.plus(1, ChronoUnit.DAYS))));
+        mailer.failures = 1; // email chiffré resté en file (nouvel essai plus tard)
+        outbox(6).enqueue(new OutgoingEmail(EmailKind.VERIFICATION, "bob@example.com",
+                "https://x.org/verify-email?token=N", NOW.plus(Duration.ofHours(1))));
         EmailOutbox outbox = outbox(6);
-        assertThat(outbox.deliverDue()).as("pas envoyé tant qu'il est en clair").isZero();
+        assertThat(outbox.deliverDue()).as("jamais envoyé tant qu'il est en clair").isZero();
 
-        OutboxLinkSealingMigration migration = new OutboxLinkSealingMigration(mongo, sealer);
-        assertThat(migration.migrate()).isEqualTo(1);
-        assertThat(migration.migrate()).isZero();
-        assertThat(raw.find().first()).doesNotContainKey("link");
-
-        assertThat(outbox.deliverDue()).isEqualTo(1);
-        assertThat(mailer.sent).containsExactly("verify:" + TO + ":https://x.org/verify-email?token=OLD");
+        UnsealedOutboxPurge purge = new UnsealedOutboxPurge(mongo);
+        assertThat(purge.purge()).isEqualTo(1);
+        assertThat(purge.purge()).isZero();
+        assertThat(raw.find(new org.bson.Document("_id", id)).first()).isNull();
+        assertThat(raw.countDocuments()).as("emails chiffrés conservés").isEqualTo(1);
+        assertThat(raw.find().first()).doesNotContainKey("link").containsKey("sealedLink");
+        assertThat(mailer.sent).isEmpty();
     }
 }

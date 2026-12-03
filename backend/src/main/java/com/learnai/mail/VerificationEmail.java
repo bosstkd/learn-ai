@@ -15,11 +15,12 @@ public final class VerificationEmail {
                 Please confirm your email address to activate your account:
 
                 %s
-
+                %s
                 This link can be used once and expires in 24 hours. If it has expired, \
                 request a new one from the sign-in page.
 
                 If you did not create an account, you can ignore this email.
-                """.formatted(link);
+                """.formatted(link, EmailCode.paragraph(link,
+                "the page verify-email (link \"Enter the code from the email\" after signing up)"));
     }
 }
