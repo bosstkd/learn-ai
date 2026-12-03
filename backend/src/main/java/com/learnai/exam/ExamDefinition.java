@@ -9,10 +9,11 @@ import java.util.regex.Pattern;
 
 /**
  * Examen d'un cours ({@code resources/exams/<courseId>.json}) : BANQUE de questions, avec la bonne réponse et une
- * explication (rappel affiché après la correction, ancrage de l'information). Deux types de question (story #22) :
+ * explication (rappel affiché après la correction, ancrage de l'information). Trois types de question (story #22, #38) :
  * {@link QuestionType#CHOICE} (choix unique, {@code options} + {@code correctOptionId} ; type par défaut) et
  * {@link QuestionType#SHORT_ANSWER} (réponse tapée, comparée après {@link #normalizeAnswer} à
- * {@code acceptedAnswers}, la première étant celle montrée à la correction). Chaque passage tire
+ * {@code acceptedAnswers}, la première étant celle montrée à la correction) ; story #38 :
+ * {@link QuestionType#TRUE_FALSE} (affirmation, options fixes True/False, {@code correctOptionId} true|false). Chaque passage tire
  * {@link #questionsPerAttempt()} questions de la banque ({@code ExamService.draw}, story #88).
  */
 public record ExamDefinition(String courseId, List<Question> questions) {
@@ -57,8 +58,20 @@ public record ExamDefinition(String courseId, List<Question> questions) {
         /** Choix unique parmi {@code options}. */
         CHOICE,
         /** Réponse courte tapée par l'apprenant (quelques mots), comparée à {@code acceptedAnswers}. */
-        SHORT_ANSWER
+        SHORT_ANSWER,
+        /**
+         * Vrai/faux (story #38) : affirmation à juger ; options fixes {@link #TRUE_FALSE_OPTIONS} (absentes du
+         * fichier), {@code correctOptionId} = {@code "true"} ou {@code "false"}.
+         */
+        TRUE_FALSE
     }
+
+    /** Identifiant de l'option « True » d'une question vrai/faux. */
+    public static final String TRUE = "true";
+    /** Identifiant de l'option « False » d'une question vrai/faux. */
+    public static final String FALSE = "false";
+    /** Options d'une question vrai/faux (mélangées à l'affichage comme toutes les options). */
+    public static final List<Option> TRUE_FALSE_OPTIONS = List.of(new Option(TRUE, "True"), new Option(FALSE, "False"));
 
     /**
      * Question de la banque. {@code type} absent = {@link QuestionType#CHOICE} ; {@code options} vide et
@@ -70,6 +83,9 @@ public record ExamDefinition(String courseId, List<Question> questions) {
         public Question {
             type = type == null ? QuestionType.CHOICE : type;
             options = options == null ? List.of() : List.copyOf(options);
+            if (type == QuestionType.TRUE_FALSE && options.isEmpty()) {
+                options = TRUE_FALSE_OPTIONS;
+            }
             acceptedAnswers = acceptedAnswers == null ? List.of() : List.copyOf(acceptedAnswers);
         }
 
@@ -83,6 +99,16 @@ public record ExamDefinition(String courseId, List<Question> questions) {
                                            String explanation) {
             return new Question(id, prompt, List.of(), null, explanation, QuestionType.SHORT_ANSWER,
                     acceptedAnswers);
+        }
+
+        /** Question vrai/faux : l'affirmation {@code prompt} est vraie si {@code correct}. */
+        public static Question trueFalse(String id, String statement, boolean correct, String explanation) {
+            return new Question(id, statement, List.of(), correct ? TRUE : FALSE, explanation,
+                    QuestionType.TRUE_FALSE, List.of());
+        }
+
+        public boolean isTrueFalse() {
+            return type == QuestionType.TRUE_FALSE;
         }
 
         public boolean isShortAnswer() {
@@ -154,6 +180,13 @@ public record ExamDefinition(String courseId, List<Question> questions) {
                 continue;
             }
             require(q.acceptedAnswers().isEmpty(), "question " + q.id() + ": acceptedAnswers is for SHORT_ANSWER");
+            if (q.isTrueFalse()) {
+                require(q.options().equals(TRUE_FALSE_OPTIONS),
+                        "question " + q.id() + ": a TRUE_FALSE question has no options of its own");
+                require(TRUE.equals(q.correctOptionId()) || FALSE.equals(q.correctOptionId()),
+                        "question " + q.id() + ": correctOptionId must be \"true\" or \"false\"");
+                continue;
+            }
             require(q.options().size() >= 2, "question " + q.id() + ": 2 options or more");
             Set<String> optionIds = new HashSet<>();
             Set<String> labels = new HashSet<>();

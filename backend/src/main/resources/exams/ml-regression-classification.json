@@ -213,6 +213,20 @@
         "bootstrap aggregating"
       ],
       "explanation": "Bagging (bootstrap aggregating) averages independent models so that their individual errors cancel out; a random forest is bagging of deep trees."
+    },
+    {
+      "id": "tf-deep-tree",
+      "type": "TRUE_FALSE",
+      "prompt": "A decision tree that is allowed to grow without limit can fit its training data almost perfectly.",
+      "correctOptionId": "true",
+      "explanation": "With enough splits every leaf ends up pure, so a deep tree memorises noise; limit its depth or combine many trees."
+    },
+    {
+      "id": "tf-tree-scaling",
+      "type": "TRUE_FALSE",
+      "prompt": "Rescaling a feature changes the predictions of a decision tree.",
+      "correctOptionId": "false",
+      "explanation": "A tree only compares each feature with a threshold, so rescaling moves the threshold but leaves the splits and predictions unchanged."
     }
   ]
 }

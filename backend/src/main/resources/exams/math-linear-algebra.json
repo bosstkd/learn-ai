@@ -215,6 +215,20 @@
         "minus 1"
       ],
       "explanation": "Cosine similarity ranges from -1 for opposite directions to 1 for the same direction, because the cosine of 180 degrees is -1."
+    },
+    {
+      "id": "tf-self-dot",
+      "type": "TRUE_FALSE",
+      "prompt": "The dot product of a vector with itself equals the square of its length.",
+      "correctOptionId": "true",
+      "explanation": "It sums the squares of the components: for (6, 8), the dot product with itself is 36 + 64 = 100, the square of the length 10."
+    },
+    {
+      "id": "tf-same-rows",
+      "type": "TRUE_FALSE",
+      "prompt": "Any two matrices can be multiplied as long as they have the same number of rows.",
+      "correctOptionId": "false",
+      "explanation": "The product AB needs the number of columns of A to equal the number of rows of B; a (4, 2) matrix times a (2, 5) matrix gives a (4, 5) matrix."
     }
   ]
 }

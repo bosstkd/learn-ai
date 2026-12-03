@@ -50,7 +50,9 @@ class ExamQualityTest {
         List<String> longest = new ArrayList<>();
         for (ExamDefinition exam : exams.values()) {
             int inExam = 0;
-            List<ExamDefinition.Question> choices = exam.questions().stream().filter(q -> !q.isShortAnswer()).toList();
+            // Vrai/faux exclus : leurs deux options sont fixes (« False » est toujours la plus longue).
+            List<ExamDefinition.Question> choices = exam.questions().stream()
+                    .filter(q -> !q.isShortAnswer() && !q.isTrueFalse()).toList();
             for (ExamDefinition.Question q : choices) {
                 total++;
                 if (correctIsStrictlyLongest(q)) {
@@ -73,17 +75,43 @@ class ExamQualityTest {
                 .isGreaterThanOrEqualTo(ExamDefinition.MIN_BANK_SIZE));
     }
 
-    /** Story #22 : un passage pose 5 à 10 questions, à choix ET à réponse courte (au moins une de chaque). */
+    /**
+     * Story #22/#38 : un passage pose 5 à 10 questions, à choix, vrai/faux ET à réponse courte (au moins une de
+     * chaque type dans la banque, donc dans chaque passage).
+     */
     @Test
-    void everyExamMixesMultipleChoiceAndShortAnswerQuestions() {
+    void everyExamMixesMultipleChoiceTrueFalseAndShortAnswerQuestions() {
         assertThat(ExamDefinition.QUESTIONS_PER_ATTEMPT).isBetween(ExamDefinition.MIN_QUESTIONS_PER_ATTEMPT,
                 ExamDefinition.MAX_QUESTIONS_PER_ATTEMPT);
         exams.values().forEach(exam -> {
             assertThat(exam.questionsPerAttempt()).as(exam.courseId()).isBetween(
                     ExamDefinition.MIN_QUESTIONS_PER_ATTEMPT, ExamDefinition.MAX_QUESTIONS_PER_ATTEMPT);
             assertThat(exam.questions()).as(exam.courseId()).anyMatch(ExamDefinition.Question::isShortAnswer)
-                    .anyMatch(q -> !q.isShortAnswer());
+                    .anyMatch(ExamDefinition.Question::isTrueFalse)
+                    .anyMatch(q -> q.type() == ExamDefinition.QuestionType.CHOICE);
         });
+    }
+
+    /**
+     * Story #38 : les vrai/faux d'un examen ne doivent pas avoir toutes la même réponse (sinon « toujours True »
+     * rapporterait des points) et sont des affirmations, pas des questions.
+     */
+    @Test
+    void trueFalseQuestionsAreBalancedStatements() {
+        int total = 0;
+        for (ExamDefinition exam : exams.values()) {
+            List<ExamDefinition.Question> tf = exam.questions().stream().filter(ExamDefinition.Question::isTrueFalse)
+                    .toList();
+            total += tf.size();
+            tf.forEach(q -> assertThat(q.prompt().strip()).as(exam.courseId() + "/" + q.id())
+                    .endsWith(".").doesNotEndWith("?"));
+            if (tf.size() >= 2) {
+                assertThat(tf).as(exam.courseId() + ": true/false answers must differ")
+                        .anyMatch(q -> ExamDefinition.TRUE.equals(q.correctOptionId()))
+                        .anyMatch(q -> ExamDefinition.FALSE.equals(q.correctOptionId()));
+            }
+        }
+        assertThat(total).isGreaterThanOrEqualTo(2 * exams.size());
     }
 
     /** Une réponse courte ne doit pas figurer dans son propre énoncé (sinon elle est donnée). */

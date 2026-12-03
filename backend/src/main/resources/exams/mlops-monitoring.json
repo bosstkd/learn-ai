@@ -213,6 +213,20 @@
         "alert fatigue"
       ],
       "explanation": "To avoid alert fatigue, alert only on what requires action and send the rest to dashboards."
+    },
+    {
+      "id": "tf-log-predictions",
+      "type": "TRUE_FALSE",
+      "prompt": "Logging the inputs and predictions of a model makes it possible to analyse problems later.",
+      "correctOptionId": "true",
+      "explanation": "Without these logs you cannot measure drift, replay a failing case or build new training data from production."
+    },
+    {
+      "id": "tf-drift-accuracy",
+      "type": "TRUE_FALSE",
+      "prompt": "Data drift always means that the accuracy of the model has dropped.",
+      "correctOptionId": "false",
+      "explanation": "Drift is a change in the input distribution; it is a warning to investigate, and the model may still perform well on the new data."
     }
   ]
 }

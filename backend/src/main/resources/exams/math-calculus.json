@@ -213,6 +213,20 @@
         "autograd"
       ],
       "explanation": "Automatic differentiation applies the chain rule systematically through the recorded operations, so you never write backpropagation by hand."
+    },
+    {
+      "id": "tf-flat-minimum",
+      "type": "TRUE_FALSE",
+      "prompt": "At a minimum of a smooth function, the derivative is zero.",
+      "correctOptionId": "true",
+      "explanation": "The tangent is flat at a minimum, so the slope is zero; this is why gradient descent steps become tiny as it gets close to one."
+    },
+    {
+      "id": "tf-constant-derivative",
+      "type": "TRUE_FALSE",
+      "prompt": "The derivative of a constant function is 1.",
+      "correctOptionId": "false",
+      "explanation": "A constant does not change, so its derivative is 0; for example, the derivative of 3x + 5 is 3 because the 5 contributes nothing."
     }
   ]
 }

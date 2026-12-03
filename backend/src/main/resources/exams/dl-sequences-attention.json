@@ -211,6 +211,20 @@
         "self-attention"
       ],
       "explanation": "With self-attention every token can directly see every other token, so the path between two distant words is a single step."
+    },
+    {
+      "id": "tf-parallel-tokens",
+      "type": "TRUE_FALSE",
+      "prompt": "During training, a Transformer processes all the tokens of a sequence in parallel.",
+      "correctOptionId": "true",
+      "explanation": "Unlike a recurrent network, which must go step by step, self-attention compares every token with every other one at once, which suits GPUs."
+    },
+    {
+      "id": "tf-heads-share-projections",
+      "type": "TRUE_FALSE",
+      "prompt": "In multi-head attention, every head uses the same query, key and value projections.",
+      "correctOptionId": "false",
+      "explanation": "Each head has its own projections, so different heads can attend to different relations between tokens; their outputs are then combined."
     }
   ]
 }

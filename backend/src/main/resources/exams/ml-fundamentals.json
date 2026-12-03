@@ -212,6 +212,20 @@
         "learning curves"
       ],
       "explanation": "Plotting both scores as the data grows reveals the diagnosis: two poor scores mean underfitting, a large persistent gap means overfitting."
+    },
+    {
+      "id": "tf-labels",
+      "type": "TRUE_FALSE",
+      "prompt": "In supervised learning, every training example comes with the answer the model should predict.",
+      "correctOptionId": "true",
+      "explanation": "These answers are the labels; unsupervised learning finds structure in data without them."
+    },
+    {
+      "id": "tf-more-features",
+      "type": "TRUE_FALSE",
+      "prompt": "Adding more features always makes a model more accurate on new data.",
+      "correctOptionId": "false",
+      "explanation": "Irrelevant or noisy features give the model more ways to fit noise, which can hurt its results on new data; useful features help, extra ones do not."
     }
   ]
 }

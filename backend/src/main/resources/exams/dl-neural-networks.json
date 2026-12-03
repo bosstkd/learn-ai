@@ -212,6 +212,20 @@
         "an epoch"
       ],
       "explanation": "Mini-batch gradient descent updates the weights many times per epoch, once for each batch of examples."
+    },
+    {
+      "id": "tf-relu-gradient",
+      "type": "TRUE_FALSE",
+      "prompt": "The gradient of ReLU is zero for negative inputs.",
+      "correctOptionId": "true",
+      "explanation": "ReLU is flat below zero, so a unit whose input stays negative passes no gradient back; such a unit can stop learning."
+    },
+    {
+      "id": "tf-descent-direction",
+      "type": "TRUE_FALSE",
+      "prompt": "Gradient descent moves each weight in the same direction as the gradient of the loss.",
+      "correctOptionId": "false",
+      "explanation": "The gradient points towards the steepest increase of the loss, so gradient descent steps the opposite way, scaled by the learning rate."
     }
   ]
 }

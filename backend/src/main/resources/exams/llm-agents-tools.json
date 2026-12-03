@@ -213,6 +213,20 @@
         "principle of least privilege"
       ],
       "explanation": "With least privilege, a misled or faulty agent can do little damage; a read-only database user is safer than an admin account."
+    },
+    {
+      "id": "tf-step-limit",
+      "type": "TRUE_FALSE",
+      "prompt": "An agent loop should have a maximum number of steps so that it cannot run forever.",
+      "correctOptionId": "true",
+      "explanation": "A step limit and a budget stop a confused agent from looping and running up costs; the agent then reports what it achieved."
+    },
+    {
+      "id": "tf-more-tools",
+      "type": "TRUE_FALSE",
+      "prompt": "Giving an agent more tools always makes it more reliable.",
+      "correctOptionId": "false",
+      "explanation": "Each extra tool is another choice the model can get wrong; a small set of well-described tools is easier to use correctly and safer."
     }
   ]
 }

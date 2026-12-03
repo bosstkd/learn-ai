@@ -215,6 +215,20 @@
         "LoRA adapter"
       ],
       "explanation": "LoRA keeps the base model frozen and stores only the low-rank update, so each task needs a tiny adapter instead of a full copy of the model."
+    },
+    {
+      "id": "tf-less-than-pretraining",
+      "type": "TRUE_FALSE",
+      "prompt": "Fine-tuning usually needs far less data and compute than pre-training a model from scratch.",
+      "correctOptionId": "true",
+      "explanation": "Fine-tuning starts from a pre-trained model and adapts it with hundreds or thousands of examples, instead of the vast corpus used in pre-training."
+    },
+    {
+      "id": "tf-weekly-facts",
+      "type": "TRUE_FALSE",
+      "prompt": "Fine-tuning is the best way to keep a model up to date with facts that change every week.",
+      "correctOptionId": "false",
+      "explanation": "Knowledge that changes often belongs in a RAG index, which can be updated at once; fine-tuning suits a stable style, format or task."
     }
   ]
 }

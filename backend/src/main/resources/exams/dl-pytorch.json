@@ -213,6 +213,20 @@
         ".detach"
       ],
       "explanation": "Calling `.detach()` gives a tensor that autograd no longer tracks, so logging or plotting it does not keep the graph in memory."
+    },
+    {
+      "id": "tf-grad-accumulates",
+      "type": "TRUE_FALSE",
+      "prompt": "By default, PyTorch adds new gradients to the ones already stored in the `.grad` attribute.",
+      "correctOptionId": "true",
+      "explanation": "Gradients accumulate across calls to `backward()`, which is why the training loop clears them before each backward pass."
+    },
+    {
+      "id": "tf-eval-no-grad",
+      "type": "TRUE_FALSE",
+      "prompt": "Calling `model.eval()` stops PyTorch from tracking gradients.",
+      "correctOptionId": "false",
+      "explanation": "`model.eval()` only switches layers such as dropout to their inference behaviour; gradient tracking is turned off by `torch.no_grad()`."
     }
   ]
 }

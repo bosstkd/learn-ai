@@ -212,6 +212,20 @@
         "receptive fields"
       ],
       "explanation": "Each neuron only sees a small patch at first; as layers are stacked, the receptive field grows until deep layers respond to whole objects."
+    },
+    {
+      "id": "tf-pooling-weights",
+      "type": "TRUE_FALSE",
+      "prompt": "A max pooling layer has no weights to learn.",
+      "correctOptionId": "true",
+      "explanation": "Max pooling only keeps the largest value of each window, so there is nothing to train; it shrinks the feature maps."
+    },
+    {
+      "id": "tf-stacked-receptive-field",
+      "type": "TRUE_FALSE",
+      "prompt": "Stacking two 3 x 3 convolutions gives a smaller receptive field than a single 3 x 3 convolution.",
+      "correctOptionId": "false",
+      "explanation": "Each layer widens the view: two stacked 3 x 3 convolutions see a 5 x 5 region of the input, with fewer weights than one 5 x 5 kernel."
     }
   ]
 }

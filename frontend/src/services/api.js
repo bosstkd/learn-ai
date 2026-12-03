@@ -211,7 +211,7 @@ export function getCourse(courseId) {
 
 /**
  * Examen du cours, sans les bonnes réponses : {courseId, courseTitle, passThresholdPercent, questions, history}
- * (questions : {id, type: CHOICE|SHORT_ANSWER, prompt, options, maxAnswerLength?} ; ratées la dernière fois en
+ * (questions : {id, type: CHOICE|TRUE_FALSE|SHORT_ANSWER, prompt, options, maxAnswerLength?} ; ratées la dernière fois en
  * premier, ordre mélangé ; history = tentatives et prochaine révision). 403/404 comme le cours, et 403
  * (ApiError.unreadSections) tant qu'une section du cours n'a pas été lue.
  */

@@ -212,6 +212,20 @@
         "ICL"
       ],
       "explanation": "In-context learning happens at inference time: the examples shape the answer, but the model itself does not change."
+    },
+    {
+      "id": "tf-audience",
+      "type": "TRUE_FALSE",
+      "prompt": "Telling the model who the audience is and what the output is for usually improves the answer.",
+      "correctOptionId": "true",
+      "explanation": "Context such as the audience, the goal and the expected length lets the model choose the right level of detail instead of guessing."
+    },
+    {
+      "id": "tf-injection-instruction",
+      "type": "TRUE_FALSE",
+      "prompt": "Telling the model to ignore malicious instructions is enough to prevent prompt injection.",
+      "correctOptionId": "false",
+      "explanation": "Instructions alone cannot fully stop injection; limit what the model can do, separate untrusted data with delimiters and check the outputs."
     }
   ]
 }

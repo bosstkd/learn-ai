@@ -22,6 +22,10 @@ const shortAnswer = (id) => ({
   explanation: `Since ${id}.`
 })
 
+const trueFalse = (id) => ({
+  id, type: 'TRUE_FALSE', prompt: `Statement ${id}.`, correctOptionId: 'false', explanation: `As ${id}.`
+})
+
 function withRepo(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'learnai-review-'))
   try {
@@ -30,7 +34,7 @@ function withRepo(fn) {
     mkdirSync(join(dir, 'backend/src/test/resources'), { recursive: true })
     writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\r\n\r\n## One\r\n\r\nText.\r\n')
     writeFileSync(join(dir, 'backend/src/main/resources/exams/intro.json'),
-      JSON.stringify({ courseId: 'intro', questions: [question('q1'), question('q2'), shortAnswer('s1')] }))
+      JSON.stringify({ courseId: 'intro', questions: [question('q1'), question('q2'), shortAnswer('s1'), trueFalse('t1')] }))
     writeFileSync(join(dir, 'backend/src/test/resources/course-reviews.json'), JSON.stringify({ courses: {} }))
     fn(dir)
   } finally {
@@ -56,7 +60,7 @@ describe('scripts/course-review.py', () => {
     assert.equal(entry.courseSha256, createHash('sha256').update(lf).digest('hex'))
     assert.equal(entry.reviewerKind, 'ai-assisted')
     assert.equal(entry.reviewedAt, '2026-12-02')
-    assert.deepEqual(entry.examQuestionsReviewed, ['q1', 'q2', 's1'])
+    assert.deepEqual(entry.examQuestionsReviewed, ['q1', 'q2', 's1', 't1'])
     assert.deepEqual(entry.checked, ['english', 'technical-accuracy', 'fit-with-summary', 'anchoring', 'exam', 'originality'])
     assert.equal(run(dir, 'check').status, 0)
 
@@ -106,6 +110,10 @@ describe('scripts/course-review.py', () => {
     assert.match(text, /### 3\. `s1`: Short s1\?/)
     assert.match(text, /Short answer\. Accepted: `answer s1`, `alt s1`/)
     assert.match(text, /- \[ \] Only one answer fits the prompt/)
+    // Vrai/faux (story #38) : réponse attendue et cases propres à ce type.
+    assert.match(text, /### 4\. `t1`: Statement t1\./)
+    assert.match(text, /True or false\. Correct answer: \*\*False\*\*/)
+    assert.match(text, /- \[ \] The statement is unambiguously true or false/)
     assert.match(text, /record intro --kind human --reviewer/)
 
     // --pending : un cours déjà relu par un humain n'a plus de fiche.

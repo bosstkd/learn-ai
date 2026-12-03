@@ -215,6 +215,20 @@
         "prior probability"
       ],
       "explanation": "The prior is combined with the likelihood of the evidence to give the posterior, your updated belief."
+    },
+    {
+      "id": "tf-sum-to-one",
+      "type": "TRUE_FALSE",
+      "prompt": "The probabilities of all the possible outcomes of a discrete random variable add up to 1.",
+      "correctOptionId": "true",
+      "explanation": "One of the outcomes always happens, so their probabilities must sum to 1; this is what a softmax output guarantees."
+    },
+    {
+      "id": "tf-independent-sum",
+      "type": "TRUE_FALSE",
+      "prompt": "If two events are independent, the probability that both happen is the sum of their probabilities.",
+      "correctOptionId": "false",
+      "explanation": "For independent events you multiply: rolling two sixes with two fair dice has a probability of 1/6 x 1/6 = 1/36."
     }
   ]
 }

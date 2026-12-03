@@ -269,6 +269,10 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.questions", Matchers.hasSize(Matchers.allOf(
                         Matchers.greaterThanOrEqualTo(5), Matchers.lessThanOrEqualTo(10)))))
                 .andExpect(jsonPath("$.questions[?(@.type == 'CHOICE')]").isNotEmpty())
+                // Story #38 : une affirmation vrai/faux par passage, options True/False sans la bonne réponse.
+                .andExpect(jsonPath("$.questions[?(@.type == 'TRUE_FALSE')]", Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.questions[?(@.type == 'TRUE_FALSE')].options[*].id",
+                        Matchers.containsInAnyOrder("true", "false")))
                 .andExpect(jsonPath("$.questions[?(@.type == 'SHORT_ANSWER')].maxAnswerLength",
                         Matchers.everyItem(Matchers.is(ExamDefinition.MAX_SHORT_ANSWER_LENGTH))))
                 .andExpect(jsonPath("$.questions[?(@.type == 'SHORT_ANSWER')].options[*]").isEmpty())
@@ -540,7 +544,8 @@ class ExamIntegrationTest {
             submit("python-basics", answersFor("python-basics", drawn, drawn.size())).andExpect(status().isOk())
                     .andExpect(jsonPath("$.total").value(ExamDefinition.QUESTIONS_PER_ATTEMPT));
         }
-        assertThat(seen).hasSize(bank);
+        // Story #38 : la banque (12 questions) n'est pas un multiple de 5 : les passages complets sont disjoints.
+        assertThat(seen).hasSize(bank / ExamDefinition.QUESTIONS_PER_ATTEMPT * ExamDefinition.QUESTIONS_PER_ATTEMPT);
         assertThat(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, "python-basics"))
                 .allSatisfy(a -> assertThat(a.questionIds()).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT));
     }

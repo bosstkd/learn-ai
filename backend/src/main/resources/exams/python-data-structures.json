@@ -211,6 +211,20 @@
         "dict.items"
       ],
       "explanation": "`for key, value in config.items():` yields each key and value as a pair, which you unpack in the loop header."
+    },
+    {
+      "id": "tf-unique-keys",
+      "type": "TRUE_FALSE",
+      "prompt": "Two entries of the same dictionary cannot have the same key.",
+      "correctOptionId": "true",
+      "explanation": "Assigning to an existing key replaces its value instead of adding a second entry."
+    },
+    {
+      "id": "tf-index-one",
+      "type": "TRUE_FALSE",
+      "prompt": "In Python, the first item of a list has index 1.",
+      "correctOptionId": "false",
+      "explanation": "Indexing starts at 0, so `items[0]` is the first item and `items[-1]` is the last one."
     }
   ]
 }

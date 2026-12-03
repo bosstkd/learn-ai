@@ -211,6 +211,20 @@
         "statistical power"
       ],
       "explanation": "Power is the complement of the Type II error rate, and it grows with the sample size and the effect size."
+    },
+    {
+      "id": "tf-sd-unit",
+      "type": "TRUE_FALSE",
+      "prompt": "The standard deviation is expressed in the same unit as the data.",
+      "correctOptionId": "true",
+      "explanation": "It is the square root of the variance, which is in squared units; a standard deviation of heights measured in centimetres is in centimetres too."
+    },
+    {
+      "id": "tf-p-value-meaning",
+      "type": "TRUE_FALSE",
+      "prompt": "A p-value of 0.03 means there is a 3% chance that the null hypothesis is true.",
+      "correctOptionId": "false",
+      "explanation": "A p-value is the probability of data at least as extreme as yours if the null hypothesis were true; it says nothing directly about the chance that the hypothesis is true."
     }
   ]
 }

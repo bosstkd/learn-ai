@@ -212,6 +212,20 @@
         "blue/green"
       ],
       "explanation": "In a blue-green deployment both versions stay ready, so traffic can be switched back at once if the new model misbehaves."
+    },
+    {
+      "id": "tf-health-endpoint",
+      "type": "TRUE_FALSE",
+      "prompt": "A health endpoint lets the platform check that a model service is alive.",
+      "correctOptionId": "true",
+      "explanation": "The platform calls it regularly and restarts or stops routing traffic to an instance that does not answer."
+    },
+    {
+      "id": "tf-skip-validation",
+      "type": "TRUE_FALSE",
+      "prompt": "Validating the input of a prediction API is unnecessary because the model can handle any value.",
+      "correctOptionId": "false",
+      "explanation": "Invalid or missing fields can produce silent nonsense predictions or crashes; the API should reject them with a clear error before calling the model."
     }
   ]
 }

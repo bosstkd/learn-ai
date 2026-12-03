@@ -214,6 +214,20 @@
         "pandas.read_csv"
       ],
       "explanation": "`pd.read_csv(\"data.csv\")` returns a DataFrame that you can then explore with `df.head()` or `df.describe()`."
+    },
+    {
+      "id": "tf-elementwise",
+      "type": "TRUE_FALSE",
+      "prompt": "Multiplying a NumPy array by 2 multiplies every element by 2.",
+      "correctOptionId": "true",
+      "explanation": "NumPy applies arithmetic element by element, so `np.array([1, 2]) * 2` gives `[2, 4]` without any Python loop."
+    },
+    {
+      "id": "tf-groupby-single",
+      "type": "TRUE_FALSE",
+      "prompt": "`df.groupby('team').mean()` returns a single number for the whole DataFrame.",
+      "correctOptionId": "false",
+      "explanation": "It splits the rows by the values of `team` and computes the mean of each numeric column for every group, giving one row per team."
     }
   ]
 }

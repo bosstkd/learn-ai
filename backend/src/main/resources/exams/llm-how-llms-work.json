@@ -212,6 +212,20 @@
         "greedy"
       ],
       "explanation": "Greedy decoding is deterministic but often repetitive; a temperature close to 0 gives the same behaviour."
+    },
+    {
+      "id": "tf-tokeniser-counts",
+      "type": "TRUE_FALSE",
+      "prompt": "The same sentence can use a different number of tokens with two different tokenisers.",
+      "correctOptionId": "true",
+      "explanation": "Each model has its own vocabulary, so token counts, and the cost and context they use, depend on the tokeniser."
+    },
+    {
+      "id": "tf-memory-between-calls",
+      "type": "TRUE_FALSE",
+      "prompt": "An LLM keeps a memory of earlier conversations between separate API calls.",
+      "correctOptionId": "false",
+      "explanation": "Each call only sees the tokens sent with it, so a chat application must resend the history it wants the model to use."
     }
   ]
 }

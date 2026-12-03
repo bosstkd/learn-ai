@@ -213,6 +213,20 @@
         "Module"
       ],
       "explanation": "PyTorch networks subclass `torch.nn.Module`, the same inheritance pattern as `Classifier(Model)` in the lesson."
+    },
+    {
+      "id": "tf-module-file",
+      "type": "TRUE_FALSE",
+      "prompt": "A Python module is simply a `.py` file that other code can import.",
+      "correctOptionId": "true",
+      "explanation": "Any `.py` file is a module: `import utils` loads `utils.py`, and a folder of modules can be grouped into a package."
+    },
+    {
+      "id": "tf-no-override",
+      "type": "TRUE_FALSE",
+      "prompt": "A subclass cannot replace a method that it inherits from its parent class.",
+      "correctOptionId": "false",
+      "explanation": "Defining a method with the same name in the subclass overrides the inherited one, which is how inheritance specialises behaviour."
     }
   ]
 }

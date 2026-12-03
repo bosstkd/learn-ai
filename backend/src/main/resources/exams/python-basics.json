@@ -212,6 +212,20 @@
         "continue"
       ],
       "explanation": "`continue` moves straight to the next iteration, whereas `break` leaves the loop entirely."
+    },
+    {
+      "id": "tf-true-division",
+      "type": "TRUE_FALSE",
+      "prompt": "In Python, the expression `10 / 4` evaluates to `2.5`.",
+      "correctOptionId": "true",
+      "explanation": "The `/` operator always performs true division and returns a float, even when both operands are integers."
+    },
+    {
+      "id": "tf-curly-braces",
+      "type": "TRUE_FALSE",
+      "prompt": "Python decides which lines belong to an `if` block by looking for curly braces.",
+      "correctOptionId": "false",
+      "explanation": "Python uses indentation: the lines indented under the `if` line form its block, and the block ends where the indentation returns."
     }
   ]
 }

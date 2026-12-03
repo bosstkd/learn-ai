@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { jsonResponse, loginAs, mountAt, sampleExam, sampleExamResult, sampleRoadmap, sampleShortAnswerQuestion } from './helpers'
+import { jsonResponse, loginAs, mountAt, sampleExam, sampleExamResult, sampleRoadmap, sampleShortAnswerQuestion, sampleTrueFalseQuestion } from './helpers'
 
 async function openExam(path = '/courses/python-basics/exam') {
   const mounted = await mountAt(path)
@@ -349,5 +349,97 @@ describe('ExamView', () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
     const { wrapper } = await openExam()
     expect(wrapper.text()).toContain('answer at least 80% correctly')
+  })
+
+  describe('navigation between questions (story #38)', () => {
+    // v-show : la question masquée reste dans le DOM avec display: none.
+    const visible = (wrapper, n) => wrapper.get(`[data-test="exam-slide-${n}"]`).element.style.display !== 'none'
+
+    it('shows one question at a time with previous/next and a question list', async () => {
+      const exam = sampleExam({ questions: [...sampleExam().questions, sampleTrueFalseQuestion()] })
+      fetchMock.mockReturnValue(jsonResponse(200, exam))
+      const { wrapper } = await openExam()
+
+      expect(wrapper.get('[data-test="exam-progress"]').text()).toBe('Question 1 of 3 · 0/3 answered')
+      expect(visible(wrapper, 1)).toBe(true)
+      expect(visible(wrapper, 2)).toBe(false)
+      expect(wrapper.get('[data-test="exam-prev"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('[data-test="exam-submit"]').exists()).toBe(false)
+
+      await wrapper.get('[data-test="option-q1-a"]').setValue(true)
+      await wrapper.get('[data-test="exam-next"]').trigger('click')
+      expect(visible(wrapper, 1)).toBe(false)
+      expect(visible(wrapper, 2)).toBe(true)
+      expect(wrapper.get('[data-test="exam-progress"]').text()).toBe('Question 2 of 3 · 1/3 answered')
+      expect(wrapper.get('[data-test="exam-goto-1"]').classes()).toContain('exam-nav-item--answered')
+      expect(wrapper.get('[data-test="exam-goto-2"]').attributes('aria-current')).toBe('step')
+
+      // Saut direct à la dernière question : plus de « suivant », bouton d'envoi affiché.
+      await wrapper.get('[data-test="exam-goto-3"]').trigger('click')
+      expect(visible(wrapper, 3)).toBe(true)
+      expect(wrapper.find('[data-test="exam-next"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="exam-submit"]').exists()).toBe(true)
+
+      await wrapper.get('[data-test="exam-prev"]').trigger('click')
+      expect(visible(wrapper, 2)).toBe(true)
+    })
+
+    it('goes back to the first unanswered question when some answers are missing', async () => {
+      const exam = sampleExam({ questions: [...sampleExam().questions, sampleTrueFalseQuestion()] })
+      fetchMock.mockReturnValue(jsonResponse(200, exam))
+      const { wrapper } = await openExam()
+
+      await wrapper.get('[data-test="option-q1-a"]').setValue(true)
+      await wrapper.get('[data-test="option-t1-true"]').setValue(true)
+      await wrapper.get('[data-test="exam-goto-3"]').trigger('click')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="submit-error"]').text()).toBe('Please answer every question.')
+      expect(visible(wrapper, 2)).toBe(true)
+      expect(visible(wrapper, 3)).toBe(false)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers to submit as soon as every question is answered and shows every correction afterwards', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const { wrapper } = await openExam()
+
+      await wrapper.get('[data-test="option-q1-a"]').setValue(true)
+      await wrapper.get('[data-test="option-q2-b"]').setValue(true)
+      // Toutes répondues alors que la 1re question est affichée : l'envoi est proposé.
+      expect(visible(wrapper, 1)).toBe(true)
+      expect(wrapper.find('[data-test="exam-submit"]').exists()).toBe(true)
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="exam-nav"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="exam-progress"]').exists()).toBe(false)
+      expect(visible(wrapper, 1)).toBe(true)
+      expect(visible(wrapper, 2)).toBe(true)
+      expect(wrapper.get('[data-test="correction-q2"]').text()).toContain('Incorrect')
+    })
+  })
+
+  it('asks true/false statements with True and False options and sends the chosen id', async () => {
+    const exam = sampleExam({ questions: [sampleTrueFalseQuestion()] })
+    const result = sampleExamResult(true, {
+      correct: 1, total: 1, scorePercent: 100,
+      corrections: [{ questionId: 't1', answer: 'true', correctOptionId: 'true', expectedAnswer: null, correct: true, explanation: 'Indexing starts at 0.' }]
+    })
+    fetchMock.mockReturnValueOnce(jsonResponse(200, exam)).mockReturnValueOnce(jsonResponse(200, result))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
+    const { wrapper } = await openExam()
+
+    expect(wrapper.get('[data-test="true-false-t1"]').text()).toBe('True or false?')
+    const labels = wrapper.get('[data-test="question-t1"]').findAll('label').map((l) => l.text())
+    expect(labels).toEqual(['False', 'True']) // ordre servi par l'API (tiré au hasard)
+
+    await answer(wrapper, { t1: 'true' })
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ answers: { t1: 'true' } })
+    expect(wrapper.get('[data-test="correction-t1"]').text()).toContain('Indexing starts at 0.')
+    expect(wrapper.get('[data-test="option-t1-true"]').element.closest('label').classList).toContain('exam-option--correct')
   })
 })

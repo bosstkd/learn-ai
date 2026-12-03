@@ -282,4 +282,77 @@ class ExamServiceTest {
                 .hasMessageContaining("no options");
         new ExamDefinition("c", List.of(question("q1"), question("q2"), SHORT)).validate("c");
     }
+
+    // ----- Story #38 : questions vrai/faux -----
+
+    @Test
+    void trueFalseQuestionsHaveFixedOptionsAndAreGradedServerSide() {
+        Question tf = Question.trueFalse("t1", "The sky is green.", false, "It is not.");
+        assertThat(tf.type()).isEqualTo(ExamDefinition.QuestionType.TRUE_FALSE);
+        assertThat(tf.options()).extracting(Option::id).containsExactly("true", "false");
+        assertThat(tf.options()).extracting(Option::label).containsExactly("True", "False");
+        ExamDefinition exam = new ExamDefinition("c", List.of(question("q1"), question("q2"), tf));
+        exam.validate("c");
+
+        ExamResult right = ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "t1", "false"));
+        assertThat(right.correct()).isEqualTo(3);
+        assertThat(right.corrections().get(2).correctOptionId()).isEqualTo("false");
+        ExamResult wrong = ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "t1", "true"));
+        assertThat(wrong.correct()).isEqualTo(2);
+        assertThatThrownBy(() -> ExamService.grade(exam, Map.of("q1", "a", "q2", "a", "t1", "yes")))
+                .isInstanceOfSatisfying(InvalidExamAnswersException.class,
+                        e -> assertThat(e.getErrors()).containsOnlyKeys("t1"));
+    }
+
+    @Test
+    void trueFalseQuestionsAreServedWithoutTheirAnswerAndInARandomOrder() {
+        Question tf = Question.trueFalse("t1", "Python is a language.", true, "Yes.");
+        java.util.Set<List<String>> orders = new java.util.HashSet<>();
+        java.util.Random random = new java.util.Random(42);
+        for (int i = 0; i < 30; i++) {
+            ExamResponse.QuestionView view = ExamService.presentationOrder(List.of(tf), java.util.Set.of(),
+                    random).get(0);
+            assertThat(view.type()).isEqualTo(ExamDefinition.QuestionType.TRUE_FALSE);
+            assertThat(view.maxAnswerLength()).isNull();
+            orders.add(view.options().stream().map(Option::id).toList());
+        }
+        assertThat(orders).containsExactlyInAnyOrder(List.of("true", "false"), List.of("false", "true"));
+        // Le JSON servi ne contient que {id, prompt, options, type} : aucune trace de la bonne réponse.
+        assertThat(ExamResponse.QuestionView.class.getRecordComponents())
+                .extracting(java.lang.reflect.RecordComponent::getName)
+                .containsExactly("id", "prompt", "options", "type", "maxAnswerLength");
+    }
+
+    @Test
+    void trueFalseDefinitionsAreValidated() {
+        assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"), question("q2"),
+                new Question("t", "P.", List.of(), "maybe", "E", ExamDefinition.QuestionType.TRUE_FALSE,
+                        List.of()))).validate("c"))
+                .hasMessageContaining("\"true\" or \"false\"");
+        assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"), question("q2"),
+                new Question("t", "P.", List.of(new Option("a", "Yes"), new Option("b", "No")), "a", "E",
+                        ExamDefinition.QuestionType.TRUE_FALSE, List.of()))).validate("c"))
+                .hasMessageContaining("no options of its own");
+    }
+
+    @Test
+    void everyAttemptMixesChoiceTrueFalseAndShortAnswerQuestions() {
+        // Banque livrée type : 8 choix, 2 vrai/faux, 2 réponses courtes => 3 choix + 1 vrai/faux + 1 courte.
+        List<Question> bank = new java.util.ArrayList<>(BANK.subList(0, 8));
+        bank.add(Question.trueFalse("t1", "S1.", true, "E1"));
+        bank.add(Question.trueFalse("t2", "S2.", false, "E2"));
+        bank.add(Question.shortAnswer("s1", "P1?", List.of("one"), "E1"));
+        bank.add(Question.shortAnswer("s2", "P2?", List.of("two"), "E2"));
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (long seed = 0; seed < 60; seed++) {
+            List<Question> drawn = ExamService.draw(bank, List.of(), 5, new java.util.Random(seed));
+            assertThat(drawn).hasSize(5).doesNotHaveDuplicates();
+            assertThat(drawn).filteredOn(Question::isTrueFalse).hasSize(1);
+            assertThat(drawn).filteredOn(Question::isShortAnswer).hasSize(1);
+            assertThat(drawn).filteredOn(q -> q.type() == ExamDefinition.QuestionType.CHOICE).hasSize(3);
+            seen.addAll(ids(drawn));
+        }
+        // Tirage aléatoire : sur plusieurs tentatives, toute la banque finit par être posée.
+        assertThat(seen).hasSize(bank.size());
+    }
 }

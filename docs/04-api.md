@@ -538,7 +538,7 @@ Seuil et délai : l'examen est réussi à partir de **80 %** de bonnes réponses
   "retryAvailableAt": "2026-12-03T14:10:00Z" }
 ```
 
-Deux types de question (`type`) : `CHOICE` (choix unique parmi `options`, répondre par l'identifiant de l'option) et `SHORT_ANSWER` (réponse tapée de quelques mots, `options` vide, `maxAnswerLength` = 200 caractères). Chaque appel TIRE 5 questions dans la banque de l'examen (10 questions par cours, dont 2 à réponse courte), avec chaque type à proportion de sa part dans la banque (1 réponse courte et 4 choix uniques) : d'abord celles ratées à la tentative précédente, puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
+Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répondre par l'identifiant de l'option), `TRUE_FALSE` (affirmation à juger, `options` = `[{id: "true", label: "True"}, {id: "false", label: "False"}]` dans un ordre tiré au hasard, répondre `true` ou `false`) et `SHORT_ANSWER` (réponse tapée de quelques mots, `options` vide, `maxAnswerLength` = 200 caractères). Chaque appel TIRE 5 questions dans la banque de l'examen (12 questions par cours : 8 choix uniques, 2 vrai/faux, 2 réponses courtes), avec chaque type à proportion de sa part dans la banque et au moins une fois (1 réponse courte, 1 vrai/faux et 3 choix uniques) : d'abord celles ratées à la tentative précédente, puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
 
 ```json
 {
@@ -549,12 +549,14 @@ Deux types de question (`type`) : `CHOICE` (choix unique parmi `options`, répon
     { "id": "types", "type": "CHOICE", "prompt": "What is the type of the value 3.0 in Python?",
       "options": [{ "id": "b", "label": "float" }, { "id": "a", "label": "int" }] },
     { "id": "continue", "type": "SHORT_ANSWER", "prompt": "Which Python keyword skips the rest of the current loop iteration and jumps to the next one?",
-      "options": [], "maxAnswerLength": 200 }
+      "options": [], "maxAnswerLength": 200 },
+    { "id": "tf-curly-braces", "type": "TRUE_FALSE", "prompt": "Python decides which lines belong to an `if` block by looking for curly braces.",
+      "options": [{ "id": "false", "label": "False" }, { "id": "true", "label": "True" }] }
   ],
   "history": { "attempts": 0, "passedAttempts": 0, "bestScorePercent": null, "lastScorePercent": null,
     "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
     "reviewDue": false, "recent": [], "retryAvailableAt": null },
-  "questionBankSize": 10
+  "questionBankSize": 12
 }
 ```
 
@@ -597,7 +599,7 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
 }
 ```
 
-- `corrections` : pour chaque question, la réponse donnée, la bonne réponse (`correctOptionId` pour un choix, `expectedAnswer` pour une réponse courte) et une explication (rappel immédiat, ancrage).
+- `corrections` : pour chaque question, la réponse donnée, la bonne réponse (`correctOptionId` pour un choix ou un vrai/faux, `expectedAnswer` pour une réponse courte) et une explication (rappel immédiat, ancrage).
 - `validation` : `null` si l'examen n'est pas réussi ; sinon `stepValidated` (le module du cours est entièrement validé) et `unlockedSteps` (`[{id, title}]`, modules débloqués par cette validation, dans l'ordre du parcours).
 
 ## GET /api/exams/{courseId}/attempts

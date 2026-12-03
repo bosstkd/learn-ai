@@ -161,6 +161,11 @@ export function sampleShortAnswerQuestion(id = 's1', prompt = 'Which keyword def
   return { id, type: 'SHORT_ANSWER', prompt, options: [], maxAnswerLength: 200 }
 }
 
+/** Question vrai/faux telle que servie par GET /api/exams/{id} (options fixes, ordre tiré par l'API). */
+export function sampleTrueFalseQuestion(id = 't1', prompt = 'Python lists start at index 0.') {
+  return { id, type: 'TRUE_FALSE', prompt, options: [{ id: 'false', label: 'False' }, { id: 'true', label: 'True' }] }
+}
+
 /** Correction telle que renvoyée par POST /api/exams/{id}/attempts. */
 export function sampleExamResult(passed = true, overrides = {}) {
   const c = (questionId, ok) => ({ questionId, answer: ok ? 'a' : 'b', correctOptionId: 'a', expectedAnswer: null, correct: ok, explanation: `Because ${questionId}.` })

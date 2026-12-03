@@ -214,6 +214,20 @@
         "reranking model"
       ],
       "explanation": "A reranker is too slow to score a whole collection, so it only reorders the few candidates returned by a fast first search."
+    },
+    {
+      "id": "tf-close-meanings",
+      "type": "TRUE_FALSE",
+      "prompt": "Two texts with similar meanings get embeddings that are close to each other.",
+      "correctOptionId": "true",
+      "explanation": "An embedding model places texts in a vector space where distance reflects meaning, which is what makes semantic search possible."
+    },
+    {
+      "id": "tf-rag-weights",
+      "type": "TRUE_FALSE",
+      "prompt": "RAG changes the weights of the model so that it remembers the indexed documents.",
+      "correctOptionId": "false",
+      "explanation": "RAG leaves the model unchanged: it retrieves relevant chunks at question time and adds them to the prompt."
     }
   ]
 }

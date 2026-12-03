@@ -211,6 +211,20 @@
         "silhouette"
       ],
       "explanation": "Without ground truth labels, the silhouette score is an internal measure of cluster quality that can guide the choice of k."
+    },
+    {
+      "id": "tf-kmeans-starts",
+      "type": "TRUE_FALSE",
+      "prompt": "K-means can give different clusters depending on its random starting centroids.",
+      "correctOptionId": "true",
+      "explanation": "K-means only finds a local optimum, so it is usually run several times from different starts and the best result is kept."
+    },
+    {
+      "id": "tf-pca-labels",
+      "type": "TRUE_FALSE",
+      "prompt": "PCA needs labelled data to find its principal components.",
+      "correctOptionId": "false",
+      "explanation": "PCA only looks at the features: it finds the directions in which the data varies most, so it is an unsupervised method."
     }
   ]
 }

@@ -1,6 +1,7 @@
 <template>
   <fieldset class="exam-question" :data-test="`question-${question.id}`" :disabled="disabled">
     <legend>{{ number }}. <InlineText :text="question.prompt" /></legend>
+    <p v-if="question.type === 'TRUE_FALSE'" class="hint" :data-test="`true-false-${question.id}`">{{ t('exam.trueFalseHint') }}</p>
     <label v-for="o in question.options" :key="o.id" class="exam-option" :class="optionClass(o.id)">
       <input
         type="radio"
@@ -19,7 +20,8 @@
 </template>
 
 <script setup>
-// Question à choix unique : la réponse envoyée est l'identifiant de l'option choisie.
+// Question à choix unique (CHOICE) ou vrai/faux (TRUE_FALSE, options True/False servies par l'API, story #38) :
+// la réponse envoyée est l'identifiant de l'option choisie.
 import { t } from '../i18n'
 import InlineText from './InlineText.vue'
 

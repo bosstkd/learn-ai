@@ -214,6 +214,20 @@
         "seeds"
       ],
       "explanation": "Fixing the random seed makes shuffling and initialisation repeatable, which is needed to rebuild the same model."
+    },
+    {
+      "id": "tf-git-commit",
+      "type": "TRUE_FALSE",
+      "prompt": "Logging the Git commit of the code with each run helps to reproduce it later.",
+      "correctOptionId": "true",
+      "explanation": "The commit pins the exact code that produced the model, so you can check it out again instead of guessing which version was used."
+    },
+    {
+      "id": "tf-overwrite-version",
+      "type": "TRUE_FALSE",
+      "prompt": "When a model is retrained, the files of its existing version in the registry should be overwritten.",
+      "correctOptionId": "false",
+      "explanation": "Each registration creates a new numbered version and old versions stay unchanged, so you can always compare them or go back."
     }
   ]
 }

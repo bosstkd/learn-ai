@@ -75,20 +75,46 @@
       </div>
 
       <form novalidate @submit.prevent="submit">
-        <component
-          :is="q.type === 'SHORT_ANSWER' ? ExamShortAnswerQuestion : ExamChoiceQuestion"
-          v-for="(q, i) in exam.questions"
-          :key="q.id"
-          v-model="answers[q.id]"
-          :question="q"
-          :number="i + 1"
-          :correction="correctionOf(q.id)"
-          :disabled="Boolean(result)"
-        />
+        <!-- Story #38 : une question par écran avant l'envoi (navigation libre), toutes après la correction. -->
+        <template v-if="!result">
+          <p class="hint exam-progress" data-test="exam-progress" aria-live="polite">
+            {{ t('exam.progress', { current: current + 1, total: exam.questions.length }) }} ·
+            <span data-test="exam-answered">{{ t('exam.answered', { answered: answeredCount, total: exam.questions.length }) }}</span>
+          </p>
+          <nav class="exam-nav" :aria-label="t('exam.navLabel')" data-test="exam-nav">
+            <button
+              v-for="(q, i) in exam.questions"
+              :key="q.id"
+              type="button"
+              class="exam-nav-item"
+              :class="{ 'exam-nav-item--current': i === current, 'exam-nav-item--answered': isAnswered(q) }"
+              :aria-current="i === current ? 'step' : null"
+              :aria-label="t('exam.goTo', { number: i + 1 })"
+              :data-test="`exam-goto-${i + 1}`"
+              @click="goTo(i)"
+            >{{ i + 1 }}</button>
+          </nav>
+        </template>
+
+        <div v-for="(q, i) in exam.questions" v-show="result || i === current" :key="q.id" :data-test="`exam-slide-${i + 1}`">
+          <component
+            :is="q.type === 'SHORT_ANSWER' ? ExamShortAnswerQuestion : ExamChoiceQuestion"
+            v-model="answers[q.id]"
+            :question="q"
+            :number="i + 1"
+            :correction="correctionOf(q.id)"
+            :disabled="Boolean(result)"
+          />
+        </div>
+
+        <div v-if="!result" class="section-nav">
+          <button type="button" class="nav-button" data-test="exam-prev" :disabled="current === 0" @click="goTo(current - 1)">← {{ t('exam.previous') }}</button>
+          <button v-if="!isLast" type="button" class="nav-button" data-test="exam-next" @click="goTo(current + 1)">{{ t('exam.next') }} →</button>
+        </div>
 
         <div v-if="submitError" class="alert" role="alert" data-test="submit-error">{{ submitError }}</div>
 
-        <button v-if="!result" type="submit" :disabled="submitting" data-test="exam-submit">
+        <button v-if="!result && (isLast || allAnswered)" type="submit" :disabled="submitting" data-test="exam-submit">
           {{ submitting ? t('exam.checking') : t('exam.submit') }}
         </button>
       </form>
@@ -168,6 +194,22 @@ const missedFirst = computed(() => {
   return Boolean(last && last.correct < last.total)
 })
 
+// Story #38 : question affichée (index dans exam.questions) avant l'envoi.
+const current = ref(0)
+const isLast = computed(() => current.value >= (exam.value?.questions.length ?? 1) - 1)
+
+function isAnswered(q) {
+  return Boolean(answers[q.id]?.trim())
+}
+
+const answeredCount = computed(() => exam.value?.questions.filter(isAnswered).length ?? 0)
+const allAnswered = computed(() => Boolean(exam.value) && answeredCount.value === exam.value.questions.length)
+
+function goTo(index) {
+  const total = exam.value?.questions.length ?? 0
+  current.value = Math.min(Math.max(index, 0), Math.max(total - 1, 0))
+}
+
 function correctionOf(questionId) {
   return result.value?.corrections?.find((c) => c.questionId === questionId) ?? null
 }
@@ -176,6 +218,7 @@ function reset() {
   for (const key of Object.keys(answers)) delete answers[key]
   result.value = null
   submitError.value = null
+  current.value = 0
 }
 
 // 401 : géré par le client API (fin de session et retour à la connexion).
@@ -205,8 +248,11 @@ async function load({ afterConflict = false } = {}) {
 
 async function submit() {
   submitError.value = null
-  if (exam.value.questions.some((q) => !answers[q.id]?.trim())) {
+  const missing = exam.value.questions.findIndex((q) => !isAnswered(q))
+  if (missing >= 0) {
+    // Retour à la première question sans réponse.
     submitError.value = t('exam.answerRequired')
+    goTo(missing)
     return
   }
   submitting.value = true

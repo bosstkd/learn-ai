@@ -212,6 +212,20 @@
         "staging environment"
       ],
       "explanation": "Staging mirrors production closely enough to catch problems before users see them, and only then is the version promoted."
+    },
+    {
+      "id": "tf-pinned-versions",
+      "type": "TRUE_FALSE",
+      "prompt": "Pinning the versions of dependencies makes a training pipeline easier to reproduce in CI.",
+      "correctOptionId": "true",
+      "explanation": "With fixed versions, CI installs the same libraries every time, so a result does not change just because a package was updated."
+    },
+    {
+      "id": "tf-untestable",
+      "type": "TRUE_FALSE",
+      "prompt": "Because ML models are statistical, their code cannot be tested automatically.",
+      "correctOptionId": "false",
+      "explanation": "Data processing, feature code and model behaviour can all be tested: unit tests, data checks and behavioural tests run in CI."
     }
   ]
 }

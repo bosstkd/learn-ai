@@ -211,6 +211,20 @@
         "F1"
       ],
       "explanation": "The F1 score combines precision and recall into a single number, and it stays low if either of the two is poor."
+    },
+    {
+      "id": "tf-small-data-cv",
+      "type": "TRUE_FALSE",
+      "prompt": "On a small dataset, cross-validation gives a more reliable estimate than a single validation split.",
+      "correctOptionId": "true",
+      "explanation": "Averaging the scores of several splits smooths out the luck of a single split, which matters most when there is little data."
+    },
+    {
+      "id": "tf-tune-on-test",
+      "type": "TRUE_FALSE",
+      "prompt": "Tuning hyperparameters on the test set gives an honest estimate of performance on new data.",
+      "correctOptionId": "false",
+      "explanation": "Choosing settings by looking at the test score leaks information into the model, so that score becomes optimistic; tune on a validation set instead."
     }
   ]
 }

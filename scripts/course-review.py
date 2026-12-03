@@ -41,6 +41,11 @@ SHORT_ANSWER_CHECKS = [
     "Every accepted answer is correct; usual variants are listed (case, quotes and a final full stop are ignored)",
     "The explanation is exact and consistent with the course",
 ]
+TRUE_FALSE_CHECKS = [
+    "The statement is unambiguously true or false, with no trick wording",
+    "The answer marked correct (True or False) is right",
+    "The explanation is exact and consistent with the course",
+]
 QUESTION_CHECKS = [
     "The answer marked correct is the only correct one",
     "Every distractor is wrong but plausible (a real learner mistake), of comparable length",
@@ -117,7 +122,7 @@ class Register:
             f"- Course file: `backend/src/main/resources/courses/{course_id}.md` (SHA-256 `{course}`)",
             f"- Exam file: `backend/src/main/resources/exams/{course_id}.json` (SHA-256 `{exam_sha}`)",
             f"- Current register entry: {state} ({kind or 'none'})",
-            f"- Exam bank: {len(questions)} questions (5 are drawn at each attempt, at least one short answer)",
+            f"- Exam bank: {len(questions)} questions (5 are drawn at each attempt, with at least one short answer and one true/false statement)",
             "",
             "## Course checklist",
             "",
@@ -127,13 +132,17 @@ class Register:
         for number, q in enumerate(exam["questions"], 1):
             lines += [f"### {number}. `{q['id']}`: {q['prompt']}", ""]
             short = q.get("type") == "SHORT_ANSWER"
+            true_false = q.get("type") == "TRUE_FALSE"
             if short:
                 lines.append("Short answer. Accepted: " + ", ".join(f"`{a}`" for a in q["acceptedAnswers"]))
+            if true_false:
+                lines.append(f"True or false. Correct answer: **{q['correctOptionId'].capitalize()}**")
             for o in q.get("options") or []:
                 mark = "**correct**" if o["id"] == q["correctOptionId"] else "distractor"
                 lines.append(f"- {o['id']}) {o['label']} ({mark})")
             lines += ["", f"Explanation: {q['explanation']}", ""]
-            lines += [f"- [ ] {item}" for item in (SHORT_ANSWER_CHECKS if short else QUESTION_CHECKS)]
+            lines += [f"- [ ] {item}" for item in (SHORT_ANSWER_CHECKS if short
+                                                         else TRUE_FALSE_CHECKS if true_false else QUESTION_CHECKS)]
             lines += ["- Comments:", ""]
         lines += [
             "## Recording the review",
