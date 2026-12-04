@@ -95,9 +95,16 @@ public class ApiExceptionHandler {
     /** 409 : l'envoi ne correspond pas au dernier tirage de l'examen ; l'interface le recharge. */
     /** Administration de la banque d'examen (story #102). */
     @ExceptionHandler({com.learnai.exam.ExamQuestionNotFoundException.class,
-            com.learnai.exam.ExamMergeConflictNotFoundException.class})
+            com.learnai.exam.ExamMergeConflictNotFoundException.class,
+            com.learnai.exam.ExpertItemNotFoundException.class})
     public ResponseEntity<ApiError> handleExamAdminNotFound(RuntimeException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** Gestion des administrateurs (story #103) : 404 compte/administrateur inconnu, 409 propriétaire ou soi-même. */
+    @ExceptionHandler(com.learnai.user.AdminRoleException.class)
+    public ResponseEntity<ApiError> handleAdminRole(com.learnai.user.AdminRoleException e) {
+        return ResponseEntity.status(e.status()).body(new ApiError(e.getMessage(), Map.of()));
     }
 
     @ExceptionHandler(com.learnai.exam.StaleExamEditException.class)

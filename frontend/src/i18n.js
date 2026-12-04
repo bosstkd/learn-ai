@@ -359,7 +359,32 @@ export const messages = {
     'admin.editor.fromFile': 'imported from the exam file',
     'admin.editor.fromDatabase': 'edited in the database',
     'admin.editor.current': 'current version',
-    'admin.editor.useRevision': 'Load this version in the editor'
+    'admin.editor.useRevision': 'Load this version in the editor',
+    'admin.roles.title': 'Administrators',
+    'admin.roles.intro': 'Give the administrator role to an existing account, or take it back. Accounts set by the operator (ADMIN_EMAILS) cannot be removed here, and you cannot remove your own role.',
+    'admin.roles.show': 'Show administrators',
+    'admin.roles.owner': 'set by the operator',
+    'admin.roles.grantedBy': 'granted by {email} on {date}',
+    'admin.roles.remove': 'Remove the role',
+    'admin.roles.email': 'Account email',
+    'admin.roles.grant': 'Make administrator',
+    'admin.review.title': 'Expert review: true/false statements and section links',
+    'admin.review.intro': 'Only a human expert can confirm these items. Check each one, tick it, then download the sheet of your confirmations and record it in the course review register.',
+    'admin.review.course': 'Course id (empty = all courses)',
+    'admin.review.load': 'Show the items to confirm',
+    'admin.review.summary': '{pending} item(s) await an expert confirmation; {confirmed} already confirmed here.',
+    'admin.review.statement': 'Statement: {text}',
+    'admin.review.answer': 'Answer marked correct: {answer}',
+    'admin.review.true': 'True',
+    'admin.review.false': 'False',
+    'admin.review.explanation': 'Explanation: {text}',
+    'admin.review.checkTrueFalse': 'Unambiguously true or false, the answer marked correct is right, the explanation is exact',
+    'admin.review.question': 'Question: {text}',
+    'admin.review.section': 'Linked course section: {order}. {title}',
+    'admin.review.checkLink': 'This course section teaches what the question asks',
+    'admin.review.confirmedBy': 'Confirmed by {reviewer} on {date}',
+    'admin.review.download': 'Download my confirmations',
+    'admin.review.confirmHint': 'Record them from the repository root with: {command}'
   }
 }
 

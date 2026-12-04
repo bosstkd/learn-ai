@@ -28,6 +28,8 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
 /**
+ * Story #103 : rechargé aussi à chaque {@code ExamBankChanged} ({@link #onExamBankChanged}) : une question modifiée
+ * depuis l'écran Admin met sa flashcard à jour aussitôt.
  * Écrit au démarrage les flashcards de chaque cours dans {@code flashcards} : une carte par question de la banque
  * de son examen EN BASE ({@link ExamBank}, story #99 : après {@code ExamBankSeeder}, une question modifiée en base
  * modifie sa carte), puis les cartes rédigées du cours ({@link AuthoredFlashcards}). Idempotent :
@@ -119,6 +121,20 @@ public class FlashcardSeeder implements ApplicationRunner {
                 expected - mongo.count(new Query(), Flashcard.class));
         load();
         return true;
+    }
+
+    /**
+     * Story #103 : la banque d'examen EN BASE a changé (écran Admin, modification directe constatée par le journal,
+     * import) : les flashcards suivent aussitôt (chargement complet, idempotent : seules les cartes changées sont
+     * écrites). Ignoré avant le premier chargement (le démarrage s'en charge).
+     */
+    @org.springframework.context.event.EventListener
+    public void onExamBankChanged(com.learnai.exam.ExamBankChanged event) {
+        if (cardsAfterLoad < 0) {
+            return;
+        }
+        log.info("Flashcards: exam bank changed ({}), reloading the cards.", event.courseIds());
+        load();
     }
 
     /** Renommages non déclarés détectés par le dernier chargement (vide sinon). */

@@ -24,7 +24,8 @@ import org.springframework.stereotype.Service;
  * </ul>
  * Toute question écrite est validée avec les règles des fichiers ({@link ExamDefinition#validate}) : la banque
  * reste servable. Une question rétablie ou modifiée diffère du fichier relu : elle figure ensuite dans {@link #edits}.
- * Les flashcards suivent au prochain chargement de {@code FlashcardSeeder} (démarrage).
+ * Story #103 : chaque écriture publie {@link ExamBankChanged} : les flashcards suivent AUSSITÔT
+ * ({@code FlashcardSeeder}), sans attendre le redémarrage.
  */
 @Service
 public class ExamAdminService {
@@ -34,10 +35,13 @@ public class ExamAdminService {
     private final ExamMergeConflictRepository conflicts;
     private final ExamQuestionJournal journal;
     private final ExamEditsEndpoint editsEndpoint;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public ExamAdminService(ExamQuestionRepository questions, ExamQuestionRevisionRepository revisions,
                             ExamMergeConflictRepository conflicts, ExamQuestionJournal journal,
-                            ExamEditsEndpoint editsEndpoint) {
+                            ExamEditsEndpoint editsEndpoint,
+                            org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.questions = questions;
         this.revisions = revisions;
         this.conflicts = conflicts;
@@ -189,5 +193,6 @@ public class ExamAdminService {
         journal.record(current, ExamQuestionJournal.originOf(current));
         journal.record(edited, ExamQuestionJournal.originOf(edited));
         questions.save(edited);
+        events.publishEvent(new ExamBankChanged(Set.of(edited.courseId())));
     }
 }

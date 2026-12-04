@@ -75,6 +75,12 @@ class ExamAdminIntegrationTest {
     @Autowired
     private ExamQuestionJournal journal;
 
+    @Autowired
+    private com.learnai.flashcard.FlashcardRepository flashcards;
+
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongo;
+
     private Cookie admin;
     private Cookie learner;
 
@@ -89,6 +95,7 @@ class ExamAdminIntegrationTest {
 
     @AfterEach
     void restoreBank() {
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(), ExamQuestionJournal.DIRECT_EDITS);
         questions.deleteAll();
         conflicts.deleteAll();
         seeder.load();
@@ -221,6 +228,71 @@ class ExamAdminIntegrationTest {
         mvc.perform(delete(url).cookie(admin)).andExpect(status().isNoContent());
         mvc.perform(delete(url).cookie(admin)).andExpect(status().isNotFound());
         assertThat(questions.findById(file.id()).orElseThrow().explanation()).isEqualTo("Changed again.");
+    }
+
+    /** Story #103 : une question enregistrée depuis l'écran Admin met sa flashcard à jour AUSSITÔT. */
+    @Test
+    void aQuestionSavedFromTheAdministrationUpdatesItsFlashcardAtOnce() throws Exception {
+        ExamQuestion q = first();
+        String cardId = com.learnai.flashcard.Flashcard.idOf(COURSE, q.questionId());
+        assertThat(flashcards.findById(cardId).orElseThrow().explanation()).isEqualTo(q.explanation());
+        String url = "/api/admin/exams/questions/" + COURSE + "/" + q.questionId();
+        JsonNode detail = body(mvc.perform(get(url).cookie(admin)).andReturn());
+        ObjectNode question = (ObjectNode) detail.get("question").deepCopy();
+        question.put("explanation", "Fixed from the Admin screen.");
+        mvc.perform(put(url).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("fingerprint", q.fingerprint(), "question", question))))
+                .andExpect(status().isOk());
+        assertThat(flashcards.findById(cardId).orElseThrow().explanation()).isEqualTo("Fixed from the Admin screen.");
+        // restauration de la banque (AfterEach) => la carte suit aussi
+        restoreBank();
+        assertThat(flashcards.findById(cardId).orElseThrow().explanation()).isEqualTo(q.explanation());
+    }
+
+    /**
+     * Story #103 : deux modifications directes RAPPROCHÉES faites avec l'outil mongosh
+     * ({@code scripts/mongosh/learnai-exam-edit.js}, qui dépose avant/après dans la file) : un seul passage du journal
+     * inscrit TOUTES les versions, datées de la modification ; la flashcard suit.
+     */
+    @Test
+    void quickDirectEditsMadeWithTheMongoshToolAreAllJournaled() {
+        ExamQuestion q = first();
+        ExamQuestion once = withExplanation(q, "Mongosh edit 1.");
+        ExamQuestion twice = withExplanation(q, "Mongosh edit 2.");
+        questions.save(twice);
+        Instant t1 = Instant.parse("2026-12-04T10:00:00Z");
+        queueDirectEdit(q, once, t1);
+        queueDirectEdit(once, twice, t1.plusSeconds(1));
+        assertThat(journal.sweep()).isEqualTo(2);
+        assertThat(mongo.getCollection(ExamQuestionJournal.DIRECT_EDITS).countDocuments()).isZero();
+        List<ExamQuestionRevision> history = revisions.findByQuestionKeyOrderByRecordedAtAsc(q.id());
+        assertThat(history).extracting(r -> r.content().explanation())
+                .containsSubsequence("Mongosh edit 1.", "Mongosh edit 2.");
+        assertThat(history).filteredOn(r -> r.fingerprint().equals(once.fingerprint()))
+                .extracting(ExamQuestionRevision::recordedAt, ExamQuestionRevision::origin)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(t1, ExamQuestionRevision.Origin.DATABASE));
+        assertThat(journal.sweep()).isZero();
+        assertThat(flashcards.findById(com.learnai.flashcard.Flashcard.idOf(COURSE, q.questionId())).orElseThrow()
+                .explanation()).isEqualTo("Mongosh edit 2.");
+    }
+
+    @Test
+    void anUnreadableQueuedEditIsLeftInTheQueue() {
+        mongo.getCollection(ExamQuestionJournal.DIRECT_EDITS).insertOne(new org.bson.Document("questionKey", "x")
+                .append("after", new org.bson.Document("_id", "x").append("position", "not a number"))
+                .append("editedAt", new java.util.Date()));
+        assertThat(journal.sweep()).isZero();
+        assertThat(mongo.getCollection(ExamQuestionJournal.DIRECT_EDITS).countDocuments()).isEqualTo(1);
+    }
+
+    /** Ce que dépose {@code learnaiEditExamQuestion} : documents bruts d'avant et d'après, date de la modification. */
+    private void queueDirectEdit(ExamQuestion before, ExamQuestion after, Instant at) {
+        org.bson.Document beforeDoc = new org.bson.Document();
+        org.bson.Document afterDoc = new org.bson.Document();
+        mongo.getConverter().write(before, beforeDoc);
+        mongo.getConverter().write(after, afterDoc);
+        mongo.getCollection(ExamQuestionJournal.DIRECT_EDITS).insertOne(new org.bson.Document("questionKey", before.id())
+                .append("before", beforeDoc).append("after", afterDoc).append("editedAt", java.util.Date.from(at)));
     }
 
     /** Ancienne version du fichier importée puis modifiée en base ; le fichier actuel change le même champ. */

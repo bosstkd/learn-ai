@@ -98,6 +98,9 @@
         </ol>
       </div>
     </section>
+
+    <ExpertReview />
+    <AdminRoles />
   </section>
 </template>
 
@@ -108,6 +111,8 @@ import {
   resolveAdminExamConflict, saveAdminExamQuestion
 } from '../services/api'
 import { formatDateTime } from '../components/statuses'
+import AdminRoles from '../components/AdminRoles.vue'
+import ExpertReview from '../components/ExpertReview.vue'
 import { t, tn } from '../i18n'
 
 const EXPORT_FILE = 'exam-edits.json'
@@ -257,14 +262,15 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.admin-block { margin-top: 2rem; }
-.admin-list { padding-left: 1.2rem; }
-.admin-list li { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; margin: 0.3rem 0; }
-.admin-conflict { border: 1px solid #ddd; border-radius: 6px; padding: 0.8rem; margin: 0.8rem 0; }
+/* :deep : aussi pour les parties de l'écran en composants (AdminRoles, ExpertReview). */
+.admin :deep(.admin-block) { margin-top: 2rem; }
+.admin :deep(.admin-list) { padding-left: 1.2rem; }
+.admin :deep(.admin-list li) { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; margin: 0.3rem 0; }
+.admin :deep(.admin-conflict) { border: 1px solid #ddd; border-radius: 6px; padding: 0.8rem; margin: 0.8rem 0; }
 .admin-fields { width: 100%; border-collapse: collapse; margin: 0.5rem 0; }
 .admin-fields th, .admin-fields td { text-align: left; vertical-align: top; padding: 0.3rem; border-top: 1px solid #eee; }
-.admin-load { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: end; }
+.admin :deep(.admin-load) { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: end; }
 .admin-json { display: block; margin: 0.8rem 0; }
 .admin-json textarea { display: block; width: 100%; font-family: monospace; }
-.muted { color: #666; }
+.admin :deep(.muted) { color: #666; }
 </style>

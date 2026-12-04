@@ -355,3 +355,40 @@ export function saveAdminExamQuestion(courseId, questionId, fingerprint, questio
     method: 'PUT', body: JSON.stringify({ fingerprint, question })
   })
 }
+
+// --- Gestion des administrateurs (story #103) ---
+
+/** Administrateurs : [{email, owner, grantedBy, grantedAt}] (owner = ADMIN_EMAILS, non retirable). */
+export function getAdmins() {
+  return request('admin/admins', { method: 'GET' })
+}
+
+/** Accorde le rôle administrateur au compte `email` (404 si aucun compte). */
+export function grantAdmin(email) {
+  return request('admin/admins', { method: 'POST', body: JSON.stringify({ email }) })
+}
+
+/** Retire le rôle accordé (409 pour un propriétaire ou soi-même). */
+export function revokeAdmin(email) {
+  return request(`admin/admins/${encodeURIComponent(email)}`, { method: 'DELETE' })
+}
+
+// --- Relecture experte en ligne (story #103) : vrai/faux et liens question -> section ---
+
+/** Éléments à confirmer : {pending, confirmedOnline, items[{kind, courseId, questionId, sha256, ...}]}. */
+export function getExpertReviewItems(courseId = null) {
+  const query = courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''
+  return request(`admin/reviews/items${query}`, { method: 'GET' })
+}
+
+/** Confirme (ou retire la confirmation d') un élément affiché avec son empreinte ; 409 s'il a changé. */
+export function confirmExpertReviewItem(item, confirmed) {
+  const path = `admin/reviews/items/${encodeURIComponent(item.kind)}/${encodeURIComponent(item.courseId)}/` +
+    encodeURIComponent(item.questionId)
+  return request(path, { method: 'PUT', body: JSON.stringify({ sha256: item.sha256, confirmed }) })
+}
+
+/** Fiche cochée de mes confirmations : {fileName, content} (pour course-review.py confirm --sheet). */
+export function getExpertReviewSheet() {
+  return request('admin/reviews/sheet', { method: 'GET' })
+}

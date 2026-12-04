@@ -203,26 +203,68 @@ class ExamQualityTest {
     static final java.nio.file.Path SHIPPED_TRIAGE = java.nio.file.Path.of("src/test/resources/section-link-triage.json");
 
     /**
-     * Story #102 : le rapport de tri est LIVRÉ avec le dépôt (le script de relecture le lit sans build) et doit
-     * correspondre au contenu actuel : toute modification d'un cours ou d'un examen exige de le régénérer
-     * ({@code LEARNAI_UPDATE_TRIAGE=1}, voir docs/05-redaction-des-cours.md). Sans la confirmation des experts (qui
-     * change sans toucher au contenu).
+     * Story #102 : le rapport de tri est LIVRÉ avec le dépôt (le script de relecture le lit sans build) et correspond
+     * au contenu actuel. Story #103 : plus de commande à retenir : hors CI, ce test le RÉGÉNÈRE lui-même s'il est
+     * périmé (toute exécution des tests du backend, dont {@code devpilot-verify.sh}, le remet à jour : il suffit de le
+     * committer) ; en CI ({@code CI} non vide), en diffusion ({@code LEARNAI_RELEASE=1}) ou avec
+     * {@code LEARNAI_TRIAGE_STRICT=1}, un rapport périmé (oublié au commit) fait échouer le test.
+     * {@code LEARNAI_UPDATE_TRIAGE=1} force l'écriture. Sans la confirmation des experts (qui change sans toucher au
+     * contenu).
      */
     @Test
     void theShippedTriageReportMatchesTheCurrentContent() throws IOException {
         Map<String, Object> report = triageReport(semantics(), false);
         ObjectMapper mapper = new ObjectMapper();
-        boolean update = "1".equals(System.getenv("LEARNAI_UPDATE_TRIAGE"))
+        boolean upToDate = java.nio.file.Files.exists(SHIPPED_TRIAGE)
+                && mapper.readTree(SHIPPED_TRIAGE.toFile()).equals(mapper.valueToTree(report));
+        boolean force = "1".equals(System.getenv("LEARNAI_UPDATE_TRIAGE"))
                 || Boolean.getBoolean("learnai.update-triage");
-        if (update) {
+        if (triageAction(upToDate, force, strictTriage(System.getenv())) == TriageAction.WRITE) {
             java.nio.file.Files.writeString(SHIPPED_TRIAGE,
                     mapper.writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n");
+            if (!upToDate) {
+                System.err.println("WARNING: " + SHIPPED_TRIAGE + " was out of date and has been regenerated: "
+                        + "commit it with your course or exam change.");
+            }
         }
         assertThat(java.nio.file.Files.exists(SHIPPED_TRIAGE)).as(SHIPPED_TRIAGE + " is shipped").isTrue();
-        assertThat(mapper.readTree(SHIPPED_TRIAGE.toFile())).as(SHIPPED_TRIAGE + " is out of date: regenerate it "
-                + "with LEARNAI_UPDATE_TRIAGE=1 mvn -pl backend -am test -Dtest=ExamQualityTest "
-                + "-Dsurefire.failIfNoSpecifiedTests=false (from the repository root)")
-                .isEqualTo(mapper.valueToTree(report));
+        assertThat(mapper.readTree(SHIPPED_TRIAGE.toFile())).as(SHIPPED_TRIAGE + " is out of date (strict mode: CI, "
+                + "LEARNAI_RELEASE or LEARNAI_TRIAGE_STRICT): run the backend tests locally, they regenerate it, "
+                + "then commit it").isEqualTo(mapper.valueToTree(report));
+    }
+
+    /** Que faire du rapport de tri versionné (story #103, pur). */
+    enum TriageAction { KEEP, WRITE, FAIL }
+
+    static TriageAction triageAction(boolean upToDate, boolean force, boolean strict) {
+        if (force) {
+            return TriageAction.WRITE;
+        }
+        if (upToDate) {
+            return TriageAction.KEEP;
+        }
+        return strict ? TriageAction.FAIL : TriageAction.WRITE;
+    }
+
+    /** Mode strict : CI, diffusion publique, ou demandé explicitement (pur). */
+    static boolean strictTriage(Map<String, String> env) {
+        String ci = env.getOrDefault("CI", "");
+        return (!ci.isBlank() && !"false".equalsIgnoreCase(ci) && !"0".equals(ci))
+                || "1".equals(env.get("LEARNAI_RELEASE")) || "1".equals(env.get("LEARNAI_TRIAGE_STRICT"));
+    }
+
+    @Test
+    void aStaleTriageReportIsRegeneratedLocallyButFailsInStrictMode() {
+        assertThat(triageAction(true, false, false)).isEqualTo(TriageAction.KEEP);
+        assertThat(triageAction(true, false, true)).isEqualTo(TriageAction.KEEP);
+        assertThat(triageAction(false, false, false)).isEqualTo(TriageAction.WRITE);
+        assertThat(triageAction(false, false, true)).isEqualTo(TriageAction.FAIL);
+        assertThat(triageAction(false, true, true)).isEqualTo(TriageAction.WRITE);
+        assertThat(strictTriage(Map.of())).isFalse();
+        assertThat(strictTriage(Map.of("CI", "true"))).isTrue();
+        assertThat(strictTriage(Map.of("CI", "false"))).isFalse();
+        assertThat(strictTriage(Map.of("LEARNAI_RELEASE", "1"))).isTrue();
+        assertThat(strictTriage(Map.of("LEARNAI_TRIAGE_STRICT", "1"))).isTrue();
     }
 
     private static Map<String, Object> triageReport(SectionSemantics semantics, boolean withConfirmations)

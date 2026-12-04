@@ -12,8 +12,10 @@ Commandes :
                               chaque lien question -> section confirmés un par un ; story #98 : aussi chaque point
                               clé et chaque flashcard rédigée ; inscrits dans « humanConfirmations ») ; avec
                               plusieurs cours, --sheet désigne un DOSSIER de fiches
-  check [--require-human]     code 1 si une entrée manque ou n'est plus à jour (ou si le rapport de tri versionné ne
-                              couvre plus un lien actuel : régénérez-le, voir docs/05) ; avec --require-human (diffusion
+  check [--require-human] [--strict-triage]
+                              code 1 si une entrée manque ou n'est plus à jour ; rapport de tri versionné périmé =
+                              avertissement (les tests du backend le régénèrent ; échec avec --strict-triage, CI) ;
+                              avec --require-human (diffusion
                               publique), aussi si un cours n'a pas été relu par un humain ou si ses affirmations
                               vrai/faux, ses liens question -> section, ses points clés et ses flashcards rédigées
                               n'ont pas tous été confirmés
@@ -27,6 +29,8 @@ Commandes :
                               modifié depuis est ESTIMÉ ici par les termes communs), --limit N = lot des N éléments
                               prioritaires
   confirm --sheet FICHE --reviewer NOM [--date AAAA-MM-JJ]
+                              (story #103 : FICHE peut aussi être expert-confirmations.md, téléchargée depuis l'écran
+                              Admin où l'expert a confirmé les éléments en ligne)
                               story #99 : inscrit dans « itemConfirmations » chaque élément COCHÉ de la fiche
                               « sheet --items » (confirmation partielle possible) ; un élément reste confirmé tant
                               que son contenu (empreinte) ne change pas, indépendamment du reste du cours
@@ -702,6 +706,9 @@ def main(argv):
                           "dossier de fiches <courseId>.md avec plusieurs cours")
     chk = sub.add_parser("check")
     chk.add_argument("--require-human", action="store_true")
+    chk.add_argument("--strict-triage", action="store_true",
+                     help="échoue si le rapport de tri versionné est périmé (CI) ; sinon simple avertissement : "
+                          "les tests du backend le régénèrent eux-mêmes en local")
     sht = sub.add_parser("sheet")
     sht.add_argument("course_ids", nargs="*")
     sht.add_argument("--out", default=None, help="dossier de sortie (défaut : <dépôt>/review-sheets)")
@@ -795,9 +802,15 @@ def main(argv):
     if args.command == "check":
         stale = register.stale_triage()
         if stale:
-            problems.append(f"{SHIPPED_TRIAGE} does not cover {len(stale)} current link(s) ({', '.join(stale[:5])}"
-                            + (", ..." if len(stale) > 5 else "") + "): regenerate it with LEARNAI_UPDATE_TRIAGE=1 "
-                            "mvn -pl backend -am test -Dtest=ExamQualityTest -Dsurefire.failIfNoSpecifiedTests=false")
+            # Story #103 : les tests du backend (ExamQualityTest) le régénèrent d'eux-mêmes hors CI ; un lien non
+            # couvert est de toute façon estimé par « sheet --items ». Échec seulement avec --strict-triage (CI).
+            message = (f"{SHIPPED_TRIAGE} does not cover {len(stale)} current link(s) ({', '.join(stale[:5])}"
+                       + (", ..." if len(stale) > 5 else "") + "): run the backend tests (mvn -pl backend -am test) "
+                       "to regenerate it, then commit it")
+            if args.strict_triage:
+                problems.append(message)
+            else:
+                print(f"Warning: {message}", file=sys.stderr)
     total = len(register.course_ids())
     print(f"{human}/{total} course(s) reviewed by a human in their current version.")
     print(f"Awaiting a human confirmation: {pending['trueFalseStatements']} true/false statement(s), "

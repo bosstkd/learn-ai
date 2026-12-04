@@ -690,7 +690,7 @@ Répétition le jour même (SM-2 d'origine) : une carte notée `AGAIN` ou `HARD`
 
 ## Administration de la banque d'examen
 
-Routes réservées aux comptes administrateurs (`ADMIN_EMAILS`) : 401 sans session, 403 `Access denied.` pour un autre compte. Les questions sont au format des fichiers d'examen (`{id, type?, prompt, options?, correctOptionId?, acceptedAnswers?, explanation, section?, formerIds?}`). `GET /api/auth/me` et le corps de connexion renvoient `user.admin` (booléen).
+Routes réservées aux administrateurs (comptes `ADMIN_EMAILS` et rôles accordés en ligne) : 401 sans session, 403 `Access denied.` pour un autre compte. Les questions sont au format des fichiers d'examen (`{id, type?, prompt, options?, correctOptionId?, acceptedAnswers?, explanation, section?, formerIds?}`). `GET /api/auth/me` et le corps de connexion renvoient `user.admin` (booléen).
 
 | Route | Effet |
 |---|---|
@@ -699,7 +699,25 @@ Routes réservées aux comptes administrateurs (`ADMIN_EMAILS`) : 401 sans sessi
 | `POST /api/admin/exams/conflicts/{courseId}/{questionId}` | Corps `{keepDatabase: [champs]}` : ces champs reprennent la version faite en base, les autres gardent le fichier ; renvoie la question (comme ci-dessous). 404 `Merge conflict not found.`, 409 `This merge conflict is no longer current, please reload it.`, 400 `Invalid exam question.` (`errors.keepDatabase` champ hors conflit, `errors.question` version incohérente) |
 | `DELETE /api/admin/exams/conflicts/{courseId}/{questionId}` | Écarte le conflit (le fichier reste) : 204, 404 si absent |
 | `GET /api/admin/exams/questions/{courseId}/{questionId}` | `{courseId, questionId, question, fingerprint, sourceSha256, editedInDatabase, revisions[{fingerprint, origin (FILE\|DATABASE), recordedAt, question}]}` (versions journalisées, la plus récente d'abord) ; 404 `Exam question not found.` |
-| `PUT /api/admin/exams/questions/{courseId}/{questionId}` | Corps `{fingerprint, question}` : enregistre la nouvelle version (journalisée avant écriture ; identifiant, position et empreinte de fichier inchangés). 409 `This question changed meanwhile, please reload it.` si `fingerprint` n'est plus celle en base ; 400 `Invalid exam question.` (`errors.question` : règle enfreinte, `errors.type`, `errors.id`) |
+| `PUT /api/admin/exams/questions/{courseId}/{questionId}` | Corps `{fingerprint, question}` : enregistre la nouvelle version (journalisée avant écriture ; identifiant, position et empreinte de fichier inchangés ; la flashcard de la question est mise à jour aussitôt). 409 `This question changed meanwhile, please reload it.` si `fingerprint` n'est plus celle en base ; 400 `Invalid exam question.` (`errors.question` : règle enfreinte, `errors.type`, `errors.id`) |
+
+### Relecture experte en ligne
+
+| Route | Effet |
+|---|---|
+| `GET /api/admin/reviews/items?courseId=` | Éléments que le registre de relecture ne confirme pas encore (`courseId` absent = tous les cours) : `{pending, confirmedOnline, items[{kind (tf\|link), courseId, questionId, sha256, prompt, answer, explanation, section, sectionTitle, confirmation {reviewer, confirmedAt}\|null}]}` ; liens d'abord, puis vrai/faux, cours par ordre alphabétique |
+| `PUT /api/admin/reviews/items/{kind}/{courseId}/{questionId}` | Corps `{sha256, confirmed}` : confirme (au nom de l'administrateur connecté) ou retire la confirmation ; renvoie l'élément. 404 `Review item not found.`, 409 `This review item changed meanwhile, please reload it.` (empreinte périmée), 400 `Invalid exam question.` (`errors.sha256` absent) |
+| `GET /api/admin/reviews/sheet` | `{fileName: "expert-confirmations.md", content}` : fiche Markdown cochée des confirmations de l'administrateur connecté, à passer à `course-review.py confirm --sheet` |
+
+### Gestion des administrateurs
+
+| Route | Effet |
+|---|---|
+| `GET /api/admin/admins` | `[{email, owner, grantedBy, grantedAt}]` : propriétaires (`ADMIN_EMAILS`, `owner` vrai) puis rôles accordés en ligne |
+| `POST /api/admin/admins` | Corps `{email}` : accorde le rôle au compte (idempotent) ; 404 `No account with this email.` |
+| `DELETE /api/admin/admins/{email}` | Retire le rôle accordé : 204 ; 409 `This administrator is set by ADMIN_EMAILS and cannot be removed here.` ou `You cannot remove your own administrator role.` ; 404 `This account is not an administrator.` |
+
+Un rôle accordé ou retiré s'applique aussitôt sur l'instance qui l'a traité, sur les autres au plus après `ADMIN_ROLES_CACHE_TTL` (10 s).
 
 ## GET /api/courses/assets/{fichier}
 

@@ -116,4 +116,18 @@ class CourseReviewsTest {
                 .isFalse();
         assertThat(reviews.confirmedLinkCount()).isNotNegative();
     }
+
+    /** Story #103 : les affirmations vrai/faux sont lues comme les liens (écran de relecture experte). */
+    @Test
+    void trueFalseStatementsAreConfirmedLikeLinks() throws Exception {
+        String sha = CourseReviews.itemSha256("tf", "Lists keep order.", "true", "They do.");
+        JsonNode entry = JSON.readTree("{\"itemConfirmations\":{\"trueFalseStatements\":{"
+                + "\"tf1\":{\"sha256\":\"" + sha + "\",\"reviewer\":\"Dr Ada Lovelace\"}}}}");
+        Review ai = new Review(Kind.AI_ASSISTED, LocalDate.of(2026, 12, 4));
+        assertThat(CourseReviews.confirmedItems(entry, ai, Map.of(), "trueFalseStatements"))
+                .containsExactlyEntriesOf(Map.of("tf1", sha));
+        assertThat(CourseReviews.confirmedItems(entry, ai, Map.of(), "sectionLinks")).isEmpty();
+        CourseReviews reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);
+        assertThat(reviews.trueFalseConfirmed("python-basics", "no-such-question", "S.", "true", "E.")).isFalse();
+    }
 }

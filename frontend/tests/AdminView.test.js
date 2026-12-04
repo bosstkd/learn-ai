@@ -173,4 +173,103 @@ describe('AdminView', () => {
     expect(wrapper.get('[data-test="admin-error"]').text()).toBe('This page is reserved for administrators.')
     expect(wrapper.find('[data-test="question-editor"]').exists()).toBe(false)
   })
+
+  // --- Story #103 : gestion des administrateurs en ligne ---
+
+  it('shows the administrators, grants the role to an account and takes it back', async () => {
+    const { wrapper } = await mountAdmin([])
+    const owner = { email: 'admin@example.com', owner: true, grantedBy: null, grantedAt: null }
+    const granted = { email: 'expert@example.com', owner: false, grantedBy: 'admin@example.com', grantedAt: '2026-12-04T10:00:00Z' }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, [owner]))
+    await wrapper.get('[data-test="admin-roles-load"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/admins')
+    expect(wrapper.get('[data-test="admin-role-admin@example.com"]').find('[data-test="admin-role-owner"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="admin-role-admin@example.com"]').find('[data-test="admin-role-remove"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="admin-grant-email"]').setValue('expert@example.com')
+    fetchMock.mockReturnValueOnce(jsonResponse(200, granted))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, [owner, granted]))
+    await wrapper.get('[data-test="admin-grant-form"]').trigger('submit')
+    await flushPromises()
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/admin/admins')
+    expect(fetchMock.mock.calls[3][1].method).toBe('POST')
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ email: 'expert@example.com' })
+    expect(wrapper.get('[data-test="admin-role-expert@example.com"]').text()).toContain('granted by admin@example.com')
+
+    fetchMock.mockReturnValueOnce(jsonResponse(204, null))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, [owner]))
+    await wrapper.get('[data-test="admin-role-expert@example.com"]').get('[data-test="admin-role-remove"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[5][0]).toBe('/api/admin/admins/expert%40example.com')
+    expect(fetchMock.mock.calls[5][1].method).toBe('DELETE')
+    expect(wrapper.find('[data-test="admin-role-expert@example.com"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="admin-grant-email"]').setValue('nobody@example.com')
+    fetchMock.mockReturnValueOnce(jsonResponse(404, { message: 'No account with this email.', errors: {} }))
+    await wrapper.get('[data-test="admin-grant-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="admin-roles-error"]').text()).toBe('No account with this email.')
+  })
+
+  // --- Story #103 : relecture experte en ligne ---
+
+  function sampleReviewItems(confirmed = false) {
+    return {
+      pending: 2,
+      confirmedOnline: confirmed ? 1 : 0,
+      items: [
+        { kind: 'link', courseId: 'python-basics', questionId: 'q1', sha256: 'a'.repeat(64), prompt: 'What is a list?', answer: null, explanation: null, section: 2, sectionTitle: 'Lists', confirmation: confirmed ? { reviewer: 'admin@example.com', confirmedAt: '2026-12-04T10:00:00Z' } : null },
+        { kind: 'tf', courseId: 'python-basics', questionId: 't1', sha256: 'b'.repeat(64), prompt: 'Lists keep order.', answer: 'true', explanation: 'They do.', section: null, sectionTitle: null, confirmation: null }
+      ]
+    }
+  }
+
+  it('lets the expert confirm items one by one and download the ticked sheet', async () => {
+    const { wrapper } = await mountAdmin([])
+    await wrapper.get('[data-test="expert-review-course"]').setValue('python-basics')
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleReviewItems()))
+    await wrapper.get('[data-test="expert-review-form"]').trigger('submit')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/reviews/items?courseId=python-basics')
+    expect(wrapper.get('[data-test="expert-review-summary"]').text()).toContain('2 item(s) await')
+    const link = wrapper.get('[data-test="review-item-link-python-basics-q1"]')
+    expect(link.text()).toContain('Linked course section: 2. Lists')
+    expect(wrapper.get('[data-test="review-item-tf-python-basics-t1"]').text()).toContain('Answer marked correct: True')
+    expect(wrapper.get('[data-test="expert-review-download"]').attributes('disabled')).toBeDefined()
+
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleReviewItems(true).items[0]))
+    await link.get('[data-test="review-item-confirm"]').setValue(true)
+    await flushPromises()
+    const [url, options] = fetchMock.mock.calls[3]
+    expect(url).toBe('/api/admin/reviews/items/link/python-basics/q1')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({ sha256: 'a'.repeat(64), confirmed: true })
+    expect(link.get('[data-test="review-item-confirmed"]').text()).toContain('Confirmed by admin@example.com')
+
+    const created = []
+    vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn((blob) => { created.push(blob); return 'blob:x' }), revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { fileName: 'expert-confirmations.md', content: '- [x] Link {link:python-basics:q1:' + 'a'.repeat(64) + '}\n' }))
+    await wrapper.get('[data-test="expert-review-download"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/admin/reviews/sheet')
+    expect(click).toHaveBeenCalled()
+    expect(await created[0].text()).toContain('{link:python-basics:q1:')
+    expect(wrapper.get('[data-test="expert-review-hint"]').text()).toContain('course-review.py confirm --sheet expert-confirmations.md')
+    click.mockRestore()
+  })
+
+  it('reloads the items when one changed meanwhile', async () => {
+    const { wrapper } = await mountAdmin([])
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleReviewItems()))
+    await wrapper.get('[data-test="expert-review-form"]').trigger('submit')
+    await flushPromises()
+    fetchMock.mockReturnValueOnce(jsonResponse(409, { message: 'This review item changed meanwhile, please reload it.', errors: {} }))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleReviewItems()))
+    await wrapper.get('[data-test="review-item-tf-python-basics-t1"]').get('[data-test="review-item-confirm"]').setValue(true)
+    await flushPromises()
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/admin/reviews/items')
+    expect(wrapper.get('[data-test="expert-review-error"]').text()).toBe('This review item changed meanwhile, please reload it.')
+  })
 })

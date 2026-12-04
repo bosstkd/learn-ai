@@ -53,10 +53,21 @@ public class ExamBankSeeder implements ApplicationRunner {
     private final RoadmapCatalog structure;
     private final Clock clock;
     private final ExamMergeConflictRepository conflicts;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public ExamBankSeeder(ExamCatalog catalog, ExamQuestionRepository repository,
                           ExamQuestionRevisionRepository revisions, RoadmapCatalog structure, Clock clock,
                           ExamMergeConflictRepository conflicts) {
+        this(catalog, repository, revisions, structure, clock, conflicts, event -> { });
+    }
+
+    /** {@code events} (story #103) : {@link ExamBankChanged} publié après une écriture (flashcards). */
+    @org.springframework.beans.factory.annotation.Autowired
+    public ExamBankSeeder(ExamCatalog catalog, ExamQuestionRepository repository,
+                          ExamQuestionRevisionRepository revisions, RoadmapCatalog structure, Clock clock,
+                          ExamMergeConflictRepository conflicts,
+                          org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.conflicts = conflicts;
         this.catalog = catalog;
         this.repository = repository;
@@ -189,6 +200,10 @@ public class ExamBankSeeder implements ApplicationRunner {
         }
         if (!plan.write().isEmpty() || !plan.delete().isEmpty()) {
             structure.evict(); // durée des examens (lue en base) dans le cache de structure
+            java.util.Set<String> courses = new java.util.TreeSet<>();
+            plan.write().forEach(q -> courses.add(q.courseId()));
+            plan.delete().forEach(id -> courses.add(id.substring(0, Math.max(0, id.indexOf(':')))));
+            events.publishEvent(new ExamBankChanged(java.util.Set.copyOf(courses)));
         }
         if (!plan.overwrittenEdits().isEmpty()) {
             log.warn("Exam question bank: {} question(s) edited in the database conflict with a new version of their "

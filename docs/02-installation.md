@@ -86,8 +86,9 @@
 | `UNVERIFIED_ACCOUNT_PURGE_INTERVAL` | `PT1H` | Intervalle de la purge des comptes jamais confirmés |
 | `APP_PUBLIC_URL` | `http://localhost:5173/` | Adresse publique de l'interface, préfixe compris, utilisée dans les liens des emails. **URL absolue obligatoire** (`http://` ou `https://`, ex. `https://learnai.example.org/`) : le backend refuse de démarrer avec un simple chemin. Le lien ne dépend jamais de l'en-tête `Host` de la requête (falsifiable). |
 | `EXAM_PATTERN` | `classpath*:exams/*.json` | Examens des cours (un fichier JSON par cours, nom = identifiant du cours), validés au démarrage. |
-| `ADMIN_EMAILS` | (vide) | Comptes administrateurs : emails séparés par des virgules (casse et espaces ignorés). Ils accèdent à l'écran **Admin** et aux routes `/api/admin/**` (banque d'examen) ; vide = aucun administrateur. Retirer un email retire le droit à la requête suivante. |
-| `EXAM_JOURNAL_SWEEP_INTERVAL` | `PT1M` | Intervalle (ISO-8601) du passage qui inscrit au journal `exam_question_revisions` les questions modifiées directement en base (mongosh) ; l'écran Admin, lui, journalise chaque enregistrement immédiatement. |
+| `ADMIN_EMAILS` | (vide) | Comptes administrateurs PROPRIÉTAIRES : emails séparés par des virgules (casse et espaces ignorés). Ils accèdent à l'écran **Admin** et aux routes `/api/admin/**`, et peuvent y accorder le rôle à d'autres comptes (collection `admin_grants`) ; un propriétaire ne peut pas être retiré depuis l'écran. Vide = aucun propriétaire (seuls les rôles déjà accordés en ligne restent). Retirer un email retire le droit à la requête suivante. |
+| `ADMIN_ROLES_CACHE_TTL` | `PT10S` | Durée (ISO-8601) pendant laquelle chaque instance garde en mémoire les rôles administrateur accordés en ligne : un retrait fait sur une autre instance s'applique au plus après ce délai (`PT0S` = relus à chaque requête). |
+| `EXAM_JOURNAL_SWEEP_INTERVAL` | `PT10S` | Intervalle (ISO-8601) du passage qui inscrit au journal `exam_question_revisions` les questions modifiées directement en base : toutes les versions déposées par l'outil `scripts/mongosh/learnai-exam-edit.js`, et, pour une modification brute sans l'outil, la dernière version vue. L'écran Admin, lui, journalise chaque enregistrement immédiatement. |
 | `EXAM_RETRY_DELAY` | `PT10M` | Délai (ISO-8601) après un examen échoué avant de pouvoir le repasser (`PT0S` = aucun). L'écran d'examen affiche cette valeur (renvoyée par l'API), jamais une durée figée. |
 | `FLASHCARDS_NEW_PER_DAY` | `20` | Nombre maximal de nouvelles flashcards présentées par jour et par apprenant (toutes roadmaps confondues, au moins 1) ; les révisions dues ne sont jamais plafonnées. |
 | `FLASHCARDS_RETIRED_RETENTION` | `P30D` | Durée (ISO-8601) pendant laquelle une flashcard retirée du catalogue (question ou carte rédigée supprimée) est gardée avec les états de révision des apprenants avant d'être effacée : protège les historiques pendant un déploiement progressif ou un retour arrière |
@@ -298,6 +299,15 @@ Questions d'examen corrigées en base (collection `exam_questions`) : un compte 
 docker compose exec backend bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /actuator/examedits HTTP/1.0\r\n\r\n" >&3; cat <&3' | sed '1,/^\r\{0,1\}$/d' > exam-edits.json
 python3 scripts/course-review.py adopt --edits exam-edits.json
 ```
+
+Corriger une question directement en base (sans l'écran Admin) : utilisez l'outil mongosh livré, qui dépose la version d'avant et celle d'après dans la file `exam_question_direct_edits` ; le backend les inscrit toutes au journal au passage suivant (`EXAM_JOURNAL_SWEEP_INTERVAL`) et met à jour la flashcard de la question, même si plusieurs modifications se suivent de près (MongoDB sans replica set n'a pas de flux de changements : un `updateOne` brut ne laisse au journal que la dernière version vue) :
+
+```bash
+docker compose cp scripts/mongosh/learnai-exam-edit.js mongo:/tmp/learnai-exam-edit.js
+docker compose exec mongo mongosh learnai --eval 'load("/tmp/learnai-exam-edit.js"); learnaiEditExamQuestion("python-basics", "variables", { $set: { explanation: "Corrected explanation." } })'
+```
+
+L'outil refuse de changer l'identité d'une question (`_id`, `courseId`, `questionId`) et l'empreinte du fichier importé (`sourceSha256`). Avec l'image `mongo:4.4`, remplacez `mongosh` par `mongo`.
 
 
 (`learnai.mail.rejected` pour les emails refusés par le plafond.)

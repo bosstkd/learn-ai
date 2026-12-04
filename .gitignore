@@ -29,3 +29,7 @@ e2e/playwright-report/
 
 # Fiches de relecture générées pour les experts (scripts/course-review.py sheet)
 review-sheets/
+
+# Exports téléchargés depuis l'écran Admin (à inscrire avec course-review.py, jamais versionnés)
+/expert-confirmations.md
+/exam-edits.json
