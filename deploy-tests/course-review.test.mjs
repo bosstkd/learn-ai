@@ -79,6 +79,34 @@ describe('scripts/course-review.py', () => {
     assert.match(release.stderr, /intro: awaiting a human review/)
   }))
 
+  test('a question removed from the exam must be declared: formerIds (renamed) or --retire (removed)', () => withRepo((dir) => {
+    const exam = join(dir, 'backend/src/main/resources/exams/intro.json')
+    const record = (...extra) => run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)',
+      '--notes', 'Pass.', '--date', '2026-12-04', ...extra)
+    assert.equal(record().status, 0)
+    // Renommage NON déclaré : q2 devient q2-new avec un autre énoncé, sans formerIds => refusé, signalé par check.
+    writeFileSync(exam, JSON.stringify({ courseId: 'intro', questions: [question('q1', 1), question('q2-new'), shortAnswer('s1'), trueFalse('t1')] }))
+    const refused = record()
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /question\(s\) q2 removed from the exam\. Renamed\? Add the former id to "formerIds"/)
+    assert.deepEqual(register(dir).courses.intro.examQuestionsReviewed, ['q1', 'q2', 's1', 't1'], 'register unchanged')
+    const check = run(dir, 'check')
+    assert.equal(check.status, 1)
+    assert.match(check.stderr, /intro: question\(s\) q2 removed without formerIds \(renamed\?\) nor --retire/)
+    // Déclaré : accepté.
+    writeFileSync(exam, JSON.stringify({ courseId: 'intro', questions: [question('q1', 1), { ...question('q2-new'), formerIds: ['q2'] }, shortAnswer('s1'), trueFalse('t1')] }))
+    assert.equal(record().status, 0)
+    assert.equal(register(dir).courses.intro.retiredQuestionIds, undefined)
+    // Vraiment retirée : --retire, inscrit dans le registre (et plus jamais redemandé).
+    writeFileSync(exam, JSON.stringify({ courseId: 'intro', questions: [question('q1', 1), { ...question('q2-new'), formerIds: ['q2'] }, shortAnswer('s1')] }))
+    assert.equal(record().status, 1)
+    assert.equal(record('--retire', 't1').status, 0)
+    assert.deepEqual(register(dir).courses.intro.retiredQuestionIds, ['t1'])
+    assert.equal(record().status, 0)
+    assert.deepEqual(register(dir).courses.intro.retiredQuestionIds, ['t1'])
+    assert.equal(run(dir, 'check').status, 0)
+  }))
+
   test('a human review unlocks the public release until the course changes again', () => withRepo((dir) => {
     run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'First pass.')
     const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'Checked the maths.', '--append-notes', '--sheet', tickedSheet(dir))

@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -42,6 +43,17 @@ import org.springframework.stereotype.Component;
  *   supprimées, avec leurs états (requête sur l'index {@code ix_flashcard_review_states_card}) ; plus de
  *   parcours de toute la collection des états.</li>
  * </ul>
+ * Story #100 :
+ * <ul>
+ *   <li>déploiement progressif depuis une version ANTÉRIEURE à la story #98 (qui supprime cartes et états
+ *   inconnus à son redémarrage) : les états ont une copie de secours ({@link FlashcardStateBackups}) que cette
+ *   version rétablit à chaque chargement ; {@link #repair} (périodique, {@code FLASHCARDS_REPAIR_INTERVAL})
+ *   recharge dès que des cartes ont disparu de la collection (cette version ne supprime jamais une carte avant le
+ *   délai de conservation) ;</li>
+ *   <li>renommage NON déclaré ({@link FlashcardRenames#undeclared}) : une carte révisée disparaît pendant qu'une
+ *   carte nouvelle apparaît dans le même cours sans correspondance => ERROR dans le journal (historique encore
+ *   récupérable pendant le délai de conservation en déclarant {@code formerIds}).</li>
+ * </ul>
  */
 @Component
 @Order(7)
@@ -55,11 +67,22 @@ public class FlashcardSeeder implements ApplicationRunner {
     private final MongoTemplate mongo;
     private final Clock clock;
     private final Duration retiredRetention;
+    private final FlashcardStateBackups backups;
+    /** Nombre de cartes (retirées comprises) laissées par le dernier chargement ; -1 avant le premier. */
+    private volatile long cardsAfterLoad = -1;
+    /** Renommages non déclarés détectés par le dernier chargement. */
+    private volatile List<FlashcardRenames.Undeclared> lastUndeclared = List.of();
+
+    public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, FlashcardRepository repository,
+                           MongoTemplate mongo, Clock clock, Duration retiredRetention) {
+        this(exams, authored, repository, mongo, clock, retiredRetention, new FlashcardStateBackups(mongo));
+    }
 
     @Autowired
     public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, FlashcardRepository repository,
                            MongoTemplate mongo, Clock clock,
-                           @Value("${app.flashcards.retired-retention:P30D}") Duration retiredRetention) {
+                           @Value("${app.flashcards.retired-retention:P30D}") Duration retiredRetention,
+                           FlashcardStateBackups backups) {
         if (retiredRetention.isNegative()) {
             throw new IllegalArgumentException("app.flashcards.retired-retention (FLASHCARDS_RETIRED_RETENTION) "
                     + "must not be negative.");
@@ -70,6 +93,7 @@ public class FlashcardSeeder implements ApplicationRunner {
         this.mongo = mongo;
         this.clock = clock;
         this.retiredRetention = retiredRetention;
+        this.backups = backups;
     }
 
     @Override
@@ -77,8 +101,33 @@ public class FlashcardSeeder implements ApplicationRunner {
         load();
     }
 
+    /**
+     * Réparation périodique (story #100) : si la collection contient MOINS de cartes qu'après le dernier
+     * chargement, une instance d'une version antérieure à la story #98 les a supprimées (avec des états de
+     * révision) : rechargement complet ({@link #load}, qui rétablit aussi les états). 1 comptage sinon.
+     *
+     * @return true si un rechargement a eu lieu
+     */
+    @Scheduled(initialDelayString = "${app.flashcards.repair-interval:PT5M}",
+            fixedDelayString = "${app.flashcards.repair-interval:PT5M}")
+    public boolean repair() {
+        long expected = cardsAfterLoad;
+        if (expected < 0 || mongo.count(new Query(), Flashcard.class) >= expected) {
+            return false;
+        }
+        log.warn("Flashcards: {} card(s) missing (deleted by an instance of an older version?): reloading.",
+                expected - mongo.count(new Query(), Flashcard.class));
+        load();
+        return true;
+    }
+
+    /** Renommages non déclarés détectés par le dernier chargement (vide sinon). */
+    public List<FlashcardRenames.Undeclared> lastUndeclaredRenames() {
+        return lastUndeclared;
+    }
+
     /** Synchronise la collection avec le catalogue ; renvoie le nombre de cartes écrites ou retirées. */
-    public int load() {
+    public synchronized int load() {
         List<ExamDefinition> catalog = exams.all().values().stream()
                 .sorted(Comparator.comparing(ExamDefinition::courseId)).toList();
         List<Flashcard> wanted = catalog.stream()
@@ -92,6 +141,16 @@ public class FlashcardSeeder implements ApplicationRunner {
         Map<String, Flashcard> existing = new HashMap<>();
         repository.findAll().forEach(c -> existing.put(c.id(), c));
         Instant now = clock.instant();
+
+        // Story #100 : états supprimés par une instance plus ancienne rétablis depuis leur copie de secours.
+        Set<String> known = new java.util.HashSet<>(existing.keySet());
+        wanted.forEach(c -> known.add(c.id()));
+        declared.values().forEach(known::addAll);
+        FlashcardStateBackups.Result restored = backups.reconcile(known, now.minus(retiredRetention));
+        if (restored.restored() > 0) {
+            log.warn("Flashcards: {} review state(s) deleted by an instance of an older version restored from "
+                    + "their backup.", restored.restored());
+        }
 
         Map<String, String> renames = FlashcardRenames.detect(wanted, existing.values(), declared);
         long moved = 0;
@@ -109,7 +168,16 @@ public class FlashcardSeeder implements ApplicationRunner {
             mongo.updateMulti(Query.query(Criteria.where("_id").in(retired).and("retiredAt").is(null)),
                     Update.update("retiredAt", now), Flashcard.class);
         }
+        lastUndeclared = FlashcardRenames.undeclared(wanted, existing.values(), renames).stream()
+                .filter(u -> mongo.exists(Query.query(Criteria.where("cardId").in(u.goneCardIds())),
+                        ReviewState.class))
+                .toList();
+        lastUndeclared.forEach(u -> log.error("Flashcards: possible UNDECLARED rename in course {}: reviewed card(s) "
+                + "{} disappeared while new card(s) {} appeared. Their review history is kept for {} : declare the "
+                + "former id in \"formerIds\" of the renamed exam question to transfer it.", u.courseId(),
+                u.goneCardIds(), u.newCardIds(), retiredRetention));
         int purged = purgeRetired(now.minus(retiredRetention), wantedIds);
+        cardsAfterLoad = mongo.count(new Query(), Flashcard.class);
         log.info("Flashcards: {} cards, {} written, {} retired, {} renamed ({} review state(s) moved), "
                         + "{} retired card(s) purged", wanted.size(), changed.size(), retired.size(), renames.size(),
                 moved, purged);
@@ -143,11 +211,13 @@ public class FlashcardSeeder implements ApplicationRunner {
                     s.lastRating(), s.reviews(), s.introducedAt(), s.repeatUntil());
             try {
                 mongo.insert(copy);
+                backups.save(copy);
                 moved++;
             } catch (DuplicateKeyException e) {
                 // l'apprenant a déjà révisé la nouvelle carte : son état le plus récent est gardé
             }
             mongo.remove(Query.query(Criteria.where("_id").is(s.id())), ReviewState.class);
+            backups.remove(s.id());
         }
         return moved;
     }
@@ -167,6 +237,7 @@ public class FlashcardSeeder implements ApplicationRunner {
                     .lte(cutoff)), Flashcard.class).getDeletedCount();
             if (deleted == 1) {
                 mongo.remove(Query.query(Criteria.where("cardId").is(card.id())), ReviewState.class);
+                backups.removeByCard(card.id());
                 purged++;
             }
         }

@@ -70,4 +70,24 @@ class FlashcardRenamesTest {
         assertThat(FlashcardSeeder.declaredFormerIds(new ExamDefinition("c", List.of(renamed, plain))))
                 .containsExactly(Map.entry("c:types", List.of("c:number-types", "c:kinds")));
     }
+
+    // --- Story #100 : renommage NON déclaré signalé ---
+
+    @Test
+    void aVanishedCardAndANewCardOfTheSameCourseWithoutRenameAreSuspected() {
+        List<Flashcard> wanted = List.of(card("c", "types", "Which type does 3.0 have?"), card("c", "kept", "Kept?"),
+                card("d", "fresh", "Fresh?"));
+        List<Flashcard> existing = List.of(card("c", "number-types", "What is the type of 3.0?"),
+                card("c", "kept", "Kept?"), card("e", "gone", "Gone?"),
+                card("c", "long-retired", "Old?").retired(Instant.parse("2026-01-01T00:00:00Z")));
+        Map<String, String> renames = FlashcardRenames.detect(wanted, existing, Map.of());
+        assertThat(renames).isEmpty();
+        // c : disparue + nouvelle => suspect ; d : seulement une nouvelle ; e : seulement une disparue.
+        assertThat(FlashcardRenames.undeclared(wanted, existing, renames)).containsExactly(
+                new FlashcardRenames.Undeclared("c", List.of("c:number-types"), List.of("c:types")));
+        // Déclaré (formerIds) : plus aucun suspect.
+        Map<String, String> declared = FlashcardRenames.detect(wanted, existing,
+                Map.of("c:types", List.of("c:number-types")));
+        assertThat(FlashcardRenames.undeclared(wanted, existing, declared)).isEmpty();
+    }
 }

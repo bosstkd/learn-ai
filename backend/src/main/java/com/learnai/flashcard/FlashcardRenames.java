@@ -71,6 +71,41 @@ public final class FlashcardRenames {
         return renames;
     }
 
+    /**
+     * Renommages NON déclarés probables (pur, story #100) : par cours, cartes actives en base que le catalogue ne
+     * contient plus et qui ne sont reprises par aucun renommage, ET cartes du catalogue absentes de la base qui ne
+     * reprennent aucune carte. Ce sont des suspects : l'appelant ne retient que les cours dont une carte disparue a
+     * un historique de révision.
+     *
+     * @param renames renommages détectés ({@link #detect})
+     */
+    public static List<Undeclared> undeclared(List<Flashcard> wanted, Collection<Flashcard> existing,
+                                              Map<String, String> renames) {
+        Set<String> wantedIds = new HashSet<>();
+        wanted.forEach(c -> wantedIds.add(c.id()));
+        Set<String> existingIds = new HashSet<>();
+        existing.forEach(c -> existingIds.add(c.id()));
+        Set<String> takenOld = new HashSet<>(renames.values());
+        Map<String, List<String>> gone = new java.util.TreeMap<>();
+        existing.stream().filter(c -> c.active() && !wantedIds.contains(c.id()) && !takenOld.contains(c.id()))
+                .sorted(java.util.Comparator.comparing(Flashcard::id))
+                .forEach(c -> gone.computeIfAbsent(c.courseId(), k -> new java.util.ArrayList<>()).add(c.id()));
+        Map<String, List<String>> added = new HashMap<>();
+        wanted.stream().filter(c -> !existingIds.contains(c.id()) && !renames.containsKey(c.id()))
+                .forEach(c -> added.computeIfAbsent(c.courseId(), k -> new java.util.ArrayList<>()).add(c.id()));
+        List<Undeclared> result = new java.util.ArrayList<>();
+        gone.forEach((course, ids) -> {
+            if (added.containsKey(course)) {
+                result.add(new Undeclared(course, List.copyOf(ids), List.copyOf(added.get(course))));
+            }
+        });
+        return result;
+    }
+
+    /** Cours où des cartes ont disparu pendant que d'autres apparaissaient, sans renommage reconnu. */
+    public record Undeclared(String courseId, List<String> goneCardIds, List<String> newCardIds) {
+    }
+
     private static boolean sameCard(Flashcard old, Flashcard card) {
         return old.courseId().equals(card.courseId()) && normalized(old.front()).equals(normalized(card.front()));
     }

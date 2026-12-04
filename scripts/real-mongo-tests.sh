@@ -59,10 +59,10 @@ run_tests() {
   log "tests vrai MongoDB contre $LEARNAI_TEST_MONGO"
   local reports="$ROOT/backend/target/surefire-reports"
   rm -f "$reports"/TEST-*Real*.xml # rapports d'une exécution précédente (tests ignorés sans serveur)
-  # Bibliothèque partagée par les tests du backend (dépendance de test, voir prose-markdown/pom.xml).
-  "$MVN" -B -q -f "$ROOT/prose-markdown/pom.xml" install
-  (cd "$ROOT/backend" && "$MVN" -B -q test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' \
-    -Dsurefire.failIfNoSpecifiedTests=false)
+  # Réacteur racine (pom.xml) : la bibliothèque partagée prose-markdown (dépendance de test) est construite avec le
+  # backend, sans installation préalable.
+  "$MVN" -B -q -f "$ROOT/pom.xml" -pl backend -am test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' \
+    -Dsurefire.failIfNoSpecifiedTests=false
   if grep -l 'skipped="[1-9]' "$reports"/TEST-*Real*.xml >/dev/null 2>&1; then
     die "des tests vrai MongoDB ont été ignorés (serveur non détecté ?)"
   fi

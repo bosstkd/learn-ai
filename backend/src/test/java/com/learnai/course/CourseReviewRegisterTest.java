@@ -354,4 +354,25 @@ class CourseReviewRegisterTest {
             assertThat(reviewed).as(id + " examQuestionsReviewed").containsExactlyInAnyOrderElementsOf(questions);
         }
     }
+
+    /**
+     * Story #100 : une question retirée de l'examen ({@code retiredQuestionIds}, inscrite par
+     * {@code course-review.py record --retire}) n'est ni une question actuelle ni l'ancien identifiant d'une question
+     * renommée ({@code formerIds}) : un renommage se déclare dans {@code formerIds}, jamais comme un retrait.
+     */
+    @Test
+    void retiredQuestionsAreNeitherCurrentNorRenamedQuestions() throws IOException {
+        ObjectMapper mapper = new ObjectMapper();
+        for (String id : courseIds) {
+            List<String> current = new ArrayList<>();
+            mapper.readTree(EXAMS.resolve(id + ".json").toFile()).path("questions").forEach(q -> {
+                current.add(q.path("id").asText());
+                q.path("formerIds").forEach(f -> current.add(f.asText()));
+            });
+            List<String> retired = new ArrayList<>();
+            reviews.path(id).path("retiredQuestionIds").forEach(q -> retired.add(q.asText()));
+            assertThat(retired).as(id + " retiredQuestionIds").doesNotHaveDuplicates()
+                    .doesNotContainAnyElementsOf(current);
+        }
+    }
 }

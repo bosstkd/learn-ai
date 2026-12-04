@@ -172,6 +172,10 @@ app:
     # visent, pendant ce délai avant d'être supprimée (une version plus récente peut la remettre en service pendant
     # un déploiement progressif ou un retour arrière).
     retired-retention: ${FLASHCARDS_RETIRED_RETENTION:P30D}
+    # Déploiement progressif depuis une version antérieure à la story #98 (qui supprime au redémarrage les cartes et
+    # les états de révision qu'elle ne connaît pas) : intervalle de la vérification qui recharge les cartes et
+    # rétablit les états depuis leur copie de secours (flashcard_review_state_backups) dès que des cartes ont disparu.
+    repair-interval: ${FLASHCARDS_REPAIR_INTERVAL:PT5M}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.

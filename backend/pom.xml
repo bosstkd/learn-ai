@@ -108,7 +108,8 @@
 
     <profiles>
         <!-- Découpage Markdown commun (ProseMarkdown) au test de langue (EnglishText) et au projet content-check :
-             artefact de la bibliothèque autonome ../prose-markdown (mvn -f ../prose-markdown/pom.xml install),
+             artefact de la bibliothèque autonome ../prose-markdown, construite dans le réacteur racine (depuis la racine :
+             mvn -pl backend -am test, aucune installation préalable),
              dépendance de TEST seulement (absente du jar livré). Inactif avec -Dmaven.test.skip=true (image Docker :
              contexte de construction = backend/ seul, tests non compilés). -->
         <profile>

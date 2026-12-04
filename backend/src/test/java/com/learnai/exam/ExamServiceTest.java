@@ -175,6 +175,29 @@ class ExamServiceTest {
                 .containsExactlyInAnyOrder("q5", "q6", "q7", "q8"); // jamais posées
     }
 
+    /** Story #100 : une question renommée depuis la dernière tentative garde sa priorité « ratée ». */
+    @Test
+    void aQuestionRenamedSinceTheLastAttemptKeepsItsHistory() {
+        List<Question> renamedBank = new java.util.ArrayList<>(BANK);
+        Question q6 = BANK.get(5);
+        renamedBank.set(5, new Question("q6-renamed", q6.prompt(), q6.options(), q6.correctOptionId(),
+                q6.explanation(), q6.type(), q6.acceptedAnswers(), q6.section(), List.of("q6")));
+        ExamDefinition renamed = new ExamDefinition("c", renamedBank);
+        List<ExamAttempt> history = List.of(
+                asked(0, List.of("q1", "q2", "q3", "q4"), List.of()),
+                asked(10, List.of("q5", "q6", "q7", "q8"), List.of("q6")));
+        List<ExamAttempt> current = ExamService.withCurrentIds(history, renamed);
+        assertThat(current.get(1).questionIds()).containsExactly("q5", "q6-renamed", "q7", "q8");
+        assertThat(current.get(1).missedQuestionIds()).containsExactly("q6-renamed");
+        assertThat(ExamHistory.missedLastTime(current)).containsExactly("q6-renamed");
+        for (long seed = 0; seed < 20; seed++) {
+            List<String> drawn = ids(ExamService.draw(renamedBank, current, 4, new java.util.Random(seed)));
+            assertThat(drawn.get(0)).isEqualTo("q6-renamed");
+            assertThat(drawn.subList(1, 4)).isSubsetOf("q1", "q2", "q3", "q4"); // pas « jamais posée »
+        }
+        assertThat(ExamService.withCurrentIds(history, EXAM)).isSameAs(history); // aucun renommage
+    }
+
     @Test
     void legacyAttemptsWithoutAskedQuestionsOnlyCountTheirMissedQuestions() {
         ExamAttempt legacy = new ExamAttempt(null, "u", "c", T0, 3, 4, 75, true, List.of("q2"));

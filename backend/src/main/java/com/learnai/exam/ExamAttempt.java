@@ -29,4 +29,23 @@ public record ExamAttempt(@Id String id, String userId, String courseId, Instant
                        int scorePercent, boolean passed, List<String> missedQuestionIds) {
         this(id, userId, courseId, attemptedAt, correct, total, scorePercent, passed, missedQuestionIds, null);
     }
+
+    /**
+     * Même tentative, identifiants de questions traduits (pur, story #100) : une question RENOMMÉE depuis la
+     * tentative (ancien identifiant déclaré dans {@code formerIds}) y figure sous son identifiant actuel ; les autres
+     * identifiants sont inchangés. Rien n'est réécrit en base : la traduction est faite à chaque lecture.
+     *
+     * @param currentIdByFormerId identifiant actuel, par ancien identifiant
+     */
+    public ExamAttempt withCurrentIds(java.util.Map<String, String> currentIdByFormerId) {
+        if (currentIdByFormerId.isEmpty()) {
+            return this;
+        }
+        return new ExamAttempt(id, userId, courseId, attemptedAt, correct, total, scorePercent, passed,
+                translated(missedQuestionIds, currentIdByFormerId), translated(questionIds, currentIdByFormerId));
+    }
+
+    private static List<String> translated(List<String> ids, java.util.Map<String, String> currentIdByFormerId) {
+        return ids == null ? null : ids.stream().map(i -> currentIdByFormerId.getOrDefault(i, i)).distinct().toList();
+    }
 }

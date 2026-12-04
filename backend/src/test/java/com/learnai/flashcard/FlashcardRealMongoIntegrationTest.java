@@ -53,6 +53,7 @@ class FlashcardRealMongoIntegrationTest {
     @AfterEach
     void clean() {
         states.deleteAll();
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(), FlashcardStateBackups.COLLECTION);
         progress.deleteAll();
         mongo.remove(new org.springframework.data.mongodb.core.query.Query(), NewCardQuota.Counter.class);
     }

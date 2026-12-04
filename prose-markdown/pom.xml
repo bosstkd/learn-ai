@@ -3,8 +3,8 @@
   Découpage Markdown -> prose (ProseMarkdown), bibliothèque partagée par le test de langue du backend
   (EnglishText, dépendance de TEST) et le contrôle LanguageTool (content-check). Projet autonome, sans dépendance
   hors JDK : chaque consommateur dépend de l'ARTEFACT (com.learnai:learn-ai-prose-markdown), jamais d'un chemin de
-  sources d'un autre projet. À installer avant les autres : mvn -B -q -f prose-markdown/pom.xml install
-  (fait par devpilot-verify.sh, scripts/real-mongo-tests.sh et la CI).
+  sources d'un autre projet. Construite dans le réacteur de l'agrégateur racine (../pom.xml, story #100) :
+  mvn -pl backend -am test / mvn -pl content-check -am verify, sans installation préalable.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"

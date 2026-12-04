@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Agrégateur Maven (story #100) : construit dans UN SEUL réacteur la bibliothèque partagée prose-markdown et ses
+  deux consommateurs (backend, content-check). Plus besoin d'installer l'artefact dans le dépôt local avant de
+  lancer leurs tests : le réacteur fournit toujours la version ACTUELLE des sources de la bibliothèque.
+    mvn -pl backend -am test          tests du backend (+ bibliothèque)
+    mvn -pl content-check -am verify  contrôle rédactionnel (+ bibliothèque)
+    mvn verify                        tout
+  Simple agrégateur, PAS un parent : chaque projet garde son propre parent (Spring Boot pour le backend) et reste
+  constructible seul (image Docker : contexte backend/ seul, -Dmaven.test.skip=true, sans la bibliothèque).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.learnai</groupId>
+    <artifactId>learn-ai-build</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>learn AI (build)</name>
+
+    <modules>
+        <module>prose-markdown</module>
+        <module>backend</module>
+        <module>content-check</module>
+    </modules>
+</project>

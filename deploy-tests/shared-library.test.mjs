@@ -47,14 +47,25 @@ describe('prose-markdown : bibliothèque autonome', () => {
     assert.match(read('scripts/e2e.sh'), /-Dmaven\.test\.skip=true package/)
   })
 
-  test('installée avant ses consommateurs : devpilot-verify.sh, CI, tests vrai MongoDB', () => {
+  test('story #100 : agrégateur racine, construite DANS LE RÉACTEUR de ses consommateurs (aucun mvn install préalable)', () => {
+    const root = withoutComments(read('pom.xml'))
+    assert.match(root, /<packaging>pom<\/packaging>/)
+    const modules = [...root.matchAll(/<module>([^<]+)<\/module>/g)].map((m) => m[1])
+    assert.deepEqual(modules, ['prose-markdown', 'backend', 'content-check'])
+    assert.doesNotMatch(root, /<parent>/, 'simple agrégateur : chaque projet garde son parent')
+    for (const consumer of ['backend/pom.xml', 'content-check/pom.xml']) {
+      assert.doesNotMatch(withoutComments(read(consumer)), /<parent>\s*<groupId>com\.learnai/)
+    }
     const verify = read('devpilot-verify.sh')
-    const install = verify.indexOf('(cd "$ROOT/prose-markdown" && mvn -B -q install)')
-    assert.ok(install > 0)
-    assert.ok(install < verify.indexOf('(cd "$ROOT/backend" && mvn -B -q verify)'))
-    assert.ok(install < verify.indexOf('(cd "$ROOT/content-check" && mvn -B -q verify)'))
+    assert.doesNotMatch(verify, /^[^#\n]*mvn[^\n]*install/m)
+    assert.match(verify, /\(cd "\$ROOT" && mvn -B -q -pl prose-markdown,backend verify\)/)
+    assert.match(verify, /\(cd "\$ROOT" && mvn -B -q -pl content-check -am verify\)/)
     const ci = read('.github/workflows/ci.yml')
-    assert.equal(ci.match(/working-directory: prose-markdown\n\s*run: mvn -B install/g).length, 2)
-    assert.match(read('scripts/real-mongo-tests.sh'), /-f "\$ROOT\/prose-markdown\/pom\.xml" install/)
+    assert.doesNotMatch(ci, /mvn -B install/)
+    assert.match(ci, /run: mvn -B -pl prose-markdown,backend verify/)
+    assert.match(ci, /run: mvn -B -pl content-check -am verify/)
+    const realMongo = read('scripts/real-mongo-tests.sh')
+    assert.doesNotMatch(realMongo, /mvn[^\n]*install/i)
+    assert.match(realMongo, /-f "\$ROOT\/pom\.xml" -pl backend -am test/)
   })
 })

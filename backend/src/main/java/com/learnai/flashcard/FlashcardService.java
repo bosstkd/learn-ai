@@ -34,11 +34,13 @@ public class FlashcardService {
     private final Clock clock;
     private final LearnerTimeZones zones;
     private final NewCardQuota quota;
+    private final FlashcardStateBackups backups;
 
     public FlashcardService(FlashcardRepository cards, ReviewStateRepository states, FlashcardRoadmapState deck,
                             RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones,
-                            NewCardQuota quota) {
+                            NewCardQuota quota, FlashcardStateBackups backups) {
         this.quota = quota;
+        this.backups = backups;
         this.cards = cards;
         this.states = states;
         this.deck = deck;
@@ -135,6 +137,7 @@ public class FlashcardService {
                 throw new FlashcardNotDueException(states.findById(key).map(ReviewState::dueAt).orElse(null));
             }
         }
+        backups.save(updated); // story #100 : copie de secours (déploiement progressif)
         boolean repeatToday = updated.isRepeat(now);
         DueFlashcards.CardView again = repeatToday
                 ? DueFlashcards.CardView.of(card, updated, courseTitle(roadmap, card.courseId()), now) : null;

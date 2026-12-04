@@ -99,6 +99,7 @@ class FlashcardIntegrationTest {
         users.deleteAll();
         progress.deleteAll();
         states.deleteAll();
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(), FlashcardStateBackups.COLLECTION);
         mongo.remove(new org.springframework.data.mongodb.core.query.Query(), NewCardQuota.Counter.class);
         MvcResult registered = Accounts.register(mvc, mailer, "flash@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
@@ -579,6 +580,107 @@ class FlashcardIntegrationTest {
         assertThat(cards.findById(oldId).orElseThrow().active()).isFalse();
         assertThat(due().findValuesAsText("id")).doesNotContain(typesId); // pas redevenue nouvelle
         assertThat(seeder.load()).isZero();
+    }
+
+    // --- Story #100 : renommage sans déclaration signalé ---
+
+    @Test
+    void anUndeclaredRenameOfAReviewedCardIsReported() throws Exception {
+        validate(COURSE);
+        String typesId = Flashcard.idOf(COURSE, "types");
+        rate(typesId, "GOOD").andExpect(status().isOk());
+        ReviewState before = states.findById(ReviewState.key(userId, typesId)).orElseThrow();
+        // Version précédente : « number-types », AUTRE énoncé, et la nouvelle version oublie formerIds.
+        Flashcard current = cards.findById(typesId).orElseThrow();
+        String oldId = Flashcard.idOf(COURSE, "number-types");
+        cards.deleteById(typesId);
+        cards.save(new Flashcard(oldId, COURSE, "number-types", current.position(), "Which type has 3.0 in Python?",
+                current.back(), current.explanation()));
+        states.deleteById(before.id());
+        mongo.remove(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("_id").is(before.id())),
+                FlashcardStateBackups.COLLECTION);
+        states.save(new ReviewState(ReviewState.key(userId, oldId), userId, oldId, COURSE, before.repetitions(),
+                before.intervalDays(), before.easeFactor(), before.dueAt(), before.lastReviewedAt(),
+                before.lastRating(), before.reviews(), before.introducedAt()));
+
+        seeder.load();
+
+        assertThat(seeder.lastUndeclaredRenames()).containsExactly(new FlashcardRenames.Undeclared(COURSE,
+                java.util.List.of(oldId), java.util.List.of(typesId)));
+        assertThat(states.findById(ReviewState.key(userId, oldId))).as("history kept, still recoverable")
+                .isPresent();
+        assertThat(seeder.load()).isZero();
+        assertThat(seeder.lastUndeclaredRenames()).as("reported once, when the card disappears").isEmpty();
+    }
+
+    // --- Story #100 : déploiement progressif depuis une version antérieure à la story #98 ---
+
+    /** Ce que fait une instance d'avant la story #98 à son redémarrage : cartes ET états inconnus supprimés. */
+    private void restartOfAPre98Instance(java.util.Set<String> knownCardIds) {
+        mongo.remove(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("_id").nin(knownCardIds)), Flashcard.class);
+        mongo.remove(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("cardId").nin(knownCardIds)),
+                ReviewState.class);
+    }
+
+    @Test
+    void reviewStatesDeletedByAnInstanceOfAnOlderVersionAreRestored() throws Exception {
+        validate(COURSE);
+        String typesId = Flashcard.idOf(COURSE, "types");
+        rate(typesId, "GOOD").andExpect(status().isOk());
+        ReviewState reviewed = states.findById(ReviewState.key(userId, typesId)).orElseThrow();
+        // L'ancienne version ne connaît pas la question « types » (ajoutée depuis).
+        java.util.Set<String> oldCatalog = new java.util.HashSet<>();
+        cards.findAll().forEach(c -> oldCatalog.add(c.id()));
+        oldCatalog.remove(typesId);
+        restartOfAPre98Instance(oldCatalog);
+        assertThat(cards.findById(typesId)).isEmpty();
+        assertThat(states.findById(reviewed.id())).isEmpty();
+
+        // Vérification périodique d'une instance de cette version : cartes manquantes => rechargement.
+        assertThat(seeder.repair()).isTrue();
+        assertThat(cards.findById(typesId)).isPresent();
+        assertThat(states.findById(reviewed.id())).contains(reviewed);
+        assertThat(seeder.repair()).as("nothing missing any more").isFalse();
+        assertThat(due().findValuesAsText("id")).doesNotContain(typesId); // pas redevenue nouvelle
+
+        // Un état écrit par l'ANCIENNE version (sans copie) est copié au chargement suivant, puis protégé.
+        String otherId = cards.findByCourseIdInAndRetiredAtIsNull(java.util.List.of(COURSE)).stream()
+                .map(Flashcard::id).filter(id -> !id.equals(typesId)).sorted().findFirst().orElseThrow();
+        ReviewState byOldInstance = new ReviewState(ReviewState.key(userId, otherId), userId, otherId, COURSE, 1, 1,
+                2.5, Instant.now().plus(Duration.ofDays(1)), Instant.now(), Rating.GOOD, 1, Instant.now());
+        states.save(byOldInstance);
+        byOldInstance = states.findById(byOldInstance.id()).orElseThrow(); // instants tronqués à la ms
+        seeder.load(); // redémarrage d'une instance de cette version
+        oldCatalog.remove(otherId);
+        restartOfAPre98Instance(oldCatalog);
+        assertThat(states.findById(byOldInstance.id())).isEmpty();
+        seeder.load();
+        assertThat(states.findById(byOldInstance.id())).contains(byOldInstance);
+        assertThat(states.findById(reviewed.id())).contains(reviewed);
+    }
+
+    @Test
+    void aStateLegitimatelyDeletedIsNotRestored() throws Exception {
+        validate(COURSE);
+        String typesId = Flashcard.idOf(COURSE, "types");
+        rate(typesId, "GOOD").andExpect(status().isOk());
+        assertThat(mongo.count(new org.springframework.data.mongodb.core.query.Query(),
+                FlashcardStateBackups.COLLECTION)).isEqualTo(1);
+        // Purge d'une carte retirée depuis longtemps : l'état ET sa copie disparaissent.
+        mongo.updateFirst(org.springframework.data.mongodb.core.query.Query.query(
+                org.springframework.data.mongodb.core.query.Criteria.where("_id").is(typesId)),
+                org.springframework.data.mongodb.core.query.Update.update("retiredAt",
+                        Instant.now().minus(Duration.ofDays(60))), Flashcard.class);
+        assertThat(seeder.purgeRetired(Instant.now().minus(Duration.ofDays(30)), java.util.Set.of())).isEqualTo(1);
+        assertThat(states.findById(ReviewState.key(userId, typesId))).isEmpty();
+        assertThat(mongo.count(new org.springframework.data.mongodb.core.query.Query(),
+                FlashcardStateBackups.COLLECTION)).isZero();
+        seeder.load(); // la carte revient (toujours dans le catalogue), sans état : rien n'est rétabli
+        assertThat(cards.findById(typesId)).isPresent();
+        assertThat(states.findById(ReviewState.key(userId, typesId))).isEmpty();
     }
 
     // --- Story #98 : plafond de nouvelles cartes atomique ---

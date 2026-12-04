@@ -330,9 +330,25 @@ class Register:
             except ValueError:
                 raise SystemExit(f"{course_id}: box missing from the sheet: {line}")
 
-    def record(self, course_id, reviewer, kind, notes, date, append=False, sheet=None):
+    def undeclared_removals(self, course_id, retire=()):
+        """Questions relues dans la version précédente qui ont disparu de l'examen sans être déclarées : ni ancien
+        identifiant (formerIds) d'une question actuelle, ni retrait explicite (--retire, ou retrait déjà inscrit).
+        Un renommage non déclaré ferait perdre l'historique de révision de la flashcard (story #100)."""
+        entry = self.data["courses"].get(course_id) or {}
+        questions = self.exam(course_id)["questions"]
+        current = {q["id"] for q in questions}
+        former = {old for q in questions for old in q.get("formerIds", [])}
+        allowed = former | set(retire) | set(entry.get("retiredQuestionIds", []))
+        return sorted(set(entry.get("examQuestionsReviewed", [])) - current - allowed)
+
+    def record(self, course_id, reviewer, kind, notes, date, append=False, sheet=None, retire=()):
         if course_id not in self.course_ids():
             raise SystemExit(f"Unknown course: {course_id}")
+        undeclared = self.undeclared_removals(course_id, retire)
+        if undeclared:
+            raise SystemExit(f"{course_id}: question(s) {', '.join(undeclared)} removed from the exam. Renamed? Add "
+                             "the former id to \"formerIds\" of the renamed question (keeps the learners' flashcard "
+                             "history). Really removed? Pass --retire " + ",".join(undeclared) + ".")
         if not reviewer.strip() or not notes.strip():
             raise SystemExit("--reviewer and --notes are required.")
         if kind not in KINDS:
@@ -346,7 +362,10 @@ class Register:
             self.verify_sheet(course_id, Path(sheet).read_text(encoding="utf-8"))
         course, exam, questions = self.current(course_id)
         cards_sha, cards = self.authored(course_id)
-        previous = self.data["courses"].get(course_id, {}).get("notes", "")
+        previous_entry = self.data["courses"].get(course_id, {})
+        current_ids = set(questions)
+        retired = sorted((set(previous_entry.get("retiredQuestionIds", [])) | set(retire)) - current_ids)
+        previous = previous_entry.get("notes", "")
         item_confirmations = self.data["courses"].get(course_id, {}).get("itemConfirmations")
         if append and previous:
             notes = previous.rstrip() + " " + notes.strip()
@@ -360,6 +379,8 @@ class Register:
             "notes": notes.strip(),
             "examQuestionsReviewed": questions,
         }
+        if retired:
+            self.data["courses"][course_id]["retiredQuestionIds"] = retired
         if cards_sha is not None:
             self.data["courses"][course_id]["flashcardsSha256"] = cards_sha
             self.data["courses"][course_id]["flashcardsReviewed"] = [c["id"] for c in cards]
@@ -467,6 +488,9 @@ def main(argv):
     rec.add_argument("--notes", required=True)
     rec.add_argument("--date", default=datetime.date.today().isoformat())
     rec.add_argument("--append-notes", action="store_true", help="ajoute --notes aux notes existantes")
+    rec.add_argument("--retire", default="",
+                     help="identifiants (séparés par des virgules) des questions VRAIMENT retirées de l'examen "
+                          "(sinon une question disparue doit être déclarée dans formerIds de la question renommée)")
     rec.add_argument("--sheet", default=None,
                      help="fiche de relecture remplie (toutes cases cochées), exigée pour --kind human ; "
                           "dossier de fiches <courseId>.md avec plusieurs cours")
@@ -512,7 +536,9 @@ def main(argv):
             sheet = args.sheet
             if sheet is not None and Path(sheet).is_dir():
                 sheet = str(Path(sheet) / f"{course_id}.md")
-            register.record(course_id, args.reviewer, args.kind, args.notes, args.date, args.append_notes, sheet)
+            retire = [r.strip() for r in args.retire.split(",") if r.strip()]
+            register.record(course_id, args.reviewer, args.kind, args.notes, args.date, args.append_notes, sheet,
+                            retire)
             print(f"{course_id}: {args.kind} review recorded ({args.date}, {args.reviewer.strip()}).")
         register.save()
         return 0
@@ -530,6 +556,10 @@ def main(argv):
             print(f"{course_id:32} {state:11} {kind}")
         if state != "up-to-date":
             problems.append(f"{course_id}: review {state}")
+            undeclared = register.undeclared_removals(course_id)
+            if undeclared:
+                problems.append(f"{course_id}: question(s) {', '.join(undeclared)} removed without formerIds "
+                                "(renamed?) nor --retire")
         elif args.command == "check" and args.require_human and kind != "human":
             problems.append(f"{course_id}: awaiting a human review (current: {kind})")
         elif args.command == "check" and args.require_human and not register.confirmed(course_id):

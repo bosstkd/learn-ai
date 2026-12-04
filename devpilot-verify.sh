@@ -19,14 +19,13 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
-echo "== Bibliothèque partagée prose-markdown (découpage Markdown des contrôles de langue) : tests + installation =="
-(cd "$ROOT/prose-markdown" && mvn -B -q install)
-
-echo "== Backend : compilation + tests (Maven) =="
-(cd "$ROOT/backend" && mvn -B -q verify)
+# Agrégateur Maven racine (pom.xml) : la bibliothèque partagée prose-markdown est construite dans le MÊME réacteur
+# que ses consommateurs (aucun « mvn install » préalable, toujours la version actuelle de ses sources).
+echo "== Bibliothèque partagée prose-markdown + backend : compilation + tests (réacteur Maven racine) =="
+(cd "$ROOT" && mvn -B -q -pl prose-markdown,backend verify)
 
 echo "== Cours : grammaire, style et orthographe en anglais britannique (LanguageTool, projet content-check) =="
-(cd "$ROOT/content-check" && mvn -B -q verify)
+(cd "$ROOT" && mvn -B -q -pl content-check -am verify)
 echo "== Cours : syntaxe des exemples de code (python, shell, json) =="
 python3 -I "$ROOT/scripts/check-code-blocks.py"
 if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then

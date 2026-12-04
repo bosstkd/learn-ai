@@ -103,9 +103,11 @@ public class ExamService {
         List<ExamAttempt> previous = attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId);
         Instant now = clock.instant();
         ExamHistory history = requireRetryAllowed(previous, now);
+        // Story #100 : une question renommée depuis une tentative garde sa priorité (ratée, déjà posée).
+        List<ExamAttempt> asked = withCurrentIds(previous, exam);
         List<ExamResponse.QuestionView> questions = presentationOrder(
-                draw(exam.questions(), previous, exam.questionsPerAttempt(), random),
-                Set.copyOf(ExamHistory.missedLastTime(previous)), random);
+                draw(exam.questions(), asked, exam.questionsPerAttempt(), random),
+                Set.copyOf(ExamHistory.missedLastTime(asked)), random);
         draws.save(new ExamDraw(ExamDraw.key(userId, courseId), userId, courseId,
                 questions.stream().map(ExamResponse.QuestionView::id).toList(), now));
         return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT, questions,
@@ -154,6 +156,12 @@ public class ExamService {
         schedules.record(userId, courseId, history);
         return new ExamResult(graded.courseId(), graded.correct(), graded.total(), graded.scorePercent(),
                 graded.passThresholdPercent(), graded.passed(), graded.corrections(), validation, history);
+    }
+
+    /** Tentatives dont les questions renommées depuis portent leur identifiant actuel (pur, story #100). */
+    static List<ExamAttempt> withCurrentIds(List<ExamAttempt> attempts, ExamDefinition exam) {
+        Map<String, String> current = exam.currentIdsByFormerId();
+        return current.isEmpty() ? attempts : attempts.stream().map(a -> a.withCurrentIds(current)).toList();
     }
 
     /**

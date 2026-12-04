@@ -22,12 +22,9 @@ jobs:
           java-version: "17"
           cache: maven
       # Docker est disponible sur le runner : RealMongoIntegrationTest s'exécute sur un vrai MongoDB 7 (Testcontainers).
-      - name: Bibliothèque partagée prose-markdown (dépendance de test du backend)
-        working-directory: prose-markdown
-        run: mvn -B install
+      # Réacteur racine (pom.xml) : prose-markdown (dépendance de test) construite avec le backend, sans install.
       - name: Tests et packaging
-        working-directory: backend
-        run: mvn -B verify
+        run: mvn -B -pl prose-markdown,backend verify
       # Même commande qu'en local sans Docker : mongod téléchargé (SHA-256 vérifié) et démarré par le script.
       - name: Tests sur vrai MongoDB 4.4 (image par défaut des machines sans AVX), sans Docker
         run: REAL_MONGO_VERSION=4.4 bash scripts/real-mongo-tests.sh
@@ -46,12 +43,8 @@ jobs:
           java-version: "17"
           cache: maven
       # Projet Maven séparé : LanguageTool n'entre ni dans l'image ni dans le classpath du backend.
-      - name: Bibliothèque partagée prose-markdown
-        working-directory: prose-markdown
-        run: mvn -B install
-      - name: Contrôle rédactionnel des cours et examens
-        working-directory: content-check
-        run: mvn -B verify
+      - name: Contrôle rédactionnel des cours et examens (réacteur racine, avec prose-markdown)
+        run: mvn -B -pl content-check -am verify
       - name: Syntaxe des exemples de code des cours
         run: python3 -I scripts/check-code-blocks.py
       - name: État du registre de relecture (relecture humaine avant diffusion publique)

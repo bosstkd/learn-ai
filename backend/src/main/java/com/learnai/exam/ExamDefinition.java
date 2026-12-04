@@ -44,6 +44,15 @@ public record ExamDefinition(String courseId, List<Question> questions) {
     /** Temps estimé pour répondre à une question (lecture, réflexion, relecture de la correction). */
     public static final int MINUTES_PER_QUESTION = 1;
 
+    /** Identifiant actuel de chaque question renommée, par ancien identifiant ({@code formerIds}, story #100). */
+    public java.util.Map<String, String> currentIdsByFormerId() {
+        java.util.Map<String, String> current = new java.util.HashMap<>();
+        if (questions != null) {
+            questions.forEach(q -> q.formerIds().forEach(old -> current.putIfAbsent(old, q.id())));
+        }
+        return current;
+    }
+
     /** Nombre de questions d'un passage. */
     public int questionsPerAttempt() {
         return questions == null ? 0 : Math.min(QUESTIONS_PER_ATTEMPT, questions.size());
