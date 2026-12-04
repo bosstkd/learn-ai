@@ -597,10 +597,10 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
   "corrections": [
     { "questionId": "types", "answer": "b", "correctOptionId": "b", "expectedAnswer": null, "correct": true,
       "explanation": "A number written with a decimal point is a float, even when its fractional part is zero.",
-      "section": { "order": 2, "title": "Variables and types" } },
+      "section": { "order": 2, "title": "Variables and types", "confirmed": false } },
     { "questionId": "continue", "answer": "break", "correctOptionId": null, "expectedAnswer": "continue", "correct": false,
       "explanation": "`continue` jumps to the next iteration, whereas `break` leaves the loop.",
-      "section": { "order": 3, "title": "Control flow" } }
+      "section": { "order": 3, "title": "Control flow", "confirmed": false } }
   ],
   "validation": { "courseId": "python-basics", "stepId": "python", "stepValidated": false, "unlockedSteps": [] },
   "history": { "attempts": 2, "passedAttempts": 1, "bestScorePercent": 80, "lastScorePercent": 80,
@@ -611,7 +611,7 @@ Si l'apprenant a refait son questionnaire de positionnement pendant la correctio
 }
 ```
 
-- `corrections` : pour chaque question, la réponse donnée (`answer` : identifiant d'option ou texte tapé), la bonne réponse (`correctOptionId` pour un choix ou un vrai/faux, `expectedAnswer` pour une réponse courte), une explication (rappel immédiat, ancrage) et `section` : `{order, title}` de la section du cours qui enseigne la notion (lien de révision : page du cours `?section=<order>`), `null` si la question n'indique pas de section ou si le cours n'a pas cette section.
+- `corrections` : pour chaque question, la réponse donnée (`answer` : identifiant d'option ou texte tapé), la bonne réponse (`correctOptionId` pour un choix ou un vrai/faux, `expectedAnswer` pour une réponse courte), une explication (rappel immédiat, ancrage) et `section` : `{order, title, confirmed}` de la section du cours qui enseigne la notion (lien de révision : page du cours `?section=<order>`), `null` si la question n'indique pas de section ou si le cours n'a pas cette section ; `confirmed` = `true` si un expert humain a confirmé ce lien pour le contenu actuel de la question (registre de relecture), `false` s'il reste une proposition automatique (l'interface l'indique).
 - `validation` : `null` si l'examen n'est pas réussi ; sinon `stepValidated` (le module du cours est entièrement validé) et `unlockedSteps` (`[{id, title}]`, modules débloqués par cette validation, dans l'ordre du parcours).
 
 ## GET /api/exams/{courseId}/attempts
@@ -646,6 +646,7 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-t
   "validatedCourses": 1,
   "newLaterCount": 0,
   "newPerDay": 20,
+  "timeZone": { "zone": "Europe/Paris", "pendingZone": "America/New_York", "pendingFrom": "2026-12-04T23:00:00Z" },
   "cards": [
     {
       "id": "python-basics:types",
@@ -666,6 +667,7 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-t
 - `state` : `null` pour une carte jamais révisée (`isNew` = `true`).
 - `nextIntervals` : intervalle en jours que donnerait chaque auto-évaluation ; pour une répétition du jour (`repeat: true`), 0 (encore aujourd'hui) pour `AGAIN`/`HARD` et l'intervalle déjà programmé pour `GOOD`/`EASY`.
 - `validatedCourses` : nombre de cours validés de la roadmap (0 = paquet vide).
+- `timeZone` : `zone` = fuseau qui définit le « jour » de révision ; `pendingZone`/`pendingFrom` = fuseau déclaré par l'appareil (`X-Time-Zone`) qui ne s'appliquera qu'à `pendingFrom` (minuit suivant de `zone`), déjà enregistré ou qui le sera à la prochaine révision ; `null` sans changement en attente. Aucune écriture.
 - Plafond journalier : au plus `newPerDay` nouvelles cartes par jour et par apprenant (`FLASHCARDS_NEW_PER_DAY`, 20 par défaut, toutes roadmaps confondues ; une carte compte le jour de sa première révision). Les cartes déjà révisées et dues sont toujours toutes renvoyées ; les nouvelles cartes au-delà du plafond ne sont pas renvoyées et sont comptées dans `newLaterCount` (présentées les jours suivants, dans l'ordre du parcours). `dueCount`, `newCount` et `flashcardsDue` (roadmap) tiennent compte du plafond.
 - Cartes : une par question de la banque d'examen du cours (`id` = `courseId:questionId`), puis les cartes rédigées du cours s'il en existe (`id` = `courseId:card-<id>`).
 

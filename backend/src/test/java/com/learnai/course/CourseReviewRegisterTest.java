@@ -211,14 +211,7 @@ class CourseReviewRegisterTest {
      * item_sha256}) : vrai/faux = énoncé, réponse, explication ; lien = énoncé, numéro et titre de la section.
      */
     static String itemSha256(String kind, String prompt, String answerOrSection, String explanationOrTitle) {
-        String text = ("tf".equals(kind) ? "true-false\n" : "section-link\n") + prompt + "\n" + answerOrSection
-                + "\n" + explanationOrTitle;
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return CourseReviews.itemSha256(kind, prompt, answerOrSection, explanationOrTitle);
     }
 
     /** Empreintes actuelles des vrai/faux et des liens d'un cours, par clé de confirmation puis par question. */
@@ -241,6 +234,32 @@ class CourseReviewRegisterTest {
             }
         });
         return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links);
+    }
+
+    /**
+     * Story #101 : une correction faite EN BASE reportée dans le fichier relu ({@code course-review.py adopt}) est
+     * tracée dans l'entrée du cours ({@code databaseEdits}) : question de l'examen (ou retirée depuis), date,
+     * champs modifiés.
+     */
+    @Test
+    void databaseEditsReportedInTheFilesAreTraced() throws IOException {
+        for (String id : courseIds) {
+            JsonNode edits = reviews.path(id).path("databaseEdits");
+            if (edits.isMissingNode()) {
+                continue;
+            }
+            Set<String> known = new TreeSet<>();
+            new ObjectMapper().readTree(EXAMS.resolve(id + ".json").toFile()).path("questions")
+                    .forEach(q -> known.add(q.path("id").asText()));
+            reviews.path(id).path("retiredQuestionIds").forEach(q -> known.add(q.asText()));
+            assertThat(edits.isArray()).as(id + " databaseEdits").isTrue();
+            edits.forEach(edit -> {
+                assertThat(known).as(id + ": database edit of an unknown question").contains(edit.path("questionId").asText());
+                assertThat(LocalDate.parse(edit.path("adoptedAt").asText())).as(id + " adoptedAt")
+                        .isBeforeOrEqualTo(LocalDate.now().plusDays(1));
+                assertThat(edit.path("changedFields").isArray()).as(id + " changedFields").isTrue();
+            });
+        }
     }
 
     /** Story #99 : empreintes identiques à celles du script (valeurs calculées par course-review.py). */

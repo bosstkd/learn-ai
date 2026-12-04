@@ -103,10 +103,38 @@ public class LearnerTimeZones {
         return decision.effective();
     }
 
+    /**
+     * Comme {@link #resolve}, avec le changement de fuseau EN ATTENTE (story #101, pour l'afficher à l'apprenant) :
+     * celui déjà enregistré, ou celui que la déclaration {@code header} mettrait en attente à la prochaine révision.
+     * Aucune écriture, 1 lecture.
+     *
+     * @throws InvalidTimeZoneException en-tête invalide (400)
+     */
+    public Status status(String userId, String header) {
+        Optional<ZoneId> requested = parse(header);
+        return status(read(userId), requested.orElse(null), clock.instant(), defaultZone);
+    }
+
+    /**
+     * Fuseau effectif et changement en attente : {@code pending} = fuseau qui s'appliquera à {@code pendingFrom}
+     * (minuit suivant du fuseau effectif), {@code null} si aucun changement n'attend.
+     */
+    public record Status(LearnerZone effective, ZoneId pending, Instant pendingFrom) {
+    }
+
+    /** État affiché (pur) : décision de {@link #decide} appliquée à l'état lu, sans rien écrire. */
+    public static Status status(State s, ZoneId requested, Instant now, ZoneId defaultZone) {
+        Decision decision = decide(s, requested, now, defaultZone);
+        State after = decision.next() != null ? decision.next() : s;
+        boolean waiting = known(after.pending()) && after.pendingAt() != null && now.isBefore(after.pendingAt());
+        return new Status(decision.effective(), waiting ? ZoneId.of(after.pending()) : null,
+                waiting ? after.pendingAt() : null);
+    }
+
     /** Fuseaux enregistrés d'un apprenant ({@code users}). */
     public record State(String zone, Instant since, String pending, Instant pendingAt) {
 
-        static final State NONE = new State(null, null, null, null);
+        public static final State NONE = new State(null, null, null, null);
     }
 
     /** Fuseau effectif et, si une écriture est nécessaire, le nouvel état ({@code null} = rien à écrire). */

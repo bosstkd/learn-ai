@@ -330,4 +330,81 @@ describe('scripts/course-review.py', () => {
     assert.match(pending.stdout, /0 review sheet\(s\) written/)
     assert.notEqual(run(dir, 'sheet', 'nope').status, 0)
   }))
+
+  // Story #101 : une correction faite EN BASE (export /actuator/examedits) est reportée dans le fichier relu et tracée.
+  test('adopt reports database edits into the exam file, traces them and makes the course stale', () => withRepo((dir) => {
+    const examFile = join(dir, 'backend/src/main/resources/exams/intro.json')
+    assert.equal(run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'Pass.').status, 0)
+    const base = question('q1', 1)
+    const edited = { ...base, prompt: 'Prompt q1, fixed in MongoDB?' }
+    const authored = { id: 'db1', type: 'TRUE_FALSE', prompt: 'Written in MongoDB.', correctOptionId: 'true', explanation: 'Database only.', section: 1 }
+    const exportFile = join(dir, 'edits.json')
+    writeFileSync(exportFile, JSON.stringify({
+      count: 2,
+      edits: [
+        { courseId: 'intro', questionId: 'q1', kind: 'edited', base, edited, changedFields: ['prompt'], fingerprint: 'f'.repeat(64), firstSeenAt: '2026-12-04T10:00:00Z' },
+        { courseId: 'intro', questionId: 'db1', kind: 'database-only', base: null, edited: authored, changedFields: ['prompt'], fingerprint: 'e'.repeat(64), firstSeenAt: null }
+      ]
+    }))
+    const adopted = run(dir, 'adopt', '--edits', exportFile, '--date', '2026-12-04')
+    assert.equal(adopted.status, 0, adopted.stderr)
+    assert.match(adopted.stdout, /intro\/q1: database edit reported/)
+    assert.match(adopted.stdout, /record intro --kind/)
+    const exam = JSON.parse(readFileSync(examFile, 'utf8'))
+    assert.equal(exam.questions[0].prompt, 'Prompt q1, fixed in MongoDB?')
+    assert.deepEqual(exam.questions.at(-1), authored)
+    assert.deepEqual(register(dir).courses.intro.databaseEdits.map((e) => [e.questionId, e.adoptedAt, e.changedFields]),
+      [['q1', '2026-12-04', ['prompt']], ['db1', '2026-12-04', ['prompt']]])
+    // le fichier a changé : la relecture doit être inscrite à nouveau, la trace est gardée
+    assert.equal(run(dir, 'check').status, 1)
+    assert.equal(run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'Edits reviewed.').status, 0)
+    assert.equal(register(dir).courses.intro.databaseEdits.length, 2)
+    assert.equal(run(dir, 'check').status, 0)
+    // relancé : déjà reporté, rien ne change
+    assert.match(run(dir, 'adopt', '--edits', exportFile).stdout, /Nothing to adopt/)
+
+    // le fichier a changé depuis la version de base de la modification : refus, rien n'est écrit
+    const before = readFileSync(examFile, 'utf8')
+    writeFileSync(exportFile, JSON.stringify({ edits: [{ courseId: 'intro', questionId: 'q2', kind: 'edited', base: { ...question('q2'), prompt: 'Older?' }, edited: { ...question('q2'), prompt: 'Other?' } }] }))
+    const refused = run(dir, 'adopt', '--edits', exportFile)
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /Nothing adopted:\nintro\/q2: the exam file no longer holds the version/)
+    assert.equal(readFileSync(examFile, 'utf8'), before)
+    assert.notEqual(run(dir, 'adopt', '--edits', join(dir, 'backend/src/main/resources/course-reviews.json')).status, 0)
+  }))
+
+  // Story #101 : l'analyse automatique (approchée) ordonne la relecture des liens, l'expert tranche.
+  test('sheet --items puts the most doubtful links first from the triage report, and --limit makes a batch', () => withRepo((dir) => {
+    const examFile = join(dir, 'backend/src/main/resources/exams/intro.json')
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), '# Intro\n\n## One\n\nText.\n\n## Two\n\nMore.\n')
+    writeFileSync(examFile, JSON.stringify({ courseId: 'intro', questions: [question('q1', 1), question('q2', 2), question('q3', 1), trueFalse('t1')] }))
+    const linkSha = (id, order, title) => createHash('sha256').update(`section-link\nPrompt ${id}?\n${order}\n${title}`).digest('hex')
+    const triage = join(dir, 'triage.json')
+    writeFileSync(triage, JSON.stringify({
+      minMeaningRatio: 0.5,
+      links: [
+        { courseId: 'intro', questionId: 'q1', section: 1, sha256: linkSha('q1', 1, 'One'), meaningRatio: 0.9, closestSection: 1, sharedTermsRatio: 1 },
+        { courseId: 'intro', questionId: 'q2', section: 2, sha256: linkSha('q2', 2, 'Two'), meaningRatio: 0.55, closestSection: 1, sharedTermsRatio: 0.4 },
+        // empreinte périmée (contenu changé depuis le rapport) : ignorée
+        { courseId: 'intro', questionId: 'q3', section: 1, sha256: 'f'.repeat(64), meaningRatio: 0.1, closestSection: 2, sharedTermsRatio: 0 }
+      ]
+    }))
+    const out = join(dir, 'items')
+    assert.equal(run(dir, 'sheet', '--items', '--triage', triage, '--out', out).status, 0)
+    const sheet = readFileSync(join(out, 'items.md'), 'utf8')
+    const order = [...sheet.matchAll(/^### (?:Link|True\/false) `(\w+)`/gm)].map((m) => m[1])
+    assert.deepEqual(order, ['q2', 'q1', 't1', 'q3'], 'doubtful links first, then true/false, then links without a fresh report')
+    assert.match(sheet, /closeness in meaning 0\.55 of the closest section, shared terms 0\.40; closest section: 1\. One\./)
+    assert.match(sheet, /they do not understand the text/)
+    assert.doesNotMatch(sheet, /closeness in meaning 0\.10/)
+
+    assert.equal(run(dir, 'sheet', '--items', '--triage', triage, '--limit', '1', '--out', out).status, 0)
+    const batch = readFileSync(join(out, 'items.md'), 'utf8')
+    assert.match(batch, /1 item\(s\) awaiting a human confirmation in this sheet \(4 in total\)/)
+    assert.match(batch, /### Link `q2`/)
+    assert.doesNotMatch(batch, /### Link `q1`/)
+    // sans rapport : la fiche reste complète, dans l'ordre du fichier
+    assert.equal(run(dir, 'sheet', '--items', '--triage', join(dir, 'none.json'), '--out', out).status, 0)
+    assert.match(readFileSync(join(out, 'items.md'), 'utf8'), /4 item\(s\) awaiting/)
+  }))
 })

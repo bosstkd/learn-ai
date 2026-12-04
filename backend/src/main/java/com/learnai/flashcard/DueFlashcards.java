@@ -8,10 +8,28 @@ import java.util.Map;
  * Session de révision du jour ({@code GET /api/reviews/due}) : {@code dueCount} cartes dues (dont {@code newCount}
  * jamais révisées) des {@code validatedCourses} cours validés de la roadmap {@code roadmapId}. Plafond journalier :
  * au plus {@code newPerDay} nouvelles cartes par jour (toutes roadmaps) ; {@code newLaterCount} nouvelles cartes
- * attendent les jours suivants.
+ * attendent les jours suivants. {@code timeZone} (story #101) : fuseau qui définit le « jour » de l'apprenant et
+ * changement de fuseau en attente (affiché : il ne s'applique qu'au minuit suivant du fuseau actuel).
  */
 public record DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses,
-                            List<CardView> cards, int newLaterCount, int newPerDay) {
+                            List<CardView> cards, int newLaterCount, int newPerDay, TimeZoneView timeZone) {
+
+    public DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses, List<CardView> cards,
+                         int newLaterCount, int newPerDay) {
+        this(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay, null);
+    }
+
+    /**
+     * Fuseau du jour de révision : {@code zone} (IANA) en vigueur ; {@code pendingZone} = fuseau déclaré par
+     * l'appareil qui ne s'appliquera qu'à {@code pendingFrom} ({@code null} sans changement en attente).
+     */
+    public record TimeZoneView(String zone, String pendingZone, Instant pendingFrom) {
+
+        public static TimeZoneView of(com.learnai.user.LearnerTimeZones.Status status) {
+            return new TimeZoneView(status.effective().zone().getId(),
+                    status.pending() == null ? null : status.pending().getId(), status.pendingFrom());
+        }
+    }
 
     /**
      * Carte à réviser. {@code state} : null si nouvelle ; {@code nextIntervals} : intervalle (jours) qu'attribuerait

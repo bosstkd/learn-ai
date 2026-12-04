@@ -47,6 +47,26 @@ describe('FlashcardReviewView', () => {
       .toEqual(['in 1 day', 'in 15 days', 'in 15 days', 'in 15 days'])
   })
 
+  // Story #101 : un nouveau fuseau de l'appareil n'entre en vigueur qu'au minuit suivant du fuseau actuel.
+  it('tells the learner that a new device time zone only applies from the next day of the current one', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards({
+      timeZone: { zone: 'Europe/Paris', pendingZone: 'America/New_York', pendingFrom: '2026-12-04T12:00:00Z' }
+    })))
+    const { wrapper } = await openReviews()
+    const notice = wrapper.get('[data-test="reviews-time-zone-pending"]').text()
+    expect(notice).toContain('America/New_York')
+    expect(notice).toContain('still follows Europe/Paris until 4 December 2026')
+    expect(notice).toContain('the new time zone applies from then')
+  })
+
+  it('shows no time zone notice without a pending change', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards({
+      timeZone: { zone: 'Europe/Paris', pendingZone: null, pendingFrom: null }
+    })))
+    const { wrapper } = await openReviews()
+    expect(wrapper.find('[data-test="reviews-time-zone-pending"]').exists()).toBe(false)
+  })
+
   it('sends the rating, then moves to the next card and finally refreshes the dashboard', async () => {
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, sampleFlashcards()))

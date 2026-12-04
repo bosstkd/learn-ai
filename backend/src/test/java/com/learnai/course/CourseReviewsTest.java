@@ -89,4 +89,31 @@ class CourseReviewsTest {
         assertThatThrownBy(() -> new CourseReviews("file:" + register, "file:" + courses + "/*.md", true))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("solo");
     }
+
+    // --- Story #101 : l'apprenant sait si le lien de révision a été confirmé par un expert ---
+
+    @Test
+    void sectionLinksAreConfirmedOnlyByAHumanForTheirCurrentContent() throws Exception {
+        String sha = CourseReviews.itemSha256("link", "Which collection keeps order?", "2", "Lists");
+        JsonNode entry = JSON.readTree("{\"humanConfirmations\":{\"sectionLinks\":[\"q1\",\"gone\"]},"
+                + "\"itemConfirmations\":{\"sectionLinks\":{"
+                + "\"q2\":{\"sha256\":\"" + sha + "\",\"reviewer\":\"Dr Ada Lovelace\",\"confirmedAt\":\"2026-12-04\"},"
+                + "\"q3\":{\"sha256\":\"" + sha + "\",\"reviewer\":\"\"}}}}");
+        Map<String, String> fileLinks = Map.of("q1", "sha-of-q1-in-the-file");
+        Review human = new Review(Kind.HUMAN, LocalDate.of(2026, 12, 4));
+        assertThat(CourseReviews.confirmedLinks(entry, human, fileLinks))
+                .as("full human review (file content) + item confirmation by a named reviewer")
+                .containsExactlyInAnyOrderEntriesOf(Map.of("q1", "sha-of-q1-in-the-file", "q2", sha));
+        assertThat(CourseReviews.confirmedLinks(entry, new Review(Kind.AI_ASSISTED, LocalDate.of(2026, 12, 4)),
+                fileLinks)).as("an AI-assisted review confirms nothing").containsOnlyKeys("q2");
+        assertThat(CourseReviews.confirmedLinks(JSON.missingNode(), human, fileLinks)).isEmpty();
+    }
+
+    @Test
+    void theShippedRegisterAnswersForTheCurrentContentOnly() {
+        CourseReviews reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);
+        assertThat(reviews.sectionLinkConfirmed("python-basics", "no-such-question", "Prompt?", 1, "Title"))
+                .isFalse();
+        assertThat(reviews.confirmedLinkCount()).isNotNegative();
+    }
 }

@@ -116,9 +116,25 @@ describe('ExamView', () => {
     const link = wrapper.get('[data-test="review-section-q2"] a')
     expect(link.text()).toBe('Review this in the lesson: 2. Variables and types')
     expect(link.attributes('href')).toBe('/courses/python-basics?section=2')
+    // Story #101 : lien proposé automatiquement, pas encore confirmé par un expert => signalé.
+    expect(wrapper.get('[data-test="section-suggested-q2"]').text()).toContain('not yet confirmed by an expert')
     // Récapitulatif des sections à relire.
     expect(wrapper.get('[data-test="review-2"]').text()).toBe('2. Variables and types (1 mistake)')
     expect(wrapper.find('[data-test="review-1"]').exists()).toBe(false)
+  })
+
+  it('does not flag a review link confirmed by an expert (story #101)', async () => {
+    const result = sampleExamResult(false)
+    result.corrections.forEach((c) => { if (c.section) c.section = { ...c.section, confirmed: true } })
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+      .mockReturnValueOnce(jsonResponse(200, result))
+    const { wrapper } = await openExam()
+
+    await answer(wrapper, { q1: 'a', q2: 'b' })
+
+    expect(wrapper.get('[data-test="review-section-q2"] a').text()).toBe('Review this in the lesson: 2. Variables and types')
+    expect(wrapper.find('[data-test="section-suggested-q2"]').exists()).toBe(false)
   })
 
   it('shows a validated status without sections to review when every answer is correct', async () => {

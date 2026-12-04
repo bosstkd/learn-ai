@@ -209,33 +209,7 @@ public record ExamDefinition(String courseId, List<Question> questions) {
         Set<String> ids = new HashSet<>();
         for (Question q : questions) {
             require(notBlank(q.id()) && ids.add(q.id()), "question ids must be unique and not blank");
-            require(notBlank(q.prompt()), "question " + q.id() + ": prompt is required");
-            require(notBlank(q.explanation()), "question " + q.id() + ": explanation is required");
-            require(q.section() == null || q.section() >= 1,
-                    "question " + q.id() + ": section must be the order of a course section (1 or more)");
-            if (q.isShortAnswer()) {
-                validateShortAnswer(q);
-                continue;
-            }
-            require(q.acceptedAnswers().isEmpty(), "question " + q.id() + ": acceptedAnswers is for SHORT_ANSWER");
-            if (q.isTrueFalse()) {
-                require(q.options().equals(TRUE_FALSE_OPTIONS),
-                        "question " + q.id() + ": a TRUE_FALSE question has no options of its own");
-                require(TRUE.equals(q.correctOptionId()) || FALSE.equals(q.correctOptionId()),
-                        "question " + q.id() + ": correctOptionId must be \"true\" or \"false\"");
-                continue;
-            }
-            require(q.options().size() >= 2, "question " + q.id() + ": 2 options or more");
-            Set<String> optionIds = new HashSet<>();
-            Set<String> labels = new HashSet<>();
-            for (Option o : q.options()) {
-                require(notBlank(o.id()) && optionIds.add(o.id()) && notBlank(o.label()),
-                        "question " + q.id() + ": option ids must be unique, labels not blank");
-                require(labels.add(o.label().trim().toLowerCase(Locale.ROOT)),
-                        "question " + q.id() + ": option labels must be unique");
-            }
-            require(optionIds.contains(q.correctOptionId()),
-                    "question " + q.id() + ": correctOptionId must be one of the options");
+            validateQuestion(q);
         }
         Set<String> former = new HashSet<>();
         for (Question q : questions) {
@@ -244,6 +218,42 @@ public record ExamDefinition(String courseId, List<Question> questions) {
                         + ": formerIds must be unique, not blank and never the id of a current question");
             }
         }
+    }
+
+    /**
+     * Règles d'UNE question (sans les règles d'ensemble : identifiants uniques, nombre de questions, formerIds).
+     *
+     * @throws IllegalArgumentException question incohérente
+     */
+    static void validateQuestion(Question q) {
+        require(notBlank(q.id()), "question ids must be unique and not blank");
+        require(notBlank(q.prompt()), "question " + q.id() + ": prompt is required");
+        require(notBlank(q.explanation()), "question " + q.id() + ": explanation is required");
+        require(q.section() == null || q.section() >= 1,
+                "question " + q.id() + ": section must be the order of a course section (1 or more)");
+        if (q.isShortAnswer()) {
+            validateShortAnswer(q);
+            return;
+        }
+        require(q.acceptedAnswers().isEmpty(), "question " + q.id() + ": acceptedAnswers is for SHORT_ANSWER");
+        if (q.isTrueFalse()) {
+            require(q.options().equals(TRUE_FALSE_OPTIONS),
+                    "question " + q.id() + ": a TRUE_FALSE question has no options of its own");
+            require(TRUE.equals(q.correctOptionId()) || FALSE.equals(q.correctOptionId()),
+                    "question " + q.id() + ": correctOptionId must be \"true\" or \"false\"");
+            return;
+        }
+        require(q.options().size() >= 2, "question " + q.id() + ": 2 options or more");
+        Set<String> optionIds = new HashSet<>();
+        Set<String> labels = new HashSet<>();
+        for (Option o : q.options()) {
+            require(notBlank(o.id()) && optionIds.add(o.id()) && notBlank(o.label()),
+                    "question " + q.id() + ": option ids must be unique, labels not blank");
+            require(labels.add(o.label().trim().toLowerCase(Locale.ROOT)),
+                    "question " + q.id() + ": option labels must be unique");
+        }
+        require(optionIds.contains(q.correctOptionId()),
+                "question " + q.id() + ": correctOptionId must be one of the options");
     }
 
     private static void validateShortAnswer(Question q) {

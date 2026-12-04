@@ -11,6 +11,7 @@
     </div>
 
     <template v-else-if="session">
+      <p v-if="timeZoneChange" class="hint" role="status" data-test="reviews-time-zone-pending">{{ timeZoneChange }}</p>
       <p v-if="session.newLaterCount > 0" class="hint" data-test="reviews-new-later">
         {{ tn('reviews.newLater', session.newLaterCount, { limit: session.newPerDay }) }}
       </p>
@@ -64,6 +65,7 @@ import InlineText from '../components/InlineText.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t, tn } from '../i18n'
+import { timeZoneChangeLabel } from '../components/statuses'
 
 // Auto-évaluation SM-2 : du plus faible (oubliée) au plus fort (sans effort).
 const RATINGS = [
@@ -85,6 +87,8 @@ const reviewed = ref(0)
 
 const cards = computed(() => session.value?.cards ?? [])
 const current = computed(() => cards.value[index.value] ?? null)
+// Story #101 : nouveau fuseau de l'appareil en attente jusqu'au minuit suivant du fuseau actuel.
+const timeZoneChange = computed(() => timeZoneChangeLabel(session.value?.timeZone))
 
 // 401 : traité par l'interception globale (installGuards) ; rien à afficher ici.
 async function load() {

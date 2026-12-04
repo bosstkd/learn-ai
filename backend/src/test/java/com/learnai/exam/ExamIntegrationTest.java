@@ -363,9 +363,13 @@ class ExamIntegrationTest {
         assertThat(progress.findByUserId(userId)).isEmpty();
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.learnai.course.CourseReviews courseReviews;
+
     /** Story #39 : chaque correction renvoie vers la section du cours qui enseigne la notion (numéro + titre). */
     @Test
     void everyCorrectionLinksToTheCourseSectionOfItsQuestion() throws Exception {
+        assertThat(courseReviews).isNotNull();
         Map<Integer, String> titles = Map.of(1, "Why Python for AI engineering", 2, "Variables and types",
                 3, "Control flow", 4, "Functions");
         MvcResult graded = submit("python-basics", answers("python-basics", 2)).andExpect(status().isOk())
@@ -381,6 +385,9 @@ class ExamIntegrationTest {
             assertThat(c.get("explanation").asText()).isEqualTo(q.explanation());
             assertThat(c.get("section").get("order").asInt()).isEqualTo(q.section());
             assertThat(c.get("section").get("title").asText()).isEqualTo(titles.get(q.section()));
+            // story #101 : confirmé par un expert seulement si le registre de relecture le dit pour ce contenu
+            assertThat(c.get("section").get("confirmed").asBoolean()).isEqualTo(courseReviews.sectionLinkConfirmed(
+                    "python-basics", q.id(), q.prompt(), q.section(), titles.get(q.section())));
             failed += c.get("correct").asBoolean() ? 0 : 1;
         }
         assertThat(failed).isEqualTo(3);

@@ -20,6 +20,9 @@
       <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(correction.section.order) } }">
         {{ t('exam.reviewSection', { order: correction.section.order, title: correction.section.title }) }}
       </RouterLink>
+      <small v-if="correction.section.confirmed !== true" class="hint" :data-test="`section-suggested-${question.id}`">
+        {{ t('exam.sectionSuggested') }}
+      </small>
     </p>
   </div>
 </template>
@@ -34,7 +37,9 @@ import { correctAnswer, givenAnswer } from './statuses'
 
 const props = defineProps({
   question: { type: Object, required: true },
-  // {questionId, answer, correctOptionId, expectedAnswer, correct, explanation, section: {order, title} | null}
+  // {questionId, answer, correctOptionId, expectedAnswer, correct, explanation,
+  //  section: {order, title, confirmed} | null} ; confirmed (story #101) : lien confirmé par un expert humain,
+  //  sinon proposition automatique signalée à l'apprenant.
   correction: { type: Object, required: true },
   courseId: { type: String, required: true }
 })

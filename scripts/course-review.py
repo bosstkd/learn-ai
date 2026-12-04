@@ -16,9 +16,12 @@ Commandes :
                               publique), aussi si un cours n'a pas été relu par un humain ou si ses affirmations
                               vrai/faux, ses liens question -> section, ses points clés et ses flashcards rédigées
                               n'ont pas tous été confirmés
-  sheet --items [<courseId>...] [--out DOSSIER]
+  sheet --items [<courseId>...] [--out DOSSIER] [--limit N] [--triage RAPPORT]
                               story #99 : UNE fiche (items.md) des affirmations vrai/faux et des liens question ->
-                              section pas encore confirmés, une case par élément, portant son empreinte
+                              section pas encore confirmés, une case par élément, portant son empreinte ; story #101 :
+                              liens les plus DOUTEUX d'abord (rapport de tri backend/target/section-link-triage.json
+                              écrit par ExamQualityTest : proximité de sens et termes communs, section la plus
+                              proche), --limit N = lot des N éléments prioritaires
   confirm --sheet FICHE --reviewer NOM [--date AAAA-MM-JJ]
                               story #99 : inscrit dans « itemConfirmations » chaque élément COCHÉ de la fiche
                               « sheet --items » (confirmation partielle possible) ; un élément reste confirmé tant
@@ -31,6 +34,13 @@ Commandes :
                               rédigée avec sa case, et la
                               commande « record --kind human » à lancer une fois la relecture faite ; --pending :
                               seulement les cours sans relecture humaine à jour
+
+  adopt --edits EXPORT.json [--date AAAA-MM-JJ]
+                              story #101 : reporte dans les fichiers d'examen relus les questions MODIFIÉES (ou
+                              saisies) EN BASE, listées par l'endpoint d'exploitation /actuator/examedits (copie du
+                              JSON) : une question n'est remplacée que si le fichier contient encore la version de
+                              base (sinon refus, rien n'est écrit) ; chaque correction reportée est TRACÉE dans
+                              l'entrée du cours (« databaseEdits ») et le cours redevient à relire (« record »)
 
 Options communes : --root <dépôt> (défaut : dossier parent de scripts/).
 Même calcul d'empreinte que CourseReviewRegisterTest (UTF-8, fins de ligne normalisées en LF).
@@ -157,6 +167,18 @@ def sha256(path):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def normalized_question(q):
+    """Question au format du fichier d'examen, valeurs par défaut retirées (comparaison base / fichier)."""
+    if q is None:
+        return None
+    out = {k: v for k, v in q.items() if v is not None and v != []}
+    if out.get("type") == "CHOICE":
+        del out["type"]
+    if out.get("type") in ("TRUE_FALSE", "SHORT_ANSWER"):
+        out.pop("options", None)
+    return out
+
+
 class Register:
     def __init__(self, root):
         self.root = Path(root)
@@ -251,29 +273,62 @@ class Register:
             return True
         return not any(self.unconfirmed(course_id).values())
 
-    def items_sheet(self, course_ids):
+    def triage(self, path=None):
+        """Story #101 : rapport de tri des liens (target/section-link-triage.json, écrit par ExamQualityTest) :
+        {(courseId, questionId): entrée} pour les liens dont l'empreinte est celle du contenu actuel."""
+        path = Path(path) if path else self.root / "backend/target/section-link-triage.json"
+        if not path.exists():
+            return {}
+        try:
+            links = json.loads(path.read_text(encoding="utf-8")).get("links", [])
+        except (ValueError, AttributeError):
+            return {}
+        found = {}
+        for link in links:
+            course_id, qid = link.get("courseId"), link.get("questionId")
+            if course_id not in self.course_ids():
+                continue
+            current = self.items(course_id).get(("link", qid))
+            if current is not None and current[0] == link.get("sha256"):
+                found[(course_id, qid)] = link
+        return found
+
+    def items_sheet(self, course_ids, triage=None, limit=None):
         """Fiche unique (story #99) des affirmations vrai/faux et des liens question -> section pas encore
-        confirmés : une case par élément, avec son empreinte ; cochez ce que vous avez vérifié (partiel possible)."""
+        confirmés : une case par élément, avec son empreinte ; cochez ce que vous avez vérifié (partiel possible).
+        Story #101 : les liens sont classés du plus DOUTEUX au plus sûr d'après le rapport de tri (analyse
+        approchée : elle ordonne le travail, l'expert tranche) ; --limit = les N éléments prioritaires."""
+        triage = triage or {}
+        pending = []
+        for course_rank, course_id in enumerate(course_ids):
+            left = self.unconfirmed(course_id)
+            for qid in left["sectionLinks"]:
+                link = triage.get((course_id, qid))
+                priority = (0, link["meaningRatio"]) if link else (2, 0)
+                pending.append((priority, course_rank, course_id, "link", qid))
+            for qid in left["trueFalseStatements"]:
+                pending.append(((1, 0), course_rank, course_id, "tf", qid))
+        pending.sort(key=lambda p: (p[0], p[1]))
+        selected = pending[:limit] if limit else pending
         lines = ["# Review sheet: true/false statements and question-to-section links", "",
                  "Tick `- [x]` each item you have checked; leave the others unticked (they stay pending).",
                  "Each box carries the fingerprint of the item: if the item changes, its confirmation is no longer",
                  "valid and it comes back here. Record the ticked items with:", "",
                  "```bash",
                  "python3 scripts/course-review.py confirm --sheet review-sheets/items.md --reviewer \"<your name>\"",
-                 "```", ""]
-        total = 0
-        for course_id in course_ids:
-            left = self.unconfirmed(course_id)
+                 "```", "",
+                 "Links come first, the most doubtful first. The automatic checks only ORDER this work: they compare",
+                 "word frequencies in a small corpus of course sections, they do not understand the text. Your",
+                 "judgement decides: a link you confirm is accepted even if the automatic checks doubt it.", ""]
+        for course_rank, course_id in enumerate(course_ids):
+            mine = [p for p in selected if p[2] == course_id]
+            if not mine:
+                continue
             items = self.items(course_id)
             titles = section_titles(self.courses / f"{course_id}.md")
-            pending = [("tf", qid) for qid in left["trueFalseStatements"]] + \
-                      [("link", qid) for qid in left["sectionLinks"]]
-            if not pending:
-                continue
             lines += [f"## {course_id}", ""]
-            for kind, qid in pending:
+            for _, _, _, kind, qid in mine:
                 sha, q = items[(kind, qid)]
-                total += 1
                 if kind == "tf":
                     lines += [f"### True/false `{qid}`", "", f"Statement: {q['prompt']}", "",
                               f"Correct answer: **{q['correctOptionId'].capitalize()}**", "",
@@ -283,8 +338,20 @@ class Register:
                     title = titles[order - 1] if 0 < order <= len(titles) else "MISSING SECTION"
                     lines += [f"### Link `{qid}`", "", f"Question: {q['prompt']}", "",
                               f"Linked course section: {order}. {title}", ""]
+                    link = triage.get((course_id, qid))
+                    if link:
+                        closest = link.get("closestSection")
+                        hint = (f"Automatic check (approximate): closeness in meaning {link['meaningRatio']:.2f} of "
+                                f"the closest section, shared terms {link.get('sharedTermsRatio', 0):.2f}")
+                        if closest and closest != order:
+                            other = titles[closest - 1] if 0 < closest <= len(titles) else "?"
+                            hint += f"; closest section: {closest}. {other}"
+                        lines += [hint + ".", ""]
                 lines += [f"- [ ] {ITEM_CHECKS[kind]} {{{kind}:{course_id}:{qid}:{sha}}}", ""]
-        lines.insert(2, f"{total} item(s) awaiting a human confirmation.")
+        header = f"{len(selected)} item(s) awaiting a human confirmation"
+        if len(selected) < len(pending):
+            header += f" in this sheet ({len(pending)} in total)"
+        lines.insert(2, header + ".")
         lines.insert(3, "")
         return "\n".join(lines)
 
@@ -311,6 +378,52 @@ class Register:
             group[qid] = {"sha256": sha, "reviewer": reviewer.strip(), "confirmedAt": date}
             confirmed += 1
         return confirmed
+
+    def adopt(self, report, date):
+        """Reporte dans les fichiers d'examen les modifications faites en base (export de /actuator/examedits) ;
+        tout ou rien : une seule question dont le fichier a changé depuis sa version de base => refus."""
+        edits = report.get("edits") if isinstance(report, dict) else None
+        if not isinstance(edits, list):
+            raise SystemExit("Not an /actuator/examedits export (no \"edits\" list).")
+        exams, problems, adopted = {}, [], []
+        for edit in edits:
+            course_id, qid, edited = edit.get("courseId"), edit.get("questionId"), edit.get("edited")
+            if course_id not in self.course_ids() or not (self.exams / f"{course_id}.json").exists():
+                problems.append(f"{course_id}/{qid}: unknown course")
+                continue
+            if not isinstance(edited, dict) or edited.get("id") != qid:
+                problems.append(f"{course_id}/{qid}: malformed edit")
+                continue
+            exam = exams.setdefault(course_id, self.exam(course_id))
+            questions = exam["questions"]
+            index = next((i for i, q in enumerate(questions) if q.get("id") == qid), None)
+            current = normalized_question(questions[index]) if index is not None else None
+            if current == normalized_question(edited):
+                continue  # déjà reporté
+            if edit.get("kind") == "database-only" and index is None:
+                questions.append(edited)
+            elif index is not None and edit.get("base") is not None \
+                    and current == normalized_question(edit["base"]):
+                questions[index] = edited
+            else:
+                problems.append(f"{course_id}/{qid}: the exam file no longer holds the version the database edit "
+                                "started from (merge it by hand, then record the review)")
+                continue
+            adopted.append((course_id, qid, edit))
+        if problems:
+            raise SystemExit("Nothing adopted:\n" + "\n".join(problems))
+        for course_id in sorted({c for c, _, _ in adopted}):
+            path = self.exams / f"{course_id}.json"
+            path.write_text(json.dumps(exams[course_id], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        for course_id, qid, edit in adopted:
+            entry = self.data["courses"].setdefault(course_id, {})
+            entry.setdefault("databaseEdits", []).append({
+                "questionId": qid,
+                "fingerprint": edit.get("fingerprint"),
+                "changedFields": edit.get("changedFields") or [],
+                "adoptedAt": date,
+            })
+        return adopted
 
     def verify_sheet(self, course_id, text):
         """Fiche remplie par l'expert : version actuelle, aucune case oubliée, toutes les cases de la fiche."""
@@ -367,6 +480,7 @@ class Register:
         retired = sorted((set(previous_entry.get("retiredQuestionIds", [])) | set(retire)) - current_ids)
         previous = previous_entry.get("notes", "")
         item_confirmations = self.data["courses"].get(course_id, {}).get("itemConfirmations")
+        database_edits = previous_entry.get("databaseEdits")
         if append and previous:
             notes = previous.rstrip() + " " + notes.strip()
         self.data["courses"][course_id] = {
@@ -388,6 +502,8 @@ class Register:
             self.data["courses"][course_id]["humanConfirmations"] = self.to_confirm(course_id)
         if item_confirmations:
             self.data["courses"][course_id]["itemConfirmations"] = item_confirmations
+        if database_edits:
+            self.data["courses"][course_id]["databaseEdits"] = database_edits
 
     def sheet(self, course_id):
         """Fiche de relecture (Markdown) de la version actuelle du cours et de son examen."""
@@ -500,11 +616,18 @@ def main(argv):
     sht.add_argument("course_ids", nargs="*")
     sht.add_argument("--out", default=None, help="dossier de sortie (défaut : <dépôt>/review-sheets)")
     sht.add_argument("--items", action="store_true", help="une seule fiche (items.md) des vrai/faux et liens à confirmer un par un")
+    sht.add_argument("--triage", default=None,
+                     help="rapport de tri des liens (défaut : backend/target/section-link-triage.json, écrit par "
+                          "les tests du backend) : liens les plus douteux d'abord")
+    sht.add_argument("--limit", type=int, default=None, help="--items : seulement les N éléments prioritaires")
     cnf = sub.add_parser("confirm")
     cnf.add_argument("--sheet", required=True)
     cnf.add_argument("--reviewer", required=True)
     cnf.add_argument("--date", default=datetime.date.today().isoformat())
     sht.add_argument("--pending", action="store_true", help="seulement les cours sans relecture humaine à jour (ou sans confirmation des vrai/faux, des liens, des points clés et des flashcards)")
+    adp = sub.add_parser("adopt")
+    adp.add_argument("--edits", required=True, help="copie du JSON de /actuator/examedits")
+    adp.add_argument("--date", default=datetime.date.today().isoformat())
     args = parser.parse_args(argv)
 
     register = Register(args.root)
@@ -519,7 +642,8 @@ def main(argv):
         out = Path(args.out) if args.out else Path(args.root) / "review-sheets"
         out.mkdir(parents=True, exist_ok=True)
         if args.items:
-            (out / "items.md").write_text(register.items_sheet(ids), encoding="utf-8")
+            (out / "items.md").write_text(register.items_sheet(ids, register.triage(args.triage), args.limit),
+                                          encoding="utf-8")
             print(f"Item review sheet written to {out / 'items.md'}.")
             return 0
         for course_id in ids:
@@ -530,6 +654,18 @@ def main(argv):
         count = register.confirm_items(Path(args.sheet).read_text(encoding="utf-8"), args.reviewer, args.date)
         register.save()
         print(f"{count} item(s) confirmed by {args.reviewer.strip()}.")
+        return 0
+    if args.command == "adopt":
+        adopted = register.adopt(json.loads(Path(args.edits).read_text(encoding="utf-8")), args.date)
+        register.save()
+        for course_id, qid, _ in adopted:
+            print(f"{course_id}/{qid}: database edit reported in the exam file.")
+        courses = sorted({c for c, _, _ in adopted})
+        if courses:
+            print("Review these courses again, then: python3 scripts/course-review.py record "
+                  + " ".join(courses) + " --kind ... --reviewer ... --notes ...")
+        else:
+            print("Nothing to adopt.")
         return 0
     if args.command == "record":
         for course_id in args.course_ids:

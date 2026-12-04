@@ -1,6 +1,7 @@
 package com.learnai.exam;
 
 import com.learnai.course.CourseReadingService;
+import com.learnai.course.CourseReviews;
 import com.learnai.course.CourseService;
 import com.learnai.progress.CourseValidation;
 import com.learnai.progress.ProgressService;
@@ -60,6 +61,7 @@ public class ExamService {
     private final ExamDrawRepository draws;
     private final ExamReviewSchedules schedules;
     private final CourseReadingService readings;
+    private final CourseReviews reviews;
     private final Clock clock;
     private final RandomGenerator random;
     private final Duration retryDelay;
@@ -67,15 +69,16 @@ public class ExamService {
     @Autowired
     public ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                        ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
-                       CourseReadingService readings, Clock clock,
+                       CourseReadingService readings, CourseReviews reviews, Clock clock,
                        @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay) {
-        this(bank, roadmapService, progressService, attempts, draws, schedules, readings, clock, new Random(),
-                retryDelay);
+        this(bank, roadmapService, progressService, attempts, draws, schedules, readings, reviews, clock,
+                new Random(), retryDelay);
     }
 
     ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                 ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
-                CourseReadingService readings, Clock clock, RandomGenerator random, Duration retryDelay) {
+                CourseReadingService readings, CourseReviews reviews, Clock clock, RandomGenerator random,
+                Duration retryDelay) {
         if (retryDelay == null || retryDelay.isNegative()) {
             throw new IllegalArgumentException("app.exams.retry-delay must be zero or positive");
         }
@@ -87,6 +90,7 @@ public class ExamService {
         this.draws = draws;
         this.schedules = schedules;
         this.readings = readings;
+        this.reviews = reviews;
         this.clock = clock;
         this.random = random;
     }
@@ -139,7 +143,8 @@ public class ExamService {
         requireRetryAllowed(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 clock.instant());
         // Story #39 : titres des sections du cours, pour renvoyer chaque question vers la section à relire.
-        ExamResult graded = grade(exam, drawn.questionIds(), answers, readings.sectionTitles(courseId));
+        ExamResult graded = grade(exam, drawn.questionIds(), answers, readings.sectionTitles(courseId),
+                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order, title));
         // Validation d'abord : une tentative réussie n'est enregistrée que si le cours a bien été validé
         // (403 si un nouveau positionnement vient de le verrouiller).
         CourseValidation validation = graded.passed()
@@ -293,6 +298,15 @@ public class ExamService {
      */
     static ExamResult grade(ExamDefinition exam, List<String> asked, Map<String, String> answers,
                             Map<Integer, String> sectionTitles) {
+        return grade(exam, asked, answers, sectionTitles, ExamResult.LinkConfirmations.NONE);
+    }
+
+    /**
+     * Comme ci-dessus ; story #101 : chaque lien de révision indique s'il a été confirmé par un expert humain
+     * ({@code confirmations}) ou s'il reste une proposition automatique.
+     */
+    static ExamResult grade(ExamDefinition exam, List<String> asked, Map<String, String> answers,
+                            Map<Integer, String> sectionTitles, ExamResult.LinkConfirmations confirmations) {
         Map<String, String> given = answers == null ? Map.of() : answers;
         Map<String, ExamDefinition.Question> bank = new LinkedHashMap<>();
         exam.questions().forEach(q -> bank.put(q.id(), q));
@@ -315,7 +329,8 @@ public class ExamService {
             boolean ok = q.accepts(answer);
             correct += ok ? 1 : 0;
             ExamResult.SectionLink section = q.section() != null && sectionTitles.containsKey(q.section())
-                    ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section())) : null;
+                    ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section()),
+                            confirmations.confirmed(q, q.section(), sectionTitles.get(q.section()))) : null;
             corrections.add(new ExamResult.Correction(q.id(), q.isShortAnswer() ? answer.strip() : answer,
                     q.correctOptionId(), ok, q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null,
                     section));

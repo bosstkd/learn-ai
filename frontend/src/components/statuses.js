@@ -119,6 +119,19 @@ export function formatDateTime(iso) {
   return `${formatDay(iso)}, ${formatTime(iso)}`
 }
 
+/**
+ * Changement de fuseau en attente (story #101) : `timeZone` = `DueFlashcards.timeZone` de l'API
+ * (`{zone, pendingZone, pendingFrom}`) ; texte à afficher, ou null sans changement en attente.
+ */
+export function timeZoneChangeLabel(timeZone) {
+  if (!timeZone?.pendingZone || !timeZone.pendingFrom) return null
+  return t('reviews.timeZonePending', {
+    pending: timeZone.pendingZone,
+    zone: timeZone.zone,
+    from: formatDateTime(timeZone.pendingFrom)
+  })
+}
+
 /** Heure locale « 14:05 » (texte brut si la date est invalide). */
 export function formatTime(iso) {
   const d = new Date(iso)

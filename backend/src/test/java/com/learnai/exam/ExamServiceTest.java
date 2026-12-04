@@ -60,6 +60,13 @@ class ExamServiceTest {
         // Sans titres de sections (cours sans contenu) : aucun lien.
         assertThat(ExamService.grade(exam, Map.of("q1", "b", "q2", "b", "q3", "a", "q4", "a")).corrections())
                 .extracting(ExamResult.Correction::section).containsOnlyNulls();
+        // Story #101 : un lien confirmé par un expert est signalé comme tel, les autres restent des propositions.
+        ExamResult confirmed = ExamService.grade(exam, List.of("q1", "q2", "q3", "q4"),
+                Map.of("q1", "b", "q2", "b", "q3", "a", "q4", "a"), Map.of(1, "Intro", 2, "Details"),
+                (q, order, title) -> q.id().equals("q4") && order == 1 && title.equals("Intro"));
+        assertThat(confirmed.corrections()).extracting(ExamResult.Correction::section).containsExactly(
+                new ExamResult.SectionLink(2, "Details", false), null, null,
+                new ExamResult.SectionLink(1, "Intro", true));
     }
 
     @Test

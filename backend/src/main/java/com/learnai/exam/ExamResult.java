@@ -39,7 +39,25 @@ public record ExamResult(String courseId, int correct, int total, int scorePerce
         }
     }
 
-    /** Section du cours à relire : {@code order} (paramètre {@code ?section=} de la page du cours) et titre. */
-    public record SectionLink(int order, String title) {
+    /**
+     * Section du cours à relire : {@code order} (paramètre {@code ?section=} de la page du cours) et titre ;
+     * {@code confirmed} (story #101) : lien confirmé par un expert humain pour ce contenu, sinon proposition
+     * automatique (l'interface le signale).
+     */
+    public record SectionLink(int order, String title, boolean confirmed) {
+
+        /** Lien non confirmé par un humain. */
+        public SectionLink(int order, String title) {
+            this(order, title, false);
+        }
+    }
+
+    /** Le lien de la question vers la section {@code order} ({@code title}) est-il confirmé par un expert ? */
+    @FunctionalInterface
+    public interface LinkConfirmations {
+
+        LinkConfirmations NONE = (q, order, title) -> false;
+
+        boolean confirmed(ExamDefinition.Question question, int order, String title);
     }
 }

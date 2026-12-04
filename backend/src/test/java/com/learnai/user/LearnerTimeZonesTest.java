@@ -86,4 +86,27 @@ class LearnerTimeZonesTest {
         assertThat(LearnerTimeZones.effective(new State("Mars/Olympus", null, null, null), NOW, UTC))
                 .isEqualTo(LearnerZone.of(UTC));
     }
+
+    // --- Story #101 : le changement en attente est affichable ---
+
+    @Test
+    void thePendingChangeIsReportedWithoutWritingAnything() {
+        State paris = new State("Europe/Paris", null, null, null);
+        Instant parisMidnight = Instant.parse("2026-12-04T23:00:00Z");
+        // déclaration d'un autre fuseau : annoncé tel qu'il sera enregistré à la prochaine révision
+        LearnerTimeZones.Status announced = LearnerTimeZones.status(paris, KIRITIMATI, NOW, UTC);
+        assertThat(announced).isEqualTo(new LearnerTimeZones.Status(LearnerZone.of(PARIS), KIRITIMATI, parisMidnight));
+        // déjà enregistré, sans en-tête : toujours annoncé jusqu'à son entrée en vigueur
+        State waiting = new State("Europe/Paris", null, "Pacific/Kiritimati", parisMidnight);
+        assertThat(LearnerTimeZones.status(waiting, null, NOW, UTC).pending()).isEqualTo(KIRITIMATI);
+        // en vigueur : plus rien en attente
+        LearnerTimeZones.Status applied = LearnerTimeZones.status(waiting, null, parisMidnight, UTC);
+        assertThat(applied.effective().zone()).isEqualTo(KIRITIMATI);
+        assertThat(applied.pending()).isNull();
+        assertThat(applied.pendingFrom()).isNull();
+        // même fuseau, première déclaration : rien en attente
+        assertThat(LearnerTimeZones.status(paris, PARIS, NOW, UTC).pending()).isNull();
+        assertThat(LearnerTimeZones.status(State.NONE, PAGO, NOW, UTC))
+                .isEqualTo(new LearnerTimeZones.Status(LearnerZone.of(PAGO), null, null));
+    }
 }

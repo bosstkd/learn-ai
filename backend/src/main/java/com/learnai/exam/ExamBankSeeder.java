@@ -1,9 +1,12 @@
 package com.learnai.exam;
 
 import com.learnai.roadmap.RoadmapCatalog;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,11 +25,19 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>nouvelle dans le fichier : insérée ;</li>
  *   <li>fichier inchangé depuis l'import : rien n'est écrit, même si la question a été MODIFIÉE en base ;</li>
- *   <li>fichier modifié (nouvelle version relue) : la version du fichier remplace celle de la base (WARN si la
- *   question avait aussi été modifiée en base) ;</li>
+ *   <li>fichier modifié (nouvelle version relue), question non modifiée en base : remplacée ;</li>
+ *   <li>fichier modifié ET question modifiée en base (story #101) : contenu identique => correction ADOPTÉE par le
+ *   fichier ; sinon FUSION à trois voies ({@link ExamQuestionMerge}) avec la version du fichier importée en dernier
+ *   (journal) : les champs modifiés seulement en base sont gardés, un conflit est tranché pour le fichier relu (WARN) ;
+ *   sans version de base connue : le fichier l'emporte (WARN) ;</li>
  *   <li>retirée du fichier : supprimée si elle venait d'un fichier ; une question SAISIE en base (sans empreinte)
  *   est gardée.</li>
  * </ul>
+ * Story #101 : TRACE ({@link ExamQuestionRevision}, collection {@code exam_question_revisions}) : chaque version
+ * importée d'un fichier et chaque version modifiée/saisie en base constatée au démarrage est inscrite une fois
+ * (rien n'est perdu, même remplacé ou supprimé) ; les modifications en cours sont listées par l'endpoint
+ * d'exploitation {@code /actuator/examedits} ({@link ExamEditsEndpoint}) pour être reportées dans les fichiers
+ * relus ({@code scripts/course-review.py adopt}).
  * Les tirages ({@code exam_draws}) qui visaient une question supprimée deviennent périmés (409 à l'envoi).
  */
 @Component
@@ -37,12 +48,17 @@ public class ExamBankSeeder implements ApplicationRunner {
 
     private final ExamCatalog catalog;
     private final ExamQuestionRepository repository;
+    private final ExamQuestionRevisionRepository revisions;
     private final RoadmapCatalog structure;
+    private final Clock clock;
 
-    public ExamBankSeeder(ExamCatalog catalog, ExamQuestionRepository repository, RoadmapCatalog structure) {
+    public ExamBankSeeder(ExamCatalog catalog, ExamQuestionRepository repository,
+                          ExamQuestionRevisionRepository revisions, RoadmapCatalog structure, Clock clock) {
         this.catalog = catalog;
         this.repository = repository;
+        this.revisions = revisions;
         this.structure = structure;
+        this.clock = clock;
     }
 
     @Override
@@ -50,37 +66,94 @@ public class ExamBankSeeder implements ApplicationRunner {
         load();
     }
 
-    /** Écritures décidées par un import (pur). */
+    /**
+     * Écritures décidées par un import (pur). {@code mergedEdits} : question modifiée en base fusionnée sans conflit
+     * avec la nouvelle version du fichier ; {@code adoptedEdits} : la nouvelle version du fichier reprend la
+     * correction faite en base ; {@code overwrittenEdits} : identifiant -> champs de la base perdus au profit du
+     * fichier (conflit, ou {@code *} sans version de base) ; {@code journal} : versions à inscrire au journal.
+     */
     public record Plan(List<ExamQuestion> write, List<String> delete, List<String> keptEdits,
-                       List<String> overwrittenEdits) {
+                       List<String> mergedEdits, List<String> adoptedEdits, Map<String, List<String>> overwrittenEdits,
+                       List<ExamQuestionRevision> journal) {
+    }
+
+    /** Import sans journal (tests) : aucune version de base connue. */
+    public static Plan plan(List<ExamQuestion> wanted, Map<String, ExamQuestion> existing) {
+        return plan(wanted, existing, Map.of(), Instant.EPOCH);
     }
 
     /**
      * Décide l'import (pur) : {@code wanted} = questions des fichiers (avec leur empreinte), {@code existing} =
-     * banque en base par identifiant.
+     * banque en base par identifiant, {@code journaled} = versions déjà inscrites au journal par identifiant de
+     * version ({@link ExamQuestionRevision#idOf}) ; {@code now} = date des nouvelles inscriptions.
      */
-    public static Plan plan(List<ExamQuestion> wanted, Map<String, ExamQuestion> existing) {
+    public static Plan plan(List<ExamQuestion> wanted, Map<String, ExamQuestion> existing,
+                            Map<String, ExamQuestionRevision> journaled, Instant now) {
         List<ExamQuestion> write = new ArrayList<>();
         List<String> keptEdits = new ArrayList<>();
-        List<String> overwrittenEdits = new ArrayList<>();
-        for (ExamQuestion q : wanted) {
-            ExamQuestion stored = existing.get(q.id());
-            if (stored != null && q.sourceSha256().equals(stored.sourceSha256())) {
+        List<String> merged = new ArrayList<>();
+        List<String> adopted = new ArrayList<>();
+        Map<String, List<String>> overwritten = new LinkedHashMap<>();
+        Map<String, ExamQuestionRevision> journal = new LinkedHashMap<>();
+        for (ExamQuestion file : wanted) {
+            ExamQuestion stored = existing.get(file.id());
+            boolean fromDatabase = stored != null && (stored.editedInDatabase() || stored.sourceSha256() == null);
+            if (fromDatabase) {
+                note(journal, journaled, stored, ExamQuestionRevision.Origin.DATABASE, now);
+            }
+            if (stored != null && file.sourceSha256().equals(stored.sourceSha256())) {
                 if (stored.editedInDatabase()) {
-                    keptEdits.add(q.id());
+                    keptEdits.add(file.id());
                 }
+                note(journal, journaled, file, ExamQuestionRevision.Origin.FILE, now); // base des fusions à venir
                 continue;
             }
-            if (stored != null && stored.editedInDatabase()) {
-                overwrittenEdits.add(q.id());
+            note(journal, journaled, file, ExamQuestionRevision.Origin.FILE, now);
+            if (stored == null || !stored.editedInDatabase()) {
+                write.add(file); // nouvelle, inchangée en base, ou importée avant la story #99 (sans empreinte)
+                continue;
             }
-            write.add(q);
+            if (stored.fingerprint().equals(file.fingerprint())) {
+                adopted.add(file.id());
+                write.add(file);
+                continue;
+            }
+            ExamQuestionRevision base = journaled.get(ExamQuestionRevision.idOf(stored.id(), stored.sourceSha256()));
+            if (base == null) {
+                overwritten.put(file.id(), List.of("*"));
+                write.add(file);
+                continue;
+            }
+            ExamQuestionMerge.Result result = ExamQuestionMerge.merge(base.content(), stored, file);
+            if (result.clean()) {
+                merged.add(file.id());
+            } else {
+                overwritten.put(file.id(), result.conflicts());
+            }
+            write.add(result.merged());
         }
         Set<String> wantedIds = wanted.stream().map(ExamQuestion::id).collect(Collectors.toSet());
-        List<String> delete = existing.values().stream()
+        List<ExamQuestion> removed = existing.values().stream()
                 .filter(q -> q.sourceSha256() != null && !wantedIds.contains(q.id()))
-                .map(ExamQuestion::id).sorted().toList();
-        return new Plan(write, delete, keptEdits, overwrittenEdits);
+                .sorted(Comparator.comparing(ExamQuestion::id)).toList();
+        for (ExamQuestion q : removed) {
+            if (q.editedInDatabase()) {
+                note(journal, journaled, q, ExamQuestionRevision.Origin.DATABASE, now);
+            }
+        }
+        existing.values().stream().filter(q -> q.sourceSha256() == null && !wantedIds.contains(q.id()))
+                .sorted(Comparator.comparing(ExamQuestion::id))
+                .forEach(q -> note(journal, journaled, q, ExamQuestionRevision.Origin.DATABASE, now));
+        return new Plan(write, removed.stream().map(ExamQuestion::id).toList(), keptEdits, merged, adopted,
+                overwritten, List.copyOf(journal.values()));
+    }
+
+    private static void note(Map<String, ExamQuestionRevision> journal, Map<String, ExamQuestionRevision> journaled,
+                             ExamQuestion q, ExamQuestionRevision.Origin origin, Instant now) {
+        String id = ExamQuestionRevision.idOf(q.id(), q.fingerprint());
+        if (!journaled.containsKey(id) && !journal.containsKey(id)) {
+            journal.put(id, ExamQuestionRevision.of(q, origin, now));
+        }
     }
 
     /** Importe les fichiers d'examen ; renvoie le nombre de questions écrites ou supprimées. */
@@ -90,7 +163,13 @@ public class ExamBankSeeder implements ApplicationRunner {
                 .flatMap(exam -> ExamQuestion.bankOf(exam).stream()).toList();
         Map<String, ExamQuestion> existing = new HashMap<>();
         repository.findAll().forEach(q -> existing.put(q.id(), q));
-        Plan plan = plan(wanted, existing);
+        Map<String, ExamQuestionRevision> journaled = new HashMap<>();
+        revisions.findAll().forEach(r -> journaled.put(r.id(), r));
+        Plan plan = plan(wanted, existing, journaled, clock.instant());
+        // Journal d'abord : une version en base n'est jamais remplacée ou supprimée avant d'être tracée.
+        if (!plan.journal().isEmpty()) {
+            revisions.saveAll(plan.journal());
+        }
         if (!plan.write().isEmpty()) {
             repository.saveAll(plan.write());
         }
@@ -101,11 +180,26 @@ public class ExamBankSeeder implements ApplicationRunner {
             structure.evict(); // durée des examens (lue en base) dans le cache de structure
         }
         if (!plan.overwrittenEdits().isEmpty()) {
-            log.warn("Exam question bank: {} question(s) edited in the database were replaced by a new version of "
-                    + "their exam file: {}", plan.overwrittenEdits().size(), plan.overwrittenEdits());
+            log.warn("Exam question bank: {} question(s) edited in the database conflict with a new version of their "
+                    + "exam file, which wins (the database version is kept in exam_question_revisions; report it "
+                    + "in the file with scripts/course-review.py adopt): {}", plan.overwrittenEdits().size(),
+                    plan.overwrittenEdits());
         }
-        log.info("Exam question bank: {} questions in the files, {} written, {} removed, {} database edit(s) kept",
-                wanted.size(), plan.write().size(), plan.delete().size(), plan.keptEdits().size());
+        if (!plan.mergedEdits().isEmpty() || !plan.adoptedEdits().isEmpty()) {
+            log.info("Exam question bank: database edits merged with a new file version: {}; adopted by the file: {}",
+                    plan.mergedEdits(), plan.adoptedEdits());
+        }
+        Map<String, ExamQuestion> after = new HashMap<>(existing);
+        plan.write().forEach(q -> after.put(q.id(), q));
+        plan.delete().forEach(after::remove);
+        long pending = after.values().stream().filter(ExamQuestion::editedInDatabase).count();
+        if (pending > 0) {
+            log.warn("Exam question bank: {} question(s) edited in the database are not in the reviewed exam files "
+                    + "(list: /actuator/examedits ; report them with scripts/course-review.py adopt)", pending);
+        }
+        log.info("Exam question bank: {} questions in the files, {} written, {} removed, {} database edit(s) kept, "
+                + "{} version(s) journaled", wanted.size(), plan.write().size(), plan.delete().size(),
+                plan.keptEdits().size(), plan.journal().size());
         return plan.write().size() + plan.delete().size();
     }
 }

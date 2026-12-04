@@ -58,11 +58,13 @@ public class FlashcardService {
     /**
      * Session du jour : cartes dues des cours validés de la roadmap (défaut si absente), « jour » du fuseau
      * {@code timeZone} (en-tête du navigateur ; absent = fuseau retenu pour l'apprenant) ; 4 ou 5 requêtes.
+     * Story #101 : la réponse signale un changement de fuseau EN ATTENTE ({@link DueFlashcards#timeZone()}).
      *
      * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
      */
     public DueFlashcards due(String userId, String roadmapId, String timeZone) {
-        LearnerZone zone = zones.resolve(userId, timeZone);
+        LearnerTimeZones.Status zoneStatus = zones.status(userId, timeZone);
+        LearnerZone zone = zoneStatus.effective();
         String id = RoadmapService.roadmapIdOrDefault(roadmapId);
         RoadmapResponse roadmap = roadmaps.progressOf(userId, id);
         List<String> validated = RoadmapService.validatedCourseIds(roadmap);
@@ -76,7 +78,7 @@ public class FlashcardService {
                 .toList();
         long fresh = due.stream().filter(d -> d.state() == null).count();
         return new DueFlashcards(id, views.size(), (int) fresh, validated.size(), views, session.newLater(),
-                deck.newPerDay());
+                deck.newPerDay(), DueFlashcards.TimeZoneView.of(zoneStatus));
     }
 
     public ReviewOutcome review(String userId, String cardId, String ratingValue) {

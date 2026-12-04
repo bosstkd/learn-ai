@@ -399,6 +399,17 @@ class FlashcardIntegrationTest {
             rateIn(home, card.get("id").asText(), "GOOD").andExpect(status().isOk());
         }
         assertThat(mvcDue(home).get("dueCount").asInt()).isZero();
+        assertThat(mvcDue(home).get("timeZone").get("zone").asText()).isEqualTo(home);
+        assertThat(mvcDue(home).get("timeZone").get("pendingZone").isNull()).isTrue();
+
+        // Story #101 : l'apprenant est prévenu dès le chargement (GET, rien d'écrit) que le nouveau fuseau attendra.
+        JsonNode announced = mvcDue(far).get("timeZone");
+        assertThat(announced.get("zone").asText()).isEqualTo(home);
+        assertThat(announced.get("pendingZone").asText()).isEqualTo(far);
+        java.time.ZoneId pagoZone = java.time.ZoneId.of(home);
+        assertThat(Instant.parse(announced.get("pendingFrom").asText()))
+                .isEqualTo(LocalDate.now(pagoZone).plusDays(1).atStartOfDay(pagoZone).toInstant());
+        assertThat(users.findById(userId).orElseThrow().getPendingTimeZone()).isNull();
 
         // Le navigateur déclare soudain un fuseau où il est déjà « demain » : le jour en cours reste celui de
         // Pago Pago, aucune nouvelle carte n'est proposée ni acceptée.
@@ -412,6 +423,11 @@ class FlashcardIntegrationTest {
         Instant pagoMidnight = LocalDate.now(pago).plusDays(1).atStartOfDay(pago).toInstant();
         assertThat(user.getPendingTimeZoneAt()).isEqualTo(pagoMidnight);
         assertThat(timeZones.zoneOf(userId)).isEqualTo(pago);
+        // enregistré : toujours annoncé, même sans en-tête
+        MvcResult noHeader = mvc.perform(get("/api/reviews/due").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(noHeader.getResponse().getContentAsString()).at("/timeZone/pendingZone").asText())
+                .isEqualTo(far);
 
         // Le nouveau fuseau s'applique au début du jour suivant de l'ancien (simulé : échéance passée).
         mongo.updateFirst(org.springframework.data.mongodb.core.query.Query.query(

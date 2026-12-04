@@ -266,4 +266,51 @@ class ExamBankIntegrationTest {
         assertThat(durations.durationsByCourse(List.of(COURSE))).isEmpty();
         assertThat(durations.durationsByCourse(List.of())).isEmpty();
     }
+
+    // --- Story #101 : modifications faites en base tracées, listées et fusionnées ---
+
+    @Autowired
+    private ExamQuestionRevisionRepository revisions;
+
+    @Test
+    void aDatabaseEditIsTracedListedForTheOperatorAndMergedWithTheNextFileVersion() throws Exception {
+        revisions.deleteAll();
+        assertThat(seeder.load()).isZero();
+        ExamQuestion file = questions.findByCourseIdOrderByPositionAsc(COURSE).get(0);
+        assertThat(revisions.findById(ExamQuestionRevision.idOf(file.id(), file.fingerprint())))
+                .as("the imported file version is journaled (base of later merges)").isPresent()
+                .get().extracting(ExamQuestionRevision::origin).isEqualTo(ExamQuestionRevision.Origin.FILE);
+
+        // version précédente du fichier (explication différente), importée puis corrigée en base
+        ExamQuestion previousFile = ExamQuestion.of(COURSE, file.position(), new ExamDefinition.Question(
+                file.questionId(), file.prompt(), file.options(), file.correctOptionId(), "Previous explanation.",
+                file.type(), file.acceptedAnswers(), file.section(), file.formerIds()));
+        revisions.save(ExamQuestionRevision.of(previousFile, ExamQuestionRevision.Origin.FILE, Instant.now()));
+        questions.save(withPrompt(previousFile, "Fixed in MongoDB: " + file.prompt()));
+
+        // interface d'exploitation : la modification est listée au format du fichier, avec sa base
+        JsonNode report = json.readTree(mvc.perform(get("/actuator/examedits")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(report.get("count").asInt()).isEqualTo(1);
+        JsonNode edit = report.get("edits").get(0);
+        assertThat(edit.get("questionId").asText()).isEqualTo(file.questionId());
+        assertThat(edit.get("kind").asText()).isEqualTo("edited");
+        assertThat(edit.at("/base/explanation").asText()).isEqualTo("Previous explanation.");
+        assertThat(edit.at("/edited/prompt").asText()).startsWith("Fixed in MongoDB: ");
+        assertThat(edit.get("changedFields")).extracting(JsonNode::asText).containsExactly("prompt");
+        mvc.perform(get("/actuator/examedits").with(r -> {
+            r.setRemoteAddr("10.0.0.9");
+            return r;
+        })).andExpect(r -> assertThat(r.getResponse().getStatus()).as("outside the container").isIn(401, 403));
+
+        // redémarrage avec la nouvelle version du fichier : fusion, rien n'est perdu
+        assertThat(seeder.load()).isEqualTo(1);
+        ExamQuestion merged = questions.findById(file.id()).orElseThrow();
+        assertThat(merged.prompt()).startsWith("Fixed in MongoDB: ");
+        assertThat(merged.explanation()).isEqualTo(file.explanation());
+        assertThat(merged.sourceSha256()).isEqualTo(file.sourceSha256());
+        assertThat(revisions.findByQuestionKeyOrderByRecordedAtAsc(file.id()))
+                .extracting(ExamQuestionRevision::origin).contains(ExamQuestionRevision.Origin.DATABASE);
+        assertThat(seeder.load()).isZero();
+    }
 }

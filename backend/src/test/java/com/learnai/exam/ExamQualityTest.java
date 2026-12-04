@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.course.CourseMarkdown;
+import com.learnai.course.CourseReviews;
 import com.learnai.course.CourseSection;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -34,11 +35,56 @@ class ExamQualityTest {
                     + "|\\b(above|previous|following) (option|answer)s?\\b");
 
     private static Map<String, ExamDefinition> exams;
+    /** Registre de relecture livré : un lien confirmé par un expert humain n'est plus jugé par les heuristiques. */
+    private static CourseReviews reviews;
 
     @BeforeAll
     static void read() throws IOException {
         exams = new ExamCatalog(new ObjectMapper(), new PathMatchingResourcePatternResolver(),
                 "classpath*:exams/*.json").all();
+        reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);
+    }
+
+    /** Contrôle d'un lien question -> section {@code order} d'un cours. */
+    @FunctionalInterface
+    interface LinkCheck {
+        boolean test(String courseId, ExamDefinition.Question q, int order, List<CourseSection> sections);
+    }
+
+    /**
+     * Story #101 : les contrôles par mots ({@link SectionRelevance}) et par sens ({@link SectionSemantics}) sont des
+     * APPROXIMATIONS (fréquences de mots dans un petit corpus, pas une compréhension du texte) : seule la relecture
+     * humaine tranche. Un lien confirmé par un expert pour son contenu actuel ({@code confirmed}) n'est donc jamais
+     * refusé par une heuristique ; les autres doivent la passer. Renvoie les liens refusés (pur).
+     */
+    static List<String> linksFailing(Map<String, ExamDefinition> exams, java.util.function.Function<String,
+            List<CourseSection>> sectionsOf, LinkCheck heuristic, LinkCheck confirmed) {
+        List<String> problems = new ArrayList<>();
+        for (ExamDefinition exam : exams.values()) {
+            List<CourseSection> sections = sectionsOf.apply(exam.courseId());
+            for (ExamDefinition.Question q : exam.questions()) {
+                if (q.section() != null && !heuristic.test(exam.courseId(), q, q.section(), sections)
+                        && !confirmed.test(exam.courseId(), q, q.section(), sections)) {
+                    problems.add(exam.courseId() + "/" + q.id() + " -> section " + q.section());
+                }
+            }
+        }
+        return problems;
+    }
+
+    /** Lien confirmé par un expert humain (registre livré, empreinte du contenu actuel). */
+    static boolean confirmedByAnExpert(String courseId, ExamDefinition.Question q, int order,
+                                       List<CourseSection> sections) {
+        return order >= 1 && order <= sections.size()
+                && reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order, sections.get(order - 1).title());
+    }
+
+    private static List<CourseSection> sections(String courseId) {
+        try {
+            return sectionsOf(courseId);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private static boolean correctIsStrictlyLongest(ExamDefinition.Question q) {
@@ -83,17 +129,11 @@ class ExamQualityTest {
      */
     @Test
     void everyQuestionSharesItsKeyTermsWithItsLinkedSection() throws IOException {
-        List<String> problems = new ArrayList<>();
-        for (ExamDefinition exam : exams.values()) {
-            List<CourseSection> sections = sectionsOf(exam.courseId());
-            for (ExamDefinition.Question q : exam.questions()) {
-                if (q.section() != null && !SectionRelevance.isRelevant(q, q.section(), sections)) {
-                    problems.add(exam.courseId() + "/" + q.id() + " -> section " + q.section() + ", shared terms "
-                            + java.util.Arrays.toString(SectionRelevance.scores(q, sections)));
-                }
-            }
-        }
-        assertThat(problems).as("questions linked to a section that does not teach them").isEmpty();
+        List<String> problems = linksFailing(exams, ExamQualityTest::sections,
+                (courseId, q, order, sections) -> SectionRelevance.isRelevant(q, order, sections),
+                ExamQualityTest::confirmedByAnExpert);
+        assertThat(problems).as("questions linked to a section that does not teach them (shared terms; or have "
+                + "the link confirmed by an expert: course-review.py sheet --items / confirm)").isEmpty();
     }
 
     /** Le contrôle précédent détecte un décalage des numéros de section dans CHAQUE cours livré. */
@@ -120,16 +160,77 @@ class ExamQualityTest {
     @Test
     void everyLinkedSectionIsCloseInMeaningToItsQuestion() throws IOException {
         SectionSemantics semantics = semantics();
-        List<String> problems = new ArrayList<>();
+        List<String> problems = linksFailing(exams, ExamQualityTest::sections,
+                (courseId, q, order, sections) -> isCloseInMeaning(semantics, q, courseId, order),
+                ExamQualityTest::confirmedByAnExpert);
+        writeTriageReport(semantics);
+        assertThat(problems).as("questions linked to a section that is far in meaning (or have the link "
+                + "confirmed by an expert: course-review.py sheet --items / confirm)").isEmpty();
+    }
+
+    /** Story #101 : l'expert a le dernier mot, même contre les deux heuristiques ; sans lui, elles refusent. */
+    @Test
+    void aLinkConfirmedByAnExpertIsNeverOverruledByTheHeuristics() {
+        LinkCheck alwaysWrong = (courseId, q, order, sections) -> false;
+        List<String> refused = linksFailing(exams, ExamQualityTest::sections, alwaysWrong,
+                (courseId, q, order, sections) -> false);
+        assertThat(refused).hasSize((int) exams.values().stream().flatMap(e -> e.questions().stream())
+                .filter(q -> q.section() != null).count());
+        assertThat(linksFailing(exams, ExamQualityTest::sections, alwaysWrong,
+                (courseId, q, order, sections) -> true)).isEmpty();
+        // un lien confirmé ne l'est que pour son contenu actuel (énoncé, numéro et titre de section)
+        ExamDefinition exam = exams.get("python-basics");
+        ExamDefinition.Question q = exam.questions().get(0);
+        assertThat(confirmedByAnExpert("python-basics", q, 99, sections("python-basics"))).isFalse();
+    }
+
+    /**
+     * Story #101 : rapport de TRI pour la relecture humaine ({@code target/section-link-triage.json}, lu par
+     * {@code course-review.py sheet --items}) : pour chaque lien, sa proximité de sens rapportée à la section la
+     * plus proche, la section la plus proche, et la part de termes communs ; l'expert commence par les liens les
+     * plus douteux. Écrit seulement si le dossier {@code target/} existe (build Maven).
+     */
+    private static void writeTriageReport(SectionSemantics semantics) throws IOException {
+        java.nio.file.Path target = java.nio.file.Path.of("target");
+        if (!java.nio.file.Files.isDirectory(target)) {
+            return;
+        }
+        List<Map<String, Object>> links = new ArrayList<>();
         for (ExamDefinition exam : exams.values()) {
+            List<CourseSection> sections = sectionsOf(exam.courseId());
             for (ExamDefinition.Question q : exam.questions()) {
-                if (q.section() != null && !isCloseInMeaning(semantics, q, exam.courseId(), q.section())) {
-                    problems.add(exam.courseId() + "/" + q.id() + " -> section " + q.section() + ", similarities "
-                            + java.util.Arrays.toString(semantics.similarities(q, exam.courseId())));
+                if (q.section() == null || q.section() < 1 || q.section() > sections.size()) {
+                    continue;
                 }
+                double[] sims = semantics.similarities(q, exam.courseId());
+                int closest = 0;
+                for (int i = 1; i < sims.length; i++) {
+                    closest = sims[i] > sims[closest] ? i : closest;
+                }
+                int[] shared = SectionRelevance.scores(q, sections);
+                int mostShared = java.util.Arrays.stream(shared).max().orElse(0);
+                Map<String, Object> link = new java.util.LinkedHashMap<>();
+                link.put("courseId", exam.courseId());
+                link.put("questionId", q.id());
+                link.put("section", q.section());
+                link.put("sha256", CourseReviews.itemSha256("link", q.prompt(), String.valueOf(q.section()),
+                        sections.get(q.section() - 1).title()));
+                link.put("meaningRatio", round(sims[closest] > 0 ? sims[q.section() - 1] / sims[closest] : 0));
+                link.put("closestSection", closest + 1);
+                link.put("sharedTermsRatio", round(mostShared > 0 ? (double) shared[q.section() - 1] / mostShared : 0));
+                link.put("confirmedByAnExpert", confirmedByAnExpert(exam.courseId(), q, q.section(), sections));
+                links.add(link);
             }
         }
-        assertThat(problems).as("questions linked to a section that is far in meaning").isEmpty();
+        Map<String, Object> report = new java.util.LinkedHashMap<>();
+        report.put("minMeaningRatio", MIN_SEMANTIC_RATIO);
+        report.put("links", links);
+        new ObjectMapper().writerWithDefaultPrettyPrinter()
+                .writeValue(target.resolve("section-link-triage.json").toFile(), report);
+    }
+
+    private static double round(double value) {
+        return Math.round(value * 1000) / 1000.0;
     }
 
     /** Le contrôle sémantique détecte, lui aussi, un décalage des numéros de section dans CHAQUE cours livré. */

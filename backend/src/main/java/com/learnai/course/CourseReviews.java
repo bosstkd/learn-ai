@@ -52,12 +52,15 @@ public class CourseReviews {
     private static final Logger LOG = LoggerFactory.getLogger(CourseReviews.class);
 
     private final Map<String, Review> reviews;
+    /** Story #101 : liens question -> section confirmés par un humain, par cours puis question (empreinte). */
+    private final Map<String, Map<String, String>> confirmedLinks;
 
     public CourseReviews(@Value("${app.content.review-register:classpath:course-reviews.json}") String register,
                          @Value("${app.content.course-files:classpath*:courses/*.md}") String courseFiles,
                          @Value("${app.content.require-human-review:false}") boolean requireHumanReview) {
         ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
         this.reviews = load(resolver, register, courseFiles);
+        this.confirmedLinks = loadConfirmedLinks(resolver, register, courseFiles, reviews);
         List<String> pending = reviews.entrySet().stream().filter(e -> e.getValue().kind() != Kind.HUMAN)
                 .map(Map.Entry::getKey).toList();
         if (requireHumanReview && !pending.isEmpty()) {
@@ -74,6 +77,116 @@ public class CourseReviews {
     /** Relecture de la version actuelle du cours ({@link Review#NONE} si inconnue). */
     public Review of(String courseId) {
         return reviews.getOrDefault(courseId, Review.NONE);
+    }
+
+    /**
+     * Story #101 : le lien de la question {@code questionId} vers la section {@code order} ({@code title}) a-t-il
+     * été confirmé par un expert humain, POUR CE contenu (énoncé, numéro et titre de section) ? Confirmé par la
+     * fiche « sheet --items » ({@code itemConfirmations.sectionLinks}) ou par une relecture humaine complète à jour
+     * ({@code humanConfirmations.sectionLinks}). Une question modifiée depuis (en base, ou dans son fichier) n'est
+     * plus confirmée : le lien reste une proposition automatique.
+     */
+    public boolean sectionLinkConfirmed(String courseId, String questionId, String prompt, int order, String title) {
+        String sha = confirmedLinks.getOrDefault(courseId, Map.of()).get(questionId);
+        return sha != null && sha.equals(itemSha256("link", prompt, String.valueOf(order), title));
+    }
+
+    /** Nombre de liens confirmés par un humain (journal, tests). */
+    public int confirmedLinkCount() {
+        return confirmedLinks.values().stream().mapToInt(Map::size).sum();
+    }
+
+    /**
+     * Empreinte d'un élément confirmable un par un (story #99, même calcul que {@code course-review.py
+     * item_sha256}) : vrai/faux ({@code tf}) = énoncé, réponse, explication ; lien ({@code link}) = énoncé, numéro
+     * et titre de la section.
+     */
+    public static String itemSha256(String kind, String prompt, String answerOrSection, String explanationOrTitle) {
+        String text = ("tf".equals(kind) ? "true-false\n" : "section-link\n") + prompt + "\n" + answerOrSection
+                + "\n" + explanationOrTitle;
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Liens confirmés (pur) : {@code itemConfirmations.sectionLinks} (empreinte confirmée telle quelle) et, si la
+     * relecture de la version actuelle est HUMAINE, {@code humanConfirmations.sectionLinks} (empreinte de la
+     * question du fichier relu : {@code fileLinks}, question -> empreinte actuelle).
+     */
+    static Map<String, String> confirmedLinks(JsonNode entry, Review review, Map<String, String> fileLinks) {
+        Map<String, String> confirmed = new TreeMap<>();
+        if (entry == null || entry.isMissingNode()) {
+            return confirmed;
+        }
+        if (review.kind() == Kind.HUMAN) {
+            entry.path("humanConfirmations").path("sectionLinks").forEach(id -> {
+                String sha = fileLinks.get(id.asText());
+                if (sha != null) {
+                    confirmed.put(id.asText(), sha);
+                }
+            });
+        }
+        entry.path("itemConfirmations").path("sectionLinks").fields().forEachRemaining(e -> {
+            String sha = e.getValue().path("sha256").asText("");
+            if (!sha.isEmpty() && !e.getValue().path("reviewer").asText("").isBlank()) {
+                confirmed.putIfAbsent(e.getKey(), sha);
+            }
+        });
+        return confirmed;
+    }
+
+    private static Map<String, Map<String, String>> loadConfirmedLinks(ResourcePatternResolver resolver,
+                                                                       String register, String courseFiles,
+                                                                       Map<String, Review> reviews) {
+        try {
+            Resource registerFile = resolver.getResource(register);
+            if (!registerFile.exists()) {
+                return Map.of();
+            }
+            JsonNode entries = new ObjectMapper().readTree(registerFile.getInputStream()).path("courses");
+            Map<String, Map<String, String>> result = new TreeMap<>();
+            for (Resource course : resolver.getResources(courseFiles)) {
+                String name = course.getFilename();
+                if (name == null || !name.endsWith(".md") || !entries.has(name.substring(0, name.length() - 3))) {
+                    continue;
+                }
+                String id = name.substring(0, name.length() - ".md".length());
+                Resource exam = resolver.getResource("classpath:exams/" + id + ".json");
+                Map<String, String> fileLinks = exam.exists() ? fileLinks(id, course, exam) : Map.of();
+                Map<String, String> confirmed = confirmedLinks(entries.path(id), reviews.getOrDefault(id,
+                        Review.NONE), fileLinks);
+                if (!confirmed.isEmpty()) {
+                    result.put(id, confirmed);
+                }
+            }
+            return result;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the course review register " + register, e);
+        }
+    }
+
+    /** Empreintes actuelles des liens des questions d'un examen livré (titres des sections du cours). */
+    private static Map<String, String> fileLinks(String id, Resource course, Resource exam) throws IOException {
+        String markdown;
+        try (InputStream in = course.getInputStream()) {
+            markdown = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        List<String> titles = CourseMarkdown.split(id, markdown).stream().map(CourseSection::title).toList();
+        Map<String, String> links = new TreeMap<>();
+        try (InputStream in = exam.getInputStream()) {
+            new ObjectMapper().readTree(in).path("questions").forEach(q -> {
+                if (q.hasNonNull("section")) {
+                    int order = q.path("section").asInt();
+                    links.put(q.path("id").asText(), itemSha256("link", q.path("prompt").asText(),
+                            String.valueOf(order), order >= 1 && order <= titles.size() ? titles.get(order - 1) : ""));
+                }
+            });
+        }
+        return links;
     }
 
     /** Nombre de cours par type de relecture. */

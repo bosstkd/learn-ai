@@ -46,7 +46,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         // Métriques (emails abandonnés/refusés…) : depuis le conteneur backend seulement (non relayé
                         // par Nginx) ; ex. docker compose exec backend … /actuator/metrics/learnai.mail.abandoned.
-                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**")
+                        // Story #101 : modifications de la banque d'examen faites en base (/actuator/examedits).
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**", "/actuator/examedits")
                         .access(new WebExpressionAuthorizationManager(LOOPBACK_ONLY))
                         .requestMatchers(HttpMethod.GET, com.learnai.health.HealthController.PATH, "/api/auth/csrf",
                                 "/api/auth/register-challenge")
