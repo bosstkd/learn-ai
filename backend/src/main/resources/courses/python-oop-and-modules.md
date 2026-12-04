@@ -32,6 +32,13 @@ if __name__ == "__main__":
 
 > **Remember:** module = file, package = folder, `import` = borrow someone else's code.
 
+### Key takeaways
+
+- Organise code into modules and packages: a module is a `.py` file.
+- A package is a folder of modules with an `__init__.py` file.
+- Code at the top level of a module runs on import.
+- Protect script-only code with the guard `if __name__ == "__main__":`.
+
 ## Virtual environments and pip
 
 Each project needs its own set of library versions. A **virtual environment** isolates them:
@@ -50,6 +57,13 @@ environment with `pip install -r requirements.txt`.
 
 Deep learning libraries pin precise versions of CUDA and NumPy. Mixing projects in one global environment is
 the fastest way to break a working model. One project, one environment.
+
+### Key takeaways
+
+- Use one virtual environment per project, created with `python -m venv .venv`.
+- Install libraries with `pip install` and record versions with `pip freeze > requirements.txt`.
+- Commit `requirements.txt` or `pyproject.toml`, never the `.venv` folder.
+- A teammate recreates the environment with `pip install -r requirements.txt`.
 
 ## Classes and objects
 
@@ -85,6 +99,7 @@ PyTorch uses exactly this pattern: your networks inherit from `torch.nn.Module`.
 
 ### Key takeaways
 
-1. Organise code into modules and packages.
-2. Use one virtual environment per project.
-3. Classes group state and behaviour; inheritance specialises them.
+- Classes group state and behaviour; inheritance specialises them.
+- An object is one instance of a class: class = cookie cutter, object = cookie.
+- `__init__` is the constructor and `self` is the object itself.
+- PyTorch networks inherit from `torch.nn.Module`, following exactly this pattern.

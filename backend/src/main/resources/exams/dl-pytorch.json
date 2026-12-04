@@ -1,0 +1,244 @@
+{
+  "courseId": "dl-pytorch",
+  "questions": [
+    {
+      "id": "tensor",
+      "prompt": "What is a PyTorch tensor?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A multidimensional array that can run on a GPU"
+        },
+        {
+          "id": "b",
+          "label": "A plotting helper that draws the training curves of a model"
+        },
+        {
+          "id": "c",
+          "label": "A dataset class that loads batches from disk"
+        },
+        {
+          "id": "d",
+          "label": "A file format for saving trained models"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Tensors are arrays with GPU support and automatic differentiation.",
+      "section": 1
+    },
+    {
+      "id": "autograd",
+      "prompt": "What does loss.backward() do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Applies the update rule to every weight"
+        },
+        {
+          "id": "b",
+          "label": "Computes the gradients of the loss"
+        },
+        {
+          "id": "c",
+          "label": "Resets the gradients stored in each parameter"
+        },
+        {
+          "id": "d",
+          "label": "Saves the model weights to disk"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "autograd fills the .grad attribute of each parameter.",
+      "section": 2
+    },
+    {
+      "id": "zero",
+      "prompt": "Why call optimizer.zero_grad() in each iteration?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Gradients accumulate by default"
+        },
+        {
+          "id": "b",
+          "label": "To reset the weights to their initial values"
+        },
+        {
+          "id": "c",
+          "label": "To stop training when the loss stops falling"
+        },
+        {
+          "id": "d",
+          "label": "To free the GPU memory used by the data"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Without it, gradients from previous steps are added to the new ones.",
+      "section": 2
+    },
+    {
+      "id": "step",
+      "prompt": "Which call updates the model weights?",
+      "options": [
+        {
+          "id": "a",
+          "label": "model.forward()"
+        },
+        {
+          "id": "b",
+          "label": "loss.item()"
+        },
+        {
+          "id": "c",
+          "label": "optimizer.step()"
+        },
+        {
+          "id": "d",
+          "label": "torch.tensor()"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "optimizer.step() applies the update rule using the gradients.",
+      "section": 4
+    },
+    {
+      "id": "logits",
+      "prompt": "Why should the last layer output raw logits when you use `nn.CrossEntropyLoss`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Logits use far less GPU memory than probabilities do"
+        },
+        {
+          "id": "b",
+          "label": "The loss expects one-hot targets, which need raw scores"
+        },
+        {
+          "id": "c",
+          "label": "A softmax layer cannot be placed inside `nn.Sequential`"
+        },
+        {
+          "id": "d",
+          "label": "The loss already applies `log_softmax` internally"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Adding your own softmax would apply it twice and distort the loss and its gradients. The targets are class indices of type `int64`, not one-hot vectors.",
+      "section": 3
+    },
+    {
+      "id": "eval",
+      "prompt": "What does `model.eval()` change before validation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It switches dropout and batch normalisation to inference behaviour"
+        },
+        {
+          "id": "b",
+          "label": "It turns off gradient tracking to save memory during inference"
+        },
+        {
+          "id": "c",
+          "label": "It computes the accuracy of the model on the validation set"
+        },
+        {
+          "id": "d",
+          "label": "It freezes the weights so that `optimizer.step()` cannot change them"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Some layers behave differently in training and inference, and forgetting `eval()` gives noisy validation scores. Gradient tracking is a separate matter handled by `torch.no_grad()`.",
+      "section": 4
+    },
+    {
+      "id": "nograd",
+      "prompt": "Why wrap evaluation code in `with torch.no_grad():`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It resets the gradients stored during the last training step"
+        },
+        {
+          "id": "b",
+          "label": "It switches dropout off so that predictions become deterministic"
+        },
+        {
+          "id": "c",
+          "label": "It stops recording the computational graph, saving memory and time"
+        },
+        {
+          "id": "d",
+          "label": "It moves every tensor to the CPU before computing predictions"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Evaluation never calls `backward()`, so recording operations for autograd would only waste memory and time. Resetting gradients is the job of `optimizer.zero_grad()`.",
+      "section": 2
+    },
+    {
+      "id": "overfit",
+      "prompt": "What does it mean if a model cannot overfit a single small batch?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model generalises well and is ready for a long training run"
+        },
+        {
+          "id": "b",
+          "label": "There is a bug in the model, the loss or the data pipeline"
+        },
+        {
+          "id": "c",
+          "label": "The learning rate scheduler needs a longer warm-up phase"
+        },
+        {
+          "id": "d",
+          "label": "The batch is too small, so more epochs will fix it"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A working network should drive the loss close to zero on a few examples after a few hundred steps. If it cannot, longer training will not help, so fix the bug before any long run.",
+      "section": 3
+    },
+    {
+      "id": "dataloader",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which PyTorch class serves the training examples in shuffled mini-batches inside the training loop?",
+      "acceptedAnswers": [
+        "DataLoader",
+        "data loader",
+        "torch.utils.data.DataLoader"
+      ],
+      "explanation": "The `DataLoader` class wraps a dataset and yields batches of the chosen size, optionally shuffled, ready for the forward pass.",
+      "section": 4
+    },
+    {
+      "id": "detach",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which tensor method returns a tensor cut from the computational graph, for example to log a value?",
+      "acceptedAnswers": [
+        "detach",
+        ".detach"
+      ],
+      "explanation": "Calling `.detach()` gives a tensor that autograd no longer tracks, so logging or plotting it does not keep the graph in memory.",
+      "section": 2
+    },
+    {
+      "id": "tf-grad-accumulates",
+      "type": "TRUE_FALSE",
+      "prompt": "By default, PyTorch adds new gradients to the ones already stored in the `.grad` attribute.",
+      "correctOptionId": "true",
+      "explanation": "Gradients accumulate across calls to `backward()`, which is why the training loop clears them before each backward pass.",
+      "section": 2
+    },
+    {
+      "id": "tf-eval-no-grad",
+      "type": "TRUE_FALSE",
+      "prompt": "Calling `model.eval()` stops PyTorch from tracking gradients.",
+      "correctOptionId": "false",
+      "explanation": "`model.eval()` only switches layers such as dropout to their inference behaviour; gradient tracking is turned off by `torch.no_grad()`.",
+      "section": 4
+    }
+  ]
+}

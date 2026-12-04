@@ -1,0 +1,18 @@
+# Surcharge pour le test navigateur de bout en bout (CI uniquement, voir docs/02-installation.md) :
+#   node e2e/generate-roadmap.mjs
+#   docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml up -d --build --wait
+# Chemins relatifs au dossier du premier fichier compose (racine du dépôt).
+services:
+  backend:
+    environment:
+      # Roadmap de 100 modules (vraies étapes et vrais cours + cours supplémentaires).
+      ROADMAP_SEED_FILE: file:/config/perf-roadmap.json
+      # Pas de SMTP : le lien de vérification est écrit dans le journal du backend, lu par le test.
+      MAIL_HOST: ""
+    configs:
+      - source: perf-roadmap
+        target: /config/perf-roadmap.json
+
+configs:
+  perf-roadmap:
+    file: ./e2e/.generated/perf-roadmap.json

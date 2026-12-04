@@ -1,0 +1,16 @@
+{
+  "courseId": "python-basics",
+  "cards": [
+    {
+      "id": "slicing",
+      "front": "What does `values[1:3]` return for a list?",
+      "back": "A new list with the items at index 1 and 2",
+      "explanation": "The stop index of a slice is excluded."
+    },
+    {
+      "id": "none",
+      "front": "Which value does a function return when it has no `return` statement?",
+      "back": "`None`"
+    }
+  ]
+}

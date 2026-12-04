@@ -1,18 +1,20 @@
 // Calcul d'affichage des statuts et durées de la roadmap (fonctions pures, testées dans statuses.test.js).
+// Les libellés viennent du catalogue i18n (src/i18n.js).
+import { t, tn } from '../i18n'
 
 /** Statuts renvoyés par l'API, dans l'ordre du parcours d'un module. */
 export const STATUSES = ['LOCKED', 'AVAILABLE', 'IN_PROGRESS', 'VALIDATED']
 
-// Libellés affichés pour les statuts renvoyés par l'API.
-export const STATUS_LABELS = {
-  LOCKED: 'Locked',
-  AVAILABLE: 'Available',
-  IN_PROGRESS: 'In progress',
-  VALIDATED: 'Validated'
+// Libellés affichés pour les statuts renvoyés par l'API (clés littérales : vérifiées par tests/i18n.test.js).
+const STATUS_LABELS = {
+  LOCKED: () => t('status.locked'),
+  AVAILABLE: () => t('status.available'),
+  IN_PROGRESS: () => t('status.inProgress'),
+  VALIDATED: () => t('status.validated')
 }
 
 export function statusLabel(status) {
-  return STATUS_LABELS[status] ?? status
+  return Object.hasOwn(STATUS_LABELS, status) ? STATUS_LABELS[status]() : status
 }
 
 /** Suffixe de classe CSS : IN_PROGRESS -> in-progress ; statut inconnu => locked (affichage prudent). */
@@ -22,7 +24,7 @@ export function statusClass(status) {
 
 /** Libellé du badge d'un module (cours) : distingue la validation par positionnement. */
 export function courseBadge(course) {
-  if (course.status === 'VALIDATED' && course.validatedByPlacement) return 'Validated by placement'
+  if (course.status === 'VALIDATED' && course.validatedByPlacement) return t('status.validatedByPlacement')
   return statusLabel(course.status)
 }
 
@@ -31,13 +33,35 @@ export function isCourseOpenable(course) {
   return STATUSES.includes(course.status) && course.status !== 'LOCKED'
 }
 
+/**
+ * Bouton « Continue » d'un cours (story #25) : cours commencé, non validé, dont une section a déjà été ouverte.
+ */
+export function canContinueCourse(course) {
+  return Number.isInteger(course?.lastSection) && course.lastSection >= 1 && course.status === 'IN_PROGRESS'
+}
+
+/** Route qui ouvre directement la section `section` du cours (page du cours, ?section=n). */
+export function resumeRoute(courseId, section) {
+  return { name: 'course', params: { courseId }, query: { section: String(section) } }
+}
+
+/**
+ * Indicateur « sections lues » d'un cours de la roadmap : {read, total}, ou null si le cours n'a jamais été
+ * ouvert (aucune section connue).
+ */
+export function sectionsRead(course) {
+  const total = Number(course?.totalSections) || 0
+  if (total <= 0 || course?.lastSection == null) return null
+  return { read: Math.min(total, Math.max(0, Number(course.sectionsRead) || 0)), total }
+}
+
 /** Durée estimée lisible : 45 -> « 45 min », 60 -> « 1 h », 90 -> « 1 h 30 min ». */
 export function formatDuration(minutes) {
   const total = Math.max(0, Math.round(Number(minutes) || 0))
   const h = Math.floor(total / 60)
   const m = total % 60
-  if (h === 0) return `${m} min`
-  return m === 0 ? `${h} h` : `${h} h ${m} min`
+  if (h === 0) return t('duration.minutes', { minutes: m })
+  return m === 0 ? t('duration.hours', { hours: h }) : t('duration.hoursMinutes', { hours: h, minutes: m })
 }
 
 /** Durée estimée totale d'une étape et durée restante (modules non validés), en minutes. */
@@ -48,4 +72,202 @@ export function stepDuration(step) {
     total: courses.reduce((sum, c) => sum + minutes(c), 0),
     remaining: courses.filter((c) => c.status !== 'VALIDATED').reduce((sum, c) => sum + minutes(c), 0)
   }
+}
+
+/** Prérequis manquant désignant un module sans cours (aucun cours à valider : le module ne peut pas l'être). */
+export function isEmptyStepPrerequisite(p) {
+  return Boolean(p?.emptyStep) || p?.courseId == null
+}
+
+/** Clé unique d'un prérequis manquant (cours, ou module s'il est vide). */
+export function prerequisiteKey(p) {
+  return isEmptyStepPrerequisite(p) ? `step:${p.stepId}` : p.courseId
+}
+
+/** Libellé d'un prérequis manquant : titre du cours, ou mention explicite d'un module sans cours. */
+export function prerequisiteLabel(p) {
+  return isEmptyStepPrerequisite(p) ? t('prerequisite.emptyStep', { step: p.stepTitle }) : p.courseTitle
+}
+
+/**
+ * Détail lisible de la durée d'un cours (`duration` de l'API) : « 12 min reading · 6 min practice · 4 min exam »
+ * (parts nulles omises) ; chaîne vide si l'API ne le fournit pas.
+ */
+export function durationBreakdown(duration) {
+  if (!duration) return ''
+  const parts = [
+    [duration.readingMinutes, (d) => t('duration.reading', { duration: d })],
+    [duration.practiceMinutes, (d) => t('duration.practice', { duration: d })],
+    [duration.examMinutes, (d) => t('duration.exam', { duration: d })]
+  ]
+  return parts
+    .filter(([minutes]) => Number(minutes) > 0)
+    .map(([minutes, label]) => label(formatDuration(minutes)))
+    .join(' · ')
+}
+
+/** Date courte en anglais (« 3 December 2026 ») ; valeur illisible renvoyée telle quelle. */
+export function formatDay(iso) {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+/** Date et heure courtes d'une tentative : « 2 December 2026, 14:05 » (texte brut si la date est invalide). */
+export function formatDateTime(iso) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return String(iso)
+  return `${formatDay(iso)}, ${formatTime(iso)}`
+}
+
+/**
+ * Changement de fuseau en attente (story #101) : `timeZone` = `DueFlashcards.timeZone` de l'API
+ * (`{zone, pendingZone, pendingFrom}`) ; texte à afficher, ou null sans changement en attente.
+ */
+export function timeZoneChangeLabel(timeZone) {
+  if (!timeZone?.pendingZone || !timeZone.pendingFrom) return null
+  return t('reviews.timeZonePending', {
+    pending: timeZone.pendingZone,
+    zone: timeZone.zone,
+    from: formatDateTime(timeZone.pendingFrom)
+  })
+}
+
+/** Heure locale « 14:05 » (texte brut si la date est invalide). */
+export function formatTime(iso) {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+}
+
+/**
+ * Délai après un échec (story #23) : « You can try again in 7 minutes (at 14:32). » tant que `retryAvailableAt`
+ * (ISO, fourni par l'API) est dans le futur par rapport à `nowMs`, sinon null (nouvelle tentative possible).
+ * Minutes arrondies au supérieur.
+ */
+export function retryWaitLabel(retryAvailableAt, nowMs = Date.now()) {
+  const remaining = retryWaitMs(retryAvailableAt, nowMs)
+  if (!remaining) return null
+  return tn('exam.retryIn', Math.ceil(remaining / 60000), { time: formatTime(retryAvailableAt) })
+}
+
+/**
+ * Règle du délai après un échec, avec la valeur CONFIGURÉE côté serveur (`history.retryDelaySeconds`,
+ * `EXAM_RETRY_DELAY`) : null si aucun délai ou valeur absente (jamais de durée figée dans l'interface).
+ */
+export function retryRuleLabel(history) {
+  const seconds = Number(history?.retryDelaySeconds)
+  if (!Number.isFinite(seconds) || seconds <= 0) return null
+  return t('exam.retryRule', { delay: formatDelay(seconds) })
+}
+
+/** Délai lisible : « 45 seconds », « 10 minutes », « 1 h 30 min » (heures via formatDuration). */
+export function formatDelay(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds) || 0))
+  if (s < 60) return tn('duration.seconds', s)
+  const minutes = Math.round(s / 60)
+  return minutes < 60 ? tn('duration.minutesLong', minutes) : formatDuration(minutes)
+}
+
+/** Millisecondes restantes avant de pouvoir repasser l'examen (0 si possible tout de suite ou date absente). */
+export function retryWaitMs(retryAvailableAt, nowMs = Date.now()) {
+  if (!retryAvailableAt) return 0
+  const at = new Date(retryAvailableAt).getTime()
+  return Number.isNaN(at) ? 0 : Math.max(0, at - nowMs)
+}
+
+/**
+ * Prochaine révision espacée d'un examen (historique renvoyé par l'API) : null si aucune n'est prévue (jamais
+ * réussi), « Review due now » si elle est échue, sinon « Next review: <date> ».
+ */
+export function nextReviewLabel(history) {
+  if (!history?.nextReviewAt) return null
+  return history.reviewDue ? t('exam.reviewDue') : t('exam.nextReview', { date: formatDay(history.nextReviewAt) })
+}
+
+/** Résumé des tentatives : « 3 attempts · best 100% · last 75% » (null sans tentative). */
+export function attemptsSummary(history) {
+  if (!history?.attempts) return null
+  return t('exam.attemptsSummary', {
+    attempts: tn('exam.attempts', history.attempts),
+    best: history.bestScorePercent,
+    last: history.lastScorePercent
+  })
+}
+
+/**
+ * Texte d'examen découpé en morceaux de texte et de code en ligne (entre accents graves, comme dans les cours) :
+ * [{ text, code }]. Un accent grave sans fermeture reste du texte. Rendu par InlineText.vue sans v-html.
+ */
+export function inlineCodeParts(text) {
+  const source = String(text ?? '')
+  const parts = []
+  let rest = source
+  for (;;) {
+    const open = rest.indexOf('`')
+    const close = open === -1 ? -1 : rest.indexOf('`', open + 1)
+    if (close === -1) break
+    if (open > 0) parts.push({ text: rest.slice(0, open), code: false })
+    if (close > open + 1) parts.push({ text: rest.slice(open + 1, close), code: true })
+    rest = rest.slice(close + 1)
+  }
+  if (rest) parts.push({ text: rest, code: false })
+  return parts
+}
+
+/**
+ * Markdown d'une liste de points clés (story #26) : un élément de liste par point (Markdown en ligne : code,
+ * gras, formules). Un point qui commencerait comme un marqueur de liste (« 3. », « - ») est échappé pour rester
+ * du texte.
+ */
+export function takeawaysMarkdown(points) {
+  return (points ?? [])
+    .map((p) => String(p).trim().replace(/\s*\n\s*/g, ' '))
+    .filter((p) => p.length > 0)
+    .map((p) => `- ${p.replace(/^(\d+)([.)])/, '$1\\$2').replace(/^([-*+])(\s)/, '\\$1$2')}`)
+    .join('\n')
+}
+
+/** Sections d'un cours qui ont des points clés (page récapitulative), dans l'ordre du cours. */
+export function sectionsWithTakeaways(course) {
+  return (course?.sections ?? []).filter((s) => Array.isArray(s.keyTakeaways) && s.keyTakeaways.length > 0)
+}
+
+// --- Correction expliquée (story #39) ---------------------------------------------------------------------
+
+/** Libellé d'une option d'une question à choix (identifiant inconnu : l'identifiant lui-même). */
+function optionLabel(question, optionId) {
+  return question?.options?.find((o) => o.id === optionId)?.label ?? optionId ?? ''
+}
+
+/** Réponse donnée, telle qu'affichée à la correction : libellé de l'option choisie ou texte tapé. */
+export function givenAnswer(question, correction) {
+  if (!correction) return ''
+  return question?.type === 'SHORT_ANSWER' ? correction.answer ?? '' : optionLabel(question, correction.answer)
+}
+
+/** Bonne réponse : libellé de l'option juste, ou réponse attendue d'une question à réponse courte. */
+export function correctAnswer(question, correction) {
+  if (!correction) return ''
+  return question?.type === 'SHORT_ANSWER'
+    ? correction.expectedAnswer ?? ''
+    : optionLabel(question, correction.correctOptionId)
+}
+
+/**
+ * Sections du cours à relire après un examen : celles des questions ratées, sans doublon, dans l'ordre du cours,
+ * avec le nombre d'erreurs de chacune : [{order, title, mistakes}].
+ */
+export function sectionsToReview(corrections) {
+  const byOrder = new Map()
+  for (const c of corrections ?? []) {
+    if (c.correct || !c.section) continue
+    const entry = byOrder.get(c.section.order) ?? { order: c.section.order, title: c.section.title, mistakes: 0 }
+    entry.mistakes += 1
+    byOrder.set(c.section.order, entry)
+  }
+  return [...byOrder.values()].sort((a, b) => a.order - b.order)
+}
+
+/** Nombre de questions ratées. */
+export function mistakesCount(corrections) {
+  return (corrections ?? []).filter((c) => !c.correct).length
 }

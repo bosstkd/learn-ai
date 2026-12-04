@@ -1,18 +1,97 @@
 #!/usr/bin/env bash
 # Compile le projet et lance tous les tests automatisés (sans Docker ni service externe).
+# DOCKER_SMOKE=1 : ajoute le contrôle de démarrage réel de la pile Docker (scripts/docker-smoke-test.sh).
+# DEPLOY_REAL_TOOLS=0 : saute les tests avec le vrai nginx / certbot / Pebble (sinon téléchargés une fois et exigés).
+# REAL_MONGO=auto (défaut) : tests sur un vrai MongoDB sans Docker (scripts/real-mongo-tests.sh : 7.0 si le
+#                  processeur le permet (AVX), sinon 4.4 ; REAL_MONGO_VERSION pour imposer ; Linux x86_64/aarch64 et
+#                  macOS ; télécharge mongod une fois dans .cache/mongodb), exécutés dès que la plate-forme le permet,
+#                  sinon sautés avec la raison. REAL_MONGO=1 : exigés ; REAL_MONGO=0 : sautés.
+# MONGO_UPGRADE_TEST=1 : ajoute la montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh ;
+#                  exige Docker et AVX ; toujours exécutée par la CI).
+# LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
+#                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py).
+# E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
+#                  moins de 2 s (médiane, client distant simulé), SANS Docker (vrai MongoDB 4.4 local, backend,
+#                  vite preview) ; télécharge une fois Chromium, mongod et (Debian/Ubuntu, sans sudo) les bibliothèques
+#                  de Chromium. Exécuté dès que la machine le permet (« scripts/e2e.sh --supported » : Linux x86_64
+#                  Debian/Ubuntu ou macOS), sinon sauté avec la raison. E2E=1 : exigé (échec si impossible) ;
+#                  E2E=0 : sauté. E2E_STACK=docker : même scénario sur la pile Docker complète (comme la CI).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
-echo "== Backend : compilation + tests (Maven) =="
-(cd "$ROOT/backend" && mvn -B -q verify)
+# Agrégateur Maven racine (pom.xml) : la bibliothèque partagée prose-markdown est construite dans le MÊME réacteur
+# que ses consommateurs (aucun « mvn install » préalable, toujours la version actuelle de ses sources).
+echo "== Bibliothèque partagée prose-markdown + backend : compilation + tests (réacteur Maven racine) =="
+(cd "$ROOT" && mvn -B -q -pl prose-markdown,backend verify)
 
-echo "== Configuration de déploiement : compose, Dockerfiles, Nginx/TLS (node:test) =="
-node --test "$ROOT"/deploy-tests/*.test.mjs
+echo "== Cours : grammaire, style et orthographe en anglais britannique (LanguageTool, projet content-check) =="
+(cd "$ROOT" && mvn -B -q -pl content-check -am verify)
+echo "== Cours : syntaxe des exemples de code (python, shell, json) =="
+python3 -I "$ROOT/scripts/check-code-blocks.py"
+if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
+  echo "== Diffusion publique : relecture humaine de chaque cours exigée (LEARNAI_RELEASE=1) =="
+  python3 "$ROOT/scripts/course-review.py" check --require-human
+else
+  python3 "$ROOT/scripts/course-review.py" check
+fi
+
+echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="
+npm ci --prefix "$ROOT/deploy-tests" --no-audit --no-fund
+if [ "${DEPLOY_REAL_TOOLS:-1}" = "1" ]; then
+  # nginx (version de l'image web), certbot (version de l'image acme), Pebble : téléchargés une fois (SHA-256
+  # épinglés) dans .cache/deploy-tools, sans root. Absents => échec (REQUIRE_REAL_TOOLS=1).
+  eval "$(python3 "$ROOT/scripts/deploy-test-tools.py" --acme)"
+  REQUIRE_REAL_TOOLS=1 node --test "$ROOT"/deploy-tests/*.test.mjs
+else
+  echo "(DEPLOY_REAL_TOOLS=0 : tests avec le vrai nginx et le vrai certbot SAUTÉS)"
+  node --test "$ROOT"/deploy-tests/*.test.mjs
+fi
 
 echo "== Frontend : installation, tests (Vitest) et build (Vite) =="
 cd "$ROOT/frontend"
 npm ci --no-audit --no-fund
 npm test
 BASE_HREF=/test/learn-ai/ npm run build
+npm run check:bundle
+
+case "${REAL_MONGO:-auto}" in
+  1)
+    echo "== Tests sur vrai MongoDB (mongod local 7.0 ou 4.4 selon le processeur, sans Docker) (REAL_MONGO=1) =="
+    bash "$ROOT/scripts/real-mongo-tests.sh" ;;
+  auto)
+    if REAL_MONGO_REASON="$(REAL_MONGO_DRY_RUN=1 bash "$ROOT/scripts/real-mongo-tests.sh" 2>&1)"; then
+      echo "== Tests sur vrai MongoDB (mongod local 7.0 ou 4.4 selon le processeur, sans Docker) (REAL_MONGO=auto) =="
+      bash "$ROOT/scripts/real-mongo-tests.sh"
+    else
+      echo "(tests vrai MongoDB SAUTÉS, plate-forme non prise en charge : $REAL_MONGO_REASON ; ils tournent dans la CI)"
+    fi ;;
+  0) echo "(REAL_MONGO=0 : tests vrai MongoDB SAUTÉS)" ;;
+  *) echo "REAL_MONGO doit valoir auto, 1 ou 0 (reçu : $REAL_MONGO)" >&2; exit 2 ;;
+esac
+
+if [ "${MONGO_UPGRADE_TEST:-0}" = "1" ]; then
+  echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=1) =="
+  bash "$ROOT/scripts/mongo-upgrade-test.sh"
+fi
+
+case "${E2E:-auto}" in
+  1)
+    echo "== Test navigateur de bout en bout : 100 modules < 2 s, client distant simulé (E2E=1) =="
+    bash "$ROOT/scripts/e2e.sh" ;;
+  auto)
+    if E2E_REASON="$(bash "$ROOT/scripts/e2e.sh" --supported 2>&1)"; then
+      echo "== Test navigateur de bout en bout : 100 modules < 2 s, client distant simulé (E2E=auto) =="
+      bash "$ROOT/scripts/e2e.sh"
+    else
+      echo "(test navigateur SAUTÉ, plate-forme non prise en charge : $E2E_REASON ; il tourne dans la CI)"
+    fi ;;
+  0) echo "(E2E=0 : test navigateur SAUTÉ)" ;;
+  *) echo "E2E doit valoir auto, 1 ou 0 (reçu : $E2E)" >&2; exit 2 ;;
+esac
+
+if [ "${DOCKER_SMOKE:-0}" = "1" ]; then
+  echo "== Démarrage Docker réel : HTTPS, redirection, CSRF, devpilot (DOCKER_SMOKE=1) =="
+  bash "$ROOT/scripts/docker-smoke-test.sh"
+fi
 
 echo "== OK : compilation et tests réussis =="

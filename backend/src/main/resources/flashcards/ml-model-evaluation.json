@@ -1,0 +1,29 @@
+{
+  "courseId": "ml-model-evaluation",
+  "cards": [
+    {
+      "id": "overfitting-signs",
+      "front": "Which pair of errors is the typical sign of overfitting?",
+      "back": "A low training error and a high test error",
+      "explanation": "The model has memorised noise in the training set instead of a pattern that generalises."
+    },
+    {
+      "id": "validation-set",
+      "front": "Which split is used to compare models and tune hyperparameters?",
+      "back": "The validation set",
+      "explanation": "The test set is touched only once, at the very end, to report the final score."
+    },
+    {
+      "id": "grouped-rows",
+      "front": "Where must the rows of the same patient or user go when the data is split?",
+      "back": "All in the same split",
+      "explanation": "Otherwise, the model sees that person during training and the score is too optimistic; `GroupKFold` keeps groups together."
+    },
+    {
+      "id": "precision-cost",
+      "front": "When does precision matter most?",
+      "back": "When false alarms are costly",
+      "explanation": "Precision is $TP / (TP + FP)$: of the items flagged positive, the share that really are positive."
+    }
+  ]
+}

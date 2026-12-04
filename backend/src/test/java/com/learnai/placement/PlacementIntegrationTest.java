@@ -24,10 +24,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.LegacyPlacementProgressMigration;
+import com.learnai.progress.LegacyProgressFormatGuard;
 import com.learnai.progress.ProgressService;
-import com.learnai.progress.ProgressSource;
-import com.learnai.progress.ProgressStatus;
+import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.InMemoryMongo;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
@@ -86,7 +85,16 @@ class PlacementIntegrationTest {
     private ProgressService progressService;
 
     @Autowired
-    private LegacyPlacementProgressMigration migration;
+    private LegacyProgressFormatGuard legacyGuard;
+
+    @Autowired
+    private PlacementResultStepIdMigration stepIds;
+
+    @Autowired
+    private LegacyPlacementResultRecovery recovery;
+
+    @Autowired
+    private PlacementKeyMigration keys;
 
     private String userId;
     private String token;
@@ -129,13 +137,13 @@ class PlacementIntegrationTest {
     }
 
     @Test
-    void questionnaireLists10To15QuestionsWithoutTheAnswers() throws Exception {
+    void questionnaireLists10To21QuestionsWithoutTheAnswers() throws Exception {
         authGet("/api/placement/questionnaire")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalQuestions").value(allOf(greaterThanOrEqualTo(10), lessThanOrEqualTo(15))))
+                .andExpect(jsonPath("$.totalQuestions").value(allOf(greaterThanOrEqualTo(10), lessThanOrEqualTo(21))))
                 .andExpect(jsonPath("$.estimatedMinutes").value(lessThan(10)))
                 .andExpect(jsonPath("$.masteryThresholdPercent").value(80))
-                .andExpect(jsonPath("$.questions", hasSize(13)))
+                .andExpect(jsonPath("$.questions", hasSize(21)))
                 .andExpect(jsonPath("$.questions[0].kind").value("GOAL"))
                 .andExpect(jsonPath("$.questions[1].kind").value("KNOWLEDGE"))
                 .andExpect(jsonPath("$.questions[*].domain").value(hasItem("programming")))
@@ -168,7 +176,7 @@ class PlacementIntegrationTest {
         // Idempotent : ignorer de nouveau ne crée pas de second document.
         mvc.perform(post("/api/placement/skip").cookie(Sessions.cookie(token))).andExpect(status().isOk());
         assertThat(skipRepository.count()).isEqualTo(1);
-        assertThat(skipRepository.findById(userId)).isPresent();
+        assertThat(skipRepository.findById(PlacementResult.key(userId, "ai-engineer"))).isPresent();
 
         // Rien n'est validé ni enregistré comme résultat : on commence au premier module.
         authGet("/api/roadmap")
@@ -180,7 +188,7 @@ class PlacementIntegrationTest {
         assertThat(progressRepository.findByUserId(userId)).isEmpty();
 
         // Le questionnaire reste disponible ensuite (profil) : son résultat s'affiche.
-        submit(answers("llm-apps", 3, 0, 0, 0)).andExpect(status().isOk());
+        submit(answers("llm-apps", 5, 0, 0, 0)).andExpect(status().isOk());
         authGet("/api/roadmap").andExpect(jsonPath("$.placement.levelId").value("PROGRAMMER"));
     }
 
@@ -194,8 +202,8 @@ class PlacementIntegrationTest {
 
     @Test
     void assignsAStartingLevelAndValidatesMasteredCoursesByPlacement() throws Exception {
-        // Programmation 3/3 = 100 %, maths 2/3 = 66 % (sous le seuil de 80 %).
-        submit(answers("llm-apps", 3, 2, 0, 0))
+        // Programmation 4/5 = 80 % (une erreur tolérée), maths 3/5 = 60 % (sous le seuil de 80 %).
+        submit(answers("llm-apps", 4, 3, 0, 0))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level.id").value("PROGRAMMER"))
                 .andExpect(jsonPath("$.level.title").value("Python programmer"))
@@ -203,10 +211,10 @@ class PlacementIntegrationTest {
                 .andExpect(jsonPath("$.goal.id").value("llm-apps"))
                 .andExpect(jsonPath("$.goal.focus").isNotEmpty())
                 .andExpect(jsonPath("$.domains[*].mastery").value(contains("MASTERED", "NONE", "NONE", "NONE")))
-                .andExpect(jsonPath("$.domains[*].scorePercent").value(contains(100, 66, 0, 0)))
+                .andExpect(jsonPath("$.domains[*].scorePercent").value(contains(80, 60, 0, 0)))
                 .andExpect(jsonPath("$.masteryThresholdPercent").value(80))
-                .andExpect(jsonPath("$.domains[1].correctAnswers").value(2))
-                .andExpect(jsonPath("$.domains[1].knowledgeQuestions").value(3))
+                .andExpect(jsonPath("$.domains[1].correctAnswers").value(3))
+                .andExpect(jsonPath("$.domains[1].knowledgeQuestions").value(5))
                 .andExpect(jsonPath("$.placementValidatedCourses[*].id").value(contains(
                         "python-basics", "python-data-structures", "python-oop-and-modules", "python-numpy-pandas")))
                 .andExpect(jsonPath("$.placementValidatedCourses[0].title").value("Python Basics"))
@@ -231,7 +239,7 @@ class PlacementIntegrationTest {
 
     @Test
     void masteringEveryThemeValidatesTheFourModulesAndStartsWithLlms() throws Exception {
-        submit(answers("llm-apps", 3, 3, 3, 3))
+        submit(answers("llm-apps", 5, 5, 5, 5))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level.id").value("DEEP_LEARNER"))
                 .andExpect(jsonPath("$.placementValidatedCourses", hasSize(16)))
@@ -243,19 +251,117 @@ class PlacementIntegrationTest {
                 .andExpect(jsonPath("$.steps[5].status").value("AVAILABLE"));
     }
 
-    @Test
-    void aResultSavedBeforeTheScoreThresholdIsStillReadable() throws Exception {
-        Document domain = new Document("_id", "math").append("label", "Mathematics").append("selfLevel", 2)
-                .append("correctAnswers", 2).append("knowledgeQuestions", 3).append("mastery", "PARTIAL");
-        mongoTemplate.getCollection("placement_results").insertOne(new Document("_id", new org.bson.types.ObjectId(userId))
+    private Document legacyResult(Document... domains) {
+        return new Document("_id", new org.bson.types.ObjectId(userId))
                 .append("questionnaireId", "ai-engineer-placement").append("goalId", "llm-apps")
-                .append("levelId", "BEGINNER").append("levelTitle", "Beginner").append("domains", List.of(domain))
-                .append("placementCourses", List.of()).append("completedAt", new java.util.Date()));
+                .append("levelId", "BEGINNER").append("levelTitle", "Beginner")
+                .append("domains", List.of(domains))
+                .append("placementCourses", List.of(new Document("_id", "python-basics").append("title", "Python basics")))
+                .append("completedAt", new java.util.Date());
+    }
+
+    @Test
+    void theStepIdOfAnOldResultIsCompletedByTheMigrationThenReadable() throws Exception {
+        Document withoutStep = new Document("_id", "math").append("label", "Mathematics")
+                .append("correctAnswers", 2).append("knowledgeQuestions", 3).append("scorePercent", 66)
+                .append("mastery", "NONE");
+        Document withStep = new Document("_id", "programming").append("label", "Programming")
+                .append("stepId", "python").append("correctAnswers", 3).append("knowledgeQuestions", 3)
+                .append("scorePercent", 100).append("mastery", "MASTERED");
+        Document unknown = new Document("_id", "retired-domain").append("label", "Retired")
+                .append("correctAnswers", 0).append("knowledgeQuestions", 3).append("scorePercent", 0)
+                .append("mastery", "NONE");
+        Document legacy = legacyResult(withStep, withoutStep, unknown);
+        mongoTemplate.getCollection("placement_results").insertOne(legacy);
+
+        assertThat(stepIds.migrate()).isEqualTo(1);
+        assertThat(stepIds.migrate()).isZero();
+        assertThat(keys.migrate()).isEqualTo(1); // ancienne clé (ObjectId de l'apprenant) uniformisée
+
+        Document stored = mongoTemplate.getCollection("placement_results").find().first();
+        List<Document> domains = stored.getList("domains", Document.class);
+        assertThat(domains).extracting(d -> d.get("stepId")).containsExactly("python", "mathematics", null);
+        assertThat(domains).extracting(d -> d.get("scorePercent")).containsExactly(100, 66, 0);
+        assertThat(stored.get("placementCourses")).isEqualTo(legacy.get("placementCourses"));
         authGet("/api/placement")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.domains[0].mastery").value("PARTIAL"))
-                .andExpect(jsonPath("$.domains[0].id").value("math"))
-                .andExpect(jsonPath("$.domains[0].scorePercent").value(66));
+                .andExpect(jsonPath("$.domains[1].id").value("math"))
+                .andExpect(jsonPath("$.domains[1].stepId").value("mathematics"))
+                .andExpect(jsonPath("$.domains[0].stepId").value("python"));
+        authGet("/api/roadmap")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[0].courses[0].validatedByPlacement").value(true));
+    }
+
+    private static Document preThresholdMath() {
+        return new Document("_id", "math").append("label", "Mathematics").append("selfLevel", 2)
+                .append("correctAnswers", 2).append("knowledgeQuestions", 3).append("mastery", "PARTIAL");
+    }
+
+    private static Document preThresholdProgramming() {
+        return new Document("_id", "programming").append("label", "Programming").append("stepId", "python")
+                .append("correctAnswers", 3).append("knowledgeQuestions", 3).append("mastery", "MASTERED");
+    }
+
+    /** Dette « Anciens résultats au format d'avant le seuil » : convertis sans version antérieure de l'application. */
+    @Test
+    void aResultInThePreThresholdFormatIsConvertedByTheMigrationThenReadable() throws Exception {
+        mongoTemplate.getCollection("placement_results")
+                .insertOne(legacyResult(preThresholdProgramming(), preThresholdMath()));
+
+        assertThat(stepIds.migrate()).isEqualTo(1);
+        assertThat(stepIds.migrate()).isZero();
+        assertThat(keys.migrate()).isEqualTo(1); // ancienne clé (ObjectId de l'apprenant) uniformisée
+
+        Document stored = mongoTemplate.getCollection("placement_results").find().first();
+        List<Document> domains = stored.getList("domains", Document.class);
+        assertThat(domains).extracting(d -> d.get("mastery")).containsExactly("MASTERED", "NONE");
+        assertThat(domains).extracting(d -> d.get("scorePercent")).containsExactly(100, 66);
+        assertThat(domains).extracting(d -> d.get("stepId")).containsExactly("python", "mathematics");
+        assertThat(domains).noneMatch(d -> d.containsKey("selfLevel"));
+        assertThat(recovery.legacyResults()).isZero();
+        authGet("/api/placement")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.domains[1].id").value("math"))
+                .andExpect(jsonPath("$.domains[1].scorePercent").value(66));
+    }
+
+    /**
+     * Ancienne sauvegarde restaurée alors que les migrations sont déjà au journal : le démarrage rejoue les
+     * migrations du positionnement (conversion, version, tolérance d'une erreur => 2/3 maîtrisé).
+     */
+    @Test
+    void aPreThresholdResultRestoredAfterTheMigrationsIsRecoveredAtStartup() throws Exception {
+        mongoTemplate.getCollection("placement_results")
+                .insertOne(legacyResult(preThresholdProgramming(), preThresholdMath()));
+        assertThat(recovery.legacyResults()).isEqualTo(1);
+
+        recovery.run(null);
+
+        assertThat(recovery.legacyResults()).isZero();
+        Document stored = mongoTemplate.getCollection("placement_results").find().first();
+        assertThat(stored.getString("questionnaireVersion")).isNotBlank();
+        List<Document> domains = stored.getList("domains", Document.class);
+        assertThat(domains).extracting(d -> d.get("mastery")).containsExactly("MASTERED", "MASTERED");
+        assertThat(domains).extracting(d -> d.get("scorePercent")).containsExactly(100, 66);
+        authGet("/api/placement")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.domains[1].mastery").value("MASTERED"));
+        assertThat(recovery.recover()).isZero();
+    }
+
+    @Test
+    void currentResultsAreNotSeenAsPreThreshold() throws Exception {
+        submit(answers("llm-apps", 3, 2, 0, 0)).andExpect(status().isOk());
+        assertThat(recovery.legacyResults()).isZero();
+    }
+
+    @Test
+    void migrationLeavesCurrentResultsUntouched() throws Exception {
+        submit(answers("llm-apps", 3, 2, 0, 0)).andExpect(status().isOk());
+        Document before = mongoTemplate.getCollection("placement_results").find().first();
+        assertThat(stepIds.migrate()).isZero();
+        assertThat(mongoTemplate.getCollection("placement_results").find().first()).isEqualTo(before);
     }
 
     @Test
@@ -264,7 +370,7 @@ class PlacementIntegrationTest {
         progressRepository.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now()));
         progressRepository.save(new CourseProgress(userId, "python-oop-and-modules", ProgressStatus.STARTED, Instant.now()));
 
-        submit(answers("ml-engineer", 3, 3, 0, 0))
+        submit(answers("ml-engineer", 5, 5, 0, 0))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level.id").value("QUANTITATIVE"))
                 .andExpect(jsonPath("$.placementValidatedCourses[*].id").value(not(hasItem("python-basics"))))
@@ -272,7 +378,7 @@ class PlacementIntegrationTest {
         // Le positionnement n'écrit rien dans course_progress : la progression d'apprentissage est intacte.
         Map<String, CourseProgress> after = progressByCourse();
         assertThat(after).containsOnlyKeys("python-basics", "python-oop-and-modules");
-        assertThat(after.get("python-basics").getSource()).isEqualTo(ProgressSource.LEARNING);
+        assertThat(after.get("python-basics").getStatus()).isEqualTo(ProgressStatus.VALIDATED);
         assertThat(after.get("python-oop-and-modules").getStatus()).isEqualTo(ProgressStatus.STARTED);
         authGet("/api/roadmap")
                 .andExpect(jsonPath("$.progress.validatedCourses").value(8))
@@ -301,7 +407,7 @@ class PlacementIntegrationTest {
 
     @Test
     void examValidationAfterPlacementKeepsTheCourseValidatedAfterARetake() throws Exception {
-        submit(answers("ml-engineer", 3, 0, 0, 0)).andExpect(status().isOk());
+        submit(answers("ml-engineer", 5, 0, 0, 0)).andExpect(status().isOk());
         progressService.validateByExam(userId, "python-basics");
         authGet("/api/roadmap")
                 .andExpect(jsonPath("$.steps[0].courses[0].validatedByPlacement").value(false))
@@ -314,38 +420,35 @@ class PlacementIntegrationTest {
     }
 
     @Test
-    void legacyPlacementProgressIsConvertedWithoutChangingTheRoadmap() throws Exception {
-        // Ancien format : positionnement PROGRAMMER écrit dans course_progress (un cours était commencé avant).
-        submit(answers("llm-apps", 3, 0, 0, 0)).andExpect(status().isOk());
-        progressRepository.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now(),
-                ProgressSource.PLACEMENT));
-        mongoTemplate.getCollection("course_progress").insertOne(new Document("userId", userId)
-                .append("courseId", "python-data-structures").append("status", "VALIDATED")
-                .append("source", "PLACEMENT").append("statusBeforePlacement", "STARTED")
-                .append("updatedAt", new java.util.Date()));
-        String before = authGet("/api/roadmap").andReturn().getResponse().getContentAsString();
-
-        assertThat(migration.migrate()).isEqualTo(2);
-        assertThat(migration.migrate()).isZero();
-        Map<String, CourseProgress> converted = progressByCourse();
-        assertThat(converted).containsOnlyKeys("python-data-structures");
-        assertThat(converted.get("python-data-structures").getStatus()).isEqualTo(ProgressStatus.STARTED);
-        assertThat(converted.get("python-data-structures").getSource()).isEqualTo(ProgressSource.LEARNING);
-        assertThat(authGet("/api/roadmap").andReturn().getResponse().getContentAsString()).isEqualTo(before);
-        authGet("/api/roadmap")
-                .andExpect(jsonPath("$.steps[0].status").value("VALIDATED"))
-                .andExpect(jsonPath("$.steps[0].courses[*].validatedByPlacement").value(everyItem(org.hamcrest.Matchers.is(true))));
-
-        // Refaire le questionnaire rétablit le cours commencé.
-        submit(answers("llm-apps", 0, 0, 0, 0)).andExpect(status().isOk());
-        authGet("/api/roadmap")
-                .andExpect(jsonPath("$.steps[0].courses[1].status").value("IN_PROGRESS"))
-                .andExpect(jsonPath("$.progress.validatedCourses").value(0));
+    void legacyProgressFormatIsNoLongerConvertedAndBlocksStartup() {
+        // Migration 005 retirée : la base courante est propre, une ancienne sauvegarde est refusée explicitement.
+        legacyGuard.check();
+        java.util.List<String> indexNames = mongoTemplate.getCollection("course_progress").listIndexes()
+                .map(d -> d.getString("name")).into(new java.util.ArrayList<>());
+        org.assertj.core.api.Assertions.assertThat(indexNames).as("contrôle indexé (story #91)")
+                .contains(LegacyProgressFormatGuard.SOURCE_INDEX, LegacyProgressFormatGuard.STATUS_BEFORE_PLACEMENT_INDEX);
+        var raw = mongoTemplate.getCollection("course_progress");
+        for (Document legacy : java.util.List.of(
+                new Document("userId", userId).append("courseId", "python-basics").append("status", "VALIDATED")
+                        .append("source", "PLACEMENT"),
+                new Document("userId", userId).append("courseId", "math-calculus").append("status", "STARTED")
+                        .append("statusBeforePlacement", "STARTED"))) {
+            raw.insertOne(legacy);
+            try {
+                org.assertj.core.api.Assertions.assertThatThrownBy(legacyGuard::check)
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("course_progress")
+                        .hasMessageContaining(LegacyProgressFormatGuard.REMOVED_MIGRATION);
+            } finally {
+                raw.deleteOne(new Document("_id", legacy.get("_id")));
+            }
+        }
+        legacyGuard.check();
     }
 
     @Test
     void invalidAnswersAreRejectedWithoutChangingAnything() throws Exception {
-        Map<String, String> incomplete = new java.util.HashMap<>(answers("llm-apps", 3, 3, 3, 3));
+        Map<String, String> incomplete = new java.util.HashMap<>(answers("llm-apps", 5, 5, 5, 5));
         incomplete.remove("ml-clustering");
         submit(incomplete)
                 .andExpect(status().isBadRequest())

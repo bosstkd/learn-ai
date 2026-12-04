@@ -1,11 +1,25 @@
 package com.learnai.progress;
 
+import com.learnai.roadmap.ProgressStatus;
+
 import java.time.Instant;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-/** Progression d'un apprenant sur un cours (au plus un document par couple utilisateur/cours). */
+/**
+ * Progression d'un apprenant sur un cours (au plus un document par couple utilisateur/cours), acquise en suivant
+ * le cours (STARTED à l'ouverture, VALIDATED par examen). La validation par positionnement n'y est jamais écrite :
+ * elle est déduite de {@code placement_results}. L'ancien format ({@code source=PLACEMENT},
+ * {@code statusBeforePlacement}) n'est plus lu ni converti : {@link LegacyProgressFormatGuard} refuse de démarrer s'il en reste.
+ * <p>
+ * Lecture en cours (story #25, écrite par {@code PUT /api/progress/{courseId}}, absente avant la première
+ * ouverture d'une section) : {@code lastSection} (dernière section ouverte) et {@code lastSectionAt}. Les sections
+ * lues ne sont PAS recopiées ici (story #94) : la seule liste est {@code course_section_reads} ; les anciens champs
+ * {@code sectionsRead}/{@code totalSections} sont retirés par la migration {@code 011-progress-section-copies}.
+ * {@code updatedAt} ne change pas avec la lecture (il date le statut et sert à l'annulation conditionnelle d'une
+ * validation).
+ */
 @Document(collection = "course_progress")
 @CompoundIndex(name = "uk_progress_user_course", def = "{'userId': 1, 'courseId': 1}", unique = true)
 public class CourseProgress {
@@ -21,53 +35,18 @@ public class CourseProgress {
 
     private Instant updatedAt;
 
-    /**
-     * {@code null} équivaut à {@link ProgressSource#LEARNING}. {@link ProgressSource#PLACEMENT} n'est plus écrit
-     * (ancien format, converti au démarrage).
-     */
-    private ProgressSource source;
+    private Integer lastSection;
 
-    /** Ancien format uniquement : statut avant la validation par positionnement. */
-    private ProgressStatus statusBeforePlacement;
+    private Instant lastSectionAt;
 
     protected CourseProgress() {
     }
 
     public CourseProgress(String userId, String courseId, ProgressStatus status, Instant updatedAt) {
-        this(userId, courseId, status, updatedAt, ProgressSource.LEARNING);
-    }
-
-    public CourseProgress(String userId, String courseId, ProgressStatus status, Instant updatedAt,
-                          ProgressSource source) {
         this.userId = userId;
         this.courseId = courseId;
         this.status = status;
         this.updatedAt = updatedAt;
-        this.source = source;
-    }
-
-    /** Examen réussi : le cours est validé par l'apprentissage, définitivement (le positionnement n'y touche plus). */
-    public void validateByExam(Instant at) {
-        this.status = ProgressStatus.VALIDATED;
-        this.source = ProgressSource.LEARNING;
-        this.statusBeforePlacement = null;
-        this.updatedAt = at;
-    }
-
-    /**
-     * Ancien format : annule la validation par positionnement en rétablissant le statut antérieur.
-     *
-     * @return {@code false} si le cours n'avait aucune progression avant (le document est alors à supprimer)
-     */
-    public boolean revertPlacement(Instant at) {
-        if (statusBeforePlacement == null) {
-            return false;
-        }
-        this.status = statusBeforePlacement;
-        this.statusBeforePlacement = null;
-        this.source = ProgressSource.LEARNING;
-        this.updatedAt = at;
-        return true;
     }
 
     public String getId() {
@@ -90,24 +69,11 @@ public class CourseProgress {
         return updatedAt;
     }
 
-    public ProgressSource getSource() {
-        return source == null ? ProgressSource.LEARNING : source;
+    public Integer getLastSection() {
+        return lastSection;
     }
 
-    /**
-     * Ancien format (avant la story #67) : cours validé par positionnement directement dans {@code course_progress}.
-     * Ces documents sont convertis au démarrage par {@code LegacyPlacementProgressMigration}.
-     */
-    public boolean isValidatedByPlacement() {
-        return status == ProgressStatus.VALIDATED && getSource() == ProgressSource.PLACEMENT;
-    }
-
-    /**
-     * Statut acquis par l'apprentissage seul ({@code null} = aucune progression). Pour un document de l'ancien
-     * format validé par positionnement, c'est le statut antérieur au positionnement : la validation par
-     * positionnement est désormais déduite du résultat de positionnement ({@code placement_results}).
-     */
-    public ProgressStatus learningStatus() {
-        return isValidatedByPlacement() ? statusBeforePlacement : status;
+    public Instant getLastSectionAt() {
+        return lastSectionAt;
     }
 }

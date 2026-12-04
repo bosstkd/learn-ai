@@ -1,0 +1,775 @@
+{
+  "courses": {
+    "dl-cnn": {
+      "courseSha256": "a0f6693683f37d69743ad34faca13a8ad6ea9e3ac970be4a0c65acc2bd40df88",
+      "examSha256": "f292e905e3247acc967807b175abce3a5fc7dd8f11235cd5a136e0d7f9177a92",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Question d'auto-évaluation 4 précisée (augmentation aléatoire hors mesure sur le test) ; examen : « pretrained » homogénéisé. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "why",
+        "pooling",
+        "filter",
+        "transfer",
+        "size",
+        "params",
+        "skip",
+        "augment",
+        "weight-sharing",
+        "receptive-field",
+        "tf-pooling-weights",
+        "tf-stacked-receptive-field"
+      ]
+    },
+    "dl-neural-networks": {
+      "courseSha256": "961edaca026640f5c851840d7b6e8db606269efb983dca025bf9ae3c2863febc",
+      "examSha256": "d60b54ab680c6b5cf4421d0414a31304043bec338cb9b6e13bbc9864675a53b6",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Leaky ReLU n'est pas lisse (seule GELU l'est) ; coût de la rétropropagation corrigé (facteur constant, environ deux fois la passe avant). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "activation",
+        "relu",
+        "backprop",
+        "loss",
+        "xor",
+        "rate",
+        "output",
+        "sigmoid",
+        "universal-approximation",
+        "epoch",
+        "tf-relu-gradient",
+        "tf-descent-direction"
+      ]
+    },
+    "dl-pytorch": {
+      "courseSha256": "c0902e54b04cc8c7419cf454bb89516408e85812864d445cede018579e375ba5",
+      "examSha256": "bc489bc2c0637b9e9c4485fcf4ea996417edbe8eb30d2db849d971ad28cdc9ec",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Question d'auto-évaluation 3 reformulée (model.eval() coupe le dropout, torch.no_grad() économise la mémoire). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "tensor",
+        "autograd",
+        "zero",
+        "step",
+        "logits",
+        "eval",
+        "nograd",
+        "overfit",
+        "dataloader",
+        "detach",
+        "tf-grad-accumulates",
+        "tf-eval-no-grad"
+      ]
+    },
+    "dl-sequences-attention": {
+      "courseSha256": "ef580fd4b52d93b56178838a393ee69b7cec28931e654f525f272fe03bfc59ec",
+      "examSha256": "b0238ea759e81752acaae0466aa239539aed75cd390cc086b77a97d22ba97011",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Chemin dans un RNN : « jusqu'à n étapes » au lieu de « n étapes ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "rnn",
+        "attention",
+        "qkv",
+        "won",
+        "scaling",
+        "causal-mask",
+        "positions",
+        "quadratic",
+        "hidden-state",
+        "self-attention",
+        "tf-parallel-tokens",
+        "tf-heads-share-projections"
+      ]
+    },
+    "llm-agents-tools": {
+      "courseSha256": "9796b2bb4b7de42f827fa24d91c77d30d02ecf95a7a383b3ff69235cee40af5c",
+      "examSha256": "511358a7d10cf780d0593634396909feb4f90a5481ff9ab7d468bdbe21933ae8",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "agent",
+        "tool",
+        "loop",
+        "safety",
+        "workflow",
+        "injection",
+        "compound",
+        "trace",
+        "react-pattern",
+        "least-privilege",
+        "tf-step-limit",
+        "tf-more-tools"
+      ]
+    },
+    "llm-embeddings-rag": {
+      "courseSha256": "22c209048fc235cffa44c5dd9e664e43d042b4ee0e7eefc5ea40184d85550bf2",
+      "examSha256": "a2390ec70f924e92e15de8c8b1f44262bb497ac0757d0f3a4ec66cb5cf49e8bb",
+      "reviewedAt": "2026-12-04",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Grammaire : « almost no words in common ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review. Story #98 (2026-12-04): four authored flashcards added (flashcards/<courseId>.json), each checked one by one against the course text (exact answer, no overlap with an exam question, British English), by EnglishText and LanguageTool (content-check). Course and exam unchanged. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "embedding",
+        "search",
+        "rag",
+        "chunk",
+        "same-model",
+        "ann",
+        "hybrid",
+        "recall-at-k",
+        "cosine-similarity",
+        "reranker",
+        "tf-close-meanings",
+        "tf-rag-weights"
+      ],
+      "flashcardsSha256": "83fb2bbfff64befd87569cbd9e453664b2cc2ce57f24496a42b5bdf9a1796a15",
+      "flashcardsReviewed": [
+        "rag-indexing",
+        "chunk-size",
+        "faithfulness",
+        "rag-failures"
+      ]
+    },
+    "llm-fine-tuning": {
+      "courseSha256": "5584584763127dc2ac63c667e997b67603756be39263b93e198d856d2c417197",
+      "examSha256": "243b65dc709a7be728ee69cc53ae9ecf83a48117fdf09b74bbf72c791190eded",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "when",
+        "data",
+        "lora",
+        "eval",
+        "overfitting",
+        "forgetting",
+        "qlora",
+        "leakage",
+        "jsonl-format",
+        "adapter-files",
+        "tf-less-than-pretraining",
+        "tf-weekly-facts"
+      ]
+    },
+    "llm-how-llms-work": {
+      "courseSha256": "d3fcdc3f9c69d5d4e285538695e1f67f853b860fd0ec06e0b4adf5e6246008b6",
+      "examSha256": "6a835d9e1ca6ccb294b6fde9aa92341072a83a48cd1ab6cd9ea84206831024be",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Pré-entraînement : les étiquettes sont les jetons suivants (tokens), pas les mots. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "token",
+        "pretrain",
+        "context",
+        "temperature",
+        "letters",
+        "assistant",
+        "window-budget",
+        "kv-cache",
+        "bpe",
+        "greedy-decoding",
+        "tf-tokeniser-counts",
+        "tf-memory-between-calls"
+      ]
+    },
+    "llm-prompt-engineering": {
+      "courseSha256": "f9996635e9e88eb3266d20af23ddb702ceb4d341a9efe30c2f0e2ece457f7e8a",
+      "examSha256": "63451a88cb68b9f162abdfc63a207edd36415cd4ed6f751e49fb8420a5c4183d",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Distinction sortie structurée (schéma garanti) / mode JSON (JSON valide seulement). Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "clear",
+        "fewshot",
+        "structured",
+        "injection",
+        "delimiters",
+        "step-by-step",
+        "compare-prompts",
+        "json-mode",
+        "zero-shot",
+        "in-context-learning",
+        "tf-audience",
+        "tf-injection-instruction"
+      ]
+    },
+    "math-calculus": {
+      "courseSha256": "480a36f795b585a1e2d78c0436b7a1faa68bf986f58885272b0187fee6c6cbdc",
+      "examSha256": "fa2a4a4b392c5dc260f0446b8a389bf5af54ed5cc5d8533c774875e8478b19db",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "deriv",
+        "gradient",
+        "chain",
+        "lr",
+        "partial",
+        "finite-difference",
+        "backprop",
+        "sgd",
+        "power-rule",
+        "autodiff",
+        "tf-flat-minimum",
+        "tf-constant-derivative"
+      ]
+    },
+    "math-linear-algebra": {
+      "courseSha256": "224ebc289909bf320864f87b2850b818fd83d3141f6dbc9902b3f36f45571520",
+      "examSha256": "160124e7b61469dae88f141af73b8eab1fb51551c5dde232e9b6351228641514",
+      "reviewedAt": "2026-12-04",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review. Story #98 (2026-12-04): four authored flashcards added (flashcards/<courseId>.json), each checked one by one against the course text (exact answer, no overlap with an exam question, British English), by EnglishText and LanguageTool (content-check). Course and exam unchanged. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "dot",
+        "orth",
+        "shape",
+        "cosine",
+        "norm",
+        "order",
+        "transpose",
+        "matrix-vector",
+        "identity",
+        "cosine-opposite",
+        "tf-self-dot",
+        "tf-same-rows"
+      ],
+      "flashcardsSha256": "12ea0ab269c3cc58e6530240a0bc32636111d92b1c95db7f377fb70ae965177f",
+      "flashcardsReviewed": [
+        "vector-addition",
+        "dense-layer",
+        "product-entry",
+        "cosine-range"
+      ]
+    },
+    "math-probability": {
+      "courseSha256": "3dc6e4922b3c6f97a6369093774da8bf8fc3bb3478dcd7e7fd618b6240c7a882",
+      "examSha256": "c9f400e9728b18f3f99adb7548b4b9849ca818019ca3076e4150e5a73aaa81e8",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Théorème central limite : hypothèse de variance finie ajoutée. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "coin",
+        "expect",
+        "bayes",
+        "normal",
+        "density",
+        "linearity",
+        "base-rate",
+        "softmax",
+        "monte-carlo",
+        "prior",
+        "tf-sum-to-one",
+        "tf-independent-sum"
+      ]
+    },
+    "math-statistics": {
+      "courseSha256": "00ea0ce6d7756dc3635398181aa0869fd3215bb955b1ab56d685d60c2f214f47",
+      "examSha256": "0a9a29f636cddf98f434691b0dfa4fd62fcef76ac6b151510dcfc7ef232efda9",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Notation beta du taux d'erreur de type II introduite avant la puissance 1 - beta. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "median",
+        "sample",
+        "pvalue",
+        "ci",
+        "sqrt-n",
+        "bootstrap",
+        "type-one",
+        "multiple-tests",
+        "p-hacking",
+        "power",
+        "tf-sd-unit",
+        "tf-p-value-meaning"
+      ]
+    },
+    "ml-fundamentals": {
+      "courseSha256": "c6c52e8c4432bbd6122a278d51b3cc0a240faebb00174ed051c0279df7efb814",
+      "examSha256": "9618145189881d273f4f56e360e21c9dfe35d78cba60dd6a883b257597d5323f",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Données créées dans les exemples scikit-learn (make_regression, données courbes) pour qu'ils s'exécutent. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "supervised",
+        "overfit",
+        "bias",
+        "regularisation",
+        "hyperparameter",
+        "regression-task",
+        "self-supervised",
+        "lambda",
+        "reinforcement-learning",
+        "learning-curve",
+        "tf-labels",
+        "tf-more-features"
+      ]
+    },
+    "ml-model-evaluation": {
+      "courseSha256": "1f15dc8a44c451e57f2f6699916d7d4cde7ed7427af6cd448e302e6f45ed917c",
+      "examSha256": "c4d09284075c8141a7212901f1745d802cd0f27523a6540b94026a51da392825",
+      "reviewedAt": "2026-12-04",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Données d'exemple ajoutées (make_classification déséquilibré) ; MAE « moins sensible » aux valeurs aberrantes ; fit après cross_val_score. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review. Story #98 (2026-12-04): four authored flashcards added (flashcards/<courseId>.json), each checked one by one against the course text (exact answer, no overlap with an exam question, British English), by EnglishText and LanguageTool (content-check). Course and exam unchanged. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "test",
+        "cv",
+        "imbalanced",
+        "recall",
+        "leakage",
+        "time-split",
+        "precision",
+        "rmse",
+        "stratify-argument",
+        "f1-score",
+        "tf-small-data-cv",
+        "tf-tune-on-test"
+      ],
+      "flashcardsSha256": "1159f8ec80994792db85b8ca6eb6e7053c4c8163c60b38b2632c2f92347eab77",
+      "flashcardsReviewed": [
+        "overfitting-signs",
+        "validation-set",
+        "grouped-rows",
+        "precision-cost"
+      ]
+    },
+    "ml-regression-classification": {
+      "courseSha256": "36b0da8e7c528e7ca4e9ba6658dac769768714f3fa0f8b94cf22e2bb089a2ab9",
+      "examSha256": "d377ccbddac246ef0f5436f093209f3adfd7fc8ee251eb2602bcefbe9d2329ee",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Convexité formulée correctement ; données ajoutées aux exemples ; calibration « généralement bonne » ; encodage des catégories pour les arbres scikit-learn. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "linear",
+        "logistic",
+        "tree",
+        "boosting",
+        "gini",
+        "forest",
+        "threshold",
+        "polynomial",
+        "sigmoid-name",
+        "bagging-name",
+        "tf-deep-tree",
+        "tf-tree-scaling"
+      ]
+    },
+    "ml-unsupervised": {
+      "courseSha256": "2895903c4d59e0d673e0434932dc3f9cfef12d861ff0784ba01c6f8253a00deb",
+      "examSha256": "2e851ea8a5e5fbbcb4a786190d957ba0c121517adc540f0e7c68e618c7ddbe67",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Données make_blobs ajoutées au premier exemple. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "labels",
+        "kmeans",
+        "pca",
+        "anomaly",
+        "scaling",
+        "dbscan",
+        "isolation",
+        "tsne",
+        "inertia",
+        "silhouette",
+        "tf-kmeans-starts",
+        "tf-pca-labels"
+      ]
+    },
+    "mlops-ci-cd": {
+      "courseSha256": "0fe82591c59d9ec7cfadd1d7644e403d8fbebedf28664ff88b910a7fc0f55236",
+      "examSha256": "4d61edd25b7e50f213d4b75249ceaeb2307da867db5124bdd6002d8ce3ccbb4c",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Orthographe britannique (artefact) ; tolérance sur la comparaison champion/candidat ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "why",
+        "datatest",
+        "gate",
+        "auto",
+        "invariance",
+        "directional",
+        "champion",
+        "fastci",
+        "continuous-training",
+        "staging",
+        "tf-pinned-versions",
+        "tf-untestable"
+      ]
+    },
+    "mlops-experiment-tracking": {
+      "courseSha256": "a0e6873082c3fd8c65df561fba47eb8188800aa932f3f9641b20e1c473906295",
+      "examSha256": "229037cca1fe4ebf8ae754e106df38aaa6726506e36f89da3d31bd9b3294ee2f",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Commande DVC corrigée (data/.gitignore) ; orthographe britannique (artefact) ; termes clés en gras. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "repro",
+        "tracking",
+        "registry",
+        "data",
+        "pointer",
+        "rollback",
+        "lineage",
+        "fixedset",
+        "model-card",
+        "random-seed",
+        "tf-git-commit",
+        "tf-overwrite-version"
+      ]
+    },
+    "mlops-model-serving": {
+      "courseSha256": "361657b58267456eacb1a28c5b6e34344e238ff4d048a9102ea45f05a95fcded",
+      "examSha256": "2632d6a00ddf889401ee3819f23569bdcbb3b5e0b1b2bb3c6df70d74aa67c6b8",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Termes clés en gras dans « Key takeaways » ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "online",
+        "container",
+        "canary",
+        "batch",
+        "skew",
+        "startup",
+        "shadow",
+        "idempotent",
+        "fastapi",
+        "blue-green",
+        "tf-health-endpoint",
+        "tf-skip-validation"
+      ]
+    },
+    "mlops-monitoring": {
+      "courseSha256": "c8c0f6d44325ab4fb90a6aa3f2614c851b0494134b94e479cbffda3416df87a0",
+      "examSha256": "2a10119cad20bdc0f105ff93ceae8a330cdd6ff87171dfb8f6a05db332c6a84b",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Formule du PSI explicitée ; termes clés en gras ; « Self-check questions ». Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "degrade",
+        "drift",
+        "labels",
+        "alert",
+        "concept",
+        "psi",
+        "outputs",
+        "cost",
+        "ks-test",
+        "alert-fatigue",
+        "tf-log-predictions",
+        "tf-drift-accuracy"
+      ]
+    },
+    "python-basics": {
+      "courseSha256": "1f0de785e3fbcc4634c82335cf54fb77c1a82c805c4c340df2fe7ce6cbb0a7ad",
+      "examSha256": "00d3c4fe03a213570c0d17ade8a7cc0e6b390bf24a1ea7fdfc14c5c76d7d00bb",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "types",
+        "range",
+        "return",
+        "why",
+        "floor-division",
+        "type-hints",
+        "break",
+        "defaults",
+        "docstring",
+        "continue",
+        "tf-true-division",
+        "tf-curly-braces"
+      ]
+    },
+    "python-data-structures": {
+      "courseSha256": "f07d21c29d9d1604466332f6449c41c757b3a0c8faf5b282d59417bcdbee26f1",
+      "examSha256": "1fa3973aa99ebd16d57cfcbca9d80521e7a12579b6c3e862d4350ca87b11f5d6",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #87 : corrections signalées par le contrôle rédactionnel LanguageTool (content-check) relues une à une (virgules après une locution introductive ou entre deux propositions, « ID » au lieu de « id », mots composés « handwritten », « multistep », « multidimensional », « deduplication », formulations « most natural language processing tasks », « a small set of »). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "tuple",
+        "dict",
+        "set",
+        "comprehension",
+        "slicing",
+        "get-default",
+        "intersection",
+        "unpacking",
+        "len",
+        "dict-items",
+        "tf-unique-keys",
+        "tf-index-one"
+      ]
+    },
+    "python-numpy-pandas": {
+      "courseSha256": "20520c2549dfd11a2333e8500af1b8c059755ef00148a3fda0dc0d8529990e4c",
+      "examSha256": "71c9e3bd69fd15531b574f38231a3fcb59217fc7bd33081069451cdbfbfdecfd",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "vector",
+        "broadcast",
+        "dataframe",
+        "mean",
+        "axis",
+        "filter",
+        "dot-product",
+        "series",
+        "ndarray",
+        "read-csv",
+        "tf-elementwise",
+        "tf-groupby-single"
+      ]
+    },
+    "python-oop-and-modules": {
+      "courseSha256": "be9bf1e68c4f7ab024ae615cca90ee3eb74c2972aa8d5d06e24c8f9de71f8087",
+      "examSha256": "cf27ca2afbc7d7100710c691c4623394d11a11c334f3a35f9667b5e0f599f0a3",
+      "reviewedAt": "2026-12-03",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "english",
+        "technical-accuracy",
+        "fit-with-summary",
+        "anchoring",
+        "exam",
+        "originality"
+      ],
+      "notes": "Relu : anglais, exactitude, adéquation au résumé, ancrage et examen conformes ; aucune correction nécessaire. Bonnes réponses de l'examen vérifiées. Examen relu question par question (story #83) : bonne réponse unique et exacte, distracteurs plausibles réécrits (ils ne sont plus absurdes et la bonne réponse n'est plus la plus longue), aucune option dépendant de sa position (ordre mélangé à l'affichage). Story #88 (2026-12-02): exam extended to a bank of 8 questions (4 new questions appended, the 4 previous ones unchanged); each new question checked one by one against the course (single correct answer, plausible distractors of comparable length, correct answer not the longest option, no positional option, explanation consistent with the course), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #22 : 2 questions à réponse courte ajoutées (réponse unique, variantes acceptées, explication), relues une à une. Story #26 (2026-12-03) : encadré « Key takeaways » de 3 à 5 points à la fin de chaque section (rédigés à partir de la section seule, relus un à un : exactitude, autonomie de chaque point, anglais britannique) ; section finale « Key takeaways » supprimée, questions d'auto-évaluation déplacées en « ### Self-check » dans la dernière section. Examen inchangé. Toujours en attente d'une relecture humaine. Story #38 (2026-12-03): two TRUE_FALSE statements appended to the exam bank (one true, one false); each checked one by one against the course (unambiguous statement, correct answer, explanation consistent with the course, no overlap giving away another question), by ExamQualityTest, EnglishText and LanguageTool (content-check). Still awaiting a human expert review. Story #39 (2026-12-03): each exam question now links to the course section that teaches it (field section). Links proposed by lexical similarity, then the ambiguous ones (about 60) checked one by one against the course text; only the section field changed. Still awaiting a human expert review.",
+      "examQuestionsReviewed": [
+        "venv",
+        "init",
+        "self",
+        "pip",
+        "main-guard",
+        "package",
+        "requirements",
+        "inheritance",
+        "pip-freeze",
+        "torch-module",
+        "tf-module-file",
+        "tf-no-override"
+      ]
+    }
+  }
+}

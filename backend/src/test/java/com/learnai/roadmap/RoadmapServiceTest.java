@@ -3,8 +3,6 @@ package com.learnai.roadmap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.learnai.progress.CourseProgress;
-import com.learnai.progress.ProgressSource;
-import com.learnai.progress.ProgressStatus;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -123,12 +121,15 @@ class RoadmapServiceTest {
     }
 
     @Test
-    void stepWithoutCoursesIsValidatedAndDoesNotBlockTheNextOne() {
+    void firstStepWithoutCoursesIsAvailableButNeverValidated() {
+        // Dette « étape sans cours » : une étape vide n'est plus considérée comme validée.
         RoadmapResponse r = RoadmapService.build(ROADMAP,
                 List.of(new Step("s1", "r", 1, "Empty", "d"), new Step("s2", "r", 2, "Next", "d")),
                 Map.of("s2", List.of(course("c21", "s2", 1))), Map.of());
-        assertThat(stepStatuses(r)).containsExactly(Status.VALIDATED, Status.AVAILABLE);
-        assertThat(r.steps().get(1).missingPrerequisites()).isEmpty();
+        assertThat(stepStatuses(r)).containsExactly(Status.AVAILABLE, Status.LOCKED);
+        assertThat(r.steps().get(1).courses()).allMatch(c -> c.status() == Status.LOCKED);
+        assertThat(r.steps().get(1).missingPrerequisites())
+                .containsExactly(RoadmapResponse.Prerequisite.emptyStep("s1", "Empty"));
     }
 
     @Test
@@ -149,18 +150,68 @@ class RoadmapServiceTest {
         java.time.Instant now = java.time.Instant.now();
         CourseProgress exam = new CourseProgress("u", "c11", ProgressStatus.VALIDATED, now);
         CourseProgress started = new CourseProgress("u", "c21", ProgressStatus.STARTED, now);
-        // Ancien format : validé par positionnement, sans progression avant => ne compte pas en apprentissage.
-        CourseProgress legacy = new CourseProgress("u", "c22", ProgressStatus.VALIDATED, now, ProgressSource.PLACEMENT);
-        RoadmapService.EffectiveProgress e = RoadmapService.effectiveProgress(List.of(exam, started, legacy),
+        RoadmapService.EffectiveProgress e = RoadmapService.effectiveProgress(
+                com.learnai.progress.ProgressRoadmapState.learningStatuses(List.of(exam, started)),
                 java.util.Set.of("c11", "c12", "c21"));
         assertThat(e.progress()).isEqualTo(Map.of("c11", ProgressStatus.VALIDATED, "c12", ProgressStatus.VALIDATED,
                 "c21", ProgressStatus.VALIDATED));
         // c11 est validé par examen : il ne porte pas la mention « par positionnement ».
         assertThat(e.validatedByPlacement()).containsExactlyInAnyOrder("c12", "c21");
 
-        RoadmapService.EffectiveProgress none = RoadmapService.effectiveProgress(List.of(exam, started, legacy),
+        RoadmapService.EffectiveProgress none = RoadmapService.effectiveProgress(
+                com.learnai.progress.ProgressRoadmapState.learningStatuses(List.of(exam, started)),
                 java.util.Set.of());
         assertThat(none.progress()).isEqualTo(Map.of("c11", ProgressStatus.VALIDATED, "c21", ProgressStatus.STARTED));
         assertThat(none.validatedByPlacement()).isEmpty();
+    }
+
+    @Test
+    void stepWithoutCoursesIsNeverValidatedAndKeepsItsSuccessorsLocked() {
+        Map<String, List<Course>> courses = Map.of(
+                "s1", List.of(course("c11", "s1", 1)),
+                "s3", List.of(course("c31", "s3", 1)));
+        RoadmapResponse r = RoadmapService.build(ROADMAP, STEPS, courses, Map.of("c11", ProgressStatus.VALIDATED));
+
+        assertThat(stepStatuses(r)).containsExactly(Status.VALIDATED, Status.AVAILABLE, Status.LOCKED);
+        assertThat(r.steps().get(1).courses()).isEmpty();
+        assertThat(r.steps().get(1).progress()).isEqualTo(new RoadmapResponse.Progress(0, 0, 0));
+        assertThat(r.steps().get(2).prerequisites())
+                .containsExactly(new RoadmapResponse.RequiredStep("s2", "Second", false));
+        assertThat(r.steps().get(2).courses()).allMatch(c -> c.status() == Status.LOCKED);
+        // Le module vide est désigné explicitement parmi les prérequis manquants (plus de liste vide).
+        assertThat(r.steps().get(2).missingPrerequisites())
+                .containsExactly(RoadmapResponse.Prerequisite.emptyStep("s2", "Second"));
+        assertThat(r.steps().get(2).missingPrerequisites().get(0).isEmptyStep()).isTrue();
+
+        RoadmapResponse fresh = RoadmapService.build(ROADMAP, STEPS, courses, Map.of());
+        assertThat(stepStatuses(fresh)).containsExactly(Status.AVAILABLE, Status.LOCKED, Status.LOCKED);
+        // Ordre du parcours : cours manquant de s1, puis le module vide s2.
+        assertThat(fresh.steps().get(2).missingPrerequisites()).containsExactly(
+                new RoadmapResponse.Prerequisite("s1", "First", "c11", "Course c11"),
+                RoadmapResponse.Prerequisite.emptyStep("s2", "Second"));
+    }
+
+    @Test
+    void lockedStepAlwaysExplainsWhatIsMissing() {
+        // Quelle que soit la combinaison de modules vides, une étape LOCKED a au moins un prérequis manquant.
+        Map<String, List<Course>> onlyLast = Map.of("s3", List.of(course("c31", "s3", 1)));
+        RoadmapResponse r = RoadmapService.build(ROADMAP, STEPS, onlyLast, Map.of());
+        assertThat(r.steps()).filteredOn(s -> s.status() == Status.LOCKED)
+                .isNotEmpty()
+                .allSatisfy(s -> assertThat(s.missingPrerequisites()).isNotEmpty());
+        assertThat(r.steps().get(2).missingPrerequisites()).extracting(RoadmapResponse.Prerequisite::stepId)
+                .containsExactly("s1", "s2");
+    }
+
+    @Test
+    void emptyStepPrerequisiteIsSerialisedWithAnExplicitFlag() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var json = mapper.readTree(mapper.writeValueAsString(RoadmapResponse.Prerequisite.emptyStep("s2", "Second")));
+        assertThat(json.get("emptyStep").asBoolean()).isTrue();
+        assertThat(json.get("courseId").isNull()).isTrue();
+        assertThat(json.get("stepTitle").asText()).isEqualTo("Second");
+        var course = mapper.readTree(mapper.writeValueAsString(
+                new RoadmapResponse.Prerequisite("s1", "First", "c11", "Course c11")));
+        assertThat(course.get("emptyStep").asBoolean()).isFalse();
     }
 }

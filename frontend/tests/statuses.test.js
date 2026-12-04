@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  correctAnswer, givenAnswer, mistakesCount, sectionsToReview,
+  durationBreakdown, inlineCodeParts,
+  isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   STATUSES, courseBadge, formatDuration, isCourseOpenable, statusClass, statusLabel, stepDuration
 } from '../src/components/statuses'
 
@@ -52,5 +55,111 @@ describe('duration display', () => {
     expect(stepDuration(step)).toEqual({ total: 135, remaining: 90 })
     expect(stepDuration({ courses: [] })).toEqual({ total: 0, remaining: 0 })
     expect(stepDuration({})).toEqual({ total: 0, remaining: 0 })
+  })
+})
+
+describe('missing prerequisites display', () => {
+  it('distinguishes a step without course from a missing course', () => {
+    const course = { stepId: 'python', stepTitle: 'Python', courseId: 'python-basics', courseTitle: 'Python Basics' }
+    const empty = { stepId: 'math', stepTitle: 'Mathematics', courseId: null, courseTitle: null, emptyStep: true }
+    expect(isEmptyStepPrerequisite(course)).toBe(false)
+    expect(isEmptyStepPrerequisite(empty)).toBe(true)
+    expect(isEmptyStepPrerequisite({ stepId: 'x', stepTitle: 'X' })).toBe(true) // ancien client : courseId absent
+    expect(prerequisiteKey(course)).toBe('python-basics')
+    expect(prerequisiteKey(empty)).toBe('step:math')
+    expect(prerequisiteLabel(course)).toBe('Python Basics')
+    expect(prerequisiteLabel(empty)).toBe('Mathematics has no course yet')
+  })
+})
+
+describe('duration breakdown', () => {
+  it('details reading, practice and exam time, omitting empty parts', () => {
+    expect(durationBreakdown({ readingMinutes: 12, practiceMinutes: 6, examMinutes: 4 }))
+      .toBe('12 min reading · 6 min practice · 4 min exam')
+    expect(durationBreakdown({ readingMinutes: 75, practiceMinutes: 0, examMinutes: 5 })).toBe('1 h 15 min reading · 5 min exam')
+    expect(durationBreakdown(undefined)).toBe('')
+    expect(durationBreakdown({ readingMinutes: 0, practiceMinutes: 0, examMinutes: 0 })).toBe('')
+  })
+})
+
+describe('spaced review labels', () => {
+  it('summarises the attempts and the next review', async () => {
+    const { attemptsSummary, nextReviewLabel, formatDay } = await import('../src/components/statuses')
+    expect(attemptsSummary(null)).toBeNull()
+    expect(attemptsSummary({ attempts: 0 })).toBeNull()
+    expect(attemptsSummary({ attempts: 3, bestScorePercent: 100, lastScorePercent: 75 })).toBe('3 attempts · best 100% · last 75%')
+    expect(nextReviewLabel({ attempts: 1, nextReviewAt: null })).toBeNull()
+    expect(nextReviewLabel({ nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: true })).toBe('Review due now')
+    expect(nextReviewLabel({ nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: false })).toBe('Next review: 3 December 2026')
+    expect(formatDay('nope')).toBe('nope')
+  })
+})
+
+describe('inlineCodeParts', () => {
+  it('splits text and inline code between backticks', () => {
+    expect(inlineCodeParts('Call `f()` then `g`.')).toEqual([
+      { text: 'Call ', code: false }, { text: 'f()', code: true }, { text: ' then ', code: false },
+      { text: 'g', code: true }, { text: '.', code: false }
+    ])
+    expect(inlineCodeParts('No code')).toEqual([{ text: 'No code', code: false }])
+    expect(inlineCodeParts('A lone ` stays')).toEqual([{ text: 'A lone ` stays', code: false }])
+    expect(inlineCodeParts('``')).toEqual([])
+    expect(inlineCodeParts(null)).toEqual([])
+  })
+
+  it('tells how long to wait before retaking a failed exam (story #23)', async () => {
+    const { retryWaitLabel, retryWaitMs, formatDateTime } = await import('../src/components/statuses')
+    const at = '2026-12-03T14:10:00Z'
+    const now = Date.parse('2026-12-03T14:00:00Z')
+    expect(retryWaitMs(at, now)).toBe(600000)
+    expect(retryWaitLabel(at, now)).toMatch(/^You can try again in 10 minutes \(at \d\d:\d\d\)\./)
+    expect(retryWaitLabel(at, now + 599001)).toContain('in 1 minute (at')
+    expect(retryWaitLabel(at, now + 600000)).toBeNull()
+    expect(retryWaitLabel(null, now)).toBeNull()
+    expect(retryWaitMs('nope', now)).toBe(0)
+    expect(formatDateTime('2026-12-02T09:30:00Z')).toContain('2 December 2026, ')
+    expect(formatDateTime('nope')).toBe('nope')
+  })
+})
+
+
+describe('exam corrections (story #39)', () => {
+  const choice = { id: 'q', type: 'CHOICE', options: [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }] }
+  const short = { id: 's', type: 'SHORT_ANSWER', options: [] }
+
+  it('labels the given and the correct answers', () => {
+    const c = { answer: 'b', correctOptionId: 'a', correct: false }
+    expect(givenAnswer(choice, c)).toBe('Beta')
+    expect(correctAnswer(choice, c)).toBe('Alpha')
+    expect(givenAnswer(short, { answer: 'lambda', expectedAnswer: 'def' })).toBe('lambda')
+    expect(correctAnswer(short, { answer: 'lambda', expectedAnswer: 'def' })).toBe('def')
+    expect(givenAnswer(choice, null)).toBe('')
+  })
+
+  it('lists the sections of the missed questions once, in course order', () => {
+    const corrections = [
+      { correct: false, section: { order: 3, title: 'C' } },
+      { correct: true, section: { order: 1, title: 'A' } },
+      { correct: false, section: { order: 2, title: 'B' } },
+      { correct: false, section: { order: 3, title: 'C' } },
+      { correct: false, section: null }
+    ]
+    expect(sectionsToReview(corrections)).toEqual([
+      { order: 2, title: 'B', mistakes: 1 }, { order: 3, title: 'C', mistakes: 2 }
+    ])
+    expect(mistakesCount(corrections)).toBe(4)
+    expect(sectionsToReview(undefined)).toEqual([])
+  })
+
+  it('states the configured retry delay, never a fixed value', async () => {
+    const { retryRuleLabel, formatDelay } = await import('../src/components/statuses')
+    expect(retryRuleLabel({ retryDelaySeconds: 600 })).toBe('If you do not pass, you can try again after 10 minutes.')
+    expect(retryRuleLabel({ retryDelaySeconds: 60 })).toContain('after 1 minute.')
+    expect(retryRuleLabel({ retryDelaySeconds: 0 })).toBeNull()
+    expect(retryRuleLabel({})).toBeNull()
+    expect(retryRuleLabel(null)).toBeNull()
+    expect(formatDelay(30)).toBe('30 seconds')
+    expect(formatDelay(1)).toBe('1 second')
+    expect(formatDelay(7200)).toBe('2 h')
   })
 })

@@ -18,8 +18,11 @@ import java.util.Set;
  * <p>
  * Pour chaque thème : score = bonnes réponses / questions du thème (« I don't know » compte comme faux).
  * <ul>
- *   <li>MASTERED si score ≥ {@value #MASTERY_THRESHOLD_PERCENT} % : tous les cours de l'étape (module) du thème
- *   sont validés ;</li>
+ *   <li>MASTERED si score ≥ {@value #MASTERY_THRESHOLD_PERCENT} % OU si le thème compte au moins
+ *   {@value #MIN_QUESTIONS_FOR_TOLERANCE} questions et au plus {@value #TOLERATED_ERRORS_PER_DOMAIN} erreur
+ *   ({@link #isMastered}) : tous les cours de l'étape (module) du thème sont validés. Avec 5 questions par thème
+ *   (questionnaire actuel) les deux conditions coïncident (4/5) ; la tolérance d'une erreur s'applique aussi aux
+ *   anciens résultats à 3 questions par thème (2/3, migration {@link PlacementResultErrorToleranceMigration}) ;</li>
  *   <li>NONE sinon : rien n'est validé.</li>
  * </ul>
  * Niveau de départ = nombre de thèmes MASTERED consécutifs depuis le début de la roadmap. Cours à valider :
@@ -29,6 +32,10 @@ public final class PlacementRules {
 
     /** Seuil de validation d'un module (inclus). */
     public static final int MASTERY_THRESHOLD_PERCENT = 80;
+    /** Erreurs tolérées par thème quel que soit son nombre de questions (≥ {@link #MIN_QUESTIONS_FOR_TOLERANCE}). */
+    public static final int TOLERATED_ERRORS_PER_DOMAIN = 1;
+    /** En dessous, une erreur pèse trop (1/2) : seule la règle des 80 % s'applique. */
+    public static final int MIN_QUESTIONS_FOR_TOLERANCE = 3;
 
     private PlacementRules() {
     }
@@ -76,10 +83,20 @@ public final class PlacementRules {
         return total <= 0 ? 0 : correct * 100 / total;
     }
 
-    /** Comparaison exacte en entiers (pas d'arrondi) : {@code correct / total >= 80 %}. */
+    /**
+     * Thème maîtrisé : {@code correct / total >= 80 %} (comparaison exacte en entiers) ou, à partir de
+     * {@value #MIN_QUESTIONS_FOR_TOLERANCE} questions, au plus {@value #TOLERATED_ERRORS_PER_DOMAIN} erreur.
+     */
+    public static boolean isMastered(int correct, int total) {
+        if (total <= 0 || correct < 0) {
+            return false;
+        }
+        return correct * 100 >= MASTERY_THRESHOLD_PERCENT * total
+                || (total >= MIN_QUESTIONS_FOR_TOLERANCE && correct >= total - TOLERATED_ERRORS_PER_DOMAIN);
+    }
+
     static Mastery mastery(int correct, int total) {
-        boolean reached = total > 0 && correct * 100 >= MASTERY_THRESHOLD_PERCENT * total;
-        return reached ? Mastery.MASTERED : Mastery.NONE;
+        return isMastered(correct, total) ? Mastery.MASTERED : Mastery.NONE;
     }
 
     /** Erreurs par question (vide si les réponses sont complètes et valides). */

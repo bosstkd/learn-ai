@@ -46,6 +46,30 @@ describe('RoadmapStep — missing prerequisites', () => {
     }
   })
 
+  it('explains that a required step without course blocks this one', async () => {
+    const step = {
+      ...lockedStep,
+      missingPrerequisites: [
+        { stepId: 'python', stepTitle: 'Python', courseId: 'python-basics', courseTitle: 'Python Basics', emptyStep: false },
+        { stepId: 'math', stepTitle: 'Mathematics', courseId: null, courseTitle: null, emptyStep: true }
+      ]
+    }
+    const wrapper = mount(RoadmapStep, { props: { step } })
+    await wrapper.get('.step-body').trigger('click')
+
+    expect(wrapper.find('[data-test="prerequisites-empty"]').exists()).toBe(false)
+    const empty = wrapper.get('[data-test="prerequisite-empty-math"]')
+    expect(empty.get('.prerequisite-course').text()).toBe('Mathematics has no course yet')
+    expect(empty.text()).toContain('cannot be validated until a course is added')
+    expect(wrapper.get('[data-test="prerequisite-python-basics"]').text()).toContain('Python Basics')
+  })
+
+  it('tells when the step itself has no course', () => {
+    const wrapper = mount(RoadmapStep, { props: { step: { ...availableStep, courses: [], progress: { validatedCourses: 0, totalCourses: 0, percent: 0 } } } })
+    expect(wrapper.get('[data-test="step-empty"]').text()).toContain('No course in this step yet')
+    expect(mount(RoadmapStep, { props: { step: availableStep } }).find('[data-test="step-empty"]').exists()).toBe(false)
+  })
+
   it('falls back to a generic hint when the API gives no prerequisite detail', async () => {
     const wrapper = mount(RoadmapStep, { props: { step: { ...lockedStep, missingPrerequisites: undefined } } })
     await wrapper.get('.step-body').trigger('click')
@@ -64,7 +88,7 @@ describe('RoadmapStep — statuses and durations', () => {
   const step = {
     ...availableStep, status: 'IN_PROGRESS',
     courses: [
-      { id: 'a', order: 1, title: 'A', summary: '', durationMinutes: 45, status: 'VALIDATED', validatedByPlacement: true },
+      { id: 'a', order: 1, title: 'A', summary: '', durationMinutes: 45, duration: { readingMinutes: 35, practiceMinutes: 6, examMinutes: 4 }, status: 'VALIDATED', validatedByPlacement: true },
       { id: 'b', order: 2, title: 'B', summary: '', durationMinutes: 50, status: 'IN_PROGRESS' },
       { id: 'c', order: 3, title: 'C', summary: '', durationMinutes: 40, status: 'AVAILABLE' }
     ]
@@ -76,6 +100,8 @@ describe('RoadmapStep — statuses and durations', () => {
       'Validated by placement', 'In progress', 'Available'
     ])
     expect(wrapper.findAll('[data-test="course-duration"]').map((d) => d.text())).toEqual(['45 min', '50 min', '40 min'])
+    expect(wrapper.get('[data-test="course-a"] [data-test="course-duration"]').attributes('title'))
+      .toBe('Estimated duration: 45 min (35 min reading · 6 min practice · 4 min exam)')
     expect(wrapper.get('[data-test="course-b"]').classes()).toContain('course--in-progress')
     expect(wrapper.get('[data-test="step-duration"]').text()).toBe('Estimated duration: 2 h 15 min · 1 h 30 min left')
   })

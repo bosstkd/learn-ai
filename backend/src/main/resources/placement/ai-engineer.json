@@ -53,6 +53,30 @@
             { "id": "column", "label": "The age column only" },
             { "id": "idk", "label": "I don't know" }
           ]
+        },
+        {
+          "id": "programming-dict-get",
+          "prompt": "What does {\"a\": 1}.get(\"b\", 0) return in Python?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "zero",
+          "options": [
+            { "id": "error", "label": "It raises a KeyError" },
+            { "id": "zero", "label": "0" },
+            { "id": "none", "label": "None" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "programming-list-comprehension",
+          "prompt": "What is the value of [x * 2 for x in range(3)]?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "doubled",
+          "options": [
+            { "id": "doubled", "label": "[0, 2, 4]" },
+            { "id": "range", "label": "[1, 2, 3]" },
+            { "id": "pairs", "label": "[2, 4, 6]" },
+            { "id": "idk", "label": "I don't know" }
+          ]
         }
       ]
     },
@@ -94,6 +118,30 @@
             { "id": "sixth", "label": "1/6" },
             { "id": "third", "label": "1/3" },
             { "id": "half", "label": "1/2" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "math-matrix-shape",
+          "prompt": "Multiplying a 2x3 matrix by a 3x4 matrix gives a matrix of which shape?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "two-by-four",
+          "options": [
+            { "id": "three-by-three", "label": "3x3" },
+            { "id": "two-by-four", "label": "2x4" },
+            { "id": "undefined", "label": "The product is not defined" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "math-mean",
+          "prompt": "What is the mean of the values 2, 4 and 9?",
+          "estimatedSeconds": 15,
+          "correctOptionId": "five",
+          "options": [
+            { "id": "four", "label": "4" },
+            { "id": "five", "label": "5" },
+            { "id": "nine", "label": "9" },
             { "id": "idk", "label": "I don't know" }
           ]
         }
@@ -139,6 +187,30 @@
             { "id": "logistic", "label": "Logistic regression" },
             { "id": "idk", "label": "I don't know" }
           ]
+        },
+        {
+          "id": "ml-test-set",
+          "prompt": "Why do we keep a test set that is never used during training?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "generalization",
+          "options": [
+            { "id": "speed", "label": "To make training faster" },
+            { "id": "generalization", "label": "To estimate how the model performs on unseen data" },
+            { "id": "labels", "label": "To create more labels" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "ml-gradient-descent",
+          "prompt": "What does gradient descent update at each step?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "parameters",
+          "options": [
+            { "id": "data", "label": "The training data" },
+            { "id": "parameters", "label": "The model parameters, to reduce the loss" },
+            { "id": "labels", "label": "The labels of the examples" },
+            { "id": "idk", "label": "I don't know" }
+          ]
         }
       ]
     },
@@ -180,6 +252,30 @@
             { "id": "weigh", "label": "Weigh the other tokens of the sequence to build its representation" },
             { "id": "skip", "label": "Skip the tokens it does not need to read" },
             { "id": "compress", "label": "Compress the vocabulary into fewer tokens" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "dl-softmax",
+          "prompt": "What does a softmax layer output for a classification problem?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "probabilities",
+          "options": [
+            { "id": "probabilities", "label": "A probability for each class, summing to 1" },
+            { "id": "binary", "label": "A single value of 0 or 1" },
+            { "id": "embedding", "label": "A random embedding" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "dl-epoch",
+          "prompt": "In deep learning training, what is an epoch?",
+          "estimatedSeconds": 15,
+          "correctOptionId": "full-pass",
+          "options": [
+            { "id": "full-pass", "label": "One full pass over the training data" },
+            { "id": "one-batch", "label": "One update on a single batch" },
+            { "id": "layer", "label": "One layer of the network" },
             { "id": "idk", "label": "I don't know" }
           ]
         }

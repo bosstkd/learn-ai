@@ -1,0 +1,243 @@
+{
+  "courseId": "dl-neural-networks",
+  "questions": [
+    {
+      "id": "activation",
+      "prompt": "Why do neural networks need non-linear activation functions?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They make each layer faster to compute on a GPU"
+        },
+        {
+          "id": "b",
+          "label": "Stacked linear layers would collapse into one linear model"
+        },
+        {
+          "id": "c",
+          "label": "They keep the weights small and prevent overfitting"
+        },
+        {
+          "id": "d",
+          "label": "They scale the inputs to zero mean and unit variance before training"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Non-linearities let the network represent complex functions.",
+      "section": 2
+    },
+    {
+      "id": "relu",
+      "prompt": "What does ReLU return for a negative input?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The input"
+        },
+        {
+          "id": "b",
+          "label": "1"
+        },
+        {
+          "id": "c",
+          "label": "0"
+        },
+        {
+          "id": "d",
+          "label": "-1"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "ReLU(x) = max(0, x).",
+      "section": 2
+    },
+    {
+      "id": "backprop",
+      "prompt": "What does backpropagation compute?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The gradients of the loss with respect to the weights"
+        },
+        {
+          "id": "b",
+          "label": "The predictions of the network for a whole batch of inputs"
+        },
+        {
+          "id": "c",
+          "label": "The best learning rate for the next epoch"
+        },
+        {
+          "id": "d",
+          "label": "The updated weights, without any gradient"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Backpropagation applies the chain rule from the output back to every weight.",
+      "section": 4
+    },
+    {
+      "id": "loss",
+      "prompt": "Which loss is usual for classification?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Mean squared error"
+        },
+        {
+          "id": "b",
+          "label": "Cross-entropy"
+        },
+        {
+          "id": "c",
+          "label": "Accuracy"
+        },
+        {
+          "id": "d",
+          "label": "Median absolute error"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Cross-entropy compares predicted probabilities with the true class.",
+      "section": 3
+    },
+    {
+      "id": "xor",
+      "prompt": "Why can a single perceptron not solve the XOR problem?",
+      "options": [
+        {
+          "id": "a",
+          "label": "XOR needs a much larger learning rate than a single perceptron can use"
+        },
+        {
+          "id": "b",
+          "label": "A perceptron has no bias term, so its boundary must always pass through the origin"
+        },
+        {
+          "id": "c",
+          "label": "XOR is not linearly separable, and a perceptron draws a single straight boundary"
+        },
+        {
+          "id": "d",
+          "label": "XOR has more than two inputs, while a perceptron accepts exactly two"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "No straight line separates the points (0,1) and (1,0) from (0,0) and (1,1). Stacking neurons into hidden layers with non-linear activations makes such boundaries possible.",
+      "section": 1
+    },
+    {
+      "id": "rate",
+      "prompt": "What usually happens when the learning rate is far too large?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training converges smoothly but takes many more epochs"
+        },
+        {
+          "id": "b",
+          "label": "The network stops using its activation functions"
+        },
+        {
+          "id": "c",
+          "label": "The gradients vanish in the early layers"
+        },
+        {
+          "id": "d",
+          "label": "Training oscillates or diverges instead of settling"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Each update moves the weights by the learning rate times the gradient, so steps that are too big overshoot the minimum again and again. A learning rate that is too small has the opposite problem: training crawls.",
+      "section": 3
+    },
+    {
+      "id": "output",
+      "prompt": "Which output activation and loss suit a classifier with 10 classes?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Softmax output with cross-entropy loss"
+        },
+        {
+          "id": "b",
+          "label": "Sigmoid output with mean squared error loss"
+        },
+        {
+          "id": "c",
+          "label": "ReLU output with cross-entropy loss"
+        },
+        {
+          "id": "d",
+          "label": "No activation with mean squared error loss"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Softmax turns the 10 scores into a probability distribution, and cross-entropy strongly punishes confident wrong answers. No activation with mean squared error is the usual choice for regression.",
+      "section": 3
+    },
+    {
+      "id": "sigmoid",
+      "prompt": "Why do sigmoid hidden layers make deep networks hard to train?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Their output can be negative, so the loss becomes unstable"
+        },
+        {
+          "id": "b",
+          "label": "Their gradient is tiny for large inputs, so early-layer gradients vanish"
+        },
+        {
+          "id": "c",
+          "label": "Their gradient is always 1, so the weights grow without limit"
+        },
+        {
+          "id": "d",
+          "label": "They cannot be differentiated, so backpropagation must skip those layers"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Backpropagation multiplies the derivatives of every layer, and the sigmoid derivative is close to zero when it saturates. ReLU, whose gradient is 1 for positive inputs, avoids most of this shrinking.",
+      "section": 2
+    },
+    {
+      "id": "universal-approximation",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which theorem states that a multi-layer perceptron with enough hidden units can approximate any continuous function?",
+      "acceptedAnswers": [
+        "universal approximation theorem",
+        "universal approximation"
+      ],
+      "explanation": "Hidden layers with non-linear activations give an MLP enough expressive power to approximate any continuous function, given enough units.",
+      "section": 1
+    },
+    {
+      "id": "epoch",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for one full pass over the training data?",
+      "acceptedAnswers": [
+        "epoch",
+        "an epoch"
+      ],
+      "explanation": "Mini-batch gradient descent updates the weights many times per epoch, once for each batch of examples.",
+      "section": 3
+    },
+    {
+      "id": "tf-relu-gradient",
+      "type": "TRUE_FALSE",
+      "prompt": "The gradient of ReLU is zero for negative inputs.",
+      "correctOptionId": "true",
+      "explanation": "ReLU is flat below zero, so a unit whose input stays negative passes no gradient back; such a unit can stop learning.",
+      "section": 2
+    },
+    {
+      "id": "tf-descent-direction",
+      "type": "TRUE_FALSE",
+      "prompt": "Gradient descent moves each weight in the same direction as the gradient of the loss.",
+      "correctOptionId": "false",
+      "explanation": "The gradient points towards the steepest increase of the loss, so gradient descent steps the opposite way, scaled by the learning rate.",
+      "section": 3
+    }
+  ]
+}

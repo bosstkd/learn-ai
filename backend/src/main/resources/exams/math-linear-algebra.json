@@ -1,0 +1,246 @@
+{
+  "courseId": "math-linear-algebra",
+  "questions": [
+    {
+      "id": "dot",
+      "prompt": "What is the dot product of (1, 2) and (3, 4)?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10"
+        },
+        {
+          "id": "b",
+          "label": "11"
+        },
+        {
+          "id": "c",
+          "label": "14"
+        },
+        {
+          "id": "d",
+          "label": "7"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "1 times 3 plus 2 times 4 gives 11.",
+      "section": 2
+    },
+    {
+      "id": "orth",
+      "prompt": "What does a dot product of zero between two non-zero vectors mean?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They are equal"
+        },
+        {
+          "id": "b",
+          "label": "They point in opposite directions"
+        },
+        {
+          "id": "c",
+          "label": "They are orthogonal"
+        },
+        {
+          "id": "d",
+          "label": "One of them is longer"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A zero dot product means the vectors are perpendicular.",
+      "section": 2
+    },
+    {
+      "id": "shape",
+      "prompt": "A matrix of shape (2, 3) multiplied by a matrix of shape (3, 4) gives a matrix of shape:",
+      "options": [
+        {
+          "id": "a",
+          "label": "(2, 4)"
+        },
+        {
+          "id": "b",
+          "label": "(3, 3)"
+        },
+        {
+          "id": "c",
+          "label": "(4, 2)"
+        },
+        {
+          "id": "d",
+          "label": "It is not defined"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The inner dimensions must match, and the result keeps the outer ones.",
+      "section": 3
+    },
+    {
+      "id": "cosine",
+      "prompt": "Which measure compares the direction of two vectors regardless of their length?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Euclidean distance between their end points"
+        },
+        {
+          "id": "b",
+          "label": "Cosine similarity"
+        },
+        {
+          "id": "c",
+          "label": "Sum of their elements"
+        },
+        {
+          "id": "d",
+          "label": "Matrix transpose"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Cosine similarity divides the dot product by the product of the norms.",
+      "section": 2
+    },
+    {
+      "id": "norm",
+      "prompt": "What is the length (norm) of the vector `(3, 4)`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`7`"
+        },
+        {
+          "id": "b",
+          "label": "`25`"
+        },
+        {
+          "id": "c",
+          "label": "`5`"
+        },
+        {
+          "id": "d",
+          "label": "`12`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The norm is the square root of the sum of squared components: `sqrt(9 + 16) = 5`.",
+      "section": 1
+    },
+    {
+      "id": "order",
+      "prompt": "Which statement about the matrix product `AB` is true in general?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`AB` equals `BA` for any square matrices"
+        },
+        {
+          "id": "b",
+          "label": "`AB` is defined whenever both matrices have the same number of entries"
+        },
+        {
+          "id": "c",
+          "label": "`AB` is the element-wise product of `A` and `B`"
+        },
+        {
+          "id": "d",
+          "label": "`AB` and `BA` can differ, so order matters"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Matrix multiplication is not commutative, and `BA` may even be undefined when the shapes do not match.",
+      "section": 3
+    },
+    {
+      "id": "transpose",
+      "prompt": "Which identity holds for the transpose of a product of two matrices?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(AB)^T = B^T A^T`"
+        },
+        {
+          "id": "b",
+          "label": "`(AB)^T = A^T B^T`"
+        },
+        {
+          "id": "c",
+          "label": "`(AB)^T = AB`"
+        },
+        {
+          "id": "d",
+          "label": "`(AB)^T = BA`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Transposing a product reverses the order of the factors, which keeps the inner dimensions compatible.",
+      "section": 3
+    },
+    {
+      "id": "matrix-vector",
+      "prompt": "With `W = [[1, 2], [0, 1]]` and `x = [3, 4]`, what is `W @ x`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`[3, 10]`"
+        },
+        {
+          "id": "b",
+          "label": "`[11, 4]`"
+        },
+        {
+          "id": "c",
+          "label": "`[3, 8]`"
+        },
+        {
+          "id": "d",
+          "label": "`[11, 10]`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Each entry is the dot product of one row of `W` with `x`: `1*3 + 2*4 = 11` and `0*3 + 1*4 = 4`.",
+      "section": 3
+    },
+    {
+      "id": "identity",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which special square matrix leaves every vector unchanged when it multiplies it?",
+      "acceptedAnswers": [
+        "identity matrix",
+        "identity",
+        "I"
+      ],
+      "explanation": "The identity matrix has ones on its diagonal and zeros elsewhere, so `I x = x` for every vector `x`.",
+      "section": 3
+    },
+    {
+      "id": "cosine-opposite",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the cosine similarity of two vectors that point in exactly opposite directions?",
+      "acceptedAnswers": [
+        "-1",
+        "-1.0",
+        "minus one",
+        "minus 1"
+      ],
+      "explanation": "Cosine similarity ranges from -1 for opposite directions to 1 for the same direction, because the cosine of 180 degrees is -1.",
+      "section": 2
+    },
+    {
+      "id": "tf-self-dot",
+      "type": "TRUE_FALSE",
+      "prompt": "The dot product of a vector with itself equals the square of its length.",
+      "correctOptionId": "true",
+      "explanation": "It sums the squares of the components: for (6, 8), the dot product with itself is 36 + 64 = 100, the square of the length 10.",
+      "section": 2
+    },
+    {
+      "id": "tf-same-rows",
+      "type": "TRUE_FALSE",
+      "prompt": "Any two matrices can be multiplied as long as they have the same number of rows.",
+      "correctOptionId": "false",
+      "explanation": "The product AB needs the number of columns of A to equal the number of rows of B; a (4, 2) matrix times a (2, 5) matrix gives a (4, 5) matrix.",
+      "section": 3
+    }
+  ]
+}

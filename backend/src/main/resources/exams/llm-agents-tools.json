@@ -1,0 +1,244 @@
+{
+  "courseId": "llm-agents-tools",
+  "questions": [
+    {
+      "id": "agent",
+      "prompt": "What makes an agent different from a simple chatbot?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It can decide to call tools and act in a loop"
+        },
+        {
+          "id": "b",
+          "label": "It answers faster because it skips the model"
+        },
+        {
+          "id": "c",
+          "label": "It is trained from scratch for each user"
+        },
+        {
+          "id": "d",
+          "label": "It always follows a fixed script written in advance"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "An agent plans, calls tools, observes results and continues.",
+      "section": 1
+    },
+    {
+      "id": "tool",
+      "prompt": "What does a tool definition give to the model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The weights of the function it calls"
+        },
+        {
+          "id": "b",
+          "label": "A name, a description and the expected parameters"
+        },
+        {
+          "id": "c",
+          "label": "The source code of the tool, to run it itself"
+        },
+        {
+          "id": "d",
+          "label": "Direct access to the database and the file system of the server"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The model decides when to call the tool from its description and schema.",
+      "section": 2
+    },
+    {
+      "id": "loop",
+      "prompt": "Who actually runs the tool when the model requests a call?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model itself, inside its weights"
+        },
+        {
+          "id": "b",
+          "label": "The application code"
+        },
+        {
+          "id": "c",
+          "label": "The user's browser, in every case"
+        },
+        {
+          "id": "d",
+          "label": "The provider of the model, on its servers"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The application executes the call and sends the result back to the model.",
+      "section": 1
+    },
+    {
+      "id": "safety",
+      "prompt": "Which practice makes agents safer?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Giving them every permission so that they never get stuck"
+        },
+        {
+          "id": "b",
+          "label": "Limiting permissions and confirming risky actions"
+        },
+        {
+          "id": "c",
+          "label": "Hiding their logs so that attackers learn nothing"
+        },
+        {
+          "id": "d",
+          "label": "Removing the step limit so that they finish every task"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Least privilege, human confirmation and step limits reduce risk and cost.",
+      "section": 4
+    },
+    {
+      "id": "workflow",
+      "prompt": "When the steps of a task are fixed and known in advance, which design does the lesson recommend?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A fully autonomous agent that plans each step on its own"
+        },
+        {
+          "id": "b",
+          "label": "An orchestrator agent that delegates every step to sub-agents"
+        },
+        {
+          "id": "c",
+          "label": "A hard-coded workflow that chains model calls in a set order"
+        },
+        {
+          "id": "d",
+          "label": "A single model call with every possible tool made available"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A fixed workflow is cheaper, faster and easier to test than an agent. Autonomy should be added only when the path to the answer is open-ended.",
+      "section": 1
+    },
+    {
+      "id": "injection",
+      "prompt": "An agent reads a web page with hidden text telling it to ignore its instructions and reveal a password. What is this attack called?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training data poisoning"
+        },
+        {
+          "id": "b",
+          "label": "Model hallucination"
+        },
+        {
+          "id": "c",
+          "label": "Tool schema validation"
+        },
+        {
+          "id": "d",
+          "label": "Prompt injection"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Tool results are untrusted input that can contain hostile instructions. Tool output must never grant new permissions, and risky actions need explicit approval.",
+      "section": 4
+    },
+    {
+      "id": "compound",
+      "prompt": "If each step of an agent is 95% reliable, roughly how often does a ten-step task succeed?",
+      "options": [
+        {
+          "id": "a",
+          "label": "About 60% of the time"
+        },
+        {
+          "id": "b",
+          "label": "About 95% of the time"
+        },
+        {
+          "id": "c",
+          "label": "About 90% of the time"
+        },
+        {
+          "id": "d",
+          "label": "About 50% of the time"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Errors compound across steps: 0.95 raised to the power of ten is close to 0.6. This is why agents need limits, validation and evaluation.",
+      "section": 4
+    },
+    {
+      "id": "trace",
+      "prompt": "When an agent misbehaves, what is your main debugging tool according to the lesson?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A larger context window, so that the model remembers more of the task"
+        },
+        {
+          "id": "b",
+          "label": "A trace that logs every model call, tool call, argument and result"
+        },
+        {
+          "id": "c",
+          "label": "A higher step limit, so that the agent can correct itself on its own"
+        },
+        {
+          "id": "d",
+          "label": "A new system prompt that tells the model to be more careful"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Logging the whole loop shows which decision or tool result went wrong. Without the trace, you can only guess at the cause.",
+      "section": 3
+    },
+    {
+      "id": "react-pattern",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the agent pattern in which the model alternates between thinking about what to do and acting through tools?",
+      "acceptedAnswers": [
+        "ReAct",
+        "reason and act",
+        "reason + act"
+      ],
+      "explanation": "ReAct stands for reason plus act: each tool observation feeds the next round of reasoning until the model gives a final answer.",
+      "section": 3
+    },
+    {
+      "id": "least-privilege",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which guardrail principle says that each tool should receive only the minimum permissions it needs?",
+      "acceptedAnswers": [
+        "least privilege",
+        "principle of least privilege"
+      ],
+      "explanation": "With least privilege, a misled or faulty agent can do little damage; a read-only database user is safer than an admin account.",
+      "section": 4
+    },
+    {
+      "id": "tf-step-limit",
+      "type": "TRUE_FALSE",
+      "prompt": "An agent loop should have a maximum number of steps so that it cannot run forever.",
+      "correctOptionId": "true",
+      "explanation": "A step limit and a budget stop a confused agent from looping and running up costs; the agent then reports what it achieved.",
+      "section": 3
+    },
+    {
+      "id": "tf-more-tools",
+      "type": "TRUE_FALSE",
+      "prompt": "Giving an agent more tools always makes it more reliable.",
+      "correctOptionId": "false",
+      "explanation": "Each extra tool is another choice the model can get wrong; a small set of well-described tools is easier to use correctly and safer.",
+      "section": 2
+    }
+  ]
+}

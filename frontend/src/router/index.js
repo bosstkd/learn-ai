@@ -5,12 +5,19 @@ import RoadmapView from '../views/RoadmapView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import PlacementView from '../views/PlacementView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
-import { useAuthStore } from '../stores/auth'
+import ChangePasswordView from '../views/ChangePasswordView.vue'
+import ForgotPasswordView from '../views/ForgotPasswordView.vue'
+import ResetPasswordView from '../views/ResetPasswordView.vue'
+import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
-import { onSessionRenewed } from '../services/api'
+import { onSessionRenewed, onUnauthorized } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
 const CourseView = () => import('../views/CourseView.vue')
+const ExamView = () => import('../views/ExamView.vue')
+const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
+const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
+const AdminView = () => import('../views/AdminView.vue')
 
 export const routes = [
   { path: '/', redirect: { name: 'roadmap' } },
@@ -18,10 +25,22 @@ export const routes = [
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
   // Lien reçu par email : accessible connecté ou non (le jeton fait foi).
   { path: '/verify-email', name: 'verify-email', component: VerifyEmailView },
+  // Mot de passe oublié : demande du lien (invités), puis page du lien reçu (sans garde : le jeton fait foi).
+  { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordView, meta: { guestOnly: true } },
+  { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
   { path: '/placement', name: 'placement', component: PlacementView, meta: { requiresAuth: true } },
+  // Mot de passe antérieur à la règle actuelle (403 au login) : à changer avant d'ouvrir une session.
+  { path: '/change-password', name: 'change-password', component: ChangePasswordView },
   { path: '/courses/:courseId', name: 'course', component: CourseView, meta: { requiresAuth: true } },
+  // Récapitulatif des points clés de toutes les sections d'un cours (story #26).
+  { path: '/courses/:courseId/takeaways', name: 'course-takeaways', component: CourseTakeawaysView, meta: { requiresAuth: true } },
+  { path: '/courses/:courseId/exam', name: 'exam', component: ExamView, meta: { requiresAuth: true } },
+  // Révision du jour des flashcards (répétition espacée SM-2) de la roadmap choisie.
+  { path: '/reviews', name: 'reviews', component: FlashcardReviewView, meta: { requiresAuth: true } },
+  // Administration de la banque d'examen (story #102) : comptes administrateurs seulement (le serveur vérifie aussi).
+  { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
@@ -30,9 +49,48 @@ export function safeRedirect(value) {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : null
 }
 
+let storageListener = null
+
+/**
+ * Déconnexion/connexion synchronisée entre onglets : le localStorage (STORAGE_KEY) est partagé, et l'événement
+ * `storage` prévient les AUTRES onglets de chaque modification. Un onglet resté ouvert sur une page protégée
+ * quitte aussitôt l'affichage de l'apprenant (au lieu d'attendre le 401 de sa prochaine requête).
+ */
+function syncSessionAcrossTabs(router, pinia) {
+  if (typeof window === 'undefined') return
+  if (storageListener) window.removeEventListener('storage', storageListener)
+  storageListener = (event) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return // null : localStorage.clear()
+    const change = useAuthStore(pinia).syncFromStorage()
+    const current = router.currentRoute.value
+    if (change === 'ended' || change === 'switched') useRoadmapStore(pinia).clear()
+    if (change === 'ended' && current.meta.requiresAuth) {
+      router.replace({ name: 'login', query: current.fullPath !== '/roadmap' ? { redirect: current.fullPath } : {} })
+    } else if (change === 'switched') {
+      router.replace({ name: 'roadmap' })
+    } else if (change === 'started' && current.meta.guestOnly) {
+      router.replace(safeRedirect(current.query.redirect) || { name: 'roadmap' })
+    }
+  }
+  window.addEventListener('storage', storageListener)
+}
+
 export function installGuards(router, pinia) {
+  syncSessionAcrossTabs(router, pinia)
   // Session glissante : le backend prolonge le cookie et indique la nouvelle expiration.
   onSessionRenewed((expiresAt) => useAuthStore(pinia).extendSession(expiresAt))
+  // Tout 401 d'une requête authentifiée ferme la session locale et renvoie vers la connexion,
+  // quelle que soit la page qui a fait l'appel (jeton refusé par le serveur).
+  onUnauthorized(() => {
+    const auth = useAuthStore(pinia)
+    if (!auth.user) return
+    auth.endSession()
+    useRoadmapStore(pinia).clear()
+    const current = router.currentRoute.value
+    if (current.meta.requiresAuth) {
+      router.replace({ name: 'login', query: current.fullPath !== '/roadmap' ? { redirect: current.fullPath } : {} })
+    }
+  })
   // Chaque navigation (y compris retour arrière/avant du navigateur) repasse par cette garde :
   // après déconnexion, aucune page protégée n'est réaffichée.
   router.beforeEach((to) => {
@@ -46,6 +104,7 @@ export function installGuards(router, pinia) {
       return { name: 'login', query: to.fullPath !== '/roadmap' ? { redirect: to.fullPath } : {} }
     }
     if (to.meta.guestOnly && auth.isAuthenticated) return { name: 'roadmap' }
+    if (to.meta.requiresAdmin && !auth.user?.admin) return { name: 'roadmap' }
     return true
   })
   return router

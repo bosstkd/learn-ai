@@ -1,0 +1,242 @@
+{
+  "courseId": "dl-sequences-attention",
+  "questions": [
+    {
+      "id": "rnn",
+      "prompt": "What is a main weakness of recurrent networks?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They cannot process sequences of different lengths"
+        },
+        {
+          "id": "b",
+          "label": "They struggle with long-range dependencies and parallel training"
+        },
+        {
+          "id": "c",
+          "label": "They need a separate set of weights for every position of the sequence"
+        },
+        {
+          "id": "d",
+          "label": "They can only read text, never audio or time series"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Information must flow step by step, which is slow and loses distant context.",
+      "section": 1
+    },
+    {
+      "id": "attention",
+      "prompt": "What does attention let each token do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ignore every token except the previous one"
+        },
+        {
+          "id": "b",
+          "label": "Weigh the relevance of every other token"
+        },
+        {
+          "id": "c",
+          "label": "Replace its embedding with a random vector"
+        },
+        {
+          "id": "d",
+          "label": "Look up its meaning in a fixed dictionary of synonyms"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Attention computes a weighted mix of all positions.",
+      "section": 2
+    },
+    {
+      "id": "qkv",
+      "prompt": "In attention, the weights come from comparing:",
+      "options": [
+        {
+          "id": "a",
+          "label": "Queries with keys"
+        },
+        {
+          "id": "b",
+          "label": "Values with labels"
+        },
+        {
+          "id": "c",
+          "label": "Keys with the loss"
+        },
+        {
+          "id": "d",
+          "label": "Values with the position of each token"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Query-key scores, after a softmax, weight the values.",
+      "section": 2
+    },
+    {
+      "id": "won",
+      "prompt": "Why did Transformers replace recurrent networks?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They process all tokens in parallel and scale well"
+        },
+        {
+          "id": "b",
+          "label": "They have far fewer parameters than recurrent networks"
+        },
+        {
+          "id": "c",
+          "label": "They no longer need large training datasets"
+        },
+        {
+          "id": "d",
+          "label": "They cannot overfit, whatever the data"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Parallel training on large datasets made Transformers far more efficient.",
+      "section": 4
+    },
+    {
+      "id": "scaling",
+      "prompt": "Why are attention scores divided by the square root of the key dimension?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To keep the scores small enough that the softmax does not saturate"
+        },
+        {
+          "id": "b",
+          "label": "To make the attention weights of each row add up to exactly one"
+        },
+        {
+          "id": "c",
+          "label": "To reduce the memory cost of attention from quadratic to linear"
+        },
+        {
+          "id": "d",
+          "label": "To give nearby tokens a higher score than tokens far away"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Large dot products push the softmax towards a single weight of 1, where gradients vanish. Making the weights sum to one is the job of the softmax itself.",
+      "section": 2
+    },
+    {
+      "id": "causal-mask",
+      "prompt": "What does the causal mask in a decoder-only Transformer do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It removes padding tokens so that batches of different lengths can be mixed"
+        },
+        {
+          "id": "b",
+          "label": "It hides the encoder output from the decoder during text generation"
+        },
+        {
+          "id": "c",
+          "label": "It stops each token from attending to the tokens that come after it"
+        },
+        {
+          "id": "d",
+          "label": "It randomly drops some attention weights to reduce overfitting"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Scores of future positions are set to minus infinity before the softmax, so they get a weight of 0. This lets the model learn to generate text one token at a time.",
+      "section": 3
+    },
+    {
+      "id": "positions",
+      "prompt": "Why do Transformers add positional information to the token embeddings?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Without it, the softmax would give every token exactly the same weight"
+        },
+        {
+          "id": "b",
+          "label": "It lets the model read sequences longer than its context window"
+        },
+        {
+          "id": "c",
+          "label": "It tells each attention head which pattern it should specialise in"
+        },
+        {
+          "id": "d",
+          "label": "Attention treats its input as a set, so it has no built-in sense of order"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Without positions, shuffling the tokens would give the same result. Fixed sinusoidal patterns or learned and rotary encodings restore the notion of order.",
+      "section": 3
+    },
+    {
+      "id": "quadratic",
+      "prompt": "How does the cost of self-attention grow with the sequence length?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It grows linearly, so doubling the length doubles the cost"
+        },
+        {
+          "id": "b",
+          "label": "It grows quadratically, so doubling the length roughly quadruples it"
+        },
+        {
+          "id": "c",
+          "label": "It stays constant, since all positions are processed in parallel"
+        },
+        {
+          "id": "d",
+          "label": "It grows exponentially, so every additional token doubles the total cost"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Every token is compared with every other token, which gives a cost in the square of the length. This is why long prompts are slower and context windows are limited.",
+      "section": 4
+    },
+    {
+      "id": "hidden-state",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the vector that a recurrent network carries from one step to the next to summarise everything seen so far?",
+      "acceptedAnswers": [
+        "hidden state",
+        "hidden states"
+      ],
+      "explanation": "At each step the RNN combines the previous hidden state with the current input, which is why the computation cannot be parallelised over time.",
+      "section": 1
+    },
+    {
+      "id": "self-attention",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for attention in which the queries, keys and values all come from the same sequence?",
+      "acceptedAnswers": [
+        "self-attention"
+      ],
+      "explanation": "With self-attention every token can directly see every other token, so the path between two distant words is a single step.",
+      "section": 2
+    },
+    {
+      "id": "tf-parallel-tokens",
+      "type": "TRUE_FALSE",
+      "prompt": "During training, a Transformer processes all the tokens of a sequence in parallel.",
+      "correctOptionId": "true",
+      "explanation": "Unlike a recurrent network, which must go step by step, self-attention compares every token with every other one at once, which suits GPUs.",
+      "section": 4
+    },
+    {
+      "id": "tf-heads-share-projections",
+      "type": "TRUE_FALSE",
+      "prompt": "In multi-head attention, every head uses the same query, key and value projections.",
+      "correctOptionId": "false",
+      "explanation": "Each head has its own projections, so different heads can attend to different relations between tokens; their outputs are then combined.",
+      "section": 3
+    }
+  ]
+}

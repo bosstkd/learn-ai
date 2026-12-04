@@ -1,5 +1,6 @@
 package com.learnai.auth;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -15,7 +16,14 @@ public record RegisterRequest(
         @Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_BYTES,
                 message = "Password must be between 12 and 72 characters.")
         @Pattern(regexp = PasswordPolicy.REGEX, message = PasswordPolicy.MESSAGE)
-        String password) {
+        String password,
+
+        /** Preuve de travail (obligatoire si REGISTER_POW_DIFFICULTY > 0). */
+        @Valid RegistrationProof proof) {
+
+    public RegisterRequest(String email, String password) {
+        this(email, password, null);
+    }
 
     public RegisterRequest {
         email = email == null ? null : email.trim();

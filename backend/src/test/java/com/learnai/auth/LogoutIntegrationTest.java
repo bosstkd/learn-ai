@@ -119,6 +119,43 @@ class LogoutIntegrationTest {
     }
 
     @Test
+    void logoutEverywhereRevokesEverySessionIncludingAStolenToken() throws Exception {
+        String laptop = login();
+        String stolen = login();
+        String userId = userRepository.findByEmail("ada@example.com").orElseThrow().getId();
+        // Jeton volé renouvelé par l'attaquant : même session, toujours refusé après la révocation globale.
+        JwtService past = new JwtService(TEST_KEY, Duration.ofDays(7), Duration.ofHours(1),
+                Clock.fixed(Instant.now().minus(Duration.ofDays(2)), ZoneOffset.UTC));
+        String oldStolen = past.issue(userId, "ada@example.com", "stolen-session").token();
+        String renewedStolen = Sessions.token(mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(oldStolen)))
+                .andExpect(status().isOk()).andReturn());
+
+        MvcResult result = mvc.perform(post("/api/auth/logout-all").cookie(Sessions.cookie(laptop)))
+                .andExpect(status().isNoContent()).andReturn();
+        assertThat(result.getResponse().getHeaders("Set-Cookie")).hasSize(1);
+        assertThat(result.getResponse().getHeader("Set-Cookie")).startsWith(SessionCookies.NAME + "=;")
+                .contains("Max-Age=0");
+
+        for (String token : new String[] {laptop, stolen, oldStolen, renewedStolen}) {
+            mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(token))).andExpect(status().isUnauthorized());
+        }
+        // Une nouvelle connexion ouvre une session valide.
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(login()))).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutEverywhereRequiresASessionAndOnlyAffectsItsUser() throws Exception {
+        mvc.perform(post("/api/auth/logout-all")).andExpect(status().isUnauthorized());
+        String ada = login();
+        String bob = Sessions.token(Accounts.register(mvc, mailer, "bob@example.com", "secret123456"));
+
+        mvc.perform(post("/api/auth/logout-all").cookie(Sessions.cookie(bob))).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(bob))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").cookie(Sessions.cookie(ada))).andExpect(status().isOk());
+    }
+
+    @Test
     void logoutWithoutOrWithInvalidSessionStillClearsTheCookie() throws Exception {
         for (MvcResult result : new MvcResult[] {
                 mvc.perform(post("/api/auth/logout")).andExpect(status().isNoContent()).andReturn(),

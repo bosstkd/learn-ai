@@ -1,0 +1,245 @@
+{
+  "courseId": "llm-embeddings-rag",
+  "questions": [
+    {
+      "id": "embedding",
+      "prompt": "What is an embedding?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A vector that represents the meaning of a text"
+        },
+        {
+          "id": "b",
+          "label": "A compressed copy of the text, used to save space"
+        },
+        {
+          "id": "c",
+          "label": "A type of database index sorted alphabetically"
+        },
+        {
+          "id": "d",
+          "label": "A prompt template with slots for the user's data"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Texts with similar meaning get vectors that are close together.",
+      "section": 1
+    },
+    {
+      "id": "search",
+      "prompt": "How does vector search find relevant documents?",
+      "options": [
+        {
+          "id": "a",
+          "label": "By exact keyword matching on every word of the query"
+        },
+        {
+          "id": "b",
+          "label": "By finding the vectors closest to the query vector"
+        },
+        {
+          "id": "c",
+          "label": "By sorting the documents by date, newest first"
+        },
+        {
+          "id": "d",
+          "label": "By asking the LLM to read every document"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Nearest neighbours in embedding space are semantically similar.",
+      "section": 2
+    },
+    {
+      "id": "rag",
+      "prompt": "What does retrieval-augmented generation add to an LLM?",
+      "options": [
+        {
+          "id": "a",
+          "label": "More parameters, trained on the documents"
+        },
+        {
+          "id": "b",
+          "label": "Relevant documents retrieved at query time in the prompt"
+        },
+        {
+          "id": "c",
+          "label": "A larger vocabulary built from the documents"
+        },
+        {
+          "id": "d",
+          "label": "A second model that checks each answer for spelling mistakes"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "RAG grounds the answer in retrieved, up-to-date sources.",
+      "section": 3
+    },
+    {
+      "id": "chunk",
+      "prompt": "Why split documents into chunks before indexing?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To retrieve focused passages that fit in the context window"
+        },
+        {
+          "id": "b",
+          "label": "To delete the parts of the documents that are out of date"
+        },
+        {
+          "id": "c",
+          "label": "So that no embedding needs to be computed at all"
+        },
+        {
+          "id": "d",
+          "label": "To translate each part of the documents into English before indexing"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Smaller chunks give more precise retrieval and fit in the prompt.",
+      "section": 3
+    },
+    {
+      "id": "same-model",
+      "prompt": "Why must documents and queries be embedded with the same model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Vectors from different models are not comparable with each other"
+        },
+        {
+          "id": "b",
+          "label": "Using two models would double the size of the vector database"
+        },
+        {
+          "id": "c",
+          "label": "Cosine similarity only works on vectors normalised by a single model"
+        },
+        {
+          "id": "d",
+          "label": "A second model would leak private documents into the search results"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Each model builds its own vector space, so distances between spaces are meaningless. Changing the model therefore means re-embedding every document.",
+      "section": 1
+    },
+    {
+      "id": "ann",
+      "prompt": "What trade-off do approximate nearest neighbour indexes such as HNSW make?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They return exact results but need a GPU to run at any scale"
+        },
+        {
+          "id": "b",
+          "label": "They give up a little recall in exchange for a large speed-up"
+        },
+        {
+          "id": "c",
+          "label": "They save memory by storing the text without any vector at all"
+        },
+        {
+          "id": "d",
+          "label": "They speed up search by skipping the metadata filters of each query"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Brute force is exact but too slow for millions of vectors. HNSW walks a multi-layer graph towards close vectors, which is fast but uses a lot of memory.",
+      "section": 2
+    },
+    {
+      "id": "hybrid",
+      "prompt": "Why combine vector search with keyword scoring such as BM25?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Keyword scoring removes the need to compute any embeddings"
+        },
+        {
+          "id": "b",
+          "label": "Keyword scoring is needed to enforce access rights on documents"
+        },
+        {
+          "id": "c",
+          "label": "BM25 makes the vector index use less memory on very large collections"
+        },
+        {
+          "id": "d",
+          "label": "Vector search alone can miss exact matches such as product codes"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Rare names, error messages and codes carry little meaning for an embedding but are easy to match by keyword. The two rankings are merged, and a reranker can then reorder the top candidates.",
+      "section": 2
+    },
+    {
+      "id": "recall-at-k",
+      "prompt": "What does the recall@k metric measure in a RAG system?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Whether every claim in the answer is supported by the sources"
+        },
+        {
+          "id": "b",
+          "label": "How many of the k chunks were actually cited in the final answer"
+        },
+        {
+          "id": "c",
+          "label": "Whether a relevant chunk appears among the top k retrieved results"
+        },
+        {
+          "id": "d",
+          "label": "How often the model gives a correct answer within its first k attempts"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Recall@k evaluates the retrieval stage on its own, which matters because most RAG failures come from retrieval. Whether claims are supported by the sources is measured by faithfulness.",
+      "section": 4
+    },
+    {
+      "id": "cosine-similarity",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which measure, based on the angle between two vectors, is usually used to compare embeddings?",
+      "acceptedAnswers": [
+        "cosine similarity",
+        "cosine"
+      ],
+      "explanation": "Cosine similarity is high when two vectors point in similar directions; for vectors normalised to length 1 it is simply the dot product.",
+      "section": 1
+    },
+    {
+      "id": "reranker",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the slower but more precise model that scores each query and document pair to reorder the top candidates of a search?",
+      "acceptedAnswers": [
+        "reranker",
+        "re-ranker",
+        "rerankers",
+        "reranking model"
+      ],
+      "explanation": "A reranker is too slow to score a whole collection, so it only reorders the few candidates returned by a fast first search.",
+      "section": 2
+    },
+    {
+      "id": "tf-close-meanings",
+      "type": "TRUE_FALSE",
+      "prompt": "Two texts with similar meanings get embeddings that are close to each other.",
+      "correctOptionId": "true",
+      "explanation": "An embedding model places texts in a vector space where distance reflects meaning, which is what makes semantic search possible.",
+      "section": 1
+    },
+    {
+      "id": "tf-rag-weights",
+      "type": "TRUE_FALSE",
+      "prompt": "RAG changes the weights of the model so that it remembers the indexed documents.",
+      "correctOptionId": "false",
+      "explanation": "RAG leaves the model unchanged: it retrieves relevant chunks at question time and adds them to the prompt.",
+      "section": 3
+    }
+  ]
+}

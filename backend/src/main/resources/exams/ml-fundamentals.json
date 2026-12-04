@@ -1,0 +1,243 @@
+{
+  "courseId": "ml-fundamentals",
+  "questions": [
+    {
+      "id": "supervised",
+      "prompt": "Which task is supervised learning?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Grouping customers into segments without labels"
+        },
+        {
+          "id": "b",
+          "label": "Predicting house prices from labelled examples"
+        },
+        {
+          "id": "c",
+          "label": "Compressing images into fewer dimensions"
+        },
+        {
+          "id": "d",
+          "label": "Finding unusual transactions without any labels"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Supervised learning learns from examples paired with the expected answer.",
+      "section": 2
+    },
+    {
+      "id": "overfit",
+      "prompt": "A model is excellent on training data but poor on new data. It is:",
+      "options": [
+        {
+          "id": "a",
+          "label": "Underfitting"
+        },
+        {
+          "id": "b",
+          "label": "Overfitting"
+        },
+        {
+          "id": "c",
+          "label": "Well calibrated"
+        },
+        {
+          "id": "d",
+          "label": "Unsupervised"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Overfitting means the model memorised the training data instead of generalising.",
+      "section": 3
+    },
+    {
+      "id": "bias",
+      "prompt": "High bias usually leads to:",
+      "options": [
+        {
+          "id": "a",
+          "label": "Underfitting"
+        },
+        {
+          "id": "b",
+          "label": "Overfitting"
+        },
+        {
+          "id": "c",
+          "label": "Perfect accuracy"
+        },
+        {
+          "id": "d",
+          "label": "Data leakage"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A model that is too simple misses the structure of the data.",
+      "section": 3
+    },
+    {
+      "id": "regularisation",
+      "prompt": "Which technique helps against overfitting?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Adding more features without limit"
+        },
+        {
+          "id": "b",
+          "label": "Regularisation"
+        },
+        {
+          "id": "c",
+          "label": "Training longer without validation"
+        },
+        {
+          "id": "d",
+          "label": "Removing the test set"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Regularisation penalises overly complex models.",
+      "section": 4
+    },
+    {
+      "id": "hyperparameter",
+      "prompt": "Which of these is a hyperparameter rather than a learned parameter?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The weights of a linear regression model"
+        },
+        {
+          "id": "b",
+          "label": "The split thresholds learned inside a tree"
+        },
+        {
+          "id": "c",
+          "label": "The maximum depth of a decision tree"
+        },
+        {
+          "id": "d",
+          "label": "The bias term added by each neuron"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A hyperparameter is chosen before training and tuned on validation data, while weights, biases and split thresholds are learned during training.",
+      "section": 1
+    },
+    {
+      "id": "regression-task",
+      "prompt": "Predicting tomorrow's temperature in degrees is which kind of task?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Regression"
+        },
+        {
+          "id": "b",
+          "label": "Classification"
+        },
+        {
+          "id": "c",
+          "label": "Clustering"
+        },
+        {
+          "id": "d",
+          "label": "Reinforcement learning"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The target is a continuous number learned from labelled examples, so it is regression; predicting a category such as hot or cold would be classification.",
+      "section": 2
+    },
+    {
+      "id": "self-supervised",
+      "prompt": "How are large language models pre-trained?",
+      "options": [
+        {
+          "id": "a",
+          "label": "With reinforcement learning, from a reward given for each sentence"
+        },
+        {
+          "id": "b",
+          "label": "With clustering of sentences into groups of similar topics"
+        },
+        {
+          "id": "c",
+          "label": "With supervised learning on texts that people labelled by hand"
+        },
+        {
+          "id": "d",
+          "label": "With self-supervised learning, by predicting the next word of text"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Self-supervised learning creates the labels from the data itself: the next word of a sentence is the target, so huge amounts of unlabelled text can be used.",
+      "section": 2
+    },
+    {
+      "id": "lambda",
+      "prompt": "What usually happens when you increase the regularisation strength lambda of ridge regression?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model gets more flexible: bias falls and variance rises"
+        },
+        {
+          "id": "b",
+          "label": "The model gets simpler: bias rises and variance falls"
+        },
+        {
+          "id": "c",
+          "label": "Bias and variance both fall, so the test error always drops"
+        },
+        {
+          "id": "d",
+          "label": "Only the irreducible noise of the data is reduced"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A larger penalty on the weights gives a smoother, simpler model, which trades some extra bias for lower variance; too large a lambda leads to underfitting.",
+      "section": 4
+    },
+    {
+      "id": "reinforcement-learning",
+      "type": "SHORT_ANSWER",
+      "prompt": "Name the learning paradigm in which an agent learns by trial and error from rewards.",
+      "acceptedAnswers": [
+        "reinforcement learning",
+        "RL"
+      ],
+      "explanation": "No labelled answers are given: the agent tries actions and adjusts its behaviour according to the rewards it receives.",
+      "section": 2
+    },
+    {
+      "id": "learning-curve",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the plot that shows training and validation scores against the training set size?",
+      "acceptedAnswers": [
+        "learning curve",
+        "learning curves"
+      ],
+      "explanation": "Plotting both scores as the data grows reveals the diagnosis: two poor scores mean underfitting, a large persistent gap means overfitting.",
+      "section": 4
+    },
+    {
+      "id": "tf-labels",
+      "type": "TRUE_FALSE",
+      "prompt": "In supervised learning, every training example comes with the answer the model should predict.",
+      "correctOptionId": "true",
+      "explanation": "These answers are the labels; unsupervised learning finds structure in data without them.",
+      "section": 2
+    },
+    {
+      "id": "tf-more-features",
+      "type": "TRUE_FALSE",
+      "prompt": "Adding more features always makes a model more accurate on new data.",
+      "correctOptionId": "false",
+      "explanation": "Irrelevant or noisy features give the model more ways to fit noise, which can hurt its results on new data; useful features help, extra ones do not.",
+      "section": 3
+    }
+  ]
+}

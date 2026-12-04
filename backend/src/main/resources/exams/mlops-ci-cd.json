@@ -1,0 +1,243 @@
+{
+  "courseId": "mlops-ci-cd",
+  "questions": [
+    {
+      "id": "why",
+      "prompt": "What does CI/CD bring to ML projects?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Manual deployments with a checklist"
+        },
+        {
+          "id": "b",
+          "label": "Automated tests and repeatable deployments"
+        },
+        {
+          "id": "c",
+          "label": "Larger models trained on more GPUs"
+        },
+        {
+          "id": "d",
+          "label": "A guarantee that models never degrade in production"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Automation catches problems early and makes releases reliable.",
+      "section": 1
+    },
+    {
+      "id": "datatest",
+      "prompt": "Which test is specific to ML pipelines?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Checking the schema and value ranges of the input data"
+        },
+        {
+          "id": "b",
+          "label": "Checking that every function has a docstring"
+        },
+        {
+          "id": "c",
+          "label": "Counting the lines of code changed in each commit"
+        },
+        {
+          "id": "d",
+          "label": "Measuring the response time of the web pages after each release"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Data validation stops bad data before it reaches training or serving.",
+      "section": 2
+    },
+    {
+      "id": "gate",
+      "prompt": "What is a quality gate?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A rule that blocks a release if metrics fall below a threshold"
+        },
+        {
+          "id": "b",
+          "label": "A firewall that filters the requests sent to the model in production"
+        },
+        {
+          "id": "c",
+          "label": "A GPU type"
+        },
+        {
+          "id": "d",
+          "label": "A code formatter that runs before each commit"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A new model is promoted only if it meets the agreed metrics.",
+      "section": 4
+    },
+    {
+      "id": "auto",
+      "prompt": "What can trigger an automated retraining pipeline?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only a manual click from the data science team"
+        },
+        {
+          "id": "b",
+          "label": "A schedule, new data or detected drift"
+        },
+        {
+          "id": "c",
+          "label": "A change of office"
+        },
+        {
+          "id": "d",
+          "label": "Nothing"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Pipelines can retrain on a schedule or on events.",
+      "section": 1
+    },
+    {
+      "id": "invariance",
+      "prompt": "What does an invariance test check for a model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "That the model gives the same score on every run with any seed"
+        },
+        {
+          "id": "b",
+          "label": "That a meaningful change moves the prediction in the right direction"
+        },
+        {
+          "id": "c",
+          "label": "That the training data contains no missing values or wrong types"
+        },
+        {
+          "id": "d",
+          "label": "That an irrelevant change, such as a customer's name, leaves the prediction unchanged"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Invariance tests catch models that rely on features that should not matter. They are behavioural tests, run on known examples rather than on a whole test set.",
+      "section": 2
+    },
+    {
+      "id": "directional",
+      "prompt": "Which check is a directional test for a loan default model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Changing the applicant's name must not change the predicted risk"
+        },
+        {
+          "id": "b",
+          "label": "The model must reach an AUC above 0.80 on the fixed test set"
+        },
+        {
+          "id": "c",
+          "label": "Raising the applicant's debt must not lower the predicted default risk"
+        },
+        {
+          "id": "d",
+          "label": "The serving API must answer within 150 milliseconds at p95"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A directional test changes one meaningful input and checks that the prediction moves the expected way. It encodes domain knowledge that a single accuracy score can hide.",
+      "section": 2
+    },
+    {
+      "id": "champion",
+      "prompt": "Why should a quality gate compare the candidate with the champion instead of only using a fixed threshold?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Because a fixed threshold cannot be written in a CI pipeline"
+        },
+        {
+          "id": "b",
+          "label": "Because a candidate can pass the threshold yet be worse than the model in production"
+        },
+        {
+          "id": "c",
+          "label": "Because the champion is always retrained before each comparison"
+        },
+        {
+          "id": "d",
+          "label": "Because comparing with the champion makes the training run faster"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Good enough is not the goal: the candidate must be at least as good as the current model on the same test set. Otherwise, each release could slowly lower quality.",
+      "section": 4
+    },
+    {
+      "id": "fastci",
+      "prompt": "How should training be handled in the checks that run on every pull request?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Use small samples and fixed seeds, and leave full training to a scheduled pipeline"
+        },
+        {
+          "id": "b",
+          "label": "Run the full training on all the data so that every result is final"
+        },
+        {
+          "id": "c",
+          "label": "Skip all model tests and only check the formatting of the code"
+        },
+        {
+          "id": "d",
+          "label": "Retrain the production model and deploy it if the tests pass"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Fast pull request checks give quick feedback without blocking developers. Expensive full training belongs in a separate, scheduled continuous training pipeline.",
+      "section": 2
+    },
+    {
+      "id": "continuous-training",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the automated loop that retrains the model on a schedule or when new data arrives?",
+      "acceptedAnswers": [
+        "continuous training",
+        "CT"
+      ],
+      "explanation": "Continuous training sits between CI and CD: it pulls fresh data, retrains, evaluates and registers a candidate model.",
+      "section": 1
+    },
+    {
+      "id": "staging",
+      "type": "SHORT_ANSWER",
+      "prompt": "To which environment does the CD part deploy a new serving image first, to run integration and smoke tests before production?",
+      "acceptedAnswers": [
+        "staging",
+        "staging environment"
+      ],
+      "explanation": "Staging mirrors production closely enough to catch problems before users see them, and only then is the version promoted.",
+      "section": 3
+    },
+    {
+      "id": "tf-pinned-versions",
+      "type": "TRUE_FALSE",
+      "prompt": "Pinning the versions of dependencies makes a training pipeline easier to reproduce in CI.",
+      "correctOptionId": "true",
+      "explanation": "With fixed versions, CI installs the same libraries every time, so a result does not change just because a package was updated.",
+      "section": 4
+    },
+    {
+      "id": "tf-untestable",
+      "type": "TRUE_FALSE",
+      "prompt": "Because ML models are statistical, their code cannot be tested automatically.",
+      "correctOptionId": "false",
+      "explanation": "Data processing, feature code and model behaviour can all be tested: unit tests, data checks and behavioural tests run in CI.",
+      "section": 2
+    }
+  ]
+}

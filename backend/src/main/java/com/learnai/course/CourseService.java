@@ -6,6 +6,10 @@ import com.learnai.roadmap.RoadmapResponse.StepView;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
 import java.util.List;
+import org.bson.Document;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
 
@@ -15,22 +19,64 @@ public class CourseService {
 
     private final RoadmapService roadmapService;
     private final CourseContentRepository contentRepository;
+    private final CourseReadingService readingService;
+    private final CourseReviews reviews;
+    private final MongoTemplate mongo;
 
-    public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository) {
+    public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
+                         CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo) {
+        this.reviews = reviews;
+        this.mongo = mongo;
         this.roadmapService = roadmapService;
         this.contentRepository = contentRepository;
+        this.readingService = readingService;
     }
 
     /**
      * Renvoie le cours et ses sections s'il est accessible à l'apprenant (le contenu n'est lu qu'après le
-     * contrôle d'accès).
+     * contrôle d'accès), avec les sections déjà lues par l'apprenant.
      *
-     * @throws CourseNotFoundException cours inconnu de la roadmap
+     * Le cours est cherché dans la roadmap qui le contient ({@link RoadmapService#roadmapForCourse}).
+     *
+     * @throws CourseNotFoundException cours inconnu
      * @throws CourseLockedException   cours verrouillé (modules prérequis non validés)
      */
     public CourseResponse courseFor(String userId, String courseId) {
-        return find(roadmapService.roadmapFor(userId), courseId,
-                id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()));
+        return find(roadmapService.roadmapForCourse(userId, courseId), courseId,
+                id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()))
+                .withReadSections(readingService.readSections(userId, courseId))
+                .withReview(reviews.of(courseId));
+    }
+
+    /**
+     * Récapitulatif du cours (story #94) : même contrôle d'accès que {@link #courseFor} (404/403), puis seulement
+     * les titres et points clés des sections, lus par projection (le Markdown n'est pas chargé).
+     *
+     * @throws CourseNotFoundException cours inconnu
+     * @throws CourseLockedException   cours verrouillé
+     */
+    public CourseTakeaways takeawaysFor(String userId, String courseId) {
+        AccessibleCourse access = requireAccessible(roadmapService.roadmapForCourse(userId, courseId), courseId);
+        CourseView course = access.course();
+        return new CourseTakeaways(course.id(), access.step().id(), access.step().title(), course.order(),
+                course.title(), course.status(), takeawaysOf(course.id()),
+                readingService.readSections(userId, courseId));
+    }
+
+    private List<CourseTakeaways.SectionTakeaways> takeawaysOf(String courseId) {
+        Query query = Query.query(Criteria.where("_id").is(courseId));
+        query.fields().include("sections.order", "sections.title", "sections.keyTakeaways");
+        Document content = mongo.findOne(query, Document.class, mongo.getCollectionName(CourseContent.class));
+        return content == null ? List.of() : takeaways(content.getList("sections", Document.class, List.of()));
+    }
+
+    /** Sections (documents projetés) -> points clés, dans l'ordre des numéros (fonction pure). */
+    static List<CourseTakeaways.SectionTakeaways> takeaways(List<Document> sections) {
+        return sections.stream()
+                .map(s -> new CourseTakeaways.SectionTakeaways(s.getInteger("order", 0), s.getString("title"),
+                        s.getList("keyTakeaways", String.class, List.of())))
+                .sorted(java.util.Comparator.comparingInt(CourseTakeaways.SectionTakeaways::order))
+                .toList();
     }
 
     /**
@@ -60,9 +106,8 @@ public class CourseService {
         StepView step = access.step();
         CourseView course = access.course();
         List<CourseSection> sections = sectionsOf.apply(course.id());
-        int reading = sections.stream().mapToInt(CourseSection::readingMinutes).sum();
         return new CourseResponse(course.id(), step.id(), step.title(), course.order(), course.title(),
-                course.summary(), course.durationMinutes(), course.status(), reading, sections);
+                course.summary(), course.durationMinutes(), course.status(), sections, course.duration());
     }
 
     /** Cours accessible et l'étape (module) qui le contient. */

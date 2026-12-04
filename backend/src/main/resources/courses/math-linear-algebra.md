@@ -22,6 +22,13 @@ Geometrically, adding two vectors means placing them tip to tail:
 
 The **length** (or norm) of a vector is $\lVert \mathbf{v} \rVert = \sqrt{v_1^2 + \dots + v_n^2}$.
 
+### Key takeaways
+
+- A vector is an ordered list of numbers; in machine learning, each data point is a feature vector.
+- Vectors add component by component and can be scaled by a number.
+- Geometrically, adding two vectors means placing them tip to tail.
+- The norm of a vector is $\lVert \mathbf{v} \rVert = \sqrt{v_1^2 + \dots + v_n^2}$.
+
 ## Dot product and similarity
 
 The **dot product** multiplies matching components and sums the results:
@@ -43,6 +50,13 @@ print(cosine_similarity(np.array([1, 0]), np.array([1, 1])))  # 0.707...
 ```
 
 > **Remember:** dot product large and positive = vectors point the same way.
+
+### Key takeaways
+
+- The dot product multiplies matching components and sums them: $\mathbf{u} \cdot \mathbf{v} = \sum_i u_i v_i$.
+- The dot product measures alignment; cosine similarity normalises it by dividing by the norms.
+- Cosine similarity ranges from $-1$ (opposite) to $1$ (same direction).
+- Retrieval systems compare text embeddings with cosine similarity.
 
 ## Matrices
 
@@ -72,6 +86,8 @@ Key properties to memorise:
 
 ### Key takeaways
 
-1. Data points are vectors; layers are matrices.
-2. Dot product measures alignment; cosine similarity normalises it.
-3. Check shapes before multiplying: $(m \times n)(n \times p) = (m \times p)$.
+- Data points are vectors; layers are matrices, as in $\mathbf{y} = W\mathbf{x} + \mathbf{b}$.
+- Check shapes before multiplying: $(m \times n)(n \times p) = (m \times p)$.
+- Entry $(i, j)$ of $AB$ is the dot product of row $i$ of $A$ with column $j$ of $B$.
+- Order matters: $AB \neq BA$ in general, and $(AB)^\top = B^\top A^\top$.
+- The identity matrix leaves vectors unchanged: $I\mathbf{x} = \mathbf{x}$.

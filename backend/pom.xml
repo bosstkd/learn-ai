@@ -72,10 +72,27 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- csrf() des requêtes MockMvc (jeton CSRF exigé sur POST/PUT/PATCH/DELETE). -->
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- Serveur MongoDB en mémoire (Java pur) pour les tests d'intégration, sans Docker. -->
             <groupId>de.bwaldvogel</groupId>
             <artifactId>mongo-java-server</artifactId>
             <version>${mongo-java-server.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- Tests sur un vrai MongoDB (conteneur Docker) ; ignorés si Docker est absent. Version gérée par Spring Boot. -->
+            <groupId>org.testcontainers</groupId>
+            <artifactId>mongodb</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -88,4 +105,28 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Découpage Markdown commun (ProseMarkdown) au test de langue (EnglishText) et au projet content-check :
+             artefact de la bibliothèque autonome ../prose-markdown, construite dans le réacteur racine (depuis la racine :
+             mvn -pl backend -am test, aucune installation préalable),
+             dépendance de TEST seulement (absente du jar livré). Inactif avec -Dmaven.test.skip=true (image Docker :
+             contexte de construction = backend/ seul, tests non compilés). -->
+        <profile>
+            <id>language-tests</id>
+            <activation>
+                <property>
+                    <name>!maven.test.skip</name>
+                </property>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>com.learnai</groupId>
+                    <artifactId>learn-ai-prose-markdown</artifactId>
+                    <version>1.0.0</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 </project>

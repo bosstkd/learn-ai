@@ -9,12 +9,14 @@ RUN BASE_HREF="$BASE_HREF" npm run build
 
 # Étape 2 : Nginx sert l'interface, relaie /api vers le backend et termine TLS si TLS_ENABLED=true
 FROM nginx:1.27-alpine
-# openssl : génération d'un certificat autosigné de recette si aucun certificat n'est fourni.
-RUN apk add --no-cache openssl \
+# openssl : certificat autosigné de recette si aucun certificat n'est fourni, et contrôle du certificat (HSTS).
+# /var/www/acme : défis ACME HTTP-01 (volume partagé avec le service « acme »).
+RUN apk add --no-cache openssl ca-certificates \
     && rm -f /etc/nginx/conf.d/default.conf \
-    && mkdir -p /etc/nginx/learnai /etc/nginx/certs
+    && mkdir -p /etc/nginx/learnai /etc/nginx/certs /var/www/acme
 COPY nginx/locations.conf nginx/http.conf nginx/https.conf /etc/nginx/learnai/
 COPY --chmod=755 nginx/40-learnai-site.sh /docker-entrypoint.d/40-learnai-site.sh
+COPY --chmod=755 nginx/learnai-cert-watch.sh /usr/local/bin/learnai-cert-watch.sh
 COPY --from=build /build/dist /usr/share/nginx/html
 ENV TLS_ENABLED=false
 EXPOSE 8080 8443

@@ -37,6 +37,50 @@ public class User {
     /** Date du dernier envoi d'email de vérification (délai minimal entre deux envois). */
     private Instant verificationSentAt;
 
+    /** Dernier changement de mot de passe ({@code null} = jamais changé). */
+    private Instant passwordChangedAt;
+
+    /**
+     * Version de la règle de mot de passe ({@code PasswordPolicy.VERSION}) que le mot de passe actuel respecte,
+     * constatée à l'inscription, au changement de mot de passe ou à une connexion ; {@code null} = jamais vérifiée
+     * (compte antérieur : la longueur d'un mot de passe ne se lit pas dans son hash BCrypt).
+     */
+    private Integer passwordPolicyVersion;
+
+    /**
+     * Dernier envoi de l'avis « un compte existe déjà » (tentative d'inscription avec l'email d'un compte
+     * vérifié) : délai minimal entre deux avis.
+     */
+    private Instant accountNoticeSentAt;
+
+    /** SHA-256 (hex) du jeton de réinitialisation du mot de passe en cours ; le jeton en clair n'est jamais stocké. */
+    @Indexed(sparse = true, name = "ix_users_password_reset_token")
+    private String passwordResetTokenHash;
+
+    private Instant passwordResetExpiresAt;
+
+    /** Dernier envoi d'un lien de réinitialisation (délai minimal entre deux envois). */
+    private Instant passwordResetSentAt;
+
+    /**
+     * Fuseau horaire IANA de l'apprenant (story #94), qui définit son « jour » de révision des flashcards ; envoyé
+     * par le navigateur (en-tête {@link LearnerTimeZones#HEADER}) et retenu à chaque révision. {@code null} =
+     * fuseau par défaut de l'instance ({@code app.flashcards.day-zone}).
+     */
+    private String timeZone;
+
+    /** Entrée en vigueur de {@link #timeZone} après un changement (story #99) ; {@code null} = depuis toujours. */
+    private Instant timeZoneSince;
+
+    /**
+     * Fuseau déclaré par le navigateur, DIFFÉRENT du fuseau retenu, en attente (story #99) : il ne s'applique qu'à
+     * partir de {@link #pendingTimeZoneAt} (début du jour suivant de l'ancien fuseau), voir
+     * {@link LearnerTimeZones#decide}.
+     */
+    private String pendingTimeZone;
+
+    private Instant pendingTimeZoneAt;
+
     protected User() {
     }
 
@@ -89,6 +133,69 @@ public class User {
         this.verificationTokenHash = tokenHash;
         this.verificationSentAt = sentAt;
         this.verificationExpiresAt = expiresAt;
+    }
+
+    /** Nouveau mot de passe (hash BCrypt). */
+    public void changePassword(String passwordHash, Instant at) {
+        this.passwordHash = passwordHash;
+        this.passwordChangedAt = at;
+    }
+
+    public Instant getAccountNoticeSentAt() {
+        return accountNoticeSentAt;
+    }
+
+    public void markAccountNoticeSent(Instant at) {
+        this.accountNoticeSentAt = at;
+    }
+
+    public String getPasswordResetTokenHash() {
+        return passwordResetTokenHash;
+    }
+
+    public Instant getPasswordResetExpiresAt() {
+        return passwordResetExpiresAt;
+    }
+
+    public Instant getPasswordResetSentAt() {
+        return passwordResetSentAt;
+    }
+
+    /** Nouveau lien de réinitialisation (jeton haché) valable jusqu'à {@code expiresAt} ; le précédent est périmé. */
+    public void requirePasswordReset(String tokenHash, Instant sentAt, Instant expiresAt) {
+        this.passwordResetTokenHash = tokenHash;
+        this.passwordResetSentAt = sentAt;
+        this.passwordResetExpiresAt = expiresAt;
+    }
+
+    /** Version de la règle de mot de passe vérifiée (0 = jamais vérifiée). */
+    public int getPasswordPolicyVersion() {
+        return passwordPolicyVersion == null ? 0 : passwordPolicyVersion;
+    }
+
+    /** Le mot de passe actuel respecte la règle de cette version (constaté sur le mot de passe en clair). */
+    public void markPasswordPolicyChecked(int version) {
+        this.passwordPolicyVersion = version;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
+    }
+
+    public Instant getTimeZoneSince() {
+        return timeZoneSince;
+    }
+
+    public String getPendingTimeZone() {
+        return pendingTimeZone;
+    }
+
+    public Instant getPendingTimeZoneAt() {
+        return pendingTimeZoneAt;
+    }
+
+    public Instant getPasswordChangedAt() {
+        return passwordChangedAt;
     }
 
     /** Email confirmé : le jeton est consommé (usage unique). */

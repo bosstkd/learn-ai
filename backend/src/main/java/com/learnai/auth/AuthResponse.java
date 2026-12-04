@@ -8,7 +8,12 @@ import java.time.Instant;
  */
 public record AuthResponse(UserView user, Instant expiresAt) {
 
-    public record UserView(String id, String email) {
+    /** {@code admin} (story #102) : compte administrateur ({@code ADMIN_EMAILS}), affiche l'écran « Admin ». */
+    public record UserView(String id, String email, boolean admin) {
+
+        public UserView(String id, String email) {
+            this(id, email, false);
+        }
     }
 
     /** Résultat interne d'une authentification : jeton à poser en cookie + utilisateur. */

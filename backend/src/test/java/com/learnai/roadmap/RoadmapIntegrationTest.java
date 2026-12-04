@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.ProgressStatus;
 import com.learnai.roadmap.RoadmapDefinition.CourseDefinition;
 import com.learnai.roadmap.RoadmapDefinition.StepDefinition;
 import com.learnai.support.InMemoryMongo;
@@ -173,7 +172,7 @@ class RoadmapIntegrationTest {
             steps.add(new StepDefinition("perf-step-" + s, "Step " + s, "Description " + s,
                     IntStream.rangeClosed(1, count)
                             .mapToObj(c -> new CourseDefinition("perf-" + step + "-" + c, "Course " + step + "." + c,
-                                    "Summary", 30))
+                                    "Summary"))
                             .toList()));
         }
         seeder.load(new RoadmapDefinition(RoadmapService.DEFAULT_ROADMAP_ID, "Perf roadmap", "desc", steps));
@@ -189,7 +188,7 @@ class RoadmapIntegrationTest {
                 .andExpect(jsonPath("$.steps.length()").value(6))
                 .andExpect(jsonPath("$.steps[0].courses[0].status").value("VALIDATED"))
                 .andExpect(jsonPath("$.steps[0].courses[2].status").value("AVAILABLE"))
-                .andExpect(jsonPath("$.steps[0].courses[2].durationMinutes").value(30))
+                .andExpect(jsonPath("$.steps[0].courses[2].durationMinutes").value(0)) // pas de contenu
                 .andExpect(jsonPath("$.steps[5].courses[15].status").value("LOCKED"));
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
         assertThat(elapsedMs).isLessThan(2000);

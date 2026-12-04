@@ -1,5 +1,7 @@
 package com.learnai.progress;
 
+import com.learnai.roadmap.ProgressStatus;
+
 import com.learnai.support.Accounts;
 import com.learnai.support.RecordingMailer;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -144,8 +146,8 @@ class ModuleUnlockIntegrationTest {
                 .andExpect(jsonPath("$.status").value("AVAILABLE"));
         // Machine Learning requiert aussi Mathematics.
         getCourse(ada[1], "ml-fundamentals").andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errors.length()").value(4))
-                .andExpect(jsonPath("$.errors.math-statistics").value("Statistics"));
+                .andExpect(jsonPath("$.missingPrerequisites.length()").value(4))
+                .andExpect(jsonPath("$.missingPrerequisites[?(@.courseId == 'math-statistics')].courseTitle").value("Statistics"));
 
         assertThat(passAll(ada[0], MATHS).unlockedSteps()).extracting(UnlockedStep::id)
                 .containsExactly("machine-learning");
@@ -169,8 +171,8 @@ class ModuleUnlockIntegrationTest {
             progressRepository.save(new CourseProgress(ada[0], id, ProgressStatus.VALIDATED, Instant.now()));
         }
         getCourse(ada[1], "ml-fundamentals").andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errors.length()").value(4))
-                .andExpect(jsonPath("$.errors.python-basics").value("Python Basics"));
+                .andExpect(jsonPath("$.missingPrerequisites.length()").value(4))
+                .andExpect(jsonPath("$.missingPrerequisites[?(@.courseId == 'python-basics')].courseTitle").value("Python Basics"));
 
         assertThat(passAll(ada[0], PYTHON).unlockedSteps()).extracting(UnlockedStep::id)
                 .containsExactly("machine-learning");
@@ -189,16 +191,14 @@ class ModuleUnlockIntegrationTest {
     }
 
     @Test
-    void examValidationOverridesAPlacementValidationAndIsIdempotent() throws Exception {
+    void examValidationUpdatesTheStartedDocumentAndIsIdempotent() throws Exception {
         String[] ada = registerLearner("ada@example.com");
-        progressRepository.save(new CourseProgress(ada[0], "python-basics", ProgressStatus.VALIDATED, Instant.now(),
-                ProgressSource.PLACEMENT));
+        progressRepository.save(new CourseProgress(ada[0], "python-basics", ProgressStatus.STARTED, Instant.now()));
         progressService.validateByExam(ada[0], "python-basics");
         progressService.validateByExam(ada[0], "python-basics");
         List<CourseProgress> saved = progressRepository.findByUserId(ada[0]);
         assertThat(saved).hasSize(1);
         assertThat(saved.get(0).getStatus()).isEqualTo(ProgressStatus.VALIDATED);
-        assertThat(saved.get(0).getSource()).isEqualTo(ProgressSource.LEARNING);
     }
 
     @Test

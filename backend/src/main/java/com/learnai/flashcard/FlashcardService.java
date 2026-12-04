@@ -1,0 +1,180 @@
+package com.learnai.flashcard;
+
+import com.learnai.roadmap.RoadmapResponse;
+import com.learnai.roadmap.RoadmapService;
+import com.learnai.roadmap.Status;
+import com.learnai.user.LearnerTimeZones;
+import com.learnai.user.LearnerZone;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.stereotype.Service;
+
+/**
+ * Révisions par répétition espacée (story #24). Le paquet d'un apprenant n'est pas stocké : il est DÉDUIT des cours
+ * validés (par examen ou positionnement) de la roadmap — les cartes d'un cours y entrent dès qu'il est validé,
+ * nouvelles donc dues tout de suite. Seul l'état SM-2 de chaque carte révisée est écrit
+ * ({@code flashcard_review_states}, un document par apprenant+carte, écriture conditionnelle).
+ */
+@Service
+public class FlashcardService {
+
+    private final FlashcardRepository cards;
+    private final ReviewStateRepository states;
+    private final FlashcardRoadmapState deck;
+    private final RoadmapService roadmaps;
+    private final MongoTemplate mongo;
+    private final Clock clock;
+    private final LearnerTimeZones zones;
+    private final NewCardQuota quota;
+    private final FlashcardStateBackups backups;
+
+    public FlashcardService(FlashcardRepository cards, ReviewStateRepository states, FlashcardRoadmapState deck,
+                            RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones,
+                            NewCardQuota quota, FlashcardStateBackups backups) {
+        this.quota = quota;
+        this.backups = backups;
+        this.cards = cards;
+        this.states = states;
+        this.deck = deck;
+        this.roadmaps = roadmaps;
+        this.mongo = mongo;
+        this.clock = clock;
+        this.zones = zones;
+    }
+
+    /** Session du jour (fuseau par défaut ou retenu pour l'apprenant). */
+    public DueFlashcards due(String userId, String roadmapId) {
+        return due(userId, roadmapId, null);
+    }
+
+    /**
+     * Session du jour : cartes dues des cours validés de la roadmap (défaut si absente), « jour » du fuseau
+     * {@code timeZone} (en-tête du navigateur ; absent = fuseau retenu pour l'apprenant) ; 4 ou 5 requêtes.
+     * Story #101 : la réponse signale un changement de fuseau EN ATTENTE ({@link DueFlashcards#timeZone()}).
+     *
+     * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
+     */
+    public DueFlashcards due(String userId, String roadmapId, String timeZone) {
+        LearnerTimeZones.Status zoneStatus = zones.status(userId, timeZone);
+        LearnerZone zone = zoneStatus.effective();
+        String id = RoadmapService.roadmapIdOrDefault(roadmapId);
+        RoadmapResponse roadmap = roadmaps.progressOf(userId, id);
+        List<String> validated = RoadmapService.validatedCourseIds(roadmap);
+        Map<String, String> titles = new HashMap<>();
+        roadmap.steps().forEach(s -> s.courses().forEach(c -> titles.put(c.id(), c.title())));
+        FlashcardDeck.Session session = deck.session(userId, validated, zone);
+        List<FlashcardDeck.DueCard> due = session.cards();
+        Instant now = clock.instant();
+        List<DueFlashcards.CardView> views = due.stream()
+                .map(d -> DueFlashcards.CardView.of(d, titles.get(d.card().courseId()), now))
+                .toList();
+        long fresh = due.stream().filter(d -> d.state() == null).count();
+        return new DueFlashcards(id, views.size(), (int) fresh, validated.size(), views, session.newLater(),
+                deck.newPerDay(), DueFlashcards.TimeZoneView.of(zoneStatus));
+    }
+
+    public ReviewOutcome review(String userId, String cardId, String ratingValue) {
+        return review(userId, cardId, ratingValue, null);
+    }
+
+    /**
+     * Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine échéance (SM-2), au minuit du fuseau
+     * {@code timeZone} (en-tête du navigateur, retenu pour l'apprenant ; absent = fuseau retenu ou par défaut).
+     * Note sous GOOD : la carte est aussi à répéter dans la séance du jour ({@code repeatToday}, {@code card}).
+     * Une répétition du jour ne change pas l'état SM-2 (intervalle, facteur, échéance) : GOOD/EASY la termine,
+     * AGAIN/HARD la fait revenir encore.
+     *
+     * @throws InvalidRatingException note absente ou inconnue (400)
+     * @throws FlashcardNotFoundException carte inconnue (404)
+     * @throws FlashcardNotInDeckException cours de la carte non validé (403)
+     * @throws FlashcardNotDueException carte pas encore due, révisée au même moment ailleurs, ou nouvelle carte
+     *                                   alors que le plafond journalier de nouvelles cartes est atteint (409)
+     * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
+     */
+    public ReviewOutcome review(String userId, String cardId, String ratingValue, String timeZone) {
+        Rating rating = Rating.parse(ratingValue).orElseThrow(InvalidRatingException::new);
+        LearnerTimeZones.parse(timeZone); // 400 avant toute lecture
+        Flashcard card = cards.findById(cardId).filter(Flashcard::active).orElseThrow(FlashcardNotFoundException::new);
+        RoadmapResponse roadmap = roadmaps.roadmapForCourse(userId, card.courseId());
+        if (!RoadmapService.validatedCourseIds(roadmap).contains(card.courseId())) {
+            throw new FlashcardNotInDeckException();
+        }
+        Instant now = clock.instant();
+        String key = ReviewState.key(userId, cardId);
+        ReviewState current = states.findById(key).orElse(null);
+        if (current != null && !current.isDue(now)) {
+            throw new FlashcardNotDueException(current.dueAt());
+        }
+        LearnerZone learnerZone = zones.remember(userId, timeZone);
+        ZoneId zone = learnerZone.zone();
+        // Nouvelle carte : place du jour réservée ATOMIQUEMENT (story #98), avant l'écriture de l'état.
+        if (current == null && !quota.reserve(userId, cardId, learnerZone, deck.newPerDay())) {
+            throw new FlashcardNotDueException(learnerZone.nextDayStart(now));
+        }
+        ReviewState updated = current != null && current.isRepeat(now)
+                ? repeated(current, rating, now)
+                : scheduled(current, key, userId, card, rating, now, zone);
+        if (current == null) {
+            try {
+                mongo.insert(updated);
+            } catch (DuplicateKeyException e) { // première révision simultanée : l'autre a gagné (et garde la place)
+                throw new FlashcardNotDueException(states.findById(key).map(ReviewState::dueAt).orElse(null));
+            } catch (RuntimeException e) {
+                if (!states.existsById(key)) {
+                    quota.release(userId, cardId, learnerZone); // rien d'enregistré : la place est rendue
+                }
+                throw e;
+            }
+        } else {
+            Query unchanged = Query.query(Criteria.where("_id").is(key).and("reviews").is(current.reviews()));
+            if (mongo.findAndReplace(unchanged, updated) == null) {
+                throw new FlashcardNotDueException(states.findById(key).map(ReviewState::dueAt).orElse(null));
+            }
+        }
+        backups.save(updated); // story #100 : copie de secours (déploiement progressif)
+        boolean repeatToday = updated.isRepeat(now);
+        DueFlashcards.CardView again = repeatToday
+                ? DueFlashcards.CardView.of(card, updated, courseTitle(roadmap, card.courseId()), now) : null;
+        return new ReviewOutcome(cardId, rating, updated.repetitions(), updated.intervalDays(),
+                updated.easeFactor(), updated.dueAt(), now, repeatToday, again);
+    }
+
+    /** Révision programmée (SM-2) ; note sous GOOD => répétition jusqu'à la fin du jour. */
+    private static ReviewState scheduled(ReviewState current, String key, String userId, Flashcard card,
+                                         Rating rating, Instant now, ZoneId zone) {
+        Sm2.State next = Sm2.next(current == null ? Sm2.State.NEW : current.sm2(), rating);
+        return new ReviewState(key, userId, card.id(), card.courseId(), next.repetitions(),
+                next.intervalDays(), next.easeFactor(), Sm2.dueAt(now, next.intervalDays(), zone), now, rating,
+                current == null ? 1 : current.reviews() + 1, current == null ? now : current.introducedAt(),
+                Sm2.repeatToday(rating) ? Sm2.endOfDay(now, zone) : null);
+    }
+
+    /** Répétition du jour : état SM-2 et échéance inchangés ; GOOD/EASY termine la répétition. */
+    private static ReviewState repeated(ReviewState current, Rating rating, Instant now) {
+        return new ReviewState(current.id(), current.userId(), current.cardId(), current.courseId(),
+                current.repetitions(), current.intervalDays(), current.easeFactor(), current.dueAt(), now, rating,
+                current.reviews() + 1, current.introducedAt(), Sm2.repeatToday(rating) ? current.repeatUntil() : null);
+    }
+
+    private static String courseTitle(RoadmapResponse roadmap, String courseId) {
+        return roadmap.steps().stream().flatMap(s -> s.courses().stream()).filter(c -> c.id().equals(courseId))
+                .map(RoadmapResponse.CourseView::title).findFirst().orElse(null);
+    }
+
+    /**
+     * Résultat d'une révision : nouvel état SM-2 et prochaine échéance ; {@code repeatToday} : la carte revient
+     * dans la séance du jour, {@code card} = la carte à remettre en fin de séance (null sinon).
+     */
+    public record ReviewOutcome(String cardId, Rating rating, int repetitions, int intervalDays, double easeFactor,
+                                Instant dueAt, Instant reviewedAt, boolean repeatToday,
+                                DueFlashcards.CardView card) {
+    }
+}

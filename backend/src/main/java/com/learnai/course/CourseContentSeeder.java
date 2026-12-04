@@ -1,6 +1,7 @@
 package com.learnai.course;
 
 import com.learnai.roadmap.CourseRepository;
+import com.learnai.roadmap.RoadmapCatalog;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -33,16 +34,18 @@ public class CourseContentSeeder implements ApplicationRunner {
 
     private final CourseContentRepository contentRepository;
     private final CourseRepository courseRepository;
+    private final RoadmapCatalog catalog;
     private final ResourcePatternResolver resolver;
     private final String pattern;
     private final boolean enabled;
 
     public CourseContentSeeder(CourseContentRepository contentRepository, CourseRepository courseRepository,
-                               ResourcePatternResolver resolver,
+                               RoadmapCatalog catalog, ResourcePatternResolver resolver,
                                @Value("${app.courses.content-pattern}") String pattern,
                                @Value("${app.roadmap.seed-enabled}") boolean enabled) {
         this.contentRepository = contentRepository;
         this.courseRepository = courseRepository;
+        this.catalog = catalog;
         this.resolver = resolver;
         this.pattern = pattern;
         this.enabled = enabled;
@@ -77,6 +80,7 @@ public class CourseContentSeeder implements ApplicationRunner {
         markdownByCourse.forEach((id, md) -> contents.add(new CourseContent(id, CourseMarkdown.split(id, md))));
         contentRepository.saveAll(contents);
         contentRepository.deleteByIdNotIn(markdownByCourse.keySet());
+        catalog.evict(); // la durée des cours (calculée à partir du contenu) a pu changer
         for (String id : markdownByCourse.keySet()) {
             if (!courseRepository.existsById(id)) {
                 log.warn("Course content '{}' does not match any course of the roadmap.", id);

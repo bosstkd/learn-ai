@@ -21,9 +21,34 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+      # Docker est disponible sur le runner : RealMongoIntegrationTest s'exécute sur un vrai MongoDB 7 (Testcontainers).
+      # Réacteur racine (pom.xml) : prose-markdown (dépendance de test) construite avec le backend, sans install.
       - name: Tests et packaging
-        working-directory: backend
-        run: mvn -B verify
+        run: mvn -B -pl prose-markdown,backend verify
+      # Même commande qu'en local sans Docker : mongod téléchargé (SHA-256 vérifié) et démarré par le script.
+      - name: Tests sur vrai MongoDB 4.4 (image par défaut des machines sans AVX), sans Docker
+        run: REAL_MONGO_VERSION=4.4 bash scripts/real-mongo-tests.sh
+      # Chemin 7.0 du même script (celui des postes avec AVX) : le binaire local est réellement vérifié ici.
+      - name: Tests sur vrai MongoDB 7.0 (script local, sans Docker)
+        run: REAL_MONGO_VERSION=7.0 bash scripts/real-mongo-tests.sh
+
+  content:
+    name: Cours (grammaire, style, orthographe - LanguageTool)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      # Projet Maven séparé : LanguageTool n'entre ni dans l'image ni dans le classpath du backend.
+      - name: Contrôle rédactionnel des cours et examens (réacteur racine, avec prose-markdown)
+        run: mvn -B -pl content-check -am verify
+      - name: Syntaxe des exemples de code des cours
+        run: python3 -I scripts/check-code-blocks.py
+      - name: État du registre de relecture (relecture humaine avant diffusion publique)
+        run: python3 scripts/course-review.py check --strict-triage
 
   frontend:
     name: Frontend (Vitest)
@@ -44,6 +69,9 @@ jobs:
       - name: Build
         working-directory: frontend
         run: BASE_HREF=/test/learn-ai/ npm run build
+      - name: Découpage du bundle (KaTeX et langages à la demande)
+        working-directory: frontend
+        run: npm run check:bundle
 
   deployment:
     name: Configuration de déploiement
@@ -53,30 +81,81 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Tests de la configuration (compose, Nginx, TLS)
-        run: node --test deploy-tests/*.test.mjs
+          cache: npm
+          cache-dependency-path: deploy-tests/package-lock.json
+      - name: Dépendances des tests (parseur YAML)
+        run: npm ci --prefix deploy-tests --no-audit --no-fund
+      # Vrai nginx (nginx -t, site servi), vrai certbot contre Pebble (autorité ACME de test) : même commande
+      # qu'en local (devpilot-verify.sh) ; outils manquants = échec (REQUIRE_REAL_TOOLS=1).
+      - name: Tests de la configuration (compose, Nginx réel, TLS, ACME réel avec Pebble)
+        run: |
+          eval "$(python3 scripts/deploy-test-tools.py --acme)"
+          REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 
   images:
-    name: Images Docker
-    needs: [backend, frontend, deployment]
+    name: Images Docker (${{ matrix.mongo }})
+    needs: [backend, content, frontend, deployment]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 4.4 : défaut (machines sans AVX) ; 7 : cible sur infrastructure compatible.
+        mongo: ["mongo:4.4", "mongo:7"]
+    env:
+      MONGO_IMAGE: ${{ matrix.mongo }}
+    steps:
+      - uses: actions/checkout@v4
+      # Même script que sur un poste de développement : compose valides, démarrage jusqu'à « healthy », HTTPS,
+      # redirection 301, cookie CSRF Secure, POST sans jeton refusé, pile devpilot (préfixe), puis nettoyage.
+      - name: Démarrage et contrôles (HTTPS, redirection, CSRF, devpilot)
+        shell: bash
+        run: bash scripts/docker-smoke-test.sh 2>&1 | tee smoke-report.txt
+      # Trace de chaque exécution réelle du script (succès comme échec).
+      - name: Rapport du contrôle de démarrage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report-${{ strategy.job-index }}
+          path: smoke-report.txt
+
+  # Montée de version RÉELLE des données 4.4 -> 5.0 -> 6.0 -> 7.0 (scripts/mongo-upgrade.sh) avec de vraies images
+  # MongoDB (le runner a AVX), données au format de l'application contrôlées après coup en 7.0.
+  mongo-upgrade:
+    name: Montée de version MongoDB 4.4 -> 7.0 (réelle)
+    needs: [deployment]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validation des fichiers compose
+      - name: Montée de version réelle et contrôle des données
+        run: bash scripts/mongo-upgrade-test.sh
+
+  # Critère « tableau de bord en moins de 2 s avec 100 modules » dans un vrai navigateur (Chromium), sur la pile
+  # complète (Nginx HTTPS, backend, vrai MongoDB 7) : roadmap de 100 modules chargée par e2e/docker-compose.e2e.yml.
+  e2e:
+    name: Navigateur de bout en bout (Playwright)
+    needs: [backend, frontend, deployment]
+    runs-on: ubuntu-latest
+    env:
+      MONGO_IMAGE: mongo:7
+      COMPOSE_FILES: -f docker-compose.yml -f e2e/docker-compose.e2e.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Installation de Playwright et Chromium
+        working-directory: e2e
         run: |
-          docker compose -f docker-compose.yml config --quiet
-          docker compose -f docker-compose.devpilot.yml config --quiet
-      - name: Construction des images
-        run: docker compose -f docker-compose.yml build
-      - name: Démarrage et contrôle de santé (HTTPS)
-        run: |
-          docker compose -f docker-compose.yml up -d --wait --wait-timeout 300
-          curl -fsSk https://localhost/api/health
-          curl -fsSk https://localhost/ -o /dev/null
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "301"
-      - name: Journaux en cas d'échec
-        if: failure()
-        run: docker compose -f docker-compose.yml logs
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Test navigateur (pile Docker complète, client distant simulé, médiane)
+        env:
+          E2E_STACK: docker
+          E2E_BASE_URL: https://localhost
+        run: bash scripts/e2e.sh
+      # scripts/e2e.sh affiche les journaux de la pile en cas d'échec puis l'arrête (down -v).
       - name: Arrêt
         if: always()
-        run: docker compose -f docker-compose.yml down -v
+        run: docker compose $COMPOSE_FILES down -v

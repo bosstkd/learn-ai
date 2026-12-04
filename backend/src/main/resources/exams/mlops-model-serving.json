@@ -1,0 +1,243 @@
+{
+  "courseId": "mlops-model-serving",
+  "questions": [
+    {
+      "id": "online",
+      "prompt": "Which pattern suits predictions needed in real time for each user request?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Batch scoring once a month on all customers"
+        },
+        {
+          "id": "b",
+          "label": "Online serving behind an API"
+        },
+        {
+          "id": "c",
+          "label": "Manual predictions by an analyst"
+        },
+        {
+          "id": "d",
+          "label": "Retraining the model at each request"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Online serving answers each request with low latency.",
+      "section": 1
+    },
+    {
+      "id": "container",
+      "prompt": "Why package a model in a container?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To make the model faster than on a plain server"
+        },
+        {
+          "id": "b",
+          "label": "To ship the same environment everywhere"
+        },
+        {
+          "id": "c",
+          "label": "To hide the predictions from the users"
+        },
+        {
+          "id": "d",
+          "label": "To avoid writing tests"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Containers bundle code, model and dependencies for consistent deployments.",
+      "section": 3
+    },
+    {
+      "id": "canary",
+      "prompt": "What is a canary release?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sending a small share of traffic to the new model first"
+        },
+        {
+          "id": "b",
+          "label": "Deleting the old model as soon as the new one is ready"
+        },
+        {
+          "id": "c",
+          "label": "Training the new model on live production data"
+        },
+        {
+          "id": "d",
+          "label": "A logging format that records each prediction request and response"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Problems are detected on a small share of traffic before a full rollout.",
+      "section": 4
+    },
+    {
+      "id": "batch",
+      "prompt": "When is batch prediction a good choice?",
+      "options": [
+        {
+          "id": "a",
+          "label": "When each result is needed instantly, for every request"
+        },
+        {
+          "id": "b",
+          "label": "When predictions can be computed in advance"
+        },
+        {
+          "id": "c",
+          "label": "Never: online serving is always better"
+        },
+        {
+          "id": "d",
+          "label": "Only when the inputs are images"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Batch jobs are simple and cheap when latency does not matter.",
+      "section": 1
+    },
+    {
+      "id": "skew",
+      "prompt": "What is training-serving skew?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A model that receives more traffic than its server can handle"
+        },
+        {
+          "id": "b",
+          "label": "A gap between training time and the date of the first deployment"
+        },
+        {
+          "id": "c",
+          "label": "Preprocessing in production that differs from the one used in training"
+        },
+        {
+          "id": "d",
+          "label": "A canary release that sends too much traffic to the new version"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Skew silently lowers quality because the model receives features it was not trained on. Packaging the preprocessing with the model, as one pipeline object, prevents it.",
+      "section": 1
+    },
+    {
+      "id": "startup",
+      "prompt": "Why should a service load the model once at startup rather than inside the request handler?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Because the model file is deleted after the first prediction"
+        },
+        {
+          "id": "b",
+          "label": "Because loading at startup makes the predictions more accurate"
+        },
+        {
+          "id": "c",
+          "label": "Because FastAPI forbids reading files during a request"
+        },
+        {
+          "id": "d",
+          "label": "Because loading it for every request would make each call very slow"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Reading and deserialising a model takes far longer than a single prediction. Loading it once keeps latency low for every request that follows.",
+      "section": 2
+    },
+    {
+      "id": "shadow",
+      "prompt": "In a shadow deployment, what happens to the answers of the new model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They are logged and compared, but never returned to users"
+        },
+        {
+          "id": "b",
+          "label": "They are returned to a small share of users, such as 5%"
+        },
+        {
+          "id": "c",
+          "label": "They replace the old answers as soon as the new model starts"
+        },
+        {
+          "id": "d",
+          "label": "They are shown to half of the users to measure business impact"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The new model receives a copy of live traffic without any risk to users. Its outputs can be checked against the current model before any real rollout.",
+      "section": 4
+    },
+    {
+      "id": "idempotent",
+      "prompt": "What does it mean for a batch inference job to be idempotent?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It processes the whole dataset in one go to save memory"
+        },
+        {
+          "id": "b",
+          "label": "Running it twice for the same date gives the same, not duplicated, output"
+        },
+        {
+          "id": "c",
+          "label": "It only runs when a user explicitly asks for new predictions"
+        },
+        {
+          "id": "d",
+          "label": "It writes a new results file next to the old one on each run"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A job may be retried after a failure or rerun by mistake. Overwriting results for that date, rather than appending, keeps downstream tables correct.",
+      "section": 4
+    },
+    {
+      "id": "fastapi",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which Python web framework does the lesson use to wrap a model in an HTTP service that validates inputs with type hints?",
+      "acceptedAnswers": [
+        "FastAPI"
+      ],
+      "explanation": "FastAPI validates requests from type hints and generates documentation automatically, so bad inputs fail with a clear 422 error.",
+      "section": 2
+    },
+    {
+      "id": "blue-green",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which rollout strategy keeps the old version running alongside the new one so that a rollback is an instant switch?",
+      "acceptedAnswers": [
+        "blue-green deployment",
+        "blue-green",
+        "blue/green"
+      ],
+      "explanation": "In a blue-green deployment both versions stay ready, so traffic can be switched back at once if the new model misbehaves.",
+      "section": 4
+    },
+    {
+      "id": "tf-health-endpoint",
+      "type": "TRUE_FALSE",
+      "prompt": "A health endpoint lets the platform check that a model service is alive.",
+      "correctOptionId": "true",
+      "explanation": "The platform calls it regularly and restarts or stops routing traffic to an instance that does not answer.",
+      "section": 2
+    },
+    {
+      "id": "tf-skip-validation",
+      "type": "TRUE_FALSE",
+      "prompt": "Validating the input of a prediction API is unnecessary because the model can handle any value.",
+      "correctOptionId": "false",
+      "explanation": "Invalid or missing fields can produce silent nonsense predictions or crashes; the API should reject them with a clear error before calling the model.",
+      "section": 2
+    }
+  ]
+}

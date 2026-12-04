@@ -9,5 +9,7 @@ public interface UserRepository extends MongoRepository<User, String> {
 
     Optional<User> findByVerificationTokenHash(String verificationTokenHash);
 
+    Optional<User> findByPasswordResetTokenHash(String passwordResetTokenHash);
+
     boolean existsByEmail(String email);
 }

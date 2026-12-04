@@ -1,0 +1,243 @@
+{
+  "courseId": "python-basics",
+  "questions": [
+    {
+      "id": "types",
+      "prompt": "What is the type of the value 3.0 in Python?",
+      "options": [
+        {
+          "id": "a",
+          "label": "int"
+        },
+        {
+          "id": "b",
+          "label": "float"
+        },
+        {
+          "id": "c",
+          "label": "complex"
+        },
+        {
+          "id": "d",
+          "label": "bool"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A number written with a decimal point is a float, even when its fractional part is zero.",
+      "section": 2
+    },
+    {
+      "id": "range",
+      "prompt": "Which values does range(3) produce?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1, 2, 3"
+        },
+        {
+          "id": "b",
+          "label": "0, 1, 2, 3"
+        },
+        {
+          "id": "c",
+          "label": "0, 1, 2"
+        },
+        {
+          "id": "d",
+          "label": "1, 2"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "range(n) starts at 0 and stops before n.",
+      "section": 3
+    },
+    {
+      "id": "return",
+      "prompt": "What does a Python function return when it has no return statement?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0"
+        },
+        {
+          "id": "b",
+          "label": "An empty string"
+        },
+        {
+          "id": "c",
+          "label": "None"
+        },
+        {
+          "id": "d",
+          "label": "It raises an error"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Without an explicit return, a function returns None.",
+      "section": 4
+    },
+    {
+      "id": "why",
+      "prompt": "Why is Python the main language of AI engineering?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It is the fastest language for every task"
+        },
+        {
+          "id": "b",
+          "label": "Its libraries, such as NumPy, pandas and PyTorch"
+        },
+        {
+          "id": "c",
+          "label": "It is the only language that runs on GPUs"
+        },
+        {
+          "id": "d",
+          "label": "Its programs are compiled to machine code before they run"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Python is chosen for its rich scientific and machine learning ecosystem, not for raw speed.",
+      "section": 1
+    },
+    {
+      "id": "floor-division",
+      "prompt": "What does `7 // 2` evaluate to in Python?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`3`"
+        },
+        {
+          "id": "b",
+          "label": "`3.5`"
+        },
+        {
+          "id": "c",
+          "label": "`4`"
+        },
+        {
+          "id": "d",
+          "label": "`1`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The `//` operator performs integer division and drops the fractional part, whereas `/` would give `3.5` and `%` the remainder `1`.",
+      "section": 2
+    },
+    {
+      "id": "type-hints",
+      "prompt": "What happens at runtime when a variable with a type hint receives a value of another type?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Python raises a `TypeError` straight away"
+        },
+        {
+          "id": "b",
+          "label": "The value is silently converted to the hinted type"
+        },
+        {
+          "id": "c",
+          "label": "The interpreter refuses to start the program"
+        },
+        {
+          "id": "d",
+          "label": "Nothing, because hints are not enforced"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Type hints document intent and help editors and checkers spot mistakes, but the interpreter itself ignores them.",
+      "section": 2
+    },
+    {
+      "id": "break",
+      "prompt": "What does the `break` statement do inside a loop?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It skips to the next iteration of the loop"
+        },
+        {
+          "id": "b",
+          "label": "It exits the enclosing function and returns `None`"
+        },
+        {
+          "id": "c",
+          "label": "It leaves the loop immediately"
+        },
+        {
+          "id": "d",
+          "label": "It restarts the loop from its first iteration"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "After `break`, execution continues with the first statement after the loop; skipping a single iteration is the job of `continue`.",
+      "section": 3
+    },
+    {
+      "id": "defaults",
+      "prompt": "A function is defined as `def train(epochs=10, lr=1e-3)`. Which values are used by the call `train(lr=0.01)`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`epochs=0` and `lr=0.01`"
+        },
+        {
+          "id": "b",
+          "label": "`epochs=10` and `lr=0.01`"
+        },
+        {
+          "id": "c",
+          "label": "`epochs=0.01` and `lr=1e-3`"
+        },
+        {
+          "id": "d",
+          "label": "It raises an error because `epochs` is missing"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Parameters not passed in the call keep their default values, and a keyword argument sets only the parameter it names.",
+      "section": 4
+    },
+    {
+      "id": "docstring",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for the text in triple quotes at the top of a function body, which `help()` displays?",
+      "acceptedAnswers": [
+        "docstring",
+        "docstrings",
+        "doc string"
+      ],
+      "explanation": "A docstring documents what a function does; tools and `help()` show it, so write one for every function you share.",
+      "section": 4
+    },
+    {
+      "id": "continue",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which Python keyword skips the rest of the current loop iteration and jumps to the next one?",
+      "acceptedAnswers": [
+        "continue"
+      ],
+      "explanation": "`continue` moves straight to the next iteration, whereas `break` leaves the loop entirely.",
+      "section": 3
+    },
+    {
+      "id": "tf-true-division",
+      "type": "TRUE_FALSE",
+      "prompt": "In Python, the expression `10 / 4` evaluates to `2.5`.",
+      "correctOptionId": "true",
+      "explanation": "The `/` operator always performs true division and returns a float, even when both operands are integers.",
+      "section": 2
+    },
+    {
+      "id": "tf-curly-braces",
+      "type": "TRUE_FALSE",
+      "prompt": "Python decides which lines belong to an `if` block by looking for curly braces.",
+      "correctOptionId": "false",
+      "explanation": "Python uses indentation: the lines indented under the `if` line form its block, and the block ends where the indentation returns.",
+      "section": 1
+    }
+  ]
+}

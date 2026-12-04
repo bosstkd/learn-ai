@@ -1,0 +1,64 @@
+package com.learnai.flashcard;
+
+import java.time.Instant;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.PersistenceCreator;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+/**
+ * Flashcard d'un cours (collection {@code flashcards}), tirée d'une question de la banque d'examen du cours
+ * ({@link FlashcardSeeder}) : contenu en anglais déjà relu (registre des relectures). {@code front} = question
+ * (rappel actif, sans les options) ; {@code back} = bonne réponse ; {@code explanation} = rappel de la notion.
+ * {@code id} = {@link #idOf} ({@code courseId:questionId} ; question renommée : {@link FlashcardRenames}) ;
+ * {@code position} = ordre de la question dans la banque.
+ * <p>
+ * Cartes RÉDIGÉES (fichiers {@code flashcards/<courseId>.json}, {@link AuthoredFlashcards}) : {@code questionId}
+ * null, {@code id} = {@link #authoredIdOf} ({@code courseId:card-<id>}, indépendant des questions d'examen),
+ * {@code position} après les questions de l'examen.
+ * <p>
+ * {@code retiredAt} (story #98) : carte RETIRÉE (question ou carte rédigée disparue du catalogue) : absente des
+ * paquets et des révisions, mais gardée avec les états de révision qui la visent pendant
+ * {@code app.flashcards.retired-retention} (une version plus récente peut la remettre en service lors d'un
+ * déploiement progressif) ; null = en service (constructeur 7 arguments).
+ */
+@Document(collection = "flashcards")
+public record Flashcard(@Id String id, @Indexed(name = "ix_flashcards_course") String courseId, String questionId,
+                        int position, String front, String back, String explanation, Instant retiredAt) {
+
+    @PersistenceCreator
+    public Flashcard {
+    }
+
+    /** Carte en service. */
+    public Flashcard(String id, String courseId, String questionId, int position, String front, String back,
+                     String explanation) {
+        this(id, courseId, questionId, position, front, back, explanation, null);
+    }
+
+    /** Préfixe des cartes rédigées : jamais confondues avec une question d'examen. */
+    public static final String AUTHORED_PREFIX = "card-";
+
+    public static String idOf(String courseId, String questionId) {
+        return courseId + ":" + questionId;
+    }
+
+    public static String authoredIdOf(String courseId, String cardId) {
+        return idOf(courseId, AUTHORED_PREFIX + cardId);
+    }
+
+    /** Carte en service (non retirée) ? */
+    public boolean active() {
+        return retiredAt == null;
+    }
+
+    /** Même carte, retirée à {@code at}. */
+    public Flashcard retired(Instant at) {
+        return new Flashcard(id, courseId, questionId, position, front, back, explanation, at);
+    }
+
+    /** Carte rédigée (et non tirée d'une question d'examen) ? */
+    public boolean authored() {
+        return questionId == null;
+    }
+}

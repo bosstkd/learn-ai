@@ -1,0 +1,242 @@
+{
+  "courseId": "python-data-structures",
+  "questions": [
+    {
+      "id": "tuple",
+      "prompt": "What is the main difference between a list and a tuple?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A tuple is immutable"
+        },
+        {
+          "id": "b",
+          "label": "A list cannot hold numbers"
+        },
+        {
+          "id": "c",
+          "label": "A tuple is always sorted"
+        },
+        {
+          "id": "d",
+          "label": "There is no difference"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Tuples cannot be modified after creation, lists can.",
+      "section": 1
+    },
+    {
+      "id": "dict",
+      "prompt": "How do you read the value stored under the key 'name' in a dictionary d?",
+      "options": [
+        {
+          "id": "a",
+          "label": "d.name"
+        },
+        {
+          "id": "b",
+          "label": "d['name']"
+        },
+        {
+          "id": "c",
+          "label": "d.get[name]"
+        },
+        {
+          "id": "d",
+          "label": "d[0]"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Dictionary values are read with square brackets and the key.",
+      "section": 2
+    },
+    {
+      "id": "set",
+      "prompt": "Which structure removes duplicates automatically?",
+      "options": [
+        {
+          "id": "a",
+          "label": "list"
+        },
+        {
+          "id": "b",
+          "label": "tuple"
+        },
+        {
+          "id": "c",
+          "label": "set"
+        },
+        {
+          "id": "d",
+          "label": "str"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A set keeps each element only once.",
+      "section": 2
+    },
+    {
+      "id": "comprehension",
+      "prompt": "What does [x * 2 for x in [1, 2, 3]] return?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[1, 2, 3, 1, 2, 3]"
+        },
+        {
+          "id": "b",
+          "label": "[2, 4, 6]"
+        },
+        {
+          "id": "c",
+          "label": "6"
+        },
+        {
+          "id": "d",
+          "label": "[3, 4, 5]"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A list comprehension applies the expression to every element.",
+      "section": 3
+    },
+    {
+      "id": "slicing",
+      "prompt": "If `scores = [0.75, 0.84, 0.92, 0.88]`, what does `scores[1:3]` return?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`[0.75, 0.84, 0.92]`"
+        },
+        {
+          "id": "b",
+          "label": "`[0.84, 0.92, 0.88]`"
+        },
+        {
+          "id": "c",
+          "label": "`[0.84, 0.92]`"
+        },
+        {
+          "id": "d",
+          "label": "`[0.92, 0.88]`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A slice starts at index `1` and stops before index `3`, so it keeps the items at positions 1 and 2.",
+      "section": 1
+    },
+    {
+      "id": "get-default",
+      "prompt": "What does `config.get('lr', 0.01)` return when the key `'lr'` is missing from `config`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`0.01`"
+        },
+        {
+          "id": "b",
+          "label": "`None`"
+        },
+        {
+          "id": "c",
+          "label": "It raises a `KeyError`"
+        },
+        {
+          "id": "d",
+          "label": "An empty string"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The second argument of `get` is the fallback value; plain indexing with `config['lr']` would raise a `KeyError` instead.",
+      "section": 2
+    },
+    {
+      "id": "intersection",
+      "prompt": "With `a = {1, 2, 3}` and `b = {2, 3, 4}`, what is `a & b`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`{1, 2, 3, 4}`"
+        },
+        {
+          "id": "b",
+          "label": "`{1}`"
+        },
+        {
+          "id": "c",
+          "label": "`{1, 4}`"
+        },
+        {
+          "id": "d",
+          "label": "`{2, 3}`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The `&` operator keeps the values present in both sets; `|` would give the union and `a - b` the difference `{1}`.",
+      "section": 2
+    },
+    {
+      "id": "unpacking",
+      "prompt": "After `height, width = (28, 32)`, what is the value of `width`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`28`"
+        },
+        {
+          "id": "b",
+          "label": "`32`"
+        },
+        {
+          "id": "c",
+          "label": "`(28, 32)`"
+        },
+        {
+          "id": "d",
+          "label": "It raises a `ValueError`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Unpacking assigns the items of the tuple to the names in order, so `height` gets `28` and `width` gets `32`.",
+      "section": 1
+    },
+    {
+      "id": "len",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which built-in function returns the number of items in a list?",
+      "acceptedAnswers": [
+        "len"
+      ],
+      "explanation": "`len(scores)` counts the items of a list; it works on tuples, dictionaries and sets too.",
+      "section": 1
+    },
+    {
+      "id": "dict-items",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which dictionary method lets a `for` loop read every key together with its value?",
+      "acceptedAnswers": [
+        "items",
+        "dict.items"
+      ],
+      "explanation": "`for key, value in config.items():` yields each key and value as a pair, which you unpack in the loop header.",
+      "section": 2
+    },
+    {
+      "id": "tf-unique-keys",
+      "type": "TRUE_FALSE",
+      "prompt": "Two entries of the same dictionary cannot have the same key.",
+      "correctOptionId": "true",
+      "explanation": "Assigning to an existing key replaces its value instead of adding a second entry.",
+      "section": 2
+    },
+    {
+      "id": "tf-index-one",
+      "type": "TRUE_FALSE",
+      "prompt": "In Python, the first item of a list has index 1.",
+      "correctOptionId": "false",
+      "explanation": "Indexing starts at 0, so `items[0]` is the first item and `items[-1]` is the last one.",
+      "section": 1
+    }
+  ]
+}

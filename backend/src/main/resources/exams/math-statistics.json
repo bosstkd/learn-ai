@@ -1,0 +1,242 @@
+{
+  "courseId": "math-statistics",
+  "questions": [
+    {
+      "id": "median",
+      "prompt": "Which statistic is the most robust to extreme values?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Mean"
+        },
+        {
+          "id": "b",
+          "label": "Median"
+        },
+        {
+          "id": "c",
+          "label": "Maximum"
+        },
+        {
+          "id": "d",
+          "label": "Range"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The median depends on the middle of the data, not on extreme values.",
+      "section": 1
+    },
+    {
+      "id": "sample",
+      "prompt": "What usually happens to the standard error when the sample gets larger?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It grows"
+        },
+        {
+          "id": "b",
+          "label": "It shrinks"
+        },
+        {
+          "id": "c",
+          "label": "It stays the same"
+        },
+        {
+          "id": "d",
+          "label": "It becomes negative"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The standard error decreases with the square root of the sample size.",
+      "section": 2
+    },
+    {
+      "id": "pvalue",
+      "prompt": "A p-value below the chosen threshold (often 0.05) means:",
+      "options": [
+        {
+          "id": "a",
+          "label": "The null hypothesis is proven to be false"
+        },
+        {
+          "id": "b",
+          "label": "The data would be unlikely if the null hypothesis were true"
+        },
+        {
+          "id": "c",
+          "label": "The probability that the null hypothesis is true is below 5%"
+        },
+        {
+          "id": "d",
+          "label": "The effect is large enough to matter in practice"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A small p-value means the observation is surprising under the null hypothesis.",
+      "section": 4
+    },
+    {
+      "id": "ci",
+      "prompt": "What does a 95% confidence interval describe?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A range built so that 95% of such ranges contain the true value"
+        },
+        {
+          "id": "b",
+          "label": "The range that contains 95% of the individual data points of the sample"
+        },
+        {
+          "id": "c",
+          "label": "The error of a single prediction, with 95% certainty"
+        },
+        {
+          "id": "d",
+          "label": "The accuracy of a model on 95% of the test set"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The 95% refers to the procedure that builds the interval.",
+      "section": 3
+    },
+    {
+      "id": "sqrt-n",
+      "prompt": "How much more data do you need to halve the standard error of a mean?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Twice as much"
+        },
+        {
+          "id": "b",
+          "label": "Sixteen times as much"
+        },
+        {
+          "id": "c",
+          "label": "Four times as much"
+        },
+        {
+          "id": "d",
+          "label": "Three times as much"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The standard error is s divided by the square root of n, so precision only grows with the square root of the sample size and halving the error needs four times the data.",
+      "section": 2
+    },
+    {
+      "id": "bootstrap",
+      "prompt": "How does the bootstrap build a confidence interval for a statistic such as the median?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It splits the data into k folds and averages the statistic computed on each fold"
+        },
+        {
+          "id": "b",
+          "label": "It applies the mean plus or minus 1.96 times the standard error formula"
+        },
+        {
+          "id": "c",
+          "label": "It removes the outliers and recomputes the statistic on the remaining data"
+        },
+        {
+          "id": "d",
+          "label": "It resamples the data with replacement and takes percentiles of the results"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Recomputing the statistic on many resamples drawn with replacement approximates its sampling distribution, so it works even when no formula for the interval is available.",
+      "section": 3
+    },
+    {
+      "id": "type-one",
+      "prompt": "What is a Type I error in hypothesis testing?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Rejecting a null hypothesis that is actually true"
+        },
+        {
+          "id": "b",
+          "label": "Failing to detect an effect that really exists"
+        },
+        {
+          "id": "c",
+          "label": "Choosing a significance level that is far too strict"
+        },
+        {
+          "id": "d",
+          "label": "Collecting a sample that is not representative"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A Type I error is a false positive and its rate equals the significance level alpha, whereas missing a real effect is a Type II error.",
+      "section": 4
+    },
+    {
+      "id": "multiple-tests",
+      "prompt": "You test 20 metrics at a significance level of 0.05 and exactly one comes out significant. What should you conclude?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The effect is proven to be real, since its p-value is below 0.05"
+        },
+        {
+          "id": "b",
+          "label": "About one such result is expected by chance alone with 20 tests"
+        },
+        {
+          "id": "c",
+          "label": "The other 19 metrics prove that their null hypotheses are true"
+        },
+        {
+          "id": "d",
+          "label": "The test had too much power and must be rerun with less data"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Even with no real effect, 20 tests at 0.05 produce about one false positive, so a correction such as Bonferroni (here p below 0.0025) is needed before trusting it.",
+      "section": 4
+    },
+    {
+      "id": "p-hacking",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for testing many variants or metrics until one of them comes out significant?",
+      "acceptedAnswers": [
+        "p-hacking"
+      ],
+      "explanation": "With enough tests, chance alone produces a false positive, so corrections such as Bonferroni are needed when you test many things.",
+      "section": 4
+    },
+    {
+      "id": "power",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for the probability that a test detects a real effect, equal to 1 minus beta?",
+      "acceptedAnswers": [
+        "power",
+        "statistical power"
+      ],
+      "explanation": "Power is the complement of the Type II error rate, and it grows with the sample size and the effect size.",
+      "section": 4
+    },
+    {
+      "id": "tf-sd-unit",
+      "type": "TRUE_FALSE",
+      "prompt": "The standard deviation is expressed in the same unit as the data.",
+      "correctOptionId": "true",
+      "explanation": "It is the square root of the variance, which is in squared units; a standard deviation of heights measured in centimetres is in centimetres too.",
+      "section": 1
+    },
+    {
+      "id": "tf-p-value-meaning",
+      "type": "TRUE_FALSE",
+      "prompt": "A p-value of 0.03 means there is a 3% chance that the null hypothesis is true.",
+      "correctOptionId": "false",
+      "explanation": "A p-value is the probability of data at least as extreme as yours if the null hypothesis were true; it says nothing directly about the chance that the hypothesis is true.",
+      "section": 4
+    }
+  ]
+}

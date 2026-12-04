@@ -42,6 +42,11 @@ export async function mountAt(path) {
 }
 
 /** Roadmap telle que renvoyée par GET /api/roadmap (3 étapes, 5 cours). */
+/** Liste des roadmaps (GET /api/roadmaps), demandée par RoadmapView après la roadmap. */
+export function sampleRoadmaps(extra = []) {
+  return [{ id: 'ai-engineer', title: 'AI Engineer Roadmap', description: 'From Python to production AI.', defaultRoadmap: true }, ...extra]
+}
+
 export function sampleRoadmap(overrides = {}) {
   const course = (id, order, status) => ({ id, order, title: `Course ${id}`, summary: `About ${id}`, durationMinutes: 30, status })
   return {
@@ -84,16 +89,32 @@ export function sampleRoadmap(overrides = {}) {
 
 /** Cours tel que renvoyé par GET /api/courses/{id} (3 sections Markdown). */
 export function sampleCourse(overrides = {}) {
-  const section = (order, title, markdown, readingMinutes = 2) => ({ order, title, markdown, wordCount: readingMinutes * 150, readingMinutes })
+  // keyTakeaways (story #26) : 3 à 5 points clés en fin de section (Markdown en ligne).
+  const section = (order, title, markdown, keyTakeaways, readingMinutes = 2) => ({ order, title, markdown, wordCount: readingMinutes * 150, readingMinutes, keyTakeaways })
   return {
     id: 'python-basics', stepId: 'python', stepTitle: 'Python', order: 1, title: 'Python Basics',
-    summary: 'Variables, types, control flow and functions.', durationMinutes: 45, status: 'AVAILABLE',
-    readingMinutes: 6,
+    summary: 'Variables, types, control flow and functions.', durationMinutes: 12, status: 'AVAILABLE',
+    duration: { readingMinutes: 6, practiceMinutes: 2, examMinutes: 4 },
+    // Sections déjà lues (story #22) : la première, pour que l'ouverture n'envoie pas de lecture.
+    readSections: [1],
     sections: [
-      section(1, 'Why Python', 'Python is **the** language.\n\n```python\nprint("hi")\n```\n'),
-      section(2, 'Variables', 'The norm is $\\lVert v \\rVert$.\n\n![Diagram](assets/vars.svg)\n'),
-      section(3, 'Functions', 'Use `def`.\n')
+      section(1, 'Why Python', 'Python is **the** language.\n\n```python\nprint("hi")\n```\n',
+        ['Python is the **glue** of AI.', 'Run code with `python file.py`.', 'Indentation is syntax.']),
+      section(2, 'Variables', 'The norm is $\\lVert v \\rVert$.\n\n![Diagram](assets/vars.svg)\n',
+        ['A variable names a value.', 'Types belong to values.', 'Use f-strings.']),
+      section(3, 'Functions', 'Use `def`.\n',
+        ['Define functions with `def`.', 'Return a value with `return`.', 'Keep functions small.', 'Write a docstring.'])
     ],
+    ...overrides
+  }
+}
+
+/** Récapitulatif tel que renvoyé par GET /api/courses/:id/takeaways (story #94 : sans le Markdown des sections). */
+export function sampleCourseTakeaways(overrides = {}) {
+  const { id, stepId, stepTitle, order, title, status, readSections, sections } = sampleCourse()
+  return {
+    id, stepId, stepTitle, order, title, status, readSections,
+    sections: sections.map((s) => ({ order: s.order, title: s.title, keyTakeaways: s.keyTakeaways })),
     ...overrides
   }
 }
@@ -131,6 +152,78 @@ export function samplePlacement(overrides = {}) {
     startingPoint: { stepId: 'mathematics', stepTitle: 'Mathematics', courseId: 'math-linear-algebra', courseTitle: 'Linear Algebra' },
     completedAt: '2026-11-29T10:00:00Z',
     masteryThresholdPercent: 80,
+    ...overrides
+  }
+}
+
+/** Examen tel que renvoyé par GET /api/courses/{id}/exam (sans les bonnes réponses). */
+export function sampleExam(overrides = {}) {
+  const q = (id, prompt) => ({ id, type: 'CHOICE', prompt, options: [{ id: 'a', label: `${id} A` }, { id: 'b', label: `${id} B` }] })
+  return {
+    courseId: 'python-basics', courseTitle: 'Python Basics', passThresholdPercent: 80,
+    questions: [q('q1', 'First?'), q('q2', 'Second?')],
+    ...overrides
+  }
+}
+
+/** Question à réponse courte telle que servie par GET /api/exams/{id}. */
+export function sampleShortAnswerQuestion(id = 's1', prompt = 'Which keyword defines a function?') {
+  return { id, type: 'SHORT_ANSWER', prompt, options: [], maxAnswerLength: 200 }
+}
+
+/** Question vrai/faux telle que servie par GET /api/exams/{id} (options fixes, ordre tiré par l'API). */
+export function sampleTrueFalseQuestion(id = 't1', prompt = 'Python lists start at index 0.') {
+  return { id, type: 'TRUE_FALSE', prompt, options: [{ id: 'false', label: 'False' }, { id: 'true', label: 'True' }] }
+}
+
+/** Correction telle que renvoyée par POST /api/exams/{id}/attempts. */
+export function sampleExamResult(passed = true, overrides = {}) {
+  // Story #39 : chaque correction renvoie vers la section du cours qui enseigne la notion.
+  const sections = { q1: { order: 1, title: 'Why Python' }, q2: { order: 2, title: 'Variables and types' } }
+  const c = (questionId, ok) => ({ questionId, answer: ok ? 'a' : 'b', correctOptionId: 'a', expectedAnswer: null, correct: ok, explanation: `Because ${questionId}.`, section: sections[questionId] })
+  return {
+    courseId: 'python-basics', correct: passed ? 2 : 1, total: 2, scorePercent: passed ? 100 : 50, passThresholdPercent: 80,
+    passed,
+    corrections: [c('q1', true), c('q2', passed)],
+    validation: passed
+      ? { courseId: 'python-basics', stepId: 'python', stepValidated: true, unlockedSteps: [{ id: 'mathematics', title: 'Mathematics' }] }
+      : null,
+    ...overrides
+  }
+}
+
+/** Corps de GET /api/placement/all (profil) : roadmap par défaut avec résultat, seconde roadmap sans résultat. */
+export function samplePlacements({ withResult = true } = {}) {
+  return [
+    { roadmapId: 'ai-engineer', roadmapTitle: 'AI Engineer', defaultRoadmap: true, result: withResult ? samplePlacement() : null, skippedAt: null },
+    { roadmapId: 'data', roadmapTitle: 'Data Engineer', defaultRoadmap: false, result: null, skippedAt: '2026-11-20T10:00:00Z' }
+  ]
+}
+
+/** Session de révision du jour (GET /api/reviews/due) : une carte déjà révisée puis une nouvelle. */
+export function sampleFlashcards(overrides = {}) {
+  const intervals = { AGAIN: 1, HARD: 1, GOOD: 1, EASY: 1 }
+  return {
+    roadmapId: 'ai-engineer',
+    dueCount: 2,
+    newCount: 1,
+    validatedCourses: 2,
+    newLaterCount: 0,
+    newPerDay: 20,
+    cards: [
+      {
+        id: 'python-basics:types', courseId: 'python-basics', courseTitle: 'Python Basics',
+        front: 'What is the type of `3.0`?', back: 'float', explanation: 'A decimal point makes a float.',
+        isNew: false,
+        state: { repetitions: 2, intervalDays: 6, easeFactor: 2.5, dueAt: '2026-12-03T00:00:00Z', lastReviewedAt: '2026-11-27T09:00:00Z', lastRating: 'GOOD' },
+        nextIntervals: { AGAIN: 1, HARD: 15, GOOD: 15, EASY: 15 }
+      },
+      {
+        id: 'python-basics:range', courseId: 'python-basics', courseTitle: 'Python Basics',
+        front: 'Which values does `range(3)` produce?', back: '0, 1, 2', explanation: 'range(n) stops before n.',
+        isNew: true, state: null, nextIntervals: intervals
+      }
+    ],
     ...overrides
   }
 }

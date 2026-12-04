@@ -15,27 +15,85 @@ spring:
 app:
   jwt:
     # Expiration glissante : la session expire après JWT_TTL sans requête authentifiée.
-    # Secret HMAC (>= 32 octets) fourni par variable d'environnement. Vide => clé aléatoire au démarrage.
+    # Secret HMAC (>= 32 octets) fourni par variable d'environnement (prioritaire).
     secret: ${JWT_SECRET:}
+    # Sinon : fichier lu au démarrage, généré aléatoirement s'il n'existe pas (à placer sur un volume persistant).
+    secret-file: ${JWT_SECRET_FILE:}
+    # true (image Docker) => démarrage refusé sans JWT_SECRET ni JWT_SECRET_FILE ; false => clé aléatoire (dev).
+    secret-required: ${JWT_SECRET_REQUIRED:false}
     ttl: ${JWT_TTL:P7D}
     # Ancienneté au-delà de laquelle un jeton est renouvelé à chaque requête authentifiée.
     renew-after: ${JWT_RENEW_AFTER:PT1H}
+    # Durée maximale absolue d'une session depuis la connexion, renouvellements compris (>= JWT_TTL).
+    max-session-age: ${JWT_MAX_SESSION_AGE:P30D}
   session:
     # Cookie HttpOnly portant le JWT. auto = Secure si la requête arrive en HTTPS (X-Forwarded-Proto).
     cookie-secure: ${COOKIE_SECURE:auto}
     cookie-path: ${SESSION_COOKIE_PATH:/}
+    # Cache mémoire de la liste des sessions révoquées (PT0S = lecture MongoDB à chaque requête authentifiée).
+    revocation-cache-ttl: ${SESSION_REVOCATION_CACHE_TTL:PT30S}
+    # Plusieurs backends : intervalle max entre deux lectures du compteur partagé de révocations (vidage du cache
+    # s'il a changé) ; une déconnexion faite sur une autre instance est prise en compte au plus après ce délai.
+    revocation-check-interval: ${SESSION_REVOCATION_CHECK_INTERVAL:PT1S}
+  registration:
+    # Limite par adresse IP cliente des inscriptions ET renvois de lien (compteur commun : ces requêtes envoient des
+    # emails ; anti-énumération, anti-création en masse et anti-envoi massif).
+    max-attempts: ${REGISTER_MAX_ATTEMPTS:10}
+    window: ${REGISTER_RATE_WINDOW:PT1H}
+    # Adresse PARTAGÉE (proxy de confiance sans X-Forwarded-For, signalé par Nginx) : REGISTER_MAX_ATTEMPTS par
+    # navigateur (cookie LEARNAI_VISITOR) + plafond de l'adresse entière REGISTER_SHARED_MAX_ATTEMPTS.
+    shared-max-attempts: ${REGISTER_SHARED_MAX_ATTEMPTS:200}
+    # Preuve de travail exigée à l'inscription (bits à zéro en tête de SHA-256 ; ~2^n calculs dans le navigateur).
+    # 0 = désactivée. Défi à usage unique, valable REGISTER_CHALLENGE_TTL.
+    pow-difficulty: ${REGISTER_POW_DIFFICULTY:17}
+    challenge-ttl: ${REGISTER_CHALLENGE_TTL:PT10M}
+    # Difficulté adaptative (vague d'inscriptions, toutes IP confondues) : +1 bit (coût x2) dès
+    # REGISTER_POW_ADAPTIVE_THRESHOLD inscriptions sur la fenêtre glissante REGISTER_POW_ADAPTIVE_WINDOW, puis +1 bit
+    # à chaque doublement, au plus REGISTER_POW_MAX_EXTRA_BITS bits (0 = difficulté fixe) : plafond bas (x8) payé
+    # aussi par les vrais visiteurs pendant la vague.
+    pow-adaptive-threshold: ${REGISTER_POW_ADAPTIVE_THRESHOLD:50}
+    pow-adaptive-window: ${REGISTER_POW_ADAPTIVE_WINDOW:PT1H}
+    pow-max-extra-bits: ${REGISTER_POW_MAX_EXTRA_BITS:3}
+    # Hausse PAR ADRESSE (IP, ou navigateur derrière une adresse partagée) : +1 bit par inscription récente de
+    # l'adresse à partir de la REGISTER_POW_ADDRESS_THRESHOLD-ième, au plus REGISTER_POW_ADDRESS_MAX_EXTRA_BITS (0 = off).
+    pow-address-threshold: ${REGISTER_POW_ADDRESS_THRESHOLD:2}
+    pow-address-max-extra-bits: ${REGISTER_POW_ADDRESS_MAX_EXTRA_BITS:8}
+  client:
+    # true si le backend est derrière le Nginx du projet (images Docker) : l'en-tête X-LearnAI-Shared-Address (proxy
+    # de confiance sans X-Forwarded-For) est cru S'IL PORTE LE SECRET partagé avec Nginx (SHARED_ADDRESS_SECRET, ou
+    # fichier SHARED_ADDRESS_SECRET_FILE généré s'il manque) ; true sans secret => démarrage refusé.
+    trust-shared-address-header: ${TRUST_SHARED_ADDRESS_HEADER:false}
+    shared-address-secret: ${SHARED_ADDRESS_SECRET:}
+    shared-address-secret-file: ${SHARED_ADDRESS_SECRET_FILE:}
+    # Cookie visiteur (adresse partagée seulement) : distingue les navigateurs derrière un même proxy.
+    visitor-cookie-ttl: ${VISITOR_COOKIE_TTL:P365D}
   login:
-    # Blocage temporaire après N échecs de connexion consécutifs.
+    # Blocage temporaire d'un email POUR UNE ADRESSE IP après N échecs consécutifs depuis cette adresse.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
     lock-duration: ${LOGIN_LOCK_DURATION:PT15M}
+    # Blocage d'une adresse IP après N échecs (tous emails confondus) dans une fenêtre fixe.
+    ip-max-failures: ${LOGIN_IP_MAX_FAILURES:20}
+    ip-window: ${LOGIN_IP_WINDOW:PT15M}
+    # Attaque répartie : blocage d'un compte pour les appareils inconnus après N échecs toutes IP confondues.
+    account-max-failures: ${LOGIN_ACCOUNT_MAX_FAILURES:20}
+    account-window: ${LOGIN_ACCOUNT_WINDOW:PT15M}
+    # Appareil de confiance (cookie posé à la connexion) : échappe aux blocages d'IP et de compte (PT0S = désactivé).
+    trusted-device-ttl: ${LOGIN_TRUSTED_DEVICE_TTL:P90D}
+  password-reset:
+    # Mot de passe oublié : lien à usage unique valable PASSWORD_RESET_TTL (court : il remplace le mot de passe).
+    token-ttl: ${PASSWORD_RESET_TTL:PT1H}
   verification:
     # Vérification d'email obligatoire : lien à usage unique valable EMAIL_VERIFICATION_TTL.
     token-ttl: ${EMAIL_VERIFICATION_TTL:P1D}
     # Délai minimal entre deux envois de lien pour un même compte.
     resend-cooldown: ${EMAIL_VERIFICATION_RESEND_COOLDOWN:PT1M}
-    # Adresse publique de l'interface (préfixe compris) utilisée dans le lien. URL absolue recommandée
-    # (https://exemple.fr/) ; un chemin (/test/learn-ai/) est complété par l'hôte de la requête.
-    public-url: ${APP_PUBLIC_URL:/}
+    # Adresse publique de l'interface (préfixe compris) utilisée dans les liens des emails : URL absolue
+    # obligatoire (https://exemple.fr/), sinon démarrage refusé ; jamais déduite de l'en-tête Host (falsifiable).
+    # Défaut = serveur de développement Vite (npm run dev).
+    public-url: ${APP_PUBLIC_URL:http://localhost:5173/}
+    # Comptes jamais confirmés : supprimés après cette durée (>= EMAIL_VERIFICATION_TTL) une fois leur lien expiré.
+    unverified-retention: ${UNVERIFIED_ACCOUNT_RETENTION:P7D}
+    purge-interval: ${UNVERIFIED_ACCOUNT_PURGE_INTERVAL:PT1H}
   mail:
     # Serveur SMTP. MAIL_HOST vide => aucun envoi, le lien est écrit dans le journal (développement).
     host: ${MAIL_HOST:}
@@ -53,19 +111,98 @@ app:
     # true => trace SMTP dans la sortie standard (contient l'authentification encodée : diagnostic uniquement).
     debug: ${MAIL_DEBUG:false}
     timeout: ${MAIL_TIMEOUT:PT10S}
+    # File d'envoi (collection email_outbox) : la requête n'attend pas le serveur SMTP ; échec => nouvelle
+    # tentative après MAIL_RETRY_DELAY (doublé à chaque échec), abandon après MAIL_MAX_ATTEMPTS tentatives.
+    outbox:
+      async: ${MAIL_ASYNC:true}
+      max-attempts: ${MAIL_MAX_ATTEMPTS:6}
+      retry-delay: ${MAIL_RETRY_DELAY:PT1M}
+      poll-interval: ${MAIL_OUTBOX_POLL_INTERVAL:PT30S}
+    # Plafond GLOBAL d'emails mis en file par fenêtre fixe, toutes IP et instances confondues (0 = sans plafond) :
+    # au-delà, les emails sont refusés (inscription : verificationEmailSent=false) et l'exploitant est alerté.
+    volume:
+      max-per-window: ${MAIL_VOLUME_MAX:500}
+      window: ${MAIL_VOLUME_WINDOW:PT1H}
+    # Alerte à l'exploitant (email abandonné après MAIL_MAX_ATTEMPTS, plafond global atteint) : adresse (vide = pas
+    # d'email ; métriques learnai.mail.abandoned / learnai.mail.rejected toujours tenues), une alerte par motif et
+    # par intervalle.
+    alert:
+      to: ${MAIL_ALERT_TO:}
+      interval: ${MAIL_ALERT_INTERVAL:PT1H}
+      # Canal indépendant du SMTP (recommandé) : webhook entrant (Slack, Mattermost, ntfy…) recevant un POST JSON
+      # {"text", "reason", "service", "at"} ; prévient aussi quand l'email d'alerte lui-même échoue (SMTP en panne).
+      # Secret possible dans l'URL : .env uniquement. Vide = pas de webhook.
+      webhook-url: ${MAIL_ALERT_WEBHOOK_URL:}
+      webhook-timeout: ${MAIL_ALERT_WEBHOOK_TIMEOUT:PT10S}
   roadmap:
-    # Chargement idempotent de la roadmap de base au démarrage (script d'initialisation).
+    # Chargement idempotent des roadmaps au démarrage (script d'initialisation) : un fichier JSON par roadmap.
+    # ROADMAP_SEED_FILE (ancien nom, un seul fichier) reste accepté.
     seed-enabled: ${ROADMAP_SEED:true}
-    seed-file: ${ROADMAP_SEED_FILE:classpath:roadmap/ai-engineer.json}
+    seed-pattern: ${ROADMAP_SEED_PATTERN:${ROADMAP_SEED_FILE:classpath*:roadmap/*.json}}
+    # Roadmap en base dont le fichier a disparu : supprimée avec ses étapes et cours (la progression des apprenants
+    # est conservée) ; false = conservée avec un avertissement dans le journal.
+    prune-removed: ${ROADMAP_PRUNE_REMOVED:true}
+    # Durée de vie du cache mémoire de la structure des roadmaps (vidé à chaque chargement ; PT0S = désactivé).
+    cache-ttl: ${ROADMAP_CACHE_TTL:PT5M}
+    # Intervalle de relecture de la version partagée de la structure (collection structure_versions) : une
+    # modification faite par une autre instance vide le cache de celle-ci dans ce délai (PT0S = à chaque accès).
+    cache-check-interval: ${ROADMAP_CACHE_CHECK_INTERVAL:PT10S}
   courses:
     # Un fichier Markdown par cours (nom = identifiant du cours), chargé avec la roadmap.
     content-pattern: ${COURSE_CONTENT_PATTERN:classpath*:courses/*.md}
+  content:
+    # Diffusion publique : true => démarrage refusé si un cours livré n'a pas de relecture HUMAINE de sa version
+    # actuelle (registre classpath:course-reviews.json, scripts/course-review.py record --kind human).
+    require-human-review: ${CONTENT_REQUIRE_HUMAN_REVIEW:false}
+  exams:
+    # Un fichier JSON d'examen par cours (nom = identifiant du cours), validé au démarrage.
+    pattern: ${EXAM_PATTERN:classpath*:exams/*.json}
+    # Délai imposé après un examen échoué avant de pouvoir le repasser (story #23 ; PT0S = aucun).
+    retry-delay: ${EXAM_RETRY_DELAY:PT10M}
+    # Journal des versions des questions (exam_question_revisions) : une version modifiée DIRECTEMENT en base (hors
+    # interface d'administration, qui journalise chaque enregistrement) est inscrite au plus après ce délai ; les
+    # modifications faites avec scripts/mongosh/learnai-exam-edit.js sont toutes inscrites (file exam_question_direct_edits).
+    journal-sweep-interval: ${EXAM_JOURNAL_SWEEP_INTERVAL:PT10S}
+  admin:
+    # Comptes administrateurs (emails séparés par des virgules, vide = aucun) : accès à /api/admin/** et à l'écran
+    # « Admin » (modifications de la banque d'examen, conflits de fusion, édition journalisée des questions).
+    emails: ${ADMIN_EMAILS:}
+    # Rôles administrateur accordés EN LIGNE (écran « Admin », collection admin_grants) : gardés en mémoire au plus
+    # ce délai (un retrait fait sur une autre instance s'applique au plus après lui ; PT0S = relus à chaque requête).
+    roles-cache-ttl: ${ADMIN_ROLES_CACHE_TTL:PT10S}
+  flashcards:
+    # Fuseau qui définit le « jour » des révisions par répétition espacée (SM-2, story #24) : une carte dont
+    # l'intervalle est de N jours redevient due à minuit (ce fuseau) N jours après sa révision.
+    day-zone: ${FLASHCARDS_DAY_ZONE:UTC}
+    # Nouvelles cartes présentées au plus par jour et par apprenant (toutes roadmaps confondues, >= 1) : un
+    # positionnement qui valide de nombreux cours ne rend pas des dizaines de cartes dues d'un coup.
+    new-per-day: ${FLASHCARDS_NEW_PER_DAY:20}
+    # Cartes rédigées en plus de celles tirées des examens : un fichier <courseId>.json par cours (facultatif).
+    pattern: ${FLASHCARD_PATTERN:classpath*:flashcards/*.json}
+    # Carte retirée du catalogue (question ou carte rédigée disparue) : gardée, avec les états de révision qui la
+    # visent, pendant ce délai avant d'être supprimée (une version plus récente peut la remettre en service pendant
+    # un déploiement progressif ou un retour arrière).
+    retired-retention: ${FLASHCARDS_RETIRED_RETENTION:P30D}
+    # Déploiement progressif depuis une version antérieure à la story #98 (qui supprime au redémarrage les cartes et
+    # les états de révision qu'elle ne connaît pas) : intervalle de la vérification qui recharge les cartes et
+    # rétablit les états depuis leur copie de secours (flashcard_review_state_backups) dès que des cartes ont disparu.
+    repair-interval: ${FLASHCARDS_REPAIR_INTERVAL:PT5M}
   placement:
-    # Questionnaire de positionnement (questions, règles de domaine, niveaux), validé au démarrage.
-    questionnaire-file: ${PLACEMENT_FILE:classpath:placement/ai-engineer.json}
+    # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
+    # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.
+    pattern: ${PLACEMENT_PATTERN:${PLACEMENT_FILE:classpath*:placement/*.json}}
+    # Versions passées des questionnaires (<roadmapId>/<AAAA-MM-JJ>.json, date de mise en service) : servent à
+    # versionner les résultats enregistrés avant le versionnement (migration 003).
+    history-pattern: ${PLACEMENT_HISTORY_PATTERN:classpath*:placement-history/*/*.json}
+    # Versions du questionnaire (placement_questionnaires) qui ne sont plus courantes : supprimées au démarrage
+    # après ce délai si aucun résultat ne les référence.
+    version-retention: ${PLACEMENT_VERSION_RETENTION:P30D}
+    # Déploiement progressif : chaque instance recherche à cet intervalle les positionnements écrits sous
+    # l'ancienne clé par une instance plus ancienne et les renomme (migration 008 rejouée).
+    key-sweep-interval: ${PLACEMENT_KEY_SWEEP_INTERVAL:PT1M}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics,examedits

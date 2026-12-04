@@ -1,0 +1,188 @@
+{
+  "id": "ai-engineer-placement",
+  "title": "Placement questionnaire",
+  "goalQuestion": {
+    "id": "goal",
+    "prompt": "What is your main goal?",
+    "estimatedSeconds": 15,
+    "options": [
+      { "id": "llm-apps", "label": "Build applications powered by large language models", "focus": "Move quickly through the foundations: the Large Language Models step is where your goal takes shape." },
+      { "id": "ml-engineer", "label": "Become a machine learning engineer", "focus": "Spend time on Machine Learning and MLOps: they are the core of the job." },
+      { "id": "career-change", "label": "Switch careers into AI", "focus": "Follow the roadmap in order and keep a steady rhythm: one course and its exam at a time." },
+      { "id": "understand", "label": "Understand how modern AI works", "focus": "Take your time on Mathematics and Deep Learning: they explain how models really learn." }
+    ]
+  },
+  "domains": [
+    {
+      "id": "programming",
+      "label": "Programming",
+      "stepId": "python",
+      "partialCourses": ["python-basics", "python-data-structures"],
+      "selfAssessment": {
+        "id": "programming-self",
+        "prompt": "How would you describe your Python programming experience?",
+        "estimatedSeconds": 20,
+        "options": [
+          { "id": "none", "label": "I have never programmed", "level": 0 },
+          { "id": "basic", "label": "I wrote a few scripts or know another language a little", "level": 1 },
+          { "id": "comfortable", "label": "I write Python regularly: functions, lists, dictionaries, modules", "level": 2 },
+          { "id": "advanced", "label": "I build Python projects with classes, packages, NumPy and pandas", "level": 3 }
+        ]
+      },
+      "knowledge": [
+        {
+          "id": "programming-len",
+          "prompt": "What does len([1, [2, 3], 4]) return in Python?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "three",
+          "options": [
+            { "id": "two", "label": "2" },
+            { "id": "three", "label": "3" },
+            { "id": "four", "label": "4" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "programming-self-param",
+          "prompt": "In a Python class, what does the self parameter of a method refer to?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "instance",
+          "options": [
+            { "id": "class", "label": "The class itself" },
+            { "id": "instance", "label": "The object the method is called on" },
+            { "id": "module", "label": "The module where the class is defined" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "programming-pandas",
+          "prompt": "With pandas, what does df[df[\"age\"] > 30] return?",
+          "estimatedSeconds": 25,
+          "correctOptionId": "rows",
+          "options": [
+            { "id": "bool", "label": "A single True or False value" },
+            { "id": "rows", "label": "The rows of df where age is greater than 30" },
+            { "id": "column", "label": "The age column only" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "math",
+      "label": "Mathematics",
+      "stepId": "mathematics",
+      "partialCourses": ["math-linear-algebra"],
+      "selfAssessment": {
+        "id": "math-self",
+        "prompt": "How comfortable are you with the maths behind AI (linear algebra, calculus, probability)?",
+        "estimatedSeconds": 20,
+        "options": [
+          { "id": "none", "label": "Not at all: school maths feels far away", "level": 0 },
+          { "id": "basic", "label": "I remember the basics: functions and equations", "level": 1 },
+          { "id": "comfortable", "label": "I am comfortable with vectors, matrices, derivatives and probabilities", "level": 2 },
+          { "id": "advanced", "label": "I use linear algebra, calculus and statistics routinely", "level": 3 }
+        ]
+      },
+      "knowledge": [
+        {
+          "id": "math-dot-product",
+          "prompt": "What is the dot product of the vectors (1, 2) and (3, 4)?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "eleven",
+          "options": [
+            { "id": "ten", "label": "10" },
+            { "id": "eleven", "label": "11" },
+            { "id": "vector", "label": "(3, 8)" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "math-derivative",
+          "prompt": "What is the derivative of f(x) = x²?",
+          "estimatedSeconds": 15,
+          "correctOptionId": "two-x",
+          "options": [
+            { "id": "x", "label": "x" },
+            { "id": "two-x", "label": "2x" },
+            { "id": "cube", "label": "x³ / 3" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "math-probability",
+          "prompt": "A fair six-sided die is rolled once. What is the probability of an even number?",
+          "estimatedSeconds": 15,
+          "correctOptionId": "half",
+          "options": [
+            { "id": "sixth", "label": "1/6" },
+            { "id": "third", "label": "1/3" },
+            { "id": "half", "label": "1/2" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ml",
+      "label": "Machine learning",
+      "stepId": "machine-learning",
+      "partialCourses": ["ml-fundamentals"],
+      "selfAssessment": {
+        "id": "ml-self",
+        "prompt": "What is your experience with machine learning?",
+        "estimatedSeconds": 20,
+        "options": [
+          { "id": "none", "label": "None", "level": 0 },
+          { "id": "basic", "label": "I know the main ideas from articles or videos", "level": 1 },
+          { "id": "comfortable", "label": "I have trained models with scikit-learn or a similar library", "level": 2 },
+          { "id": "advanced", "label": "I design, evaluate and tune ML models in my work", "level": 3 }
+        ]
+      },
+      "knowledge": [
+        {
+          "id": "ml-regression",
+          "prompt": "Predicting the price of a house from its features is an example of…",
+          "estimatedSeconds": 15,
+          "correctOptionId": "regression",
+          "options": [
+            { "id": "classification", "label": "Classification" },
+            { "id": "regression", "label": "Regression" },
+            { "id": "clustering", "label": "Clustering" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "ml-overfitting",
+          "prompt": "A model scores 99% on its training data but 60% on new data. What is the most likely problem?",
+          "estimatedSeconds": 20,
+          "correctOptionId": "overfitting",
+          "options": [
+            { "id": "underfitting", "label": "Underfitting" },
+            { "id": "overfitting", "label": "Overfitting" },
+            { "id": "learning-rate", "label": "The learning rate is too small" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        },
+        {
+          "id": "ml-clustering",
+          "prompt": "Which technique groups unlabeled data points by similarity?",
+          "estimatedSeconds": 15,
+          "correctOptionId": "kmeans",
+          "options": [
+            { "id": "linear", "label": "Linear regression" },
+            { "id": "kmeans", "label": "k-means clustering" },
+            { "id": "logistic", "label": "Logistic regression" },
+            { "id": "idk", "label": "I don't know" }
+          ]
+        }
+      ]
+    }
+  ],
+  "levels": [
+    { "id": "BEGINNER", "title": "Beginner", "description": "You start from the beginning of the roadmap, with the Python foundations." },
+    { "id": "PROGRAMMER", "title": "Python programmer", "description": "Your Python skills are solid: you start with the mathematics of AI." },
+    { "id": "QUANTITATIVE", "title": "Quantitative programmer", "description": "Python and maths are covered: you start with machine learning." },
+    { "id": "PRACTITIONER", "title": "Machine learning practitioner", "description": "You already master the foundations: you start with deep learning." }
+  ]
+}

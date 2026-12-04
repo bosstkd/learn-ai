@@ -1,0 +1,12 @@
+{
+  "name": "learn-ai-deploy-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests de la configuration de déploiement (compose, Dockerfiles, Nginx, scripts) : node --test deploy-tests/*.test.mjs",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "devDependencies": {
+    "yaml": "2.8.1"
+  }
+}

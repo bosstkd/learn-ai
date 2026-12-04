@@ -1,0 +1,55 @@
+{
+  "id": "data-roadmap",
+  "title": "Data Roadmap",
+  "description": "Second roadmap loaded from its own seed file (tests).",
+  "steps": [
+    {
+      "id": "dr-programming",
+      "title": "Programming",
+      "description": "Programming for data roadmaps.",
+      "courses": [
+        {
+          "id": "dr-programming-basics",
+          "title": "Programming Basics",
+          "summary": "Test course."
+        }
+      ]
+    },
+    {
+      "id": "dr-math",
+      "title": "Mathematics",
+      "description": "Mathematics for data roadmaps.",
+      "courses": [
+        {
+          "id": "dr-math-basics",
+          "title": "Mathematics Basics",
+          "summary": "Test course."
+        }
+      ]
+    },
+    {
+      "id": "dr-ml",
+      "title": "Machine Learning",
+      "description": "Machine Learning for data roadmaps.",
+      "courses": [
+        {
+          "id": "dr-ml-basics",
+          "title": "Machine Learning Basics",
+          "summary": "Test course."
+        }
+      ]
+    },
+    {
+      "id": "dr-dl",
+      "title": "Deep Learning",
+      "description": "Deep Learning for data roadmaps.",
+      "courses": [
+        {
+          "id": "dr-dl-basics",
+          "title": "Deep Learning Basics",
+          "summary": "Test course."
+        }
+      ]
+    }
+  ]
+}

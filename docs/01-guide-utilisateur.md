@@ -4,7 +4,13 @@ L'interface de Learn AI est en anglais. Ce guide reprend les libellés tels qu'i
 
 ## Accéder à l'application
 
-L'application s'ouvre dans un navigateur web récent, à l'adresse communiquée par l'équipe (en recette, une adresse commençant par `https://`). La connexion est chiffrée : le navigateur affiche un cadenas. Si vous saisissez l'adresse avec `http://`, vous êtes automatiquement redirigé vers la version sécurisée. En recette, le navigateur peut signaler un certificat « non reconnu » : c'est normal tant que l'équipe n'a pas installé de certificat officiel ; acceptez l'avertissement uniquement sur l'adresse de recette indiquée par l'équipe.
+L'application s'ouvre dans un navigateur web récent, à l'adresse communiquée par l'équipe (en recette, une adresse commençant par `https://`). La connexion est chiffrée : le navigateur affiche un cadenas. Si vous saisissez l'adresse avec `http://`, vous êtes automatiquement redirigé vers la version sécurisée. En recette sans certificat officiel, le navigateur signale un certificat « non reconnu ». Pour ne plus voir cet avertissement :
+
+1. Ouvrez l'adresse de recette suivie de `/learnai-local-ca.crt` (par exemple `https://localhost/learnai-local-ca.crt`) et enregistrez le fichier.
+2. Vérifiez avec l'équipe que son « empreinte » est bien celle de votre installation.
+3. Installez-le comme autorité de confiance (Windows : double-clic, « Installer le certificat », magasin « Autorités de certification racines de confiance » ; macOS : Trousseau, « Toujours approuver » ; Firefox : Paramètres, Certificats, Autorités, Importer).
+
+Ce fichier ne permet de certifier que l'adresse de recette, aucun autre site. Sans l'installer, vous pouvez aussi accepter l'avertissement, uniquement sur l'adresse de recette indiquée par l'équipe.
 
 ## Créer un compte
 
@@ -16,27 +22,33 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
    - au moins 12 caractères (72 au plus) ;
    - au moins une lettre ;
    - au moins un chiffre.
-4. Cliquez sur **Create account**.
+4. Cliquez sur **Create account**. Avant d'envoyer le formulaire, votre navigateur effectue automatiquement un court calcul de vérification (en général moins d'une seconde, quelques secondes sur un appareil lent ; pendant une affluence exceptionnelle d'inscriptions, ce calcul peut prendre quelques secondes de plus : laissez la page ouverte ; il s'allonge surtout si de nombreux comptes viennent d'être créés depuis la même connexion) : il protège l'application contre la création de comptes en masse, vous n'avez rien à faire. Si le message **The sign-up check failed or expired. Please try again.** s'affiche, cliquez simplement à nouveau sur **Create account**.
 5. Votre compte est créé mais **pas encore actif** : la page affiche **Check your inbox** et un email intitulé **Confirm your email address - learn AI** est envoyé à l'adresse saisie.
-6. Ouvrez cet email et cliquez sur le lien qu'il contient (valable 24 heures, utilisable une seule fois). La page **Email confirmation** s'ouvre, confirme votre adresse, vous connecte automatiquement et vous redirige vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
+6. Ouvrez cet email et cliquez sur le lien qu'il contient (valable 24 heures par défaut — la durée exacte, réglée par l'exploitant, est écrite dans l'email —, utilisable une seule fois). La page **Email confirmation** s'ouvre, confirme votre adresse, vous connecte automatiquement et vous redirige vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
+7. Si le lien ne s'ouvre pas (par exemple parce qu'il pointe vers une autre adresse que celle où vous utilisez l'application, cas d'un environnement de test), l'email contient aussi un **code**. Sur la page **Check your inbox**, cliquez sur **The link does not open? Enter the code from the email** : la page **Email confirmation** s'ouvre ; collez le code dans **Code from the email** puis cliquez sur **Confirm my email**. Le résultat est le même qu'avec le lien.
+
+Si un compte existe déjà avec cette adresse, la page affiche le même écran **Check your inbox** (l'application ne révèle à personne quelles adresses ont un compte) : le titulaire de l'adresse reçoit soit un nouveau lien de confirmation (compte pas encore confirmé), soit un email **You already have a learn AI account** contenant le lien de connexion et le lien **mot de passe oublié** (page **Forgot your password?**, voir « Mot de passe oublié »). Le compte existant et son mot de passe ne sont pas modifiés.
 
 Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'adresse email garantit qu'elle vous appartient bien (personne ne peut créer de compte à votre nom) et qu'elle pourra servir à vous contacter.
 
 ### Email non reçu ou lien expiré
 
+- L'email peut mettre quelques minutes à arriver : en cas de panne passagère du serveur d'envoi, l'application réessaie automatiquement pendant une trentaine de minutes.
 - Regardez dans le dossier des courriers indésirables (spam).
 - Cliquez sur **Resend the confirmation email** : ce bouton apparaît sur la page **Check your inbox**, sur la page **Log in** quand la connexion est refusée faute de confirmation, et sur la page **Email confirmation** si le lien est invalide ou expiré (saisissez alors votre email). Le message **If this account still needs to be confirmed, a new link is on its way.** s'affiche. Seul le dernier lien reçu est valable ; un nouvel envoi n'est possible qu'une fois par minute.
-- Si la page indique **we could not send the confirmation email**, le serveur d'envoi était indisponible : votre compte est bien créé, réessayez avec **Resend the confirmation email** un peu plus tard.
+- Si la page indique **We could not send the email**, l'envoi n'a pas pu être préparé (incident ou trop d'emails envoyés par l'application en peu de temps) : votre compte est bien créé, réessayez avec **Resend the confirmation email** un peu plus tard.
+- Inscriptions et renvois de lien sont limités à 10 par heure depuis un même réseau : au-delà, attendez le délai indiqué.
+- Un compte jamais confirmé est supprimé automatiquement au bout de 7 jours (une fois le dernier lien expiré) : il suffit alors de vous inscrire à nouveau avec la même adresse.
 
 ## Trouver son niveau de départ (questionnaire de positionnement)
 
-Le questionnaire de positionnement vous évite de refaire ce que vous maîtrisez déjà. Il compte 13 questions (de 10 à 15 selon la version du questionnaire) et prend environ 5 minutes, toujours moins de 10.
+Le questionnaire de positionnement vous évite de refaire ce que vous maîtrisez déjà. Il compte 21 questions (une question sur votre objectif, puis 5 questions par thème) et prend environ 7 minutes, toujours moins de 10.
 
 1. Ouvrez-le depuis la roadmap (lien **Take the 5-minute placement questionnaire**) ou depuis votre profil (**Profile** dans la barre du haut, puis **Take the placement questionnaire**).
 2. Une page d'introduction rappelle le nombre de questions, la durée et la règle de validation (80 % de bonnes réponses sur un thème) : cliquez sur **Start**.
 3. Une question s'affiche à la fois, avec la mention **Question 3 of 13**, le thème (votre objectif, Programming, Mathematics, Machine learning, Deep learning) et une barre de progression.
    - La première question porte sur votre objectif.
-   - Pour chaque thème (Python, mathématiques, machine learning, deep learning), trois questions courtes vérifient vos connaissances.
+   - Pour chaque thème (Python, mathématiques, machine learning, deep learning), cinq questions courtes vérifient vos connaissances.
    - Si vous ne connaissez pas la réponse, choisissez **I don't know** plutôt que de répondre au hasard : le positionnement sera plus juste (cette réponse compte comme fausse).
 4. Choisissez une réponse puis cliquez sur **Next** (le bouton reste grisé tant qu'aucune réponse n'est choisie). **Previous** permet de revenir modifier une réponse.
 5. À la dernière question, cliquez sur **See my level**. Le résultat s'affiche :
@@ -59,7 +71,7 @@ Les niveaux possibles :
 
 Règle appliquée à chaque thème : votre score est le pourcentage de bonnes réponses aux questions du thème.
 
-- **Mastered** : score d'au moins 80 %. Avec trois questions par thème, il faut donc les trois bonnes réponses (2 sur 3 = 66 %). Tous les cours du module correspondant (Python, Mathematics, Machine Learning ou Deep Learning) sont validés par positionnement.
+- **Mastered** : score d'au moins 80 %, ou une seule erreur dans le thème. Avec cinq questions par thème, 4 bonnes réponses suffisent (une erreur ou un « I don't know » est toléré ; 3 sur 5 = 60 % ne suffit pas). Si vous aviez passé l'ancien questionnaire (3 questions par thème), la même tolérance a été appliquée à votre résultat : 2 bonnes réponses sur 3 valident désormais le thème, et votre niveau a pu progresser. Tous les cours du module correspondant (Python, Mathematics, Machine Learning ou Deep Learning) sont validés par positionnement.
 - **To learn** : score inférieur à 80 %. Rien n'est validé pour ce thème.
 
 Le niveau correspond au nombre de thèmes maîtrisés à la suite depuis le début de la roadmap. Les cours validés par positionnement comptent comme validés (ils débloquent l'étape suivante et entrent dans le pourcentage de progression) et restent consultables à tout moment ; sur la roadmap, leur pastille indique **Validated by placement**.
@@ -70,14 +82,20 @@ Le questionnaire est facultatif. Sur la page d'introduction, cliquez sur **Skip 
 
 ### Refaire le questionnaire
 
-1. Cliquez sur **Profile** dans la barre du haut. La page **My profile** affiche votre email et votre dernier résultat, avec sa date.
-2. Cliquez sur **Retake the placement questionnaire** et répondez de nouveau.
+1. Cliquez sur **Profile** dans la barre du haut. La page **My profile** affiche votre email puis, dans la section **Placement by roadmap**, une carte par roadmap proposant un questionnaire (la roadmap AI engineer d'abord) : votre dernier résultat sur cette roadmap avec sa date, ou l'invitation **Take the placement questionnaire** si vous ne l'avez jamais passé (avec la date à laquelle vous l'avez ignoré, le cas échéant).
+2. Sur la carte de la roadmap voulue, cliquez sur **Retake the placement questionnaire** (ou **Take the placement questionnaire**) et répondez : c'est le questionnaire de cette roadmap qui s'ouvre.
 
 Le nouveau résultat remplace l'ancien : les cours validés par le positionnement précédent sont d'abord annulés (un cours que vous aviez commencé redevient « en cours »), puis les nouvelles règles s'appliquent. Les cours validés par examen ne sont jamais retirés.
+
+Cas rare : si vous refaites le questionnaire (par exemple dans un autre onglet) pendant que l'examen d'un cours est corrigé, et que ce nouveau résultat verrouille de nouveau ce cours, l'examen n'est pas validé : la page d'examen affiche alors les cours à valider d'abord.
+
+Ce remplacement se fait d'un seul coup : en cas de panne pendant l'enregistrement, votre résultat précédent reste entièrement en place, sans état intermédiaire. Si vous envoyez vos réponses deux fois (double clic, deux onglets), les deux envois aboutissent et le dernier est retenu. Si le questionnaire est modifié par l'équipe pédagogique, votre résultat reste affiché avec les intitulés (niveau, objectif) de la version que vous avez passée.
 
 ## Consulter la roadmap
 
 La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présente le parcours complet pour devenir AI engineer.
+
+Choisir une roadmap : lorsque l'application propose plusieurs roadmaps, une liste **Roadmap** apparaît sous le titre. Choisissez-y la roadmap à afficher : la page affiche alors son titre, sa progression et ses étapes. Votre choix est mémorisé dans ce navigateur (il est oublié à la déconnexion) ; la progression, le positionnement et le choix d'ignorer le questionnaire sont propres à chaque roadmap. L'invitation au questionnaire de positionnement ne s'affiche que pour une roadmap qui en possède un ; la page **Profile** présente le positionnement de chaque roadmap qui possède un questionnaire. Avec une seule roadmap, la liste n'est pas affichée.
 
 1. En haut de la page, le bloc **Overall progress** indique le pourcentage de cours validés sur l'ensemble de la roadmap (par exemple **16%**), une barre de progression et le nombre de cours validés (**4 of 25 courses validated**).
 2. En dessous, les étapes sont présentées dans l'ordre où il faut les suivre, sous forme de parcours vertical numéroté :
@@ -87,7 +105,7 @@ La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présen
    4. Deep Learning
    5. Large Language Models
    6. MLOps
-3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée, par exemple **45 min** ou **1 h 30 min**).
+3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée, par exemple **12 min** : lecture, pratique des exemples de code et examen ; le détail s'affiche au survol de la durée). Une étape qui ne contient encore aucun cours l'indique : **No course in this step yet** ; elle ne peut pas être validée, donc les étapes qui en dépendent restent verrouillées.
 4. Sous la progression, un encadré invite à passer le questionnaire de positionnement ; une fois celui-ci passé, il rappelle votre niveau de départ (**Starting level**).
 5. Une pastille indique le statut de chaque étape et de chaque cours :
 
@@ -117,7 +135,16 @@ Après Machine Learning, Deep Learning et MLOps se débloquent donc en même tem
 1. Cliquez sur une étape marquée **Locked** (ou sur son bouton **Why is this step locked?**).
 2. Un encadré **Validate the exams of these courses to unlock this step** s'ouvre : il liste les cours qu'il vous reste à valider, avec le nom de l'étape à laquelle chacun appartient, dans l'ordre du parcours.
 3. Si une étape requise est elle-même verrouillée, la liste comprend aussi les cours qui la débloquent ; chaque cours n'apparaît qu'une fois.
-4. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
+4. Si une étape requise ne contient encore aucun cours, elle apparaît dans la liste sous la forme **<étape> has no course yet** (**This step cannot be validated until a course is added to it.**) : il n'y a rien à faire de votre côté, l'étape se débloquera quand des cours y seront ajoutés.
+5. Cliquez de nouveau sur l'étape (ou sur **Hide prerequisites**) pour refermer l'encadré. Il disparaît de lui-même dès que l'étape est débloquée.
+
+### Reprendre là où vous vous êtes arrêté
+
+1. Dès que vous avez ouvert une section d'un cours, la roadmap affiche un encadré **Pick up where you left off** : il rappelle le dernier cours que vous lisiez (non encore validé) et la section où vous en étiez, par exemple **Calculus · Section 3 of 5**.
+2. Cliquez sur **Continue** : le cours s'ouvre directement à cette section.
+3. Dans la liste des cours, chaque cours déjà ouvert indique le nombre de sections lues (par exemple **3/5 sections read**) ; un cours en cours (**In progress**) propose aussi son propre bouton **Continue**, qui rouvre sa dernière section.
+
+La position est enregistrée à chaque changement de section (boutons **Next →**, **← Previous**, sommaire) : elle est retrouvée sur tous vos appareils. Une section affichée est aussitôt marquée comme lue. Un cours validé n'est plus proposé dans l'encadré, mais son nombre de sections lues reste affiché.
 
 Le titre d'un cours débloqué est un lien : cliquez dessus pour l'ouvrir (voir « Suivre un cours »). Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
 
@@ -126,21 +153,98 @@ Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un 
 ## Suivre un cours
 
 1. Sur la roadmap, cliquez sur le titre d'un cours dont la pastille n'est pas **Locked**.
-2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **45 min**), le nombre de sections et le temps de lecture total.
+2. La page du cours s'ouvre. Son en-tête rappelle l'étape, le titre et le résumé du cours, la **durée estimée** (**Estimated duration**, par exemple **12 min**) et le nombre de sections. La durée estimée additionne le temps de lecture, le temps de pratique des exemples de code à reproduire (selon leur longueur : environ 1 minute plus 1 minute par tranche de 5 lignes ; moitié moins pour du code linéaire simple à recopier, deux fois plus pour un exercice complexe : boucles et fonctions imbriquées, constructions avancées) et le temps de l'examen (environ 1 minute par question) ; son détail est affiché entre parenthèses, par exemple **(6 min reading · 2 min practice · 5 min exam)**. C'est la même valeur que dans la roadmap.
+   Sous l'en-tête, une note peut indiquer l'état de relecture du cours : **This course was checked with AI assistance; a review by a human expert is still pending.** (le cours a été relu avec l'aide d'une IA mais pas encore par un expert) ou **This version of the course has not been reviewed yet.** (version modifiée depuis sa dernière relecture). Lisez-le avec un esprit critique et signalez tout passage qui vous semble faux. Aucune note n'apparaît pour un cours relu par un expert humain.
 3. Le cours est rédigé en anglais et découpé en sections courtes, chacune lisible en 5 minutes au plus. La mention **Section 2 of 4 · 2 min read** indique où vous en êtes et le temps de lecture de la section ; une fine barre de progression la complète.
 4. Pour avancer, cliquez sur **Next →** ; pour revenir en arrière, sur **← Previous**. Le sommaire (à gauche, ou au-dessus sur un petit écran) liste toutes les sections avec leur durée : cliquez sur l'une d'elles pour y aller directement. Les sections déjà parcourues y sont marquées en vert.
-5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas, ainsi que des encadrés « Remember » et des points clés (« Key takeaways ») pour retenir l'essentiel rapidement.
-6. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés.
-7. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
+5. Les sections contiennent du texte mis en forme, des exemples de code colorés, des formules mathématiques, des schémas et des encadrés « Remember ». Chaque exemple de code porte en haut à droite un bouton **Copy** : un clic copie le code (sans mise en forme) dans le presse-papiers, le bouton affiche **Copied!** pendant deux secondes (ou **Copy failed** si le navigateur refuse l'accès au presse-papiers ; sélectionnez alors le code à la main). Collez-le ensuite dans votre éditeur ou votre notebook pour le reproduire.
+6. Chaque section se termine par un encadré bleu **Key takeaways** : 3 à 5 points clés, en anglais, qui résument l'essentiel de ce que vous venez de lire. Relisez-les avant de passer à la section suivante, en essayant d'abord de vous les rappeler de mémoire.
+7. À la dernière section, un encadré vert indique que vous avez terminé le cours : prenez un instant pour vous remémorer les points clés, puis cliquez sur **Take the exam →** (ou **Retake the exam →** pour un cours déjà validé).
+8. Cliquez sur **← Back to the roadmap** pour revenir au parcours.
+
+### Page récapitulative des points clés
+
+Le lien **All key takeaways** de l'en-tête du cours (ou **Review the key takeaways of every section →** à la dernière section) ouvre une page qui regroupe les points clés de toutes les sections du cours, section par section. C'est l'outil idéal pour réviser avant l'examen ou plusieurs jours après :
+
+1. Lisez le titre d'une section et essayez de vous rappeler ce qu'elle enseigne avant de lire ses points.
+2. Si un point vous surprend, cliquez sur le titre de la section (par exemple **2. Variables and types**) pour la rouvrir.
+3. En bas de page, **Take the exam →** mène à l'examen si toutes les sections ont été lues ; sinon, un message indique combien de sections restent à lire. Consulter cette page ne marque aucune section comme lue.
+4. **← Back to the course** ramène à la page du cours.
+
+Chaque section affichée est enregistrée comme la dernière section ouverte du cours (bouton **Continue** de la roadmap) et marquée comme lue. Ouvrir un cours disponible le marque comme commencé : sur la roadmap, sa pastille et celle de son étape passent à **In progress**. Le cours n'est validé (pastille **Validated**) qu'après la réussite de son examen.
 
 L'adresse de la page contient la section affichée (par exemple `?section=3`) : recharger la page ou l'enregistrer en favori vous ramène à la même section.
 
 Cas particuliers :
 
-- Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider.
+- Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider, chacun suivi de son étape entre parenthèses (par exemple **NumPy and pandas (Python)**).
 - Cours inconnu : message **Course not found.**
-- Cours dont le contenu n'est pas encore rédigé : message **The content of this course is being written. Please come back soon.** (la durée estimée reste affichée).
+- Cours dont le contenu n'est pas encore rédigé (cas d'un cours nouvellement ajouté ; tous les cours actuels sont rédigés) : message **The content of this course is being written. Please come back soon.** (la durée affichée ne compte alors que l'examen).
 - Problème de connexion au serveur : un bouton **Retry** permet de réessayer. Si la session a expiré, vous êtes renvoyé vers **Log in**, puis ramené au cours après connexion.
+
+## Passer l'examen d'un cours
+
+Chaque cours se termine par un court examen de 5 questions en anglais, qui confirme vos compétences. Il mélange trois types de questions : des questions à choix unique (une réponse à cocher), des affirmations vrai/faux (**True or false?** : cochez **True** ou **False**) et des questions à réponse courte (quelques mots à taper, par exemple un mot-clé Python ou le nom d'une notion). Les 5 questions sont tirées d'une banque de 12 questions par cours, et chaque passage comporte une question à réponse courte, une affirmation vrai/faux et 3 questions à choix ; l'ordre des questions et celui des réponses changent à chaque tentative ; les bonnes réponses ne sont connues que du serveur jusqu'à l'envoi : chaque nouveau passage vous pose d'abord les questions ratées la fois précédente, puis celles que vous n'avez pas encore vues. La page l'indique (**Questions are drawn from a bank of 12…**).
+
+L'examen ne s'ouvre qu'une fois **toutes les sections du cours lues** : chaque section affichée est marquée **Read** dans le sommaire. Tant qu'il reste des sections à lire, la fin du cours affiche **The exam unlocks once every section has been read (3/5 read so far).** au lieu du lien vers l'examen. Si vous ouvrez l'adresse de l'examen trop tôt, la page affiche **Read every section of the course before taking the exam.** avec la liste des sections restantes (chacune est un lien vers la section). Un cours déjà validé reste toujours accessible pour ses révisions.
+
+1. À la fin du cours (toutes les sections lues), cliquez sur **Take the exam →**.
+2. La page **Exam** rappelle le titre du cours et la règle de réussite : au moins 80 % de bonnes réponses (4 sur 5). Essayez de répondre de mémoire avant de relire le cours : c'est l'effort de rappel qui ancre les connaissances.
+3. Les questions s'affichent **une par une**. Le haut de la page indique où vous en êtes (**Question 2 of 5 · 1/5 answered**) et une rangée de pastilles numérotées permet d'aller directement à n'importe quelle question (les pastilles des questions déjà répondues sont colorées). Les boutons **← Previous question** et **Next question →** passent à la question précédente ou suivante ; vous pouvez revenir modifier une réponse tant que vous n'avez pas envoyé.
+4. Cochez une réponse pour chaque question à choix ou vrai/faux ; pour une question à réponse courte, tapez votre réponse dans le champ **Type your answer (a few words)** (les majuscules, les guillemets et un point final ne comptent pas). Le bouton **Submit my answers** apparaît sur la dernière question, ou dès que toutes les questions ont une réponse. Si une question est restée sans réponse, le message **Please answer every question.** s'affiche et la page revient sur cette question.
+5. Les réponses sont corrigées par le serveur et le résultat s'affiche aussitôt dans un encadré : le statut du cours en évidence (**Course validated** en vert ou **Course not validated** en orange), votre score (par exemple **Passed — 4/5 (80%)**), le seuil de réussite (**Pass mark: 80%.**) et le nombre de questions ratées (**You missed 1 question: its correction is below.** ou **Every answer is correct.**). Si vous avez fait des erreurs, l'encadré liste aussi les **sections du cours à relire** (avec le nombre d'erreurs de chacune) : cliquez sur une section pour l'ouvrir directement.
+   Toutes les questions sont ensuite affichées les unes sous les autres avec leur correction : **✓ Correct.** ou **✗ Incorrect.**, **Your answer:** (la réponse que vous avez donnée), **Correct answer:** (la bonne réponse) et **Why:** (une courte explication qui rappelle l'essentiel). La bonne option est aussi surlignée en vert (la vôtre en rouge si elle était fausse). Sous chaque question ratée, le lien **Review this in the lesson: 3. Control flow** (par exemple) ouvre la section du cours qui explique la notion. Tant qu'un expert n'a pas confirmé ce lien, la mention **(suggested automatically, not yet confirmed by an expert)** l'accompagne : la section a été choisie par l'équipe et vérifiée par des contrôles automatiques, mais pas encore relue par un spécialiste.
+6. Examen réussi : le cours passe à **Validated** sur la roadmap. Si c'était le dernier cours d'une étape, les étapes débloquées sont indiquées (**Unlocked: Mathematics**, par exemple).
+7. Examen non réussi (**Not passed yet**, moins de 80 %) : lisez les explications et relisez les sections proposées. Une nouvelle tentative n'est possible qu'après un délai réglé par l'exploitant (**10 minutes** par défaut) : l'écran d'examen l'annonce avant même de commencer (**If you do not pass, you can try again after 10 minutes.**), puis le message **You can try again in 10 minutes (at 14:32).** indique le temps restant (mis à jour chaque minute) et le bouton **Try again** reste grisé jusque-là. Une fois le délai écoulé, cliquez sur **Try again** : un nouveau tirage de questions s'affiche. Vous pouvez repasser l'examen autant de fois que nécessaire.
+   Si vous revenez sur l'examen pendant ce délai, la page **Take a short break before your next attempt** affiche le temps restant et l'historique de vos tentatives ; à la fin du délai, le bouton **Start the exam** apparaît. Après une réussite, aucun délai ne s'applique.
+8. Si vous avez ouvert l'examen dans deux onglets, seul le dernier ouvert peut être corrigé : en envoyant l'autre, un nouveau tirage s'affiche avec le message **This exam was reloaded in another tab or already checked…** ; répondez simplement aux nouvelles questions.
+
+À chaque passage, l'ordre des questions et celui des réponses changent : il faut se souvenir de la notion, pas de la position de la bonne réponse. Les questions ratées la fois précédente sont posées en premier (message **Questions you missed last time come first.**).
+
+### Historique et révisions espacées
+
+Chaque tentative est conservée. Sous le titre de l'examen, une ligne résume vos passages (par exemple **3 attempts · best 100% · last 60%**) et la date de la prochaine révision (**Next review: 3 December 2026**, ou **Review due now** si elle est arrivée). La liste **Your attempts** détaille ensuite les 10 dernières tentatives, de la plus récente à la plus ancienne : date et heure, score (par exemple **80% (4/5)**) et résultat (**passed** ou **not passed**).
+
+Après une réussite, l'application vous propose de repasser l'examen plus tard (**Retake this exam on …**) : c'est la répétition espacée, qui ancre durablement ce que vous avez appris. Chaque révision réussie à la date prévue espace la suivante : 1 jour, puis 3, 7, 14, 30, 60 et enfin 120 jours. Repasser l'examen avant la date prévue ne compte pas comme une révision. Une révision ratée vous fait repartir au début : nouvelle révision le lendemain (le cours reste validé).
+
+Quand des révisions sont dues, la roadmap affiche en haut une section **Time to review** : chaque cours concerné y figure avec votre dernier score et un lien direct vers son examen.
+
+Un cours verrouillé n'a pas d'examen accessible : la liste des cours à valider d'abord s'affiche.
+
+## Réviser chaque jour avec les flashcards
+
+Les flashcards (cartes de révision) ancrent durablement les notions grâce à la répétition espacée : une carte bien connue revient de moins en moins souvent, une carte oubliée revient dès le lendemain.
+
+1. Validez un cours (par son examen ou par le questionnaire de positionnement) : ses cartes rejoignent aussitôt votre paquet. Chaque carte reprend une question de l'examen du cours, avec sa réponse et une explication ; certains cours ont en plus des cartes rédigées spécialement.
+   Pour ne pas être submergé (par exemple après un positionnement qui valide plusieurs cours d'un coup), au plus 20 nouvelles cartes par jour vous sont présentées (valeur réglée par l'exploitant) : les autres attendent les jours suivants et la page l'indique (**16 more new cards will join your reviews in the next days**). Les cartes à revoir ne sont jamais limitées.
+2. Sur la roadmap, la section **Flashcards** indique le nombre de cartes à réviser aujourd'hui (par exemple **12 cards to review today**). Elle apparaît dès qu'un cours de la roadmap est validé.
+3. Cliquez sur **Start today's review** : la page **Daily review** présente une carte à la fois (**Card 1 of 12**), avec le cours d'origine. Une carte jamais révisée porte la mention **New**.
+4. Lisez la question (recto) et cherchez la réponse de mémoire, puis cliquez sur **Show answer** : la réponse (verso) et son explication s'affichent.
+5. Évaluez-vous honnêtement avec l'un des quatre boutons ; chacun indique quand la carte reviendra :
+   - **Again** : vous aviez oublié ; la carte repart du début (prochaine révision demain) ;
+   - **Hard** : retrouvée avec difficulté ; l'intervalle grandit moins vite ;
+   - **Good** : retrouvée après réflexion ;
+   - **Easy** : retrouvée sans effort ; l'intervalle grandit plus vite.
+6. La carte suivante s'affiche. Une carte notée **Again** ou **Hard** revient aussi à la fin de la séance du jour, marquée **Again today**, jusqu'à ce que vous la notiez **Good** ou **Easy** (ses boutons **Again** et **Hard** indiquent alors **today**) : ces répétitions ne changent pas sa date de prochaine révision. À la fin, un message récapitule le nombre de cartes révisées et le compteur de la roadmap est mis à jour ; **All caught up: come back tomorrow.** s'affiche quand il ne reste rien à réviser.
+
+Quand l'équipe pédagogique réorganise ses questions d'examen (identifiant interne d'une question renommé), la carte correspondante garde votre historique de révision ; une carte retirée du programme disparaît simplement de vos séances.
+
+Les intervalles suivent l'algorithme SM-2 : 1 jour après la première bonne réponse, 6 jours après la deuxième, puis l'intervalle précédent multiplié par un facteur de facilité propre à chaque carte (2,5 au départ, augmenté par **Easy**, diminué par **Hard** et **Again**). Une carte devient à réviser à minuit le jour prévu, à l'heure de votre navigateur (son fuseau horaire est envoyé automatiquement ; tant qu'il n'est pas connu, le fuseau réglé par l'exploitant, UTC par défaut). Si vous changez de fuseau (voyage), le nouveau ne s'applique qu'à partir de minuit dans l'ancien : la journée en cours se termine normalement et le nombre de nouvelles cartes du jour n'est pas remis à zéro plus tôt. La page de révision vous en prévient : un message indique le fuseau de votre appareil, le fuseau encore suivi et la date et l'heure (à votre heure) à partir desquelles le nouveau s'appliquera. Seules les cartes du jour sont présentées : une carte déjà révisée aujourd'hui (par exemple dans un autre onglet) est simplement passée. Les cartes proposées sont celles de la roadmap affichée.
+
+## Administrer la banque d'examen (administrateurs)
+
+Cette partie ne concerne que les administrateurs : les comptes désignés par l'exploitant (variable `ADMIN_EMAILS`) et ceux à qui un administrateur a accordé le rôle depuis cette page. Pour eux, un lien **Admin** apparaît dans la barre du haut (après une nouvelle connexion si le droit vient d'être accordé). La page comporte cinq parties.
+
+1. **Edits to report in the reviewed exam files** : les questions d'examen qui diffèrent aujourd'hui de leur fichier relu (corrigées en base ou rétablies lors d'un arbitrage), avec les champs modifiés. **Open** charge la question dans l'éditeur. **Download the export** télécharge le fichier `exam-edits.json` à transmettre à l'équipe pédagogique, qui le reporte dans les fichiers relus avec la commande affichée (`course-review.py adopt`).
+2. **Merge conflicts to settle** : quand une nouvelle version d'un fichier d'examen modifie le même champ qu'une correction faite en base, la version du fichier est appliquée et le conflit apparaît ici. Pour chaque champ, les deux versions sont affichées côte à côte : cochez celle à garder (**Reviewed file** par défaut, ou **Database edit**), puis cliquez sur **Apply my choices**. **Dismiss** écarte le conflit en gardant le fichier. Si la question a encore changé depuis, le conflit ne peut plus qu'être écarté (un message l'indique).
+3. **Edit a question** : saisissez l'identifiant du cours et celui de la question, puis **Load**. La question s'affiche au format des fichiers d'examen ; modifiez-la puis **Save this version**. Une question incohérente (bonne réponse absente des options, explication vide…) est refusée avec la raison ; si quelqu'un l'a modifiée entre-temps, rechargez-la. Chaque version enregistrée est conservée : la liste **Journaled versions** les montre de la plus récente à la plus ancienne, et **Load this version in the editor** permet de revenir à l'une d'elles.
+
+4. **Expert review: true/false statements and section links** : la relecture que seul un expert humain peut faire. Saisissez éventuellement l'identifiant d'un cours (vide = tous), puis **Show the items to confirm**. Chaque élément en attente s'affiche avec ce qu'il faut vérifier : pour une affirmation vrai/faux, l'affirmation, la réponse donnée comme juste et l'explication ; pour un lien, la question et la section du cours vers laquelle l'apprenant est renvoyé. Cochez la case d'un élément quand vous l'avez vérifié (décochez-la pour revenir en arrière) : votre confirmation est enregistrée aussitôt, à votre nom. Si l'élément a changé entre-temps, la liste se recharge et un message vous le signale. **Download my confirmations** télécharge la fiche `expert-confirmations.md` de vos confirmations, que l'équipe pédagogique inscrit dans le registre de relecture avec la commande affichée (`course-review.py confirm`) : ce n'est qu'à ce moment que les liens confirmés perdent la mention « suggested automatically » chez les apprenants.
+5. **Administrators** : **Show administrators** liste les administrateurs ; ceux désignés par l'exploitant portent la mention « set by the operator » et ne peuvent pas être retirés ici. Pour donner le rôle à un compte existant, saisissez son email puis **Make administrator** (le compte doit déjà exister ; la personne voit le lien **Admin** à sa prochaine connexion). **Remove the role** retire le rôle accordé (pas le vôtre).
+
+Une question corrigée depuis cette page met aussitôt à jour la flashcard correspondante des apprenants.
+
+Un apprenant qui n'est pas administrateur ne voit pas ce lien et l'adresse `/admin` le ramène à la roadmap.
 
 ## Messages d'erreur possibles
 
@@ -148,14 +252,21 @@ Cas particuliers :
 |---|---|---|
 | Email is required. | Le champ email est vide. | Saisir votre adresse email. |
 | Please enter a valid email address. | L'adresse n'a pas un format valide. | Vérifier l'adresse (ex. `nom@exemple.com`). |
-| Cet email est déjà associé à un compte | Un compte utilise déjà cette adresse. | Utiliser une autre adresse. |
 | Password is required. | Le mot de passe est vide. | Saisir un mot de passe. |
 | Password must contain at least 12 characters, including a letter and a digit. | Le mot de passe est trop faible. | Allonger le mot de passe et y ajouter une lettre et un chiffre. |
 | Password must not exceed 72 characters. | Le mot de passe est trop long. | Choisir un mot de passe plus court. |
+| Too many sign-up or email requests from your network. Please try again in N minutes. | Trop de créations de compte ou de renvois du lien de confirmation ont été demandés depuis votre réseau (10 par heure au plus, au total). | Attendre le délai indiqué, puis recommencer. |
 | Please confirm your email address before signing in. Check your inbox for the verification link. | Le mot de passe est correct mais l'adresse email n'a pas encore été confirmée. | Cliquer sur le lien reçu par email, ou sur **Resend the confirmation email**. |
-| This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
+| This password reset link is invalid or has expired. | Le lien de réinitialisation a déjà servi, a expiré (1 heure) ou a été remplacé par un lien plus récent. | Redemander un lien avec **Request a new link** (page **Forgot your password?**). |
+| This verification link is invalid or has expired. | Le lien de confirmation a déjà servi, a expiré (24 heures par défaut) ou a été remplacé par un lien plus récent. | Demander un nouveau lien avec **Resend the confirmation email**, ou se connecter si l'adresse est déjà confirmée. |
 | Invalid email or password. | Connexion refusée : email inconnu ou mot de passe faux. | Vérifier l'email et le mot de passe. |
-| Too many failed login attempts. Your account is locked, try again in 15 minutes. | 5 tentatives de connexion ont échoué d'affilée : le compte est bloqué temporairement. | Attendre la durée indiquée, puis réessayer avec le bon mot de passe. |
+| Too many failed login attempts. Your account is locked, try again in 15 minutes. | 5 tentatives de connexion ont échoué d'affilée depuis ce réseau : le compte y est bloqué temporairement. | Attendre la durée indiquée, puis réessayer avec le bon mot de passe. |
+| Too many failed login attempts from your network, try again in 15 minutes. | Trop de connexions ont échoué depuis ce réseau, tous comptes confondus. | Attendre la durée indiquée. |
+| Invalid or missing CSRF token. | Le contrôle de sécurité d'une action a échoué (cookies du navigateur bloqués ou effacés). | Recharger la page ; autoriser les cookies pour l'application. |
+| Your password no longer meets our security rules. Please choose a new one to continue. | Votre mot de passe date d'avant la règle actuelle (12 caractères minimum). | Choisir un nouveau mot de passe sur la page qui s'ouvre (voir « Se connecter »). |
+| The two passwords do not match. | La confirmation du nouveau mot de passe diffère. | Saisir deux fois le même mot de passe. |
+| The new password must be different from the current one. | Le nouveau mot de passe est identique à l'ancien. | Choisir un autre mot de passe. |
+| Please answer every question. | Une question de l'examen est restée sans réponse. | Répondre à toutes les questions puis cliquer sur **Submit my answers**. |
 | Please answer this question. | Une question du positionnement est restée sans réponse. | Répondre à la question affichée puis cliquer de nouveau sur **See my level**. |
 | Unable to reach the server. Please try again later. | Le serveur ne répond pas. | Réessayer plus tard ou contacter l'administrateur. |
 
@@ -172,14 +283,49 @@ Si l'email ou le mot de passe est faux, le message **Invalid email or password.*
 
 Si votre adresse email n'est pas encore confirmée, la connexion est refusée avec le message **Please confirm your email address before signing in.** et le bouton **Resend the confirmation email** permet de recevoir un nouveau lien (voir « Créer un compte »).
 
-Après 5 tentatives échouées d'affilée, le compte est bloqué pendant 15 minutes : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro.
+Si votre compte a été créé avec un mot de passe plus court que la règle actuelle (10 ou 11 caractères), la connexion vous amène sur la page **Choose a new password** :
+
+1. Votre email est prérempli ; saisissez votre mot de passe actuel dans **Current password**.
+2. Saisissez un nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre) dans **New password**, puis de nouveau dans **Confirm the new password**.
+3. Cliquez sur **Save and continue** : vous êtes connecté et arrivez sur la roadmap. Par sécurité, vos autres sessions ouvertes (autres appareils) sont fermées.
+
+Lors de la mise en place de ce contrôle, les sessions déjà ouvertes des comptes dont le mot de passe n'avait encore jamais été vérifié par une connexion ont été fermées une fois : leurs titulaires ont dû se reconnecter (et changer leur mot de passe s'il était trop court). Après une connexion réussie avec un mot de passe conforme, ce n'est plus nécessaire.
+
+Après 5 tentatives échouées d'affilée depuis le même réseau, le compte est bloqué pendant 15 minutes **depuis ce réseau** : le message **Too many failed login attempts. Your account is locked, try again in 15 minutes.** s'affiche et même le bon mot de passe est refusé jusqu'à la fin du délai (le nombre de minutes restantes est indiqué). Une connexion réussie remet le compteur à zéro. Quelqu'un qui essaierait de deviner votre mot de passe depuis un autre réseau ne vous bloque pas : vous pouvez toujours vous connecter depuis chez vous.
+
+Si de très nombreuses connexions échouent depuis un même réseau (plusieurs comptes essayés), les connexions depuis ce réseau sont suspendues 15 minutes avec le message **Too many failed login attempts from your network, try again in 15 minutes.**
+
+Si quelqu'un essaie de deviner votre mot de passe depuis de nombreux réseaux différents, votre compte est suspendu 15 minutes pour les appareils inconnus, avec le message **Too many failed login attempts on this account, try again in 15 minutes. You can still log in from a device you have already used.**
+
+Dans ces deux cas, les appareils (navigateurs) depuis lesquels vous vous êtes déjà connecté avec succès au cours des 90 derniers jours restent utilisables : l'application les reconnaît et vous laisse vous connecter normalement, même si vous partagez le réseau bloqué (réseau d'entreprise, proxy).
 
 Pas encore de compte ? Cliquez sur **Create an account** sous le formulaire.
 
 ## Se déconnecter
 
-Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur et effacée du navigateur, puis la page **Log in** s'affiche. Le bouton **Retour** du navigateur ne réaffiche plus vos pages : il ramène à **Log in**. Vos sessions ouvertes sur d'autres appareils ne sont pas fermées. Pensez à vous déconnecter sur un ordinateur partagé.
+Cliquez sur **Log out** en haut à droite. La session est fermée sur le serveur et effacée du navigateur, puis la page **Log in** s'affiche. Les autres onglets de l'application ouverts dans le même navigateur se déconnectent aussitôt eux aussi (ils affichent **Log in** sans attendre votre prochaine action) ; de même, une connexion faite dans un onglet est reprise par les autres. Le bouton **Retour** du navigateur ne réaffiche plus vos pages : il ramène à **Log in**. Vos sessions ouvertes sur d'autres appareils ne sont pas fermées. Pensez à vous déconnecter sur un ordinateur partagé.
+
+Pour fermer **toutes** vos sessions (appareil perdu, ordinateur partagé oublié) : ouvrez **Profile**, section **Security**, puis cliquez sur **Sign out on all devices**. Toutes vos sessions, sur tous vos appareils, sont fermées et la page **Log in** s'affiche ; reconnectez-vous pour continuer. En cas d'erreur (serveur injoignable), un message l'indique et rien n'est fermé : réessayez.
+
+## Mot de passe oublié
+
+1. Sur la page **Log in**, cliquez sur **Forgot your password?** (l'email déjà saisi est repris).
+2. Sur la page **Forgot your password?**, saisissez l'adresse email de votre compte puis cliquez sur **Send me a link**.
+3. Le message **If an account exists for …, a link to choose a new password is on its way.** s'affiche, que l'adresse ait un compte ou non (l'application ne révèle à personne quelles adresses ont un compte). Si votre compte existe, vous recevez l'email **Reset your password - learn AI** ; si votre adresse n'a pas encore été confirmée, vous recevez à la place un nouveau lien de confirmation. Un seul email est envoyé par minute pour une même adresse.
+4. Cliquez sur le lien de l'email (valable 1 heure, utilisable une seule fois). Si le lien ne s'ouvre pas, cliquez sur **The link does not open? Enter the code from the email** (sous le message de l'étape 3) et collez le code donné dans l'email dans **Code from the email**. La page **Choose a new password** s'ouvre : saisissez le nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre) dans **New password**, puis dans **Confirm the new password**, et cliquez sur **Save my new password**.
+5. Vous êtes connecté et arrivez sur la roadmap. Toutes vos autres sessions (autres appareils, autres navigateurs) sont fermées, et un éventuel blocage de connexion de votre compte (trop de mots de passe faux) est levé.
+
+Si le lien a déjà servi, a expiré ou a été remplacé par un lien plus récent, le message **This password reset link is invalid or has expired.** s'affiche avec **Request a new link** : redemandez un lien.
+
+## Changer son mot de passe
+
+1. Connectez-vous, puis ouvrez **Profile** (barre du haut).
+2. Dans la section **Security**, bloc **Change my password**, saisissez votre mot de passe actuel dans **Current password**.
+3. Saisissez le nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre, différent de l'actuel) dans **New password**, puis de nouveau dans **Confirm the new password**.
+4. Cliquez sur **Change my password**. Le message **Your password has been changed.** confirme l'opération : vous restez connecté sur cet appareil, mais toutes vos autres sessions (autres appareils, autres navigateurs) sont fermées.
+
+Si le mot de passe actuel est faux, le message **Invalid email or password.** s'affiche et rien n'est changé. Les erreurs de saisie (mot de passe trop court, confirmation différente) s'affichent sous le champ concerné. Les échecs comptent comme des échecs de connexion (blocage après 5 essais).
 
 ## Rester connecté
 
-Après connexion, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes (après la confirmation de votre email, sur l'évaluation initiale). La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.
+Après connexion, vous arrivez sur votre tableau de bord, la page **Your AI engineer roadmap**, en moins de 2 secondes (après la confirmation de votre email, sur l'évaluation initiale). La session est conservée dans le navigateur et prolongée automatiquement à chaque utilisation de l'application : elle n'expire qu'après 7 jours sans aucune activité (durée par défaut). Par sécurité, une session dure au plus 30 jours après la connexion, même si vous utilisez l'application tous les jours : il faut alors vous reconnecter. Vous pouvez ainsi vous connecter depuis plusieurs appareils et retrouver la même progression sur chacun. Après 7 jours d'inactivité, ou si l'administrateur redémarre le serveur sans secret de session configuré, il faudra se reconnecter : l'application vous renvoie alors vers la page **Log in**.

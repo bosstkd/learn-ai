@@ -1,0 +1,244 @@
+{
+  "courseId": "math-calculus",
+  "questions": [
+    {
+      "id": "deriv",
+      "prompt": "What is the derivative of x squared?",
+      "options": [
+        {
+          "id": "a",
+          "label": "x"
+        },
+        {
+          "id": "b",
+          "label": "2x"
+        },
+        {
+          "id": "c",
+          "label": "x squared"
+        },
+        {
+          "id": "d",
+          "label": "2"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The power rule gives 2x.",
+      "section": 1
+    },
+    {
+      "id": "gradient",
+      "prompt": "What does the gradient of a function point to?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The direction of steepest increase"
+        },
+        {
+          "id": "b",
+          "label": "The minimum of the function"
+        },
+        {
+          "id": "c",
+          "label": "The direction in which the function does not change"
+        },
+        {
+          "id": "d",
+          "label": "The origin of the coordinate system"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The gradient points uphill; gradient descent moves the opposite way.",
+      "section": 2
+    },
+    {
+      "id": "chain",
+      "prompt": "Which rule computes the derivative of a composition of functions?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The product rule"
+        },
+        {
+          "id": "b",
+          "label": "The chain rule"
+        },
+        {
+          "id": "c",
+          "label": "The sum rule"
+        },
+        {
+          "id": "d",
+          "label": "The quotient rule"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The chain rule multiplies the derivatives of the nested functions.",
+      "section": 3
+    },
+    {
+      "id": "lr",
+      "prompt": "What happens when the learning rate of gradient descent is far too large?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training always converges faster"
+        },
+        {
+          "id": "b",
+          "label": "The steps can overshoot and diverge"
+        },
+        {
+          "id": "c",
+          "label": "The gradient becomes exactly zero after one step"
+        },
+        {
+          "id": "d",
+          "label": "Nothing changes, only the training time"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Too large steps jump over the minimum and the loss can explode.",
+      "section": 4
+    },
+    {
+      "id": "partial",
+      "prompt": "What is the partial derivative of x squared times y plus 3y with respect to x?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2xy"
+        },
+        {
+          "id": "b",
+          "label": "x squared plus 3"
+        },
+        {
+          "id": "c",
+          "label": "2x"
+        },
+        {
+          "id": "d",
+          "label": "2xy plus 3"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "To differentiate with respect to x you treat y as a constant, so the x squared y term gives 2xy and the 3y term, which has no x, contributes 0.",
+      "section": 2
+    },
+    {
+      "id": "finite-difference",
+      "prompt": "How can you check a handwritten gradient function numerically?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Check that the gradient is zero at the starting point of training"
+        },
+        {
+          "id": "b",
+          "label": "Compare it with a finite difference computed with a tiny step h"
+        },
+        {
+          "id": "c",
+          "label": "Verify that the loss decreases after every single training step"
+        },
+        {
+          "id": "d",
+          "label": "Run the forward pass twice and check that both outputs are equal"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A finite difference such as (f(x + h) - f(x - h)) / 2h approximates the derivative directly from the function, so a large gap reveals a bug in the handwritten gradient.",
+      "section": 1
+    },
+    {
+      "id": "backprop",
+      "prompt": "What does backpropagation do in a neural network?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It tries random weights and keeps the ones with the lowest loss"
+        },
+        {
+          "id": "b",
+          "label": "It runs the network backwards to rebuild the original inputs"
+        },
+        {
+          "id": "c",
+          "label": "It applies the chain rule from the loss back to every weight"
+        },
+        {
+          "id": "d",
+          "label": "It lowers the learning rate whenever the loss stops falling"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Backpropagation multiplies local derivatives along the network and reuses intermediate results, so the whole gradient costs about as much as one forward pass.",
+      "section": 3
+    },
+    {
+      "id": "sgd",
+      "prompt": "Why does stochastic gradient descent compute each step on a small mini-batch?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It gives the exact gradient of the loss on the full dataset"
+        },
+        {
+          "id": "b",
+          "label": "It guarantees reaching the global minimum of the loss"
+        },
+        {
+          "id": "c",
+          "label": "It removes the need to choose a learning rate at all"
+        },
+        {
+          "id": "d",
+          "label": "Each step is much cheaper than using the whole dataset"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "A mini-batch gives a noisier but far cheaper estimate of the gradient, and that noise can even help the optimiser escape poor regions of the loss surface.",
+      "section": 4
+    },
+    {
+      "id": "power-rule",
+      "type": "SHORT_ANSWER",
+      "prompt": "Name the differentiation rule which states that the derivative of x to the power n is n times x to the power n minus one.",
+      "acceptedAnswers": [
+        "power rule",
+        "the power rule"
+      ],
+      "explanation": "The power rule is why the derivative of x squared is 2x: the exponent comes down and drops by one.",
+      "section": 1
+    },
+    {
+      "id": "autodiff",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which technique lets frameworks such as PyTorch compute gradients for you?",
+      "acceptedAnswers": [
+        "automatic differentiation",
+        "autodiff",
+        "autograd"
+      ],
+      "explanation": "Automatic differentiation applies the chain rule systematically through the recorded operations, so you never write backpropagation by hand.",
+      "section": 3
+    },
+    {
+      "id": "tf-flat-minimum",
+      "type": "TRUE_FALSE",
+      "prompt": "At a minimum of a smooth function, the derivative is zero.",
+      "correctOptionId": "true",
+      "explanation": "The tangent is flat at a minimum, so the slope is zero; this is why gradient descent steps become tiny as it gets close to one.",
+      "section": 1
+    },
+    {
+      "id": "tf-constant-derivative",
+      "type": "TRUE_FALSE",
+      "prompt": "The derivative of a constant function is 1.",
+      "correctOptionId": "false",
+      "explanation": "A constant does not change, so its derivative is 0; for example, the derivative of 3x + 5 is 3 because the 5 contributes nothing.",
+      "section": 1
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+{
+  "courseId": "math-probability",
+  "questions": [
+    {
+      "id": "coin",
+      "prompt": "What is the probability of getting two heads with two fair coin flips?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1/2"
+        },
+        {
+          "id": "b",
+          "label": "1/3"
+        },
+        {
+          "id": "c",
+          "label": "1/4"
+        },
+        {
+          "id": "d",
+          "label": "3/4"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The flips are independent: 1/2 times 1/2.",
+      "section": 1
+    },
+    {
+      "id": "expect",
+      "prompt": "What is the expected value of a fair six-sided die?",
+      "options": [
+        {
+          "id": "a",
+          "label": "3"
+        },
+        {
+          "id": "b",
+          "label": "3.5"
+        },
+        {
+          "id": "c",
+          "label": "4.5"
+        },
+        {
+          "id": "d",
+          "label": "6"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "(1 + 2 + 3 + 4 + 5 + 6) / 6 = 3.5.",
+      "section": 2
+    },
+    {
+      "id": "bayes",
+      "prompt": "What does Bayes' theorem let you compute?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The mean of a sample drawn from a population"
+        },
+        {
+          "id": "b",
+          "label": "The probability of a cause given an observation"
+        },
+        {
+          "id": "c",
+          "label": "The derivative of a probability density function"
+        },
+        {
+          "id": "d",
+          "label": "The number of possible outcomes of an experiment"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Bayes' theorem updates a prior belief with the likelihood of the evidence.",
+      "section": 4
+    },
+    {
+      "id": "normal",
+      "prompt": "Which distribution has the bell-shaped curve?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Uniform"
+        },
+        {
+          "id": "b",
+          "label": "Bernoulli"
+        },
+        {
+          "id": "c",
+          "label": "Normal"
+        },
+        {
+          "id": "d",
+          "label": "Poisson"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The normal (Gaussian) distribution is the bell curve.",
+      "section": 3
+    },
+    {
+      "id": "density",
+      "prompt": "What is true of the probability density function of a continuous variable?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Its value at a point is the probability of that exact value"
+        },
+        {
+          "id": "b",
+          "label": "Its values must always stay between 0 and 1 everywhere"
+        },
+        {
+          "id": "c",
+          "label": "Probabilities are areas under its curve, and its value can exceed 1"
+        },
+        {
+          "id": "d",
+          "label": "It is only used for variables that can take a countable set of values"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "For a continuous variable, the probability of an interval is the integral of the density over that interval, so only areas are probabilities and a narrow peak can rise above 1.",
+      "section": 2
+    },
+    {
+      "id": "linearity",
+      "prompt": "When does the expectation of `aX + bY` equal `a E[X] + b E[Y]`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only when X and Y are independent of each other"
+        },
+        {
+          "id": "b",
+          "label": "Only when X and Y both follow a normal distribution"
+        },
+        {
+          "id": "c",
+          "label": "Only when the constants `a` and `b` are both positive"
+        },
+        {
+          "id": "d",
+          "label": "Always, even when X and Y are dependent"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Linearity of expectation holds for any random variables, which is why it simplifies so many derivations; it is variance, not expectation, that needs independence to add up.",
+      "section": 2
+    },
+    {
+      "id": "base-rate",
+      "prompt": "A disease affects 1% of people and a test gives false positives for 5% of healthy people. Why is a positive result often a false alarm?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The test detects the disease in only a small share of sick people"
+        },
+        {
+          "id": "b",
+          "label": "Healthy people are so numerous that their false positives dominate"
+        },
+        {
+          "id": "c",
+          "label": "A positive result is equally likely for sick and healthy people"
+        },
+        {
+          "id": "d",
+          "label": "Bayes' theorem ignores the prior once the evidence is strong enough"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "With a prior of only 1%, the 5% of the many healthy people outweighs the 99% of the few sick ones, so the posterior is only about 17%; ignoring this is the base rate fallacy.",
+      "section": 4
+    },
+    {
+      "id": "softmax",
+      "prompt": "Which distribution does a softmax output layer parameterise?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Categorical"
+        },
+        {
+          "id": "b",
+          "label": "Binomial"
+        },
+        {
+          "id": "c",
+          "label": "Poisson"
+        },
+        {
+          "id": "d",
+          "label": "Normal (Gaussian)"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A softmax turns raw scores into K probabilities that sum to 1, which are exactly the parameters of a categorical distribution over K classes, and cross-entropy is the matching loss.",
+      "section": 3
+    },
+    {
+      "id": "monte-carlo",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of an estimate obtained by counting how often an event occurs in many random simulated trials?",
+      "acceptedAnswers": [
+        "Monte Carlo",
+        "Monte Carlo estimate",
+        "Monte Carlo method",
+        "Monte Carlo simulation"
+      ],
+      "explanation": "A Monte Carlo estimate replaces a calculation with simulation: the share of trials in which the event occurs approaches its probability.",
+      "section": 1
+    },
+    {
+      "id": "prior",
+      "type": "SHORT_ANSWER",
+      "prompt": "In Bayes' theorem, what is the term for your belief about a hypothesis before you see any evidence?",
+      "acceptedAnswers": [
+        "prior",
+        "the prior",
+        "prior probability"
+      ],
+      "explanation": "The prior is combined with the likelihood of the evidence to give the posterior, your updated belief.",
+      "section": 4
+    },
+    {
+      "id": "tf-sum-to-one",
+      "type": "TRUE_FALSE",
+      "prompt": "The probabilities of all the possible outcomes of a discrete random variable add up to 1.",
+      "correctOptionId": "true",
+      "explanation": "One of the outcomes always happens, so their probabilities must sum to 1; this is what a softmax output guarantees.",
+      "section": 1
+    },
+    {
+      "id": "tf-independent-sum",
+      "type": "TRUE_FALSE",
+      "prompt": "If two events are independent, the probability that both happen is the sum of their probabilities.",
+      "correctOptionId": "false",
+      "explanation": "For independent events you multiply: rolling two sixes with two fair dice has a probability of 1/6 x 1/6 = 1/36.",
+      "section": 1
+    }
+  ]
+}

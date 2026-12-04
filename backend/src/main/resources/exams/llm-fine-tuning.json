@@ -1,0 +1,246 @@
+{
+  "courseId": "llm-fine-tuning",
+  "questions": [
+    {
+      "id": "when",
+      "prompt": "When is fine-tuning a better choice than prompting or RAG?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To teach facts that change every day"
+        },
+        {
+          "id": "b",
+          "label": "To make a model follow a consistent style or format on a task"
+        },
+        {
+          "id": "c",
+          "label": "When you have no example data at all"
+        },
+        {
+          "id": "d",
+          "label": "To give the model a much larger context window for long documents"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Fine-tuning shapes behaviour; RAG is better for changing knowledge.",
+      "section": 1
+    },
+    {
+      "id": "data",
+      "prompt": "What matters most in a fine-tuning dataset?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Its size: more examples are always better"
+        },
+        {
+          "id": "b",
+          "label": "Quality and consistency of the examples"
+        },
+        {
+          "id": "c",
+          "label": "Variety: random text from many sources"
+        },
+        {
+          "id": "d",
+          "label": "Including the test set, so nothing is wasted"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A few hundred clean, consistent examples beat many noisy ones.",
+      "section": 2
+    },
+    {
+      "id": "lora",
+      "prompt": "What does LoRA do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Trains small added matrices while the base model stays frozen"
+        },
+        {
+          "id": "b",
+          "label": "Retrains every weight of the model with a lower learning rate"
+        },
+        {
+          "id": "c",
+          "label": "Removes the layers that contribute least to the output"
+        },
+        {
+          "id": "d",
+          "label": "Shrinks the vocabulary to speed up generation"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Parameter-efficient methods like LoRA are cheaper than full fine-tuning.",
+      "section": 3
+    },
+    {
+      "id": "eval",
+      "prompt": "How should a fine-tuned model be evaluated?",
+      "options": [
+        {
+          "id": "a",
+          "label": "On the same training examples it was fine-tuned on"
+        },
+        {
+          "id": "b",
+          "label": "On a held-out set compared with the base model"
+        },
+        {
+          "id": "c",
+          "label": "By the size of the saved model file"
+        },
+        {
+          "id": "d",
+          "label": "By the training loss at the last step only"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A separate evaluation set shows whether the fine-tuning really helped.",
+      "section": 4
+    },
+    {
+      "id": "overfitting",
+      "prompt": "Which sign in the training curves suggests overfitting?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training loss keeps falling while validation loss starts to rise"
+        },
+        {
+          "id": "b",
+          "label": "Training and validation losses both fall steadily at the same pace"
+        },
+        {
+          "id": "c",
+          "label": "Training loss stays high from the first epoch to the last one"
+        },
+        {
+          "id": "d",
+          "label": "Validation loss falls faster than the training loss during an epoch"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The model is memorising the training examples instead of learning the task. Fewer epochs, more data or a lower learning rate usually help.",
+      "section": 4
+    },
+    {
+      "id": "forgetting",
+      "prompt": "What is catastrophic forgetting after fine-tuning?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model forgets the examples of the test set it was evaluated on"
+        },
+        {
+          "id": "b",
+          "label": "The model loses its fine-tuned behaviour after a few days in production"
+        },
+        {
+          "id": "c",
+          "label": "The model improves on the task but gets worse at general abilities"
+        },
+        {
+          "id": "d",
+          "label": "The model can no longer read prompts longer than its training examples"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Training on a narrow task can damage general skills or safety behaviour learned earlier. Testing a few general prompts alongside the task metrics reveals it.",
+      "section": 4
+    },
+    {
+      "id": "qlora",
+      "prompt": "What does QLoRA add to LoRA?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It trains every weight, but in 4-bit precision to save memory"
+        },
+        {
+          "id": "b",
+          "label": "It loads the frozen base model in 4-bit precision"
+        },
+        {
+          "id": "c",
+          "label": "It quantises the adapter so that it ends up larger than the base model"
+        },
+        {
+          "id": "d",
+          "label": "It replaces the low-rank update with a full-rank one"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Only the small low-rank adapter is trained, as in LoRA, while the quantised base stays frozen. This cuts memory further, so large models fit on modest GPUs.",
+      "section": 3
+    },
+    {
+      "id": "leakage",
+      "prompt": "Why can data leakage make a fine-tuned model look better than it is?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Personal data in the training set makes the model answer more confidently"
+        },
+        {
+          "id": "b",
+          "label": "A lower learning rate hides the errors made on the validation set"
+        },
+        {
+          "id": "c",
+          "label": "Synthetic examples always score higher than examples written by people"
+        },
+        {
+          "id": "d",
+          "label": "Test examples that also appear in training let the model recall answers"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The score then measures memory rather than real ability on new inputs. Keeping the held-out test set strictly separate from the training data avoids this.",
+      "section": 4
+    },
+    {
+      "id": "jsonl-format",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the file format, with one record per line, in which fine-tuning datasets are commonly stored?",
+      "acceptedAnswers": [
+        "JSONL",
+        "JSON Lines",
+        ".jsonl"
+      ],
+      "explanation": "A JSONL file holds one JSON object per line, so each line is one complete training example in chat format.",
+      "section": 2
+    },
+    {
+      "id": "adapter-files",
+      "type": "SHORT_ANSWER",
+      "prompt": "What are the small files produced by LoRA training, which can be swapped on top of one shared base model, called?",
+      "acceptedAnswers": [
+        "adapters",
+        "adapter",
+        "LoRA adapters",
+        "LoRA adapter"
+      ],
+      "explanation": "LoRA keeps the base model frozen and stores only the low-rank update, so each task needs a tiny adapter instead of a full copy of the model.",
+      "section": 3
+    },
+    {
+      "id": "tf-less-than-pretraining",
+      "type": "TRUE_FALSE",
+      "prompt": "Fine-tuning usually needs far less data and compute than pre-training a model from scratch.",
+      "correctOptionId": "true",
+      "explanation": "Fine-tuning starts from a pre-trained model and adapts it with hundreds or thousands of examples, instead of the vast corpus used in pre-training.",
+      "section": 1
+    },
+    {
+      "id": "tf-weekly-facts",
+      "type": "TRUE_FALSE",
+      "prompt": "Fine-tuning is the best way to keep a model up to date with facts that change every week.",
+      "correctOptionId": "false",
+      "explanation": "Knowledge that changes often belongs in a RAG index, which can be updated at once; fine-tuning suits a stable style, format or task.",
+      "section": 1
+    }
+  ]
+}

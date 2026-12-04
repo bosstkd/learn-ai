@@ -1,0 +1,13 @@
+{
+  "name": "learn-ai-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Test navigateur de bout en bout (Playwright) : pile locale sans Docker ou pile Docker (scripts/e2e.sh) ; exécuté par la CI et par E2E=1 ./devpilot-verify.sh.",
+  "scripts": {
+    "generate": "node generate-roadmap.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}

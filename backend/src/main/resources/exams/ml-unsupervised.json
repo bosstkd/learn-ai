@@ -1,0 +1,242 @@
+{
+  "courseId": "ml-unsupervised",
+  "questions": [
+    {
+      "id": "labels",
+      "prompt": "What makes unsupervised learning different?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It needs every example to be labelled"
+        },
+        {
+          "id": "b",
+          "label": "It learns structure without labels"
+        },
+        {
+          "id": "c",
+          "label": "It only works on images"
+        },
+        {
+          "id": "d",
+          "label": "It cannot be evaluated at all"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Unsupervised methods find patterns in data that has no target.",
+      "section": 1
+    },
+    {
+      "id": "kmeans",
+      "prompt": "What must you choose before running k-means?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The number of clusters"
+        },
+        {
+          "id": "b",
+          "label": "The labels"
+        },
+        {
+          "id": "c",
+          "label": "The learning rate of the test set"
+        },
+        {
+          "id": "d",
+          "label": "The number of layers"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "k-means needs the number of clusters k.",
+      "section": 2
+    },
+    {
+      "id": "pca",
+      "prompt": "What is PCA used for?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Classification of labelled examples"
+        },
+        {
+          "id": "b",
+          "label": "Dimensionality reduction"
+        },
+        {
+          "id": "c",
+          "label": "Text generation"
+        },
+        {
+          "id": "d",
+          "label": "Data labelling"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "PCA projects the data onto the directions of largest variance.",
+      "section": 3
+    },
+    {
+      "id": "anomaly",
+      "prompt": "Fraud detection without labelled fraud cases is an example of:",
+      "options": [
+        {
+          "id": "a",
+          "label": "Anomaly detection"
+        },
+        {
+          "id": "b",
+          "label": "Linear regression"
+        },
+        {
+          "id": "c",
+          "label": "Reinforcement learning"
+        },
+        {
+          "id": "d",
+          "label": "Translation"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Anomaly detection flags points that do not look like the rest.",
+      "section": 4
+    },
+    {
+      "id": "scaling",
+      "prompt": "Why should you standardise features before running k-means?",
+      "options": [
+        {
+          "id": "a",
+          "label": "k-means only accepts input values between 0 and 1"
+        },
+        {
+          "id": "b",
+          "label": "Scaling tells k-means how many clusters it should create"
+        },
+        {
+          "id": "c",
+          "label": "Features with large units would otherwise dominate every distance"
+        },
+        {
+          "id": "d",
+          "label": "Standardised features make all the clusters perfectly spherical"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "k-means assigns points by distance, so a column such as income in euros would outweigh age in years. Standardising gives each feature a comparable influence.",
+      "section": 1
+    },
+    {
+      "id": "dbscan",
+      "prompt": "When is DBSCAN a better choice than k-means?",
+      "options": [
+        {
+          "id": "a",
+          "label": "When you already know the exact number of clusters you need in advance"
+        },
+        {
+          "id": "b",
+          "label": "When every cluster is round and of a similar size"
+        },
+        {
+          "id": "c",
+          "label": "When the data comes with a label for every example"
+        },
+        {
+          "id": "d",
+          "label": "When clusters have irregular shapes and some points are noise"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "DBSCAN groups points in dense regions, so it finds clusters of any shape without needing k and labels isolated points as noise. k-means assumes roughly spherical clusters of similar size.",
+      "section": 2
+    },
+    {
+      "id": "isolation",
+      "prompt": "Why does Isolation Forest give anomalies a high anomaly score?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They are isolated after very few random splits"
+        },
+        {
+          "id": "b",
+          "label": "They need many random splits before they end up alone"
+        },
+        {
+          "id": "c",
+          "label": "They are closest to the centroid of the largest cluster"
+        },
+        {
+          "id": "d",
+          "label": "They have the largest reconstruction error in the trees"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Anomalies are few and different, so random thresholds separate them quickly. A short average path length in the trees therefore signals an unusual point.",
+      "section": 4
+    },
+    {
+      "id": "tsne",
+      "prompt": "What is the right use of t-SNE and UMAP?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Compressing features before every supervised model in production"
+        },
+        {
+          "id": "b",
+          "label": "Visualising complex data such as embeddings in two dimensions"
+        },
+        {
+          "id": "c",
+          "label": "Measuring the true distance between far-apart clusters"
+        },
+        {
+          "id": "d",
+          "label": "Reversing a projection to recover the original features"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "These non-linear methods place similar points close together in a 2D plot, which is useful for exploration. Distances between distant clusters are not reliable, so they are not a general preprocessing step.",
+      "section": 3
+    },
+    {
+      "id": "inertia",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for the sum of squared distances between each point and its closest centroid, which k-means minimises?",
+      "acceptedAnswers": [
+        "inertia"
+      ],
+      "explanation": "k-means alternates assignment and centroid updates to reduce the inertia, and plotting it against k helps to find an elbow.",
+      "section": 2
+    },
+    {
+      "id": "silhouette",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which clustering score lies between -1 and 1, with higher values meaning tight and well-separated clusters?",
+      "acceptedAnswers": [
+        "silhouette score",
+        "silhouette"
+      ],
+      "explanation": "Without ground truth labels, the silhouette score is an internal measure of cluster quality that can guide the choice of k.",
+      "section": 2
+    },
+    {
+      "id": "tf-kmeans-starts",
+      "type": "TRUE_FALSE",
+      "prompt": "K-means can give different clusters depending on its random starting centroids.",
+      "correctOptionId": "true",
+      "explanation": "K-means only finds a local optimum, so it is usually run several times from different starts and the best result is kept.",
+      "section": 2
+    },
+    {
+      "id": "tf-pca-labels",
+      "type": "TRUE_FALSE",
+      "prompt": "PCA needs labelled data to find its principal components.",
+      "correctOptionId": "false",
+      "explanation": "PCA only looks at the features: it finds the directions in which the data varies most, so it is an unsupervised method.",
+      "section": 3
+    }
+  ]
+}

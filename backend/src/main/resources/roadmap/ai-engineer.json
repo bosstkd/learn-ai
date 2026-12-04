@@ -9,10 +9,10 @@
       "description": "Master the language of AI: syntax, data structures, tooling and the scientific Python stack.",
       "prerequisites": [],
       "courses": [
-        { "id": "python-basics", "title": "Python Basics", "summary": "Variables, types, control flow and functions.", "durationMinutes": 45 },
-        { "id": "python-data-structures", "title": "Data Structures in Python", "summary": "Lists, dictionaries, sets, tuples and comprehensions.", "durationMinutes": 40 },
-        { "id": "python-oop-and-modules", "title": "Modules, Packages and OOP", "summary": "Organise code with modules, virtual environments and classes.", "durationMinutes": 50 },
-        { "id": "python-numpy-pandas", "title": "NumPy and pandas", "summary": "Vectorised computing and tabular data manipulation.", "durationMinutes": 60 }
+        { "id": "python-basics", "title": "Python Basics", "summary": "Variables, types, control flow and functions." },
+        { "id": "python-data-structures", "title": "Data Structures in Python", "summary": "Lists, dictionaries, sets, tuples and comprehensions." },
+        { "id": "python-oop-and-modules", "title": "Modules, Packages and OOP", "summary": "Organise code with modules, virtual environments and classes." },
+        { "id": "python-numpy-pandas", "title": "NumPy and pandas", "summary": "Vectorised computing and tabular data manipulation." }
       ]
     },
     {
@@ -21,10 +21,10 @@
       "description": "The maths behind machine learning: linear algebra, calculus, probability and statistics.",
       "prerequisites": ["python"],
       "courses": [
-        { "id": "math-linear-algebra", "title": "Linear Algebra", "summary": "Vectors, matrices, dot products and matrix decompositions.", "durationMinutes": 60 },
-        { "id": "math-calculus", "title": "Calculus for ML", "summary": "Derivatives, partial derivatives, the chain rule and gradients.", "durationMinutes": 50 },
-        { "id": "math-probability", "title": "Probability", "summary": "Random variables, distributions and Bayes' theorem.", "durationMinutes": 50 },
-        { "id": "math-statistics", "title": "Statistics", "summary": "Descriptive statistics, sampling, hypothesis testing and confidence intervals.", "durationMinutes": 45 }
+        { "id": "math-linear-algebra", "title": "Linear Algebra", "summary": "Vectors, matrices, dot products and matrix decompositions." },
+        { "id": "math-calculus", "title": "Calculus for ML", "summary": "Derivatives, partial derivatives, the chain rule and gradients." },
+        { "id": "math-probability", "title": "Probability", "summary": "Random variables, distributions and Bayes' theorem." },
+        { "id": "math-statistics", "title": "Statistics", "summary": "Descriptive statistics, sampling, hypothesis testing and confidence intervals." }
       ]
     },
     {
@@ -33,10 +33,10 @@
       "description": "Classic supervised and unsupervised learning, evaluation and feature engineering.",
       "prerequisites": ["python", "mathematics"],
       "courses": [
-        { "id": "ml-fundamentals", "title": "Machine Learning Fundamentals", "summary": "Supervised vs unsupervised learning, bias, variance and overfitting.", "durationMinutes": 45 },
-        { "id": "ml-regression-classification", "title": "Regression and Classification", "summary": "Linear and logistic regression, decision trees and ensembles.", "durationMinutes": 60 },
-        { "id": "ml-model-evaluation", "title": "Model Evaluation", "summary": "Train/test splits, cross-validation and metrics.", "durationMinutes": 40 },
-        { "id": "ml-unsupervised", "title": "Unsupervised Learning", "summary": "Clustering, dimensionality reduction and anomaly detection.", "durationMinutes": 45 }
+        { "id": "ml-fundamentals", "title": "Machine Learning Fundamentals", "summary": "Supervised vs unsupervised learning, bias, variance and overfitting." },
+        { "id": "ml-regression-classification", "title": "Regression and Classification", "summary": "Linear and logistic regression, decision trees and ensembles." },
+        { "id": "ml-model-evaluation", "title": "Model Evaluation", "summary": "Train/test splits, cross-validation and metrics." },
+        { "id": "ml-unsupervised", "title": "Unsupervised Learning", "summary": "Clustering, dimensionality reduction and anomaly detection." }
       ]
     },
     {
@@ -45,10 +45,10 @@
       "description": "Neural networks, training at scale and the main architectures for vision and sequences.",
       "prerequisites": ["machine-learning", "mathematics"],
       "courses": [
-        { "id": "dl-neural-networks", "title": "Neural Networks", "summary": "Perceptrons, activation functions and backpropagation.", "durationMinutes": 55 },
-        { "id": "dl-pytorch", "title": "Training with PyTorch", "summary": "Tensors, autograd, optimisers and training loops.", "durationMinutes": 60 },
-        { "id": "dl-cnn", "title": "Convolutional Networks", "summary": "Convolutions, pooling and image classification.", "durationMinutes": 50 },
-        { "id": "dl-sequences-attention", "title": "Sequences and Attention", "summary": "RNNs, attention and the Transformer architecture.", "durationMinutes": 60 }
+        { "id": "dl-neural-networks", "title": "Neural Networks", "summary": "Perceptrons, activation functions and backpropagation." },
+        { "id": "dl-pytorch", "title": "Training with PyTorch", "summary": "Tensors, autograd, optimisers and training loops." },
+        { "id": "dl-cnn", "title": "Convolutional Networks", "summary": "Convolutions, pooling and image classification." },
+        { "id": "dl-sequences-attention", "title": "Sequences and Attention", "summary": "RNNs, attention and the Transformer architecture." }
       ]
     },
     {
@@ -57,11 +57,11 @@
       "description": "Build applications on top of LLMs: prompting, embeddings, retrieval, fine-tuning and agents.",
       "prerequisites": ["deep-learning"],
       "courses": [
-        { "id": "llm-how-llms-work", "title": "How LLMs Work", "summary": "Tokenisation, pre-training, context windows and sampling.", "durationMinutes": 45 },
-        { "id": "llm-prompt-engineering", "title": "Prompt Engineering", "summary": "Instructions, few-shot examples and structured outputs.", "durationMinutes": 40 },
-        { "id": "llm-embeddings-rag", "title": "Embeddings and RAG", "summary": "Vector search and retrieval-augmented generation.", "durationMinutes": 60 },
-        { "id": "llm-fine-tuning", "title": "Fine-Tuning", "summary": "When and how to adapt a model to your data.", "durationMinutes": 50 },
-        { "id": "llm-agents-tools", "title": "Agents and Tool Use", "summary": "Let models call tools and orchestrate multi-step tasks.", "durationMinutes": 50 }
+        { "id": "llm-how-llms-work", "title": "How LLMs Work", "summary": "Tokenisation, pre-training, context windows and sampling." },
+        { "id": "llm-prompt-engineering", "title": "Prompt Engineering", "summary": "Instructions, few-shot examples and structured outputs." },
+        { "id": "llm-embeddings-rag", "title": "Embeddings and RAG", "summary": "Vector search and retrieval-augmented generation." },
+        { "id": "llm-fine-tuning", "title": "Fine-Tuning", "summary": "When and how to adapt a model to your data." },
+        { "id": "llm-agents-tools", "title": "Agents and Tool Use", "summary": "Let models call tools and orchestrate multi-step tasks." }
       ]
     },
     {
@@ -70,10 +70,10 @@
       "description": "Ship and operate AI systems: versioning, deployment, monitoring and evaluation in production.",
       "prerequisites": ["machine-learning"],
       "courses": [
-        { "id": "mlops-experiment-tracking", "title": "Experiment Tracking and Versioning", "summary": "Track data, code, models and experiments reproducibly.", "durationMinutes": 40 },
-        { "id": "mlops-model-serving", "title": "Model Serving", "summary": "Expose models behind APIs, containers and batch jobs.", "durationMinutes": 50 },
-        { "id": "mlops-ci-cd", "title": "CI/CD for ML", "summary": "Automate testing, training and deployment pipelines.", "durationMinutes": 45 },
-        { "id": "mlops-monitoring", "title": "Monitoring and Evaluation", "summary": "Detect drift, measure quality and control costs in production.", "durationMinutes": 45 }
+        { "id": "mlops-experiment-tracking", "title": "Experiment Tracking and Versioning", "summary": "Track data, code, models and experiments reproducibly." },
+        { "id": "mlops-model-serving", "title": "Model Serving", "summary": "Expose models behind APIs, containers and batch jobs." },
+        { "id": "mlops-ci-cd", "title": "CI/CD for ML", "summary": "Automate testing, training and deployment pipelines." },
+        { "id": "mlops-monitoring", "title": "Monitoring and Evaluation", "summary": "Detect drift, measure quality and control costs in production." }
       ]
     }
   ]

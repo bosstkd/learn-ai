@@ -46,7 +46,7 @@ class CourseServiceTest {
     @Test
     void accessibleCoursesAreReturnedWithTheirStep() {
         assertThat(find("c12")).isEqualTo(new CourseResponse("c12", "s1", "First", 2, "Course c12", "summary", 30,
-                Status.AVAILABLE, 4, SECTIONS));
+                Status.AVAILABLE, SECTIONS));
         assertThat(find("c11").status()).isEqualTo(Status.VALIDATED);
     }
 
@@ -54,7 +54,6 @@ class CourseServiceTest {
     void courseWithoutWrittenContentHasNoSections() {
         CourseResponse course = find("c11");
         assertThat(course.sections()).isEmpty();
-        assertThat(course.readingMinutes()).isZero();
     }
 
     @Test
@@ -74,5 +73,16 @@ class CourseServiceTest {
     @Test
     void unknownCourseIsNotFound() {
         assertThatThrownBy(() -> find("nope")).isInstanceOf(CourseNotFoundException.class);
+    }
+
+    /** Story #94 : sections projetées -> points clés, triées par numéro ; section sans encadré = liste vide. */
+    @Test
+    void takeawaysAreSortedBySectionAndToleratePartialDocuments() {
+        List<CourseTakeaways.SectionTakeaways> takeaways = CourseService.takeaways(List.of(
+                new org.bson.Document("order", 2).append("title", "Two").append("keyTakeaways", List.of("b")),
+                new org.bson.Document("order", 1).append("title", "One")));
+        assertThat(takeaways).containsExactly(
+                new CourseTakeaways.SectionTakeaways(1, "One", List.of()),
+                new CourseTakeaways.SectionTakeaways(2, "Two", List.of("b")));
     }
 }

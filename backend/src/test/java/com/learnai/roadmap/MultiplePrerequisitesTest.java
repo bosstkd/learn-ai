@@ -2,7 +2,6 @@ package com.learnai.roadmap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.learnai.progress.ProgressStatus;
 import com.learnai.roadmap.RoadmapResponse.Prerequisite;
 import com.learnai.roadmap.RoadmapResponse.RequiredStep;
 import com.learnai.roadmap.RoadmapResponse.StepView;

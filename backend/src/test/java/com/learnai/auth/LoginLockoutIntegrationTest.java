@@ -23,13 +23,16 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Blocage du compte pendant 15 minutes après 5 échecs de connexion consécutifs. */
+/** Blocage du compte (pour l'adresse IP du client) pendant 15 minutes après 5 échecs de connexion consécutifs. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class LoginLockoutIntegrationTest {
 
     private static final String EMAIL = "ada@example.com";
     private static final String PASSWORD = "secret123456";
+    /** Adresse de MockMvc par défaut. */
+    private static final String LOCAL_IP = "127.0.0.1";
+    private static final String KEY = LoginAttemptService.accountKey(EMAIL, LOCAL_IP);
     private static final String LOCKED = "Too many failed login attempts. Your account is locked, try again in 15 minutes.";
 
     @DynamicPropertySource
@@ -60,7 +63,15 @@ class LoginLockoutIntegrationTest {
     }
 
     private ResultActions login(String email, String password) throws Exception {
+        return login(email, password, LOCAL_IP);
+    }
+
+    private ResultActions login(String email, String password, String ip) throws Exception {
         return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
                 .content(objectMapper.writeValueAsString(new LoginRequest(email, password))));
     }
 
@@ -87,7 +98,7 @@ class LoginLockoutIntegrationTest {
                 .andExpect(jsonPath("$.message").value(LOCKED))
                 .andExpect(header().doesNotExist("Set-Cookie"));
 
-        LoginAttempt attempt = attempts.findById(EMAIL).orElseThrow();
+        LoginAttempt attempt = attempts.findById(KEY).orElseThrow();
         assertThat(attempt.getLockedUntil()).isBetween(Instant.now().plusSeconds(14 * 60), Instant.now().plusSeconds(15 * 60));
     }
 
@@ -97,19 +108,19 @@ class LoginLockoutIntegrationTest {
         login(EMAIL, "wrongpass4").andExpect(status().isTooManyRequests());
 
         // 15 minutes plus tard (on vieillit le blocage en base).
-        LoginAttempt locked = attempts.findById(EMAIL).orElseThrow();
-        attempts.save(new LoginAttempt(EMAIL, locked.getFailures(), Instant.now().minusSeconds(1), locked.getExpiresAt()));
+        LoginAttempt locked = attempts.findById(KEY).orElseThrow();
+        attempts.save(new LoginAttempt(KEY, EMAIL, locked.getFailures(), Instant.now().minusSeconds(1), locked.getExpiresAt()));
 
         login(EMAIL, PASSWORD).andExpect(status().isOk()).andExpect(header().exists("Set-Cookie"));
-        assertThat(attempts.findById(EMAIL)).isEmpty();
+        assertThat(attempts.findById(KEY)).isEmpty();
     }
 
     @Test
     void failuresAfterAnExpiredLockAreCountedFromZero() throws Exception {
         fail(4, EMAIL);
         login(EMAIL, "wrongpass4").andExpect(status().isTooManyRequests());
-        LoginAttempt locked = attempts.findById(EMAIL).orElseThrow();
-        attempts.save(new LoginAttempt(EMAIL, locked.getFailures(), Instant.now().minusSeconds(1), locked.getExpiresAt()));
+        LoginAttempt locked = attempts.findById(KEY).orElseThrow();
+        attempts.save(new LoginAttempt(KEY, EMAIL, locked.getFailures(), Instant.now().minusSeconds(1), locked.getExpiresAt()));
 
         fail(4, EMAIL);
         login(EMAIL, "again").andExpect(status().isTooManyRequests());
@@ -143,6 +154,37 @@ class LoginLockoutIntegrationTest {
 
         Accounts.register(mvc, mailer, "bob@example.com", PASSWORD);
         login("bob@example.com", PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void anAttackerCannotLockTheOwnerOutFromAnotherAddress() throws Exception {
+        // Quelqu'un qui connaît l'email épuise les essais depuis sa machine...
+        for (int i = 0; i < 4; i++) {
+            login(EMAIL, "guess" + i, "203.0.113.7").andExpect(status().isUnauthorized());
+        }
+        login(EMAIL, "guess4", "203.0.113.7").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value(LOCKED));
+        login(EMAIL, PASSWORD, "203.0.113.7").andExpect(status().isTooManyRequests());
+
+        // ... le titulaire, depuis son adresse, n'est pas bloqué et ses échecs sont comptés à part.
+        login(EMAIL, PASSWORD, "198.51.100.20").andExpect(status().isOk()).andExpect(header().exists("Set-Cookie"));
+        login(EMAIL, "typo", "198.51.100.20").andExpect(status().isUnauthorized());
+        // Le blocage de l'attaquant demeure (une réussite ailleurs ne le lève pas).
+        login(EMAIL, PASSWORD, "203.0.113.7").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void verifyingTheEmailLiftsEveryLockOfTheAccount() throws Exception {
+        Accounts.registerUnverified(mvc, "eve@example.com", PASSWORD);
+        for (int i = 0; i < 5; i++) {
+            login("eve@example.com", "guess" + i, "203.0.113.8");
+        }
+        assertThat(attempts.findById(LoginAttemptService.accountKey("eve@example.com", "203.0.113.8"))).isPresent();
+
+        Accounts.verify(mvc, mailer, "eve@example.com");
+
+        assertThat(attempts.findById(LoginAttemptService.accountKey("eve@example.com", "203.0.113.8"))).isEmpty();
+        login("eve@example.com", PASSWORD, "203.0.113.8").andExpect(status().isOk());
     }
 
     @Test

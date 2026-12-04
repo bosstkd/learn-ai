@@ -27,6 +27,14 @@ Create arrays quickly with `np.zeros((2, 3))`, `np.ones(5)`, `np.arange(10)` or
 
 > **Remember:** if you write a `for` loop over numbers, there is probably a vectorised NumPy function for it.
 
+### Key takeaways
+
+- A NumPy `ndarray` is a grid of numbers of a single type, stored contiguously in memory.
+- Vectorise: operate on whole arrays in optimised C code, not element by element.
+- `x * 2` works element-wise, while `x @ w` computes the dot product.
+- The dot product $x \cdot w = \sum_i x_i w_i$ is the core of every neural network layer.
+- Create arrays with `np.zeros`, `np.ones`, `np.arange` or `np.random.default_rng(0).normal`.
+
 ## Broadcasting and aggregation
 
 **Broadcasting** lets NumPy combine arrays of different shapes by virtually stretching the smaller one:
@@ -48,6 +56,13 @@ X.max(axis=1)    # [3 6]
 
 Standardising a feature uses the mean $\mu$ and the standard deviation $\sigma$:
 $z = \frac{x - \mu}{\sigma}$. You will apply this before training many models.
+
+### Key takeaways
+
+- Broadcasting combines arrays of different shapes by virtually stretching the smaller one.
+- `X - X.mean(axis=0)` centres each column of a matrix.
+- Know your axes: `axis=0` gives one result per column, `axis=1` one result per row.
+- Standardise a feature with $z = \frac{x - \mu}{\sigma}$ before training many models.
 
 ## pandas DataFrames
 
@@ -73,6 +88,7 @@ Load real data with `pd.read_csv("data.csv")` and summarise it with `df.describe
 
 ### Key takeaways
 
-1. NumPy = fast numeric arrays; pandas = labelled tables.
-2. Vectorise: operate on whole arrays, not element by element.
-3. Know your axes: `axis=0` per column, `axis=1` per row.
+- NumPy = fast numeric arrays; pandas = labelled tables built on top of NumPy.
+- A `DataFrame` is a table and each of its columns is a `Series`.
+- Filter rows with `df[df["accuracy"] > 0.85]` and sort them with `df.sort_values`.
+- Load data with `pd.read_csv` and summarise it with `df.describe()` or `df.groupby(...).mean()`.

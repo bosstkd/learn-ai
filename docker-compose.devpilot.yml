@@ -2,13 +2,15 @@
 # Recette en HTTPS : voir docker-compose.yml.
 services:
   mongo:
-    # MongoDB 4.4 : ne requiert pas AVX (MongoDB >= 5 l'exige). Surchargeable via MONGO_IMAGE.
+    # MongoDB 4.4 (plus maintenu) par défaut car il ne requiert pas AVX (MongoDB >= 5 l'exige).
+    # Sur une machine AVX : MONGO_IMAGE=mongo:7 (cible ; version testée en CI, voir docs/02-installation.md).
     image: ${MONGO_IMAGE:-mongo:4.4}
     restart: unless-stopped
     volumes:
       - mongo-data:/data/db
     healthcheck:
-      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      # mongosh (MongoDB >= 6) ou mongo (4.4) : même contrôle quelle que soit l'image.
+      test: ["CMD-SHELL", "if command -v mongosh >/dev/null 2>&1; then mongosh --quiet --eval 'db.adminCommand({ping: 1}).ok'; else mongo --quiet --eval 'db.adminCommand({ping: 1}).ok'; fi | grep -q 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -21,16 +23,51 @@ services:
       MONGODB_HOST: mongo
       MONGODB_PORT: "27017"
       MONGODB_DATABASE: learnai
-      # Fournir un secret >= 32 caractères ; vide => clé aléatoire à chaque démarrage.
+      # Secret >= 32 caractères (openssl rand -base64 48) dans .env ; sinon secret généré au premier
+      # démarrage dans JWT_SECRET_FILE (volume backend-secrets) : sessions conservées au redémarrage.
+      # Sans l'un ni l'autre, l'image refuse de démarrer (JWT_SECRET_REQUIRED=true).
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_SECRET_FILE: ${JWT_SECRET_FILE-/var/lib/learnai/jwt-secret}
       # Session expirée après JWT_TTL d'inactivité (jeton renouvelé au-delà de JWT_RENEW_AFTER).
       JWT_TTL: ${JWT_TTL:-P7D}
       JWT_RENEW_AFTER: ${JWT_RENEW_AFTER:-PT1H}
+      # Durée maximale absolue d'une session (reconnexion obligatoire), renouvellements compris.
+      JWT_MAX_SESSION_AGE: ${JWT_MAX_SESSION_AGE:-P30D}
       # Cookie de session HttpOnly : auto = Secure si la requête d'origine est en HTTPS.
       COOKIE_SECURE: ${COOKIE_SECURE:-auto}
       # Blocage du compte après N échecs de connexion consécutifs.
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
       LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-PT15M}
+      # Échecs de connexion par adresse IP (tous comptes confondus) dans la fenêtre ; au-delà : IP bloquée.
+      LOGIN_IP_MAX_FAILURES: ${LOGIN_IP_MAX_FAILURES:-20}
+      LOGIN_IP_WINDOW: ${LOGIN_IP_WINDOW:-PT15M}
+      # Cache mémoire des sessions révoquées (délai de prise en compte entre plusieurs backends ; PT0S = sans cache).
+      SESSION_REVOCATION_CACHE_TTL: ${SESSION_REVOCATION_CACHE_TTL:-PT30S}
+      # Inscriptions par adresse IP cliente et par fenêtre (au-delà : 429).
+      REGISTER_MAX_ATTEMPTS: ${REGISTER_MAX_ATTEMPTS:-10}
+      REGISTER_RATE_WINDOW: ${REGISTER_RATE_WINDOW:-PT1H}
+      # Preuve de travail exigée à chaque inscription (~2^n empreintes SHA-256 dans le navigateur ; 0 = désactivée).
+      REGISTER_POW_DIFFICULTY: ${REGISTER_POW_DIFFICULTY:-17}
+      # Vague d'inscriptions (toutes IP) : +1 bit dès N inscriptions/heure puis par doublement, au plus 3 bits (x8 :
+      # aussi payé par les vrais visiteurs, donc plafond bas).
+      REGISTER_POW_ADAPTIVE_THRESHOLD: ${REGISTER_POW_ADAPTIVE_THRESHOLD:-50}
+      REGISTER_POW_MAX_EXTRA_BITS: ${REGISTER_POW_MAX_EXTRA_BITS:-3}
+      # Hausse PAR ADRESSE (IP, ou navigateur derrière une adresse partagée) : +1 bit par inscription récente à
+      # partir de la 2e, au plus 8 bits (x256) : la série d'une même adresse coûte de plus en plus cher.
+      REGISTER_POW_ADDRESS_THRESHOLD: ${REGISTER_POW_ADDRESS_THRESHOLD:-2}
+      REGISTER_POW_ADDRESS_MAX_EXTRA_BITS: ${REGISTER_POW_ADDRESS_MAX_EXTRA_BITS:-8}
+      # Proxy de confiance sans X-Forwarded-For (adresse commune à tous) : limite d'inscription distincte.
+      REGISTER_SHARED_MAX_ATTEMPTS: ${REGISTER_SHARED_MAX_ATTEMPTS:-200}
+      # En-tête X-LearnAI-Shared-Address de Nginx cru S'IL PORTE LE SECRET partagé : SHARED_ADDRESS_SECRET (.env),
+      # sinon fichier généré au premier démarrage sur le volume proxy-secret (lu en lecture seule par web). Un client
+      # qui joindrait le backend sans passer par Nginx ne peut pas le forger.
+      TRUST_SHARED_ADDRESS_HEADER: "true"
+      SHARED_ADDRESS_SECRET: ${SHARED_ADDRESS_SECRET:-}
+      SHARED_ADDRESS_SECRET_FILE: /var/lib/learnai-proxy/shared-address-secret
+      # Diffusion publique : true => le backend refuse de démarrer si un cours n'a pas de relecture humaine.
+      CONTENT_REQUIRE_HUMAN_REVIEW: ${CONTENT_REQUIRE_HUMAN_REVIEW:-false}
+      # Comptes administrateurs (emails séparés par des virgules) : écran Admin de la banque d'examen.
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
@@ -46,8 +83,23 @@ services:
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-learn AI}
       MAIL_DEBUG: ${MAIL_DEBUG:-false}
       EMAIL_VERIFICATION_TTL: ${EMAIL_VERIFICATION_TTL:-P1D}
-      # Adresse publique de l'interface pour le lien (URL absolue recommandée, sinon hôte de la requête + chemin).
-      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-/test/learn-ai/}
+      PASSWORD_RESET_TTL: ${PASSWORD_RESET_TTL:-PT1H}
+      # Plafond global d'emails (toutes IP confondues) par fenêtre ; alerte à l'exploitant (vide = métriques seules).
+      MAIL_VOLUME_MAX: ${MAIL_VOLUME_MAX:-500}
+      MAIL_VOLUME_WINDOW: ${MAIL_VOLUME_WINDOW:-PT1H}
+      MAIL_ALERT_TO: ${MAIL_ALERT_TO:-}
+      MAIL_ALERT_INTERVAL: ${MAIL_ALERT_INTERVAL:-PT1H}
+      # Canal d'alerte INDÉPENDANT du SMTP (prévient aussi quand le SMTP est en panne) : webhook entrant
+      # (Slack, Mattermost, ntfy…) ; l'URL contient souvent un secret : .env uniquement. Vide = pas de webhook.
+      MAIL_ALERT_WEBHOOK_URL: ${MAIL_ALERT_WEBHOOK_URL:-}
+      # Base des liens des emails : URL absolue FIXE (jamais l'en-tête Host, falsifiable ; un chemin seul est refusé
+      # au démarrage). Fournir l'adresse publique de l'environnement de test (https://hôte/test/learn-ai/) ;
+      # défaut : l'interface servie localement par ce service web. Sans elle, les emails restent utilisables :
+      # ils donnent aussi le CODE à coller sur les pages verify-email / reset-password de l'interface.
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080/test/learn-ai/}
+    volumes:
+      - backend-secrets:/var/lib/learnai
+      - proxy-secret:/var/lib/learnai-proxy
     depends_on:
       mongo:
         condition: service_healthy
@@ -63,6 +115,14 @@ services:
     environment:
       # HTTP sur 8080 : le TLS est assuré par le proxy amont de l'environnement de test.
       TLS_ENABLED: "false"
+      # web n'est joignable que par le proxy amont (aucun port publié) : son X-Forwarded-For donne l'adresse
+      # réelle de chaque visiteur (limites par IP), au lieu de l'adresse du proxy partagée par tous.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}
+      # Secret de l'en-tête d'adresse partagée (écrit par le backend sur le volume proxy-secret).
+      SHARED_ADDRESS_SECRET: ${SHARED_ADDRESS_SECRET:-}
+      SHARED_ADDRESS_SECRET_FILE: /run/learnai-proxy/shared-address-secret
+    volumes:
+      - proxy-secret:/run/learnai-proxy:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -71,3 +131,5 @@ services:
 
 volumes:
   mongo-data:
+  backend-secrets:
+  proxy-secret:

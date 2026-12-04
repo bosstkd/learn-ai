@@ -1,0 +1,243 @@
+{
+  "courseId": "llm-prompt-engineering",
+  "questions": [
+    {
+      "id": "clear",
+      "prompt": "Which prompt is most likely to give a useful answer?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Summarise the following email, thanks a lot in advance for your help!"
+        },
+        {
+          "id": "b",
+          "label": "Summarise this email in three bullet points for a busy manager."
+        },
+        {
+          "id": "c",
+          "label": "Do something with this."
+        },
+        {
+          "id": "d",
+          "label": "Email?"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Clear instructions state the task, the format and the audience.",
+      "section": 1
+    },
+    {
+      "id": "fewshot",
+      "prompt": "What are few-shot examples?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sample inputs with their expected outputs, shown in the prompt"
+        },
+        {
+          "id": "b",
+          "label": "A way to update the model weights with a few examples"
+        },
+        {
+          "id": "c",
+          "label": "A setting that limits the answer to a few short sentences"
+        },
+        {
+          "id": "d",
+          "label": "A security filter that blocks short prompts written by attackers"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Showing examples guides the model towards the expected format.",
+      "section": 2
+    },
+    {
+      "id": "structured",
+      "prompt": "Why ask for JSON output with a defined schema?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To make the answer longer and more detailed"
+        },
+        {
+          "id": "b",
+          "label": "So that code can parse and validate the answer"
+        },
+        {
+          "id": "c",
+          "label": "To hide the answer from the end user"
+        },
+        {
+          "id": "d",
+          "label": "Because JSON answers are always free of factual errors"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Structured outputs can be checked and used by programs.",
+      "section": 3
+    },
+    {
+      "id": "injection",
+      "prompt": "What is prompt injection?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A trick that speeds up tokenisation of long prompts"
+        },
+        {
+          "id": "b",
+          "label": "Untrusted text that tries to override the instructions"
+        },
+        {
+          "id": "c",
+          "label": "A fine-tuning method that injects new knowledge into the weights"
+        },
+        {
+          "id": "d",
+          "label": "A type of embedding"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Inputs from users or documents may contain instructions that hijack the model.",
+      "section": 4
+    },
+    {
+      "id": "delimiters",
+      "prompt": "Why wrap the input data in delimiters such as tags or triple quotes?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To keep the model from confusing the data with the instructions"
+        },
+        {
+          "id": "b",
+          "label": "To reduce the number of tokens billed for the data on each call"
+        },
+        {
+          "id": "c",
+          "label": "To make the model treat the data as more important than the rules"
+        },
+        {
+          "id": "d",
+          "label": "To encrypt sensitive data so that the provider cannot read it"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Clear boundaries show where the instructions end and the data begins. They also help, without fully protecting, against instructions hidden in untrusted text.",
+      "section": 1
+    },
+    {
+      "id": "step-by-step",
+      "prompt": "When does asking the model to reason through intermediate steps help most?",
+      "options": [
+        {
+          "id": "a",
+          "label": "On short extraction tasks with a strict JSON output format"
+        },
+        {
+          "id": "b",
+          "label": "On multistep reasoning tasks, such as maths problems or planning"
+        },
+        {
+          "id": "c",
+          "label": "On tasks where the cost per call must be as low as possible"
+        },
+        {
+          "id": "d",
+          "label": "On simple lookups, where the answer is a single word from the text"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chain-of-thought prompting gives the model room to work through intermediate steps before answering. The extra reasoning costs tokens, so ask for the final answer in a separate labelled part.",
+      "section": 2
+    },
+    {
+      "id": "compare-prompts",
+      "prompt": "How should you check that a changed prompt really performs better?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Try it on one typical input and compare the two answers by eye"
+        },
+        {
+          "id": "b",
+          "label": "Ask the model whether it prefers the new prompt to the old one"
+        },
+        {
+          "id": "c",
+          "label": "Run both versions on the same evaluation set and compare the scores"
+        },
+        {
+          "id": "d",
+          "label": "Check that the new prompt is longer and gives more detailed instructions"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A single lucky example proves nothing; a set of realistic inputs with expected outputs measures the real effect. Change one thing at a time so that the cause stays clear.",
+      "section": 4
+    },
+    {
+      "id": "json-mode",
+      "prompt": "What does a plain JSON mode guarantee about the output?",
+      "options": [
+        {
+          "id": "a",
+          "label": "That every field of your schema is present with the right type"
+        },
+        {
+          "id": "b",
+          "label": "That the values are factually correct and safe to use"
+        },
+        {
+          "id": "c",
+          "label": "That no prompt injection can reach the parsed result"
+        },
+        {
+          "id": "d",
+          "label": "Only that the output is syntactically valid JSON"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Matching a schema requires a structured output feature, and even then the content can be wrong. The code must still validate the result and plan for failures.",
+      "section": 3
+    },
+    {
+      "id": "zero-shot",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for prompting a model with instructions but without any input and output examples?",
+      "acceptedAnswers": [
+        "zero-shot prompting",
+        "zero-shot"
+      ],
+      "explanation": "Zero-shot prompting relies on instructions alone; adding a few example pairs turns it into few-shot prompting.",
+      "section": 2
+    },
+    {
+      "id": "in-context-learning",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the capability that lets a model infer a pattern from examples given in the prompt, without any weight being updated?",
+      "acceptedAnswers": [
+        "in-context learning",
+        "ICL"
+      ],
+      "explanation": "In-context learning happens at inference time: the examples shape the answer, but the model itself does not change.",
+      "section": 2
+    },
+    {
+      "id": "tf-audience",
+      "type": "TRUE_FALSE",
+      "prompt": "Telling the model who the audience is and what the output is for usually improves the answer.",
+      "correctOptionId": "true",
+      "explanation": "Context such as the audience, the goal and the expected length lets the model choose the right level of detail instead of guessing.",
+      "section": 1
+    },
+    {
+      "id": "tf-injection-instruction",
+      "type": "TRUE_FALSE",
+      "prompt": "Telling the model to ignore malicious instructions is enough to prevent prompt injection.",
+      "correctOptionId": "false",
+      "explanation": "Instructions alone cannot fully stop injection; limit what the model can do, separate untrusted data with delimiters and check the outputs.",
+      "section": 4
+    }
+  ]
+}

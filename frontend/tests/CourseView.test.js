@@ -1,7 +1,35 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap } from './helpers'
+import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap, sampleRoadmaps } from './helpers'
 
+
+/**
+ * Serveur simulé : le cours (sections déjà lues = course.readSections), l'enregistrement de la section ouverte
+ * (PUT /api/progress/{id} {section}, story #25), qui renvoie les sections lues cumulées et commence un cours
+ * disponible, et la roadmap (rechargée quand le cours vient d'être commencé).
+ */
+function serveCourse(fetchMock, course = sampleCourse()) {
+  const read = new Set(course.readSections ?? [])
+  let status = course.status
+  fetchMock.mockImplementation((url, options = {}) => {
+    if (/\/api\/progress\//.test(url)) {
+      const section = JSON.parse(options.body).section
+      read.add(section)
+      const started = status === 'AVAILABLE'
+      if (started) status = 'IN_PROGRESS'
+      return jsonResponse(200, {
+        courseId: course.id, status, started, lastSection: section, readSections: [...read].sort(),
+        totalSections: course.sections.length, allSectionsRead: read.size === course.sections.length
+      })
+    }
+    if (url.startsWith('/api/roadmap')) return jsonResponse(200, sampleRoadmap())
+    return jsonResponse(200, course)
+  })
+}
+
+const progressCalls = (fetchMock) => fetchMock.mock.calls
+  .filter(([url]) => url.startsWith('/api/progress/'))
+  .map(([url, options]) => [url, options.method, JSON.parse(options.body).section])
 
 async function openCourse(path = '/courses/python-basics') {
   const mounted = await mountAt(path)
@@ -30,6 +58,23 @@ describe('CourseView', () => {
     expect(options.credentials).toBe('same-origin')
   })
 
+  it('says when a course still awaits a review by a human expert', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ review: { kind: 'AI_ASSISTED', reviewedAt: '2026-12-03' } })))
+    let { wrapper } = await openCourse()
+    expect(wrapper.get('[data-test="course-review-notice"]').text()).toContain('a review by a human expert is still pending')
+    wrapper.unmount()
+
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ review: { kind: 'NOT_REVIEWED', reviewedAt: null } })))
+    ;({ wrapper } = await openCourse())
+    expect(wrapper.get('[data-test="course-review-notice"]').text()).toContain('has not been reviewed yet')
+    wrapper.unmount()
+
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ review: { kind: 'HUMAN', reviewedAt: '2026-12-03' } })))
+    ;({ wrapper } = await openCourse())
+    expect(wrapper.find('[data-test="course-review-notice"]').exists()).toBe(false)
+  })
+
   it('shows the estimated duration in the header', async () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ durationMinutes: 75 })))
@@ -38,7 +83,9 @@ describe('CourseView', () => {
     const header = wrapper.get('[data-test="course-header"]')
     expect(header.get('[data-test="course-heading"]').text()).toBe('Python Basics')
     expect(header.get('[data-test="course-duration"]').text()).toContain('Estimated duration: 1 h 15 min')
-    expect(header.get('[data-test="course-reading"]').text()).toBe('3 sections · 6 min of reading')
+    // Durée détaillée : lecture, pratique des exemples et examen.
+    expect(header.get('[data-test="course-duration-breakdown"]').text()).toBe('(6 min reading · 2 min practice · 4 min exam)')
+    expect(header.get('[data-test="course-reading"]').text()).toBe('3 sections')
     expect(header.text()).toContain('Python')
   })
 
@@ -51,12 +98,74 @@ describe('CourseView', () => {
     expect(section.get('[data-test="section-title"]').text()).toBe('Why Python')
     expect(section.get('[data-test="section-position"]').text()).toBe('Section 1 of 3 · 2 min read')
     expect(section.get('[data-test="markdown"] strong').text()).toBe('the')
-    expect(section.find('pre.hljs code.language-python .hljs-built_in').exists()).toBe(true)
+    await vi.waitFor(() => expect(section.find('pre.hljs code.language-python .hljs-built_in').exists()).toBe(true))
+  })
+
+  it('lets the learner copy a code example in one click (story #37)', async () => {
+    loginAs()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+
+    const block = await vi.waitFor(() => {
+      const found = wrapper.find('[data-test="course-section"] [data-test="code-block"]')
+      expect(found.exists()).toBe(true)
+      return found
+    })
+    const copy = block.get('[data-test="code-copy"]')
+    expect(copy.text()).toBe('Copy')
+    await copy.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('print("hi")\n')
+    expect(copy.text()).toBe('Copied!')
+  })
+
+  it('ends each section with its key takeaways box (story #26)', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+
+    const box = () => wrapper.get('[data-test="course-section"] [data-test="key-takeaways"]')
+    expect(box().get('h3').text()).toBe('Key takeaways')
+    expect(box().attributes('aria-labelledby')).toBe('takeaways-1')
+    expect(box().findAll('li').map((li) => li.text())).toEqual(['Python is the glue of AI.', 'Run code with python file.py.', 'Indentation is syntax.'])
+    expect(box().get('li strong').text()).toBe('glue')
+    expect(box().get('li code').text()).toBe('python file.py')
+    // Après le contenu de la section, avant la navigation.
+    const html = wrapper.get('[data-test="course-section"]').html()
+    expect(html.indexOf('key-takeaways')).toBeGreaterThan(html.indexOf('print'))
+
+    await wrapper.get('[data-test="toc-3"]').trigger('click')
+    await flushPromises()
+    expect(box().findAll('li')).toHaveLength(4)
+  })
+
+  it('links to the key takeaways summary from the header and the end of the course', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper, router } = await openCourse('/courses/python-basics?section=3')
+
+    expect(wrapper.get('[data-test="course-takeaways-link"]').attributes('href')).toBe('/courses/python-basics/takeaways')
+    await wrapper.get('[data-test="review-takeaways"]').trigger('click')
+    await flushPromises()
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('course-takeaways'))
+  })
+
+  it('shows no takeaways box nor summary link for sections without takeaways', async () => {
+    loginAs()
+    const course = sampleCourse()
+    course.sections = course.sections.map(({ keyTakeaways, ...s }) => s)
+    serveCourse(fetchMock, course)
+    const { wrapper } = await openCourse()
+
+    expect(wrapper.find('[data-test="key-takeaways"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="course-takeaways-link"]').exists()).toBe(false)
   })
 
   it('navigates between sections with next, previous and the table of contents', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse()))
+    serveCourse(fetchMock)
     const { wrapper, router } = await openCourse()
     const title = () => wrapper.get('[data-test="section-title"]').text()
 
@@ -65,8 +174,8 @@ describe('CourseView', () => {
     await flushPromises()
     expect(title()).toBe('Variables')
     expect(router.currentRoute.value.query.section).toBe('2')
-    // Formule KaTeX et image de la section 2.
-    expect(wrapper.find('[data-test="markdown"] .katex').exists()).toBe(true)
+    // Formule KaTeX (chargé à la demande) et image de la section 2.
+    await vi.waitFor(() => expect(wrapper.find('[data-test="markdown"] .katex').exists()).toBe(true))
     expect(wrapper.get('[data-test="markdown"] img').attributes('src')).toBe('/api/courses/assets/vars.svg')
 
     await wrapper.get('[data-test="toc-3"]').trigger('click')
@@ -75,11 +184,75 @@ describe('CourseView', () => {
     expect(wrapper.get('[data-test="toc-3"]').attributes('aria-current')).toBe('step')
     expect(wrapper.get('[data-test="next-section"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="take-exam"]').text()).toContain('Take the exam')
+    expect(wrapper.get('[data-test="take-exam"]').attributes('href')).toBe('/courses/python-basics/exam')
 
     await wrapper.get('[data-test="previous-section"]').trigger('click')
     await flushPromises()
     expect(title()).toBe('Variables')
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(false)
+  })
+
+  it('records every section change as the last opened section and marks it read', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ readSections: [], status: 'IN_PROGRESS' }))
+    const { wrapper } = await openCourse()
+
+    expect(progressCalls(fetchMock)).toEqual([['/api/progress/python-basics', 'PUT', 1]])
+    expect(wrapper.find('[data-test="toc-read-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="toc-read-2"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="next-section"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="previous-section"]').trigger('click')
+    await flushPromises()
+    // Revenir à une section déjà lue l'enregistre aussi comme dernière section ouverte.
+    expect(progressCalls(fetchMock).map((c) => c[2])).toEqual([1, 2, 1])
+    expect(wrapper.find('[data-test="toc-read-2"]').exists()).toBe(true)
+  })
+
+  it('opens the section given in the URL (Continue button of the roadmap) and records it', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=2')
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Variables')
+    expect(progressCalls(fetchMock)).toEqual([['/api/progress/python-basics', 'PUT', 2]])
+  })
+
+  it('keeps showing the section when recording it fails', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse({ status: 'IN_PROGRESS', readSections: [] })))
+      .mockReturnValueOnce(jsonResponse(500, { message: 'Boom' }))
+    const { wrapper } = await openCourse()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Why Python')
+    expect(wrapper.find('[data-test="toc-read-1"]').exists()).toBe(false)
+  })
+
+  it('unlocks the exam link only once every section has been read', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ readSections: [3] }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=3')
+
+    // Section 1 et 2 jamais affichées : l'examen reste fermé.
+    expect(wrapper.find('[data-test="take-exam"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="exam-locked"]').text()).toBe('The exam unlocks once every section has been read (1/3 read so far).')
+
+    await wrapper.get('[data-test="toc-1"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="toc-2"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="toc-3"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="take-exam"]').text()).toContain('Take the exam')
+  })
+
+  it('keeps the exam open for a validated course (spaced reviews)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'VALIDATED', readSections: [] }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=3')
+    expect(wrapper.get('[data-test="take-exam"]').text()).toContain('Retake the exam')
   })
 
   it('opens the section given in the URL and falls back to the first one when invalid', async () => {
@@ -95,26 +268,44 @@ describe('CourseView', () => {
 
   it('tells the learner when the course content is not written yet', async () => {
     loginAs()
-    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ sections: [], readingMinutes: 0 })))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ sections: [], durationMinutes: 0, duration: null })))
     const { wrapper } = await openCourse()
 
     expect(wrapper.find('[data-test="course-empty"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="course-reading"]').exists()).toBe(false)
-    expect(wrapper.get('[data-test="course-duration"]').text()).toContain('45 min')
+    expect(wrapper.find('[data-test="course-duration"]').exists()).toBe(false) // durée = contenu : aucune
   })
 
   it('lists the missing prerequisites of a locked course', async () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(403, {
       message: 'This course is locked. Validate its prerequisite modules first.',
-      errors: { 'python-numpy-pandas': 'NumPy and pandas' }
+      errors: {},
+      missingPrerequisites: [
+        { stepId: 'python', stepTitle: 'Python', courseId: 'python-oop-and-modules', courseTitle: 'Modules, Packages and OOP' },
+        { stepId: 'python', stepTitle: 'Python', courseId: 'python-numpy-pandas', courseTitle: 'NumPy and pandas' }
+      ]
     }))
     const { wrapper } = await openCourse('/courses/math-linear-algebra')
 
     const error = wrapper.get('[data-test="course-error"]')
     expect(error.text()).toContain('This course is locked.')
-    expect(error.get('[data-test="course-prerequisites"]').text()).toBe('NumPy and pandas')
+    const items = error.findAll('[data-test="course-prerequisites"] li').map((li) => li.text())
+    expect(items).toEqual(['Modules, Packages and OOP (Python)', 'NumPy and pandas (Python)'])
     expect(wrapper.find('[data-test="course-section"]').exists()).toBe(false)
+  })
+
+  it('names a required step that has no course yet', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(403, {
+      message: 'This course is locked. Validate its prerequisite modules first.',
+      errors: {},
+      missingPrerequisites: [{ stepId: 'math', stepTitle: 'Mathematics', courseId: null, courseTitle: null, emptyStep: true }]
+    }))
+    const { wrapper } = await openCourse('/courses/ml-fundamentals')
+
+    const item = wrapper.get('[data-test="missing-step:math"]')
+    expect(item.text()).toBe('Mathematics has no course yet')
   })
 
   it('shows a not found message for an unknown course', async () => {
@@ -143,18 +334,67 @@ describe('CourseView', () => {
 
   it('is reachable from the roadmap for unlocked courses only', async () => {
     loginAs()
-    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmap())).mockReturnValueOnce(jsonResponse(200, sampleCourse({ id: 'math-calculus' })))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmap())).mockReturnValueOnce(jsonResponse(200, sampleRoadmaps()))
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse({ id: 'math-calculus' })))
     const { wrapper, router } = await openCourse('/roadmap')
 
     expect(wrapper.find('[data-test="course-ml-fundamentals"] a').exists()).toBe(false)
     await wrapper.get('[data-test="course-math-calculus"] a[data-test="course-title"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/courses/math-calculus')
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/courses/math-calculus')
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/courses/math-calculus')
     expect(wrapper.find('[data-test="course-heading"]').exists()).toBe(true)
 
     await wrapper.get('[data-test="back-to-roadmap"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('roadmap')
   })
+
+  it('starts an available course by recording its first section, then reloads the roadmap', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+
+    expect(fetchMock.mock.calls.map((c) => [c[0], c[1].method])).toEqual([
+      ['/api/courses/python-basics', 'GET'],
+      ['/api/progress/python-basics', 'PUT'],
+      ['/api/roadmap', 'GET']
+    ])
+    expect(wrapper.find('[data-test="course-heading"]').exists()).toBe(true)
+  })
+
+  it('records an available course without sections as started and reloads the roadmap', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse({ sections: [], readSections: [] })))
+      .mockReturnValueOnce(jsonResponse(200, { courseId: 'python-basics', status: 'IN_PROGRESS', started: true }))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+    await openCourse()
+
+    expect(fetchMock.mock.calls.map((c) => [c[0], c[1].method])).toEqual([
+      ['/api/courses/python-basics', 'GET'],
+      ['/api/courses/python-basics/start', 'POST'],
+      ['/api/roadmap', 'GET']
+    ])
+  })
+
+  it('does not start again a course already in progress or validated', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }))
+    await openCourse()
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/courses/python-basics', '/api/progress/python-basics'])
+  })
+
+  it('keeps showing the course when recording the start fails', async () => {
+    loginAs()
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse({ sections: [], readSections: [] })))
+      .mockReturnValueOnce(jsonResponse(500, { message: 'Boom' }))
+    const { wrapper, auth } = await openCourse()
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-test="course-heading"]').exists()).toBe(true)
+    expect(auth.user).not.toBeNull()
+  })
 })
+

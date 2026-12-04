@@ -1,0 +1,190 @@
+# Rédaction et relecture des cours
+
+Ce document décrit comment le contenu pédagogique est rédigé, contrôlé automatiquement et relu. Il s'adresse aux auteurs et relecteurs des cours.
+
+## Où se trouvent les cours
+
+- Un fichier Markdown par cours : `backend/src/main/resources/courses/<courseId>.md`, où `<courseId>` est l'identifiant du cours dans `backend/src/main/resources/roadmap/ai-engineer.json`.
+- Les images vont dans `backend/src/main/resources/courses/assets/` et sont référencées par un chemin relatif (`assets/schema.svg`).
+- Le contenu est chargé dans MongoDB à chaque démarrage du backend (collection `course_contents`) : modifier un fichier puis redémarrer suffit.
+
+## Examens : choix unique, vrai/faux et réponses courtes
+
+Chaque cours a un examen `backend/src/main/resources/exams/<courseId>.json` : une banque d'au moins 10 questions (5 sont tirées à chaque passage), dont au moins une à choix unique, une vrai/faux et une à réponse courte (vérifié par `ExamQualityTest` ; banques livrées : 8 + 2 + 2). Une question sans `type` est à choix unique (`options`, `correctOptionId`, `explanation`). Chaque question indique aussi `section` : le numéro (à partir de 1, dans l'ordre des titres `## ` du cours) de la section qui enseigne la notion évaluée ; après la correction, une question ratée renvoie vers cette section (**Review this in the lesson: …**). `ExamQualityTest` exige une section existante pour chaque question livrée, et vérifie qu'elle est pertinente (`everyQuestionSharesItsKeyTermsWithItsLinkedSection`) : les termes de la question (énoncé, bonne réponse, explication ; mots d'au moins 4 lettres hors mots-outils, ramenés à une racine grossière) doivent figurer dans la section liée (titre, texte, points clés), au moins une fois et au moins pour le tiers de ceux de la section la plus proche. Un second test prouve que ce contrôle détecte, pour chaque cours, un décalage des numéros de section : **si vous déplacez, insérez, supprimez ou renumérotez des sections d'un cours, revoyez le champ `section` de son examen** (le test échoue sinon en indiquant, pour chaque question, le nombre de termes partagés avec chaque section). Ce contrôle lexical ne juge pas le sens : choisissez la section où la notion est expliquée, pas seulement citée ; la fiche de relecture affiche la section liée avec une case à cocher que l'expert humain doit confirmer. Une question à réponse courte s'écrit ainsi :
+
+```json
+{
+  "id": "continue",
+  "type": "SHORT_ANSWER",
+  "prompt": "Which Python keyword skips the rest of the current loop iteration and jumps to the next one?",
+  "acceptedAnswers": ["continue"],
+  "explanation": "`continue` jumps to the next iteration, whereas `break` leaves the loop.",
+  "section": 3
+}
+```
+
+Une question vrai/faux est une **affirmation** (terminée par un point, jamais par « ? ») sans `options` (le modèle ajoute `True` et `False`) :
+
+```json
+{
+  "id": "tf-curly-braces",
+  "type": "TRUE_FALSE",
+  "prompt": "Python decides which lines belong to an `if` block by looking for curly braces.",
+  "correctOptionId": "false",
+  "explanation": "Python uses indentation: the lines indented under the `if` line form its block.",
+  "section": 3
+}
+```
+
+Règles vrai/faux : affirmation sans ambiguïté ni piège de formulation, qui ne donne pas la réponse d'une autre question de la banque (elles peuvent être tirées ensemble) ; dans chaque examen, au moins une affirmation vraie et une fausse si la banque en a deux ou plus (contrôlé par `ExamQualityTest`) ; l'explication dit pourquoi, surtout pour une affirmation fausse.
+
+Règles réponse courte : la réponse attendue tient en 1 à 3 mots et est enseignée par le cours ; l'énoncé n'admet qu'une réponse et ne la contient pas (contrôlé) ; la première réponse acceptée est celle montrée après la correction ; les variantes réelles (abréviation, forme longue, pluriel) sont listées, au plus 40 caractères chacune. Inutile de lister les variantes de casse, de guillemets, d'accents graves, de point final, de `()` final ou de trait d'union entre lettres : la comparaison les ignore (`ExamDefinition.normalizeAnswer`). Les réponses acceptées ne sont pas contrôlées par LanguageTool (ce sont des termes) ; l'énoncé et l'explication le sont.
+
+## Flashcards rédigées (facultatives)
+
+Chaque question d'examen devient automatiquement une flashcard (recto = énoncé, verso = bonne réponse). Pour ajouter des cartes qui ne sont pas des questions d'examen (définition, formule, piège fréquent), créez `backend/src/main/resources/flashcards/<courseId>.json` :
+
+```json
+{
+  "courseId": "python-basics",
+  "cards": [
+    { "id": "slicing", "front": "What does `values[1:3]` return for a list?",
+      "back": "A new list with the items at index 1 and 2",
+      "explanation": "The stop index of a slice is excluded." }
+  ]
+}
+```
+
+Règles (contrôlées au démarrage, sinon refus de démarrer) : `courseId` = nom du fichier et cours existant (qui a un examen) ; `id` en minuscules, chiffres et tirets, unique dans le fichier ; recto et verso non vides (500 caractères au plus), rectos distincts ; `explanation` facultative. L'identifiant de la carte (`<courseId>:card-<id>`) est indépendant des questions de l'examen : le garder stable conserve la progression des apprenants. Une carte supprimée (ou une question d'examen retirée) est d'abord retirée des paquets, puis effacée avec ses états de révision après 30 jours (`FLASHCARDS_RETIRED_RETENTION`). Les textes sont en anglais britannique et passent les mêmes contrôles que les cours (`content-check`, `EnglishText`).
+
+Les flashcards rédigées font partie de la version relue du cours : ajouter, modifier ou retirer une carte rend la relecture du cours périmée (`flashcardsSha256` et `flashcardsReviewed` du registre, voir « Registre de relecture ») ; inscrivez-la de nouveau avec `scripts/course-review.py record`. Cartes livrées aujourd'hui : 4 cartes pour chacun des cours `math-linear-algebra`, `ml-model-evaluation` et `llm-embeddings-rag` (relecture assistée par IA, en attente de l'expert humain).
+
+Renommer une question d'examen : la flashcard tirée de la question garde l'historique de révision des apprenants si son recto (énoncé) ne change pas (renommage détecté automatiquement). Si l'énoncé change aussi, déclarez l'ancien identifiant dans la question : `"formerIds": ["ancien-id"]` (jamais l'identifiant d'une autre question de l'examen, contrôlé au démarrage). Sans cela, la carte renommée repart de zéro pour chaque apprenant : `scripts/course-review.py record` refuse donc d'inscrire un examen dont une question relue a disparu sans déclaration (ajoutez `formerIds`, ou `--retire <ids>` pour une question vraiment supprimée, inscrite dans `retiredQuestionIds`), `check` le signale, et le serveur écrit une ERREUR dans son journal s'il détecte un tel renommage. `formerIds` conserve aussi l'historique d'examen : une question ratée à la dernière tentative reste reposée en priorité sous son nouvel identifiant.
+
+## Règles de forme
+
+- Langue : **anglais uniquement**, y compris les commentaires et identifiants des exemples de code.
+- Le fichier commence par un titre `# Titre du cours` (ignoré à l'affichage), suivi de sections ouvertes par `## Titre de section`.
+- Chaque section se lit en 5 minutes au plus : 800 mots maximum (code compris). Une section vide est refusée.
+- Mise en forme autorisée : listes, tableaux, gras, blocs de code (tous les langages de highlight.js sont colorés, avec leurs alias : voir `02-installation.md`), formules LaTeX (`$...$`, `$$...$$` ; un prix s'écrit « $5 » ou `\$5`, pas « $5$ »), images. Pas de HTML (il est échappé).
+- Ancrage rapide : termes clés en gras, exemples courts, et **chaque section se termine par un bloc `### Key takeaways`** : une liste (`- ` ou `1.`) de 3 à 5 points, un point par ligne (une ligne indentée prolonge le point précédent), rien d'autre après jusqu'à la section suivante. Chaque point doit se comprendre seul (il est aussi affiché sur la page récapitulative du cours) et ne reprendre que ce que la section enseigne. Le bloc est retiré du Markdown de la section et affiché dans un encadré dédié ; il compte dans les 800 mots. Pas de section `## Key takeaways` de fin de cours : les questions d'auto-évaluation vont dans un sous-titre `### Self-check` de la dernière section, avant son bloc de points clés.
+
+```markdown
+## Variables and types
+
+...texte de la section...
+
+### Key takeaways
+
+- A variable is a name attached to a value, created with `=`.
+- Python is dynamically typed: the type belongs to the value.
+- Convert explicitly with `int()`, `float()` and `str()`.
+```
+- Durée de pratique : chaque exemple de code (hors blocs `text`, `txt`, `plaintext`, `output` ou sans langage) compte 1 minute + 1 minute par tranche de 5 lignes non vides, plafonné à 15 minutes, multiplié par sa difficulté. Sans annotation, la difficulté est **déduite du code** (`CourseMarkdown.inferDifficulty`, commentaires ignorés) : un point par critère présent (structure de contrôle `if`/`for`/`while`/`try`/`with`… ; définition de fonction ou de classe, `lambda` ; imbrication d'au moins 2 niveaux ; décorateur, `yield`, `async`/`await` ou compréhension ; au moins 6 structures et définitions) : 0 point = `easy` (x0,5, code linéaire), 1-2 = `normal` (x1), 3 et plus = `hard` (x2). Si la déduction se trompe, imposez la difficulté dans la ligne d'ouverture du bloc : ```` ```python difficulty=hard ````, `difficulty=normal` ou `difficulty=easy` ; ou fixez la durée vous-même : `practice=20` (minutes, 0 à 120 ; `practice=0` = exemple à lire seulement). Le langage reste le premier mot (coloration inchangée) ; une valeur invalide est refusée au chargement.
+
+## Contrôles automatiques
+
+Exécutés par `mvn verify` (donc par `devpilot-verify.sh` et la CI) :
+
+| Contrôle | Test |
+|---|---|
+| Chaque cours de la roadmap a un fichier, et chaque fichier correspond à un cours | `CourseContentIntegrationTest.everyCourseOfTheRoadmapHasWrittenContent` |
+| Au moins 3 sections par cours, aucune section vide ni de plus de 800 mots | `CourseContentIntegrationTest`, `CourseMarkdown` (au démarrage) |
+| Chaque section se termine par un bloc `### Key takeaways` de 3 à 5 points, sans rien après ; pas de section « Key takeaways » | `CourseMarkdown` (au démarrage : un cours invalide empêche le démarrage), `CourseMarkdownTest`, `CourseContentIntegrationTest` |
+| Langue de la prose (hors code, formules et liens) des cours, des examens et de la roadmap : aucune lettre accentuée, aucun mot-outil français, espagnol, italien, portugais ou allemand, au moins 15 % de mots-outils anglais | `EnglishText` |
+| Fautes d'anglais fréquentes : faute d'orthographe connue (« recieve », « seperate »…), mot répété (« the the »), article incohérent (« a example », « an model » ; les sigles comme « an LLM » sont ignorés), mélange d'orthographes britannique et américaine dans un même texte (« normalise » et « normalize », « colour » et « color ») | `EnglishText` |
+| Chaque cours et son examen ont été relus dans leur version actuelle, chaque question de l'examen figurant dans le registre | `CourseReviewRegisterTest` (registre ci-dessous) |
+| Examens : une banque d'au moins 8 questions par cours (4 sont tirées à chaque passage : deux passages successifs peuvent n'avoir aucune question commune) | `ExamQualityTest.everyExamIsABankLargerThanOneAttempt` |
+| Examens : la section liée à chaque question existe et partage les termes de la question (au moins le tiers de la section la plus proche) ; elle est aussi proche par le SENS (analyse sémantique latente sur tous les cours : au moins la moitié de la proximité de la section la plus proche ; une section qui cite la notion en passant sans l'enseigner est écartée) ; un décalage des numéros de section de n'importe quel cours est détecté par les deux contrôles. Ces deux contrôles sont des APPROXIMATIONS (fréquences de mots dans un petit corpus de sections, pas une compréhension du texte) : un lien confirmé par un expert humain pour son contenu actuel n'est jamais refusé par eux (`aLinkConfirmedByAnExpertIsNeverOverruledByTheHeuristics`) ; ils servent aussi à classer les liens à relire (rapport versionné `backend/src/test/resources/section-link-triage.json`, identique au contenu actuel : `theShippedTriageReportMatchesTheCurrentContent`) | `ExamQualityTest`, `SectionRelevanceTest`, `SectionSemanticsTest` |
+| Examens : la bonne réponse n'est pas la plus longue option dans plus de 25 % des questions (ni dans plus de la moitié d'un examen) ; aucune option ne dépend de sa position (« all of the above », « option b »…), car l'ordre est mélangé à l'affichage ; intitulés de questions distincts, explication différente de la question ; options d'une question distinctes (aussi au démarrage) | `ExamQualityTest`, `ExamDefinition.validate` |
+| Tout langage de bloc de code employé par un cours est coloré dans l'interface | `frontend/tests/markdown.test.js` |
+| Tout bloc de code est copiable en un clic (bouton **Copy**), qu'il soit délimité (```` ``` ````, coloré) ou indenté de 4 espaces (sans coloration : préférez les blocs délimités, seuls à porter un langage) | `frontend/tests/codeCopy.test.js`, et dans un vrai navigateur `e2e/tests/dashboard.spec.mjs` |
+| Grammaire (accords, confusions de mots, articles, temps), style, ponctuation et orthographe (dictionnaire anglais britannique) de la prose des cours et de chaque énoncé, option et explication des examens, par LanguageTool, complété par les règles d'accord sujet-verbe du projet (`AgreementCheck`, règles `LEARNAI_*` : « The results was », « Each model have », « They has ») | `content-check` : `CourseGrammarTest` (`mvn -pl content-check -am verify` depuis la racine) |
+| Syntaxe de chaque exemple de code (Python, shell, JSON), sans exécution ; un contre-exemple volontairement faux se déclare `invalid` dans la ligne d'ouverture (```` ```python invalid ````) | `python3 scripts/check-code-blocks.py` (devpilot-verify, CI) |
+
+Ces contrôles détectent un passage rédigé dans une autre langue, des fautes de grammaire, d'orthographe ou de style, ou un cours non relu ; ils ne remplacent pas la relecture : les règles d'accord ne voient que les cas simples (sujet suivi directement du verbe), le contrôle du code n'en vérifie que la syntaxe (pas le résultat) et aucun contrôle automatique ne juge l'exactitude d'une explication ni la qualité pédagogique.
+
+### Alerte de grammaire ou d'orthographe
+
+`CourseGrammarTest` liste chaque alerte (cours, origine : `course` ou `exam <question>/<prompt|option|explanation>`, règle, texte visé, message, contexte). Corrigez le texte en priorité. Sinon :
+
+- terme technique ou nom propre inconnu du dictionnaire (bibliothèque, algorithme) : ajoutez-le à `content-check/src/test/resources/vocabulary.txt` (vaut pour tous les cours) ;
+- faux positif de grammaire ou de style : ajoutez une ligne `courseId | RULE_ID | texte visé | raison` à `content-check/src/test/resources/grammar-exceptions.txt` (vaut pour ce cours et son examen ; la raison est obligatoire).
+
+Une entrée qui ne sert plus fait échouer le test : supprimez-la. Les règles désactivées pour tout le projet sont listées, avec leur raison, dans `GrammarCheck.DISABLED_RULES`.
+
+### Mot signalé à tort
+
+Si un cours emploie légitimement un mot signalé (nom propre, citation, terme technique qui ressemble à un mot étranger ou à une faute connue), ne modifiez pas les listes du contrôle, qui valent pour tous les cours : déclarez une exception pour ce cours seulement dans `backend/src/test/resources/english-exceptions.properties` :
+
+```properties
+ml-fundamentals=cours
+```
+
+Le mot est alors ignoré pour ce cours et son examen. Une exception qui ne sert plus (mot absent du cours) fait échouer `CourseContentIntegrationTest.everyEnglishExceptionIsStillUsed` : supprimez-la. Les locutions latines usuelles en anglais (« et al. », « vice versa », « per se », « a priori », « de facto », « ad hoc ») sont acceptées sans exception.
+
+## Relecture éditoriale
+
+Avant d'intégrer un cours nouveau ou modifié (fichier `.md` ou examen `.json`), un relecteur vérifie :
+
+1. L'anglais (`english`) : orthographe, grammaire, ton clair et homogène. Les cours actuels sont en **anglais britannique** (« behaviour », « normalise », « modelling », « artefact ») ; les identifiants de code et noms d'API gardent leur orthographe (`normalize`, `tokenizer`).
+2. L'exactitude technique (`technical-accuracy`) : définitions, formules, code exécutable avec les bibliothèques citées (imports, signatures, résultats indiqués en commentaire) ; les exemples créent leurs données (par exemple `make_classification`) ou utilisent des variables d'un exemple précédent du même cours.
+3. L'adéquation (`fit-with-summary`) au titre et au résumé du cours dans la roadmap.
+4. Les éléments d'ancrage (`anchoring`) : termes clés en gras, encadré « Key takeaways » de 3 à 5 points exacts et autonomes à la fin de chaque section, questions d'auto-évaluation (`### Self-check`) dans la dernière section.
+5. L'examen (`exam`), **question par question** : la bonne réponse est la seule correcte ; les autres options sont fausses mais plausibles (erreurs ou confusions réelles d'un apprenant, pas de réponse absurde ou humoristique qui se devine) et de longueur comparable à la bonne réponse ; aucune option ne dépend de sa position (questions et options sont mélangées à chaque passage) ; l'explication est exacte et cohérente avec le cours.
+6. L'originalité (`originality`) : aucun contenu protégé copié depuis une autre source.
+
+### Registre de relecture
+
+Chaque relecture est inscrite dans `backend/src/main/resources/course-reviews.json`, une entrée par cours :
+
+```json
+{
+  "courses": {
+    "python-basics": {
+      "courseSha256": "<empreinte du fichier .md>",
+      "examSha256": "<empreinte du fichier d'examen>",
+      "reviewedAt": "2026-12-02",
+      "reviewer": "Nom du relecteur",
+      "reviewerKind": "human",
+      "checked": ["english", "technical-accuracy", "fit-with-summary", "anchoring", "exam", "originality"],
+      "notes": "Corrections faites ou points restant à surveiller.",
+      "examQuestionsReviewed": ["types", "range", "return", "why"]
+    }
+  }
+}
+```
+
+`examQuestionsReviewed` liste les identifiants des questions relues une à une : il doit correspondre exactement aux questions de l'examen actuel. Si le cours a des flashcards rédigées, `flashcardsSha256` (empreinte du fichier `flashcards/<courseId>.json`) et `flashcardsReviewed` (identifiants des cartes relues une à une) doivent correspondre au fichier actuel ; un cours sans flashcards rédigées n'a pas ces champs. `reviewerKind` vaut `human` (relecture par un expert humain, qui est nommé dans `reviewer` sans mention d'IA) ou `ai-assisted` (relecture assistée par IA, à confirmer). `CourseReviewRegisterTest` échoue si un cours n'a pas d'entrée, si `reviewerKind` est absent ou inconnu, si l'un des six points manque, si une question de l'examen n'est pas listée, ou si le cours ou son examen a changé depuis sa relecture (empreinte SHA-256 différente, fins de ligne normalisées) : le message d'échec donne la nouvelle empreinte à recopier une fois la relecture faite. La relecture est aussi visible dans la demande de fusion (pull request) qui modifie le fichier : un relecteur autre que l'auteur l'approuve.
+
+Inscrire une relecture : plutôt que d'éditer le JSON à la main, utilisez le script (il recalcule les empreintes et la liste des questions de la version actuelle) :
+
+```bash
+python3 scripts/course-review.py status
+python3 scripts/course-review.py record ml-fundamentals --kind human --reviewer "Nom Prénom" --notes "Corrections faites, points vérifiés." --sheet review-sheets/ml-fundamentals.md [--append-notes]
+python3 scripts/course-review.py check                 # registre à jour (CI, devpilot-verify.sh)
+python3 scripts/course-review.py check --require-human # diffusion publique
+python3 scripts/course-review.py sheet --pending       # fiches de relecture pour l'expert (review-sheets/)
+python3 scripts/course-review.py sheet --items [--limit 30]  # une fiche des vrai/faux et liens à confirmer, liens douteux d'abord (review-sheets/items.md)
+python3 scripts/course-review.py confirm --sheet review-sheets/items.md --reviewer "<nom>"  # inscrit les cases cochées
+python3 scripts/course-review.py confirm --sheet expert-confirmations.md --reviewer "<nom>"  # fiche téléchargée depuis l'écran Admin
+python3 scripts/course-review.py adopt --edits exam-edits.json   # reporte dans les fichiers les questions corrigées en base
+```
+
+Fiche de relecture : `sheet [<courseId>...] [--out DOSSIER] [--pending]` écrit un fichier Markdown par cours (par défaut dans `review-sheets/`, ignoré par git ; `--pending` : seulement les cours sans relecture humaine à jour). Elle donne les empreintes de la version à relire, les six points à cocher, puis **chaque question de l'examen** avec ses options (bonne réponse signalée), son explication et quatre cases (seule bonne réponse, distracteurs plausibles, pas d'option positionnelle, explication exacte) ; pour une affirmation vrai/faux, la réponse attendue et trois cases (affirmation sans ambiguïté, réponse juste, explication exacte) ; pour une réponse courte, les réponses acceptées et trois cases (une seule réponse possible et non donnée par l'énoncé, réponses acceptées correctes avec leurs variantes, explication exacte) ; une partie **Key takeaways** liste aussi CHAQUE point clé de chaque section avec sa case (exact, cohérent avec la section, utile seul), soit 425 points pour les 25 cours ; une partie **Authored flashcards** liste chaque flashcard rédigée (recto, verso, explication) avec sa case ; son en-tête indique combien d'affirmations vrai/faux, de liens question → section, de points clés et de flashcards rédigées sont à confirmer un par un ; la fiche se termine par la commande `record --kind human` à lancer une fois la relecture faite. C'est le document à remettre à l'expert humain : il coche chaque case en `- [x]` (il peut ajouter des commentaires).
+
+Une relecture humaine ne s'inscrit qu'avec la fiche remplie : `record --kind human` exige `--sheet <fiche>` (un dossier de fiches `<courseId>.md` si plusieurs cours) et refuse une fiche d'une autre version du cours ou de l'examen (empreintes), une case non cochée ou une case retirée. Le registre garde alors, dans `humanConfirmations`, la liste des affirmations vrai/faux (`trueFalseStatements`), des liens question → section (`sectionLinks`), des points clés (`keyTakeaways`, identifiants `s<section>.<rang>`) et des flashcards rédigées (`authoredFlashcards`) confirmés. `status` affiche le nombre de chacun encore en attente de confirmation humaine ; `check --require-human` et le test de diffusion publique (`CourseReviewRegisterTest`) exigent que tous ceux de la version actuelle soient confirmés ; une relecture assistée par IA n'en porte jamais. Les affirmations vrai/faux et les liens question → section peuvent aussi être confirmés UN PAR UN, sans relire tout le cours : `sheet --items` écrit une seule fiche des éléments encore en attente (chaque case porte l'empreinte de l'élément : énoncé, réponse et explication pour un vrai/faux ; énoncé, numéro et titre de la section pour un lien) ; l'expert coche ce qu'il a vérifié, même partiellement, puis `confirm --sheet … --reviewer "<nom>"` inscrit les cases cochées dans `itemConfirmations` (relecteur nommé sans mention d'IA, date, empreinte). L'expert peut aussi les confirmer sans dépôt ni ligne de commande, sur l'écran **Admin** de l'application (partie « Expert review ») : chaque élément en attente y est présenté avec ce qu'il faut vérifier, une case à cocher l'enregistre en base à son nom (avec l'empreinte de l'élément), et **Download my confirmations** produit la fiche cochée `expert-confirmations.md` à inscrire avec `confirm`. Le code ne remplace pas ce jugement : 300 liens et 50 affirmations attendent un expert. Une confirmation reste valable tant que l'élément ne change pas, même si le reste du cours est modifié et relu ; un élément modifié revient dans la fiche, et une fiche plus ancienne que l'élément est refusée.
+
+Ordre de relecture des liens question → section : le rapport de tri (pour chaque lien : proximité de sens rapportée à la section la plus proche, part de termes communs, section la plus proche, empreinte) est VERSIONNÉ dans `backend/src/test/resources/section-link-triage.json` : `sheet --items` le lit sans aucun build (ainsi que `backend/target/section-link-triage.json`, écrit par les tests du backend, s'il existe ; option `--triage` pour un autre fichier ; une entrée dont l'empreinte n'est plus celle du lien est ignorée). Un lien que le rapport ne couvre pas (ajouté ou modifié depuis) n'est plus relégué en fin de fiche : le script l'ESTIME par la part de termes communs (même calcul que le test Java `SectionRelevance`) et le classe avec les autres, en le signalant (« rough estimate »). Ce rapport se tient à jour tout seul : toute exécution des tests du backend (`mvn -pl backend -am test`, `./devpilot-verify.sh`) le régénère s'il ne correspond plus au contenu (avertissement dans la sortie) ; il suffit de le committer avec la modification du cours ou de l'examen. En CI (variable `CI`), en diffusion (`LEARNAI_RELEASE=1`) ou avec `LEARNAI_TRIAGE_STRICT=1`, un rapport périmé (oublié au commit) fait échouer `ExamQualityTest.theShippedTriageReportMatchesTheCurrentContent` ; `course-review.py check` ne fait qu'avertir (échec avec `--strict-triage`, utilisé par la CI). Pour forcer l'écriture : `LEARNAI_UPDATE_TRIAGE=1`.
+
+`sheet --items` : les liens les plus douteux viennent en premier, avec ces mesures et la section la plus proche quand elle diffère ; `--limit N` produit un lot des N éléments prioritaires, à confirmer petit à petit. Ces mesures ne font qu'ordonner le travail : l'expert tranche. Tant qu'un lien n'est pas confirmé, l'apprenant voit la mention « suggested automatically, not yet confirmed by an expert » à côté du lien de révision.
+
+Questions corrigées en base : un administrateur télécharge l'export depuis l'écran **Admin** (ou l'exploitant exporte `/actuator/examedits`, voir `02-installation.md`) ; les conflits entre une correction faite en base et une nouvelle version du fichier relu y sont arbitrés champ par champ avant l'export puis lance `adopt --edits <export>` : chaque question corrigée remplace sa version dans le fichier d'examen si celui-ci contient encore la version de base de la correction (sinon refus global, à fusionner à la main), une question saisie en base est ajoutée à la fin ; chaque report est tracé dans l'entrée du cours (`databaseEdits` : question, empreinte, champs modifiés, date, vérifiés par `CourseReviewRegisterTest`) ; le fichier ayant changé, le cours doit être relu et inscrit à nouveau (`record`).
+
+### Relecture humaine avant une diffusion publique
+
+Une diffusion publique exige que **chaque** cours ait été relu par un expert humain dans sa version actuelle : `LEARNAI_RELEASE=1 ./devpilot-verify.sh` (ou `cd backend && mvn verify -Dlearnai.release=true`) échoue sinon, en listant les cours en attente. L'expert relit le cours et son examen selon les six points ci-dessus, puis inscrit sa relecture avec `record --kind human` (son nom, ses notes) ; toute modification ultérieure du cours ou de l'examen rend la relecture périmée et exige une nouvelle relecture.
+
+Le registre (`backend/src/main/resources/course-reviews.json`) est livré avec l'application : au démarrage, le backend compare ses empreintes aux fichiers livrés. Tant qu'un cours n'est pas relu par un expert humain dans sa version actuelle, sa page l'indique à l'apprenant (relecture assistée par IA, ou version non relue). Pour un déploiement public, définissez `CONTENT_REQUIRE_HUMAN_REVIEW=true` : le backend refuse alors de démarrer tant qu'un cours n'a pas de relecture humaine à jour (la liste des cours en attente est écrite dans le journal).
+
+État actuel : les 25 cours et leurs examens ont été relus le 2 décembre 2026 (relecture assistée par IA, `reviewerKind: ai-assisted`, consignée dans le registre avec ses corrections : par exemple formule du PSI explicitée, données ajoutées aux exemples scikit-learn pour qu'ils s'exécutent, commande DVC corrigée, Leaky ReLU qui n'est pas « lisse », orthographe britannique homogénéisée, puis corrections signalées par LanguageTool). Aucune erreur n'a été trouvée dans les bonnes réponses des examens. Les 100 questions ont ensuite été relues une à une (même jour) : les distracteurs absurdes ou trop faciles à écarter ont été réécrits en erreurs plausibles, et la bonne réponse, qui était l'option la plus longue dans 69 questions sur 100, ne l'est plus que dans 1 (code de même forme). Chaque examen est ensuite devenu une banque de 8 questions (4 questions ajoutées par cours, soit 200 questions au total) : les 100 nouvelles questions ont été rédigées et relues une à une avec la même assistance IA, contrôlées par `ExamQualityTest`, `EnglishText` et LanguageTool, et inscrites au registre (`examQuestionsReviewed`). Le 3 décembre 2026, 2 questions à réponse courte ont été ajoutées à chaque examen (banques de 10, 50 nouvelles questions), puis 2 affirmations vrai/faux (une vraie, une fausse ; banques de 12, 50 nouvelles questions), relues une à une avec la même assistance IA, contrôlées de la même façon et inscrites au registre. Le même jour, chaque question a été rattachée à la section du cours qui enseigne sa notion (champ `section`) : rattachements proposés par similarité lexicale entre la question et les sections, les cas ambigus (environ 60 sur 300) vérifiés un à un dans le texte du cours, puis inscrits au registre. **Aucun cours ni aucune question n'a encore été relu par un expert humain** : en particulier les 50 affirmations vrai/faux, les 300 liens question → section, les 425 points clés et les 12 flashcards rédigées attendent sa confirmation (`python3 scripts/course-review.py status`). La diffusion publique reste bloquée tant que cette relecture n'est pas inscrite avec les fiches cochées ; `python3 scripts/course-review.py sheet --pending` prépare les fiches à lui remettre.

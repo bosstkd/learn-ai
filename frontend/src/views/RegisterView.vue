@@ -1,27 +1,28 @@
 <template>
   <section class="card">
-    <h1>Create your account</h1>
-    <p>Save your progress on the AI engineer roadmap.</p>
+    <h1>{{ t('register.title') }}</h1>
+    <p>{{ t('register.intro') }}</p>
 
     <div v-if="registered" data-test="check-inbox">
-      <h2>Check your inbox</h2>
+      <h2>{{ t('register.checkInbox') }}</h2>
       <p v-if="registered.verificationEmailSent" data-test="email-sent">
-        We sent a confirmation link to <strong data-test="registered-email">{{ registered.email }}</strong>.
-        Click it to activate your account — you can log in once your email is confirmed.
+        {{ t('register.emailSentBefore') }} <strong data-test="registered-email">{{ registered.email }}</strong>{{ t('register.emailSentAfter') }}
+        <span data-test="existing-account-hint">{{ t('register.existingAccountHint') }}</span>
       </p>
       <div v-else class="alert" role="alert" data-test="email-not-sent">
-        Your account was created, but we could not send the confirmation email to
-        <strong data-test="registered-email">{{ registered.email }}</strong>. Please try again.
+        {{ t('register.emailNotSentBefore') }}
+        <strong data-test="registered-email">{{ registered.email }}</strong>{{ t('register.emailNotSentAfter') }}
       </div>
+      <p><RouterLink :to="{ name: 'verify-email' }" data-test="enter-code">{{ t('register.enterCode') }}</RouterLink></p>
       <ResendVerification :email="registered.email" />
-      <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">Go to log in</RouterLink></p>
+      <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('register.goToLogin') }}</RouterLink></p>
     </div>
 
     <div v-if="globalError" class="alert" role="alert" data-test="global-error">{{ globalError }}</div>
 
     <form v-if="!registered" novalidate @submit.prevent="submit">
       <div class="field">
-        <label for="email">Email</label>
+        <label for="email">{{ t('common.email') }}</label>
         <input
           id="email"
           v-model="email"
@@ -36,7 +37,7 @@
       </div>
 
       <div class="field">
-        <label for="password">Password</label>
+        <label for="password">{{ t('common.password') }}</label>
         <input
           id="password"
           v-model="password"
@@ -47,15 +48,15 @@
           data-test="password"
           @blur="touch('password')"
         />
-        <span id="password-hint" class="hint">At least 12 characters, including a letter and a digit.</span>
+        <span id="password-hint" class="hint">{{ t('common.passwordHint', { min: PASSWORD_MIN_LENGTH }) }}</span>
         <span v-if="errors.password" id="password-error" class="error" data-test="password-error">{{ errors.password }}</span>
       </div>
 
       <button type="submit" :disabled="submitting" data-test="submit">
-        {{ submitting ? 'Creating account…' : 'Create account' }}
+        {{ submitting ? t('register.submitting') : t('register.submit') }}
       </button>
     </form>
-    <p v-if="!registered" class="switch">Already have an account? <RouterLink :to="{ name: 'login' }" data-test="to-login">Log in</RouterLink></p>
+    <p v-if="!registered" class="switch">{{ t('register.haveAccount') }} <RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('register.toLogin') }}</RouterLink></p>
   </section>
 </template>
 
@@ -63,7 +64,8 @@
 import { reactive, ref, watch } from 'vue'
 import ResendVerification from '../components/ResendVerification.vue'
 import { useAuthStore } from '../stores/auth'
-import { EMAIL_TAKEN_MESSAGE, validateEmail, validatePassword } from '../validation'
+import { t } from '../i18n'
+import { PASSWORD_MIN_LENGTH, validateEmail, validatePassword } from '../validation'
 
 const auth = useAuthStore()
 const email = ref('')
@@ -100,7 +102,6 @@ async function submit() {
     password.value = ''
   } catch (e) {
     const fieldErrors = { ...(e.fieldErrors || {}) }
-    if (e.status === 409) fieldErrors.email = EMAIL_TAKEN_MESSAGE
     errors.email = fieldErrors.email || null
     errors.password = fieldErrors.password || null
     if (!fieldErrors.email && !fieldErrors.password) globalError.value = e.message

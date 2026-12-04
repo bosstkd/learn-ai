@@ -1,0 +1,351 @@
+package com.learnai.exam;
+
+import com.learnai.course.CourseReadingService;
+import com.learnai.course.CourseReviews;
+import com.learnai.course.CourseService;
+import com.learnai.progress.CourseValidation;
+import com.learnai.progress.ProgressService;
+import com.learnai.roadmap.RoadmapService;
+import com.learnai.roadmap.Status;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.random.RandomGenerator;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+/**
+ * Examen de fin de cours. Accès contrôlé comme le cours ({@link CourseService#requireAccessible} : 404 cours
+ * inconnu, 403 cours verrouillé) puis, tant que le cours n'est pas validé, 403 si une section n'a pas été lue
+ * ({@link CourseReadingService#requireAllRead}, story #22 ; l'envoi n'a pas à le revérifier : il exige un tirage,
+ * qui n'est fait qu'après ce contrôle, et une lecture n'est jamais retirée) ; un examen réussi valide le cours ({@link ProgressService#validateByExam}),
+ * sur le même instantané de roadmap que le contrôle d'accès (2 lectures + 1 écriture).
+ * <p>
+ * Banque de questions LUE EN BASE ({@link ExamBank}, collection {@code exam_questions}, écrite au démarrage depuis
+ * les fichiers d'examen par {@link ExamBankSeeder}) ; chaque chargement TIRE {@link ExamDefinition#questionsPerAttempt()} questions
+ * ({@link #draw}) : d'abord celles ratées à la dernière tentative, puis celles jamais posées à l'apprenant, puis
+ * les moins récemment posées. Le tirage est conservé ({@link ExamDraw}, collection {@code exam_draws}) : l'envoi
+ * doit répondre exactement à ces questions (sinon 409 {@link StaleExamException}), et il est oublié après la
+ * correction.
+ * <p>
+ * Chaque envoi corrigé est conservé ({@link ExamAttempt}, collection {@code exam_attempts}) : historique des
+ * scores, statistiques et répétition espacée ({@link ExamHistory}) ; l'échéance de révision qui en découle est
+ * enregistrée à part ({@link ExamReviewSchedules}) pour que la roadmap n'ait pas à relire les tentatives. L'ordre des questions tirées et de leurs
+ * options est mélangé à chaque chargement.
+ * <p>
+ * Délai après un échec (story #23) : tant que la dernière tentative est un échec datant de moins de
+ * {@code app.exams.retry-delay} (env {@code EXAM_RETRY_DELAY}, défaut PT10M), le chargement ET l'envoi sont
+ * refusés (429 {@link ExamRetryTooSoonException}, aucun tirage ni tentative enregistrés).
+ */
+@Service
+public class ExamService {
+
+    /** Score minimal (en %) pour réussir (story #23 : 80 %, soit 4 bonnes réponses sur 5) : {@code correct * 100 >= PASS_THRESHOLD_PERCENT * total}. */
+    public static final int PASS_THRESHOLD_PERCENT = 80;
+
+    private final ExamBank bank;
+    private final RoadmapService roadmapService;
+    private final ProgressService progressService;
+    private final ExamAttemptRepository attempts;
+    private final ExamDrawRepository draws;
+    private final ExamReviewSchedules schedules;
+    private final CourseReadingService readings;
+    private final CourseReviews reviews;
+    private final Clock clock;
+    private final RandomGenerator random;
+    private final Duration retryDelay;
+
+    @Autowired
+    public ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
+                       ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
+                       CourseReadingService readings, CourseReviews reviews, Clock clock,
+                       @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay) {
+        this(bank, roadmapService, progressService, attempts, draws, schedules, readings, reviews, clock,
+                new Random(), retryDelay);
+    }
+
+    ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
+                ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
+                CourseReadingService readings, CourseReviews reviews, Clock clock, RandomGenerator random,
+                Duration retryDelay) {
+        if (retryDelay == null || retryDelay.isNegative()) {
+            throw new IllegalArgumentException("app.exams.retry-delay must be zero or positive");
+        }
+        this.retryDelay = retryDelay;
+        this.bank = bank;
+        this.roadmapService = roadmapService;
+        this.progressService = progressService;
+        this.attempts = attempts;
+        this.draws = draws;
+        this.schedules = schedules;
+        this.readings = readings;
+        this.reviews = reviews;
+        this.clock = clock;
+        this.random = random;
+    }
+
+    public ExamResponse exam(String userId, String courseId) {
+        RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
+        CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap.current(), courseId);
+        ExamDefinition exam = bank.find(courseId).orElseThrow(ExamNotFoundException::new);
+        // Story #22 : examen accessible une fois toutes les sections lues ; un cours déjà validé (examen ou
+        // positionnement) reste accessible pour les révisions espacées.
+        if (access.course().status() != Status.VALIDATED) {
+            readings.requireAllRead(userId, courseId);
+        }
+        List<ExamAttempt> previous = attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId);
+        Instant now = clock.instant();
+        ExamHistory history = requireRetryAllowed(previous, now);
+        // Story #100 : une question renommée depuis une tentative garde sa priorité (ratée, déjà posée).
+        List<ExamAttempt> asked = withCurrentIds(previous, exam);
+        List<ExamResponse.QuestionView> questions = presentationOrder(
+                draw(exam.questions(), asked, exam.questionsPerAttempt(), random),
+                Set.copyOf(ExamHistory.missedLastTime(asked)), random);
+        draws.save(new ExamDraw(ExamDraw.key(userId, courseId), userId, courseId,
+                questions.stream().map(ExamResponse.QuestionView::id).toList(), now));
+        return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT, questions,
+                history, exam.questions().size());
+    }
+
+    /** Historique des tentatives ; 429 si la dernière est un échec trop récent (story #23). */
+    private ExamHistory requireRetryAllowed(List<ExamAttempt> previous, Instant now) {
+        ExamHistory history = ExamHistory.of(previous, now, retryDelay);
+        if (history.retryAvailableAt() != null) {
+            throw new ExamRetryTooSoonException(history.retryAvailableAt(), now);
+        }
+        return history;
+    }
+
+    /** Historique des tentatives de l'apprenant sur l'examen du cours (sans contrôle d'accès : ses propres données). */
+    public ExamHistory history(String userId, String courseId) {
+        bank.find(courseId).orElseThrow(ExamNotFoundException::new);
+        return ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
+                clock.instant(), retryDelay);
+    }
+
+    public ExamResult submit(String userId, String courseId, Map<String, String> answers) {
+        RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
+        CourseService.requireAccessible(roadmap.current(), courseId);
+        ExamDefinition exam = bank.find(courseId).orElseThrow(ExamNotFoundException::new);
+        ExamDraw drawn = draws.findById(ExamDraw.key(userId, courseId)).orElseThrow(StaleExamException::new);
+        // Envoi concurrent d'un même tirage (deux onglets) : le second arrive après l'échec du premier.
+        requireRetryAllowed(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
+                clock.instant());
+        // Story #39 : titres des sections du cours, pour renvoyer chaque question vers la section à relire.
+        ExamResult graded = grade(exam, drawn.questionIds(), answers, readings.sectionTitles(courseId),
+                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order, title));
+        // Validation d'abord : une tentative réussie n'est enregistrée que si le cours a bien été validé
+        // (403 si un nouveau positionnement vient de le verrouiller).
+        CourseValidation validation = graded.passed()
+                ? progressService.validateByExam(userId, roadmap, courseId) : null;
+        Instant now = clock.instant();
+        attempts.insert(new ExamAttempt(null, userId, courseId, now, graded.correct(), graded.total(),
+                graded.scorePercent(), graded.passed(), graded.corrections().stream()
+                        .filter(c -> !c.correct()).map(ExamResult.Correction::questionId).toList(),
+                List.copyOf(drawn.questionIds())));
+        draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
+        ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
+                now, retryDelay);
+        // Échéance de révision lue par la roadmap (état dérivé des tentatives, recalculé en entier).
+        schedules.record(userId, courseId, history);
+        return new ExamResult(graded.courseId(), graded.correct(), graded.total(), graded.scorePercent(),
+                graded.passThresholdPercent(), graded.passed(), graded.corrections(), validation, history);
+    }
+
+    /** Tentatives dont les questions renommées depuis portent leur identifiant actuel (pur, story #100). */
+    static List<ExamAttempt> withCurrentIds(List<ExamAttempt> attempts, ExamDefinition exam) {
+        Map<String, String> current = exam.currentIdsByFormerId();
+        return current.isEmpty() ? attempts : attempts.stream().map(a -> a.withCurrentIds(current)).toList();
+    }
+
+    /**
+     * Tirage (fonction pure pour un générateur donné) de {@code count} questions de la banque : d'abord celles
+     * ratées à la dernière tentative (rappel actif), puis celles jamais posées, puis les moins récemment posées ;
+     * à priorité égale, au hasard. Ainsi les passages successifs parcourent toute la banque avant de reposer une
+     * question réussie. Une tentative antérieure à la banque ({@code questionIds} {@code null}) ne compte que
+     * pour ses questions ratées.
+     */
+    static List<ExamDefinition.Question> draw(List<ExamDefinition.Question> bank, List<ExamAttempt> previous,
+                                              int count, RandomGenerator random) {
+        Set<String> missed = Set.copyOf(ExamHistory.missedLastTime(previous));
+        Map<String, Instant> lastAsked = new HashMap<>();
+        for (ExamAttempt a : previous) {
+            List<String> asked = a.questionIds() != null ? a.questionIds()
+                    : a.missedQuestionIds() != null ? a.missedQuestionIds() : List.of();
+            asked.forEach(id -> lastAsked.merge(id, a.attemptedAt(), (x, y) -> x.isAfter(y) ? x : y));
+        }
+        List<ExamDefinition.Question> candidates = new ArrayList<>(bank);
+        shuffle(candidates, random); // départage aléatoire, le tri suivant étant stable
+        candidates.sort(Comparator
+                .comparing((ExamDefinition.Question q) -> !missed.contains(q.id()))
+                .thenComparing(q -> lastAsked.get(q.id()), Comparator.nullsFirst(Comparator.naturalOrder())));
+        // Story #22 : chaque type de question de la banque (choix, réponse courte) figure dans le passage, à
+        // proportion de sa part dans la banque (au moins 1, au plus ceil(count x part)) : la mieux classée de
+        // chaque type d'abord, puis le reste dans l'ordre de priorité sans dépasser le quota du type. Ainsi deux
+        // passages réussis parcourent toute la banque sans répétition (le quota ne peut retarder qu'une
+        // question ratée au passage suivant).
+        Map<ExamDefinition.QuestionType, Integer> inBank = new HashMap<>();
+        bank.forEach(q -> inBank.merge(q.type(), 1, Integer::sum));
+        Map<ExamDefinition.QuestionType, Integer> quota = new HashMap<>();
+        inBank.forEach((type, n) -> quota.put(type, Math.max(1, (count * n + bank.size() - 1) / bank.size())));
+        Map<ExamDefinition.QuestionType, Integer> taken = new HashMap<>();
+        Set<ExamDefinition.Question> chosen = new LinkedHashSet<>();
+        for (ExamDefinition.Question q : candidates) {
+            if (chosen.size() < count && !taken.containsKey(q.type())) {
+                chosen.add(q);
+                taken.put(q.type(), 1);
+            }
+        }
+        for (ExamDefinition.Question q : candidates) {
+            if (chosen.size() < count && !chosen.contains(q) && taken.get(q.type()) < quota.get(q.type())) {
+                chosen.add(q);
+                taken.merge(q.type(), 1, Integer::sum);
+            }
+        }
+        for (ExamDefinition.Question q : candidates) { // quotas arrondis trop bas : complément par priorité
+            if (chosen.size() < count) {
+                chosen.add(q);
+            }
+        }
+        return candidates.stream().filter(chosen::contains).toList();
+    }
+
+    /**
+     * Ordre de présentation (fonction pure pour un générateur donné) : questions ratées à la tentative précédente
+     * d'abord, puis les autres, chaque groupe mélangé ; options mélangées. Les réponses étant envoyées par
+     * identifiant, l'ordre n'a aucun effet sur la correction (aucune option ne doit donc dépendre de sa position,
+     * comme « all of the above » : vérifié par {@code ExamQualityTest}).
+     */
+    static List<ExamResponse.QuestionView> presentationOrder(List<ExamDefinition.Question> questions,
+                                                             Set<String> missedFirst, RandomGenerator random) {
+        List<ExamDefinition.Question> missed = new ArrayList<>();
+        List<ExamDefinition.Question> others = new ArrayList<>();
+        questions.forEach(q -> (missedFirst.contains(q.id()) ? missed : others).add(q));
+        shuffle(missed, random);
+        shuffle(others, random);
+        List<ExamResponse.QuestionView> views = new ArrayList<>();
+        for (ExamDefinition.Question q : concat(missed, others)) {
+            List<ExamDefinition.Option> options = new ArrayList<>(q.options());
+            shuffle(options, random);
+            views.add(ExamResponse.QuestionView.of(q, List.copyOf(options)));
+        }
+        return views;
+    }
+
+    private static <T> List<T> concat(List<T> first, List<T> second) {
+        List<T> all = new ArrayList<>(first);
+        all.addAll(second);
+        return all;
+    }
+
+    /** Fisher-Yates avec le générateur fourni (reproductible en test). */
+    private static <T> void shuffle(List<T> list, RandomGenerator random) {
+        for (int i = list.size() - 1; i > 0; i--) {
+            Collections.swap(list, i, random.nextInt(i + 1));
+        }
+    }
+
+    /** Réponse inutilisable (message renvoyé dans {@code errors}) ou {@code null}. */
+    private static String answerProblem(ExamDefinition.Question q, String answer) {
+        if (!q.isShortAnswer()) {
+            return answer == null || q.options().stream().noneMatch(o -> o.id().equals(answer))
+                    ? "Please choose one of the options." : null;
+        }
+        if (answer == null || answer.isBlank()) {
+            return "Please type a short answer.";
+        }
+        return answer.strip().length() > ExamDefinition.MAX_SHORT_ANSWER_LENGTH
+                ? "Your answer is too long (" + ExamDefinition.MAX_SHORT_ANSWER_LENGTH + " characters at most)."
+                : null;
+    }
+
+    /**
+     * Correction (fonction pure) de toutes les questions de l'examen (examen sans tirage).
+     *
+     * @throws InvalidExamAnswersException réponses manquantes, inconnues ou hors des options
+     */
+    static ExamResult grade(ExamDefinition exam, Map<String, String> answers) {
+        return grade(exam, exam.questions().stream().map(ExamDefinition.Question::id).toList(), answers);
+    }
+
+    /**
+     * Correction (fonction pure) des questions tirées {@code asked}. Chaque question tirée doit avoir une réponse
+     * parmi ses options et aucune autre question n'est acceptée ; total = nombre de questions tirées.
+     *
+     * @throws StaleExamException une réponse porte sur une question de la banque qui n'a pas été tirée, ou une
+     *                            question tirée n'existe plus (examen rechargé ailleurs ou modifié)
+     * @throws InvalidExamAnswersException réponses manquantes, inconnues ou hors des options
+     */
+    static ExamResult grade(ExamDefinition exam, List<String> asked, Map<String, String> answers) {
+        return grade(exam, asked, answers, Map.of());
+    }
+
+    /**
+     * Correction (fonction pure) des questions tirées, chaque correction renvoyant vers la section du cours de sa
+     * question ({@link ExamDefinition.Question#section()}) si {@code sectionTitles} (numéro -> titre des sections
+     * du cours) la contient, sinon sans lien (story #39).
+     */
+    static ExamResult grade(ExamDefinition exam, List<String> asked, Map<String, String> answers,
+                            Map<Integer, String> sectionTitles) {
+        return grade(exam, asked, answers, sectionTitles, ExamResult.LinkConfirmations.NONE);
+    }
+
+    /**
+     * Comme ci-dessus ; story #101 : chaque lien de révision indique s'il a été confirmé par un expert humain
+     * ({@code confirmations}) ou s'il reste une proposition automatique.
+     */
+    static ExamResult grade(ExamDefinition exam, List<String> asked, Map<String, String> answers,
+                            Map<Integer, String> sectionTitles, ExamResult.LinkConfirmations confirmations) {
+        Map<String, String> given = answers == null ? Map.of() : answers;
+        Map<String, ExamDefinition.Question> bank = new LinkedHashMap<>();
+        exam.questions().forEach(q -> bank.put(q.id(), q));
+        Set<String> drawn = new LinkedHashSet<>(asked);
+        if (!bank.keySet().containsAll(drawn)
+                || given.keySet().stream().anyMatch(id -> bank.containsKey(id) && !drawn.contains(id))) {
+            throw new StaleExamException();
+        }
+        Map<String, String> errors = new LinkedHashMap<>();
+        List<ExamResult.Correction> corrections = new ArrayList<>();
+        int correct = 0;
+        for (String id : drawn) {
+            ExamDefinition.Question q = bank.get(id);
+            String answer = given.get(q.id());
+            String problem = answerProblem(q, answer);
+            if (problem != null) {
+                errors.put(q.id(), problem);
+                continue;
+            }
+            boolean ok = q.accepts(answer);
+            correct += ok ? 1 : 0;
+            ExamResult.SectionLink section = q.section() != null && sectionTitles.containsKey(q.section())
+                    ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section()),
+                            confirmations.confirmed(q, q.section(), sectionTitles.get(q.section()))) : null;
+            corrections.add(new ExamResult.Correction(q.id(), q.isShortAnswer() ? answer.strip() : answer,
+                    q.correctOptionId(), ok, q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null,
+                    section));
+        }
+        for (String id : given.keySet()) {
+            if (!bank.containsKey(id)) {
+                errors.put(id, "Unknown question.");
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidExamAnswersException(errors);
+        }
+        int total = drawn.size();
+        boolean passed = correct * 100 >= PASS_THRESHOLD_PERCENT * total;
+        return new ExamResult(exam.courseId(), correct, total, correct * 100 / total, PASS_THRESHOLD_PERCENT,
+                passed, corrections, null);
+    }
+}

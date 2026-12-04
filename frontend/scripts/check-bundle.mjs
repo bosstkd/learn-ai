@@ -1,0 +1,73 @@
+// Contrôle du découpage du bundle (après « npm run build ») : la page de cours ne doit embarquer ni KaTeX
+// ni les langages de coloration (tous ceux de highlight.js), chargés à la demande dans des morceaux séparés.
+// Usage : node scripts/check-bundle.mjs [dossier dist]
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+
+const LIMITS = { courseViewGzipKb: 70, entryGzipKb: 110 }
+const dir = join(process.argv[2] || 'dist', 'assets')
+const files = readdirSync(dir)
+const errors = []
+const gzipKb = (file) => gzipSync(readFileSync(join(dir, file))).length / 1024
+
+// Morceau « <nom>-<empreinte Vite de 8 caractères><ext> » (python-XXXXXXXX.js, pas python-repl-XXXXXXXX.js).
+function only(prefix, ext) {
+  const found = files.filter((f) => f.startsWith(prefix) && f.endsWith(ext) && /^[\w-]{8}$/.test(f.slice(prefix.length, -ext.length)))
+  if (found.length !== 1) errors.push(`expected one ${prefix}*${ext} chunk, found ${found.length}`)
+  return found[0]
+}
+
+const course = only('CourseView-', '.js')
+const katex = only('katex-', '.js')
+const entry = files.find((f) => /^index-.*\.js$/.test(f) && readFileSync(join(dir, f), 'utf8').includes('CourseView-'))
+/**
+ * Morceaux chargés avec la page de cours : CourseView et ses imports STATIQUES (morceaux partagés avec d'autres pages
+ * paresseuses, par exemple le rendu Markdown commun à la page récapitulative des points clés), hors morceau
+ * d'entrée (déjà chargé) ; les imports dynamiques (KaTeX, langages) en sont exclus.
+ */
+function staticClosure(start) {
+  const seen = new Set()
+  const pending = [start]
+  while (pending.length) {
+    const file = pending.pop()
+    if (seen.has(file)) continue
+    seen.add(file)
+    const code = readFileSync(join(dir, file), 'utf8')
+    for (const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*)["']\.\/([\w.-]+\.js)["']/g)) {
+      if (!/^index-/.test(m[1]) && files.includes(m[1])) pending.push(m[1])
+    }
+  }
+  return [...seen]
+}
+
+if (course) {
+  const loaded = staticClosure(course)
+  const code = loaded.map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
+  // Le code d'analyse du plugin @vscode/markdown-it-katex (quelques ko) y est, sans KaTeX, pour détecter les
+  // formules (frontend/mathRules.mjs) ; la bibliothèque KaTeX elle-même (« KaTeX parse error ») ne doit pas y être.
+  if (code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
+  if (!code.includes('math_inline')) errors.push(`${course} does not contain the formula detection rules`)
+  if (code.includes('nonlocal')) errors.push(`${course} embeds the Python highlighting language`)
+  const size = loaded.reduce((sum, f) => sum + gzipKb(f), 0)
+  if (size > LIMITS.courseViewGzipKb) errors.push(`${course} is ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb})`)
+  console.log(`${loaded.join(' + ')}: ${loaded.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)} bytes, ${size.toFixed(1)} kB gzip`)
+}
+if (katex && !readFileSync(join(dir, katex), 'utf8').includes('KaTeX parse error')) errors.push(`${katex} does not contain KaTeX`)
+if (!entry) errors.push('entry chunk not found')
+else {
+  const size = gzipKb(entry)
+  if (size > LIMITS.entryGzipKb) errors.push(`${entry} is ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb})`)
+  if (readFileSync(join(dir, entry), 'utf8').includes('KaTeX parse error')) errors.push(`${entry} embeds KaTeX`)
+}
+// Tous les langages de highlight.js sont disponibles (pas de liste fermée), chacun dans son morceau.
+for (const lang of ['python', 'sql', 'yaml', 'haskell', 'lua', 'elixir']) only(`${lang}-`, '.js')
+const katexCss = files.filter((f) => f.endsWith('.css') && readFileSync(join(dir, f), 'utf8').includes('KaTeX_AMS'))
+if (!katexCss.length) errors.push('KaTeX CSS chunk not found')
+if (katexCss.some((f) => f.startsWith('CourseView-') || f.startsWith('index-'))) errors.push('KaTeX CSS is not split')
+
+if (errors.length) {
+  console.error(`Bundle check failed:\n- ${errors.join('\n- ')}`)
+  process.exit(1)
+}
+console.log('Bundle check OK: KaTeX and highlighting languages are loaded on demand.')

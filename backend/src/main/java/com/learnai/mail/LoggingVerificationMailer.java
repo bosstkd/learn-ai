@@ -15,4 +15,19 @@ public class LoggingVerificationMailer implements VerificationMailer {
     public void sendVerification(String to, String link) {
         LOG.info("MAIL_HOST is not set: verification email for {} not sent. Link: {}", to, link);
     }
+
+    @Override
+    public void sendAccountExists(String to, String appUrl) {
+        LOG.info("MAIL_HOST is not set: account-exists notice for {} not sent. Application: {}", to, appUrl);
+    }
+
+    @Override
+    public void sendPasswordReset(String to, String link) {
+        LOG.info("MAIL_HOST is not set: password reset email for {} not sent. Link: {}", to, link);
+    }
+
+    @Override
+    public void sendOperatorAlert(String to, String text) {
+        LOG.warn("MAIL_HOST is not set: operator alert for {} not sent:\n{}", to, text);
+    }
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { expiresIn, jsonResponse, loginAs, mountAt, sampleRoadmap } from './helpers'
+import { expiresIn, jsonResponse, loginAs, mountAt, sampleCourse, sampleRoadmap, sampleRoadmaps } from './helpers'
+import * as api from '../src/services/api'
 
 const DAY = 24 * 3600
 const user = { id: 'u1', email: 'ada@example.com' }
@@ -66,5 +67,35 @@ describe('sliding session (expires after 7 days of inactivity)', () => {
     expect(router.currentRoute.value.name).toBe('login')
     expect(auth.user).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('closes the session when the server refuses the cookie on any request (e.g. new JWT_SECRET)', async () => {
+    loginAs(user, DAY)
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleCourse()))
+      .mockReturnValueOnce(jsonResponse(401, { message: 'Authentication required.' }))
+    const { router, auth } = await mountAt('/courses/python-basics')
+    await flushPromises()
+
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/progress/python-basics')
+    expect(auth.user).toBeNull()
+    expect(localStorage.getItem('learnai.session')).toBeNull()
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/courses/python-basics')
+  })
+
+  it('keeps the session when a login attempt is refused (401 on auth endpoints)', async () => {
+    loginAs(user, DAY)
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRoadmaps()))
+      .mockReturnValueOnce(jsonResponse(401, { message: 'Invalid email or password.' }))
+    const { router, auth } = await mountAt('/roadmap')
+    await flushPromises()
+
+    await expect(api.login('ada@example.com', 'wrong-password1')).rejects.toMatchObject({ status: 401 })
+    await flushPromises()
+    expect(auth.user).toEqual(user)
+    expect(router.currentRoute.value.name).toBe('roadmap')
   })
 })

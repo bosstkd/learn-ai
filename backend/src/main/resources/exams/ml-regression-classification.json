@@ -1,0 +1,244 @@
+{
+  "courseId": "ml-regression-classification",
+  "questions": [
+    {
+      "id": "linear",
+      "prompt": "Linear regression predicts:",
+      "options": [
+        {
+          "id": "a",
+          "label": "A class label"
+        },
+        {
+          "id": "b",
+          "label": "A continuous value"
+        },
+        {
+          "id": "c",
+          "label": "A cluster"
+        },
+        {
+          "id": "d",
+          "label": "A probability distribution over images"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Linear regression outputs a number on a continuous scale.",
+      "section": 1
+    },
+    {
+      "id": "logistic",
+      "prompt": "What does logistic regression output before thresholding?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A probability between 0 and 1"
+        },
+        {
+          "id": "b",
+          "label": "Any real number, positive or negative"
+        },
+        {
+          "id": "c",
+          "label": "A cluster index"
+        },
+        {
+          "id": "d",
+          "label": "A decision tree"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The sigmoid function maps the score to a probability.",
+      "section": 2
+    },
+    {
+      "id": "tree",
+      "prompt": "How does a decision tree make a prediction?",
+      "options": [
+        {
+          "id": "a",
+          "label": "By averaging the labels of all training examples"
+        },
+        {
+          "id": "b",
+          "label": "By a sequence of questions on the features"
+        },
+        {
+          "id": "c",
+          "label": "By computing gradients"
+        },
+        {
+          "id": "d",
+          "label": "By random guessing"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Each node splits the data on a feature until a leaf gives the answer.",
+      "section": 3
+    },
+    {
+      "id": "boosting",
+      "prompt": "How does boosting build its ensemble?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Each new model corrects the errors of the previous ones"
+        },
+        {
+          "id": "b",
+          "label": "All models are trained independently on random samples of the data"
+        },
+        {
+          "id": "c",
+          "label": "It uses a single deep tree"
+        },
+        {
+          "id": "d",
+          "label": "It removes features at random"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Boosting trains models sequentially on the remaining errors.",
+      "section": 4
+    },
+    {
+      "id": "gini",
+      "prompt": "What does a Gini impurity of 0 tell you about a node of a decision tree?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Its examples are split evenly between all the classes"
+        },
+        {
+          "id": "b",
+          "label": "The split was chosen at random among the features"
+        },
+        {
+          "id": "c",
+          "label": "All of its examples belong to the same class"
+        },
+        {
+          "id": "d",
+          "label": "The node has reached the maximum depth allowed"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Gini impurity is one minus the sum of squared class shares, so it is 0 only when one class has a share of 1. Tree building looks for splits that make child nodes as pure as this.",
+      "section": 3
+    },
+    {
+      "id": "forest",
+      "prompt": "What does a random forest mainly reduce compared with a single deep tree?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The bias, by fitting each tree to the residuals of the others"
+        },
+        {
+          "id": "b",
+          "label": "The training time, by using fewer and smaller trees"
+        },
+        {
+          "id": "c",
+          "label": "The need for labelled data, by clustering examples first"
+        },
+        {
+          "id": "d",
+          "label": "The variance, by averaging many trees whose errors differ"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "A random forest is bagging: trees trained on resamples with random feature subsets make different errors, and averaging them cancels much of the variance. Fitting residuals is what boosting does to reduce bias.",
+      "section": 4
+    },
+    {
+      "id": "threshold",
+      "prompt": "What happens when you lower the threshold of a logistic regression classifier from 0.5 to 0.3?",
+      "options": [
+        {
+          "id": "a",
+          "label": "More examples are predicted positive, raising recall at the cost of precision"
+        },
+        {
+          "id": "b",
+          "label": "Fewer examples are predicted positive, raising precision at the cost of recall"
+        },
+        {
+          "id": "c",
+          "label": "The model weights are retrained so that the loss becomes lower"
+        },
+        {
+          "id": "d",
+          "label": "The decision boundary becomes curved instead of a straight line"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "With a lower threshold, more probabilities count as class 1, so fewer positives are missed but more false alarms appear. The weights are unchanged; only the decision rule moves.",
+      "section": 2
+    },
+    {
+      "id": "polynomial",
+      "prompt": "How can linear regression fit a curved relationship between a feature and the target?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Replace the mean squared error with the binary cross-entropy loss"
+        },
+        {
+          "id": "b",
+          "label": "Add polynomial features while keeping the model linear in its weights"
+        },
+        {
+          "id": "c",
+          "label": "Apply a sigmoid to the prediction so that the output bends"
+        },
+        {
+          "id": "d",
+          "label": "Lower the learning rate so that gradient descent follows the curve"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Features such as the square of an input let the prediction curve, yet it is still a weighted sum, so training and interpretation stay those of a linear model.",
+      "section": 1
+    },
+    {
+      "id": "sigmoid-name",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which function squashes the linear score of logistic regression into the interval between 0 and 1?",
+      "acceptedAnswers": [
+        "sigmoid",
+        "sigmoid function",
+        "logistic function"
+      ],
+      "explanation": "The sigmoid maps any real score to a probability, which is then compared with a threshold to choose the class.",
+      "section": 2
+    },
+    {
+      "id": "bagging-name",
+      "type": "SHORT_ANSWER",
+      "prompt": "Name the ensemble technique that trains many models independently, each on a random resample of the data, and averages their predictions.",
+      "acceptedAnswers": [
+        "bagging",
+        "bootstrap aggregating"
+      ],
+      "explanation": "Bagging (bootstrap aggregating) averages independent models so that their individual errors cancel out; a random forest is bagging of deep trees.",
+      "section": 4
+    },
+    {
+      "id": "tf-deep-tree",
+      "type": "TRUE_FALSE",
+      "prompt": "A decision tree that is allowed to grow without limit can fit its training data almost perfectly.",
+      "correctOptionId": "true",
+      "explanation": "With enough splits every leaf ends up pure, so a deep tree memorises noise; limit its depth or combine many trees.",
+      "section": 3
+    },
+    {
+      "id": "tf-tree-scaling",
+      "type": "TRUE_FALSE",
+      "prompt": "Rescaling a feature changes the predictions of a decision tree.",
+      "correctOptionId": "false",
+      "explanation": "A tree only compares each feature with a threshold, so rescaling moves the threshold but leaves the splits and predictions unchanged.",
+      "section": 3
+    }
+  ]
+}

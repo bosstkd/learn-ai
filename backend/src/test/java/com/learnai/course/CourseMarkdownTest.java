@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 
 class CourseMarkdownTest {
 
+    /** Encadré de fin de section exigé (story #26) : 5 mots comptés (« Key takeaways One Two Three »). */
+    static final String KT = "\n### Key takeaways\n\n- One.\n- Two.\n- Three.\n";
+
     @Test
     void splitsOnLevelTwoHeadingsAndIgnoresThePreamble() {
         List<CourseSection> sections = CourseMarkdown.split("c", """
@@ -20,10 +23,11 @@ class CourseMarkdownTest {
 
                 ### Sub heading
                 More text.
+                """ + KT + """
 
                 ## Second part ##
                 Bye.
-                """);
+                """ + KT);
 
         assertThat(sections).extracting(CourseSection::order, CourseSection::title)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(1, "First part"),
@@ -42,8 +46,9 @@ class CourseMarkdownTest {
                 ```
                 ~~~
                 ## still code
+                ### Key takeaways
                 ~~~
-                """);
+                """ + KT);
 
         assertThat(sections).hasSize(1);
         assertThat(sections.get(0).markdown()).contains("## a Python comment", "## still code");
@@ -57,17 +62,17 @@ class CourseMarkdownTest {
         assertThat(CourseMarkdown.readingMinutes(201)).isEqualTo(2);
         assertThat(CourseMarkdown.readingMinutes(CourseMarkdown.MAX_SECTION_WORDS)).isLessThanOrEqualTo(5);
 
-        CourseSection section = CourseMarkdown.split("c", "## Two words\n" + "word ".repeat(398)).get(0);
+        CourseSection section = CourseMarkdown.split("c", "## Two words\n" + "word ".repeat(393) + KT).get(0);
         assertThat(section.wordCount()).isEqualTo(400);
         assertThat(section.readingMinutes()).isEqualTo(2);
     }
 
     @Test
     void rejectsSectionsLongerThan800Words() {
-        String ok = "## Title\n" + "word ".repeat(CourseMarkdown.MAX_SECTION_WORDS - 1);
-        assertThat(CourseMarkdown.split("c", ok).get(0).wordCount()).isEqualTo(800);
+        String ok = "## Title\n" + "word ".repeat(CourseMarkdown.MAX_SECTION_WORDS - 6);
+        assertThat(CourseMarkdown.split("c", ok + KT).get(0).wordCount()).isEqualTo(800);
 
-        assertThatThrownBy(() -> CourseMarkdown.split("c", ok + " extra"))
+        assertThatThrownBy(() -> CourseMarkdown.split("c", ok + " extra" + KT))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("801 words");
     }
@@ -76,8 +81,198 @@ class CourseMarkdownTest {
     void rejectsContentWithoutSectionsOrWithAnEmptySection() {
         assertThatThrownBy(() -> CourseMarkdown.split("c", "# Title\nNo sections."))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> CourseMarkdown.split("c", "## Empty\n\n## Next\ntext"))
+        assertThatThrownBy(() -> CourseMarkdown.split("c", "## Empty\n\n## Next\ntext" + KT))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Empty");
+    }
+
+    @Test
+    void practiceTimeCountsCodeExamplesButNotPlainTextBlocks() {
+        String md = """
+                # Course
+
+                ## One
+
+                Text.
+
+                ```python
+                print("a")
+                ```
+
+                ```text
+                a
+                ```
+                """ + KT + """
+
+                ## Two
+
+                ~~~bash
+                ```python
+                echo "a fence inside another one is not a block"
+                ```
+                ~~~
+
+                ```
+                untagged output
+                ```
+                """ + KT;
+        var sections = CourseMarkdown.split("c", md);
+        assertThat(CourseMarkdown.codeExamples(sections.get(0).markdown())).extracting(CourseMarkdown.CodeExample::language)
+                .containsExactly("python");
+        assertThat(CourseMarkdown.codeExamples(sections.get(1).markdown())).extracting(CourseMarkdown.CodeExample::language)
+                .containsExactly("bash");
+        // Une ligne de code linéaire chacun (difficulté déduite : easy) : (1 min de base + 1 min) x 0,5.
+        assertThat(CourseMarkdown.practiceMinutes(sections)).isEqualTo(2);
+        CourseContent content = new CourseContent("c", sections);
+        assertThat(content.getPracticeMinutes()).isEqualTo(2);
+        assertThat(content.getDurationMinutes()).isEqualTo(CourseMarkdown.totalMinutes(sections));
+    }
+
+    private static String block(String info, int lines) {
+        StringBuilder code = new StringBuilder("```" + info + "\n");
+        for (int i = 0; i < lines; i++) {
+            code.append("x = ").append(i).append("\n\n"); // les lignes vides ne comptent pas
+        }
+        return code.append("```\n").toString();
+    }
+
+    private static int practice(String block) {
+        return CourseMarkdown.practiceMinutes(CourseMarkdown.split("c", "## S\n\nText.\n\n" + block + KT));
+    }
+
+    /** Dette « Estimation de la durée de pratique » : la longueur et la difficulté de l'exemple comptent. */
+    @Test
+    void practiceTimeGrowsWithTheLengthOfTheExample() {
+        assertThat(practice(block("python difficulty=normal", 1))).isEqualTo(2);
+        assertThat(practice(block("python difficulty=normal", 5))).isEqualTo(2);
+        assertThat(practice(block("python difficulty=normal", 6))).isEqualTo(3);
+        assertThat(practice(block("python difficulty=normal", 23))).isEqualTo(6);
+        // Plafond de l'estimation automatique.
+        assertThat(practice(block("python difficulty=normal", 200)))
+                .isEqualTo(CourseMarkdown.MAX_ESTIMATED_PRACTICE_MINUTES);
+        // Bloc vide : la base seule.
+        assertThat(practice(block("python", 0))).isEqualTo(1);
+    }
+
+    /** Dette « difficulté des exercices déclarée à la main » : sans annotation, elle est déduite du code. */
+    @Test
+    void withoutAnnotationTheDifficultyIsInferredFromTheStructureOfTheCode() {
+        assertThat(CourseMarkdown.inferDifficulty(List.of("import numpy as np", "x = np.zeros(3)",
+                "# for comments do not count", "print(x.shape)"))).isEqualTo("easy");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("total = 0", "for value in values:",
+                "    total += value", "print(total)"))).isEqualTo("normal");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("def train(model, batches):",
+                "    for batch in batches:", "        if batch is None:", "            continue",
+                "        model.step(batch)"))).isEqualTo("hard");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("@app.get(\"/health\")", "async def health():",
+                "    return {\"status\": \"UP\"}"))).isEqualTo("normal");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("squares = [x * x for x in range(10)]")))
+                .isEqualTo("normal");
+        assertThat(CourseMarkdown.inferDifficulty(List.of())).isEqualTo("easy");
+
+        // Même longueur (4 lignes => 2 min en difficulté normale), durée différente selon la structure.
+        assertThat(practice("```python\nimport math\nx = 1\ny = 2\nprint(math.hypot(x, y))\n```\n")).isEqualTo(1);
+        assertThat(practice("```python\ndef f(rows):\n    for r in rows:\n        if r:\n            yield r\n```\n"))
+                .isEqualTo(4);
+        // L'annotation reste prioritaire sur la déduction.
+        assertThat(practice("```python difficulty=hard\nimport math\nx = 1\ny = 2\nprint(x)\n```\n")).isEqualTo(4);
+        assertThat(CourseMarkdown.codeExamples("```python\nx = 1\n```\n").get(0).difficultyDeclared()).isFalse();
+        assertThat(CourseMarkdown.codeExamples("```python difficulty=easy\nx = 1\n```\n").get(0).difficultyDeclared())
+                .isTrue();
+    }
+
+    /** Les vrais cours profitent de la déduction : des exemples de chaque niveau, aucun à annoter à la main. */
+    @Test
+    void theRealCoursesHaveExamplesOfEveryInferredDifficulty() throws Exception {
+        java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
+        try (var files = java.nio.file.Files.list(java.nio.file.Path.of("src/main/resources/courses"))) {
+            for (var file : files.filter(f -> f.toString().endsWith(".md")).toList()) {
+                for (CourseMarkdown.CodeExample example : CourseMarkdown.codeExamples(
+                        java.nio.file.Files.readString(file))) {
+                    counts.merge(example.difficulty(), 1, Integer::sum);
+                }
+            }
+        }
+        assertThat(counts).containsKeys("easy", "normal", "hard");
+    }
+
+    @Test
+    void practiceTimeFollowsTheDeclaredDifficultyOrDuration() {
+        assertThat(practice(block("python difficulty=hard", 23))).isEqualTo(12);
+        assertThat(practice(block("python difficulty=easy", 23))).isEqualTo(3);
+        assertThat(practice(block("python difficulty=easy", 0))).isEqualTo(1);
+        assertThat(practice(block("python difficulty=normal", 23))).isEqualTo(6);
+        // Durée déclarée par l'auteur : prioritaire (0 = exemple à lire seulement).
+        assertThat(practice(block("python practice=25", 3))).isEqualTo(25);
+        assertThat(practice(block("python difficulty=hard practice=0", 30))).isZero();
+        assertThat(practice(block("text practice=10", 3))).isZero();
+    }
+
+    @Test
+    void anInvalidPracticeAnnotationIsRejected() {
+        assertThatThrownBy(() -> practice(block("python practice=lots", 3)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("practice=lots");
+        assertThatThrownBy(() -> practice(block("python practice=999", 3)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("0 to 120");
+        assertThatThrownBy(() -> practice(block("python difficulty=extreme", 3)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("easy, normal or hard");
+    }
+
+    @Test
+    void keyTakeawaysAreExtractedFromTheEndOfEachSection() {
+        List<CourseSection> sections = CourseMarkdown.split("c", """
+                ## First
+                Body with a list:
+
+                - not a takeaway
+
+                ### Key takeaways
+
+                1. Use `x = 1` to **assign**.
+                2. A point written
+                   on two lines.
+                3. $a^2$ is fine.
+
+                ## Second
+                Text.
+
+                ### Key takeaways ###
+                - One.
+                * Two.
+                + Three.
+                - Four.
+                - Five.
+                """);
+
+        assertThat(sections.get(0).markdown()).isEqualTo("Body with a list:\n\n- not a takeaway\n");
+        assertThat(sections.get(0).keyTakeaways())
+                .containsExactly("Use `x = 1` to **assign**.", "A point written on two lines.", "$a^2$ is fine.");
+        assertThat(sections.get(1).keyTakeaways()).containsExactly("One.", "Two.", "Three.", "Four.", "Five.");
+        // Les points clés font partie du temps de lecture.
+        assertThat(sections.get(1).wordCount()).isEqualTo(CourseMarkdown.countWords("Second Text. Key takeaways One. Two. Three. Four. Five."));
+    }
+
+    @Test
+    void everySectionMustEndWithThreeToFiveKeyTakeaways() {
+        assertThatThrownBy(() -> CourseMarkdown.split("c", "## No box\nText."))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("No box").hasMessageContaining("must end with a '### Key takeaways' list of 3 to 5");
+        assertThatThrownBy(() -> CourseMarkdown.split("c", "## Two\nText.\n### Key takeaways\n- a\n- b\n"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has 2 key takeaways");
+        assertThatThrownBy(() -> CourseMarkdown.split("c",
+                "## Six\nText.\n### Key takeaways\n- a\n- b\n- c\n- d\n- e\n- f\n"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has 6 key takeaways");
+        // Rien d'autre qu'une liste après l'encadré.
+        assertThatThrownBy(() -> CourseMarkdown.split("c", "## After\nText.\n" + KT + "\nMore prose."))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("only a list may follow");
+        // Un encadré seul ne fait pas une section.
+        assertThatThrownBy(() -> CourseMarkdown.split("c", "## Only box\n" + KT))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no content");
+        // Un titre dans un bloc de code ne compte pas.
+        assertThatThrownBy(() -> CourseMarkdown.split("c", "## Code\n```text\n### Key takeaways\n- a\n- b\n- c\n```\n"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must end with");
+        // Une section finale « Key takeaways » (ancien format) n'est plus acceptée.
+        assertThatThrownBy(() -> CourseMarkdown.split("c", "## Intro\nText." + KT + "\n## Key takeaways\n- a\n- b\n- c\n"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Section 'Key takeaways'");
     }
 }

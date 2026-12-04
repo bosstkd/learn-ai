@@ -1,0 +1,245 @@
+{
+  "courseId": "mlops-experiment-tracking",
+  "questions": [
+    {
+      "id": "repro",
+      "prompt": "What is needed to reproduce a training run?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only the code: it fully defines the result of the training run"
+        },
+        {
+          "id": "b",
+          "label": "Code, data and configuration versions, plus the random seed"
+        },
+        {
+          "id": "c",
+          "label": "Only the final model file"
+        },
+        {
+          "id": "d",
+          "label": "The name of the developer and the date of the run"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "All inputs of a run must be versioned to get the same result.",
+      "section": 2
+    },
+    {
+      "id": "tracking",
+      "prompt": "What does an experiment tracker record?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Parameters, metrics and artefacts of each run"
+        },
+        {
+          "id": "b",
+          "label": "Only the source code of the training script"
+        },
+        {
+          "id": "c",
+          "label": "The web traffic of the deployed model in real time"
+        },
+        {
+          "id": "d",
+          "label": "The hardware temperature of the training machine"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Tracking lets you compare runs and find the best one.",
+      "section": 3
+    },
+    {
+      "id": "registry",
+      "prompt": "What is a model registry for?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Storing the raw training data"
+        },
+        {
+          "id": "b",
+          "label": "Managing model versions and their stage, such as production"
+        },
+        {
+          "id": "c",
+          "label": "Writing and reviewing the training code together"
+        },
+        {
+          "id": "d",
+          "label": "Labelling the images and texts before they are used for training"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The registry is the source of truth for which model is deployed.",
+      "section": 4
+    },
+    {
+      "id": "data",
+      "prompt": "Why version datasets?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Data never changes once collected"
+        },
+        {
+          "id": "b",
+          "label": "A model depends on the exact data it was trained on"
+        },
+        {
+          "id": "c",
+          "label": "Versioned files take much less disk space than the raw ones"
+        },
+        {
+          "id": "d",
+          "label": "Versioned data makes inference faster"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Without the exact data, results cannot be explained or reproduced.",
+      "section": 2
+    },
+    {
+      "id": "pointer",
+      "prompt": "How do data versioning tools such as DVC work together with Git?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They commit the full datasets to Git with stronger compression"
+        },
+        {
+          "id": "b",
+          "label": "They replace Git entirely for both the code and the data"
+        },
+        {
+          "id": "c",
+          "label": "They keep small pointer files in Git and store the data remotely"
+        },
+        {
+          "id": "d",
+          "label": "They delete the old datasets so that only the latest one is kept"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Git is not built for large binary files, so only a small pointer file is committed. The actual data is pushed to remote storage, such as object storage.",
+      "section": 2
+    },
+    {
+      "id": "rollback",
+      "prompt": "How does a registry alias such as `champion` make rolling back a bad model easy?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It retrains the previous model automatically on the latest data"
+        },
+        {
+          "id": "b",
+          "label": "It keeps two copies of every model inside the serving container"
+        },
+        {
+          "id": "c",
+          "label": "It blocks any new version from being registered for a week"
+        },
+        {
+          "id": "d",
+          "label": "The alias is simply moved back to the previous model version"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The serving system loads whatever version the alias points to. Promotion and rollback therefore become a single, reviewed change instead of a code edit.",
+      "section": 4
+    },
+    {
+      "id": "lineage",
+      "prompt": "What does lineage mean for a version stored in a model registry?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The link back to the run that created it, with its code, data and parameters"
+        },
+        {
+          "id": "b",
+          "label": "The list of users who downloaded the model from the registry last month"
+        },
+        {
+          "id": "c",
+          "label": "The order in which versions were promoted from staging to production"
+        },
+        {
+          "id": "d",
+          "label": "The family of model architectures that the version was derived from"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Each registered version points to its training run, and therefore to everything that built it. Auditors rely on this to know which data trained which model.",
+      "section": 4
+    },
+    {
+      "id": "fixedset",
+      "prompt": "Why should every run be evaluated on the same fixed validation set?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Because a fixed set makes the training itself converge faster"
+        },
+        {
+          "id": "b",
+          "label": "Because it keeps the scores of different runs directly comparable"
+        },
+        {
+          "id": "c",
+          "label": "Because experiment trackers refuse metrics computed on other data"
+        },
+        {
+          "id": "d",
+          "label": "Because a fixed set removes the need to set random seeds at all"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "If each run used different validation data, a better score might only reflect an easier set. A fixed set isolates the effect of the changes being tested.",
+      "section": 3
+    },
+    {
+      "id": "model-card",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the short document stored with each model version that describes its intended use, training data, evaluation results and known limitations?",
+      "acceptedAnswers": [
+        "model card",
+        "model cards"
+      ],
+      "explanation": "A model card helps reviewers, future teammates and auditors understand what a model can and cannot do.",
+      "section": 4
+    },
+    {
+      "id": "random-seed",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which value should be set explicitly in the configuration so that the random choices of a training run can be repeated?",
+      "acceptedAnswers": [
+        "random seed",
+        "seed",
+        "random seeds",
+        "seeds"
+      ],
+      "explanation": "Fixing the random seed makes shuffling and initialisation repeatable, which is needed to rebuild the same model.",
+      "section": 2
+    },
+    {
+      "id": "tf-git-commit",
+      "type": "TRUE_FALSE",
+      "prompt": "Logging the Git commit of the code with each run helps to reproduce it later.",
+      "correctOptionId": "true",
+      "explanation": "The commit pins the exact code that produced the model, so you can check it out again instead of guessing which version was used.",
+      "section": 2
+    },
+    {
+      "id": "tf-overwrite-version",
+      "type": "TRUE_FALSE",
+      "prompt": "When a model is retrained, the files of its existing version in the registry should be overwritten.",
+      "correctOptionId": "false",
+      "explanation": "Each registration creates a new numbered version and old versions stay unchanged, so you can always compare them or go back.",
+      "section": 4
+    }
+  ]
+}

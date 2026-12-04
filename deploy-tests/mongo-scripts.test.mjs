@@ -1,0 +1,264 @@
+// MongoDB 4.4 par défaut faute d'AVX : choix automatique de l'image (scripts/mongo-image.sh), déploiement
+// (scripts/deploy.sh) et montée de version 4.4 -> 7.0 des données (scripts/mongo-upgrade.sh), testés SANS
+// Docker : `docker` est un double (variable DOCKER) qui journalise ses appels, /proc/cpuinfo est simulé.
+import { test, describe } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync, existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const script = (name) => join(ROOT, 'scripts', name)
+
+const FAKE_DOCKER = `#!/usr/bin/env bash
+echo "docker $*" >> "$FAKE_LOG"
+case "$*" in
+  "compose ps -a -q mongo") [ -n "\${FAKE_MONGO_IMAGE:-}" ] && echo abc123 ;;
+  "inspect --format {{.Config.Image}} abc123") echo "$FAKE_MONGO_IMAGE" ;;
+  "volume inspect "*) [ "\${FAKE_NO_VOLUME:-0}" = "1" ] && exit 1 ;;
+  exec*setFeatureCompatibilityVersion*) [ "\${FAKE_FCV_FAILS:-}" != "" ] && case "$*" in *"'\${FAKE_FCV_FAILS}'"*) echo 0; exit 0 ;; esac; echo 1 ;;
+  exec*ping*) [ "\${FAKE_NEVER_READY:-0}" = "1" ] || echo 1 ;;
+  exec*learnai-upgrade-seed*) echo "learnai-upgrade-seed: 2" ;;
+  exec*learnai-upgrade-check*) echo "learnai-upgrade-check: \${FAKE_CHECK:-OK} fcv=7.0 users=2" ;;
+esac
+exit 0
+`
+
+function withBox(fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'learnai-mongo-'))
+  const docker = join(dir, 'docker')
+  writeFileSync(docker, FAKE_DOCKER)
+  chmodSync(docker, 0o755)
+  const avx = join(dir, 'cpuinfo-avx')
+  writeFileSync(avx, 'flags\t\t: fpu sse sse2 avx avx2\n')
+  const noAvx = join(dir, 'cpuinfo-no-avx')
+  writeFileSync(noAvx, 'flags\t\t: fpu sse sse2 sse4_2\n')
+  const log = join(dir, 'docker.log')
+  const run = (name, env = {}, args = []) => {
+    const r = spawnSync('bash', [script(name), ...args], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, DOCKER: docker, FAKE_LOG: log, MONGO_UPGRADE_WAIT_TRIES: '2', ...env }
+    })
+    return { ...r, calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] }
+  }
+  try {
+    fn({ run, avx, noAvx })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+describe('scripts/mongo-image.sh', () => {
+  test('mongo:7 avec AVX, mongo:4.4 sans, MONGO_IMAGE prioritaire', () => withBox(({ run, avx, noAvx }) => {
+    assert.equal(run('mongo-image.sh', { CPUINFO: avx }).stdout.trim(), 'mongo:7')
+    assert.equal(run('mongo-image.sh', { CPUINFO: noAvx }).stdout.trim(), 'mongo:4.4')
+    assert.equal(run('mongo-image.sh', { CPUINFO: noAvx, MONGO_IMAGE: 'mongo:7.0.14' }).stdout.trim(), 'mongo:7.0.14')
+    // « avx2 » seul ne suffit pas à tromper la recherche du mot « avx » (mot entier).
+    assert.equal(run('mongo-image.sh', { CPUINFO: avx }).status, 0)
+  }))
+})
+
+describe('scripts/deploy.sh', () => {
+  test('première installation sur machine AVX : compose démarré avec mongo:7', () => withBox(({ run, avx }) => {
+    const r = run('deploy.sh', { CPUINFO: avx })
+    assert.equal(r.status, 0, r.stderr)
+    assert.match(r.stdout, /image MongoDB mongo:7/)
+    assert.equal(r.calls.at(-1), 'docker compose up -d --build')
+  }))
+
+  test('machine sans AVX : mongo:4.4', () => withBox(({ run, noAvx }) => {
+    const r = run('deploy.sh', { CPUINFO: noAvx, FAKE_MONGO_IMAGE: 'mongo:4.4' })
+    assert.equal(r.status, 0, r.stderr)
+    assert.match(r.stdout, /mongo:4\.4/)
+  }))
+
+  test('données 4.4 et machine AVX : refuse le saut direct vers 7 et indique la montée de version', () => withBox(({ run, avx }) => {
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:4.4' })
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /mongo-upgrade\.sh --yes/)
+    assert.ok(!r.calls.some((c) => c.includes(' up ')), 'pile non redémarrée')
+  }))
+
+  test('données déjà en 7 : redéploiement normal', () => withBox(({ run, avx }) => {
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7' })
+    assert.equal(r.status, 0, r.stderr)
+  }))
+})
+
+describe('scripts/mongo-upgrade.sh', () => {
+  test('exige --yes (sauvegarde préalable) et un processeur AVX', () => withBox(({ run, avx, noAvx }) => {
+    assert.match(run('mongo-upgrade.sh', { CPUINFO: avx }).stderr, /sauvegarde/)
+    const r = run('mongo-upgrade.sh', { CPUINFO: noAvx }, ['--yes'])
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /AVX/)
+    assert.equal(r.calls.length, 0)
+  }))
+
+  test('4.4 -> 5.0 -> 6.0 -> 7.0 sur le volume, FCV relevée à chaque étape (confirm en 7.0)', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade.sh', { CPUINFO: avx, COMPOSE_PROJECT_NAME: 'learnai' }, ['--yes'])
+    assert.equal(r.status, 0, r.stderr)
+    assert.ok(r.calls.includes('docker compose stop web backend mongo'))
+    const started = r.calls.filter((c) => c.startsWith('docker run'))
+    assert.deepEqual(started, ['5.0', '6.0', '7.0'].map((v) =>
+      `docker run -d --name learnai-mongo-upgrade -v learnai_mongo-data:/data/db mongo:${v}`))
+    const fcv = r.calls.filter((c) => c.includes('setFeatureCompatibilityVersion'))
+    assert.equal(fcv.length, 3)
+    assert.match(fcv[0], /'5\.0'\}\)/)
+    assert.match(fcv[2], /'7\.0', confirm: true/)
+  }))
+
+  test('étape refusée : arrêt immédiat, conteneur temporaire supprimé', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade.sh', { CPUINFO: avx, FAKE_FCV_FAILS: '6.0' }, ['--yes'])
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /6\.0 refusée/)
+    assert.ok(!r.calls.some((c) => c.endsWith('mongo:7.0')))
+    assert.equal(r.calls.at(-1), 'docker rm -f learnai-mongo-upgrade')
+  }))
+
+  test('volume introuvable : rien n\'est arrêté', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade.sh', { CPUINFO: avx, FAKE_NO_VOLUME: '1', MONGO_VOLUME: 'x' }, ['--yes'])
+    assert.notEqual(r.status, 0)
+    assert.ok(!r.calls.some((c) => c.includes('stop')))
+  }))
+})
+
+describe('scripts/mongo-upgrade-test.sh (montée 4.4 -> 7.0 RÉELLE avec Docker : logique vérifiée ici)', () => {
+  test('vrai 4.4 initialisé, mongo-upgrade.sh sur ce volume, vrai 7 contrôlé, puis nettoyage', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade-test.sh', { CPUINFO: avx })
+    assert.equal(r.status, 0, r.stderr)
+    const runs = r.calls.filter((c) => c.startsWith('docker run'))
+    assert.deepEqual(runs, [
+      'docker run -d --name learnai-upgrade-test-seed -v learnai-upgrade-test_mongo-data:/data/db mongo:4.4',
+      ...['5.0', '6.0', '7.0'].map((v) => `docker run -d --name learnai-mongo-upgrade -v learnai-upgrade-test_mongo-data:/data/db mongo:${v}`),
+      'docker run -d --name learnai-upgrade-test-check -v learnai-upgrade-test_mongo-data:/data/db mongo:7'
+    ])
+    assert.ok(r.calls.includes('docker volume create learnai-upgrade-test_mongo-data'))
+    assert.match(r.stdout, /OK : données 4\.4 montées en 7\.0/)
+    assert.equal(r.calls.at(-1), 'docker volume rm -f learnai-upgrade-test_mongo-data')
+  }))
+
+  test('données ou featureCompatibilityVersion incorrectes après la montée : échec, volume supprimé quand même', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade-test.sh', { CPUINFO: avx, FAKE_CHECK: 'KO' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /données après la montée de version/)
+    assert.equal(r.calls.at(-1), 'docker volume rm -f learnai-upgrade-test_mongo-data')
+  }))
+
+  test('étape refusée par mongo-upgrade.sh : échec du test', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade-test.sh', { CPUINFO: avx, FAKE_FCV_FAILS: '5.0' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /ÉCHEC : scripts\/mongo-upgrade\.sh/)
+    assert.ok(!r.calls.some((c) => c.endsWith('mongo:7')))
+  }))
+
+  test('sans AVX : refusé avant tout appel à Docker ; exécuté par la CI et par devpilot-verify.sh (MONGO_UPGRADE_TEST=1)', () => withBox(({ run, noAvx }) => {
+    const r = run('mongo-upgrade-test.sh', { CPUINFO: noAvx })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /AVX/)
+    assert.equal(r.calls.length, 0)
+    assert.match(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'), /bash scripts\/mongo-upgrade-test\.sh/)
+    assert.match(readFileSync(join(ROOT, 'devpilot-verify.sh'), 'utf8'), /MONGO_UPGRADE_TEST.*\n.*\n\s*bash "\$ROOT\/scripts\/mongo-upgrade-test\.sh"/)
+  }))
+})
+
+describe('scripts/real-mongo-tests.sh (tests vrai MongoDB sans Docker)', () => {
+  test('serveur fourni : lance seulement les tests vrai MongoDB contre lui', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'learnai-realmongo-'))
+    try {
+      const mvn = join(dir, 'mvn')
+      writeFileSync(mvn, '#!/usr/bin/env bash\necho "mvn $* LEARNAI_TEST_MONGO=$LEARNAI_TEST_MONGO" >> "$FAKE_LOG"\n')
+      chmodSync(mvn, 0o755)
+      const log = join(dir, 'log')
+      const r = spawnSync('bash', [script('real-mongo-tests.sh')], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, MVN: mvn, FAKE_LOG: log, LEARNAI_TEST_MONGO: 'db.local:27017' }
+      })
+      assert.equal(r.status, 0, r.stderr)
+      const call = readFileSync(log, 'utf8')
+      assert.match(call, /-Dtest=Real\*IntegrationTest,\*RealMongoIntegrationTest/)
+      assert.match(call, /LEARNAI_TEST_MONGO=db\.local:27017/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('binaires téléchargés vérifiés par SHA-256, exécuté par la CI (4.4 ET 7.0) et par défaut par devpilot-verify.sh (REAL_MONGO=auto)', () => {
+    const text = readFileSync(script('real-mongo-tests.sh'), 'utf8')
+    const hashes = [...text.matchAll(/MONGO_SHA256=([0-9a-f]+)/g)].map((m) => m[1])
+    assert.equal(hashes.length, 7)
+    for (const h of hashes) assert.match(h, /^[0-9a-f]{64}$/)
+    assert.match(text, /SSL_SHA256_amd64=[0-9a-f]{64}/)
+    assert.match(text, /SSL_SHA256_arm64=[0-9a-f]{64}/)
+    const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+    assert.match(ci, /REAL_MONGO_VERSION=4\.4 bash scripts\/real-mongo-tests\.sh/)
+    assert.match(ci, /REAL_MONGO_VERSION=7\.0 bash scripts\/real-mongo-tests\.sh/)
+    const verify = readFileSync(join(ROOT, 'devpilot-verify.sh'), 'utf8')
+    assert.match(verify, /REAL_MONGO.*\n.*\n\s*bash "\$ROOT\/scripts\/real-mongo-tests\.sh"/)
+    // Par défaut dès que la plate-forme le permet (choix vérifié à blanc), sinon sauté avec la raison.
+    assert.match(verify, /case "\$\{REAL_MONGO:-auto\}" in/)
+    assert.match(verify, /REAL_MONGO_DRY_RUN=1 bash "\$ROOT\/scripts\/real-mongo-tests\.sh"/)
+  })
+})
+
+describe('scripts/real-mongo-tests.sh : version et archive selon la plate-forme (MongoDB 7 dès que possible)', () => {
+  function plan(env) {
+    const dir = mkdtempSync(join(tmpdir(), 'learnai-realmongo-plan-'))
+    try {
+      const avx = join(dir, 'avx')
+      writeFileSync(avx, 'flags\t\t: fpu sse avx avx2\n')
+      const noAvx = join(dir, 'no-avx')
+      writeFileSync(noAvx, 'flags\t\t: fpu sse sse4_2\n')
+      const armV82 = join(dir, 'arm82')
+      writeFileSync(armV82, 'Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp\n')
+      const armV80 = join(dir, 'arm80')
+      writeFileSync(armV80, 'Features\t: fp asimd evtstrm crc32 cpuid\n')
+      const cpus = { avx, noAvx, armV82, armV80 }
+      const r = spawnSync('bash', [script('real-mongo-tests.sh')], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, REAL_MONGO_DRY_RUN: '1', ...env, CPUINFO: cpus[env.CPUINFO] ?? '/nonexistent' }
+      })
+      return { ...r, plan: Object.fromEntries(r.stdout.trim().split('\n').filter(Boolean).map((l) => l.split('='))) }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  test('Linux x86_64 : 7.0 avec AVX (OpenSSL 3, sans libssl1.1), 4.4 sans AVX (libssl1.1)', () => {
+    const seven = plan({ REAL_MONGO_OS: 'Linux', REAL_MONGO_ARCH: 'x86_64', CPUINFO: 'avx' })
+    assert.equal(seven.status, 0, seven.stderr)
+    assert.equal(seven.plan.version, '7.0')
+    assert.match(seven.plan.url, /^https:\/\/fastdl\.mongodb\.org\/linux\/mongodb-linux-x86_64-ubuntu2204-7\.0\.\d+\.tgz$/)
+    assert.equal(seven.plan['libssl1.1'], 'none')
+    const four = plan({ REAL_MONGO_OS: 'Linux', REAL_MONGO_ARCH: 'x86_64', CPUINFO: 'noAvx' })
+    assert.equal(four.plan.version, '4.4')
+    assert.match(four.plan.url, /debian10-4\.4\.\d+\.tgz$/)
+    assert.equal(four.plan['libssl1.1'], 'amd64')
+  })
+
+  test('Linux aarch64 : 7.0 si ARMv8.2 (atomics), sinon 4.4 avec libssl1.1 arm64', () => {
+    assert.match(plan({ REAL_MONGO_OS: 'Linux', REAL_MONGO_ARCH: 'aarch64', CPUINFO: 'armV82' }).plan.url, /aarch64-ubuntu2204-7\.0/)
+    const old = plan({ REAL_MONGO_OS: 'Linux', REAL_MONGO_ARCH: 'arm64', CPUINFO: 'armV80' })
+    assert.match(old.plan.url, /aarch64-ubuntu2004-4\.4/)
+    assert.equal(old.plan['libssl1.1'], 'arm64')
+  })
+
+  test('macOS Intel et Apple Silicon : 7.0 (osx) ; 4.4 imposée = binaire Intel', () => {
+    assert.match(plan({ REAL_MONGO_OS: 'Darwin', REAL_MONGO_ARCH: 'arm64' }).plan.url, /\/osx\/mongodb-macos-arm64-7\.0\.\d+\.tgz$/)
+    assert.match(plan({ REAL_MONGO_OS: 'Darwin', REAL_MONGO_ARCH: 'x86_64' }).plan.url, /\/osx\/mongodb-macos-x86_64-7\.0/)
+    const forced = plan({ REAL_MONGO_OS: 'Darwin', REAL_MONGO_ARCH: 'arm64', REAL_MONGO_VERSION: '4.4' })
+    assert.match(forced.plan.url, /mongodb-macos-x86_64-4\.4/)
+    assert.equal(forced.plan['libssl1.1'], 'none')
+  })
+
+  test('REAL_MONGO_VERSION impose la version ; valeur ou plate-forme inconnue : message explicite', () => {
+    assert.equal(plan({ REAL_MONGO_OS: 'Linux', REAL_MONGO_ARCH: 'x86_64', CPUINFO: 'noAvx', REAL_MONGO_VERSION: '7.0' }).plan.version, '7.0')
+    const bad = plan({ REAL_MONGO_OS: 'Linux', REAL_MONGO_ARCH: 'x86_64', REAL_MONGO_VERSION: '6.0' })
+    assert.notEqual(bad.status, 0)
+    assert.match(bad.stderr, /REAL_MONGO_VERSION invalide/)
+    const other = plan({ REAL_MONGO_OS: 'FreeBSD', REAL_MONGO_ARCH: 'amd64' })
+    assert.notEqual(other.status, 0)
+    assert.match(other.stderr, /MONGOD=/)
+  })
+})

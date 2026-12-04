@@ -1,12 +1,12 @@
 package com.learnai.roadmap;
 
+import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/roadmap")
 public class RoadmapController {
 
     private final RoadmapService roadmapService;
@@ -15,9 +15,19 @@ public class RoadmapController {
         this.roadmapService = roadmapService;
     }
 
-    /** Roadmap AI engineer avec le statut propre à l'utilisateur authentifié. */
-    @GetMapping
-    public RoadmapResponse roadmap(@AuthenticationPrincipal String userId) {
-        return roadmapService.roadmapFor(userId);
+    /**
+     * Roadmap {@code roadmapId} (défaut : {@link RoadmapService#DEFAULT_ROADMAP_ID}) avec le statut propre à
+     * l'utilisateur authentifié ; 404 si elle n'existe pas.
+     */
+    @GetMapping("/api/roadmap")
+    public RoadmapResponse roadmap(@AuthenticationPrincipal String userId,
+                                   @RequestParam(name = "roadmapId", required = false) String roadmapId) {
+        return roadmapService.roadmapFor(userId, RoadmapService.roadmapIdOrDefault(roadmapId));
+    }
+
+    /** Roadmaps disponibles (identifiant à passer en paramètre {@code roadmapId}). */
+    @GetMapping("/api/roadmaps")
+    public List<RoadmapService.RoadmapSummary> roadmaps() {
+        return roadmapService.roadmaps();
     }
 }

@@ -1,0 +1,243 @@
+{
+  "courseId": "dl-cnn",
+  "questions": [
+    {
+      "id": "why",
+      "prompt": "Why are convolutions well suited to images?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They ignore where a pattern appears by flattening the image first"
+        },
+        {
+          "id": "b",
+          "label": "They share weights and detect local patterns anywhere"
+        },
+        {
+          "id": "c",
+          "label": "They connect every pixel to every neuron of the next layer"
+        },
+        {
+          "id": "d",
+          "label": "They need fewer training images than any other model"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A small filter slides over the image, so the same pattern is detected everywhere.",
+      "section": 1
+    },
+    {
+      "id": "pooling",
+      "prompt": "What does max pooling do?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Doubles the resolution of each feature map by interpolation"
+        },
+        {
+          "id": "b",
+          "label": "Keeps the largest value of each region, reducing the size"
+        },
+        {
+          "id": "c",
+          "label": "Adds a learned bias to every pixel of the feature map"
+        },
+        {
+          "id": "d",
+          "label": "Picks the filter with the highest weight and drops the others"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Pooling downsamples the feature maps.",
+      "section": 3
+    },
+    {
+      "id": "filter",
+      "prompt": "A convolution filter is:",
+      "options": [
+        {
+          "id": "a",
+          "label": "A small matrix of learned weights"
+        },
+        {
+          "id": "b",
+          "label": "A fixed edge detector chosen by hand before training"
+        },
+        {
+          "id": "c",
+          "label": "The layer that outputs the class probabilities"
+        },
+        {
+          "id": "d",
+          "label": "A random crop applied to augment the data"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Its weights are learned during training.",
+      "section": 1
+    },
+    {
+      "id": "transfer",
+      "prompt": "What is transfer learning?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Training the same model again from random weights on more data"
+        },
+        {
+          "id": "b",
+          "label": "Reusing a model pretrained on a large dataset"
+        },
+        {
+          "id": "c",
+          "label": "Copying the training data to a faster server"
+        },
+        {
+          "id": "d",
+          "label": "Averaging the predictions of several independent models"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A pretrained model is adapted to a new task with less data.",
+      "section": 4
+    },
+    {
+      "id": "size",
+      "prompt": "What is the output width of a convolution on an input 32 pixels wide, with a 5 x 5 kernel, no padding and stride 1?",
+      "options": [
+        {
+          "id": "a",
+          "label": "32"
+        },
+        {
+          "id": "b",
+          "label": "28"
+        },
+        {
+          "id": "c",
+          "label": "27"
+        },
+        {
+          "id": "d",
+          "label": "30"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The formula gives `(32 - 5 + 0) / 1 + 1 = 28`. Keeping the width at 32 would need a padding of 2 on each side.",
+      "section": 2
+    },
+    {
+      "id": "params",
+      "prompt": "How many parameters does `nn.Conv2d(3, 16, 3)` have, counting the biases?",
+      "options": [
+        {
+          "id": "a",
+          "label": "448"
+        },
+        {
+          "id": "b",
+          "label": "432"
+        },
+        {
+          "id": "c",
+          "label": "144"
+        },
+        {
+          "id": "d",
+          "label": "It depends on the size of the input image"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Each of the 16 kernels has 3 x 3 x 3 = 27 weights plus one bias, so 16 x 28 = 448. Thanks to weight sharing the count does not depend on the image size.",
+      "section": 2
+    },
+    {
+      "id": "skip",
+      "prompt": "Why do skip connections help ResNet train networks with over 100 layers?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They randomly skip half of the layers during each training step to save time"
+        },
+        {
+          "id": "b",
+          "label": "They replace every convolution with a cheaper pooling operation"
+        },
+        {
+          "id": "c",
+          "label": "They copy the weights of early layers into the deeper layers"
+        },
+        {
+          "id": "d",
+          "label": "Adding the input to the block output lets gradients flow back easily"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "With an output of F(x) + x, the gradient has a direct path through the addition, so it does not vanish across many layers. Each block only has to learn a correction to its input.",
+      "section": 3
+    },
+    {
+      "id": "augment",
+      "prompt": "Why should random data augmentation be applied to the training set only?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Augmented images can no longer be passed through a network pretrained on ImageNet"
+        },
+        {
+          "id": "b",
+          "label": "The test set is too small for random crops to be computed"
+        },
+        {
+          "id": "c",
+          "label": "Random changes to test images would make the measured performance noisy"
+        },
+        {
+          "id": "d",
+          "label": "Augmenting the test set would leak its labels into the training data"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Augmentation creates new training variants to reduce overfitting. The test set must stay fixed so that the score measures the model on real, unchanged images.",
+      "section": 4
+    },
+    {
+      "id": "weight-sharing",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for reusing the same kernel weights at every position of the image?",
+      "acceptedAnswers": [
+        "weight sharing",
+        "parameter sharing"
+      ],
+      "explanation": "Because one small kernel slides over the whole image, a convolution layer has the same number of parameters whatever the image size.",
+      "section": 2
+    },
+    {
+      "id": "receptive-field",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the region of the input that a single neuron of a convolutional network looks at?",
+      "acceptedAnswers": [
+        "receptive field",
+        "receptive fields"
+      ],
+      "explanation": "Each neuron only sees a small patch at first; as layers are stacked, the receptive field grows until deep layers respond to whole objects.",
+      "section": 1
+    },
+    {
+      "id": "tf-pooling-weights",
+      "type": "TRUE_FALSE",
+      "prompt": "A max pooling layer has no weights to learn.",
+      "correctOptionId": "true",
+      "explanation": "Max pooling only keeps the largest value of each window, so there is nothing to train; it shrinks the feature maps.",
+      "section": 3
+    },
+    {
+      "id": "tf-stacked-receptive-field",
+      "type": "TRUE_FALSE",
+      "prompt": "Stacking two 3 x 3 convolutions gives a smaller receptive field than a single 3 x 3 convolution.",
+      "correctOptionId": "false",
+      "explanation": "Each layer widens the view: two stacked 3 x 3 convolutions see a 5 x 5 region of the input, with fewer weights than one 5 x 5 kernel.",
+      "section": 1
+    }
+  ]
+}

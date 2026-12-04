@@ -1,0 +1,275 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { jsonResponse, loginAs, mountAt, sampleRoadmap, sampleRoadmaps } from './helpers'
+
+const ADMIN = { id: 'a1', email: 'admin@example.com', admin: true }
+
+function sampleEdits() {
+  return {
+    count: 1,
+    edits: [{
+      courseId: 'python-basics', questionId: 'q1', kind: 'edited',
+      base: { id: 'q1', prompt: 'Old?' }, edited: { id: 'q1', prompt: 'New?' },
+      changedFields: ['prompt'], fingerprint: 'f1', firstSeenAt: '2026-12-01T10:00:00Z'
+    }]
+  }
+}
+
+function sampleConflicts(current = true) {
+  return [{
+    courseId: 'python-basics', questionId: 'q2', detectedAt: '2026-12-02T10:00:00Z', current,
+    fields: [
+      { name: 'prompt', file: 'File prompt?', database: 'Database prompt?' },
+      { name: 'explanation', file: 'File explanation.', database: 'Database explanation.' }
+    ]
+  }]
+}
+
+function sampleDetail(explanation = 'Because.') {
+  return {
+    courseId: 'python-basics', questionId: 'q1',
+    question: { id: 'q1', prompt: 'New?', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], correctOptionId: 'a', explanation },
+    fingerprint: 'fp-' + explanation, sourceSha256: 's', editedInDatabase: true,
+    revisions: [
+      { fingerprint: 'fp-' + explanation, origin: 'DATABASE', recordedAt: '2026-12-03T10:00:00Z', question: { id: 'q1', explanation } },
+      { fingerprint: 'old', origin: 'FILE', recordedAt: '2026-11-01T10:00:00Z', question: { id: 'q1', explanation: 'Original.' } }
+    ]
+  }
+}
+
+describe('AdminView', () => {
+  let fetchMock
+
+  beforeEach(() => {
+    localStorage.clear()
+    fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function mountAdmin(conflicts = sampleConflicts()) {
+    loginAs(ADMIN)
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleEdits()))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, conflicts))
+    const mounted = await mountAt('/admin')
+    await flushPromises()
+    return mounted
+  }
+
+  it('is reachable from the top bar by administrators only', async () => {
+    loginAs()
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRoadmaps()))
+    const learner = await mountAt('/admin')
+    await flushPromises()
+    expect(learner.router.currentRoute.value.name).toBe('roadmap')
+    expect(learner.wrapper.find('[data-test="nav-admin"]').exists()).toBe(false)
+
+    fetchMock.mockReset()
+    const { wrapper, router } = await mountAdmin()
+    expect(router.currentRoute.value.name).toBe('admin')
+    expect(wrapper.get('[data-test="nav-admin"]').attributes('href')).toBe('/admin')
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/admin/exams/edits', '/api/admin/exams/conflicts'])
+  })
+
+  it('lists the database edits and downloads the export for course-review.py adopt', async () => {
+    const created = []
+    vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn((blob) => { created.push(blob); return 'blob:x' }), revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const { wrapper } = await mountAdmin()
+    expect(wrapper.get('[data-test="admin-edits-count"]').text()).toBe('1 question differs from its reviewed exam file.')
+    expect(wrapper.get('[data-test="edit-python-basics-q1"]').text()).toContain('Changed: prompt')
+    expect(wrapper.get('[data-test="admin-edits-hint"]').text()).toContain('course-review.py adopt --edits exam-edits.json')
+
+    await wrapper.get('[data-test="admin-edits-download"]').trigger('click')
+    expect(click).toHaveBeenCalled()
+    expect(created).toHaveLength(1)
+    expect(JSON.parse(await created[0].text())).toEqual(sampleEdits())
+    click.mockRestore()
+  })
+
+  it('settles a merge conflict field by field', async () => {
+    const { wrapper } = await mountAdmin()
+    const conflict = wrapper.get('[data-test="conflict-python-basics-q2"]')
+    expect(conflict.get('[data-test="field-prompt"]').text()).toContain('File prompt?')
+    expect(conflict.get('[data-test="field-prompt"]').text()).toContain('Database prompt?')
+    await conflict.get('[data-test="choice-explanation-database"]').setValue(true)
+
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleDetail()))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleEdits()))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, []))
+    await conflict.get('[data-test="conflict-resolve"]').trigger('click')
+    await flushPromises()
+
+    const [url, options] = fetchMock.mock.calls[2]
+    expect(url).toBe('/api/admin/exams/conflicts/python-basics/q2')
+    expect(options.method).toBe('POST')
+    expect(JSON.parse(options.body)).toEqual({ keepDatabase: ['explanation'] })
+    expect(wrapper.get('[data-test="conflict-resolved"]').text()).toContain('python-basics:q2')
+    expect(wrapper.find('[data-test="admin-conflicts-none"]').exists()).toBe(true)
+  })
+
+  it('only lets a conflict overtaken by another change be dismissed', async () => {
+    const { wrapper } = await mountAdmin(sampleConflicts(false))
+    const conflict = wrapper.get('[data-test="conflict-python-basics-q2"]')
+    expect(conflict.find('[data-test="conflict-stale"]').exists()).toBe(true)
+    expect(conflict.get('[data-test="conflict-resolve"]').attributes('disabled')).toBeDefined()
+
+    fetchMock.mockReturnValueOnce(jsonResponse(204, null))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleEdits()))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, []))
+    await conflict.get('[data-test="conflict-dismiss"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][1].method).toBe('DELETE')
+    expect(wrapper.find('[data-test="admin-conflicts-none"]').exists()).toBe(true)
+  })
+
+  it('edits a question, shows its journaled versions and reports a stale version', async () => {
+    const { wrapper } = await mountAdmin([])
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleDetail()))
+    await wrapper.get('[data-test="edit-open"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/exams/questions/python-basics/q1')
+    expect(wrapper.get('[data-test="question-state"]').text()).toContain('Edited in the database')
+    expect(wrapper.findAll('[data-test^="revision-"][data-test$="0"], [data-test="revision-1"]')).toHaveLength(2)
+    expect(wrapper.get('[data-test="revision-0"]').find('[data-test="revision-current"]').exists()).toBe(true)
+
+    // une version journalisée peut être rechargée dans l'éditeur
+    await wrapper.get('[data-test="revision-1"]').get('[data-test="revision-use"]').trigger('click')
+    expect(JSON.parse(wrapper.get('[data-test="question-json"]').element.value).explanation).toBe('Original.')
+
+    const textarea = wrapper.get('[data-test="question-json"]')
+    await textarea.setValue('{ not json')
+    await wrapper.get('[data-test="question-save"]').trigger('click')
+    expect(wrapper.get('[data-test="question-error"]').text()).toBe('The question is not valid JSON.')
+
+    const edited = { ...sampleDetail().question, explanation: 'Fixed.' }
+    await textarea.setValue(JSON.stringify(edited))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleDetail('Fixed.')))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleEdits()))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, []))
+    await wrapper.get('[data-test="question-save"]').trigger('click')
+    await flushPromises()
+    const [url, options] = fetchMock.mock.calls[3]
+    expect(url).toBe('/api/admin/exams/questions/python-basics/q1')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({ fingerprint: 'fp-Because.', question: edited })
+    expect(wrapper.find('[data-test="question-saved"]').exists()).toBe(true)
+
+    fetchMock.mockReturnValueOnce(jsonResponse(409, { message: 'This question changed meanwhile, please reload it.', errors: {} }))
+    await wrapper.get('[data-test="question-save"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="question-error"]').text()).toBe('This question changed meanwhile, please reload it.')
+  })
+
+  it('loads any question by its course and question ids, and explains a refusal', async () => {
+    const { wrapper } = await mountAdmin([])
+    await wrapper.get('[data-test="question-course"]').setValue('python-basics')
+    await wrapper.get('[data-test="question-id"]').setValue('q1')
+    fetchMock.mockReturnValueOnce(jsonResponse(403, { message: 'Access denied.', errors: {} }))
+    await wrapper.get('[data-test="question-load-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="admin-error"]').text()).toBe('This page is reserved for administrators.')
+    expect(wrapper.find('[data-test="question-editor"]').exists()).toBe(false)
+  })
+
+  // --- Story #103 : gestion des administrateurs en ligne ---
+
+  it('shows the administrators, grants the role to an account and takes it back', async () => {
+    const { wrapper } = await mountAdmin([])
+    const owner = { email: 'admin@example.com', owner: true, grantedBy: null, grantedAt: null }
+    const granted = { email: 'expert@example.com', owner: false, grantedBy: 'admin@example.com', grantedAt: '2026-12-04T10:00:00Z' }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, [owner]))
+    await wrapper.get('[data-test="admin-roles-load"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/admins')
+    expect(wrapper.get('[data-test="admin-role-admin@example.com"]').find('[data-test="admin-role-owner"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="admin-role-admin@example.com"]').find('[data-test="admin-role-remove"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="admin-grant-email"]').setValue('expert@example.com')
+    fetchMock.mockReturnValueOnce(jsonResponse(200, granted))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, [owner, granted]))
+    await wrapper.get('[data-test="admin-grant-form"]').trigger('submit')
+    await flushPromises()
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/admin/admins')
+    expect(fetchMock.mock.calls[3][1].method).toBe('POST')
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ email: 'expert@example.com' })
+    expect(wrapper.get('[data-test="admin-role-expert@example.com"]').text()).toContain('granted by admin@example.com')
+
+    fetchMock.mockReturnValueOnce(jsonResponse(204, null))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, [owner]))
+    await wrapper.get('[data-test="admin-role-expert@example.com"]').get('[data-test="admin-role-remove"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[5][0]).toBe('/api/admin/admins/expert%40example.com')
+    expect(fetchMock.mock.calls[5][1].method).toBe('DELETE')
+    expect(wrapper.find('[data-test="admin-role-expert@example.com"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="admin-grant-email"]').setValue('nobody@example.com')
+    fetchMock.mockReturnValueOnce(jsonResponse(404, { message: 'No account with this email.', errors: {} }))
+    await wrapper.get('[data-test="admin-grant-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="admin-roles-error"]').text()).toBe('No account with this email.')
+  })
+
+  // --- Story #103 : relecture experte en ligne ---
+
+  function sampleReviewItems(confirmed = false) {
+    return {
+      pending: 2,
+      confirmedOnline: confirmed ? 1 : 0,
+      items: [
+        { kind: 'link', courseId: 'python-basics', questionId: 'q1', sha256: 'a'.repeat(64), prompt: 'What is a list?', answer: null, explanation: null, section: 2, sectionTitle: 'Lists', confirmation: confirmed ? { reviewer: 'admin@example.com', confirmedAt: '2026-12-04T10:00:00Z' } : null },
+        { kind: 'tf', courseId: 'python-basics', questionId: 't1', sha256: 'b'.repeat(64), prompt: 'Lists keep order.', answer: 'true', explanation: 'They do.', section: null, sectionTitle: null, confirmation: null }
+      ]
+    }
+  }
+
+  it('lets the expert confirm items one by one and download the ticked sheet', async () => {
+    const { wrapper } = await mountAdmin([])
+    await wrapper.get('[data-test="expert-review-course"]').setValue('python-basics')
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleReviewItems()))
+    await wrapper.get('[data-test="expert-review-form"]').trigger('submit')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/reviews/items?courseId=python-basics')
+    expect(wrapper.get('[data-test="expert-review-summary"]').text()).toContain('2 item(s) await')
+    const link = wrapper.get('[data-test="review-item-link-python-basics-q1"]')
+    expect(link.text()).toContain('Linked course section: 2. Lists')
+    expect(wrapper.get('[data-test="review-item-tf-python-basics-t1"]').text()).toContain('Answer marked correct: True')
+    expect(wrapper.get('[data-test="expert-review-download"]').attributes('disabled')).toBeDefined()
+
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleReviewItems(true).items[0]))
+    await link.get('[data-test="review-item-confirm"]').setValue(true)
+    await flushPromises()
+    const [url, options] = fetchMock.mock.calls[3]
+    expect(url).toBe('/api/admin/reviews/items/link/python-basics/q1')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({ sha256: 'a'.repeat(64), confirmed: true })
+    expect(link.get('[data-test="review-item-confirmed"]').text()).toContain('Confirmed by admin@example.com')
+
+    const created = []
+    vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn((blob) => { created.push(blob); return 'blob:x' }), revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { fileName: 'expert-confirmations.md', content: '- [x] Link {link:python-basics:q1:' + 'a'.repeat(64) + '}\n' }))
+    await wrapper.get('[data-test="expert-review-download"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/admin/reviews/sheet')
+    expect(click).toHaveBeenCalled()
+    expect(await created[0].text()).toContain('{link:python-basics:q1:')
+    expect(wrapper.get('[data-test="expert-review-hint"]').text()).toContain('course-review.py confirm --sheet expert-confirmations.md')
+    click.mockRestore()
+  })
+
+  it('reloads the items when one changed meanwhile', async () => {
+    const { wrapper } = await mountAdmin([])
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleReviewItems()))
+    await wrapper.get('[data-test="expert-review-form"]').trigger('submit')
+    await flushPromises()
+    fetchMock.mockReturnValueOnce(jsonResponse(409, { message: 'This review item changed meanwhile, please reload it.', errors: {} }))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleReviewItems()))
+    await wrapper.get('[data-test="review-item-tf-python-basics-t1"]').get('[data-test="review-item-confirm"]').setValue(true)
+    await flushPromises()
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/admin/reviews/items')
+    expect(wrapper.get('[data-test="expert-review-error"]').text()).toBe('This review item changed meanwhile, please reload it.')
+  })
+})
