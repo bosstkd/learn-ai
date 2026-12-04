@@ -373,6 +373,29 @@ export function revokeAdmin(email) {
   return request(`admin/admins/${encodeURIComponent(email)}`, { method: 'DELETE' })
 }
 
+// --- Adresse publique des liens des emails (story #96) ---
+
+/** {configured, configuredLocalOnly, stored|null {url, setBy, setAt}, effective, effectiveLocalOnly}. */
+export function getPublicUrl() {
+  return request('admin/public-url', { method: 'GET' })
+}
+
+/** Enregistre l'adresse publique (URL http(s) absolue) ; 400 errors.url sinon. */
+export function savePublicUrl(url) {
+  return request('admin/public-url', { method: 'PUT', body: JSON.stringify({ url }) })
+}
+
+/** Revient à APP_PUBLIC_URL. */
+export function resetPublicUrl() {
+  return request('admin/public-url', { method: 'DELETE' })
+}
+
+/** Adresse publique de l'interface telle que le navigateur la voit (origine + préfixe BASE_HREF). */
+export function currentPublicUrl() {
+  const base = import.meta.env.BASE_URL
+  return window.location.origin + (base.startsWith('/') ? base : `/${base}`)
+}
+
 // --- Relecture experte en ligne (story #103) : vrai/faux et liens question -> section ---
 
 /** Éléments à confirmer : {pending, confirmedOnline, items[{kind, courseId, questionId, sha256, ...}]}. */

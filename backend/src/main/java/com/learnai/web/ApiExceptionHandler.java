@@ -73,6 +73,15 @@ public class ApiExceptionHandler {
                 .body(new ApiError(e.getMessage(), Map.of()));
     }
 
+    /** 503 : trop de comptes en attente de confirmation (story #96), quel que soit l'email. */
+    @ExceptionHandler(com.learnai.auth.SignupsPausedException.class)
+    public ResponseEntity<ApiError> handleSignupsPaused(com.learnai.auth.SignupsPausedException e) {
+        long seconds = (e.getRetryAfter().toMillis() + 999) / 1000;
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, seconds)))
+                .body(new ApiError(e.getMessage(), Map.of()));
+    }
+
     /** 403 : identifiants corrects, email non confirmé ({@code errors.email} pour l'interface). */
     @ExceptionHandler(EmailNotVerifiedException.class)
     public ResponseEntity<ApiError> handleEmailNotVerified(EmailNotVerifiedException e) {
@@ -99,6 +108,13 @@ public class ApiExceptionHandler {
             com.learnai.exam.ExpertItemNotFoundException.class})
     public ResponseEntity<ApiError> handleExamAdminNotFound(RuntimeException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** Adresse publique des liens des emails refusée (story #96). */
+    @ExceptionHandler(com.learnai.auth.InvalidPublicAddressException.class)
+    public ResponseEntity<ApiError> handleInvalidPublicAddress(com.learnai.auth.InvalidPublicAddressException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(),
+                Map.of("url", "Enter an absolute http(s):// address without query string.")));
     }
 
     /** Gestion des administrateurs (story #103) : 404 compte/administrateur inconnu, 409 propriétaire ou soi-même. */

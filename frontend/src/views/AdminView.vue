@@ -101,6 +101,7 @@
 
     <ExpertReview />
     <AdminRoles />
+    <PublicAddress />
   </section>
 </template>
 
@@ -112,6 +113,7 @@ import {
 } from '../services/api'
 import { formatDateTime } from '../components/statuses'
 import AdminRoles from '../components/AdminRoles.vue'
+import PublicAddress from '../components/PublicAddress.vue'
 import ExpertReview from '../components/ExpertReview.vue'
 import { t, tn } from '../i18n'
 
@@ -262,7 +264,7 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-/* :deep : aussi pour les parties de l'écran en composants (AdminRoles, ExpertReview). */
+/* :deep : aussi pour les parties de l'écran en composants (AdminRoles, ExpertReview, PublicAddress). */
 .admin :deep(.admin-block) { margin-top: 2rem; }
 .admin :deep(.admin-list) { padding-left: 1.2rem; }
 .admin :deep(.admin-list li) { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; margin: 0.3rem 0; }

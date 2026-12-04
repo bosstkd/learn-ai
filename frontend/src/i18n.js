@@ -384,7 +384,18 @@ export const messages = {
     'admin.review.checkLink': 'This course section teaches what the question asks',
     'admin.review.confirmedBy': 'Confirmed by {reviewer} on {date}',
     'admin.review.download': 'Download my confirmations',
-    'admin.review.confirmHint': 'Record them from the repository root with: {command}'
+    'admin.review.confirmHint': 'Record them from the repository root with: {command}',
+    'admin.publicUrl.title': 'Public address of the email links',
+    'admin.publicUrl.intro': 'Verification and password reset emails link to this address. If it points to this machine (localhost), the links only open here and users must paste the code from the email: confirm the address you are using now.',
+    'admin.publicUrl.show': 'Show the address of the links',
+    'admin.publicUrl.effective': 'Links currently use: {url}',
+    'admin.publicUrl.configured': 'Set by the operator (APP_PUBLIC_URL): {url}',
+    'admin.publicUrl.stored': 'Chosen by {email} on {date}.',
+    'admin.publicUrl.localOnly': 'This address only works on the server itself: email links are not clickable elsewhere.',
+    'admin.publicUrl.current': 'Address of this page: {url}',
+    'admin.publicUrl.useCurrent': 'Use the address of this page',
+    'admin.publicUrl.reset': 'Go back to APP_PUBLIC_URL',
+    'admin.publicUrl.saved': 'Saved: the next emails link to this address.'
   }
 }
 

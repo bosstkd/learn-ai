@@ -212,6 +212,38 @@ describe('AdminView', () => {
     expect(wrapper.get('[data-test="admin-roles-error"]').text()).toBe('No account with this email.')
   })
 
+  // --- Story #96 : adresse publique des liens des emails ---
+
+  it('lets an administrator make the email links use the address of this page', async () => {
+    const { wrapper } = await mountAdmin([])
+    const here = `${window.location.origin}/`
+    const local = { configured: 'http://localhost:8080/test/learn-ai/', configuredLocalOnly: true, stored: null, effective: 'http://localhost:8080/test/learn-ai/', effectiveLocalOnly: true }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, local))
+    await wrapper.get('[data-test="public-address-load"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/public-url')
+    expect(wrapper.get('[data-test="public-address-local-only"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="public-address-current"]').text()).toContain(here)
+    expect(wrapper.find('[data-test="public-address-reset"]').exists()).toBe(false)
+
+    const stored = { ...local, stored: { url: here, setBy: 'admin@example.com', setAt: '2026-12-04T10:00:00Z' }, effective: here, effectiveLocalOnly: false }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, stored))
+    await wrapper.get('[data-test="public-address-use-current"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[3][1].method).toBe('PUT')
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ url: here })
+    expect(wrapper.get('[data-test="public-address-saved"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="public-address-local-only"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="public-address-stored"]').text()).toContain('admin@example.com')
+    expect(wrapper.find('[data-test="public-address-use-current"]').exists()).toBe(false)
+
+    fetchMock.mockReturnValueOnce(jsonResponse(400, { message: 'Invalid public address.', errors: { url: 'Enter an absolute http(s):// address without query string.' } }))
+    await wrapper.get('[data-test="public-address-reset"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[4][1].method).toBe('DELETE')
+    expect(wrapper.get('[data-test="public-address-error"]').text()).toContain('absolute http(s)://')
+  })
+
   // --- Story #103 : relecture experte en ligne ---
 
   function sampleReviewItems(confirmed = false) {

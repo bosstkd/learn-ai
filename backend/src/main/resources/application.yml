@@ -94,6 +94,10 @@ app:
     # Comptes jamais confirmés : supprimés après cette durée (>= EMAIL_VERIFICATION_TTL) une fois leur lien expiré.
     unverified-retention: ${UNVERIFIED_ACCOUNT_RETENTION:P7D}
     purge-interval: ${UNVERIFIED_ACCOUNT_PURGE_INTERVAL:PT1H}
+    # Plafond GLOBAL de comptes en attente de confirmation (0 = sans plafond) : au-delà, toute nouvelle inscription
+    # reçoit 503 + Retry-After (UNVERIFIED_ACCOUNT_PURGE_INTERVAL) et l'exploitant est alerté ; borne ce qu'un
+    # attaquant disposant de nombreuses adresses IP et de beaucoup de calcul peut créer.
+    unverified-max: ${UNVERIFIED_ACCOUNTS_MAX:1000}
   mail:
     # Serveur SMTP. MAIL_HOST vide => aucun envoi, le lien est écrit dans le journal (développement).
     host: ${MAIL_HOST:}
@@ -134,6 +138,12 @@ app:
       # Secret possible dans l'URL : .env uniquement. Vide = pas de webhook.
       webhook-url: ${MAIL_ALERT_WEBHOOK_URL:}
       webhook-timeout: ${MAIL_ALERT_WEBHOOK_TIMEOUT:PT10S}
+      # Webhook injoignable ou en erreur : l'alerte reste dans la file alert_webhook_outbox et est renvoyée après
+      # MAIL_ALERT_WEBHOOK_RETRY_DELAY (doublé à chaque échec), au plus MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS tentatives
+      # (8 : environ 2 h avec PT1M), file relue toutes les MAIL_ALERT_WEBHOOK_POLL_INTERVAL.
+      webhook-max-attempts: ${MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS:8}
+      webhook-retry-delay: ${MAIL_ALERT_WEBHOOK_RETRY_DELAY:PT1M}
+      webhook-poll-interval: ${MAIL_ALERT_WEBHOOK_POLL_INTERVAL:PT30S}
   roadmap:
     # Chargement idempotent des roadmaps au démarrage (script d'initialisation) : un fichier JSON par roadmap.
     # ROADMAP_SEED_FILE (ancien nom, un seul fichier) reste accepté.

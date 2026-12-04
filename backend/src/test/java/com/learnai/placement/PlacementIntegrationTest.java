@@ -24,7 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.progress.LegacyProgressFormatGuard;
+import com.learnai.progress.LegacyProgressFormatRepair;
 import com.learnai.progress.ProgressService;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.InMemoryMongo;
@@ -85,7 +85,7 @@ class PlacementIntegrationTest {
     private ProgressService progressService;
 
     @Autowired
-    private LegacyProgressFormatGuard legacyGuard;
+    private LegacyProgressFormatRepair legacyRepair;
 
     @Autowired
     private PlacementResultStepIdMigration stepIds;
@@ -420,30 +420,35 @@ class PlacementIntegrationTest {
     }
 
     @Test
-    void legacyProgressFormatIsNoLongerConvertedAndBlocksStartup() {
-        // Migration 005 retirée : la base courante est propre, une ancienne sauvegarde est refusée explicitement.
-        legacyGuard.check();
+    void aRestoredBackupInTheLegacyProgressFormatIsConvertedAtStartupInsteadOfBlockingIt() throws Exception {
+        // Story #96 : plus de démarrage refusé (ni de version ancienne à lancer) : conversion indexée et idempotente.
+        org.assertj.core.api.Assertions.assertThat(legacyRepair.repair()).as("base courante : rien à faire").isZero();
         java.util.List<String> indexNames = mongoTemplate.getCollection("course_progress").listIndexes()
                 .map(d -> d.getString("name")).into(new java.util.ArrayList<>());
         org.assertj.core.api.Assertions.assertThat(indexNames).as("contrôle indexé (story #91)")
-                .contains(LegacyProgressFormatGuard.SOURCE_INDEX, LegacyProgressFormatGuard.STATUS_BEFORE_PLACEMENT_INDEX);
+                .contains(LegacyProgressFormatRepair.SOURCE_INDEX, LegacyProgressFormatRepair.STATUS_BEFORE_PLACEMENT_INDEX);
         var raw = mongoTemplate.getCollection("course_progress");
-        for (Document legacy : java.util.List.of(
-                new Document("userId", userId).append("courseId", "python-basics").append("status", "VALIDATED")
-                        .append("source", "PLACEMENT"),
-                new Document("userId", userId).append("courseId", "math-calculus").append("status", "STARTED")
-                        .append("statusBeforePlacement", "STARTED"))) {
-            raw.insertOne(legacy);
-            try {
-                org.assertj.core.api.Assertions.assertThatThrownBy(legacyGuard::check)
-                        .isInstanceOf(IllegalStateException.class)
-                        .hasMessageContaining("course_progress")
-                        .hasMessageContaining(LegacyProgressFormatGuard.REMOVED_MIGRATION);
-            } finally {
-                raw.deleteOne(new Document("_id", legacy.get("_id")));
-            }
-        }
-        legacyGuard.check();
+        raw.insertOne(new Document("userId", userId).append("courseId", "python-basics").append("status", "VALIDATED")
+                .append("source", "PLACEMENT")); // validé par positionnement, jamais commencé => supprimé
+        raw.insertOne(new Document("userId", userId).append("courseId", "python-data-structures").append("status", "VALIDATED")
+                .append("source", "PLACEMENT").append("statusBeforePlacement", "STARTED")); // statut antérieur rétabli
+        raw.insertOne(new Document("userId", userId).append("courseId", "math-calculus").append("status", "STARTED")
+                .append("source", "LEARNING")); // format courant portant encore le champ
+        org.assertj.core.api.Assertions.assertThat(legacyRepair.hasLegacyDocuments()).isTrue();
+
+        org.assertj.core.api.Assertions.assertThat(legacyRepair.repair()).isEqualTo(3);
+        org.assertj.core.api.Assertions.assertThat(legacyRepair.hasLegacyDocuments()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(raw.countDocuments(new Document("userId", userId)
+                .append("courseId", "python-basics"))).isZero();
+        Document data = raw.find(new Document("userId", userId).append("courseId", "python-data-structures")).first();
+        org.assertj.core.api.Assertions.assertThat(data.getString("status")).isEqualTo("STARTED");
+        org.assertj.core.api.Assertions.assertThat(data).doesNotContainKeys("source", "statusBeforePlacement");
+        org.assertj.core.api.Assertions.assertThat(raw.find(new Document("userId", userId)
+                .append("courseId", "math-calculus")).first()).doesNotContainKey("source");
+        // L'API relit la progression convertie sans erreur.
+        authGet("/api/roadmap").andExpect(status().isOk());
+        org.assertj.core.api.Assertions.assertThat(legacyRepair.repair()).as("idempotente").isZero();
+        raw.deleteMany(new Document("userId", userId));
     }
 
     @Test

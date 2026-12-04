@@ -114,6 +114,11 @@ public class EmailOutbox implements MailQueue, DisposableBean {
         return store(email);
     }
 
+    @Override
+    public void alertOperator(String reason, String text) {
+        alerts.operator(reason, text).ifPresent(this::store);
+    }
+
     /** Enregistre puis lance l'envoi (sans plafond global : alertes à l'exploitant). */
     private boolean store(OutgoingEmail email) {
         Instant now = clock.instant();

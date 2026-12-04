@@ -14,8 +14,8 @@ import org.slf4j.LoggerFactory;
  * Canal d'alerte à l'exploitant INDÉPENDANT du serveur SMTP ({@code MAIL_ALERT_WEBHOOK_URL}) : POST JSON
  * {@code {"text", "reason", "service", "at"}} (champ {@code text} compris par les webhooks entrants Slack,
  * Mattermost, Rocket.Chat, ntfy…). Envoi asynchrone (la requête HTTP qui déclenche l'alerte n'attend pas), délai
- * {@code MAIL_ALERT_WEBHOOK_TIMEOUT} ; un échec (réseau, statut non 2xx) est journalisé en ERROR, sans nouvelle
- * tentative. L'URL (qui contient souvent un secret) n'est jamais journalisée.
+ * {@code MAIL_ALERT_WEBHOOK_TIMEOUT} ; un échec (réseau, statut non 2xx) est journalisé ; les nouvelles tentatives
+ * sont faites par la file durable {@link AlertWebhookOutbox}. L'URL (qui contient souvent un secret) n'est jamais journalisée.
  */
 public class AlertWebhook {
 
@@ -80,13 +80,18 @@ public class AlertWebhook {
      * @return {@code true} une fois le webhook accepté (2xx), {@code false} en cas d'échec ou si non configuré
      */
     public CompletableFuture<Boolean> post(String reason, String text) {
+        return post(reason, text, clock.instant().toString());
+    }
+
+    /** Envoi d'une alerte datée {@code at} (heure de l'alerte, conservée d'une tentative à l'autre). */
+    public CompletableFuture<Boolean> post(String reason, String text, String at) {
         if (!configured()) {
             return CompletableFuture.completedFuture(false);
         }
         HttpRequest request;
         try {
             request = HttpRequest.newBuilder(url).timeout(timeout).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(payload(reason, text, clock.instant().toString())))
+                    .POST(HttpRequest.BodyPublishers.ofString(payload(reason, text, at)))
                     .build();
         } catch (IllegalArgumentException e) {
             LOG.error("Operator alert '{}' not sent to the webhook: invalid request.", reason);
@@ -94,12 +99,12 @@ public class AlertWebhook {
         }
         return client.sendAsync(request, HttpResponse.BodyHandlers.discarding()).handle((response, error) -> {
             if (error != null) {
-                LOG.error("Operator alert '{}' could not be sent to the webhook (MAIL_ALERT_WEBHOOK_URL): {}", reason,
+                LOG.warn("Operator alert '{}' could not be sent to the webhook (MAIL_ALERT_WEBHOOK_URL): {}", reason,
                         error.toString());
                 return false;
             }
             if (response.statusCode() / 100 != 2) {
-                LOG.error("Operator alert '{}' refused by the webhook (MAIL_ALERT_WEBHOOK_URL): HTTP {}", reason,
+                LOG.warn("Operator alert '{}' refused by the webhook (MAIL_ALERT_WEBHOOK_URL): HTTP {}", reason,
                         response.statusCode());
                 return false;
             }

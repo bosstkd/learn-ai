@@ -24,8 +24,8 @@ import org.springframework.stereotype.Service;
  * {@code <APP_PUBLIC_URL>verify-email?token=...}. Seul son SHA-256 est stocké sur le compte ; l'email passe par la
  * file d'envoi ({@link MailQueue}) : aucune requête n'attend le serveur SMTP.
  * <p>
- * Adresse des liens : {@code APP_PUBLIC_URL}, URL absolue obligatoire dans tous les environnements (démarrage refusé
- * sinon) : le lien ne dépend jamais de la requête (en-tête Host, falsifiable).
+ * Adresse des liens : {@link PublicAddress} ({@code APP_PUBLIC_URL}, URL absolue obligatoire, démarrage refusé
+ * sinon ; remplaçable en ligne par un administrateur) : le lien ne dépend jamais de la requête (en-tête Host).
  */
 @Service
 public class EmailVerificationService {
@@ -37,46 +37,33 @@ public class EmailVerificationService {
     private final Clock clock;
     private final Duration tokenTtl;
     private final Duration resendCooldown;
-    private final String publicUrl;
+    private final PublicAddress publicAddress;
 
+    /** Adresse des liens fixe (tests unitaires) ; refusée si elle n'est pas absolue. */
+    public EmailVerificationService(UserRepository users, MailQueue mail, Clock clock, Duration tokenTtl,
+                                    Duration resendCooldown, String publicUrl) {
+        this(users, mail, clock, tokenTtl, resendCooldown, PublicAddress.fixed(publicUrl));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public EmailVerificationService(UserRepository users, MailQueue mail, Clock clock,
                                     @Value("${app.verification.token-ttl:P1D}") Duration tokenTtl,
                                     @Value("${app.verification.resend-cooldown:PT1M}") Duration resendCooldown,
-                                    @Value("${app.verification.public-url}") String publicUrl) {
+                                    PublicAddress publicAddress) {
         if (tokenTtl.isNegative() || tokenTtl.isZero() || resendCooldown.isNegative()) {
             throw new IllegalStateException("EMAIL_VERIFICATION_TTL must be positive.");
-        }
-        if (!isAbsolute(normalizeBase(publicUrl))) {
-            throw new IllegalStateException("APP_PUBLIC_URL must be an absolute URL (https://your-domain/prefix/), "
-                    + "got '" + publicUrl + "': links in emails must not depend on the Host header of the request.");
         }
         this.users = users;
         this.mail = mail;
         this.clock = clock;
         this.tokenTtl = tokenTtl;
         this.resendCooldown = resendCooldown;
-        this.publicUrl = normalizeBase(publicUrl);
-        if (isLocalOnly(this.publicUrl)) {
-            org.slf4j.LoggerFactory.getLogger(EmailVerificationService.class).warn("APP_PUBLIC_URL ({}) points to "
-                    + "this machine: the links in the emails only open here; elsewhere users paste the code copied "
-                    + "in the email. Set APP_PUBLIC_URL to the public address of the interface.", this.publicUrl);
-        }
+        this.publicAddress = publicAddress;
     }
 
     /** Hôte de boucle locale ({@code localhost}, {@code 127.x}, {@code [::1]}) : lien inutilisable ailleurs. */
     static boolean isLocalOnly(String url) {
-        String host;
-        try {
-            host = java.net.URI.create(url).getHost();
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-        if (host == null) {
-            return false;
-        }
-        host = host.toLowerCase(java.util.Locale.ROOT);
-        return host.equals("localhost") || host.endsWith(".localhost") || host.startsWith("127.")
-                || host.equals("[::1]") || host.equals("::1");
+        return PublicAddress.isLocalOnly(url);
     }
 
     /**
@@ -156,8 +143,9 @@ public class EmailVerificationService {
         return baseUrl() + "verify-email?token=" + token;
     }
 
-    private String baseUrl() {
-        return publicUrl;
+    /** Adresse publique actuelle ({@link PublicAddress} : réglage administrateur, sinon APP_PUBLIC_URL). */
+    String baseUrl() {
+        return publicAddress.current();
     }
 
     static boolean isAbsolute(String url) {

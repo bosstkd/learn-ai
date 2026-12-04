@@ -15,6 +15,13 @@ public interface MailQueue {
      */
     boolean enqueue(OutgoingEmail email);
 
+    /**
+     * Alerte l'exploitant (email {@code MAIL_ALERT_TO} et webhook, regroupés par motif et par
+     * {@code MAIL_ALERT_INTERVAL}, voir {@link MailAlerts}). Sans effet par défaut.
+     */
+    default void alertOperator(String reason, String text) {
+    }
+
     /** Abandonne les emails en attente pour cette adresse (email confirmé, compte supprimé). */
     void cancel(String to);
 }

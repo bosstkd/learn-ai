@@ -3,7 +3,7 @@
 // Docker : `docker` est un double (variable DOCKER) qui journalise ses appels, /proc/cpuinfo est simulé.
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync, existsSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -22,6 +22,8 @@ case "$*" in
   exec*ping*) [ "\${FAKE_NEVER_READY:-0}" = "1" ] || echo 1 ;;
   exec*learnai-upgrade-seed*) echo "learnai-upgrade-seed: 2" ;;
   exec*learnai-upgrade-check*) echo "learnai-upgrade-check: \${FAKE_CHECK:-OK} fcv=7.0 users=2" ;;
+  "compose exec -T mongo mongodump"*) [ "\${FAKE_DUMP_FAILS:-0}" = "1" ] || echo "ARCHIVE-BYTES" ;;
+  info) [ "\${FAKE_DOCKER_DENIED:-0}" = "1" ] && { echo "permission denied" >&2; exit 1; } ;;
 esac
 exit 0
 `
@@ -44,7 +46,7 @@ function withBox(fn) {
     return { ...r, calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] }
   }
   try {
-    fn({ run, avx, noAvx })
+    fn({ run, avx, noAvx, dir })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -78,7 +80,39 @@ describe('scripts/deploy.sh', () => {
     const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:4.4' })
     assert.equal(r.status, 2)
     assert.match(r.stderr, /mongo-upgrade\.sh --yes/)
+    assert.match(r.stderr, /--upgrade-mongo/)
     assert.ok(!r.calls.some((c) => c.includes(' up ')), 'pile non redémarrée')
+  }))
+
+  test('--upgrade-mongo, données 4.4 et machine AVX : sauvegarde vérifiée, montée 5.0 -> 6.0 -> 7.0 puis démarrage en mongo:7', () => withBox(({ run, avx, dir }) => {
+    const backups = join(dir, 'backups')
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:4.4', BACKUP_DIR: backups, COMPOSE_PROJECT_NAME: 'learnai' }, ['--upgrade-mongo'])
+    assert.equal(r.status, 0, r.stderr)
+    const files = readdirSync(backups)
+    assert.equal(files.length, 1)
+    assert.match(files[0], /^learnai-before-mongo7-.*\.archive$/)
+    assert.equal(readFileSync(join(backups, files[0]), 'utf8').trim(), 'ARCHIVE-BYTES')
+    const dump = r.calls.findIndex((c) => c.includes('mongodump'))
+    const first = r.calls.findIndex((c) => c.endsWith('mongo:5.0'))
+    const last = r.calls.findIndex((c) => c.endsWith('mongo:7.0'))
+    assert.ok(dump >= 0 && dump < first && first < last, r.calls.join('\n'))
+    assert.equal(r.calls.at(-1), 'docker compose up -d --build')
+    assert.match(r.stdout, /image MongoDB mongo:7/)
+  }))
+
+  test('--upgrade-mongo : sauvegarde impossible => rien n\'est modifié', () => withBox(({ run, avx, dir }) => {
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:4.4', BACKUP_DIR: join(dir, 'b'), FAKE_DUMP_FAILS: '1', DEPLOY_BACKUP_TRIES: '1' }, ['--upgrade-mongo'])
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /sauvegarde impossible/)
+    assert.ok(!r.calls.some((c) => c.includes('mongo:5.0') || c.includes('up -d --build')))
+    assert.deepEqual(readdirSync(join(dir, 'b')), [])
+  }))
+
+  test('--upgrade-mongo sans AVX : reste en 4.4, aucune montée (option toujours utilisable)', () => withBox(({ run, noAvx }) => {
+    const r = run('deploy.sh', { CPUINFO: noAvx, FAKE_MONGO_IMAGE: 'mongo:4.4' }, ['--upgrade-mongo'])
+    assert.equal(r.status, 0, r.stderr)
+    assert.ok(!r.calls.some((c) => c.includes('mongodump') || c.includes('mongo:5.0')))
+    assert.match(r.stdout, /mongo:4\.4/)
   }))
 
   test('données déjà en 7 : redéploiement normal', () => withBox(({ run, avx }) => {
@@ -159,7 +193,21 @@ describe('scripts/mongo-upgrade-test.sh (montée 4.4 -> 7.0 RÉELLE avec Docker 
     assert.match(r.stderr, /AVX/)
     assert.equal(r.calls.length, 0)
     assert.match(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'), /bash scripts\/mongo-upgrade-test\.sh/)
-    assert.match(readFileSync(join(ROOT, 'devpilot-verify.sh'), 'utf8'), /MONGO_UPGRADE_TEST.*\n.*\n\s*bash "\$ROOT\/scripts\/mongo-upgrade-test\.sh"/)
+    const verify = readFileSync(join(ROOT, 'devpilot-verify.sh'), 'utf8')
+    assert.match(verify, /case "\$\{MONGO_UPGRADE_TEST:-auto\}"/)
+    assert.match(verify, /mongo-upgrade-test\.sh" --supported/)
+  }))
+
+  test('--supported (devpilot-verify, MONGO_UPGRADE_TEST=auto) : possible avec Docker accessible + AVX, sinon la raison, sans rien lancer', () => withBox(({ run, avx, noAvx }) => {
+    const ok = run('mongo-upgrade-test.sh', { CPUINFO: avx }, ['--supported'])
+    assert.equal(ok.status, 0, ok.stderr)
+    assert.deepEqual(ok.calls, ['docker info'])
+    const denied = run('mongo-upgrade-test.sh', { CPUINFO: avx, FAKE_DOCKER_DENIED: '1' }, ['--supported'])
+    assert.notEqual(denied.status, 0)
+    assert.match(denied.stderr, /permission refusée/)
+    const old = run('mongo-upgrade-test.sh', { CPUINFO: noAvx }, ['--supported'])
+    assert.notEqual(old.status, 0)
+    assert.match(old.stderr, /AVX/)
   }))
 })
 

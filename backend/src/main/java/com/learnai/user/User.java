@@ -24,6 +24,7 @@ public class User {
      * Email confirmé par le lien de vérification. {@code null} = compte créé avant la vérification
      * d'email (considéré comme vérifié) ; {@code false} = en attente de confirmation (connexion refusée).
      */
+    @Indexed(name = "ix_users_email_verified")
     private Boolean emailVerified;
 
     private Instant emailVerifiedAt;

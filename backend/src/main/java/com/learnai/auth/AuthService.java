@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 public class AuthService {
 
     private final AdminAccounts admins;
+    private final PendingAccountLimit pendingAccounts;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -33,6 +34,17 @@ public class AuthService {
                        EmailVerificationService verification, SessionService sessionService,
                        PasswordResetService passwordResets, Clock clock,
                        AdminAccounts admins) {
+        this(userRepository, passwordEncoder, jwtService, loginAttempts, verification, sessionService,
+                passwordResets, clock, admins, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       JwtService jwtService, LoginAttemptService loginAttempts,
+                       EmailVerificationService verification, SessionService sessionService,
+                       PasswordResetService passwordResets, Clock clock,
+                       AdminAccounts admins, PendingAccountLimit pendingAccounts) {
+        this.pendingAccounts = pendingAccounts;
         this.admins = admins;
         this.passwordResets = passwordResets;
         this.sessionService = sessionService;
@@ -55,6 +67,9 @@ public class AuthService {
      */
     public RegistrationResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
+        if (pendingAccounts != null) {
+            pendingAccounts.check(); // avant toute lecture du compte : même réponse que l'email existe ou non
+        }
         if (request.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
             throw new InvalidPasswordException("Password is too long.");
         }

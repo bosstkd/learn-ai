@@ -65,6 +65,7 @@ Réponses :
 | 201 | Compte créé, en attente de confirmation de l'email — **ou email déjà utilisé** (réponse identique, voir ci-dessous) | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` : email mis en file d'envoi (envoyé en arrière-plan, nouvelles tentatives si le serveur SMTP échoue ; la réponse n'attend jamais le serveur SMTP) ; `false` si la mise en file a échoué ou si le plafond global d'emails de l'application est atteint (renvoi possible plus tard) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 400 | Preuve de travail absente, incorrecte, expirée, déjà utilisée ou émise avant une hausse de la difficulté (de plus d'un bit pendant une vague d'inscriptions) | `{ "message": "The sign-up check failed or expired. Please try again.", "errors": {} }` ; aucun compte créé |
+| 503 | Trop de comptes en attente de confirmation dans toute l'application (`UNVERIFIED_ACCOUNTS_MAX`, 1000 par défaut), quel que soit l'email (aucune énumération) | `{ "message": "New sign-ups are temporarily paused. Please try again later.", "errors": {} }`, en-tête `Retry-After` (`UNVERIFIED_ACCOUNT_PURGE_INTERVAL`, secondes) ; aucun compte créé, l'exploitant est alerté (motif `signups-paused`, métrique `learnai.registration.paused`) |
 | 429 | Trop d'inscriptions ou de renvois de lien depuis la même adresse IP | `{ "message": "Too many sign-up or email requests from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
 
 Email déjà utilisé : pour ne pas révéler l'existence d'un compte (énumération), la réponse est la même 201 qu'une création (même corps, même temps de traitement : un hachage BCrypt est calculé dans les deux cas). Le compte existant n'est pas modifié (le mot de passe envoyé est ignoré) ; seul le titulaire de l'adresse est prévenu par email : nouveau lien de vérification si le compte n'est pas encore confirmé, sinon un avis « You already have a learn AI account » avec le lien de connexion et le lien « mot de passe oublié » `<APP_PUBLIC_URL>forgot-password` (au plus un par `EMAIL_VERIFICATION_RESEND_COOLDOWN`). Il n'y a plus de réponse 409.
@@ -718,6 +719,14 @@ Routes réservées aux administrateurs (comptes `ADMIN_EMAILS` et rôles accord�
 | `DELETE /api/admin/admins/{email}` | Retire le rôle accordé : 204 ; 409 `This administrator is set by ADMIN_EMAILS and cannot be removed here.` ou `You cannot remove your own administrator role.` ; 404 `This account is not an administrator.` |
 
 Un rôle accordé ou retiré s'applique aussitôt sur l'instance qui l'a traité, sur les autres au plus après `ADMIN_ROLES_CACHE_TTL` (10 s).
+
+### Adresse publique des liens des emails
+
+| Route | Rôle |
+|---|---|
+| `GET /api/admin/public-url` | `{configured, configuredLocalOnly, stored, effective, effectiveLocalOnly}` : `configured` = `APP_PUBLIC_URL`, `stored` = `{url, setBy, setAt}` choisie en ligne ou `null`, `effective` = adresse des liens (`stored` sinon `configured`), `*LocalOnly` vrai si l'hôte est la machine locale |
+| `PUT /api/admin/public-url` | Corps `{url}` : URL `http(s)://` absolue avec hôte, sans identifiants, requête ni fragment (un « / » final est ajouté) ; renvoie la même vue ; 400 `Invalid public address.` avec `errors.url` |
+| `DELETE /api/admin/public-url` | Revient à `APP_PUBLIC_URL` ; renvoie la même vue |
 
 ## GET /api/courses/assets/{fichier}
 

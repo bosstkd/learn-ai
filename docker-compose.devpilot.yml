@@ -92,10 +92,16 @@ services:
       # Canal d'alerte INDÉPENDANT du SMTP (prévient aussi quand le SMTP est en panne) : webhook entrant
       # (Slack, Mattermost, ntfy…) ; l'URL contient souvent un secret : .env uniquement. Vide = pas de webhook.
       MAIL_ALERT_WEBHOOK_URL: ${MAIL_ALERT_WEBHOOK_URL:-}
+      # Webhook injoignable : l'alerte reste en file (alert_webhook_outbox) et est renvoyée (délai doublé).
+      MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS: ${MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS:-8}
+      MAIL_ALERT_WEBHOOK_RETRY_DELAY: ${MAIL_ALERT_WEBHOOK_RETRY_DELAY:-PT1M}
+      # Plafond global de comptes en attente de confirmation (au-delà : inscriptions suspendues, exploitant alerté).
+      UNVERIFIED_ACCOUNTS_MAX: ${UNVERIFIED_ACCOUNTS_MAX:-1000}
       # Base des liens des emails : URL absolue FIXE (jamais l'en-tête Host, falsifiable ; un chemin seul est refusé
       # au démarrage). Fournir l'adresse publique de l'environnement de test (https://hôte/test/learn-ai/) ;
       # défaut : l'interface servie localement par ce service web. Sans elle, les emails restent utilisables :
-      # ils donnent aussi le CODE à coller sur les pages verify-email / reset-password de l'interface.
+      # ils donnent aussi le CODE à coller sur les pages verify-email / reset-password de l'interface, et un
+      # administrateur (ADMIN_EMAILS) peut confirmer l'adresse réelle en ligne (écran Admin, « Public address »).
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080/test/learn-ai/}
     volumes:
       - backend-secrets:/var/lib/learnai

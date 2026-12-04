@@ -19,6 +19,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,7 +32,8 @@ import org.springframework.stereotype.Component;
  *   autres emails (hors plafond global). Une alerte elle-même abandonnée n'en déclenche pas d'autre par email ;</li>
  *   <li>canal INDÉPENDANT du SMTP : webhook {@code MAIL_ALERT_WEBHOOK_URL} ({@link AlertWebhook}), mêmes motifs et
  *   même regroupement que l'email, plus le motif {@code alert-abandoned} (l'email d'alerte lui-même n'a pas pu
- *   partir : SMTP probablement en panne).</li>
+ *   partir : SMTP probablement en panne). Alerte inscrite dans une file durable ({@link AlertWebhookOutbox}) :
+ *   webhook injoignable => nouvelles tentatives, rien n'est perdu.</li>
  * </ul>
  */
 @Component
@@ -49,15 +51,19 @@ public class MailAlerts {
     private final String alertTo;
     private final Duration interval;
     private final AlertWebhook webhook;
+    private final AlertWebhookOutbox webhooks;
 
     @Autowired
     public MailAlerts(MongoTemplate mongo, Clock clock, ObjectProvider<MeterRegistry> meters,
                       @Value("${app.mail.alert.to:}") String alertTo,
                       @Value("${app.mail.alert.interval:PT1H}") Duration interval,
                       @Value("${app.mail.alert.webhook-url:}") String webhookUrl,
-                      @Value("${app.mail.alert.webhook-timeout:PT10S}") Duration webhookTimeout) {
+                      @Value("${app.mail.alert.webhook-timeout:PT10S}") Duration webhookTimeout,
+                      @Value("${app.mail.alert.webhook-max-attempts:8}") int webhookMaxAttempts,
+                      @Value("${app.mail.alert.webhook-retry-delay:PT1M}") Duration webhookRetryDelay) {
         this(mongo, clock, meters.getIfAvailable(SimpleMeterRegistry::new), alertTo, interval,
-                AlertWebhook.of(webhookUrl, webhookTimeout, clock));
+                AlertWebhook.of(webhookUrl, webhookTimeout, clock), webhookMaxAttempts, webhookRetryDelay,
+                webhookTimeout);
     }
 
     /** Sans webhook. */
@@ -65,8 +71,15 @@ public class MailAlerts {
         this(mongo, clock, meters, alertTo, interval, AlertWebhook.NONE);
     }
 
+    /** Webhook avec les nouvelles tentatives par défaut (8 tentatives, PT1M doublé). */
     public MailAlerts(MongoTemplate mongo, Clock clock, MeterRegistry meters, String alertTo, Duration interval,
                       AlertWebhook webhook) {
+        this(mongo, clock, meters, alertTo, interval, webhook, 8, Duration.ofMinutes(1), Duration.ofSeconds(10));
+    }
+
+    public MailAlerts(MongoTemplate mongo, Clock clock, MeterRegistry meters, String alertTo, Duration interval,
+                      AlertWebhook webhook, int webhookMaxAttempts, Duration webhookRetryDelay,
+                      Duration webhookTimeout) {
         if (interval.isNegative()) {
             throw new IllegalStateException("MAIL_ALERT_INTERVAL must be >= 0.");
         }
@@ -76,6 +89,8 @@ public class MailAlerts {
         this.alertTo = alertTo == null ? "" : alertTo.trim();
         this.interval = interval;
         this.webhook = webhook;
+        this.webhooks = new AlertWebhookOutbox(mongo.getCollection(AlertWebhookOutbox.COLLECTION), webhook, clock,
+                meters, webhookMaxAttempts, webhookRetryDelay, webhookTimeout);
         if (this.alertTo.isEmpty() && !webhook.configured()) {
             LOG.info("Neither MAIL_ALERT_TO nor MAIL_ALERT_WEBHOOK_URL is set: lost emails are reported by the "
                     + "metrics {} and {} and the log only.", ABANDONED_METRIC, REJECTED_METRIC);
@@ -93,7 +108,7 @@ public class MailAlerts {
         if (kind == EmailKind.OPERATOR_ALERT) {
             // Pas d'email pour une alerte perdue (même SMTP) : le webhook seul, s'il est configuré.
             if (webhook.configured() && claimAlert("alert-abandoned")) {
-                webhook.post("alert-abandoned", OperatorAlertEmail.alertAbandoned(attempts, error));
+                webhooks.send("alert-abandoned", OperatorAlertEmail.alertAbandoned(attempts, error));
             }
             return Optional.empty();
         }
@@ -107,6 +122,17 @@ public class MailAlerts {
         return alert("volume-limit", OperatorAlertEmail.volumeLimitReached(max, window.toString()));
     }
 
+    /** Nouvelles tentatives des alertes que le webhook n'a pas encore acceptées (toutes instances). */
+    @Scheduled(initialDelayString = "${app.mail.alert.webhook-poll-interval:PT30S}",
+            fixedDelayString = "${app.mail.alert.webhook-poll-interval:PT30S}")
+    public int retryWebhookAlerts() {
+        return webhooks.deliverDue();
+    }
+
+    public AlertWebhookOutbox webhookOutbox() {
+        return webhooks;
+    }
+
     public Counter abandonedCounter(EmailKind kind) {
         return Counter.builder(ABANDONED_METRIC).description("Emails abandoned after the last delivery attempt")
                 .tag("kind", kind.name()).register(meters);
@@ -117,11 +143,16 @@ public class MailAlerts {
                 .tag("kind", kind.name()).register(meters);
     }
 
+    /** Alerte d'un autre motif (ex. inscriptions suspendues) ; @return l'email d'alerte à mettre en file */
+    public Optional<OutgoingEmail> operator(String reason, String text) {
+        return alert(reason, text);
+    }
+
     private Optional<OutgoingEmail> alert(String reason, String text) {
         if ((alertTo.isEmpty() && !webhook.configured()) || !claimAlert(reason)) {
             return Optional.empty();
         }
-        webhook.post(reason, text);
+        webhooks.send(reason, text);
         if (alertTo.isEmpty()) {
             return Optional.empty();
         }

@@ -33,3 +33,6 @@ review-sheets/
 # Exports téléchargés depuis l'écran Admin (à inscrire avec course-review.py, jamais versionnés)
 /expert-confirmations.md
 /exam-edits.json
+
+# Sauvegardes faites par scripts/deploy.sh --upgrade-mongo (données personnelles)
+backups/

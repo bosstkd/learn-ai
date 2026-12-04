@@ -56,7 +56,12 @@ class AlertWebhookIntegrationTest {
     void start() throws IOException {
         mongo.remove(new Query(), OutboxEmail.class);
         mongo.getCollection(MailAlerts.COLLECTION).deleteMany(new org.bson.Document());
+        mongo.getCollection(AlertWebhookOutbox.COLLECTION).deleteMany(new org.bson.Document());
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        serve();
+    }
+
+    private void serve() {
         server.createContext("/hook", exchange -> {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             received.add(exchange.getRequestMethod() + " " + exchange.getRequestHeaders().getFirst("Content-Type")
@@ -173,5 +178,83 @@ class AlertWebhookIntegrationTest {
         assertThat(node.get("reason").asText()).isEqualTo("abandoned");
         assertThat(node.get("at").asText()).isEqualTo("2026-12-01T10:00:00Z");
         assertThat(URI.create(url()).getPort()).isPositive();
+    }
+
+    // --- Story #96 : dette « webhook d'alerte sans nouvelle tentative ». ---
+
+    private MailAlerts alerts(AlertWebhook webhook, int maxAttempts) {
+        return new MailAlerts(mongo, clock, meters, "", Duration.ofHours(1), webhook, maxAttempts,
+                Duration.ofMinutes(1), Duration.ofSeconds(2));
+    }
+
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+
+    /** Attend la fin de la tentative asynchrone : alerte en file avec {@code failures} échecs. */
+    private void awaitFailures(int failures) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < deadline) {
+            org.bson.Document doc = mongo.getCollection(AlertWebhookOutbox.COLLECTION).find().first();
+            if (doc != null && doc.getInteger("attempts", 0) == failures && !doc.containsKey("claim")) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("alerte en file avec " + failures + " échec(s) attendue");
+    }
+
+    @Test
+    void anUnreachableWebhookNoLongerLosesTheAlert() throws Exception {
+        int port = server.getAddress().getPort();
+        String hook = url();
+        server.stop(0); // webhook injoignable au moment de l'alerte
+        MailAlerts alerts = alerts(AlertWebhook.of(hook, Duration.ofSeconds(2), clock), 8);
+
+        alerts.rejected(EmailKind.VERIFICATION, 10, Duration.ofHours(1));
+        awaitFailures(1);
+        assertThat(alerts.webhookOutbox().pending()).as("alerte gardée en file").isEqualTo(1);
+        assertThat(alerts.retryWebhookAlerts()).as("pas encore due").isZero();
+
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0); // le webhook revient
+        serve();
+        clock.set(NOW.plus(Duration.ofMinutes(1)));
+        assertThat(alerts.retryWebhookAlerts()).isEqualTo(1);
+        assertThat(next()).contains("\"reason\":\"volume-limit\"")
+                .as("heure de l'alerte, pas de la tentative").contains("\"at\":\"2026-12-01T10:00:00Z\"");
+        assertThat(alerts.webhookOutbox().pending()).isZero();
+        assertThat(alerts.retryWebhookAlerts()).isZero();
+        assertThat(received.poll(200, TimeUnit.MILLISECONDS)).as("remise une seule fois").isNull();
+    }
+
+    @Test
+    void aWebhookThatKeepsFailingIsRetriedWithBackoffThenTheAlertIsAbandonedAndCounted() throws Exception {
+        status = 503;
+        MailAlerts alerts = alerts(webhook(), 3);
+
+        alerts.rejected(EmailKind.VERIFICATION, 10, Duration.ofHours(1));
+        next();
+        awaitFailures(1);
+        clock.set(NOW.plus(Duration.ofSeconds(59)));
+        assertThat(alerts.retryWebhookAlerts()).isZero();
+        assertThat(received.poll(100, TimeUnit.MILLISECONDS)).isNull();
+
+        clock.set(NOW.plus(Duration.ofMinutes(1)));
+        assertThat(alerts.retryWebhookAlerts()).isZero();
+        next();
+        awaitFailures(2);
+        clock.set(NOW.plus(Duration.ofMinutes(2))); // délai doublé : 2 min après l'échec précédent
+        alerts.retryWebhookAlerts();
+        assertThat(received.poll(100, TimeUnit.MILLISECONDS)).isNull();
+
+        clock.set(NOW.plus(Duration.ofMinutes(3)));
+        alerts.retryWebhookAlerts();
+        next();
+        assertThat(alerts.webhookOutbox().pending()).as("abandonnée après 3 tentatives").isZero();
+        assertThat(meters.counter(AlertWebhookOutbox.ABANDONED_METRIC).count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void retryDelaysDouble() {
+        assertThat(AlertWebhookOutbox.delayAfter(Duration.ofMinutes(1), 1)).isEqualTo(Duration.ofMinutes(1));
+        assertThat(AlertWebhookOutbox.delayAfter(Duration.ofMinutes(1), 4)).isEqualTo(Duration.ofMinutes(8));
     }
 }

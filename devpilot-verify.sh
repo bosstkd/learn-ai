@@ -6,8 +6,9 @@
 #                  processeur le permet (AVX), sinon 4.4 ; REAL_MONGO_VERSION pour imposer ; Linux x86_64/aarch64 et
 #                  macOS ; télécharge mongod une fois dans .cache/mongodb), exécutés dès que la plate-forme le permet,
 #                  sinon sautés avec la raison. REAL_MONGO=1 : exigés ; REAL_MONGO=0 : sautés.
-# MONGO_UPGRADE_TEST=1 : ajoute la montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh ;
-#                  exige Docker et AVX ; toujours exécutée par la CI).
+# MONGO_UPGRADE_TEST=auto (défaut) : montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh),
+#                  exécutée dès que la machine le permet (Docker accessible + AVX), sinon sautée avec la raison ;
+#                  1 : exigée ; 0 : sautée. Toujours exécutée par la CI.
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
 #                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py).
 # E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
@@ -69,10 +70,19 @@ case "${REAL_MONGO:-auto}" in
   *) echo "REAL_MONGO doit valoir auto, 1 ou 0 (reçu : $REAL_MONGO)" >&2; exit 2 ;;
 esac
 
-if [ "${MONGO_UPGRADE_TEST:-0}" = "1" ]; then
-  echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=1) =="
-  bash "$ROOT/scripts/mongo-upgrade-test.sh"
-fi
+case "${MONGO_UPGRADE_TEST:-auto}" in
+  1) echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=1) =="
+    bash "$ROOT/scripts/mongo-upgrade-test.sh" ;;
+  auto)
+    if UPGRADE_REASON="$(bash "$ROOT/scripts/mongo-upgrade-test.sh" --supported 2>&1)"; then
+      echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=auto) =="
+      bash "$ROOT/scripts/mongo-upgrade-test.sh"
+    else
+      echo "(montée de version MongoDB réelle SAUTÉE : $UPGRADE_REASON ; elle tourne dans la CI)"
+    fi ;;
+  0) echo "(MONGO_UPGRADE_TEST=0 : montée de version MongoDB réelle SAUTÉE)" ;;
+  *) echo "MONGO_UPGRADE_TEST doit valoir auto, 1 ou 0 (reçu : $MONGO_UPGRADE_TEST)" >&2; exit 2 ;;
+esac
 
 case "${E2E:-auto}" in
   1)
