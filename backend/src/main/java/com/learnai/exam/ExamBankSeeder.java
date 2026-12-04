@@ -29,7 +29,8 @@ import org.springframework.stereotype.Component;
  *   <li>fichier modifié ET question modifiée en base (story #101) : contenu identique => correction ADOPTÉE par le
  *   fichier ; sinon FUSION à trois voies ({@link ExamQuestionMerge}) avec la version du fichier importée en dernier
  *   (journal) : les champs modifiés seulement en base sont gardés, un conflit est tranché pour le fichier relu (WARN) ;
- *   sans version de base connue : le fichier l'emporte (WARN) ;</li>
+ *   sans version de base connue : le fichier l'emporte (WARN) ; story #102 : chaque conflit est inscrit dans
+ *   {@code exam_merge_conflicts} ({@link ExamMergeConflict}) pour l'ARBITRAGE d'un administrateur ;</li>
  *   <li>retirée du fichier : supprimée si elle venait d'un fichier ; une question SAISIE en base (sans empreinte)
  *   est gardée.</li>
  * </ul>
@@ -51,9 +52,12 @@ public class ExamBankSeeder implements ApplicationRunner {
     private final ExamQuestionRevisionRepository revisions;
     private final RoadmapCatalog structure;
     private final Clock clock;
+    private final ExamMergeConflictRepository conflicts;
 
     public ExamBankSeeder(ExamCatalog catalog, ExamQuestionRepository repository,
-                          ExamQuestionRevisionRepository revisions, RoadmapCatalog structure, Clock clock) {
+                          ExamQuestionRevisionRepository revisions, RoadmapCatalog structure, Clock clock,
+                          ExamMergeConflictRepository conflicts) {
+        this.conflicts = conflicts;
         this.catalog = catalog;
         this.repository = repository;
         this.revisions = revisions;
@@ -70,11 +74,12 @@ public class ExamBankSeeder implements ApplicationRunner {
      * Écritures décidées par un import (pur). {@code mergedEdits} : question modifiée en base fusionnée sans conflit
      * avec la nouvelle version du fichier ; {@code adoptedEdits} : la nouvelle version du fichier reprend la
      * correction faite en base ; {@code overwrittenEdits} : identifiant -> champs de la base perdus au profit du
-     * fichier (conflit, ou {@code *} sans version de base) ; {@code journal} : versions à inscrire au journal.
+     * fichier (conflit, ou {@code *} sans version de base) ; {@code journal} : versions à inscrire au journal ;
+     * {@code conflicts} (story #102) : conflits à soumettre à l'arbitrage d'un administrateur (champs réels perdus).
      */
     public record Plan(List<ExamQuestion> write, List<String> delete, List<String> keptEdits,
                        List<String> mergedEdits, List<String> adoptedEdits, Map<String, List<String>> overwrittenEdits,
-                       List<ExamQuestionRevision> journal) {
+                       List<ExamQuestionRevision> journal, List<ExamMergeConflict> conflicts) {
     }
 
     /** Import sans journal (tests) : aucune version de base connue. */
@@ -95,6 +100,7 @@ public class ExamBankSeeder implements ApplicationRunner {
         List<String> adopted = new ArrayList<>();
         Map<String, List<String>> overwritten = new LinkedHashMap<>();
         Map<String, ExamQuestionRevision> journal = new LinkedHashMap<>();
+        List<ExamMergeConflict> conflicts = new ArrayList<>();
         for (ExamQuestion file : wanted) {
             ExamQuestion stored = existing.get(file.id());
             boolean fromDatabase = stored != null && (stored.editedInDatabase() || stored.sourceSha256() == null);
@@ -121,6 +127,7 @@ public class ExamBankSeeder implements ApplicationRunner {
             ExamQuestionRevision base = journaled.get(ExamQuestionRevision.idOf(stored.id(), stored.sourceSha256()));
             if (base == null) {
                 overwritten.put(file.id(), List.of("*"));
+                conflicts.add(ExamMergeConflict.of(stored, file, ExamQuestionMerge.changedFields(file, stored), now));
                 write.add(file);
                 continue;
             }
@@ -129,6 +136,7 @@ public class ExamBankSeeder implements ApplicationRunner {
                 merged.add(file.id());
             } else {
                 overwritten.put(file.id(), result.conflicts());
+                conflicts.add(ExamMergeConflict.of(stored, result.merged(), result.conflicts(), now));
             }
             write.add(result.merged());
         }
@@ -145,7 +153,7 @@ public class ExamBankSeeder implements ApplicationRunner {
                 .sorted(Comparator.comparing(ExamQuestion::id))
                 .forEach(q -> note(journal, journaled, q, ExamQuestionRevision.Origin.DATABASE, now));
         return new Plan(write, removed.stream().map(ExamQuestion::id).toList(), keptEdits, merged, adopted,
-                overwritten, List.copyOf(journal.values()));
+                overwritten, List.copyOf(journal.values()), List.copyOf(conflicts));
     }
 
     private static void note(Map<String, ExamQuestionRevision> journal, Map<String, ExamQuestionRevision> journaled,
@@ -176,13 +184,17 @@ public class ExamBankSeeder implements ApplicationRunner {
         if (!plan.delete().isEmpty()) {
             repository.deleteAllById(plan.delete());
         }
+        if (!plan.conflicts().isEmpty()) {
+            conflicts.saveAll(plan.conflicts()); // arbitrage par un administrateur (écran Admin)
+        }
         if (!plan.write().isEmpty() || !plan.delete().isEmpty()) {
             structure.evict(); // durée des examens (lue en base) dans le cache de structure
         }
         if (!plan.overwrittenEdits().isEmpty()) {
             log.warn("Exam question bank: {} question(s) edited in the database conflict with a new version of their "
-                    + "exam file, which wins (the database version is kept in exam_question_revisions; report it "
-                    + "in the file with scripts/course-review.py adopt): {}", plan.overwrittenEdits().size(),
+                    + "exam file, which wins (the database version is kept in exam_question_revisions; an administrator "
+                    + "can restore it field by field in the Admin screen, then report it in the file with "
+                    + "scripts/course-review.py adopt): {}", plan.overwrittenEdits().size(),
                     plan.overwrittenEdits());
         }
         if (!plan.mergedEdits().isEmpty() || !plan.adoptedEdits().isEmpty()) {

@@ -12,16 +12,20 @@ Commandes :
                               chaque lien question -> section confirmés un par un ; story #98 : aussi chaque point
                               clé et chaque flashcard rédigée ; inscrits dans « humanConfirmations ») ; avec
                               plusieurs cours, --sheet désigne un DOSSIER de fiches
-  check [--require-human]     code 1 si une entrée manque ou n'est plus à jour ; avec --require-human (diffusion
+  check [--require-human]     code 1 si une entrée manque ou n'est plus à jour (ou si le rapport de tri versionné ne
+                              couvre plus un lien actuel : régénérez-le, voir docs/05) ; avec --require-human (diffusion
                               publique), aussi si un cours n'a pas été relu par un humain ou si ses affirmations
                               vrai/faux, ses liens question -> section, ses points clés et ses flashcards rédigées
                               n'ont pas tous été confirmés
   sheet --items [<courseId>...] [--out DOSSIER] [--limit N] [--triage RAPPORT]
                               story #99 : UNE fiche (items.md) des affirmations vrai/faux et des liens question ->
                               section pas encore confirmés, une case par élément, portant son empreinte ; story #101 :
-                              liens les plus DOUTEUX d'abord (rapport de tri backend/target/section-link-triage.json
-                              écrit par ExamQualityTest : proximité de sens et termes communs, section la plus
-                              proche), --limit N = lot des N éléments prioritaires
+                              liens les plus DOUTEUX d'abord (rapport de tri écrit par ExamQualityTest : proximité
+                              de sens et termes communs, section la plus proche ; story #102 : rapport VERSIONNÉ
+                              backend/src/test/resources/section-link-triage.json, lu sans build, et
+                              backend/target/section-link-triage.json s'il existe ; un lien absent du rapport ou
+                              modifié depuis est ESTIMÉ ici par les termes communs), --limit N = lot des N éléments
+                              prioritaires
   confirm --sheet FICHE --reviewer NOM [--date AAAA-MM-JJ]
                               story #99 : inscrit dans « itemConfirmations » chaque élément COCHÉ de la fiche
                               « sheet --items » (confirmation partielle possible) ; un élément reste confirmé tant
@@ -98,6 +102,65 @@ ITEM_CHECKS = {
 ITEM_TOKEN = re.compile(r"\{(tf|link):([a-z0-9-]+):([A-Za-z0-9_-]+):([0-9a-f]{64})\}")
 # Un relecteur humain est nommé : pas de mention d'une IA (« IA », « AI », « assistée »...).
 AI_MENTION = re.compile(r"\b(IA|AI|assist[ée]e?|assisted|LLM|GPT|Claude)\b", re.IGNORECASE)
+
+
+# Story #102 : estimation des termes communs (même calcul que le test Java SectionRelevance), pour classer un lien
+# absent du rapport de tri ou modifié depuis.
+WORD = re.compile(r"[a-z][a-z0-9_]+")
+STOP = set(("the a an and or of to in is are be was were for on with as by"
+            " that this it its from at which what when how why does do not no can will would should could than"
+            " then into each their they them there these those more most such only also but if so very use used"
+            " using uses one two three your you we our has have had any all some other").split())
+SUFFIXES = ("ization", "isation", "ations", "ation", "ings", "ing", "ies", "es", "ed", "ly", "s")
+TRIAGE_REPORTS = ("backend/target/section-link-triage.json", "backend/src/test/resources/section-link-triage.json")
+SHIPPED_TRIAGE = TRIAGE_REPORTS[1]
+
+
+def stem(word):
+    for suffix in SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            return word[:-len(suffix)]
+    return word
+
+
+def terms(text):
+    return {stem(w) for w in WORD.findall(text.lower()) if len(w) >= 4 and w not in STOP}
+
+
+def question_terms(q):
+    if q.get("type") == "SHORT_ANSWER":
+        answer = " ".join(q.get("acceptedAnswers", []))
+    elif q.get("type") == "TRUE_FALSE":
+        answer = ""
+    else:
+        answer = next((o["label"] for o in q.get("options", []) if o.get("id") == q.get("correctOptionId")), "")
+    return terms(q.get("prompt", "") + " " + answer + " " + q.get("explanation", ""))
+
+
+def section_texts(path):
+    """Texte (titre compris) de chaque section « ## » du cours, découpé comme section_titles."""
+    texts, fence = [], False
+    if not path.exists():
+        return texts
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            fence = not fence
+        if not fence and line.startswith("## "):
+            texts.append([line[3:].strip()])
+        elif texts:
+            texts[-1].append(line)
+    return ["\n".join(t) for t in texts]
+
+
+def shared_terms_estimate(question, texts):
+    """(part des termes communs de la section liée rapportée à la meilleure section, section la plus proche)."""
+    wanted = question_terms(question)
+    scores = [len(terms(t) & wanted) for t in texts]
+    best = max(scores, default=0)
+    order = question.get("section") or 0
+    linked = scores[order - 1] if 0 < order <= len(scores) else 0
+    closest = scores.index(best) + 1 if scores else None
+    return (round(linked / best, 3) if best > 0 else 0.0), closest
 
 
 def section_titles(path):
@@ -274,38 +337,61 @@ class Register:
         return not any(self.unconfirmed(course_id).values())
 
     def triage(self, path=None):
-        """Story #101 : rapport de tri des liens (target/section-link-triage.json, écrit par ExamQualityTest) :
-        {(courseId, questionId): entrée} pour les liens dont l'empreinte est celle du contenu actuel."""
-        path = Path(path) if path else self.root / "backend/target/section-link-triage.json"
-        if not path.exists():
-            return {}
-        try:
-            links = json.loads(path.read_text(encoding="utf-8")).get("links", [])
-        except (ValueError, AttributeError):
-            return {}
+        """Rapport de tri des liens écrit par ExamQualityTest : {(courseId, questionId): entrée} pour les liens dont
+        l'empreinte est celle du contenu actuel. Story #102 : sans --triage, le rapport du dernier build
+        (backend/target/) puis le rapport VERSIONNÉ (backend/src/test/resources/), disponible sans build."""
+        paths = [Path(path)] if path else [self.root / p for p in TRIAGE_REPORTS]
         found = {}
-        for link in links:
-            course_id, qid = link.get("courseId"), link.get("questionId")
-            if course_id not in self.course_ids():
+        for report in paths:
+            if not report.exists():
                 continue
-            current = self.items(course_id).get(("link", qid))
-            if current is not None and current[0] == link.get("sha256"):
-                found[(course_id, qid)] = link
+            try:
+                links = json.loads(report.read_text(encoding="utf-8")).get("links", [])
+            except (ValueError, AttributeError):
+                continue
+            for link in links:
+                course_id, qid = link.get("courseId"), link.get("questionId")
+                if (course_id, qid) in found or course_id not in self.course_ids():
+                    continue
+                current = self.items(course_id).get(("link", qid))
+                if current is not None and current[0] == link.get("sha256"):
+                    found[(course_id, qid)] = link
         return found
+
+    def estimate(self, course_id, qid):
+        """Story #102 : lien absent du rapport de tri (ou modifié depuis) : estimation par les termes communs."""
+        question = self.items(course_id)[("link", qid)][1]
+        ratio, closest = shared_terms_estimate(question, section_texts(self.courses / f"{course_id}.md"))
+        return {"sharedTermsRatio": ratio, "closestSection": closest, "estimated": True}
+
+    def stale_triage(self):
+        """Liens actuels que le rapport de tri VERSIONNÉ ne couvre pas (absent ou empreinte périmée) ; [] sans
+        rapport versionné."""
+        if not (self.root / SHIPPED_TRIAGE).exists():
+            return []
+        covered = self.triage(self.root / SHIPPED_TRIAGE)
+        return [f"{course_id}/{qid}" for course_id in self.course_ids() for kind, qid in self.items(course_id)
+                if kind == "link" and (course_id, qid) not in covered]
 
     def items_sheet(self, course_ids, triage=None, limit=None):
         """Fiche unique (story #99) des affirmations vrai/faux et des liens question -> section pas encore
         confirmés : une case par élément, avec son empreinte ; cochez ce que vous avez vérifié (partiel possible).
         Story #101 : les liens sont classés du plus DOUTEUX au plus sûr d'après le rapport de tri (analyse
-        approchée : elle ordonne le travail, l'expert tranche) ; --limit = les N éléments prioritaires."""
-        triage = triage or {}
+        approchée : elle ordonne le travail, l'expert tranche) ; --limit = les N éléments prioritaires.
+        Story #102 : un lien que le rapport ne couvre pas (ajouté ou modifié depuis) est classé d'après une
+        estimation par les termes communs, au lieu de retomber dans l'ordre des fichiers."""
+        triage = dict(triage or {})
+        for course_id in course_ids:
+            for qid in self.unconfirmed(course_id)["sectionLinks"]:
+                if (course_id, qid) not in triage:
+                    triage[(course_id, qid)] = self.estimate(course_id, qid)
         pending = []
         for course_rank, course_id in enumerate(course_ids):
             left = self.unconfirmed(course_id)
             for qid in left["sectionLinks"]:
-                link = triage.get((course_id, qid))
-                priority = (0, link["meaningRatio"]) if link else (2, 0)
-                pending.append((priority, course_rank, course_id, "link", qid))
+                link = triage[(course_id, qid)]
+                ratio = link["sharedTermsRatio"] if link.get("estimated") else link["meaningRatio"]
+                pending.append(((0, ratio), course_rank, course_id, "link", qid))
             for qid in left["trueFalseStatements"]:
                 pending.append(((1, 0), course_rank, course_id, "tf", qid))
         pending.sort(key=lambda p: (p[0], p[1]))
@@ -341,8 +427,12 @@ class Register:
                     link = triage.get((course_id, qid))
                     if link:
                         closest = link.get("closestSection")
-                        hint = (f"Automatic check (approximate): closeness in meaning {link['meaningRatio']:.2f} of "
-                                f"the closest section, shared terms {link.get('sharedTermsRatio', 0):.2f}")
+                        if link.get("estimated"):
+                            hint = ("Automatic check (rough estimate, the triage report does not cover this link "
+                                    f"yet): shared terms {link['sharedTermsRatio']:.2f} of the closest section")
+                        else:
+                            hint = (f"Automatic check (approximate): closeness in meaning {link['meaningRatio']:.2f} "
+                                    f"of the closest section, shared terms {link.get('sharedTermsRatio', 0):.2f}")
                         if closest and closest != order:
                             other = titles[closest - 1] if 0 < closest <= len(titles) else "?"
                             hint += f"; closest section: {closest}. {other}"
@@ -617,8 +707,9 @@ def main(argv):
     sht.add_argument("--out", default=None, help="dossier de sortie (défaut : <dépôt>/review-sheets)")
     sht.add_argument("--items", action="store_true", help="une seule fiche (items.md) des vrai/faux et liens à confirmer un par un")
     sht.add_argument("--triage", default=None,
-                     help="rapport de tri des liens (défaut : backend/target/section-link-triage.json, écrit par "
-                          "les tests du backend) : liens les plus douteux d'abord")
+                     help="rapport de tri des liens (défaut : backend/target/section-link-triage.json puis le "
+                          "rapport versionné backend/src/test/resources/section-link-triage.json) : liens les plus "
+                          "douteux d'abord")
     sht.add_argument("--limit", type=int, default=None, help="--items : seulement les N éléments prioritaires")
     cnf = sub.add_parser("confirm")
     cnf.add_argument("--sheet", required=True)
@@ -701,6 +792,12 @@ def main(argv):
         elif args.command == "check" and args.require_human and not register.confirmed(course_id):
             problems.append(f"{course_id}: true/false statements, question-to-section links, key takeaways or "
                             "authored flashcards not confirmed by the human review (record it again with --sheet)")
+    if args.command == "check":
+        stale = register.stale_triage()
+        if stale:
+            problems.append(f"{SHIPPED_TRIAGE} does not cover {len(stale)} current link(s) ({', '.join(stale[:5])}"
+                            + (", ..." if len(stale) > 5 else "") + "): regenerate it with LEARNAI_UPDATE_TRIAGE=1 "
+                            "mvn -pl backend -am test -Dtest=ExamQualityTest -Dsurefire.failIfNoSpecifiedTests=false")
     total = len(register.course_ids())
     print(f"{human}/{total} course(s) reviewed by a human in their current version.")
     print(f"Awaiting a human confirmation: {pending['trueFalseStatements']} true/false statement(s), "

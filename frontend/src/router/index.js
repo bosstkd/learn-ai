@@ -17,6 +17,7 @@ const CourseView = () => import('../views/CourseView.vue')
 const ExamView = () => import('../views/ExamView.vue')
 const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
 const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
+const AdminView = () => import('../views/AdminView.vue')
 
 export const routes = [
   { path: '/', redirect: { name: 'roadmap' } },
@@ -38,6 +39,8 @@ export const routes = [
   { path: '/courses/:courseId/exam', name: 'exam', component: ExamView, meta: { requiresAuth: true } },
   // Révision du jour des flashcards (répétition espacée SM-2) de la roadmap choisie.
   { path: '/reviews', name: 'reviews', component: FlashcardReviewView, meta: { requiresAuth: true } },
+  // Administration de la banque d'examen (story #102) : comptes administrateurs seulement (le serveur vérifie aussi).
+  { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
@@ -101,6 +104,7 @@ export function installGuards(router, pinia) {
       return { name: 'login', query: to.fullPath !== '/roadmap' ? { redirect: to.fullPath } : {} }
     }
     if (to.meta.guestOnly && auth.isAuthenticated) return { name: 'roadmap' }
+    if (to.meta.requiresAdmin && !auth.user?.admin) return { name: 'roadmap' }
     return true
   })
   return router

@@ -93,6 +93,23 @@ public class ApiExceptionHandler {
     }
 
     /** 409 : l'envoi ne correspond pas au dernier tirage de l'examen ; l'interface le recharge. */
+    /** Administration de la banque d'examen (story #102). */
+    @ExceptionHandler({com.learnai.exam.ExamQuestionNotFoundException.class,
+            com.learnai.exam.ExamMergeConflictNotFoundException.class})
+    public ResponseEntity<ApiError> handleExamAdminNotFound(RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(com.learnai.exam.StaleExamEditException.class)
+    public ResponseEntity<ApiError> handleStaleExamEdit(com.learnai.exam.StaleExamEditException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(com.learnai.exam.InvalidExamQuestionException.class)
+    public ResponseEntity<ApiError> handleInvalidExamQuestion(com.learnai.exam.InvalidExamQuestionException e) {
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), e.getErrors()));
+    }
+
     @ExceptionHandler(com.learnai.exam.StaleExamException.class)
     public ResponseEntity<ApiError> handleStaleExam(com.learnai.exam.StaleExamException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage(), Map.of()));

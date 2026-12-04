@@ -316,3 +316,42 @@ export function reviewFlashcard(cardId, rating) {
     method: 'POST', body: JSON.stringify({ rating }), headers: timeZoneHeaders()
   })
 }
+
+// --- Administration de la banque d'examen (story #102, rôle administrateur : ADMIN_EMAILS) ---
+
+const adminQuestionPath = (courseId, questionId) =>
+  `admin/exams/questions/${encodeURIComponent(courseId)}/${encodeURIComponent(questionId)}`
+const adminConflictPath = (courseId, questionId) =>
+  `admin/exams/conflicts/${encodeURIComponent(courseId)}/${encodeURIComponent(questionId)}`
+
+/** Modifications faites en base à reporter dans les fichiers relus : {count, edits[]} (export de `adopt`). */
+export function getAdminExamEdits() {
+  return request('admin/exams/edits', { method: 'GET' })
+}
+
+/** Conflits de fusion à arbitrer : [{courseId, questionId, detectedAt, current, fields[{name, file, database}]}]. */
+export function getAdminExamConflicts() {
+  return request('admin/exams/conflicts', { method: 'GET' })
+}
+
+/** Arbitre un conflit : champs dont la version faite en base est rétablie ; renvoie la question. */
+export function resolveAdminExamConflict(courseId, questionId, keepDatabase) {
+  return request(adminConflictPath(courseId, questionId), { method: 'POST', body: JSON.stringify({ keepDatabase }) })
+}
+
+/** Écarte un conflit (le fichier relu reste ; la version faite en base reste au journal). */
+export function dismissAdminExamConflict(courseId, questionId) {
+  return request(adminConflictPath(courseId, questionId), { method: 'DELETE' })
+}
+
+/** Question en base (format fichier), son empreinte et ses versions journalisées. */
+export function getAdminExamQuestion(courseId, questionId) {
+  return request(adminQuestionPath(courseId, questionId), { method: 'GET' })
+}
+
+/** Enregistre une nouvelle version (journalisée) ; 409 si la version affichée (`fingerprint`) a changé. */
+export function saveAdminExamQuestion(courseId, questionId, fingerprint, question) {
+  return request(adminQuestionPath(courseId, questionId), {
+    method: 'PUT', body: JSON.stringify({ fingerprint, question })
+  })
+}

@@ -688,6 +688,19 @@ Répétition le jour même (SM-2 d'origine) : une carte notée `AGAIN` ou `HARD`
 
 `dueAt` est minuit (fuseau effectif de l'apprenant, voir plus haut, sinon `FLASHCARDS_DAY_ZONE`, UTC par défaut) du jour de la révision + `intervalDays` jours.
 
+## Administration de la banque d'examen
+
+Routes réservées aux comptes administrateurs (`ADMIN_EMAILS`) : 401 sans session, 403 `Access denied.` pour un autre compte. Les questions sont au format des fichiers d'examen (`{id, type?, prompt, options?, correctOptionId?, acceptedAnswers?, explanation, section?, formerIds?}`). `GET /api/auth/me` et le corps de connexion renvoient `user.admin` (booléen).
+
+| Route | Effet |
+|---|---|
+| `GET /api/admin/exams/edits` | Questions qui diffèrent de leur fichier relu : `{count, edits[{courseId, questionId, kind (edited\|database-only), base, edited, changedFields, fingerprint, firstSeenAt}]}` (même document que `/actuator/examedits`, entrée de `course-review.py adopt`) |
+| `GET /api/admin/exams/conflicts` | Conflits de fusion à arbitrer : `[{courseId, questionId, detectedAt, current, fields[{name, file, database}]}]` ; `current` faux = question modifiée depuis (seulement à écarter) |
+| `POST /api/admin/exams/conflicts/{courseId}/{questionId}` | Corps `{keepDatabase: [champs]}` : ces champs reprennent la version faite en base, les autres gardent le fichier ; renvoie la question (comme ci-dessous). 404 `Merge conflict not found.`, 409 `This merge conflict is no longer current, please reload it.`, 400 `Invalid exam question.` (`errors.keepDatabase` champ hors conflit, `errors.question` version incohérente) |
+| `DELETE /api/admin/exams/conflicts/{courseId}/{questionId}` | Écarte le conflit (le fichier reste) : 204, 404 si absent |
+| `GET /api/admin/exams/questions/{courseId}/{questionId}` | `{courseId, questionId, question, fingerprint, sourceSha256, editedInDatabase, revisions[{fingerprint, origin (FILE\|DATABASE), recordedAt, question}]}` (versions journalisées, la plus récente d'abord) ; 404 `Exam question not found.` |
+| `PUT /api/admin/exams/questions/{courseId}/{questionId}` | Corps `{fingerprint, question}` : enregistre la nouvelle version (journalisée avant écriture ; identifiant, position et empreinte de fichier inchangés). 409 `This question changed meanwhile, please reload it.` si `fingerprint` n'est plus celle en base ; 400 `Invalid exam question.` (`errors.question` : règle enfreinte, `errors.type`, `errors.id`) |
+
 ## GET /api/courses/assets/{fichier}
 
 Images utilisées dans le contenu des cours (ex. `/api/courses/assets/vector-addition.svg`). Publique (chargée par les balises `<img>`, pour lesquelles aucune authentification n'est demandée), mise en cache une heure. 404 si le fichier n'existe pas.

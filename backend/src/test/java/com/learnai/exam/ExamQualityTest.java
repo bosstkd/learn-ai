@@ -195,6 +195,38 @@ class ExamQualityTest {
         if (!java.nio.file.Files.isDirectory(target)) {
             return;
         }
+        new ObjectMapper().writerWithDefaultPrettyPrinter()
+                .writeValue(target.resolve("section-link-triage.json").toFile(), triageReport(semantics, true));
+    }
+
+    /** Rapport de tri VERSIONNÉ (story #102), lu par {@code course-review.py} sans build. */
+    static final java.nio.file.Path SHIPPED_TRIAGE = java.nio.file.Path.of("src/test/resources/section-link-triage.json");
+
+    /**
+     * Story #102 : le rapport de tri est LIVRÉ avec le dépôt (le script de relecture le lit sans build) et doit
+     * correspondre au contenu actuel : toute modification d'un cours ou d'un examen exige de le régénérer
+     * ({@code LEARNAI_UPDATE_TRIAGE=1}, voir docs/05-redaction-des-cours.md). Sans la confirmation des experts (qui
+     * change sans toucher au contenu).
+     */
+    @Test
+    void theShippedTriageReportMatchesTheCurrentContent() throws IOException {
+        Map<String, Object> report = triageReport(semantics(), false);
+        ObjectMapper mapper = new ObjectMapper();
+        boolean update = "1".equals(System.getenv("LEARNAI_UPDATE_TRIAGE"))
+                || Boolean.getBoolean("learnai.update-triage");
+        if (update) {
+            java.nio.file.Files.writeString(SHIPPED_TRIAGE,
+                    mapper.writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n");
+        }
+        assertThat(java.nio.file.Files.exists(SHIPPED_TRIAGE)).as(SHIPPED_TRIAGE + " is shipped").isTrue();
+        assertThat(mapper.readTree(SHIPPED_TRIAGE.toFile())).as(SHIPPED_TRIAGE + " is out of date: regenerate it "
+                + "with LEARNAI_UPDATE_TRIAGE=1 mvn -pl backend -am test -Dtest=ExamQualityTest "
+                + "-Dsurefire.failIfNoSpecifiedTests=false (from the repository root)")
+                .isEqualTo(mapper.valueToTree(report));
+    }
+
+    private static Map<String, Object> triageReport(SectionSemantics semantics, boolean withConfirmations)
+            throws IOException {
         List<Map<String, Object>> links = new ArrayList<>();
         for (ExamDefinition exam : exams.values()) {
             List<CourseSection> sections = sectionsOf(exam.courseId());
@@ -218,15 +250,16 @@ class ExamQualityTest {
                 link.put("meaningRatio", round(sims[closest] > 0 ? sims[q.section() - 1] / sims[closest] : 0));
                 link.put("closestSection", closest + 1);
                 link.put("sharedTermsRatio", round(mostShared > 0 ? (double) shared[q.section() - 1] / mostShared : 0));
-                link.put("confirmedByAnExpert", confirmedByAnExpert(exam.courseId(), q, q.section(), sections));
+                if (withConfirmations) {
+                    link.put("confirmedByAnExpert", confirmedByAnExpert(exam.courseId(), q, q.section(), sections));
+                }
                 links.add(link);
             }
         }
         Map<String, Object> report = new java.util.LinkedHashMap<>();
         report.put("minMeaningRatio", MIN_SEMANTIC_RATIO);
         report.put("links", links);
-        new ObjectMapper().writerWithDefaultPrettyPrinter()
-                .writeValue(target.resolve("section-link-triage.json").toFile(), report);
+        return report;
     }
 
     private static double round(double value) {

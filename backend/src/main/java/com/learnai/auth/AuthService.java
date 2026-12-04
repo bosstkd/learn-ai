@@ -1,5 +1,6 @@
 package com.learnai.auth;
 
+import com.learnai.user.AdminAccounts;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class AuthService {
 
+    private final AdminAccounts admins;
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -28,7 +31,9 @@ public class AuthService {
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, LoginAttemptService loginAttempts,
                        EmailVerificationService verification, SessionService sessionService,
-                       PasswordResetService passwordResets, Clock clock) {
+                       PasswordResetService passwordResets, Clock clock,
+                       AdminAccounts admins) {
+        this.admins = admins;
         this.passwordResets = passwordResets;
         this.sessionService = sessionService;
         this.userRepository = userRepository;
@@ -168,7 +173,7 @@ public class AuthService {
         Instant startedAt = revokedBefore.truncatedTo(ChronoUnit.MILLIS).plusMillis(1);
         return new AuthResponse.Authenticated(
                 jwtService.issue(user.getId(), user.getEmail(), UUID.randomUUID().toString(), startedAt),
-                new AuthResponse.UserView(user.getId(), user.getEmail()));
+                view(user));
     }
 
     /**
@@ -212,14 +217,18 @@ public class AuthService {
 
     public AuthResponse.UserView currentUser(String userId) {
         return userRepository.findById(userId)
-                .map(u -> new AuthResponse.UserView(u.getId(), u.getEmail()))
+                .map(u -> view(u))
                 .orElse(null);
     }
 
     private AuthResponse.Authenticated toResponse(User user) {
         return new AuthResponse.Authenticated(
                 jwtService.issue(user.getId(), user.getEmail(), UUID.randomUUID().toString()),
-                new AuthResponse.UserView(user.getId(), user.getEmail()));
+                view(user));
+    }
+
+    private AuthResponse.UserView view(User user) {
+        return new AuthResponse.UserView(user.getId(), user.getEmail(), admins.isAdmin(user.getEmail()));
     }
 
     static String normalizeEmail(String email) {

@@ -1,0 +1,2404 @@
+{
+  "minMeaningRatio" : 0.5,
+  "links" : [ {
+    "courseId" : "dl-cnn",
+    "questionId" : "why",
+    "section" : 1,
+    "sha256" : "95d93a5089874d356c225dc4cf3b23ebaaf8e65fa901dd49c040b29f0e5f0735",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "pooling",
+    "section" : 3,
+    "sha256" : "8b4dfeaf3805bb2f0fe972e41d3539d4612b1b5dd6756f751f8c794ec06540b0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "filter",
+    "section" : 1,
+    "sha256" : "b078ea376f974265dd282f7d227af367b104f4485fc6ceb80aa6b4886d3868f7",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "transfer",
+    "section" : 4,
+    "sha256" : "34cd36e487c43053a7547f95f3c6fabfd31f324117c09a4cb7e2946db3559e68",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "size",
+    "section" : 2,
+    "sha256" : "e89491a5712112877b4d8a2dfaaaf4c2481343b0beaf1e87e3f2a992a30784f1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "params",
+    "section" : 2,
+    "sha256" : "9b7a0b38422fd121a3b76409bb6ce3bc2236a454625ffe5fad76cd2ec7294592",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "skip",
+    "section" : 3,
+    "sha256" : "403bf1a83d9062cdfaaef89a7034b1cacefba9f77627c7a91cfb9cbb9cb0aca2",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "augment",
+    "section" : 4,
+    "sha256" : "c75861214ced80a1e45560d41f3710b8743315cb1122c0cbeaeb99291694ae6c",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "weight-sharing",
+    "section" : 2,
+    "sha256" : "2a35cae8e22f39892cd4f1618410725e689e053c14dd22d766931e34d95dcdd5",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "receptive-field",
+    "section" : 1,
+    "sha256" : "fff1b01b8a2516448d8eadf8188c64021ced059f5aaf56119965849b88fae559",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "tf-pooling-weights",
+    "section" : 3,
+    "sha256" : "b2c63ecf3eb93ef3823c391ef41fcaa24e55fd4a275e46860eb7b1c9f01d9c73",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-cnn",
+    "questionId" : "tf-stacked-receptive-field",
+    "section" : 1,
+    "sha256" : "db85dd29c3a9cdd2fb8f776080cb74d76fc084e58ab16f557ae8899db0b6053e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "activation",
+    "section" : 2,
+    "sha256" : "013ba252e4f46791e5c661756506548ed964fe3c258c48fa33624763ab6141e9",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "relu",
+    "section" : 2,
+    "sha256" : "2c4fd722cb5c533f680a2ba965ade813b5efa7895860f4d315801ec06f13f1f0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "backprop",
+    "section" : 4,
+    "sha256" : "a87eb0e722e60c69131d5de7e052941333db1ca7dcd98f47cf906399868e291e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "loss",
+    "section" : 3,
+    "sha256" : "8af762af87c1ea0a22fd89c2fa9d70c68c9cc2205c1a16b177e062075702c4e5",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "xor",
+    "section" : 1,
+    "sha256" : "6a18b9121561cd404c8d062a440cef701f6486a8cc62c507b87899cf90585cc6",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "rate",
+    "section" : 3,
+    "sha256" : "4b5dfc07faf90c8d0ccee71309aeeb8a2f5b72a4593f7cbaebd3ba11283b0501",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "output",
+    "section" : 3,
+    "sha256" : "39fe2d3ae04c3e970e82f852f2f9a83a2ef587792bd5a217f5dd8fcc0f7e3cc0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "sigmoid",
+    "section" : 2,
+    "sha256" : "b5ebac603da8cd61bc3d0aac12999ad5fe4f1fe36876aedcec6f2ae0f64ba543",
+    "meaningRatio" : 0.972,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 0.75
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "universal-approximation",
+    "section" : 1,
+    "sha256" : "1fcdd7c1f5695a59867d3cc166113b37d8eb7efe0515909e2c51b451fa2a8210",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "epoch",
+    "section" : 3,
+    "sha256" : "ac0aea9d9b18a737a291a777662de0eda50c0ee40f0c4329abca6b4f0cab931b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "tf-relu-gradient",
+    "section" : 2,
+    "sha256" : "ae928d660cc1ecbf993b7e6d445d461137f76190ff8fa6146b969792d01a377a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-neural-networks",
+    "questionId" : "tf-descent-direction",
+    "section" : 3,
+    "sha256" : "fbe66633fc7af3c9741cca5a1cebc500075e42d07442386113e4fe5d38300d88",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "tensor",
+    "section" : 1,
+    "sha256" : "58d08d4018c49320ae8cf49c78ef9c61f3a667d840e6d3503d9e8306d3dafde4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "autograd",
+    "section" : 2,
+    "sha256" : "f20403f115db18c2d0a621da983a98707e3e9b81753e690c2b892572dff35bf0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "zero",
+    "section" : 2,
+    "sha256" : "a0c6e745170b6f27bc33cec8cb82d6420dd26e1d7af3d0e86c6a27ad31499298",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "step",
+    "section" : 4,
+    "sha256" : "2ce47628300b695fdca0fcaee09371dc437edfc34d3d138732c5c9c3e268f2a1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 0.875
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "logits",
+    "section" : 3,
+    "sha256" : "9b4b65167c51f2ac561e26c7fbaae56fa8984126049f76d024b4b54c61effeeb",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "eval",
+    "section" : 4,
+    "sha256" : "5a5ab3db5b31f43b735bd92d5fdd60d8a83f05e6ab87e0e23596373afbab73bd",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "nograd",
+    "section" : 2,
+    "sha256" : "fc5272eade401a3e9eecd3350f2af11fe55482fc3d7a15b78962afac3a4db7a8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "overfit",
+    "section" : 3,
+    "sha256" : "20ef29bd3c0cda789e83a85fca00d3b9764f4517a177be3ca79a21708b9749d1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "dataloader",
+    "section" : 4,
+    "sha256" : "736ba639757dbd350a4e9b44ae8451ebf3b4bb8397cd1062ad007e03e4b2fdb8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "detach",
+    "section" : 2,
+    "sha256" : "51fa3d5dee41163696d070667bc6257edc9d35c901c3b425c7b1b66803973c9b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "tf-grad-accumulates",
+    "section" : 2,
+    "sha256" : "b273ac376a1f0e093505d0e9185c06fb366bf92739849904a9306f3cbaaab6f1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-pytorch",
+    "questionId" : "tf-eval-no-grad",
+    "section" : 4,
+    "sha256" : "c510f2d859dcfa404f8791c61aae61f3313b870a308f472a512f95932eee356d",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "rnn",
+    "section" : 1,
+    "sha256" : "2cd099bb4f67b4a6d424a032246434553cb2398015539892e809f54147071c80",
+    "meaningRatio" : 0.655,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 0.75
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "attention",
+    "section" : 2,
+    "sha256" : "d728cb562868615cfa49f51b91e45eff6370d145b85b0fef53a6f240c2e2524d",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "qkv",
+    "section" : 2,
+    "sha256" : "eff686148c44b5fe5c5a09e573540e9fa6394771d53705894391bba52334868d",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "won",
+    "section" : 4,
+    "sha256" : "7e25d076d364ca214ba365c0d4efa51ef9d461b36ba6ec4bc78f8ba62de2b9f8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "scaling",
+    "section" : 2,
+    "sha256" : "253c5380a120f7cfaccb220758e3e4b521da760f53a3c035309d151d6fc43ea8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "causal-mask",
+    "section" : 3,
+    "sha256" : "5d6dc6ca31fe4595cfeb259cf18f510fd8c8e7e35e95c6dd61643d0521e72834",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "positions",
+    "section" : 3,
+    "sha256" : "d299cd35674aee61ed43d737b1f126ae9dc96a3d25477ab725ff69b9b33fc9b3",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "quadratic",
+    "section" : 4,
+    "sha256" : "2a27ede3c055ecbb9695879f7820aafe6ec1d1a6eab44ab4cce3956204beb7bd",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "hidden-state",
+    "section" : 1,
+    "sha256" : "5f759d8b22ab357b65f29775d3e06508411e280df2aa2bac3dca27f8d0ff5ec1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "self-attention",
+    "section" : 2,
+    "sha256" : "35cd807cdde6f1e48071b2ecc057df3352a318533558a33763903ad2cc369604",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "tf-parallel-tokens",
+    "section" : 4,
+    "sha256" : "4a75e93fc24108d85b0cc537030847c4fa95410dee29c2f014d4963ca06cb6a0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "dl-sequences-attention",
+    "questionId" : "tf-heads-share-projections",
+    "section" : 3,
+    "sha256" : "4ae41a138b4e7428bb311d88ccacac8ede4998450a2dabd5a768ecf5e6fa7b41",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 0.889
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "agent",
+    "section" : 1,
+    "sha256" : "5e2ae7f3e998f500dcc9f9bf8cf5d8d851519997669989c3552ba147e2e9659a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "tool",
+    "section" : 2,
+    "sha256" : "b3ea62ef9513854c737197647fe9ab11ca591846f997cda1a863f7cc9c3bb2b8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "loop",
+    "section" : 1,
+    "sha256" : "40827131315e4ab7c96bb010cd65bb99ce44499ca132b23ce2849a138deef27e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "safety",
+    "section" : 4,
+    "sha256" : "de24169c283c449df41fd0d99dbd75e5ab5087fc42a853b6a46589fdebcf9d18",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "workflow",
+    "section" : 1,
+    "sha256" : "daea2d8367b8140e2c54df637b1ccf93f5177c9fd725949c710439dccbaf4827",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "injection",
+    "section" : 4,
+    "sha256" : "6ab922d0600d41cc991d1592eef486d133ad874f4c7e3646115e355ecd517538",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "compound",
+    "section" : 4,
+    "sha256" : "b7da59c3fbd71f673d779ad5c791adf43704263d46c2abae5e2107b6d4c54501",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "trace",
+    "section" : 3,
+    "sha256" : "7be2067d2dd269593223129f2ed354fdc45def57b34a999a3d684c7d320c5e70",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "react-pattern",
+    "section" : 3,
+    "sha256" : "1b647fcd130b9171fc4759bdbcd98aa24d405d1760a847f8593f4a0b4c66adcf",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "least-privilege",
+    "section" : 4,
+    "sha256" : "b9686656fe711052354fe6e7d4cbbb3714ed00207b236217c689f3d6be9cc8df",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "tf-step-limit",
+    "section" : 3,
+    "sha256" : "23c9628551e0ae6485c9c88ad8ef8e8c619da9c6941a2efed0fd52a5606d8aa7",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 0.714
+  }, {
+    "courseId" : "llm-agents-tools",
+    "questionId" : "tf-more-tools",
+    "section" : 2,
+    "sha256" : "628445238632905e49c49d7b88465f898a938ee4be17b6cbbf8aee69626285bc",
+    "meaningRatio" : 0.644,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 0.8
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "embedding",
+    "section" : 1,
+    "sha256" : "854ad665ed1a6d0b18aed3a02a511045fee2c81fd0aec63672fd7e86fb93d0d9",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "search",
+    "section" : 2,
+    "sha256" : "f27a33ed324debee54c1df1dd659f96af1b4077c801fcc49d21ae03e00cc9965",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "rag",
+    "section" : 3,
+    "sha256" : "e441fd4d48bc6c17915d2f6cb61183ddce2d0fd06feb7c3c506df4082256ab7a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "chunk",
+    "section" : 3,
+    "sha256" : "c9d43cbcf8e47f19d8c368f9e3c27a50490a95582bcd4b2ef651881d36bf8d6f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "same-model",
+    "section" : 1,
+    "sha256" : "9c8a13a0e0e67fe4d42de61ab3d01a0a01ff998a4528b17093fd291577cc04fb",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "ann",
+    "section" : 2,
+    "sha256" : "eef2b08a4e7139cec27e89a39afc26fd716150f2841677c76a1200830ffb5492",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "hybrid",
+    "section" : 2,
+    "sha256" : "153901d44ba272ec9a34ec0dd96bcef0737c6919587eef8c6a5b7fe63012aab0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "recall-at-k",
+    "section" : 4,
+    "sha256" : "e81f4a43f96c25bbbc13057240ab7888913a508fbde70de6affdc3b4bda8ca8e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "cosine-similarity",
+    "section" : 1,
+    "sha256" : "494bd57321e50c56fbc4002bfcaf58daea112f55b4ae51427167bb79cecccf42",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "reranker",
+    "section" : 2,
+    "sha256" : "a34df4e7dd9e3c91d73373aa3527b7602006953ae4a071e2ec7328d37c130829",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "tf-close-meanings",
+    "section" : 1,
+    "sha256" : "8ccc775ac0fcae6851fd20b92e47896564617147002c727455536ca6447b6080",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-embeddings-rag",
+    "questionId" : "tf-rag-weights",
+    "section" : 3,
+    "sha256" : "71fa6b80b5cbe6418042af1019066ed3ef743b0039f18c551cc71d97acf3dac4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "when",
+    "section" : 1,
+    "sha256" : "84d855c2f8211add99734c5724617fff0393e959ae403c38d57601d648113293",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "data",
+    "section" : 2,
+    "sha256" : "1a620f2721ad78e6657d5ae753a0bc74c0a883bd21a2fe73bb92cd4582366433",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "lora",
+    "section" : 3,
+    "sha256" : "dc660cc888fba975d61891e5eb5bc5821b4e7ba72d412ba5994a42b7c16d0985",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "eval",
+    "section" : 4,
+    "sha256" : "37c5e474a559cd8034a8407aea91c949ebdd86654077b888adf0efc82f1c6134",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "overfitting",
+    "section" : 4,
+    "sha256" : "ec91a12c54bf30e8564454cf6255cac9707f7f2607299cf46b82d23041a58fa9",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "forgetting",
+    "section" : 4,
+    "sha256" : "d322fe38465e70ad61d3986b2cc164512d6bcf803a9321a706b70f599f576512",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "qlora",
+    "section" : 3,
+    "sha256" : "c74fb17690869d020f1435cb174e700e63feeb1e2007e5780ef74b6bcb0a0af0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "leakage",
+    "section" : 4,
+    "sha256" : "1ec02c4c7d28f3d1a373f3755803032b9d79d71cbd978600cf6596a2682b3b4b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "jsonl-format",
+    "section" : 2,
+    "sha256" : "4c11abfd9fe3edb39c2da969cbce6a0421bfed357ff4dbb0dfdc4b25b57fa34e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "adapter-files",
+    "section" : 3,
+    "sha256" : "befdc391be9d97265a656f7384d893af61af04c2e0927991d2cc01d7c7a54754",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "tf-less-than-pretraining",
+    "section" : 1,
+    "sha256" : "24e608213ec7a3f5a2e2a51d0e62b4a4e87d8c7c4e2dd0b57a66af0ff36c4dc0",
+    "meaningRatio" : 0.923,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-fine-tuning",
+    "questionId" : "tf-weekly-facts",
+    "section" : 1,
+    "sha256" : "af94b60385cda58c5e18c46b4e8496b3a335520431aa5c330b80f7b69793760f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "token",
+    "section" : 1,
+    "sha256" : "59849fd72be65aeeb993e9c32013e973ace32d29adca418070a36f17805d0ff6",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "pretrain",
+    "section" : 2,
+    "sha256" : "e548cab86a01a624a0ce098ea795c72e11ca5f54bb9970a073610e2c61b7ec38",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "context",
+    "section" : 3,
+    "sha256" : "8fa162f396edd4a91046841f5d81506a8d9d619444814d5ef0890024865ed5de",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 0.8
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "temperature",
+    "section" : 4,
+    "sha256" : "269fb280fe2377832c3f419d8cd76020a19696a7535b59ea30fa78408128940a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "letters",
+    "section" : 1,
+    "sha256" : "b1ece2b53bb9299587a484d8df1a206dbb5b4948040626aeb5ebd3e6600e5a46",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "assistant",
+    "section" : 2,
+    "sha256" : "49a48263243de60da46fa42e52570ab71fffab58b68e9826270998ab19e55a08",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "window-budget",
+    "section" : 3,
+    "sha256" : "47f05c7dda3ae6e5715f3f902aeadbc23225c5f4fd56156c3aa3aab824e3202f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "kv-cache",
+    "section" : 3,
+    "sha256" : "08cd9a9b1811ecc8f6a670cea0e0c70917d1bc9e55d6b955adadb4b8ccd77747",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "bpe",
+    "section" : 1,
+    "sha256" : "175d787422552ec0923eabe255f267d6ccb4048ce85edab38c8fe4c77749a492",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "greedy-decoding",
+    "section" : 4,
+    "sha256" : "cadc2413336761682fe821a809cec7e85996e15a19cb551de8e3c6bdbe5f65a5",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "tf-tokeniser-counts",
+    "section" : 1,
+    "sha256" : "3f7634c23d1c92a67abcd8644762abd058891af44b28e238d199ce33174449a0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-how-llms-work",
+    "questionId" : "tf-memory-between-calls",
+    "section" : 3,
+    "sha256" : "05b52f9d148009efe3e6a5ed3d5a8becb68fdd517b0c99d0d3ec902b21ac7a29",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "clear",
+    "section" : 1,
+    "sha256" : "c7bead146cb0db69ea30168f7e78336d256b053d97d001cc7bef5c62d6721ccc",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "fewshot",
+    "section" : 2,
+    "sha256" : "a93e2f3738e0f6e1fe2b01082b8738e6fa5797d004dd5b7c9f2141873eec5d85",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "structured",
+    "section" : 3,
+    "sha256" : "881098ec0036c36d07f101a886b4f4308f7ef4c83f7b97626afcda96862bf460",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "injection",
+    "section" : 4,
+    "sha256" : "4054c0dbe607674b1e8d7829a76aad69de8f2d98119be3963642c31e337dbb7b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "delimiters",
+    "section" : 1,
+    "sha256" : "c36787938f46cd587c6d5431b3b47827ac08163059ced07cd1b6f6ed00a71d6e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "step-by-step",
+    "section" : 2,
+    "sha256" : "ebd2f7c322c3b6dbec7a0b256759313a7870333077faac25dba151019fe63124",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "compare-prompts",
+    "section" : 4,
+    "sha256" : "c9e225e15b11e85e241fcd974c58f38b134070d5ed1b10cfcc25223da247dfea",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "json-mode",
+    "section" : 3,
+    "sha256" : "6d4eeb73dc30ccfc90a1060d28332b82856f38f1966a2897400e7f41e0270ee8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "zero-shot",
+    "section" : 2,
+    "sha256" : "4cdf62e4876069ddddbe24e5f63210ed92cbc9c738e218e5f1a5fba1608dcfe5",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "in-context-learning",
+    "section" : 2,
+    "sha256" : "6988c10ad965b8cc9ebd82d1b672b2d2c8d87294d3ebc84f64dd8db7fe7d5c5c",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "tf-audience",
+    "section" : 1,
+    "sha256" : "70efa04191565766d483a083c1f040f567bc1419aa81f97a45bfde8c1c638de1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 0.875
+  }, {
+    "courseId" : "llm-prompt-engineering",
+    "questionId" : "tf-injection-instruction",
+    "section" : 4,
+    "sha256" : "173ee49ba2f217e7ad1234b9056722b3dd18f75d930810839f5c25e1353b3f4c",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "deriv",
+    "section" : 1,
+    "sha256" : "64463c52478e35aa63eb6ff639665bda7acd973f6dddd09d5b4b6d62f32ea24e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "gradient",
+    "section" : 2,
+    "sha256" : "092a89e83bc33968602260aebf84e83a433d5a147f206f9b6fef9321195617f1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "chain",
+    "section" : 3,
+    "sha256" : "b1b72b2d9812a83537b9b810782a11780a09a799e44cac517860a84b0071e43d",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "lr",
+    "section" : 4,
+    "sha256" : "0403cf2bb3d522af37b8ed05f1f02fe360eb16ddd5d969a76273602676d5fe44",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "partial",
+    "section" : 2,
+    "sha256" : "a83c3146c6d930b6179ed880543034bf48072ee428266d500e03a0ef71c59da4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "finite-difference",
+    "section" : 1,
+    "sha256" : "864494078c6b04064d0e33440f4b7a7a398bb52bde6ba5bbeb6af23d33ef7a1d",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "backprop",
+    "section" : 3,
+    "sha256" : "f3b1951761f5be90949908a4e96f51554769edf65d296b041446283cdbdbd005",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "sgd",
+    "section" : 4,
+    "sha256" : "4626d9aaec18def3f3f15522246d6994106f80152f4422fa231cf0bf2cd80055",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "power-rule",
+    "section" : 1,
+    "sha256" : "12feee0e96984172a79a5e35cfbb24b535fae4b9515411b9300b5befdadb0d0b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "autodiff",
+    "section" : 3,
+    "sha256" : "03a7f05c801b41d12e6cf8b277aaa55ddf8884486dae1b6e9cbf241ac9e38d3f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "tf-flat-minimum",
+    "section" : 1,
+    "sha256" : "cbed8996a0a53d6c87e4ead132bdec1f7182c41647991d9a7668eeb74e3b87ec",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-calculus",
+    "questionId" : "tf-constant-derivative",
+    "section" : 1,
+    "sha256" : "a3431e5617886cf339d460633aa8d89eb8f1e1b5a9d0ebfee5bf74f3ff4e2ce1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "dot",
+    "section" : 2,
+    "sha256" : "6b57226c7e94b6c493b97bf01d11e069dbfbcff0810428b244ab19e481b258dd",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "orth",
+    "section" : 2,
+    "sha256" : "f86c0572ad89f0673b1e353c330253d8c08a061db0aea2917592dc87c10e8bfb",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "shape",
+    "section" : 3,
+    "sha256" : "eb3e15497cead1e938d677260864d04b2cfd272c89da3f57e013176196ff2050",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 0.333
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "cosine",
+    "section" : 2,
+    "sha256" : "507d8f34087e7b259548c06fc2cb2961b8550262d1bdb73f18b8d944448ad8c9",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "norm",
+    "section" : 1,
+    "sha256" : "4c6c50b27cbdcebb29977c072fba7857a03c0b51771c0e2a03c5cfe4412c3319",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "order",
+    "section" : 3,
+    "sha256" : "e719b451833d219812c331098799c937bb833f05d81e105da396e17c7d1fac85",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "transpose",
+    "section" : 3,
+    "sha256" : "a85cef67a12e20ad7ec9dae6dbc46aa97edc1c0f22a934ba3431748b1a196eca",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "matrix-vector",
+    "section" : 3,
+    "sha256" : "baa4354af1e75f47414aaf0628f30304477440922269cd52c2a794c3bbf2ddab",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "identity",
+    "section" : 3,
+    "sha256" : "26ac886857ced4aa9f9e99fc25d4f4b0a3d8356d1399e37c7a716278311f3b7e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "cosine-opposite",
+    "section" : 2,
+    "sha256" : "1af1c6253f69178fd84f85a161c3b934f623f14f020bb6c8f530ca92ab82f63b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "tf-self-dot",
+    "section" : 2,
+    "sha256" : "f027c838ae227ee5912d05ffdbfb8bd51e3237cdaf6ceb2062fa74a3ced34817",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-linear-algebra",
+    "questionId" : "tf-same-rows",
+    "section" : 3,
+    "sha256" : "e4556ea4f6a96864919dd95b6776b109a9f98ad06e65252807af4e9fd36456d8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "coin",
+    "section" : 1,
+    "sha256" : "65dbe5e48648855089e395c3fcbfb6d2d120498518f3dfb89d28a8d1c6d503d2",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 0.667
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "expect",
+    "section" : 2,
+    "sha256" : "a42dd79a5982dd15b54bb9ea2345c46ae1de9b919f4401cec5dbedfd8acb3fa8",
+    "meaningRatio" : 0.928,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "bayes",
+    "section" : 4,
+    "sha256" : "c37fad56923562f84073b015019ac1870b04defe6b4c2ab8769c42a567e2d17e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "normal",
+    "section" : 3,
+    "sha256" : "5bcbecf0f3d7b01957beea810c2d632678209ea0272b59cc725410316561af61",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "density",
+    "section" : 2,
+    "sha256" : "7f6995a0717c27a5f497541d55f58c1d853068ffdc787b3e148f784f64ece738",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "linearity",
+    "section" : 2,
+    "sha256" : "7fe726a61781bcc7d4318813b0dae25998cd3c05bec18e8b181a539614bb713e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "base-rate",
+    "section" : 4,
+    "sha256" : "f6c572b2b7cc06a452f5c482dbc586bc066e4b61f34c813c449e016b866fdd4a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "softmax",
+    "section" : 3,
+    "sha256" : "bbe9eb42793f5e6c3ad94d1348963b4c15e562ee82f459c712933a314fd6d4c3",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "monte-carlo",
+    "section" : 1,
+    "sha256" : "b5de3e198bd47267a6c174d0b0cc11c66ea9272fe2611f235ba6893a8d96b074",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "prior",
+    "section" : 4,
+    "sha256" : "f90537a9b0606ba3cd09b27c0b497f9c781430d5603442f9327c6f620c81a705",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "tf-sum-to-one",
+    "section" : 1,
+    "sha256" : "75ca0b5de5559e6ec042ac9b4dc543b83621f8b9d401bb365b6608b8b4de5e84",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-probability",
+    "questionId" : "tf-independent-sum",
+    "section" : 1,
+    "sha256" : "40388b92876fca33e97393468c41d9b6a7c27cc3789d61b2ee588fefa05b8430",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "median",
+    "section" : 1,
+    "sha256" : "850058734de9dce880837b1b8d5af3588627f8f7b703751c2720c924b7229c48",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "sample",
+    "section" : 2,
+    "sha256" : "6b7f200afc9ac3f3ce58b89ea829b48cdac5173965b0092388ee46c0d4785c6a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "pvalue",
+    "section" : 4,
+    "sha256" : "7aaf0325a10901dd76c0e0aa91efec073081c1555558c6976a39603467c42ed7",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "ci",
+    "section" : 3,
+    "sha256" : "903611381a3f6d4ea411a36d5f9707dcf60e3f6cc9cbe56b1100901b297ccc95",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "sqrt-n",
+    "section" : 2,
+    "sha256" : "a37b720e3ace7e51e6c8fad3f292c203dc0a831a9a467d638aeb7feb72d5842b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "bootstrap",
+    "section" : 3,
+    "sha256" : "a1e9b0a9ee8115c0bde4ace058fc1ca811bf35e5c81390805b13b7d56a4361b7",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "type-one",
+    "section" : 4,
+    "sha256" : "3e334294143f88b47de2bab4f0ecf31f42a3034af7cff1fa7d3e5d881c530891",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "multiple-tests",
+    "section" : 4,
+    "sha256" : "0d2a4318df1b3790939f42221054147c1b2186df6d4c59d47c0c9f6b1dbd28c6",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "p-hacking",
+    "section" : 4,
+    "sha256" : "6318e972cc31f313d0aa31b39a7e3af2eb82e5bb6cdeccb4113ca60f545900d1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "power",
+    "section" : 4,
+    "sha256" : "d8374c2473a96c13d45c1e01b0aecfe5bc8c9991bfc22b538d09dbb39db8f4e6",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "tf-sd-unit",
+    "section" : 1,
+    "sha256" : "5cc8fa914d40362339b6890b236f3a5c4515436ac173b11a61a7559376ebfe31",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "math-statistics",
+    "questionId" : "tf-p-value-meaning",
+    "section" : 4,
+    "sha256" : "7291c30c22adb271d2ac38e6ba5697952abf56d6a1e6b433015c859ad9ff4292",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "supervised",
+    "section" : 2,
+    "sha256" : "2887a56bc1172998c888ca16edc20de4423ea5c49342d237749ed1cb8e7da11b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "overfit",
+    "section" : 3,
+    "sha256" : "8e5b96f8dbbba317216f2faa3553561476d4ac4b6ba2c8b034a5af29d494fa73",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "bias",
+    "section" : 3,
+    "sha256" : "e926a4b55e2ab82b429f1c549a8030de6fb673ca9aff69d0ebeaadabbbc65d1f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "regularisation",
+    "section" : 4,
+    "sha256" : "144803ec2882f0a3c684a7532a164606518dde0caf73ef9763b763f177f63df3",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "hyperparameter",
+    "section" : 1,
+    "sha256" : "b6b0d3fe99ca137cf8347b667053ce8e50f8a346b294995dfae0cc3bf7607b58",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "regression-task",
+    "section" : 2,
+    "sha256" : "03b0338ac83eefdc66b0463aa51a39eb1b3fd47ee5e4261e714e40e76bd352be",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "self-supervised",
+    "section" : 2,
+    "sha256" : "0172f1c995f06098acb99a7a45dc24f7be4ded2887d9b7ba153b5c4a51456033",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "lambda",
+    "section" : 4,
+    "sha256" : "d768cd9729501f29c395672414a65742f26ff269b3c70880b93d99dedbed71f8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "reinforcement-learning",
+    "section" : 2,
+    "sha256" : "4b70b1b8f5e62d33ab689d1efae5b1d0b030da9ebf8fcd146002e1345aa519bf",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "learning-curve",
+    "section" : 4,
+    "sha256" : "39d87920eee60078a78f57b2d58d7e345941cf199505ec0bdb3a8233b630debf",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "tf-labels",
+    "section" : 2,
+    "sha256" : "7921179b146072a33475978ac7b28c6b1be7cc7bacd1c71f8cf7a02bbe791742",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-fundamentals",
+    "questionId" : "tf-more-features",
+    "section" : 3,
+    "sha256" : "a22b16ea56c7d0912630dd6de735d3ed0622d892049bb7fd3792778d4427a9a4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 0.8
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "test",
+    "section" : 2,
+    "sha256" : "920be5dac9b475287209a44438eb5a98f516d7f59a8ae4db8974d2a3024e22d9",
+    "meaningRatio" : 0.599,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 0.8
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "cv",
+    "section" : 3,
+    "sha256" : "760226d3093c204a3ba7062851431cf1bdbe0ed8f67ebe66f9a3e0dd23fe2415",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "imbalanced",
+    "section" : 4,
+    "sha256" : "327d55e89f98c1fb548042631b9c3ca82607d322c965cc4a36acc3d04294f441",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "recall",
+    "section" : 4,
+    "sha256" : "b7e4efbd56049b056430423dd05bd966399ced8f44159cd2c1eae556953efad4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "leakage",
+    "section" : 2,
+    "sha256" : "63521e8af551a96231e23162af8eaddc63e606bb9f2f9a66903f120b7b1cbdf1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "time-split",
+    "section" : 2,
+    "sha256" : "ce5a1931bf886834c3ad4e101f1a4fdebedcf68e088bca0908f782fc564f860f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "precision",
+    "section" : 4,
+    "sha256" : "1f82cbb39dda45f31ab074a367a83ce36dca121c0611d02e7e13c4c4e5b8b186",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "rmse",
+    "section" : 4,
+    "sha256" : "e2ab29f3f5268fe3568a4589301e22687f2e9295b08df132becbb8e81abb390c",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "stratify-argument",
+    "section" : 2,
+    "sha256" : "badd4ae113a63fd6a65194d6fa70a552b6d3a287b21e870d6e0fe904990ea19a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "f1-score",
+    "section" : 4,
+    "sha256" : "1d1bdc4096166451c0d84169261ce5e049ca2a7c68452032746023354331664e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "tf-small-data-cv",
+    "section" : 3,
+    "sha256" : "9d5c313c0158abf09b75ee38e6292e8018c3016300f857e31b62035967ade21b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-model-evaluation",
+    "questionId" : "tf-tune-on-test",
+    "section" : 2,
+    "sha256" : "4f0fc128ce54d943b3a33f947d2ef0ba1f6132c7d686df00f58a70f0a34f2dde",
+    "meaningRatio" : 0.577,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 0.571
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "linear",
+    "section" : 1,
+    "sha256" : "09f1999d87dc5e02244881a16eb157f0bf2ddcb6b738db7867a67aecbe9cabac",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "logistic",
+    "section" : 2,
+    "sha256" : "f19670984373cb859bcd7c9fb81453f36f07473e08f048fea23477a9bae7392b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "tree",
+    "section" : 3,
+    "sha256" : "7386dd375c31f26018c271bb291f2ef17983c1875757a039adf4f61e583a4a93",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "boosting",
+    "section" : 4,
+    "sha256" : "866a441e8e04210a3fd09ee873f19df11cff6254237949c0eb68cdc449a33d7e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "gini",
+    "section" : 3,
+    "sha256" : "73cceb865c6dac3748f0a86d8365f50ece6d7d32038850fa9603d67f21b2ac91",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "forest",
+    "section" : 4,
+    "sha256" : "e008b821fc21c0505f3062fc943de4853b6c1ba881b67d97ae0d671334b12c8f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "threshold",
+    "section" : 2,
+    "sha256" : "10d953df51ea3be09e533862fefbf29c0eda12115c7924fbb07d832e75e9aa76",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "polynomial",
+    "section" : 1,
+    "sha256" : "30ba145a6d50a7d933fbcf5b7e218b21f93062dd057413c822fa47c8fd493db4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "sigmoid-name",
+    "section" : 2,
+    "sha256" : "d7aee2e4dc305d705aaffe8bcc61d7212e01ac1d1fc46ea1448a40f5ed3b48a9",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "bagging-name",
+    "section" : 4,
+    "sha256" : "828f08ab83ed098c62a9aa3d8c2482eccb114a63909fa526a08d57209bf2b60b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "tf-deep-tree",
+    "section" : 3,
+    "sha256" : "c83789505458a9666679db221b15111dae82d34d0395ce694d2dcdbf50bc5b48",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-regression-classification",
+    "questionId" : "tf-tree-scaling",
+    "section" : 3,
+    "sha256" : "3efec2168630af16e02f1fae3f1b8dbd5949f5dfb5a6457adfbbbbf4cb59f31c",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "labels",
+    "section" : 1,
+    "sha256" : "58b950cdee59021cb4ca46e8fbf46b724c77594e5cf677ca0483604604d61eb1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "kmeans",
+    "section" : 2,
+    "sha256" : "b27dfab66eaece383be78fea1073ac0803820bcab37f1e5752a6ade769941853",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "pca",
+    "section" : 3,
+    "sha256" : "09886128894a2c3eb9b608ae18bb0d63100b06913ae9642633b24fd36e491762",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "anomaly",
+    "section" : 4,
+    "sha256" : "a48362d8a04beef4ca5441e26613780f7f53d172dd479aa4795cb8798f0d1408",
+    "meaningRatio" : 0.987,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 0.778
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "scaling",
+    "section" : 1,
+    "sha256" : "699ca656d865d4380a8250a6ba97b22501dc4a7ba46179a426c0603b2c5d8762",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "dbscan",
+    "section" : 2,
+    "sha256" : "7c66a3879ab0606220a4eb503ef82610c5c21dd409090769386ac28c40890a82",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "isolation",
+    "section" : 4,
+    "sha256" : "e9112cd7b5228e82a79dfecaed8536cf1db5e0b635e6ef9d28f85d943c30d5cc",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "tsne",
+    "section" : 3,
+    "sha256" : "d518ad10e6afa40b2737c2c037f53e4bbd2d22aaff7b5c486bce2f7363cb7345",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "inertia",
+    "section" : 2,
+    "sha256" : "e18895907225a2cd456bc8117325936a379946c0eb694d452e43606611937e69",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "silhouette",
+    "section" : 2,
+    "sha256" : "a8a5fec097a8a49ee5626f8c00c5ef7372f4420523d8e10b7cb2f54d14c7687d",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "tf-kmeans-starts",
+    "section" : 2,
+    "sha256" : "a163916633767c254954277326ed8b32639117400006d060e0d89146ece97b7a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 0.625
+  }, {
+    "courseId" : "ml-unsupervised",
+    "questionId" : "tf-pca-labels",
+    "section" : 3,
+    "sha256" : "a4ee67ba82af47f58f7c1d5ef36e12125a6911f54b0ea9c36cd26849be063dc4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "why",
+    "section" : 1,
+    "sha256" : "b59b7d1333c7d3f8c7e898292d06775da8d94c3206252dd03c0ebd96d946fd12",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "datatest",
+    "section" : 2,
+    "sha256" : "73562c34cfe3a84afc2da92d92c2764b677ecec13eeccb96ce8070f374d307fc",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "gate",
+    "section" : 4,
+    "sha256" : "a56e8e8d5951bd089e6486fe7d2c649e900cb7f2f48d9258bd878a263c0ff6e3",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "auto",
+    "section" : 1,
+    "sha256" : "ba56a6f1a04461c1cb1873f073fbea3374287c5aa8b4b89bd5468d5b60ad49c6",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "invariance",
+    "section" : 2,
+    "sha256" : "c7be929a93b3e332455218493485f8bfd4377f9544ca143db1d732984a0cdd62",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "directional",
+    "section" : 2,
+    "sha256" : "003afdbb98812732865f5220d2134679c47f1c2084f60567702afa6c69e75591",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "champion",
+    "section" : 4,
+    "sha256" : "e3fc57cc5881b54426de513f355720dd40319343f812d947b6c31da3f0803420",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "fastci",
+    "section" : 2,
+    "sha256" : "c6a1b0f1d1ae84228b4ea2d9e472a0e31a9638bca4fa6b9cae7cde60c27b475a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "continuous-training",
+    "section" : 1,
+    "sha256" : "d5d01db6b34d03f7cfacfa1822e6a7e03d5f6c2800e6848a2aecf81adf9ed5c3",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "staging",
+    "section" : 3,
+    "sha256" : "fa051e2325b8e6f968d7dbe0436e4a759527a0b4dbe9004264c8f21f511e4661",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "tf-pinned-versions",
+    "section" : 4,
+    "sha256" : "287ae0f01730d153768800c7bd54a6b7f6d094ccc02ad9e93a66e4e1f68d7f0d",
+    "meaningRatio" : 0.559,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 0.857
+  }, {
+    "courseId" : "mlops-ci-cd",
+    "questionId" : "tf-untestable",
+    "section" : 2,
+    "sha256" : "f7a56d5018c924628d9754c9a694e8931daabbda2a62ca2d8f63cb7e71651066",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "repro",
+    "section" : 2,
+    "sha256" : "ecaad0e9e6a004bf84b03e82d1720c10d150ebaff152984dbe70f1c8e5604487",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "tracking",
+    "section" : 3,
+    "sha256" : "d8dae5f86f06ee93ee8dc29177fffa32f701068ff0b2aeb32c54e016db4ed9a6",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "registry",
+    "section" : 4,
+    "sha256" : "fcdf561867f6895678d4ae74e016ac30a05df343704987984150abb7f6f12dba",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "data",
+    "section" : 2,
+    "sha256" : "5f4038aab456fa33316fa10a4b64b1de1b615f56ad150877f80d9b6a5adf552f",
+    "meaningRatio" : 0.61,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 0.875
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "pointer",
+    "section" : 2,
+    "sha256" : "f4baf1bcdf00e29f9c591d8e9f7134f25858c98f2d3a2ceb4bc0760509217030",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "rollback",
+    "section" : 4,
+    "sha256" : "781651e97791195904e11516a05d4ab69eac7faf9782489f7deaeba7c31bd176",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "lineage",
+    "section" : 4,
+    "sha256" : "7fb4588d4cc9085db58abd77f7c2efdb8ac36bb4231e94d9a7e126c68cb8423f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "fixedset",
+    "section" : 3,
+    "sha256" : "0e9a475efaf89e6456dae5efd17e5f7e8a8bb7b33df1b6501fe8ea24c931ceb5",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "model-card",
+    "section" : 4,
+    "sha256" : "384f6ed79432d749913c10a832a1d1e5bde216d90d475449dc3a4d9e611cae68",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "random-seed",
+    "section" : 2,
+    "sha256" : "e029f6c4c9f4959b349c2e807a9ba8145496708c49f5483d143edcbaaf207a57",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 0.857
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "tf-git-commit",
+    "section" : 2,
+    "sha256" : "c1525c594ea0a619b66cde14d15313c486e46dddaec3a603436fdba1f28a3f19",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 0.714
+  }, {
+    "courseId" : "mlops-experiment-tracking",
+    "questionId" : "tf-overwrite-version",
+    "section" : 4,
+    "sha256" : "4fa1ec9f1304a71402d6d209f72f7ebd753bcfbc0c90ff1e3a05212adda841d7",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "online",
+    "section" : 1,
+    "sha256" : "14416896eb1a269b0eda8fc721d57c71cf537dca91d1649de8ea413f2fc23e4a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "container",
+    "section" : 3,
+    "sha256" : "5afe133a4c1af6c078534ed1334d56eccea53d41308a0016aa2d8ea9f2edfff2",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "canary",
+    "section" : 4,
+    "sha256" : "26b96083eabee07e4cb39feefa387a9a77e9b897adaea4aaa0adf2ca5d44f740",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "batch",
+    "section" : 1,
+    "sha256" : "4c09a5ae9df5b4a00405938f9917ea192db1772da7abe34d29c9d98bb23b4e98",
+    "meaningRatio" : 0.696,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 0.6
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "skew",
+    "section" : 1,
+    "sha256" : "e285e56b8887818c4eb9eaf67b2b7dacab6b8aafb45d85ad955768f6481c83cc",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "startup",
+    "section" : 2,
+    "sha256" : "725c52e1f6f7b87effeea59ed4a64b9d43c67ed14d9a324769690b181fd11466",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "shadow",
+    "section" : 4,
+    "sha256" : "57dec7113387fbed0867cbdccf94ebc5b8504efe708852e6d1f851b1e0e82cd8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "idempotent",
+    "section" : 4,
+    "sha256" : "57c3a29d33f25c3a131e4fa4ec37f5951d98b6b4d2fe0e659e366be5c20c608e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "fastapi",
+    "section" : 2,
+    "sha256" : "de1245ab06dee37ab1eb4eccb5dc0c586fa69edef63bebe8c4808f09137275e8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "blue-green",
+    "section" : 4,
+    "sha256" : "adc88aaef56b15552b4e6e8cb9ebea2a0475d1ee8714a44af4d5ea1c7553b4ff",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "tf-health-endpoint",
+    "section" : 2,
+    "sha256" : "ecadce9d166ce7a74c9bdedb27b6400555a0a46287d60d8ea62988f50ef3ca39",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-model-serving",
+    "questionId" : "tf-skip-validation",
+    "section" : 2,
+    "sha256" : "860629eb2647a077318d5a908b5b11cad5d7c43c011214fe7a906f16028d4bfd",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "degrade",
+    "section" : 1,
+    "sha256" : "071b674ea5d940720d130f571633f1501dfdb9625a73bf7e40d4b5f022b64d1b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "drift",
+    "section" : 1,
+    "sha256" : "3cf56450adaf4cdb02891346ea5f902a736c3db1dd5570101853b1618a08b66d",
+    "meaningRatio" : 0.919,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 0.857
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "labels",
+    "section" : 3,
+    "sha256" : "06a0903e055044148b4d191c0db507716203886eb10ae42ec3f707bb93d13883",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "alert",
+    "section" : 4,
+    "sha256" : "72ba5661d44fe8d655ae6c273d87de889139a032d44c022dbc3ca9bb3e5fc37d",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "concept",
+    "section" : 1,
+    "sha256" : "827423e75ece0a7da8c9190e0c8e03c87ffb46d9e01984fa19e455b95683ed7e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "psi",
+    "section" : 2,
+    "sha256" : "eed041a1de8a335792e669feef908bb11133f014a8fe8cd9b78a907811b230da",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "outputs",
+    "section" : 3,
+    "sha256" : "7050b9fb43443f9f30371ac3e70525c215d4407638a4d7dcf5f8f1afc0692a3f",
+    "meaningRatio" : 0.981,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "cost",
+    "section" : 4,
+    "sha256" : "5f365451e29bd1879cbe76dd67456e356d79234f0430f8ea25a7c93ad29f8180",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "ks-test",
+    "section" : 2,
+    "sha256" : "7482d7dea153257c2ab1fd31c12e334d42be5d5c9953b78c76950cdd9534673a",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "alert-fatigue",
+    "section" : 4,
+    "sha256" : "8c8ca0a3a91c4301ff9c4cdb30eb2a4c82dfb018e2c5846f6b67bbe489779d19",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "tf-log-predictions",
+    "section" : 3,
+    "sha256" : "dd7b4082b850a4d552d95c38ec937ed7df91c9bb2312d3d8e0b3f7b4da8a085e",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "mlops-monitoring",
+    "questionId" : "tf-drift-accuracy",
+    "section" : 3,
+    "sha256" : "c0a80660546c63bdbfc487967af1c66b5bd28de1e99a833d68949e96afc0b35f",
+    "meaningRatio" : 0.844,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 0.857
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "types",
+    "section" : 2,
+    "sha256" : "a9e812b600041689c815000eb20144645db96c0e4ede7195fc0dd3ea1ba84c95",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "range",
+    "section" : 3,
+    "sha256" : "f5cab82d93f0c265df74e4be2388700e94b29e016b9e335c3d48b226042e218f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "return",
+    "section" : 4,
+    "sha256" : "f53187d94cd146687123e952a0ea101b0bd8d2e1387b8a5f8594fa390de7ece3",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "why",
+    "section" : 1,
+    "sha256" : "6d70543eb168638408a037f731803de5a68c8ee14b699a8e1442fa5eee1e3c6b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "floor-division",
+    "section" : 2,
+    "sha256" : "cb2e43f655ac2a63df96d238164df4f40d8d9cc2615fc374fe0dd42e3d2f117d",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "type-hints",
+    "section" : 2,
+    "sha256" : "4b3d1de24ac6cbf40e94f0e72a239cd926a6dc80648644dbfe84ddbf8bd9d123",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "break",
+    "section" : 3,
+    "sha256" : "27c20889bcd5648f31b1cde4a0c3b579f1cedf956ec03693e9eea010d39d1129",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "defaults",
+    "section" : 4,
+    "sha256" : "f684475077258cd4f7d118b3199d9fec6777a68c2955ddb5535c13ba6746cd03",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "docstring",
+    "section" : 4,
+    "sha256" : "474c124d4b2c61e08b446d2ac2f839e0356b777fee10174d553728bdf0b793b4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 4,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "continue",
+    "section" : 3,
+    "sha256" : "ebf896f7275216e522ebf4f57b7812146cffb031c3478179435f3992d8e14de3",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "tf-true-division",
+    "section" : 2,
+    "sha256" : "e47631f5091c2d54c15addd6647a455753429c95797b9486f3c6873634f0a136",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-basics",
+    "questionId" : "tf-curly-braces",
+    "section" : 1,
+    "sha256" : "a431e0d9b319ff94464e8e6f0243c8d04e88b5acb1ffed3283029770f28173c7",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "tuple",
+    "section" : 1,
+    "sha256" : "908c7848dc011915e924cc1efb8680220f63a6a7c771550095da5b4c1fcca632",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "dict",
+    "section" : 2,
+    "sha256" : "40e09509f40deeba6ce4e9993a655d981bee59656abfa9c5dbecbc2aab7deec2",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "set",
+    "section" : 2,
+    "sha256" : "84ac8202b46e236d4f91d3bdf9d4af89065aba09daa3979fea136be8b0c96cf1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "comprehension",
+    "section" : 3,
+    "sha256" : "4e89cf2733e31ceb942c872d7d9f8afe5fc91a462ad5349f2490419e86ff8075",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "slicing",
+    "section" : 1,
+    "sha256" : "2a6eed2941b123ce2a27ce11276fd376786c4526b68ffd19139fe5ab40e99125",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "get-default",
+    "section" : 2,
+    "sha256" : "06cf414c9b6c89b7af1c5fd6c6378715f1df889739c23f48fc52cf0de1585e78",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "intersection",
+    "section" : 2,
+    "sha256" : "9f75cc8acc85fb9942825f661e20bca913d0f81bb74ff9dd2a7bf4b23273db80",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "unpacking",
+    "section" : 1,
+    "sha256" : "574b5ab80fc795139bf99a6478c15dce97d3911e0f3c79889399c46d1abae350",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "len",
+    "section" : 1,
+    "sha256" : "c4893d063362c5f6a9a4ba594c43df1819cf05654b9838cc12b65aec44466fb4",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "dict-items",
+    "section" : 2,
+    "sha256" : "678dc202a1f1757215766f7a11c50e7dba28fbe19a6f8302b1cfcc1bbd9ade2b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "tf-unique-keys",
+    "section" : 2,
+    "sha256" : "1ca8793602d73951eaa524007f98c876928d8df952f6492dc1d896f83c4ea591",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 0.667
+  }, {
+    "courseId" : "python-data-structures",
+    "questionId" : "tf-index-one",
+    "section" : 1,
+    "sha256" : "4c73178dc8fa29e8825fbe29cd3807a0dc012a25bde1a9bb55b88418086cacdc",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "vector",
+    "section" : 1,
+    "sha256" : "8bc45e24bba2739b7b43ae4bc6aed50a4c9545e895705e8b64671bc03e07e7f0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "broadcast",
+    "section" : 2,
+    "sha256" : "bd6bcafe61931a878148c9ad57a16022d6ad233b0232907df5fcb34efabbb3f9",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "dataframe",
+    "section" : 3,
+    "sha256" : "f3c4aef71aa236671043dfb66afd4f76b2190a9e0b5d2d43d0604c1f3ee6c1e8",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "mean",
+    "section" : 3,
+    "sha256" : "fee419c275c0d7d36469e04de5e89bd2e9a74bb467fad955be02544b41e6c6b9",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "axis",
+    "section" : 2,
+    "sha256" : "0cf55ea318c7f4e6ad688d9a98ff6fa0d196c4a9153f8da2d698fd8372c16f14",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "filter",
+    "section" : 3,
+    "sha256" : "5d86f65cdfcfeb54e2e82dcbc5be76004da1497a53fd8a779ee9b2e4e950d053",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "dot-product",
+    "section" : 1,
+    "sha256" : "6cf4cdb8a55fa7ea77a2b04f1169ab5fa1e5d5a3988e9b13dff9822e42ab2619",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "series",
+    "section" : 3,
+    "sha256" : "c625a09eeb0768ee5078d44f8789e5247fcf0a1b9f81c5a91bfa7de10d465848",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "ndarray",
+    "section" : 1,
+    "sha256" : "29b31958f602d1c598defbf8a2e0c8a3f3bf9896d5d270ca31ed59679e8e9b87",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "read-csv",
+    "section" : 3,
+    "sha256" : "afe3307238eea8f2870f4c47bd809419c1949dee74e2ac73334b4face5610228",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "tf-elementwise",
+    "section" : 1,
+    "sha256" : "6f4f43eeb1b9d89cbe552c46b487fa1d5cf0979746c66c855a7b4a64a10666b0",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-numpy-pandas",
+    "questionId" : "tf-groupby-single",
+    "section" : 3,
+    "sha256" : "a2763818f841529c181971a061deb9cb68d815fa7585659b087242d708019e31",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "venv",
+    "section" : 2,
+    "sha256" : "4a9d611bd6570a439a86bc1a197982f4c70eb0307813ded813d660e30d733897",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "init",
+    "section" : 3,
+    "sha256" : "26672a6aa4783928ad50feab8a477cdae32e8fa302d3d94a26574aeeb187af46",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "self",
+    "section" : 3,
+    "sha256" : "4e39ac37051e2410306e01aa4760df55f04797f941c540aafcbaa1936eadb9b1",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "pip",
+    "section" : 2,
+    "sha256" : "60a4d042e297b5fe249919ed101e266b99f694747ef7e31d8207f9979d9f5a2f",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "main-guard",
+    "section" : 1,
+    "sha256" : "ece98e2c5c3eae0d8037bcaea3a60992eb31b15293594ee707fb6aee3932c76c",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "package",
+    "section" : 1,
+    "sha256" : "33074a40bd80b9d2a345c9f8f0237fc333968c7f1528b4314a7f50cb05643b1c",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "requirements",
+    "section" : 2,
+    "sha256" : "9dfbad92c882ec81cd3bc5c4145709e4ff1523af6c0fa1e12e8eefb4322d5762",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "inheritance",
+    "section" : 3,
+    "sha256" : "3d9180d3f8f49240023f4a85cf8e55a47b7591d4f7ace8861eaafda331fad555",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "pip-freeze",
+    "section" : 2,
+    "sha256" : "e2580518c52fd56755917b451b19bc344137f3b954462757b3ff9f2162dd3bfa",
+    "meaningRatio" : 1.0,
+    "closestSection" : 2,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "torch-module",
+    "section" : 3,
+    "sha256" : "26f68b4c4262a4e4b0bf16f8b998a444885d06603a4110e215636dc5dc1ce193",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "tf-module-file",
+    "section" : 1,
+    "sha256" : "2e4f378250b3a97589f83b799c961d94582a93e1c26f3156d8a6adc2ca5a8741",
+    "meaningRatio" : 1.0,
+    "closestSection" : 1,
+    "sharedTermsRatio" : 1.0
+  }, {
+    "courseId" : "python-oop-and-modules",
+    "questionId" : "tf-no-override",
+    "section" : 3,
+    "sha256" : "7455e655f3aa8ba487b7a8e1cf213280bd4fbf743ef80a49e33f5516e6a5a98b",
+    "meaningRatio" : 1.0,
+    "closestSection" : 3,
+    "sharedTermsRatio" : 1.0
+  } ]
+}

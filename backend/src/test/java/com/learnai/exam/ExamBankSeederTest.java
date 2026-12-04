@@ -132,6 +132,28 @@ class ExamBankSeederTest {
         assertThat(written.prompt()).isEqualTo("File prompt?");
         assertThat(written.correctOptionId()).as("changed in the database only: kept").isEqualTo("b");
         assertThat(plan.journal()).extracting(ExamQuestionRevision::content).contains(db);
+        // story #102 : le conflit est soumis à l'arbitrage d'un administrateur
+        assertThat(plan.conflicts()).singleElement().satisfies(c -> {
+            assertThat(c.id()).isEqualTo(file.id());
+            assertThat(c.fields()).containsExactly("prompt");
+            assertThat(c.databaseRevisionId()).isEqualTo(ExamQuestionRevision.idOf(db.id(), db.fingerprint()));
+            assertThat(c.mergedFingerprint()).isEqualTo(written.fingerprint());
+        });
+        // arbitrage : rétablir le champ de la base sur la version écrite
+        ExamQuestion restored = ExamQuestionMerge.withFields(written, db, List.of("prompt"));
+        assertThat(restored.prompt()).isEqualTo("Database prompt?");
+        assertThat(restored.correctOptionId()).isEqualTo("b");
+        assertThat(restored.sourceSha256()).isEqualTo(written.sourceSha256());
+        assertThat(restored.editedInDatabase()).isTrue();
+    }
+
+    @Test
+    void aConflictWithoutKnownBaseListsTheFieldsThatDiffer() {
+        ExamQuestion stale = edited(A).withSource("f".repeat(64));
+        ExamBankSeeder.Plan plan = ExamBankSeeder.plan(List.of(A), Map.of(A.id(), stale), Map.of(), NOW);
+        assertThat(plan.conflicts()).singleElement()
+                .satisfies(c -> assertThat(c.fields()).containsExactly("prompt"));
+        assertThat(ExamBankSeeder.plan(List.of(A), Map.of(A.id(), A)).conflicts()).isEmpty();
     }
 
     @Test

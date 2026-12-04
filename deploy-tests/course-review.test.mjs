@@ -393,7 +393,9 @@ describe('scripts/course-review.py', () => {
     assert.equal(run(dir, 'sheet', '--items', '--triage', triage, '--out', out).status, 0)
     const sheet = readFileSync(join(out, 'items.md'), 'utf8')
     const order = [...sheet.matchAll(/^### (?:Link|True\/false) `(\w+)`/gm)].map((m) => m[1])
-    assert.deepEqual(order, ['q2', 'q1', 't1', 'q3'], 'doubtful links first, then true/false, then links without a fresh report')
+    // story #102 : q3 (modifié depuis le rapport) est ESTIMÉ par les termes communs (aucun ici => le plus douteux)
+    assert.deepEqual(order, ['q3', 'q2', 'q1', 't1'], 'doubtful links first (reported or estimated), then true/false')
+    assert.match(sheet, /rough estimate, the triage report does not cover this link yet\): shared terms 0\.00/)
     assert.match(sheet, /closeness in meaning 0\.55 of the closest section, shared terms 0\.40; closest section: 1\. One\./)
     assert.match(sheet, /they do not understand the text/)
     assert.doesNotMatch(sheet, /closeness in meaning 0\.10/)
@@ -401,10 +403,36 @@ describe('scripts/course-review.py', () => {
     assert.equal(run(dir, 'sheet', '--items', '--triage', triage, '--limit', '1', '--out', out).status, 0)
     const batch = readFileSync(join(out, 'items.md'), 'utf8')
     assert.match(batch, /1 item\(s\) awaiting a human confirmation in this sheet \(4 in total\)/)
-    assert.match(batch, /### Link `q2`/)
-    assert.doesNotMatch(batch, /### Link `q1`/)
+    assert.match(batch, /### Link `q3`/)
+    assert.doesNotMatch(batch, /### Link `q2`/)
     // sans rapport : la fiche reste complète, dans l'ordre du fichier
     assert.equal(run(dir, 'sheet', '--items', '--triage', join(dir, 'none.json'), '--out', out).status, 0)
     assert.match(readFileSync(join(out, 'items.md'), 'utf8'), /4 item\(s\) awaiting/)
+  }))
+
+  // Story #102 : le rapport de tri VERSIONNÉ sert sans build ; un lien qu'il ne couvre pas est estimé et signalé.
+  test('sheet --items reads the shipped triage report without a build, estimates uncovered links, and check flags them', () => withRepo((dir) => {
+    const examFile = join(dir, 'backend/src/main/resources/exams/intro.json')
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'),
+      '# Intro\n\n## Lists\n\nPrompt lists.\n\n## Loops\n\nBecause loops repeat, the right prompt loops.\n')
+    writeFileSync(examFile, JSON.stringify({ courseId: 'intro', questions: [question('q1', 1), question('q2', 1)] }))
+    const linkSha = (id, order, title) => createHash('sha256').update(`section-link\nPrompt ${id}?\n${order}\n${title}`).digest('hex')
+    const shipped = join(dir, 'backend/src/test/resources/section-link-triage.json')
+    writeFileSync(shipped, JSON.stringify({
+      minMeaningRatio: 0.5,
+      links: [{ courseId: 'intro', questionId: 'q1', section: 1, sha256: linkSha('q1', 1, 'Lists'), meaningRatio: 0.7, closestSection: 1, sharedTermsRatio: 1 }]
+    }))
+    const out = join(dir, 'items')
+    assert.equal(run(dir, 'sheet', '--items', '--out', out).status, 0)
+    const sheet = readFileSync(join(out, 'items.md'), 'utf8')
+    assert.match(sheet, /### Link `q1`[\s\S]*closeness in meaning 0\.70/, 'the shipped report is read without --triage')
+    // q2 : absent du rapport => estimé (« prompt » commun avec Lists, « prompt », « because », « right » avec Loops)
+    assert.match(sheet, /### Link `q2`[\s\S]*rough estimate[^\n]*shared terms 0\.33 of the closest section; closest section: 2\. Loops\./)
+    const order = [...sheet.matchAll(/^### Link `(\w+)`/gm)].map((m) => m[1])
+    assert.deepEqual(order, ['q2', 'q1'])
+    run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'ok')
+    const check = run(dir, 'check')
+    assert.equal(check.status, 1)
+    assert.match(check.stderr, /section-link-triage\.json does not cover 1 current link\(s\) \(intro\/q2\): regenerate it with LEARNAI_UPDATE_TRIAGE=1/)
   }))
 })

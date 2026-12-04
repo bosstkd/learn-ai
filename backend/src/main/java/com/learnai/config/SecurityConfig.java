@@ -5,6 +5,7 @@ import com.learnai.auth.JwtService;
 import com.learnai.auth.SessionBoundCsrfTokens;
 import com.learnai.auth.SessionCookies;
 import com.learnai.auth.SessionService;
+import com.learnai.user.AdminAccounts;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,7 +25,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
                                                    SessionService sessionService, SessionCookies cookies,
-                                                   SessionBoundCsrfTokens csrfTokens,
+                                                   SessionBoundCsrfTokens csrfTokens, AdminAccounts admins,
                                                    ObjectMapper objectMapper) throws Exception {
         return http
                 // Défense en profondeur, en plus du cookie de session SameSite=Strict (ignoré par de vieux
@@ -54,11 +55,13 @@ public class SecurityConfig {
                         .permitAll()
                         // Images des cours : chargées par des balises <img>, qui n'envoient pas le jeton.
                         .requestMatchers(HttpMethod.GET, CourseAssetsConfig.URL_PATTERN).permitAll()
+                        // Story #102 : administration (banque d'examen) réservée aux comptes ADMIN_EMAILS.
+                        .requestMatchers("/api/admin/**").hasRole(AdminAccounts.ROLE)
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(new JsonAuthenticationEntryPoint(objectMapper))
                         .accessDeniedHandler(new JsonAccessDeniedHandler(objectMapper)))
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, sessionService, cookies), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, sessionService, cookies, admins), UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

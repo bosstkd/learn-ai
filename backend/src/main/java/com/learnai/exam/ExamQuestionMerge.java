@@ -70,6 +70,16 @@ public final class ExamQuestionMerge {
         return new Result(merged, List.copyOf(kept), List.copyOf(conflicts));
     }
 
+    /**
+     * Arbitrage (story #102, pur) : {@code target} dont les champs {@code names} prennent la valeur de {@code from}
+     * (identifiant, position et empreinte de fichier de {@code target}).
+     */
+    public static ExamQuestion withFields(ExamQuestion target, ExamQuestion from, java.util.Collection<String> names) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        FIELDS.forEach((name, get) -> values.put(name, get.apply(names.contains(name) ? from : target)));
+        return build(target, values);
+    }
+
     @SuppressWarnings("unchecked")
     private static ExamQuestion build(ExamQuestion file, Map<String, Object> v) {
         return new ExamQuestion(file.id(), file.courseId(), file.questionId(), file.position(),

@@ -67,6 +67,8 @@ services:
       SHARED_ADDRESS_SECRET_FILE: /var/lib/learnai-proxy/shared-address-secret
       # Diffusion publique : true => le backend refuse de démarrer si un cours n'a pas de relecture humaine.
       CONTENT_REQUIRE_HUMAN_REVIEW: ${CONTENT_REQUIRE_HUMAN_REVIEW:-false}
+      # Comptes administrateurs (emails séparés par des virgules) : écran Admin de la banque d'examen.
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
       MAIL_HOST: ${MAIL_HOST:-smtp.ionos.fr}

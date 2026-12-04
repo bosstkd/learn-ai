@@ -3,6 +3,7 @@ package com.learnai.config;
 import com.learnai.auth.JwtService;
 import com.learnai.auth.SessionCookies;
 import com.learnai.auth.SessionService;
+import com.learnai.user.AdminAccounts;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -30,11 +32,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final SessionService sessionService;
     private final SessionCookies cookies;
+    private final AdminAccounts admins;
 
     public JwtAuthenticationFilter(JwtService jwtService, SessionService sessionService, SessionCookies cookies) {
+        this(jwtService, sessionService, cookies, AdminAccounts.none());
+    }
+
+    /** {@code admins} : comptes qui reçoivent le rôle administrateur (story #102). */
+    public JwtAuthenticationFilter(JwtService jwtService, SessionService sessionService, SessionCookies cookies,
+                                   AdminAccounts admins) {
         this.jwtService = jwtService;
         this.sessionService = sessionService;
         this.cookies = cookies;
+        this.admins = admins;
     }
 
     @Override
@@ -46,7 +56,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .filter(session -> !sessionService.isRevoked(session))
                     .ifPresent(session -> {
                         SecurityContextHolder.getContext().setAuthentication(
-                                new UsernamePasswordAuthenticationToken(session.userId(), null, List.of()));
+                                new UsernamePasswordAuthenticationToken(session.userId(), null,
+                                        admins.isAdmin(session.email())
+                                                ? List.of(new SimpleGrantedAuthority("ROLE_" + AdminAccounts.ROLE))
+                                                : List.of()));
                         if (!NO_RENEWAL.contains(request.getRequestURI())) {
                             jwtService.renewIfStale(session)
                                     .ifPresent(renewed -> cookies.write(request, response, renewed));

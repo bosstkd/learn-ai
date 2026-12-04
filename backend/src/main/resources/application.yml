@@ -159,6 +159,13 @@ app:
     pattern: ${EXAM_PATTERN:classpath*:exams/*.json}
     # Délai imposé après un examen échoué avant de pouvoir le repasser (story #23 ; PT0S = aucun).
     retry-delay: ${EXAM_RETRY_DELAY:PT10M}
+    # Journal des versions des questions (exam_question_revisions) : une version modifiée DIRECTEMENT en base (hors
+    # interface d'administration, qui journalise chaque enregistrement) est inscrite au plus après ce délai.
+    journal-sweep-interval: ${EXAM_JOURNAL_SWEEP_INTERVAL:PT1M}
+  admin:
+    # Comptes administrateurs (emails séparés par des virgules, vide = aucun) : accès à /api/admin/** et à l'écran
+    # « Admin » (modifications de la banque d'examen, conflits de fusion, édition journalisée des questions).
+    emails: ${ADMIN_EMAILS:}
   flashcards:
     # Fuseau qui définit le « jour » des révisions par répétition espacée (SM-2, story #24) : une carte dont
     # l'intervalle est de N jours redevient due à minuit (ce fuseau) N jours après sa révision.

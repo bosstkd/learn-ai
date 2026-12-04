@@ -231,6 +231,16 @@ Quand l'équipe pédagogique réorganise ses questions d'examen (identifiant int
 
 Les intervalles suivent l'algorithme SM-2 : 1 jour après la première bonne réponse, 6 jours après la deuxième, puis l'intervalle précédent multiplié par un facteur de facilité propre à chaque carte (2,5 au départ, augmenté par **Easy**, diminué par **Hard** et **Again**). Une carte devient à réviser à minuit le jour prévu, à l'heure de votre navigateur (son fuseau horaire est envoyé automatiquement ; tant qu'il n'est pas connu, le fuseau réglé par l'exploitant, UTC par défaut). Si vous changez de fuseau (voyage), le nouveau ne s'applique qu'à partir de minuit dans l'ancien : la journée en cours se termine normalement et le nombre de nouvelles cartes du jour n'est pas remis à zéro plus tôt. La page de révision vous en prévient : un message indique le fuseau de votre appareil, le fuseau encore suivi et la date et l'heure (à votre heure) à partir desquelles le nouveau s'appliquera. Seules les cartes du jour sont présentées : une carte déjà révisée aujourd'hui (par exemple dans un autre onglet) est simplement passée. Les cartes proposées sont celles de la roadmap affichée.
 
+## Administrer la banque d'examen (administrateurs)
+
+Cette partie ne concerne que les comptes désignés comme administrateurs par l'exploitant (variable `ADMIN_EMAILS`). Pour eux, un lien **Admin** apparaît dans la barre du haut (après une nouvelle connexion si le droit vient d'être accordé). La page comporte trois parties.
+
+1. **Edits to report in the reviewed exam files** : les questions d'examen qui diffèrent aujourd'hui de leur fichier relu (corrigées en base ou rétablies lors d'un arbitrage), avec les champs modifiés. **Open** charge la question dans l'éditeur. **Download the export** télécharge le fichier `exam-edits.json` à transmettre à l'équipe pédagogique, qui le reporte dans les fichiers relus avec la commande affichée (`course-review.py adopt`).
+2. **Merge conflicts to settle** : quand une nouvelle version d'un fichier d'examen modifie le même champ qu'une correction faite en base, la version du fichier est appliquée et le conflit apparaît ici. Pour chaque champ, les deux versions sont affichées côte à côte : cochez celle à garder (**Reviewed file** par défaut, ou **Database edit**), puis cliquez sur **Apply my choices**. **Dismiss** écarte le conflit en gardant le fichier. Si la question a encore changé depuis, le conflit ne peut plus qu'être écarté (un message l'indique).
+3. **Edit a question** : saisissez l'identifiant du cours et celui de la question, puis **Load**. La question s'affiche au format des fichiers d'examen ; modifiez-la puis **Save this version**. Une question incohérente (bonne réponse absente des options, explication vide…) est refusée avec la raison ; si quelqu'un l'a modifiée entre-temps, rechargez-la. Chaque version enregistrée est conservée : la liste **Journaled versions** les montre de la plus récente à la plus ancienne, et **Load this version in the editor** permet de revenir à l'une d'elles.
+
+Un apprenant qui n'est pas administrateur ne voit pas ce lien et l'adresse `/admin` le ramène à la roadmap.
+
 ## Messages d'erreur possibles
 
 | Message affiché | Signification | Que faire |
