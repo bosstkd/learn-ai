@@ -16,7 +16,11 @@ import org.languagetool.JLanguageTool;
  * Accord sujet-verbe que LanguageTool laisse passer (« The results was better », « These layers has… »,
  * « Each model have… ») : règles du projet appliquées aux phrases étiquetées par LanguageTool (catégories
  * grammaticales Penn : NN singulier, NNS pluriel, JJ adjectif…). Le groupe nominal sujet = déterminant + jusqu'à
- * {@value #MAX_MODIFIERS} mots (adjectifs ou noms) + nom noyau, suivi DIRECTEMENT du verbe conjugué ; le noyau
+ * {@value #MAX_MODIFIERS} mots (adjectifs ou noms) + nom noyau, suivi du verbe conjugué ; story #97 : entre le
+ * noyau et le verbe peuvent s'intercaler jusqu'à {@value #MAX_ADVERBS} adverbes (« These models often has ») et un
+ * complément en « of » (« The weights of the hidden layer is », « This list of values are ») : l'accord suit le
+ * NOYAU, pas le nom le plus proche ; « each/one/either/neither of the + pluriel » est singulier (« One of the models
+ * are ») ; le noyau
  * doit être sans ambiguïté (seulement singulier ou seulement pluriel), et le groupe en POSITION DE SUJET : en début
  * de phrase, après une ponctuation ou un mot qui ouvre une proposition (and, but, when, that…), jamais après une
  * préposition ou un verbe (« in many trials is », « comparing two variants is », « how many parameters does » sont
@@ -42,6 +46,16 @@ public final class AgreementCheck {
             PLURAL_SUBJECT, "plural determiner (or the) + plural noun followed by a singular verb",
             PRONOUN_SUBJECT, "subject pronoun followed by a verb of the wrong number");
     static final int MAX_MODIFIERS = 3;
+    static final int MAX_ADVERBS = 2;
+
+    /** « each of the models… » : le sujet est singulier quel que soit le nom après « of ». */
+    private static final Set<String> SINGULAR_OF_SUBJECTS = Set.of("each", "one", "either", "neither");
+    /** Déterminants admis en tête du complément en « of ». */
+    private static final Set<String> OF_DETERMINERS = Set.of("the", "a", "an", "this", "that", "these", "those",
+            "its", "their", "our", "your", "my", "his", "her", "each", "every", "all");
+    /** Adverbes courants qui ne se terminent pas par -ly (les adverbes en -ly étiquetés RB sont aussi admis). */
+    private static final Set<String> ADVERBS = Set.of("often", "also", "still", "always", "never", "only", "just",
+            "already", "sometimes", "rarely", "even", "usually", "seldom");
 
     private static final Set<String> SINGULAR_DETERMINERS = Set.of("this", "that", "each", "every", "another",
             "either", "neither");
@@ -103,16 +117,22 @@ public final class AgreementCheck {
             String word = lower(tokens[i]);
             String previous = i > 1 ? lower(tokens[i - 1]) : "";
             boolean subjectPosition = subjectPosition(tokens, i);
-            if (SINGULAR_DETERMINERS.contains(word) && subjectPosition) {
+            if (SINGULAR_OF_SUBJECTS.contains(word) && subjectPosition && i + 1 < tokens.length
+                    && lower(tokens[i + 1]).equals("of")) {
+                int verb = ofComplement(tokens, i + 2, PLURAL_VERBS, true);
+                if (verb > 0) {
+                    mistakes.add(new Mistake(SINGULAR_SUBJECT, covered(tokens, i, verb), text));
+                }
+            } else if (SINGULAR_DETERMINERS.contains(word) && subjectPosition) {
                 nounPhrase(tokens, i, true, PLURAL_VERBS, SINGULAR_SUBJECT, text, mistakes);
             } else if ((PLURAL_DETERMINERS.contains(word) || word.equals("the")) && subjectPosition) {
                 nounPhrase(tokens, i, false, SINGULAR_VERBS, PLURAL_SUBJECT, text, mistakes);
             } else if (i + 1 < tokens.length && !INFINITIVE_TRIGGERS.contains(previous)) {
-                String verb = lower(tokens[i + 1]);
+                int at = afterAdverbs(tokens, i + 1);
+                String verb = at < tokens.length ? lower(tokens[at]) : "";
                 if ((PLURAL_PRONOUNS.contains(word) && SINGULAR_VERBS.contains(verb))
                         || (SINGULAR_PRONOUNS.contains(word) && PLURAL_VERBS_AFTER_PRONOUN.contains(verb))) {
-                    mistakes.add(new Mistake(PRONOUN_SUBJECT, tokens[i].getToken() + " " + tokens[i + 1].getToken(),
-                            text));
+                    mistakes.add(new Mistake(PRONOUN_SUBJECT, covered(tokens, i, at), text));
                 }
             }
         }
@@ -126,13 +146,18 @@ public final class AgreementCheck {
                                    String ruleId, String text, List<Mistake> mistakes) {
         for (int head = start + 1; head <= start + 1 + MAX_MODIFIERS && head + 1 < tokens.length; head++) {
             AnalyzedTokenReadings candidate = tokens[head];
-            if (wrongVerbs.contains(lower(tokens[head + 1]))) {
-                if (singular ? onlySingularNoun(candidate) : onlyPluralNoun(candidate)) {
-                    StringBuilder covered = new StringBuilder();
-                    for (int k = start; k <= head + 1; k++) {
-                        covered.append(k > start ? " " : "").append(tokens[k].getToken());
-                    }
-                    mistakes.add(new Mistake(ruleId, covered.toString(), text));
+            boolean headNumber = singular ? onlySingularNoun(candidate) : onlyPluralNoun(candidate);
+            int verb = afterAdverbs(tokens, head + 1);
+            if (verb < tokens.length && wrongVerbs.contains(lower(tokens[verb]))) {
+                if (headNumber) {
+                    mistakes.add(new Mistake(ruleId, covered(tokens, start, verb), text));
+                }
+                return;
+            }
+            if (headNumber && lower(tokens[head + 1]).equals("of")) {
+                int ofVerb = ofComplement(tokens, head + 2, wrongVerbs, false);
+                if (ofVerb > 0) {
+                    mistakes.add(new Mistake(ruleId, covered(tokens, start, ofVerb), text));
                 }
                 return;
             }
@@ -140,6 +165,52 @@ public final class AgreementCheck {
                 return;
             }
         }
+    }
+
+    /**
+     * Complément en « of » commençant à {@code start} : déterminant facultatif, modificateurs, nom (pluriel sans
+     * ambiguïté si {@code pluralNoun}), adverbes, puis verbe de {@code verbs} : position du verbe, sinon -1.
+     */
+    private static int ofComplement(AnalyzedTokenReadings[] tokens, int start, Set<String> verbs, boolean pluralNoun) {
+        int k = start;
+        if (k < tokens.length && OF_DETERMINERS.contains(lower(tokens[k]))) {
+            k++;
+        }
+        for (int noun = k; noun <= k + MAX_MODIFIERS && noun + 1 < tokens.length; noun++) {
+            AnalyzedTokenReadings candidate = tokens[noun];
+            int verb = afterAdverbs(tokens, noun + 1);
+            if (verb < tokens.length && verbs.contains(lower(tokens[verb]))) {
+                boolean isNoun = pluralNoun ? onlyPluralNoun(candidate) : candidate.hasPosTagStartingWith("NN");
+                return isNoun ? verb : -1;
+            }
+            if (!modifier(candidate)) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    /** Position après au plus {@value #MAX_ADVERBS} adverbes à partir de {@code start}. */
+    private static int afterAdverbs(AnalyzedTokenReadings[] tokens, int start) {
+        int k = start;
+        while (k < tokens.length && k - start < MAX_ADVERBS && adverb(tokens[k])) {
+            k++;
+        }
+        return k;
+    }
+
+    private static boolean adverb(AnalyzedTokenReadings token) {
+        String word = lower(token);
+        return ADVERBS.contains(word) || (word.endsWith("ly") && token.hasPosTag("RB")
+                && !token.hasPosTagStartingWith("NN") && !token.hasPosTagStartingWith("JJ"));
+    }
+
+    private static String covered(AnalyzedTokenReadings[] tokens, int from, int to) {
+        StringBuilder covered = new StringBuilder();
+        for (int k = from; k <= to; k++) {
+            covered.append(k > from ? " " : "").append(tokens[k].getToken());
+        }
+        return covered.toString();
     }
 
     /** Le mot {@code i} ouvre-t-il une proposition (début, ponctuation, mot de liaison) ? */

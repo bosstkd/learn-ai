@@ -51,6 +51,13 @@ for key, value in config.items():
     print(key, "=", value)
 ```
 
+```output
+model = resnet18
+epochs = 30
+lr = 0.001
+batch_size = 64
+```
+
 A **set** stores unique values without order. It is perfect for deduplication and membership tests:
 
 ```python

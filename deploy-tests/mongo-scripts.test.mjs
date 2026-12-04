@@ -14,6 +14,7 @@ const script = (name) => join(ROOT, 'scripts', name)
 
 const FAKE_DOCKER = `#!/usr/bin/env bash
 echo "docker $*" >> "$FAKE_LOG"
+[ -n "\${CONTENT_REQUIRE_HUMAN_REVIEW:-}" ] && echo "$* CONTENT_REQUIRE_HUMAN_REVIEW=$CONTENT_REQUIRE_HUMAN_REVIEW" >> "$FAKE_LOG.env"
 case "$*" in
   "compose ps -a -q mongo") [ -n "\${FAKE_MONGO_IMAGE:-}" ] && echo abc123 ;;
   "inspect --format {{.Config.Image}} abc123") echo "$FAKE_MONGO_IMAGE" ;;
@@ -118,6 +119,45 @@ describe('scripts/deploy.sh', () => {
   test('données déjà en 7 : redéploiement normal', () => withBox(({ run, avx }) => {
     const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7' })
     assert.equal(r.status, 0, r.stderr)
+  }))
+
+  // Story #97 : la diffusion publique exige la relecture humaine de chaque cours et l'impose au backend.
+  test('--public refuse de déployer sans relecture humaine complète : rien n\'est démarré', () =>
+    withBox(({ run, avx }) => {
+      const r = run('deploy.sh', { CPUINFO: avx, COURSE_REVIEW_CHECK: 'false' }, ['--public'])
+      assert.equal(r.status, 3)
+      assert.match(r.stderr, /relecture HUMAINE/)
+      assert.match(r.stderr, /record --kind human/)
+      assert.deepEqual(r.calls, [])
+    }))
+
+  test('--public avec relecture humaine : backend démarré avec CONTENT_REQUIRE_HUMAN_REVIEW=true', () =>
+    withBox(({ run, avx, dir }) => {
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true' },
+        ['--public', '--build-arg-ignored'])
+      assert.equal(r.status, 0, r.stderr)
+      assert.ok(r.calls.includes('docker compose up -d --build --build-arg-ignored'), r.calls.join('\n'))
+      const env = readFileSync(join(dir, 'docker.log.env'), 'utf8')
+      assert.match(env, /^compose up -d --build --build-arg-ignored CONTENT_REQUIRE_HUMAN_REVIEW=true$/m)
+      // Sans --public, la variable n'est pas imposée.
+      const plain = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7' })
+      assert.equal(plain.status, 0)
+      assert.equal(readFileSync(join(dir, 'docker.log.env'), 'utf8'), env)
+    }))
+
+  test('--public par défaut : contrôle réel du registre (scripts/course-review.py check --require-human)', () =>
+    withBox(({ run, avx }) => {
+      const check = spawnSync('python3', [script('course-review.py'), 'check', '--require-human'], { encoding: 'utf8' })
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7' }, ['--public'])
+      // Même verdict que le registre (aujourd'hui : aucun cours relu par un humain => refus).
+      assert.equal(r.status === 0, check.status === 0, r.stdout + r.stderr)
+    }))
+
+  test('--public et --upgrade-mongo se combinent dans n\'importe quel ordre', () => withBox(({ run, avx }) => {
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true' },
+      ['--upgrade-mongo', '--public'])
+    assert.equal(r.status, 0, r.stderr)
+    assert.ok(r.calls.includes('docker compose up -d --build'), r.calls.join('\n'))
   }))
 })
 

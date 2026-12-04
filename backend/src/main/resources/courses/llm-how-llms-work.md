@@ -95,6 +95,10 @@ def fits(prompt_tokens: int, max_output: int, window: int) -> bool:
 print(fits(prompt_tokens=120_000, max_output=4_000, window=128_000))  # True
 ```
 
+```output
+True
+```
+
 During generation, the model reuses previously computed keys and values (the **KV cache**) so that
 each new token only requires computing attention for one new position.
 

@@ -67,6 +67,9 @@ app:
     shared-address-secret-file: ${SHARED_ADDRESS_SECRET_FILE:}
     # Cookie visiteur (adresse partagée seulement) : distingue les navigateurs derrière un même proxy.
     visitor-cookie-ttl: ${VISITOR_COOKIE_TTL:P365D}
+    # Âge minimal du cookie visiteur pour avoir SA limite (avant : limite commune des requêtes sans cookie) ; un
+    # client qui jette ses cookies n'obtient donc pas une limite neuve à chaque cookie. PT0S = dès l'émission.
+    visitor-cookie-maturity: ${VISITOR_COOKIE_MATURITY:PT10M}
   login:
     # Blocage temporaire d'un email POUR UNE ADRESSE IP après N échecs consécutifs depuis cette adresse.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}

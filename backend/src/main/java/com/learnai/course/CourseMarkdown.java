@@ -197,17 +197,39 @@ public final class CourseMarkdown {
             "^\\s*@\\w|\\byield\\b|\\bawait\\b|\\basync\\b|[\\[({][^\\])}]*\\bfor\\b[^\\])}]*\\bin\\b");
 
     /**
-     * Difficulté d'un exemple sans annotation, déduite de sa STRUCTURE (pure) : un point par critère présent
-     * (structure de contrôle ; définition de fonction/classe ; imbrication d'au moins 2 niveaux ; construction
-     * avancée : décorateur, générateur, async, compréhension ; au moins 6 structures/définitions). Code linéaire
-     * (0 point : appels, affectations) => easy ; 1-2 points => normal ; 3 et plus => hard. Les commentaires
-     * ({@code #}, {@code //}) sont ignorés.
+     * Familles de NOTIONS difficiles même en une ligne (story #97) : algèbre linéaire (produit matriciel {@code @},
+     * {@code einsum}, transposée, diffusion {@code [:, None]}/{@code newaxis}), différentiation automatique
+     * ({@code backward}, {@code no_grad}, {@code requires_grad}, {@code autograd}, {@code grad(}), probabilités
+     * numériquement délicates ({@code softmax}, {@code logsumexp}, {@code log_softmax}, {@code cross_entropy}) et
+     * programmation fonctionnelle ({@code reduce}, {@code functools}, {@code partial}).
+     */
+    static final java.util.Map<String, Pattern> CONCEPTS = java.util.Map.of(
+            "linear-algebra", Pattern.compile(
+                    "\\S\\s@\\s*[\\w(\\[]|\\beinsum\\b|\\.T\\b|\\bnewaxis\\b|\\[\\s*:\\s*,\\s*None\\s*\\]"),
+            "autodiff", Pattern.compile(
+                    "\\.backward\\(|\\bno_grad\\b|\\brequires_grad\\b|\\bautograd\\b|\\bjax\\.grad\\b"),
+            "probability", Pattern.compile("\\b(?:log_)?softmax\\b|\\blogsumexp\\b|\\bcross_entropy\\b"),
+            "functional", Pattern.compile("\\breduce\\(|\\bfunctools\\b|\\bpartial\\("));
+    private static final Pattern DEF_NAME = Pattern.compile("^\\s*(?:async\\s+)?def\\s+(\\w+)\\s*\\(");
+
+    /**
+     * Difficulté d'un exemple sans annotation, déduite de sa STRUCTURE et de ses NOTIONS (pure) : un point par
+     * critère présent (structure de contrôle ; définition de fonction/classe ; imbrication d'au moins 2 niveaux ;
+     * construction avancée : décorateur, générateur, async, compréhension ; au moins 6 structures/définitions) + un
+     * point pour UNE famille de notions de {@link #CONCEPTS} ou récursion (fonction qui s'appelle elle-même), 3
+     * points (hard d'emblée) pour deux familles ou plus.
+     * Code linéaire sans notion (0 point : appels, affectations) => easy ; 1-2 points => normal ; 3 et plus =>
+     * hard. Un exemple court mais conceptuellement difficile ({@code softmax(q @ k.T)}) n'est donc plus « easy ».
+     * Les commentaires ({@code #}, {@code //}) sont ignorés. L'annotation {@code difficulty=} reste prioritaire.
      */
     static String inferDifficulty(List<String> codeLines) {
         int control = 0;
         int definitions = 0;
         int maxDepth = 0;
         boolean advanced = false;
+        java.util.Set<String> concepts = new java.util.HashSet<>();
+        String currentDef = null;
+        int defIndent = 0;
         for (String raw : codeLines) {
             String line = raw.replace("\t", "    ");
             String trimmed = line.strip();
@@ -225,9 +247,24 @@ public final class CourseMarkdown {
             if (ADVANCED.matcher(line).find()) {
                 advanced = true;
             }
+            CONCEPTS.forEach((family, pattern) -> {
+                if (pattern.matcher(line).find()) {
+                    concepts.add(family);
+                }
+            });
+            Matcher def = DEF_NAME.matcher(line);
+            if (def.find()) {
+                currentDef = def.group(1);
+                defIndent = indent;
+            } else if (currentDef != null && indent <= defIndent) {
+                currentDef = null;
+            } else if (currentDef != null
+                    && Pattern.compile("\\b" + Pattern.quote(currentDef) + "\\(").matcher(line).find()) {
+                concepts.add("recursion");
+            }
         }
         int score = (control > 0 ? 1 : 0) + (definitions > 0 ? 1 : 0) + (maxDepth >= 2 ? 1 : 0)
-                + (advanced ? 1 : 0) + (control + definitions >= 6 ? 1 : 0);
+                + (advanced ? 1 : 0) + (control + definitions >= 6 ? 1 : 0) + (concepts.size() >= 2 ? 3 : concepts.size());
         return score == 0 ? "easy" : score >= 3 ? "hard" : "normal";
     }
 

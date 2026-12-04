@@ -6,17 +6,37 @@
 #   non vide), montée 4.4 -> 5.0 -> 6.0 -> 7.0 (scripts/mongo-upgrade.sh --yes), puis démarrage en mongo:7.
 #   Sans effet si les données sont déjà en 7 ou si le processeur n'a pas d'AVX (reste en 4.4) : on peut donc
 #   toujours déployer avec cette option ; changer de machine (AVX) suffit alors à passer la recette en mongo:7.
+#   scripts/deploy.sh --public : diffusion PUBLIQUE. Refuse de déployer (code 3, rien n'est démarré) tant que
+#   chaque cours n'a pas, dans sa version actuelle, une relecture HUMAINE complète inscrite au registre
+#   (python3 scripts/course-review.py check --require-human ; COURSE_REVIEW_CHECK remplace la commande, tests),
+#   puis démarre le backend avec CONTENT_REQUIRE_HUMAN_REVIEW=true (il refuserait lui aussi un cours non relu).
+#   Les deux options se combinent, dans n'importe quel ordre.
 #   COMPOSE_FILE (défaut docker-compose.yml), arguments supplémentaires transmis à « docker compose up ».
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 DOCKER="${DOCKER:-docker}"
-IMAGE="$(sh "$ROOT/scripts/mongo-image.sh")"
 UPGRADE=0
-if [ "${1:-}" = "--upgrade-mongo" ]; then
-  UPGRADE=1
-  shift
+PUBLIC=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --upgrade-mongo) UPGRADE=1; shift ;;
+    --public) PUBLIC=1; shift ;;
+    *) break ;;
+  esac
+done
+
+if [ "$PUBLIC" = "1" ]; then
+  echo "deploy: diffusion publique : contrôle de la relecture humaine de chaque cours"
+  if ! ${COURSE_REVIEW_CHECK:-python3 "$ROOT/scripts/course-review.py" check --require-human}; then
+    echo "deploy: diffusion publique refusée : au moins un cours n'a pas de relecture HUMAINE complète de sa" >&2
+    echo "deploy: version actuelle. Un expert doit le relire (python3 scripts/course-review.py sheet --pending)" >&2
+    echo "deploy: puis l'inscrire (record --kind human --sheet <fiche cochée>). Rien n'a été démarré." >&2
+    exit 3
+  fi
+  export CONTENT_REQUIRE_HUMAN_REVIEW=true
 fi
+IMAGE="$(sh "$ROOT/scripts/mongo-image.sh")"
 
 # Version des données actuelles : image du conteneur mongo existant (absent = première installation).
 current=""

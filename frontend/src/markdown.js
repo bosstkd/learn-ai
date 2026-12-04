@@ -22,7 +22,7 @@ const LANGUAGE_ALIASES = { ...ALIASES,
   mjs: 'javascript', ts: 'typescript', yml: 'yaml', html: 'xml', svg: 'xml', docker: 'dockerfile',
   toml: 'ini', 'c++': 'cpp', cs: 'csharp', golang: 'go', rs: 'rust', kt: 'kotlin', md: 'markdown',
   tex: 'latex', ps1: 'powershell', rb: 'ruby', jl: 'julia', proto: 'protobuf', text: 'plaintext',
-  txt: 'plaintext', jsonc: 'json', make: 'makefile', patch: 'diff'
+  txt: 'plaintext', output: 'plaintext', jsonc: 'json', make: 'makefile', patch: 'diff'
 }
 
 /** Langages de coloration pris en charge (noms canoniques). */

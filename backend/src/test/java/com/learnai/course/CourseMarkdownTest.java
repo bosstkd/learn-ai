@@ -154,6 +154,34 @@ class CourseMarkdownTest {
         assertThat(practice(block("python", 0))).isEqualTo(1);
     }
 
+    /**
+     * Dette « difficulté déduite par heuristique » (story #97) : un exemple COURT mais conceptuellement difficile
+     * (produit matriciel, softmax, rétropropagation, récursion) n'est plus jugé « easy » ; l'annotation corrige.
+     */
+    @Test
+    void aShortButConceptuallyHardExampleIsNotInferredAsEasy() {
+        // Une ligne, aucune structure : avant, « easy ».
+        assertThat(CourseMarkdown.inferDifficulty(List.of("scores = q @ k.T / math.sqrt(d)"))).isEqualTo("normal");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("weights = softmax(q @ k.T / math.sqrt(d))")))
+                .isEqualTo("hard");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("loss.backward()", "probs = torch.softmax(logits, -1)")))
+                .isEqualTo("hard");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("x = values[:, None] - values[None, :]")))
+                .isEqualTo("normal");
+        // Récursion : la fonction s'appelle elle-même (définition 1 + récursion 1 + contrôle 1).
+        assertThat(CourseMarkdown.inferDifficulty(List.of("def fact(n):", "    if n <= 1:", "        return 1",
+                "    return n * fact(n - 1)"))).isEqualTo("hard");
+        // Appel d'une AUTRE fonction depuis un corps de fonction : pas une récursion.
+        assertThat(CourseMarkdown.inferDifficulty(List.of("def helper(x):", "    return x + 1", "def main():",
+                "    return helper(2)"))).isEqualTo("normal");
+        // Code linéaire sans notion : toujours « easy ».
+        assertThat(CourseMarkdown.inferDifficulty(List.of("import numpy as np", "print(np.ones(3))")))
+                .isEqualTo("easy");
+        // Toujours corrigeable à la main.
+        assertThat(practice("```python difficulty=easy\nweights = softmax(q @ k.T)\n```\n")).isEqualTo(1);
+        assertThat(practice("```python\nweights = softmax(q @ k.T)\n```\n")).isEqualTo(2 * 2);
+    }
+
     /** Dette « difficulté des exercices déclarée à la main » : sans annotation, elle est déduite du code. */
     @Test
     void withoutAnnotationTheDifficultyIsInferredFromTheStructureOfTheCode() {

@@ -86,11 +86,21 @@ else:
     print("Back to the drawing board")
 ```
 
+```output
+Good, keep tuning
+```
+
 Loops repeat work. A `for` loop iterates over any sequence; `range(n)` produces `0 … n-1`:
 
 ```python
 for epoch in range(3):
     print(f"epoch {epoch}")
+```
+
+```output
+epoch 0
+epoch 1
+epoch 2
 ```
 
 A `while` loop runs as long as a condition is true. Use `break` to leave a loop early and `continue` to skip
@@ -127,6 +137,10 @@ def accuracy(correct: int, total: int) -> float:
     return correct / total
 
 print(accuracy(87, 100))  # 0.87
+```
+
+```output
+0.87
 ```
 
 Parameters can have **default values** and be passed **by name**, which keeps calls readable:

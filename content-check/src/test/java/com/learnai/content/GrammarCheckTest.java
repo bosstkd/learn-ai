@@ -51,6 +51,27 @@ class GrammarCheckTest {
         });
     }
 
+    /** Story #97 : le verbe n'a plus à suivre directement le sujet (adverbes, complément en « of »). */
+    @Test
+    void agreementIsCheckedAcrossAdverbsAndOfComplements() {
+        assertThat(rules("These models often has a bias term.")).contains(AgreementCheck.PLURAL_SUBJECT);
+        assertThat(rules("The weights of the hidden layer is updated at every step."))
+                .contains(AgreementCheck.PLURAL_SUBJECT);
+        assertThat(rules("This list of values are sorted first.")).contains(AgreementCheck.SINGULAR_SUBJECT);
+        assertThat(rules("One of the models are overfitting.")).contains(AgreementCheck.SINGULAR_SUBJECT);
+        assertThat(rules("Each of the layers have its own weights.")).contains(AgreementCheck.SINGULAR_SUBJECT);
+        assertThat(rules("They usually has a validation set.")).contains(AgreementCheck.PRONOUN_SUBJECT);
+        assertThat(issues("The weights of the hidden layer is updated.")).anySatisfy(i ->
+                assertThat(i.covered()).isEqualTo("The weights of the hidden layer is"));
+        // Accords corrects avec les mêmes constructions : rien.
+        assertThat(rules("""
+                These models often have a bias term. The weights of the hidden layer are updated at every step.
+                This list of values is sorted first. One of the models is overfitting. Each of the layers has its
+                own weights. They usually have a validation set. The number of layers is a hyperparameter.
+                The output of the two layers is summed. It also has a bias.
+                """)).noneMatch(r -> r.startsWith("LEARNAI_"));
+    }
+
     @Test
     void correctAgreementIsNotReported() {
         assertThat(rules("""

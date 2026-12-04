@@ -69,6 +69,8 @@ describe('lazy loading of KaTeX and highlighting languages', () => {
       .toEqual(['python', 'sql', 'typescript'])
     expect(canonicalLanguage('YML')).toBe('yaml')
     expect(canonicalLanguage('cobol')).toBeNull()
+    // Sortie attendue d'un exemple (vérifiée par scripts/check-code-blocks.py) : texte brut.
+    expect(canonicalLanguage('output')).toBe('plaintext')
     expect(SUPPORTED_LANGUAGES.length).toBeGreaterThanOrEqual(190)
   })
 

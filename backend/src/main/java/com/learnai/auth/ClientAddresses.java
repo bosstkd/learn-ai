@@ -107,7 +107,8 @@ public class ClientAddresses {
             return;
         }
         LOG.warn("Requests come from the trusted proxy {} without X-Forwarded-For: visitors share this address. "
-                + "Per-address limits fall back to a per-browser cookie (LEARNAI_VISITOR) and "
+                + "Per-address limits fall back to a per-browser cookie (LEARNAI_VISITOR, own limit once older than "
+                + "VISITOR_COOKIE_MATURITY; younger or missing cookies share one limit) and "
                 + "REGISTER_SHARED_MAX_ATTEMPTS caps the address; configure the upstream proxy to send "
                 + "X-Forwarded-For.", ip);
     }

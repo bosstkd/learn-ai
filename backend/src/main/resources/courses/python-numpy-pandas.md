@@ -16,6 +16,12 @@ print(x @ w)          # dot product: 4.5
 print(x.shape)        # (3,)
 ```
 
+```output
+[2. 4. 6.]
+4.5
+(3,)
+```
+
 The dot product you just computed is the core of every neural network layer:
 
 $$

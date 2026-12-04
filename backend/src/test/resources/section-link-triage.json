@@ -157,7 +157,7 @@
     "questionId" : "sigmoid",
     "section" : 2,
     "sha256" : "b5ebac603da8cd61bc3d0aac12999ad5fe4f1fe36876aedcec6f2ae0f64ba543",
-    "meaningRatio" : 0.972,
+    "meaningRatio" : 0.973,
     "closestSection" : 4,
     "sharedTermsRatio" : 0.75
   }, {
@@ -293,7 +293,7 @@
     "questionId" : "rnn",
     "section" : 1,
     "sha256" : "2cd099bb4f67b4a6d424a032246434553cb2398015539892e809f54147071c80",
-    "meaningRatio" : 0.655,
+    "meaningRatio" : 0.654,
     "closestSection" : 4,
     "sharedTermsRatio" : 0.75
   }, {
@@ -477,7 +477,7 @@
     "questionId" : "tf-more-tools",
     "section" : 2,
     "sha256" : "628445238632905e49c49d7b88465f898a938ee4be17b6cbbf8aee69626285bc",
-    "meaningRatio" : 0.644,
+    "meaningRatio" : 0.646,
     "closestSection" : 1,
     "sharedTermsRatio" : 0.8
   }, {
@@ -661,7 +661,7 @@
     "questionId" : "tf-less-than-pretraining",
     "section" : 1,
     "sha256" : "24e608213ec7a3f5a2e2a51d0e62b4a4e87d8c7c4e2dd0b57a66af0ff36c4dc0",
-    "meaningRatio" : 0.923,
+    "meaningRatio" : 0.919,
     "closestSection" : 3,
     "sharedTermsRatio" : 1.0
   }, {
@@ -1069,7 +1069,7 @@
     "questionId" : "expect",
     "section" : 2,
     "sha256" : "a42dd79a5982dd15b54bb9ea2345c46ae1de9b919f4401cec5dbedfd8acb3fa8",
-    "meaningRatio" : 0.928,
+    "meaningRatio" : 0.938,
     "closestSection" : 1,
     "sharedTermsRatio" : 1.0
   }, {
@@ -1349,7 +1349,7 @@
     "questionId" : "test",
     "section" : 2,
     "sha256" : "920be5dac9b475287209a44438eb5a98f516d7f59a8ae4db8974d2a3024e22d9",
-    "meaningRatio" : 0.599,
+    "meaningRatio" : 0.597,
     "closestSection" : 1,
     "sharedTermsRatio" : 0.8
   }, {
@@ -1437,7 +1437,7 @@
     "questionId" : "tf-tune-on-test",
     "section" : 2,
     "sha256" : "4f0fc128ce54d943b3a33f947d2ef0ba1f6132c7d686df00f58a70f0a34f2dde",
-    "meaningRatio" : 0.577,
+    "meaningRatio" : 0.576,
     "closestSection" : 1,
     "sharedTermsRatio" : 0.571
   }, {
@@ -1565,7 +1565,7 @@
     "questionId" : "anomaly",
     "section" : 4,
     "sha256" : "a48362d8a04beef4ca5441e26613780f7f53d172dd479aa4795cb8798f0d1408",
-    "meaningRatio" : 0.987,
+    "meaningRatio" : 0.989,
     "closestSection" : 1,
     "sharedTermsRatio" : 0.778
   }, {
@@ -1717,7 +1717,7 @@
     "questionId" : "tf-pinned-versions",
     "section" : 4,
     "sha256" : "287ae0f01730d153768800c7bd54a6b7f6d094ccc02ad9e93a66e4e1f68d7f0d",
-    "meaningRatio" : 0.559,
+    "meaningRatio" : 0.555,
     "closestSection" : 3,
     "sharedTermsRatio" : 0.857
   }, {
@@ -1757,7 +1757,7 @@
     "questionId" : "data",
     "section" : 2,
     "sha256" : "5f4038aab456fa33316fa10a4b64b1de1b615f56ad150877f80d9b6a5adf552f",
-    "meaningRatio" : 0.61,
+    "meaningRatio" : 0.614,
     "closestSection" : 1,
     "sharedTermsRatio" : 0.875
   }, {
@@ -1853,7 +1853,7 @@
     "questionId" : "batch",
     "section" : 1,
     "sha256" : "4c09a5ae9df5b4a00405938f9917ea192db1772da7abe34d29c9d98bb23b4e98",
-    "meaningRatio" : 0.696,
+    "meaningRatio" : 0.702,
     "closestSection" : 4,
     "sharedTermsRatio" : 0.6
   }, {
@@ -1933,7 +1933,7 @@
     "questionId" : "drift",
     "section" : 1,
     "sha256" : "3cf56450adaf4cdb02891346ea5f902a736c3db1dd5570101853b1618a08b66d",
-    "meaningRatio" : 0.919,
+    "meaningRatio" : 0.917,
     "closestSection" : 2,
     "sharedTermsRatio" : 0.857
   }, {
@@ -1973,7 +1973,7 @@
     "questionId" : "outputs",
     "section" : 3,
     "sha256" : "7050b9fb43443f9f30371ac3e70525c215d4407638a4d7dcf5f8f1afc0692a3f",
-    "meaningRatio" : 0.981,
+    "meaningRatio" : 0.975,
     "closestSection" : 1,
     "sharedTermsRatio" : 1.0
   }, {
@@ -2013,7 +2013,7 @@
     "questionId" : "tf-drift-accuracy",
     "section" : 3,
     "sha256" : "c0a80660546c63bdbfc487967af1c66b5bd28de1e99a833d68949e96afc0b35f",
-    "meaningRatio" : 0.844,
+    "meaningRatio" : 0.842,
     "closestSection" : 2,
     "sharedTermsRatio" : 0.857
   }, {
