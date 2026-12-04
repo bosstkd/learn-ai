@@ -130,7 +130,7 @@ node "$ROOT/e2e/generate-roadmap.mjs" 100
 case "$STACK" in
   local)
     log "build du backend et de l'interface"
-    (cd "$ROOT/backend" && "$MVN" -B -q -DskipTests package)
+    (cd "$ROOT/backend" && "$MVN" -B -q -Dmaven.test.skip=true package) # tests non compilés (comme l'image)
     (cd "$ROOT/frontend" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && BASE_HREF=/ npm run build >/dev/null)
     if [ -n "${LEARNAI_TEST_MONGO:-}" ]; then
       bash "$ROOT/scripts/e2e.sh" --local-stack

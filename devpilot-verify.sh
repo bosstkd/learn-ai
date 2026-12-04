@@ -19,6 +19,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
+echo "== Bibliothèque partagée prose-markdown (découpage Markdown des contrôles de langue) : tests + installation =="
+(cd "$ROOT/prose-markdown" && mvn -B -q install)
+
 echo "== Backend : compilation + tests (Maven) =="
 (cd "$ROOT/backend" && mvn -B -q verify)
 

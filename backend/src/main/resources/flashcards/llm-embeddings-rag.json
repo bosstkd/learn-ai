@@ -1,0 +1,29 @@
+{
+  "courseId": "llm-embeddings-rag",
+  "cards": [
+    {
+      "id": "rag-indexing",
+      "front": "What are the indexing steps of a RAG system?",
+      "back": "Load and clean the documents, split them into chunks, then embed and store the chunks",
+      "explanation": "At query time, the top-k chunks are retrieved and placed in the prompt."
+    },
+    {
+      "id": "chunk-size",
+      "front": "What goes wrong when chunks are too large?",
+      "back": "The relevant signal is diluted",
+      "explanation": "Chunks that are too small lose context instead: chunk size is tuned on retrieval metrics."
+    },
+    {
+      "id": "faithfulness",
+      "front": "Which answer metric checks that every claim is supported by the retrieved sources?",
+      "back": "Faithfulness",
+      "explanation": "Relevance checks that the answer addresses the question; recall@k evaluates the retrieval itself."
+    },
+    {
+      "id": "rag-failures",
+      "front": "Where do most RAG failures come from?",
+      "back": "From retrieval, not from the LLM",
+      "explanation": "If no relevant chunk reaches the prompt, the model cannot give a grounded answer."
+    }
+  ]
+}

@@ -86,7 +86,7 @@ describe('scripts/course-review.py', () => {
     assert.equal(register(dir).courses.intro.notes, 'First pass. Checked the maths.')
     // Story #95 : affirmations vrai/faux et liens question -> section confirmés un par un par l'expert.
     assert.deepEqual(register(dir).courses.intro.humanConfirmations,
-      { trueFalseStatements: ['t1'], sectionLinks: ['q1'] })
+      { trueFalseStatements: ['t1'], sectionLinks: ['q1'], keyTakeaways: [], authoredFlashcards: [] })
     const ok = run(dir, 'check', '--require-human')
     assert.equal(ok.status, 0, ok.stderr)
     assert.match(ok.stdout, /1\/1 course\(s\) reviewed by a human/)
@@ -139,9 +139,63 @@ describe('scripts/course-review.py', () => {
     writeFileSync(join(dir, 'backend/src/main/resources/course-reviews.json'), JSON.stringify(data))
     const release = run(dir, 'check', '--require-human')
     assert.equal(release.status, 1)
-    assert.match(release.stderr, /intro: true\/false statements or question-to-section links not confirmed/)
+    assert.match(release.stderr, /intro: true\/false statements, question-to-section links, key takeaways or authored flashcards not confirmed/)
     assert.equal(run(dir, 'check').status, 0, 'hors diffusion publique, le registre reste valide')
     assert.match(run(dir, 'status').stdout, /Awaiting a human confirmation: 1 true\/false statement\(s\), 1 question-to-section link\(s\)/)
+  }))
+
+  // Story #98 : flashcards rédigées et points clés intégrés au registre de relecture.
+  test('authored flashcards are part of the reviewed version, and every card and key takeaway is confirmed one by one', () => withRepo((dir) => {
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
+      '# Intro', '', '## One', '', 'Text.', '', '### Key takeaways', '', '- First point.', '- Second point.', ''
+    ].join('\n'))
+    run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'First pass.')
+    assert.equal(run(dir, 'check').status, 0)
+    assert.equal(register(dir).courses.intro.flashcardsSha256, undefined)
+
+    const cards = join(dir, 'backend/src/main/resources/flashcards')
+    mkdirSync(cards)
+    const deck = JSON.stringify({ courseId: 'intro', cards: [
+      { id: 'c1', front: 'Front one?', back: 'Back one', explanation: 'Why one.' },
+      { id: 'c2', front: 'Front two?', back: 'Back two' }] })
+    writeFileSync(join(cards, 'intro.json'), deck)
+    const stale = run(dir, 'check')
+    assert.equal(stale.status, 1, 'cartes ajoutées : relecture périmée')
+    assert.match(stale.stderr, /intro: review stale/)
+
+    run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'Cards.', '--append-notes')
+    const entry = register(dir).courses.intro
+    assert.equal(entry.flashcardsSha256, createHash('sha256').update(deck).digest('hex'))
+    assert.deepEqual(entry.flashcardsReviewed, ['c1', 'c2'])
+    assert.equal(run(dir, 'check').status, 0)
+    assert.match(run(dir, 'status').stdout, /2 key takeaway\(s\), 2 authored flashcard\(s\)/)
+
+    // Fiche : chaque carte et chaque point clé a sa case ; empreinte des cartes exigée.
+    const out = join(dir, 'sheets')
+    run(dir, 'sheet', 'intro', '--out', out)
+    const text = readFileSync(join(out, 'intro.md'), 'utf8')
+    assert.match(text, /Authored flashcards: `backend\/src\/main\/resources\/flashcards\/intro\.json`/)
+    assert.match(text, /^## Authored flashcards$/m)
+    assert.match(text, /### Card `c1`\n\nFront: Front one\?\n\nBack: Back one\n\nExplanation: Why one\./)
+    assert.equal(text.match(/- \[ \] Correct, answerable from the course/g).length, 2)
+    assert.match(text, /- \[ \] First point\./)
+
+    const sheet = tickedSheet(dir)
+    const filled = readFileSync(sheet, 'utf8')
+    writeFileSync(sheet, filled.replace(/- \[x\] Correct, answerable from the course.*\n/, ''))
+    const missing = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', sheet)
+    assert.notEqual(missing.status, 0)
+    assert.match(missing.stderr, /box missing from the sheet: - \[ \] Correct, answerable/)
+    writeFileSync(sheet, filled)
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', sheet)
+    assert.equal(human.status, 0, human.stderr)
+    assert.deepEqual(register(dir).courses.intro.humanConfirmations.keyTakeaways, ['s1.1', 's1.2'])
+    assert.deepEqual(register(dir).courses.intro.humanConfirmations.authoredFlashcards, ['c1', 'c2'])
+    assert.equal(run(dir, 'check', '--require-human').status, 0)
+
+    // Une carte ajoutée ensuite : relecture périmée, nouvelle confirmation exigée.
+    writeFileSync(join(cards, 'intro.json'), deck.replace(']}', ',{"id":"c3","front":"Three?","back":"3"}]}'))
+    assert.equal(run(dir, 'check', '--require-human').status, 1)
   }))
 
   test('a human review must name the human reviewer', () => withRepo((dir) => {

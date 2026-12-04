@@ -681,7 +681,7 @@ Répétition le jour même (SM-2 d'origine) : une carte notée `AGAIN` ou `HARD`
 | 400 | Note absente ou inconnue, ou fuseau invalide | `{ "message": "Invalid rating.", "errors": { "rating": "Choose AGAIN, HARD, GOOD or EASY." } }` ou `{ "message": "Invalid time zone.", "errors": { "timeZone": "..." } }` |
 | 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Le cours de la carte n'est pas validé | `{ "message": "Validate this course to add its flashcards to your deck.", "errors": {} }` |
-| 404 | Carte inconnue | `{ "message": "Flashcard not found.", "errors": {} }` |
+| 404 | Carte inconnue, ou retirée du catalogue (question ou carte rédigée supprimée) | `{ "message": "Flashcard not found.", "errors": {} }` |
 | 409 | Carte pas encore due (déjà révisée, éventuellement au même instant depuis un autre onglet), ou nouvelle carte alors que le plafond de nouvelles cartes du jour est atteint | `{ "message": "This flashcard is not due yet.", "errors": {} }` |
 
 `dueAt` est minuit (fuseau de l'apprenant : `X-Time-Zone`, sinon le dernier retenu, sinon `FLASHCARDS_DAY_ZONE`, UTC par défaut) du jour de la révision + `intervalDays` jours.

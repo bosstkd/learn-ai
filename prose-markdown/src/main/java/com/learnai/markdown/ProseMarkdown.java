@@ -6,8 +6,9 @@ import java.util.regex.Pattern;
 /**
  * Découpage UNIQUE du Markdown d'un cours en prose et balisage, partagé par les deux contrôles rédactionnels :
  * le test de langue du backend ({@code course/EnglishText}) et le contrôle grammatical LanguageTool du projet
- * {@code content-check} ({@code MarkdownProse}). Source compilée par les deux projets Maven (dossier
- * {@code backend/src/shared/java}, ajouté par build-helper) : aucune dépendance hors JDK.
+ * {@code content-check} ({@code MarkdownProse}). Bibliothèque Maven autonome {@code prose-markdown/}
+ * ({@code com.learnai:learn-ai-prose-markdown}, installée par {@code mvn install}) dont les deux projets dépendent :
+ * aucune dépendance hors JDK, aucun chemin vers un autre projet.
  * <p>
  * Le texte est transmis à un {@link Sink} dans l'ordre du fichier, sans perte : {@code text} = prose à vérifier ;
  * {@code markup(original, interpretAs)} = syntaxe ou contenu non vérifié, lu comme {@code interpretAs}. Code et

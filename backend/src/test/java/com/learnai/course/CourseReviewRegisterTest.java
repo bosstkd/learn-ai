@@ -30,12 +30,16 @@ import org.junit.jupiter.api.Test;
  * {@code scripts/course-review.py record}. {@code reviewerKind} distingue la relecture assistée par IA
  * ({@code ai-assisted}) de celle d'un expert humain ({@code human}) : une diffusion publique exige une relecture
  * humaine de chaque cours ({@link #publicReleaseRequiresAHumanReviewOfEveryCourse}, activé par
- * {@code -Dlearnai.release=true} ou {@code LEARNAI_RELEASE=1}).
+ * {@code -Dlearnai.release=true} ou {@code LEARNAI_RELEASE=1}), qui confirme une à une affirmations vrai/faux,
+ * liens question -> section, points clés et flashcards rédigées (story #98 : les flashcards rédigées
+ * {@code flashcards/<courseId>.json} font partie de la version relue).
  */
 class CourseReviewRegisterTest {
 
     private static final Path COURSES = Path.of("src/main/resources/courses");
     private static final Path EXAMS = Path.of("src/main/resources/exams");
+    /** Flashcards rédigées (facultatives) : relues avec le cours (story #98). */
+    private static final Path FLASHCARDS = Path.of("src/main/resources/flashcards");
     private static final Path REGISTER = Path.of("src/main/resources/course-reviews.json");
     /** Points de la relecture (docs/05-redaction-des-cours.md, « Relecture éditoriale »). */
     static final Set<String> CHECKLIST = Set.of("english", "technical-accuracy", "fit-with-summary", "anchoring",
@@ -88,6 +92,12 @@ class CourseReviewRegisterTest {
             if (!exam.equals(review.path("examSha256").asText())) {
                 stale.add(id + ": exam changed since its review, new examSha256 = " + exam);
             }
+            Path cardsFile = FLASHCARDS.resolve(id + ".json");
+            String cards = Files.exists(cardsFile) ? sha256(cardsFile) : null;
+            String recorded = review.hasNonNull("flashcardsSha256") ? review.get("flashcardsSha256").asText() : null;
+            if (!java.util.Objects.equals(cards, recorded)) {
+                stale.add(id + ": authored flashcards changed since the review, new flashcardsSha256 = " + cards);
+            }
         }
         assertThat(stale).as("review again, then update src/main/resources/course-reviews.json").isEmpty();
     }
@@ -131,7 +141,32 @@ class CourseReviewRegisterTest {
         return pending;
     }
 
-    /** Éléments à confirmer un par un par l'expert : {@code trueFalseStatements} et {@code sectionLinks} (ids). */
+    /** Identifiants des flashcards rédigées du cours (vide sans fichier). */
+    static List<String> authoredCardIds(String courseId) throws IOException {
+        Path file = FLASHCARDS.resolve(courseId + ".json");
+        List<String> ids = new ArrayList<>();
+        if (Files.exists(file)) {
+            new ObjectMapper().readTree(file.toFile()).path("cards").forEach(c -> ids.add(c.path("id").asText()));
+        }
+        return ids;
+    }
+
+    /** Identifiants des points clés du cours, {@code s<section>.<n>} (même calcul que course-review.py). */
+    static List<String> keyTakeawayIds(String courseId) throws IOException {
+        List<String> ids = new ArrayList<>();
+        for (CourseSection section : CourseMarkdown.split(courseId,
+                Files.readString(COURSES.resolve(courseId + ".md"), StandardCharsets.UTF_8))) {
+            for (int i = 1; i <= section.keyTakeaways().size(); i++) {
+                ids.add("s" + section.order() + "." + i);
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Éléments à confirmer un par un par l'expert : {@code trueFalseStatements}, {@code sectionLinks},
+     * {@code keyTakeaways} et {@code authoredFlashcards} (story #98) (identifiants).
+     */
     static Map<String, List<String>> toConfirm(String courseId) throws IOException {
         List<String> trueFalse = new ArrayList<>();
         List<String> links = new ArrayList<>();
@@ -143,7 +178,8 @@ class CourseReviewRegisterTest {
                 links.add(q.path("id").asText());
             }
         });
-        return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links);
+        return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links,
+                "keyTakeaways", keyTakeawayIds(courseId), "authoredFlashcards", authoredCardIds(courseId));
     }
 
     static boolean confirmsEverything(String courseId) throws IOException {
@@ -179,6 +215,29 @@ class CourseReviewRegisterTest {
         }
         assertThat(trueFalse).isEqualTo(2 * courseIds.size());
         assertThat(links).isEqualTo(12 * courseIds.size());
+        // Story #98 : chaque point clé (3 à 5 par section) et chaque flashcard rédigée est aussi à confirmer.
+        int takeaways = 0;
+        int cards = 0;
+        for (String id : courseIds) {
+            takeaways += toConfirm(id).get("keyTakeaways").size();
+            cards += toConfirm(id).get("authoredFlashcards").size();
+        }
+        assertThat(takeaways).isGreaterThanOrEqualTo(3 * 3 * courseIds.size());
+        assertThat(cards).isPositive();
+    }
+
+    /** Story #98 : chaque flashcard rédigée a été relue une à une, avec le cours ; aucun fichier sans cours. */
+    @Test
+    void everyAuthoredFlashcardWasReviewedIndividually() throws IOException {
+        for (String id : courseIds) {
+            List<String> reviewed = new ArrayList<>();
+            reviews.path(id).path("flashcardsReviewed").forEach(c -> reviewed.add(c.asText()));
+            assertThat(reviewed).as(id + " flashcardsReviewed").containsExactlyInAnyOrderElementsOf(authoredCardIds(id));
+        }
+        try (Stream<Path> files = Files.list(FLASHCARDS)) {
+            files.map(p -> p.getFileName().toString().replaceFirst("\\.json$", ""))
+                    .forEach(id -> assertThat(courseIds).as("flashcards of an unknown course").contains(id));
+        }
     }
 
     /**

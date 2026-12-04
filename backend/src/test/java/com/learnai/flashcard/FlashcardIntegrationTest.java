@@ -96,6 +96,7 @@ class FlashcardIntegrationTest {
         users.deleteAll();
         progress.deleteAll();
         states.deleteAll();
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(), NewCardQuota.Counter.class);
         MvcResult registered = Accounts.register(mvc, mailer, "flash@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
         token = Sessions.token(registered);
@@ -125,7 +126,8 @@ class FlashcardIntegrationTest {
     @Test
     void everyExamQuestionIsSeededAsAFlashcardIdempotently() {
         int questions = exams.all().values().stream().mapToInt(e -> e.questions().size()).sum();
-        assertThat(cards.count()).isEqualTo(questions);
+        int authoredCards = shippedAuthored().decks().values().stream().mapToInt(d -> d.cards().size()).sum();
+        assertThat(cards.findAll()).filteredOn(Flashcard::active).hasSize(questions + authoredCards);
         assertThat(seeder.load()).isZero();
         Flashcard card = cards.findById(Flashcard.idOf(COURSE, "types")).orElseThrow();
         assertThat(card.back()).isEqualTo("float");
@@ -386,8 +388,8 @@ class FlashcardIntegrationTest {
         for (String course : java.util.List.of("python-basics", "python-data-structures", "python-oop-and-modules")) {
             validate(course);
         }
-        int all = java.util.stream.Stream.of("python-basics", "python-data-structures", "python-oop-and-modules")
-                .mapToInt(c -> exams.find(c).orElseThrow().questions().size()).sum();
+        int all = cards.findByCourseIdInAndRetiredAtIsNull(
+                java.util.List.of("python-basics", "python-data-structures", "python-oop-and-modules")).size();
         assertThat(all).isGreaterThan(20);
         JsonNode session = due();
         assertThat(session.get("newPerDay").asInt()).isEqualTo(20);
@@ -413,22 +415,43 @@ class FlashcardIntegrationTest {
         mongo.updateMulti(new org.springframework.data.mongodb.core.query.Query(),
                 new org.springframework.data.mongodb.core.query.Update().set("introducedAt", yesterday),
                 ReviewState.class);
+        // ... et le compteur atomique du jour est celui d'hier (story #98).
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(), NewCardQuota.Counter.class);
         JsonNode nextDay = due();
         assertThat(nextDay.get("newCount").asInt()).isEqualTo(Math.min(20, all - 20));
         rate(waiting, "GOOD").andExpect(status().isOk());
     }
 
-    // --- Cartes rédigées et états orphelins (dette « contenu dérivé des examens ») ---
+    // --- Cartes rédigées, cartes retirées puis purgées (story #98 : plus de purge « $nin » au démarrage) ---
+
+    private AuthoredFlashcards fixtureAuthored() throws Exception {
+        return new AuthoredFlashcards(objectMapper, resolver, exams, "classpath*:flashcards-it/*.json");
+    }
+
+    private AuthoredFlashcards shippedAuthored() {
+        try {
+            return new AuthoredFlashcards(objectMapper, resolver, exams, "classpath*:flashcards/*.json");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private FlashcardSeeder seeder(AuthoredFlashcards authored, Duration retention) {
+        return new FlashcardSeeder(exams, authored, cards, mongo, java.time.Clock.systemUTC(), retention);
+    }
 
     @Test
-    void authoredCardsAreSeededAfterTheExamCardsAndRemovedCardsTakeTheirReviewStatesAlong() throws Exception {
-        AuthoredFlashcards authored = new AuthoredFlashcards(objectMapper, resolver, exams,
-                "classpath*:flashcards-it/*.json");
-        FlashcardSeeder withAuthored = new FlashcardSeeder(exams, authored, cards, mongo);
+    void authoredCardsAreSeededAfterTheExamCardsAndRetiredCardsKeepTheirReviewStatesUntilPurged() throws Exception {
+        FlashcardSeeder withAuthored = seeder(fixtureAuthored(), Duration.ofDays(30));
+        String slicingId = Flashcard.authoredIdOf(COURSE, "slicing");
+        String slicingState = ReviewState.key(userId, slicingId);
         try {
+            assertThat(shippedAuthored().cardsOf(COURSE, 0)).as("fixture course without shipped cards").isEmpty();
             int bank = exams.find(COURSE).orElseThrow().questions().size();
-            assertThat(withAuthored.load()).isEqualTo(2);
-            Flashcard slicing = cards.findById(Flashcard.authoredIdOf(COURSE, "slicing")).orElseThrow();
+            // + les cartes livrées, inconnues de la fixture, retirées le temps du test
+            int shipped = shippedAuthored().decks().values().stream().mapToInt(d -> d.cards().size()).sum();
+            assertThat(withAuthored.load()).isEqualTo(2 + shipped);
+            Flashcard slicing = cards.findById(slicingId).orElseThrow();
             assertThat(slicing.authored()).isTrue();
             assertThat(slicing.position()).isEqualTo(bank);
             assertThat(slicing.back()).isEqualTo("A new list with the items at index 1 and 2");
@@ -436,25 +459,173 @@ class FlashcardIntegrationTest {
             validate(COURSE);
             JsonNode session = due();
             assertThat(session.get("dueCount").asInt()).isEqualTo(bank + 2);
-            assertThat(session.get("cards").get(bank).get("id").asText()).isEqualTo(slicing.id());
-            rate(slicing.id(), "GOOD").andExpect(status().isOk());
+            assertThat(session.get("cards").get(bank).get("id").asText()).isEqualTo(slicingId);
+            rate(slicingId, "GOOD").andExpect(status().isOk());
             rate(Flashcard.idOf(COURSE, "types"), "GOOD").andExpect(status().isOk());
-            // État laissé par une version antérieure (carte disparue avant cette correction).
-            states.save(new ReviewState(ReviewState.key(userId, "python-basics:gone"), userId, "python-basics:gone",
-                    COURSE, 1, 1, 2.5, Instant.now(), Instant.now(), Rating.GOOD, 1));
+
+            // Une instance qui ne connaît pas la carte (version plus ancienne) redémarre : carte RETIRÉE, rien effacé.
+            assertThat(seeder.load()).isPositive();
+            Flashcard retired = cards.findById(slicingId).orElseThrow();
+            assertThat(retired.active()).isFalse();
+            assertThat(states.findById(slicingState)).isPresent();
+            assertThat(due().findValuesAsText("id")).doesNotContain(slicingId);
+            rate(slicingId, "GOOD").andExpect(status().isNotFound());
+
+            // La version qui la connaît redémarre : remise en service avec son historique intact.
+            withAuthored.load();
+            assertThat(cards.findById(slicingId).orElseThrow().active()).isTrue();
+            assertThat(states.findById(slicingState).orElseThrow().reviews()).isEqualTo(1);
         } finally {
-            seeder.load(); // fichiers livrés : la carte rédigée disparaît
+            seeder.load(); // fichiers livrés : les cartes de la fixture sont retirées
         }
-        assertThat(cards.findById(Flashcard.authoredIdOf(COURSE, "slicing"))).isEmpty();
-        assertThat(states.findById(ReviewState.key(userId, Flashcard.authoredIdOf(COURSE, "slicing")))).isEmpty();
-        assertThat(states.findById(ReviewState.key(userId, "python-basics:gone"))).isEmpty();
+        // Un état dont la carte est inconnue de cette instance n'est plus effacé au démarrage.
+        states.save(new ReviewState(ReviewState.key(userId, "python-basics:from-a-newer-version"), userId,
+                "python-basics:from-a-newer-version", COURSE, 1, 1, 2.5, Instant.now(), Instant.now(), Rating.GOOD, 1));
+        seeder.load();
+        assertThat(states.findById(slicingState)).isPresent();
+        assertThat(states.findById(ReviewState.key(userId, "python-basics:from-a-newer-version"))).isPresent();
+
+        // Après le délai de conservation : la carte retirée et SES états sont supprimés, rien d'autre.
+        seeder(shippedAuthored(), Duration.ZERO).load();
+        assertThat(cards.findById(slicingId)).isEmpty();
+        assertThat(states.findById(slicingState)).isEmpty();
+        assertThat(states.findById(ReviewState.key(userId, "python-basics:from-a-newer-version"))).isPresent();
         assertThat(states.findById(ReviewState.key(userId, Flashcard.idOf(COURSE, "types")))).isPresent();
+    }
+
+    // --- Story #98 : renommer une question garde l'historique de révision de sa carte ---
+
+    @Test
+    void renamingAQuestionKeepsTheReviewHistoryOfItsCard() throws Exception {
+        validate(COURSE);
+        String typesId = Flashcard.idOf(COURSE, "types");
+        rate(typesId, "GOOD").andExpect(status().isOk());
+        ReviewState before = states.findById(ReviewState.key(userId, typesId)).orElseThrow();
+        // Version précédente : la même question s'appelait « number-types » (même recto).
+        Flashcard current = cards.findById(typesId).orElseThrow();
+        String oldId = Flashcard.idOf(COURSE, "number-types");
+        cards.deleteById(typesId);
+        cards.save(new Flashcard(oldId, COURSE, "number-types", current.position(), current.front(),
+                current.back(), current.explanation()));
+        states.deleteById(before.id());
+        ReviewState old = new ReviewState(ReviewState.key(userId, oldId), userId, oldId, COURSE,
+                before.repetitions(), before.intervalDays(), before.easeFactor(), before.dueAt(),
+                before.lastReviewedAt(), before.lastRating(), before.reviews(), before.introducedAt());
+        states.save(old);
+
+        seeder.load(); // nouvelle version : question renommée « types »
+
+        ReviewState moved = states.findById(ReviewState.key(userId, typesId)).orElseThrow();
+        assertThat(moved.cardId()).isEqualTo(typesId);
+        assertThat(moved.reviews()).isEqualTo(before.reviews());
+        assertThat(moved.dueAt()).isEqualTo(before.dueAt());
+        assertThat(moved.introducedAt()).isEqualTo(before.introducedAt());
+        assertThat(states.findById(old.id())).isEmpty();
+        assertThat(cards.findById(oldId).orElseThrow().active()).isFalse();
+        assertThat(due().findValuesAsText("id")).doesNotContain(typesId); // pas redevenue nouvelle
+        assertThat(seeder.load()).isZero();
+    }
+
+    // --- Story #98 : plafond de nouvelles cartes atomique ---
+
+    @Test
+    void simultaneousReviewsOfDifferentNewCardsNeverExceedTheDailyLimit() throws Exception {
+        java.util.List<String> courses = java.util.List.of("python-basics", "python-data-structures",
+                "python-oop-and-modules");
+        courses.forEach(this::validate);
+        java.util.List<String> fresh = cards.findByCourseIdInAndRetiredAtIsNull(courses).stream()
+                .map(Flashcard::id).sorted().toList();
+        int limit = 20;
+        for (String cardId : fresh.subList(0, limit - 1)) {
+            service.review(userId, cardId, "GOOD");
+        }
+        // Une seule place reste : huit nouvelles cartes différentes révisées au même moment => une seule acceptée.
+        assertThat(concurrentFirstReviews(service, userId, fresh.subList(limit - 1, limit + 7))).isEqualTo(1);
+        long introduced = states.findAll().stream().filter(s -> s.userId().equals(userId)).count();
+        assertThat(introduced).isEqualTo(limit);
+        // Deux révisions simultanées de la MÊME nouvelle carte ne consomment qu'une place.
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(), NewCardQuota.Counter.class);
+        mongo.updateMulti(new org.springframework.data.mongodb.core.query.Query(),
+                new org.springframework.data.mongodb.core.query.Update().set("introducedAt",
+                        Instant.now().minus(Duration.ofDays(2))), ReviewState.class);
+        String next = fresh.get(limit + 8);
+        assertThat(concurrentReviews(service, userId, next)).isEqualTo(1);
+        assertThat(mongo.findAll(NewCardQuota.Counter.class)).singleElement()
+                .satisfies(c -> assertThat(c.count()).isEqualTo(1));
+    }
+
+    @Autowired
+    private NewCardQuota quota;
+
+    /** Réservations simultanées de 32 cartes pour 5 places : exactement 5 réussissent, aussi sur plusieurs jours. */
+    @Test
+    void theDailyQuotaIsReservedAtomically() throws Exception {
+        assertThat(concurrentReservations(quota, userId, 32, 5)).isEqualTo(5);
+        assertThat(quota.used(userId, ZoneOffset.UTC)).isEqualTo(5);
+        String reserved = mongo.findAll(NewCardQuota.Counter.class).get(0).cardIds().get(0);
+        assertThat(quota.reserve(userId, reserved, ZoneOffset.UTC, 5)).as("same card, already counted").isTrue();
+        assertThat(quota.reserve(userId, "card-other", ZoneOffset.UTC, 5)).as("limit reached").isFalse();
+        quota.release(userId, reserved, ZoneOffset.UTC);
+        assertThat(quota.used(userId, ZoneOffset.UTC)).isEqualTo(4);
+    }
+
+    /** {@code threads} réservations simultanées de cartes différentes ; renvoie le nombre de réservations accordées. */
+    static int concurrentReservations(NewCardQuota quota, String userId, int threads, int limit) throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            java.util.List<java.util.concurrent.Future<Boolean>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                String cardId = "card-" + i;
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return quota.reserve(userId, cardId, ZoneOffset.UTC, limit);
+                }));
+            }
+            start.countDown();
+            int ok = 0;
+            for (java.util.concurrent.Future<Boolean> r : results) {
+                ok += r.get() ? 1 : 0;
+            }
+            return ok;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Premières révisions simultanées de cartes différentes ; renvoie le nombre de révisions acceptées. */
+    static int concurrentFirstReviews(FlashcardService service, String userId, java.util.List<String> cardIds)
+            throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(cardIds.size());
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            java.util.List<java.util.concurrent.Future<Boolean>> results = new java.util.ArrayList<>();
+            for (String cardId : cardIds) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        service.review(userId, cardId, "GOOD");
+                        return true;
+                    } catch (FlashcardNotDueException e) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            int ok = 0;
+            for (java.util.concurrent.Future<Boolean> r : results) {
+                ok += r.get() ? 1 : 0;
+            }
+            return ok;
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test
     void shippedAuthoredCardsAreInEnglish() throws Exception {
-        AuthoredFlashcards shipped = new AuthoredFlashcards(objectMapper, resolver, exams,
-                "classpath*:flashcards/*.json");
+        AuthoredFlashcards shipped = shippedAuthored();
+        assertThat(shipped.decks()).as("authored flashcards are shipped (story #98)").isNotEmpty();
         shipped.decks().forEach((courseId, deck) -> deck.cards().forEach(card -> {
             String text = card.front() + "\n" + card.back() + "\n" + (card.explanation() == null ? "" : card.explanation());
             assertThat(com.learnai.course.EnglishText.problems(text, com.learnai.course.EnglishText.exceptionsFor(courseId)))

@@ -103,27 +103,29 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- src/shared/java : découpage Markdown commun (ProseMarkdown) au test de langue (EnglishText) et au
-                 projet content-check (LanguageTool) ; source de TEST ici (absent du jar livré). -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <version>3.6.1</version>
-                <executions>
-                    <execution>
-                        <id>shared-markdown-source</id>
-                        <phase>generate-test-sources</phase>
-                        <goals>
-                            <goal>add-test-source</goal>
-                        </goals>
-                        <configuration>
-                            <sources>
-                                <source>src/shared/java</source>
-                            </sources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Découpage Markdown commun (ProseMarkdown) au test de langue (EnglishText) et au projet content-check :
+             artefact de la bibliothèque autonome ../prose-markdown (mvn -f ../prose-markdown/pom.xml install),
+             dépendance de TEST seulement (absente du jar livré). Inactif avec -Dmaven.test.skip=true (image Docker :
+             contexte de construction = backend/ seul, tests non compilés). -->
+        <profile>
+            <id>language-tests</id>
+            <activation>
+                <property>
+                    <name>!maven.test.skip</name>
+                </property>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>com.learnai</groupId>
+                    <artifactId>learn-ai-prose-markdown</artifactId>
+                    <version>1.0.0</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 </project>

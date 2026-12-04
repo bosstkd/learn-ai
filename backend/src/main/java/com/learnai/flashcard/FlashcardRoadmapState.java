@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
  * aujourd'hui, en une seule requête) ; implémente {@link LearnerFlashcards} pour le tableau de bord. Plafond de
  * nouvelles cartes par jour ({@code app.flashcards.new-per-day}, toutes roadmaps confondues : cartes dont la
  * première révision date d'aujourd'hui, jour du fuseau DE L'APPRENANT ({@link LearnerTimeZones}, story #94 ; par
- * défaut {@code app.flashcards.day-zone}). Ne dépend pas de {@code RoadmapService} (qui dépend d'elle).
+ * défaut {@code app.flashcards.day-zone}) ; la révision d'une nouvelle carte réserve sa place atomiquement
+ * ({@link NewCardQuota}, story #98). Ne dépend pas de {@code RoadmapService} (qui dépend d'elle).
  */
 @Component
 public class FlashcardRoadmapState implements LearnerFlashcards {
@@ -75,15 +76,7 @@ public class FlashcardRoadmapState implements LearnerFlashcards {
         Set<String> courses = new HashSet<>(ids);
         List<ReviewState> ofCourses = states.stream().filter(s -> courses.contains(s.courseId())).toList();
         int allowed = newPerDay - introducedSince(states, today);
-        return FlashcardDeck.session(ids, cards.findByCourseIdIn(ids), ofCourses, now, allowed);
-    }
-
-    /** Reste-t-il de la place aujourd'hui pour une nouvelle carte ? (1 requête de comptage) */
-    public boolean canIntroduceNewCard(String userId, ZoneId zone) {
-        Instant today = startOfDay(clock.instant(), zone);
-        long introduced = mongo.count(Query.query(Criteria.where("userId").is(userId)
-                .and("introducedAt").gte(today)), ReviewState.class);
-        return introduced < newPerDay;
+        return FlashcardDeck.session(ids, cards.findByCourseIdInAndRetiredAtIsNull(ids), ofCourses, now, allowed);
     }
 
     /** Début du jour suivant (quand une nouvelle carte refusée aujourd'hui pourra être introduite). */

@@ -32,9 +32,12 @@ public class FlashcardService {
     private final MongoTemplate mongo;
     private final Clock clock;
     private final LearnerTimeZones zones;
+    private final NewCardQuota quota;
 
     public FlashcardService(FlashcardRepository cards, ReviewStateRepository states, FlashcardRoadmapState deck,
-                            RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones) {
+                            RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones,
+                            NewCardQuota quota) {
+        this.quota = quota;
         this.cards = cards;
         this.states = states;
         this.deck = deck;
@@ -94,7 +97,7 @@ public class FlashcardService {
     public ReviewOutcome review(String userId, String cardId, String ratingValue, String timeZone) {
         Rating rating = Rating.parse(ratingValue).orElseThrow(InvalidRatingException::new);
         LearnerTimeZones.parse(timeZone); // 400 avant toute lecture
-        Flashcard card = cards.findById(cardId).orElseThrow(FlashcardNotFoundException::new);
+        Flashcard card = cards.findById(cardId).filter(Flashcard::active).orElseThrow(FlashcardNotFoundException::new);
         RoadmapResponse roadmap = roadmaps.roadmapForCourse(userId, card.courseId());
         if (!RoadmapService.validatedCourseIds(roadmap).contains(card.courseId())) {
             throw new FlashcardNotInDeckException();
@@ -106,7 +109,8 @@ public class FlashcardService {
             throw new FlashcardNotDueException(current.dueAt());
         }
         ZoneId zone = zones.remember(userId, timeZone);
-        if (current == null && !deck.canIntroduceNewCard(userId, zone)) {
+        // Nouvelle carte : place du jour réservée ATOMIQUEMENT (story #98), avant l'écriture de l'état.
+        if (current == null && !quota.reserve(userId, cardId, zone, deck.newPerDay())) {
             throw new FlashcardNotDueException(deck.nextDay(zone));
         }
         ReviewState updated = current != null && current.isRepeat(now)
@@ -115,8 +119,13 @@ public class FlashcardService {
         if (current == null) {
             try {
                 mongo.insert(updated);
-            } catch (DuplicateKeyException e) { // première révision simultanée : l'autre a gagné
+            } catch (DuplicateKeyException e) { // première révision simultanée : l'autre a gagné (et garde la place)
                 throw new FlashcardNotDueException(states.findById(key).map(ReviewState::dueAt).orElse(null));
+            } catch (RuntimeException e) {
+                if (!states.existsById(key)) {
+                    quota.release(userId, cardId, zone); // rien d'enregistré : la place est rendue
+                }
+                throw e;
             }
         } else {
             Query unchanged = Query.query(Criteria.where("_id").is(key).and("reviews").is(current.reviews()));

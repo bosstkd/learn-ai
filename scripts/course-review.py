@@ -4,20 +4,24 @@
 Commandes :
   status                      état de chaque cours : type de relecture (human / ai-assisted), à jour ou non
   record <courseId>... --reviewer NOM --kind human|ai-assisted --notes TEXTE [--date AAAA-MM-JJ] [--append-notes]
-         [--sheet FICHE.md]   inscrit la relecture de la version ACTUELLE du cours et de son examen
-                              (empreintes SHA-256, date, relecteur, six points vérifiés, questions de l'examen) ;
+         [--sheet FICHE.md]   inscrit la relecture de la version ACTUELLE du cours, de son examen et de ses
+                              flashcards rédigées (flashcards/<courseId>.json, facultatif) (empreintes SHA-256, date,
+                              relecteur, six points vérifiés, questions de l'examen, cartes rédigées) ;
                               --kind human EXIGE --sheet : la fiche de relecture remplie (voir « sheet ») de CETTE
                               version, toutes cases cochées « [x] » (story #95 : chaque affirmation vrai/faux et
-                              chaque lien question -> section confirmés un par un, inscrits dans
-                              « humanConfirmations ») ; avec plusieurs cours, --sheet désigne un DOSSIER de fiches
+                              chaque lien question -> section confirmés un par un ; story #98 : aussi chaque point
+                              clé et chaque flashcard rédigée ; inscrits dans « humanConfirmations ») ; avec
+                              plusieurs cours, --sheet désigne un DOSSIER de fiches
   check [--require-human]     code 1 si une entrée manque ou n'est plus à jour ; avec --require-human (diffusion
                               publique), aussi si un cours n'a pas été relu par un humain ou si ses affirmations
-                              vrai/faux et ses liens question -> section n'ont pas tous été confirmés
+                              vrai/faux, ses liens question -> section, ses points clés et ses flashcards rédigées
+                              n'ont pas tous été confirmés
   sheet [<courseId>...] [--out DOSSIER] [--pending]
                               fiche de relecture Markdown par cours pour l'expert humain (défaut : review-sheets/,
                               ignoré par git) : empreintes de la version relue, les six points, puis CHAQUE question
                               de l'examen (options, bonne réponse, explication) avec ses cases à cocher, CHAQUE
-                              point clé (« ### Key takeaways ») de chaque section avec sa case, et la
+                              point clé (« ### Key takeaways ») de chaque section avec sa case, CHAQUE flashcard
+                              rédigée avec sa case, et la
                               commande « record --kind human » à lancer une fois la relecture faite ; --pending :
                               seulement les cours sans relecture humaine à jour
 
@@ -61,6 +65,10 @@ QUESTION_CHECKS = [
 # Story #94 : chaque point clé (encadré « ### Key takeaways » de chaque section) est relu un par un.
 TAKEAWAY_CHECK = "Exact, consistent with the section, and worth remembering on its own"
 TAKEAWAYS_HEADING = "### Key takeaways"
+# Story #98 : flashcards rédigées (backend/src/main/resources/flashcards/<courseId>.json), relues une par une.
+FLASHCARD_CHECK = "Correct, answerable from the course, the back answers the front exactly, in British English"
+# Éléments à confirmer un par un par l'expert humain (clés de « humanConfirmations »), dans l'ordre d'affichage.
+CONFIRMATIONS = ("trueFalseStatements", "sectionLinks", "keyTakeaways", "authoredFlashcards")
 # Story #39 : la correction d'une question ratée renvoie vers une section du cours.
 SECTION_CHECK = "The linked course section is the one that teaches this notion"
 KINDS = ("human", "ai-assisted")
@@ -125,6 +133,7 @@ class Register:
         self.root = Path(root)
         self.courses = self.root / "backend/src/main/resources/courses"
         self.exams = self.root / "backend/src/main/resources/exams"
+        self.flashcards = self.root / "backend/src/main/resources/flashcards"
         self.file = self.root / "backend/src/main/resources/course-reviews.json"
         self.data = json.loads(self.file.read_text(encoding="utf-8"))
 
@@ -136,24 +145,39 @@ class Register:
         questions = [q["id"] for q in json.loads(exam.read_text(encoding="utf-8"))["questions"]]
         return sha256(self.courses / f"{course_id}.md"), sha256(exam), questions
 
+    def authored(self, course_id):
+        """(empreinte, cartes) des flashcards rédigées du cours ; (None, []) sans fichier."""
+        path = self.flashcards / f"{course_id}.json"
+        if not path.exists():
+            return None, []
+        return sha256(path), json.loads(path.read_text(encoding="utf-8")).get("cards", [])
+
     def state(self, course_id):
         entry = self.data["courses"].get(course_id)
         if entry is None:
             return "missing", None
         course, exam, questions = self.current(course_id)
+        cards_sha, cards = self.authored(course_id)
         up_to_date = (entry.get("courseSha256") == course and entry.get("examSha256") == exam
-                      and sorted(entry.get("examQuestionsReviewed", [])) == sorted(questions))
+                      and sorted(entry.get("examQuestionsReviewed", [])) == sorted(questions)
+                      and entry.get("flashcardsSha256") == cards_sha
+                      and sorted(entry.get("flashcardsReviewed", [])) == sorted(c["id"] for c in cards))
         return ("up-to-date" if up_to_date else "stale"), entry.get("reviewerKind", "?")
 
     def exam(self, course_id):
         return json.loads((self.exams / f"{course_id}.json").read_text(encoding="utf-8"))
 
     def to_confirm(self, course_id):
-        """Éléments qu'un expert humain doit confirmer un par un : affirmations vrai/faux, liens question -> section."""
+        """Éléments qu'un expert humain doit confirmer un par un : affirmations vrai/faux, liens question -> section,
+        points clés (« s<section>.<n> ») et flashcards rédigées (identifiants des cartes)."""
         questions = self.exam(course_id)["questions"]
+        takeaways = key_takeaways(self.courses / f"{course_id}.md")
         return {
             "trueFalseStatements": [q["id"] for q in questions if q.get("type") == "TRUE_FALSE"],
             "sectionLinks": [q["id"] for q in questions if q.get("section") is not None],
+            "keyTakeaways": [f"s{number}.{index}" for number, (_, points) in enumerate(takeaways, 1)
+                             for index in range(1, len(points) + 1)],
+            "authoredFlashcards": [c["id"] for c in self.authored(course_id)[1]],
         }
 
     def confirmed(self, course_id):
@@ -165,7 +189,8 @@ class Register:
     def verify_sheet(self, course_id, text):
         """Fiche remplie par l'expert : version actuelle, aucune case oubliée, toutes les cases de la fiche."""
         course, exam, _ = self.current(course_id)
-        if course not in text or exam not in text:
+        cards_sha = self.authored(course_id)[0]
+        if course not in text or exam not in text or (cards_sha is not None and cards_sha not in text):
             raise SystemExit(f"{course_id}: the sheet is not the one of the current version "
                              "(regenerate it with « sheet » and review again).")
         unticked = [line for line in text.splitlines() if line.startswith("- [ ] ")]
@@ -194,6 +219,7 @@ class Register:
                                  "every box ticked (python3 scripts/course-review.py sheet " + course_id + ").")
             self.verify_sheet(course_id, Path(sheet).read_text(encoding="utf-8"))
         course, exam, questions = self.current(course_id)
+        cards_sha, cards = self.authored(course_id)
         previous = self.data["courses"].get(course_id, {}).get("notes", "")
         if append and previous:
             notes = previous.rstrip() + " " + notes.strip()
@@ -207,6 +233,9 @@ class Register:
             "notes": notes.strip(),
             "examQuestionsReviewed": questions,
         }
+        if cards_sha is not None:
+            self.data["courses"][course_id]["flashcardsSha256"] = cards_sha
+            self.data["courses"][course_id]["flashcardsReviewed"] = [c["id"] for c in cards]
         if kind == "human":
             self.data["courses"][course_id]["humanConfirmations"] = self.to_confirm(course_id)
 
@@ -217,15 +246,22 @@ class Register:
         state, kind = self.state(course_id)
         confirm = self.to_confirm(course_id)
         titles = section_titles(self.courses / f"{course_id}.md")
+        cards_sha, cards = self.authored(course_id)
         lines = [
             f"# Review sheet: {course_id}",
             "",
             f"- Course file: `backend/src/main/resources/courses/{course_id}.md` (SHA-256 `{course}`)",
             f"- Exam file: `backend/src/main/resources/exams/{course_id}.json` (SHA-256 `{exam_sha}`)",
+        ]
+        if cards_sha is not None:
+            lines.append(f"- Authored flashcards: `backend/src/main/resources/flashcards/{course_id}.json` "
+                         f"(SHA-256 `{cards_sha}`)")
+        lines += [
             f"- Current register entry: {state} ({kind or 'none'})",
             f"- Exam bank: {len(questions)} questions (5 are drawn at each attempt, with at least one short answer and one true/false statement)",
             f"- To confirm one by one: {len(confirm['trueFalseStatements'])} true/false statement(s) and "
-            f"{len(confirm['sectionLinks'])} question-to-section link(s) (proposed automatically, never confirmed by a human)",
+            f"{len(confirm['sectionLinks'])} question-to-section link(s) (proposed automatically, never confirmed by a human), "
+            f"{len(confirm['keyTakeaways'])} key takeaway(s) and {len(confirm['authoredFlashcards'])} authored flashcard(s)",
             "",
             "Tick every box as `- [x]` (comments may be added). The ticked sheet is required to record the review.",
             "",
@@ -241,6 +277,15 @@ class Register:
             lines += [f"### Section {number}. {title}", ""]
             lines += [f"- [ ] {point}" for point in points] or ["- (no key takeaways)"]
             lines.append("")
+        if cards:
+            lines += ["## Authored flashcards", "",
+                      f"{len(cards)} flashcards written for this course, in addition to the cards drawn from the exam "
+                      f"questions. Check each one: {FLASHCARD_CHECK}.", ""]
+            for card in cards:
+                lines += [f"### Card `{card['id']}`", "", f"Front: {card['front']}", "", f"Back: {card['back']}", ""]
+                if card.get("explanation"):
+                    lines += [f"Explanation: {card['explanation']}", ""]
+                lines += [f"- [ ] {FLASHCARD_CHECK}", ""]
         lines += ["## Exam questions", ""]
         for number, q in enumerate(exam["questions"], 1):
             lines += [f"### {number}. `{q['id']}`: {q['prompt']}", ""]
@@ -301,7 +346,7 @@ def main(argv):
     sht = sub.add_parser("sheet")
     sht.add_argument("course_ids", nargs="*")
     sht.add_argument("--out", default=None, help="dossier de sortie (défaut : <dépôt>/review-sheets)")
-    sht.add_argument("--pending", action="store_true", help="seulement les cours sans relecture humaine à jour (ou sans confirmation des vrai/faux et des liens)")
+    sht.add_argument("--pending", action="store_true", help="seulement les cours sans relecture humaine à jour (ou sans confirmation des vrai/faux, des liens, des points clés et des flashcards)")
     args = parser.parse_args(argv)
 
     register = Register(args.root)
@@ -331,14 +376,13 @@ def main(argv):
 
     problems = []
     human = 0
-    pending_true_false = pending_links = 0
+    pending = {key: 0 for key in CONFIRMATIONS}
     for course_id in register.course_ids():
         state, kind = register.state(course_id)
         human += kind == "human" and state == "up-to-date"
         if not (kind == "human" and state == "up-to-date" and register.confirmed(course_id)):
-            confirm = register.to_confirm(course_id)
-            pending_true_false += len(confirm["trueFalseStatements"])
-            pending_links += len(confirm["sectionLinks"])
+            for key, ids in register.to_confirm(course_id).items():
+                pending[key] += len(ids)
         if args.command == "status":
             print(f"{course_id:32} {state:11} {kind}")
         if state != "up-to-date":
@@ -346,12 +390,13 @@ def main(argv):
         elif args.command == "check" and args.require_human and kind != "human":
             problems.append(f"{course_id}: awaiting a human review (current: {kind})")
         elif args.command == "check" and args.require_human and not register.confirmed(course_id):
-            problems.append(f"{course_id}: true/false statements or question-to-section links not confirmed "
-                            "by the human review (record it again with --sheet)")
+            problems.append(f"{course_id}: true/false statements, question-to-section links, key takeaways or "
+                            "authored flashcards not confirmed by the human review (record it again with --sheet)")
     total = len(register.course_ids())
     print(f"{human}/{total} course(s) reviewed by a human in their current version.")
-    print(f"Awaiting a human confirmation: {pending_true_false} true/false statement(s), "
-          f"{pending_links} question-to-section link(s).")
+    print(f"Awaiting a human confirmation: {pending['trueFalseStatements']} true/false statement(s), "
+          f"{pending['sectionLinks']} question-to-section link(s), {pending['keyTakeaways']} key takeaway(s), "
+          f"{pending['authoredFlashcards']} authored flashcard(s).")
     if args.command == "check":
         for problem in problems:
             print(problem, file=sys.stderr)

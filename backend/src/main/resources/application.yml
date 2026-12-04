@@ -168,6 +168,10 @@ app:
     new-per-day: ${FLASHCARDS_NEW_PER_DAY:20}
     # Cartes rédigées en plus de celles tirées des examens : un fichier <courseId>.json par cours (facultatif).
     pattern: ${FLASHCARD_PATTERN:classpath*:flashcards/*.json}
+    # Carte retirée du catalogue (question ou carte rédigée disparue) : gardée, avec les états de révision qui la
+    # visent, pendant ce délai avant d'être supprimée (une version plus récente peut la remettre en service pendant
+    # un déploiement progressif ou un retour arrière).
+    retired-retention: ${FLASHCARDS_RETIRED_RETENTION:P30D}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.

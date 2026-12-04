@@ -4,7 +4,8 @@
   Projet Maven séparé du backend : LanguageTool apporte ~65 Mo de dépendances (dont des versions de Jackson, Guava,
   Micrometer, Lucene incompatibles avec Spring Boot) qui ne doivent ni entrer dans l'image Docker du backend ni dans
   son classpath de test. Lit les cours et examens de ../backend/src/main/resources (propriété learnai.content.dir).
-  Lancé par devpilot-verify.sh et la CI : mvn -B -q verify.
+  Compilable sans le dossier backend : le découpage Markdown vient de l'artefact com.learnai:learn-ai-prose-markdown
+  (installer d'abord ../prose-markdown). Lancé par devpilot-verify.sh et la CI : mvn -B -q verify.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -26,6 +27,14 @@
     </properties>
 
     <dependencies>
+        <!-- Découpage Markdown partagé avec le test de langue du backend (une seule implémentation) : artefact de
+             la bibliothèque autonome ../prose-markdown (mvn -f ../prose-markdown/pom.xml install), aucun chemin
+             vers les sources du backend. -->
+        <dependency>
+            <groupId>com.learnai</groupId>
+            <artifactId>learn-ai-prose-markdown</artifactId>
+            <version>1.0.0</version>
+        </dependency>
         <dependency>
             <groupId>org.languagetool</groupId>
             <artifactId>language-en</artifactId>
@@ -57,26 +66,6 @@
 
     <build>
         <plugins>
-            <!-- Découpage Markdown partagé avec le test de langue du backend (une seule implémentation). -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <version>3.6.1</version>
-                <executions>
-                    <execution>
-                        <id>shared-markdown-source</id>
-                        <phase>generate-sources</phase>
-                        <goals>
-                            <goal>add-source</goal>
-                        </goals>
-                        <configuration>
-                            <sources>
-                                <source>${project.basedir}/../backend/src/shared/java</source>
-                            </sources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

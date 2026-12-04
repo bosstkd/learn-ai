@@ -20,7 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Révisions de flashcards sur un VRAI MongoDB (story #24) : insertion (clé unique) puis remplacement conditionnel
- * ({@code reviews} inchangé) en concurrence, et index du paquet. Ignoré sans Docker ni serveur externe.
+ * ({@code reviews} inchangé) en concurrence, plafond journalier atomique (story #98), et index du paquet. Ignoré sans Docker ni serveur externe.
  */
 @EnabledIf("com.learnai.support.RealMongo#available")
 @SpringBootTest
@@ -46,11 +46,24 @@ class FlashcardRealMongoIntegrationTest {
     @Autowired
     private MongoTemplate mongo;
 
+    @Autowired
+    private NewCardQuota quota;
+
     @BeforeEach
     @AfterEach
     void clean() {
         states.deleteAll();
         progress.deleteAll();
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(), NewCardQuota.Counter.class);
+    }
+
+    /** Story #98 : plafond de nouvelles cartes réservé par un findAndModify conditionnel, jamais dépassé. */
+    @Test
+    void theDailyQuotaOfNewCardsIsNeverExceededUnderConcurrency() throws Exception {
+        assertThat(FlashcardIntegrationTest.concurrentReservations(quota, USER, 32, 5)).isEqualTo(5);
+        assertThat(quota.used(USER, java.time.ZoneOffset.UTC)).isEqualTo(5);
+        assertThat(mongo.getCollection("flashcard_new_card_quotas").listIndexes().map(d -> d.getString("name")))
+                .contains("ttl_flashcard_new_card_quotas");
     }
 
     @Test

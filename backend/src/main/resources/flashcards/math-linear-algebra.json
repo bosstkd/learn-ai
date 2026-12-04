@@ -1,0 +1,29 @@
+{
+  "courseId": "math-linear-algebra",
+  "cards": [
+    {
+      "id": "vector-addition",
+      "front": "How are two vectors of the same size added?",
+      "back": "Component by component",
+      "explanation": "Geometrically, adding two vectors means placing them tip to tail."
+    },
+    {
+      "id": "dense-layer",
+      "front": "Which formula computes the output of a dense layer from its input vector?",
+      "back": "$\\mathbf{y} = W\\mathbf{x} + \\mathbf{b}$",
+      "explanation": "The weights form a matrix, the input and the bias are vectors."
+    },
+    {
+      "id": "product-entry",
+      "front": "How is entry $(i, j)$ of the matrix product $AB$ computed?",
+      "back": "As the dot product of row $i$ of $A$ with column $j$ of $B$",
+      "explanation": "This is why the number of columns of $A$ must equal the number of rows of $B$."
+    },
+    {
+      "id": "cosine-range",
+      "front": "What is the range of cosine similarity?",
+      "back": "From $-1$ to $1$",
+      "explanation": "It is $-1$ for opposite directions, $0$ for perpendicular vectors and $1$ for the same direction."
+    }
+  ]
+}

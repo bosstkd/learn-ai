@@ -1,10 +1,11 @@
-# Étape 1 : compilation (les tests sont exécutés par la CI avant la construction des images)
+# Étape 1 : compilation (les tests sont exécutés par la CI avant la construction des images ; ils ne sont pas
+# compilés ici : -Dmaven.test.skip=true désactive le profil de leur dépendance ../prose-markdown, hors contexte)
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
+RUN mvn -B -q -Dmaven.test.skip=true dependency:go-offline
 COPY src ./src
-RUN mvn -B -q -DskipTests package
+RUN mvn -B -q -Dmaven.test.skip=true package
 
 # Étape 2 : exécution
 FROM eclipse-temurin:17-jre

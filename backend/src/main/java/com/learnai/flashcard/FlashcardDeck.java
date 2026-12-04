@@ -56,7 +56,7 @@ public final class FlashcardDeck {
      * cartes déjà révisées, de l'échéance la plus ancienne à la plus récente, puis les nouvelles (ordre du parcours,
      * puis de la banque), enfin les répétitions du jour (cartes notées AGAIN/HARD aujourd'hui, de la plus
      * anciennement notée à la plus récente : SM-2 d'origine, story #94). Les cartes des cours absents de
-     * {@code courseOrder} sont ignorées.
+     * {@code courseOrder} et les cartes retirées (story #98) sont ignorées.
      */
     public static List<DueCard> due(List<String> courseOrder, List<Flashcard> cards, List<ReviewState> states,
                                     Instant now) {
@@ -69,7 +69,7 @@ public final class FlashcardDeck {
         List<DueCard> reviewed = new ArrayList<>();
         List<DueCard> fresh = new ArrayList<>();
         List<DueCard> repeats = new ArrayList<>();
-        List<Flashcard> ordered = cards.stream().filter(c -> rank.containsKey(c.courseId()))
+        List<Flashcard> ordered = cards.stream().filter(c -> c.active() && rank.containsKey(c.courseId()))
                 .sorted(Comparator.<Flashcard>comparingInt(c -> rank.get(c.courseId()))
                         .thenComparingInt(Flashcard::position).thenComparing(Flashcard::id))
                 .toList();

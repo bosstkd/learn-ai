@@ -22,6 +22,9 @@ jobs:
           java-version: "17"
           cache: maven
       # Docker est disponible sur le runner : RealMongoIntegrationTest s'exécute sur un vrai MongoDB 7 (Testcontainers).
+      - name: Bibliothèque partagée prose-markdown (dépendance de test du backend)
+        working-directory: prose-markdown
+        run: mvn -B install
       - name: Tests et packaging
         working-directory: backend
         run: mvn -B verify
@@ -43,6 +46,9 @@ jobs:
           java-version: "17"
           cache: maven
       # Projet Maven séparé : LanguageTool n'entre ni dans l'image ni dans le classpath du backend.
+      - name: Bibliothèque partagée prose-markdown
+        working-directory: prose-markdown
+        run: mvn -B install
       - name: Contrôle rédactionnel des cours et examens
         working-directory: content-check
         run: mvn -B verify

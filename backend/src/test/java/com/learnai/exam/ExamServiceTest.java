@@ -358,6 +358,24 @@ class ExamServiceTest {
                 .hasMessageContaining("no options of its own");
     }
 
+    /** Story #98 : anciens identifiants d'une question renommée (reprise de l'historique de sa flashcard). */
+    @Test
+    void formerIdsOfARenamedQuestionAreValidated() {
+        Question renamed = new Question("q3", "P3", List.of(new Option("a", "A"), new Option("b", "B")), "a", "E",
+                ExamDefinition.QuestionType.CHOICE, List.of(), null, List.of("old-q3"));
+        new ExamDefinition("c", List.of(question("q1"), question("q2"), renamed)).validate("c");
+        assertThat(renamed.withSection(2).formerIds()).containsExactly("old-q3");
+        assertThat(question("q1").formerIds()).isEmpty();
+        Question clash = new Question("q3", "P3", List.of(new Option("a", "A"), new Option("b", "B")), "a", "E",
+                ExamDefinition.QuestionType.CHOICE, List.of(), null, List.of("q1"));
+        assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"), question("q2"), clash))
+                .validate("c")).hasMessageContaining("formerIds");
+        Question twice = new Question("q4", "P4", List.of(new Option("a", "A"), new Option("b", "B")), "a", "E",
+                ExamDefinition.QuestionType.CHOICE, List.of(), null, List.of("old-q3"));
+        assertThatThrownBy(() -> new ExamDefinition("c", List.of(question("q1"), renamed, twice))
+                .validate("c")).hasMessageContaining("formerIds");
+    }
+
     @Test
     void everyAttemptMixesChoiceTrueFalseAndShortAnswerQuestions() {
         // Banque livrée type : 8 choix, 2 vrai/faux, 2 réponses courtes => 3 choix + 1 vrai/faux + 1 courte.

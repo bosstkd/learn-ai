@@ -39,6 +39,18 @@ class CourseReviewsTest {
         assertThat(CourseReviews.reviewOf(JSON.missingNode(), "c", "e")).isEqualTo(Review.NONE);
     }
 
+    /** Story #98 : les flashcards rédigées d'un cours font partie de la version relue. */
+    @Test
+    void authoredFlashcardsArePartOfTheReviewedVersion() throws Exception {
+        JsonNode withCards = JSON.readTree("{\"courseSha256\":\"c\",\"examSha256\":\"e\",\"flashcardsSha256\":\"f\","
+                + "\"reviewedAt\":\"2026-12-01\",\"reviewerKind\":\"human\"}");
+        assertThat(CourseReviews.reviewOf(withCards, "c", "e", "f").kind()).isEqualTo(Kind.HUMAN);
+        assertThat(CourseReviews.reviewOf(withCards, "c", "e", "changed")).isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(withCards, "c", "e", null)).as("cards removed since").isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(entry("human", "c", "e"), "c", "e", "f")).as("cards never reviewed")
+                .isEqualTo(Review.NONE);
+    }
+
     @Test
     void theShippedRegisterCoversEveryCourseWithItsCurrentVersion() {
         CourseReviews reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);

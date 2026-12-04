@@ -26,7 +26,8 @@ import org.springframework.stereotype.Component;
 /**
  * État de la relecture éditoriale de chaque cours, lu au démarrage dans le registre LIVRÉ avec l'application
  * ({@code classpath:course-reviews.json}, tenu par {@code scripts/course-review.py}) : une relecture ne vaut que pour
- * la version relue (empreintes SHA-256 du cours et de son examen, fins de ligne normalisées, comme le script).
+ * la version relue (empreintes SHA-256 du cours, de son examen et de ses flashcards rédigées
+ * {@code flashcards/<courseId>.json} s'il y en a (story #98), fins de ligne normalisées, comme le script).
  * <ul>
  *   <li>{@link Kind#HUMAN} : relu par un expert humain ; {@link Kind#AI_ASSISTED} : relecture assistée par IA
  *   seulement ; {@link Kind#NOT_REVIEWED} : absent du registre ou modifié depuis sa relecture.</li>
@@ -96,7 +97,9 @@ public class CourseReviews {
                 }
                 String id = name.substring(0, name.length() - ".md".length());
                 Resource exam = resolver.getResource("classpath:exams/" + id + ".json");
-                result.put(id, reviewOf(entries.path(id), sha256(course), exam.exists() ? sha256(exam) : null));
+                Resource cards = resolver.getResource("classpath:flashcards/" + id + ".json");
+                result.put(id, reviewOf(entries.path(id), sha256(course), exam.exists() ? sha256(exam) : null,
+                        cards.exists() ? sha256(cards) : null));
             }
             return result;
         } catch (IOException e) {
@@ -104,10 +107,22 @@ public class CourseReviews {
         }
     }
 
-    /** Relecture d'un cours (pure) : valable seulement si les empreintes enregistrées sont celles des fichiers. */
+    /** Relecture d'un cours sans flashcards rédigées (pure). */
     static Review reviewOf(JsonNode entry, String courseSha, String examSha) {
+        return reviewOf(entry, courseSha, examSha, null);
+    }
+
+    /**
+     * Relecture d'un cours (pure) : valable seulement si les empreintes enregistrées sont celles des fichiers ;
+     * {@code flashcardsSha} = empreinte des flashcards rédigées (null sans fichier : l'entrée ne doit pas en avoir).
+     */
+    static Review reviewOf(JsonNode entry, String courseSha, String examSha, String flashcardsSha) {
         if (entry == null || entry.isMissingNode() || !courseSha.equals(entry.path("courseSha256").asText())
                 || (examSha != null && !examSha.equals(entry.path("examSha256").asText()))) {
+            return Review.NONE;
+        }
+        String recordedCards = entry.hasNonNull("flashcardsSha256") ? entry.get("flashcardsSha256").asText() : null;
+        if (!java.util.Objects.equals(flashcardsSha, recordedCards)) {
             return Review.NONE;
         }
         LocalDate date;

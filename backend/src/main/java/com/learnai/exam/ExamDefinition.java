@@ -80,9 +80,13 @@ public record ExamDefinition(String courseId, List<Question> questions) {
      * notion évaluée ; la correction d'une question ratée renvoie vers cette section. Facultatif pour le modèle
      * ({@code null} = pas de lien), obligatoire pour les examens livrés ({@code ExamQualityTest}, qui vérifie
      * aussi que la section existe dans le cours).
+     * {@code formerIds} (story #98, facultatif) : anciens identifiants de la question quand elle a été RENOMMÉE ; la
+     * flashcard tirée de la question reprend alors l'historique de révision de l'ancienne carte
+     * ({@code FlashcardSeeder}). Jamais l'identifiant d'une autre question de l'examen.
      */
     public record Question(String id, String prompt, List<Option> options, String correctOptionId,
-                           String explanation, QuestionType type, List<String> acceptedAnswers, Integer section) {
+                           String explanation, QuestionType type, List<String> acceptedAnswers, Integer section,
+                           List<String> formerIds) {
 
         public Question {
             type = type == null ? QuestionType.CHOICE : type;
@@ -91,6 +95,13 @@ public record ExamDefinition(String courseId, List<Question> questions) {
                 options = TRUE_FALSE_OPTIONS;
             }
             acceptedAnswers = acceptedAnswers == null ? List.of() : List.copyOf(acceptedAnswers);
+            formerIds = formerIds == null ? List.of() : List.copyOf(formerIds);
+        }
+
+        /** Question sans ancien identifiant. */
+        public Question(String id, String prompt, List<Option> options, String correctOptionId,
+                        String explanation, QuestionType type, List<String> acceptedAnswers, Integer section) {
+            this(id, prompt, options, correctOptionId, explanation, type, acceptedAnswers, section, List.of());
         }
 
         /** Question sans section de cours associée. */
@@ -101,7 +112,8 @@ public record ExamDefinition(String courseId, List<Question> questions) {
 
         /** Même question, rattachée à la section {@code order} du cours. */
         public Question withSection(Integer order) {
-            return new Question(id, prompt, options, correctOptionId, explanation, type, acceptedAnswers, order);
+            return new Question(id, prompt, options, correctOptionId, explanation, type, acceptedAnswers, order,
+                    formerIds);
         }
 
         /** Question à choix unique. */
@@ -215,6 +227,13 @@ public record ExamDefinition(String courseId, List<Question> questions) {
             }
             require(optionIds.contains(q.correctOptionId()),
                     "question " + q.id() + ": correctOptionId must be one of the options");
+        }
+        Set<String> former = new HashSet<>();
+        for (Question q : questions) {
+            for (String old : q.formerIds()) {
+                require(notBlank(old) && !ids.contains(old) && former.add(old), "question " + q.id()
+                        + ": formerIds must be unique, not blank and never the id of a current question");
+            }
         }
     }
 
