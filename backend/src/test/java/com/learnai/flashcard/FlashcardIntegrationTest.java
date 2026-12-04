@@ -74,6 +74,9 @@ class FlashcardIntegrationTest {
     private ExamCatalog exams;
 
     @Autowired
+    private com.learnai.exam.ExamBank examBank;
+
+    @Autowired
     private FlashcardService service;
 
     @Autowired
@@ -381,6 +384,58 @@ class FlashcardIntegrationTest {
         assertThat(users.findById(userId).orElseThrow().getTimeZone()).isNull();
     }
 
+    // --- Story #99 : un fuseau déclaré par le navigateur ne peut pas avancer le jour ---
+
+    @Test
+    void changingTheTimeZoneDoesNotReopenTheDailyLimitOfNewCards() throws Exception {
+        for (String course : java.util.List.of("python-basics", "python-data-structures", "python-oop-and-modules")) {
+            validate(course);
+        }
+        String home = "Pacific/Pago_Pago"; // UTC-11
+        String far = "Pacific/Kiritimati"; // UTC+14 : toujours un autre jour calendaire que Pago Pago
+        JsonNode session = mvcDue(home);
+        for (JsonNode card : session.get("cards")) {
+            rateIn(home, card.get("id").asText(), "GOOD").andExpect(status().isOk());
+        }
+        assertThat(mvcDue(home).get("dueCount").asInt()).isZero();
+
+        // Le navigateur déclare soudain un fuseau où il est déjà « demain » : le jour en cours reste celui de
+        // Pago Pago, aucune nouvelle carte n'est proposée ni acceptée.
+        assertThat(mvcDue(far).get("dueCount").asInt()).isZero();
+        String waiting = cards.findByCourseIdIn(java.util.List.of("python-oop-and-modules")).get(0).id();
+        rateIn(far, waiting, "GOOD").andExpect(status().isConflict());
+        com.learnai.user.User user = users.findById(userId).orElseThrow();
+        assertThat(user.getTimeZone()).isEqualTo(home);
+        assertThat(user.getPendingTimeZone()).isEqualTo(far);
+        java.time.ZoneId pago = java.time.ZoneId.of(home);
+        Instant pagoMidnight = LocalDate.now(pago).plusDays(1).atStartOfDay(pago).toInstant();
+        assertThat(user.getPendingTimeZoneAt()).isEqualTo(pagoMidnight);
+        assertThat(timeZones.zoneOf(userId)).isEqualTo(pago);
+
+        // Le nouveau fuseau s'applique au début du jour suivant de l'ancien (simulé : échéance passée).
+        mongo.updateFirst(org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("_id").is(userId)),
+                new org.springframework.data.mongodb.core.query.Update().set("pendingTimeZoneAt",
+                        Instant.now().minusSeconds(60)), com.learnai.user.User.class);
+        assertThat(timeZones.zoneOf(userId)).isEqualTo(java.time.ZoneId.of(far));
+        // Ce nouveau jour commence à l'entrée en vigueur : les cartes introduites juste avant ne comptent plus.
+        mongo.updateMulti(new org.springframework.data.mongodb.core.query.Query(),
+                new org.springframework.data.mongodb.core.query.Update().set("introducedAt",
+                        Instant.now().minusSeconds(120)), ReviewState.class);
+        assertThat(mvcDue(far).get("newCount").asInt()).isPositive();
+        rateIn(far, waiting, "GOOD").andExpect(status().isOk());
+        user = users.findById(userId).orElseThrow();
+        assertThat(user.getTimeZone()).isEqualTo(far);
+        assertThat(user.getPendingTimeZone()).isNull();
+        assertThat(user.getTimeZoneSince()).isNotNull();
+    }
+
+    private JsonNode mvcDue(String zone) throws Exception {
+        MvcResult r = mvc.perform(get("/api/reviews/due").header("X-Time-Zone", zone).cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(r.getResponse().getContentAsString());
+    }
+
     // --- Plafond de nouvelles cartes par jour (dette « pas de plafond ») ---
 
     @Test
@@ -437,7 +492,7 @@ class FlashcardIntegrationTest {
     }
 
     private FlashcardSeeder seeder(AuthoredFlashcards authored, Duration retention) {
-        return new FlashcardSeeder(exams, authored, cards, mongo, java.time.Clock.systemUTC(), retention);
+        return new FlashcardSeeder(examBank, authored, cards, mongo, java.time.Clock.systemUTC(), retention);
     }
 
     @Test

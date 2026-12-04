@@ -184,14 +184,95 @@ class CourseReviewRegisterTest {
 
     static boolean confirmsEverything(String courseId) throws IOException {
         JsonNode given = reviews.path(courseId).path("humanConfirmations");
+        Map<String, Map<String, String>> items = itemFingerprints(courseId);
         for (Map.Entry<String, List<String>> expected : toConfirm(courseId).entrySet()) {
             List<String> ids = new ArrayList<>();
             given.path(expected.getKey()).forEach(n -> ids.add(n.asText()));
-            if (!new TreeSet<>(ids).equals(new TreeSet<>(expected.getValue())) || ids.size() != expected.getValue().size()) {
+            if (new TreeSet<>(ids).equals(new TreeSet<>(expected.getValue())) && ids.size() == expected.getValue().size()) {
+                continue;
+            }
+            // Story #99 : vrai/faux et liens confirmables un par un (« itemConfirmations », empreinte à jour).
+            Map<String, String> current = items.get(expected.getKey());
+            if (current == null) {
                 return false;
+            }
+            JsonNode byItem = reviews.path(courseId).path("itemConfirmations").path(expected.getKey());
+            for (String id : expected.getValue()) {
+                if (!ids.contains(id) && !byItem.path(id).path("sha256").asText().equals(current.get(id))) {
+                    return false;
+                }
             }
         }
         return true;
+    }
+
+    /**
+     * Empreinte d'un élément confirmable un par un (story #99, même calcul que {@code course-review.py
+     * item_sha256}) : vrai/faux = énoncé, réponse, explication ; lien = énoncé, numéro et titre de la section.
+     */
+    static String itemSha256(String kind, String prompt, String answerOrSection, String explanationOrTitle) {
+        String text = ("tf".equals(kind) ? "true-false\n" : "section-link\n") + prompt + "\n" + answerOrSection
+                + "\n" + explanationOrTitle;
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Empreintes actuelles des vrai/faux et des liens d'un cours, par clé de confirmation puis par question. */
+    static Map<String, Map<String, String>> itemFingerprints(String courseId) throws IOException {
+        List<String> titles = CourseMarkdown.split(courseId,
+                Files.readString(COURSES.resolve(courseId + ".md"), StandardCharsets.UTF_8)).stream()
+                .map(CourseSection::title).toList();
+        Map<String, String> trueFalse = new java.util.HashMap<>();
+        Map<String, String> links = new java.util.HashMap<>();
+        new ObjectMapper().readTree(EXAMS.resolve(courseId + ".json").toFile()).path("questions").forEach(q -> {
+            String id = q.path("id").asText();
+            if ("TRUE_FALSE".equals(q.path("type").asText())) {
+                trueFalse.put(id, itemSha256("tf", q.path("prompt").asText(), q.path("correctOptionId").asText(),
+                        q.path("explanation").asText()));
+            }
+            if (q.hasNonNull("section")) {
+                int order = q.path("section").asInt();
+                links.put(id, itemSha256("link", q.path("prompt").asText(), String.valueOf(order),
+                        order >= 1 && order <= titles.size() ? titles.get(order - 1) : ""));
+            }
+        });
+        return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links);
+    }
+
+    /** Story #99 : empreintes identiques à celles du script (valeurs calculées par course-review.py). */
+    @Test
+    void itemFingerprintsMatchTheReviewScript() {
+        assertThat(itemSha256("tf", "Lists are mutable.", "true", "You can change them."))
+                .isEqualTo("587ce5dd9d7f6c6eb3e7b1c7b6ddd48f717552964cdc529bd5a45596db077b2c");
+        assertThat(itemSha256("link", "Which collection keeps order?", "2", "Lists"))
+                .isEqualTo("edbfe779497afceeee0053148e5975383279914e3b29ebe908ff2696f5850850");
+    }
+
+    /**
+     * Story #99 : une confirmation élément par élément est HUMAINE (relecteur nommé, sans mention d'IA), datée, et
+     * vise une affirmation vrai/faux ou un lien existant ; une empreinte périmée ne confirme plus rien.
+     */
+    @Test
+    void itemConfirmationsAreMadeByANamedHumanOnExistingItems() throws IOException {
+        for (String id : courseIds) {
+            JsonNode byKind = reviews.path(id).path("itemConfirmations");
+            Map<String, Map<String, String>> items = itemFingerprints(id);
+            byKind.fieldNames().forEachRemaining(kind -> {
+                assertThat(items).as(id + ": unknown confirmation kind").containsKey(kind);
+                byKind.path(kind).fields().forEachRemaining(e -> {
+                    assertThat(items.get(kind)).as(id + "/" + e.getKey()).containsKey(e.getKey());
+                    String reviewer = e.getValue().path("reviewer").asText();
+                    assertThat(reviewer).as(id + "/" + e.getKey() + " reviewer").isNotBlank();
+                    assertThat(AI_MENTION.matcher(reviewer).find()).as(id + ": AI mention in " + reviewer).isFalse();
+                    assertThat(LocalDate.parse(e.getValue().path("confirmedAt").asText())).isNotNull();
+                    assertThat(e.getValue().path("sha256").asText()).matches("[0-9a-f]{64}");
+                });
+            });
+        }
     }
 
     /**

@@ -101,9 +101,21 @@ class ExamBankIntegrationTest {
         token = Sessions.token(registered);
     }
 
+    @Autowired
+    private com.learnai.flashcard.FlashcardSeeder flashcardSeeder;
+
+    @Autowired
+    private com.learnai.flashcard.FlashcardRepository flashcards;
+
+    @Autowired
+    private ExamCourseDurations durations;
+
     @AfterEach
     void restoreBank() {
+        // la base fait foi : une modification faite en base n'est plus écrasée, on repart des fichiers
+        questions.deleteAll();
         seeder.load();
+        flashcardSeeder.load();
     }
 
     private JsonNode loadExam() throws Exception {
@@ -176,5 +188,82 @@ class ExamBankIntegrationTest {
 
         seeder.load();
         loadExam();
+    }
+
+    // --- Story #99 : la base fait foi, l'import ne l'écrase plus à chaque démarrage ---
+
+    private ExamQuestion withPrompt(ExamQuestion q, String prompt) {
+        return new ExamQuestion(q.id(), q.courseId(), q.questionId(), q.position(), q.type(), prompt, q.options(),
+                q.correctOptionId(), q.acceptedAnswers(), q.explanation(), q.section(), q.formerIds(),
+                q.sourceSha256());
+    }
+
+    @Test
+    void aQuestionEditedInTheDatabaseSurvivesARestartAndFeedsItsFlashcard() throws Exception {
+        ExamQuestion first = questions.findByCourseIdOrderByPositionAsc(COURSE).get(0);
+        assertThat(first.sourceSha256()).isEqualTo(first.fingerprint());
+        questions.save(withPrompt(first, "Edited in MongoDB: " + first.prompt()));
+
+        assertThat(seeder.load()).as("file unchanged: nothing written").isZero();
+        ExamQuestion kept = questions.findById(first.id()).orElseThrow();
+        assertThat(kept.prompt()).startsWith("Edited in MongoDB: ");
+        assertThat(kept.editedInDatabase()).isTrue();
+        assertThat(bank.find(COURSE).orElseThrow().questions().get(0).prompt()).startsWith("Edited in MongoDB: ");
+
+        // les flashcards sont tirées de la banque EN BASE
+        flashcardSeeder.load();
+        assertThat(flashcards.findById(com.learnai.flashcard.Flashcard.idOf(COURSE, first.questionId())).orElseThrow()
+                .front()).startsWith("Edited in MongoDB: ");
+    }
+
+    @Test
+    void aNewVersionOfTheFileReplacesTheDatabaseEdit() {
+        ExamQuestion first = questions.findByCourseIdOrderByPositionAsc(COURSE).get(0);
+        // importée d'une version antérieure du fichier, puis modifiée en base
+        ExamQuestion older = withPrompt(first, "Older file version.").withSource("0".repeat(64));
+        questions.save(older);
+
+        assertThat(seeder.load()).isEqualTo(1);
+        assertThat(questions.findById(first.id())).contains(first);
+        assertThat(seeder.load()).isZero();
+    }
+
+    @Test
+    void aQuestionAuthoredInTheDatabaseIsKeptAndServed() {
+        ExamQuestion authored = new ExamQuestion(ExamQuestion.idOf(COURSE, "db-only"), COURSE, "db-only", 50,
+                ExamDefinition.QuestionType.TRUE_FALSE, "A question can be written directly in the database.",
+                ExamDefinition.TRUE_FALSE_OPTIONS, ExamDefinition.TRUE, List.of(), "The database is the source.", 1);
+        questions.save(authored);
+
+        assertThat(seeder.load()).isZero();
+        assertThat(questions.findById(authored.id())).contains(authored);
+        assertThat(bank.find(COURSE).orElseThrow().questions()).extracting(ExamDefinition.Question::id)
+                .contains("db-only");
+    }
+
+    @Test
+    void anInconsistentBankEditedInTheDatabaseIsNotServed() throws Exception {
+        ExamQuestion choice = questions.findByCourseIdOrderByPositionAsc(COURSE).stream()
+                .filter(q -> q.type() == ExamDefinition.QuestionType.CHOICE).findFirst().orElseThrow();
+        questions.save(new ExamQuestion(choice.id(), choice.courseId(), choice.questionId(), choice.position(),
+                choice.type(), choice.prompt(), choice.options(), "no-such-option", choice.acceptedAnswers(),
+                choice.explanation(), choice.section(), choice.formerIds(), choice.sourceSha256()));
+        assertThat(bank.find(COURSE)).isEmpty();
+        assertThat(bank.all()).doesNotContainKey(COURSE).isNotEmpty();
+        List<Integer> orders = contents.findById(COURSE).orElseThrow().getSections().stream()
+                .map(CourseSection::order).toList();
+        readings.save(new CourseReading(CourseReading.key(userId, COURSE), userId, COURSE, orders, Instant.now()));
+        mvc.perform(get("/api/exams/" + COURSE).cookie(Sessions.cookie(token))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void examDurationsAreReadFromTheDatabase() {
+        assertThat(durations.durationsByCourse(List.of(COURSE, "no-such-course")))
+                .containsOnlyKeys(COURSE)
+                .extractingByKey(COURSE).extracting(com.learnai.roadmap.CourseDuration::examMinutes)
+                .isEqualTo(ExamDefinition.QUESTIONS_PER_ATTEMPT * ExamDefinition.MINUTES_PER_QUESTION);
+        questions.deleteAll(questions.findByCourseIdOrderByPositionAsc(COURSE));
+        assertThat(durations.durationsByCourse(List.of(COURSE))).isEmpty();
+        assertThat(durations.durationsByCourse(List.of())).isEmpty();
     }
 }

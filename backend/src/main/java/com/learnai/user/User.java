@@ -69,6 +69,18 @@ public class User {
      */
     private String timeZone;
 
+    /** Entrée en vigueur de {@link #timeZone} après un changement (story #99) ; {@code null} = depuis toujours. */
+    private Instant timeZoneSince;
+
+    /**
+     * Fuseau déclaré par le navigateur, DIFFÉRENT du fuseau retenu, en attente (story #99) : il ne s'applique qu'à
+     * partir de {@link #pendingTimeZoneAt} (début du jour suivant de l'ancien fuseau), voir
+     * {@link LearnerTimeZones#decide}.
+     */
+    private String pendingTimeZone;
+
+    private Instant pendingTimeZoneAt;
+
     protected User() {
     }
 
@@ -168,6 +180,18 @@ public class User {
 
     public String getTimeZone() {
         return timeZone;
+    }
+
+    public Instant getTimeZoneSince() {
+        return timeZoneSince;
+    }
+
+    public String getPendingTimeZone() {
+        return pendingTimeZone;
+    }
+
+    public Instant getPendingTimeZoneAt() {
+        return pendingTimeZoneAt;
     }
 
     public Instant getPasswordChangedAt() {

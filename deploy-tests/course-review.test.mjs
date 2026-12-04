@@ -144,6 +144,55 @@ describe('scripts/course-review.py', () => {
     assert.match(run(dir, 'status').stdout, /Awaiting a human confirmation: 1 true\/false statement\(s\), 1 question-to-section link\(s\)/)
   }))
 
+  // Story #99 : vrai/faux et liens confirmés un par un, partiellement, indépendamment de la relecture du cours.
+  test('true/false statements and section links can be confirmed item by item, and a changed item comes back', () => withRepo((dir) => {
+    run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'Claude', '--notes', 'draft')
+    const out = join(dir, 'items')
+    assert.equal(run(dir, 'sheet', '--items', '--out', out).status, 0)
+    const file = join(out, 'items.md')
+    const sheet = readFileSync(file, 'utf8')
+    assert.match(sheet, /2 item\(s\) awaiting a human confirmation/)
+    assert.match(sheet, /Statement: Statement t1\./)
+    assert.match(sheet, /Linked course section: 1\. One/)
+
+    // l'expert ne coche que le vrai/faux : seul lui est confirmé
+    writeFileSync(file, sheet.replace(/- \[ \] (Unambiguously[^\n]*\{tf:)/, '- [x] $1'))
+    assert.equal(run(dir, 'confirm', '--sheet', file, '--reviewer', 'GPT helper').status, 1, 'reviewer must be human')
+    const confirmed = run(dir, 'confirm', '--sheet', file, '--reviewer', 'Dr Ada Lovelace', '--date', '2026-12-04')
+    assert.equal(confirmed.status, 0, confirmed.stderr)
+    assert.match(confirmed.stdout, /1 item\(s\) confirmed/)
+    const item = register(dir).courses.intro.itemConfirmations.trueFalseStatements.t1
+    assert.equal(item.reviewer, 'Dr Ada Lovelace')
+    assert.equal(item.confirmedAt, '2026-12-04')
+    assert.match(item.sha256, /^[0-9a-f]{64}$/)
+    assert.match(run(dir, 'status').stdout, /Awaiting a human confirmation: 0 true\/false statement\(s\), 1 question-to-section link\(s\)/)
+    // la nouvelle fiche ne propose plus que le lien
+    run(dir, 'sheet', '--items', '--out', out)
+    assert.match(readFileSync(file, 'utf8'), /1 item\(s\) awaiting/)
+
+    // une nouvelle relecture du cours (record) garde les confirmations élément par élément
+    run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'Claude', '--notes', 'again')
+    assert.ok(register(dir).courses.intro.itemConfirmations.trueFalseStatements.t1)
+
+    // l'affirmation change : sa confirmation ne vaut plus, et une fiche ancienne est refusée
+    const examFile = join(dir, 'backend/src/main/resources/exams/intro.json')
+    const exam = JSON.parse(readFileSync(examFile, 'utf8'))
+    exam.questions[3].prompt = 'Statement t1, reworded.'
+    writeFileSync(examFile, JSON.stringify(exam))
+    assert.match(run(dir, 'status').stdout, /1 true\/false statement\(s\), 1 question-to-section link/)
+    // (la fiche précédente ne contenait que le lien : le confirmer ne touche pas le vrai/faux modifié)
+    writeFileSync(file, readFileSync(file, 'utf8').replaceAll('- [ ] ', '- [x] '))
+    assert.equal(run(dir, 'confirm', '--sheet', file, '--reviewer', 'Dr Ada Lovelace').status, 0)
+    assert.match(run(dir, 'status').stdout, /1 true\/false statement\(s\), 0 question-to-section link/)
+    run(dir, 'sheet', '--items', '--out', out)
+    writeFileSync(file, readFileSync(file, 'utf8').replaceAll('- [ ] ', '- [x] '))
+    exam.questions[3].explanation = 'Changed again.'
+    writeFileSync(examFile, JSON.stringify(exam))
+    const refused = run(dir, 'confirm', '--sheet', file, '--reviewer', 'Dr Ada Lovelace')
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /intro\/t1: changed since the sheet was written/)
+  }))
+
   // Story #98 : flashcards rédigées et points clés intégrés au registre de relecture.
   test('authored flashcards are part of the reviewed version, and every card and key takeaway is confirmed one by one', () => withRepo((dir) => {
     writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [

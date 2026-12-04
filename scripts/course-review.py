@@ -16,6 +16,13 @@ Commandes :
                               publique), aussi si un cours n'a pas été relu par un humain ou si ses affirmations
                               vrai/faux, ses liens question -> section, ses points clés et ses flashcards rédigées
                               n'ont pas tous été confirmés
+  sheet --items [<courseId>...] [--out DOSSIER]
+                              story #99 : UNE fiche (items.md) des affirmations vrai/faux et des liens question ->
+                              section pas encore confirmés, une case par élément, portant son empreinte
+  confirm --sheet FICHE --reviewer NOM [--date AAAA-MM-JJ]
+                              story #99 : inscrit dans « itemConfirmations » chaque élément COCHÉ de la fiche
+                              « sheet --items » (confirmation partielle possible) ; un élément reste confirmé tant
+                              que son contenu (empreinte) ne change pas, indépendamment du reste du cours
   sheet [<courseId>...] [--out DOSSIER] [--pending]
                               fiche de relecture Markdown par cours pour l'expert humain (défaut : review-sheets/,
                               ignoré par git) : empreintes de la version relue, les six points, puis CHAQUE question
@@ -72,6 +79,13 @@ CONFIRMATIONS = ("trueFalseStatements", "sectionLinks", "keyTakeaways", "authore
 # Story #39 : la correction d'une question ratée renvoie vers une section du cours.
 SECTION_CHECK = "The linked course section is the one that teaches this notion"
 KINDS = ("human", "ai-assisted")
+# Story #99 : confirmations élément par élément (fiche « sheet --items », commande « confirm »).
+ITEM_KINDS = {"tf": "trueFalseStatements", "link": "sectionLinks"}
+ITEM_CHECKS = {
+    "tf": "Unambiguously true or false, the answer marked correct is right, the explanation is exact",
+    "link": SECTION_CHECK,
+}
+ITEM_TOKEN = re.compile(r"\{(tf|link):([a-z0-9-]+):([A-Za-z0-9_-]+):([0-9a-f]{64})\}")
 # Un relecteur humain est nommé : pas de mention d'une IA (« IA », « AI », « assistée »...).
 AI_MENTION = re.compile(r"\b(IA|AI|assist[ée]e?|assisted|LLM|GPT|Claude)\b", re.IGNORECASE)
 
@@ -121,6 +135,21 @@ CHECKBOX = re.compile(r"^- \[( |x|X)\] ")
 def checkbox_lines(text):
     """Lignes à cocher d'une fiche, normalisées « - [ ] … » (cochées ou non), dans l'ordre."""
     return [CHECKBOX.sub("- [ ] ", line.rstrip()) for line in text.splitlines() if CHECKBOX.match(line)]
+
+
+def text_sha256(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def item_sha256(kind, question, titles):
+    """Empreinte d'un élément à confirmer (même calcul que CourseReviewRegisterTest.itemSha256) :
+    vrai/faux = énoncé, réponse, explication ; lien = énoncé, numéro et titre de la section liée."""
+    if kind == "tf":
+        return text_sha256("true-false\n" + question["prompt"] + "\n" + question["correctOptionId"] + "\n"
+                           + question["explanation"])
+    order = question["section"]
+    title = titles[order - 1] if 0 < order <= len(titles) else ""
+    return text_sha256("section-link\n" + question["prompt"] + "\n" + str(order) + "\n" + title)
 
 
 def sha256(path):
@@ -180,11 +209,108 @@ class Register:
             "authoredFlashcards": [c["id"] for c in self.authored(course_id)[1]],
         }
 
+    def items(self, course_id):
+        """Éléments confirmables un par un (story #99) : {(kind, questionId): (empreinte, question)}."""
+        titles = section_titles(self.courses / f"{course_id}.md")
+        found = {}
+        for q in self.exam(course_id)["questions"]:
+            if q.get("type") == "TRUE_FALSE":
+                found[("tf", q["id"])] = (item_sha256("tf", q, titles), q)
+            if q.get("section") is not None:
+                found[("link", q["id"])] = (item_sha256("link", q, titles), q)
+        return found
+
+    def unconfirmed(self, course_id):
+        """Éléments pas encore confirmés par un humain, par clé de CONFIRMATIONS : la relecture humaine complète et
+        à jour du cours confirme tout ; sinon, une confirmation élément par élément (« itemConfirmations ») dont
+        l'empreinte est celle du contenu actuel confirme l'affirmation vrai/faux ou le lien."""
+        entry = self.data["courses"].get(course_id) or {}
+        expected = self.to_confirm(course_id)
+        state, kind = self.state(course_id)
+        given = (entry.get("humanConfirmations") or {}) if (state, kind) == ("up-to-date", "human") else {}
+        items = self.items(course_id)
+        by_item = entry.get("itemConfirmations") or {}
+        left = {}
+        for key, ids in expected.items():
+            done = set(given.get(key, []))
+            kind_code = next((k for k, v in ITEM_KINDS.items() if v == key), None)
+            if kind_code is not None:
+                for qid, confirmation in (by_item.get(key) or {}).items():
+                    current = items.get((kind_code, qid))
+                    if current is not None and confirmation.get("sha256") == current[0]:
+                        done.add(qid)
+            left[key] = [i for i in ids if i not in done]
+        return left
+
     def confirmed(self, course_id):
-        """Vrai si la relecture humaine à jour confirme TOUTES les affirmations vrai/faux et TOUS les liens."""
+        """Vrai si les affirmations vrai/faux, les liens, les points clés et les flashcards rédigées sont TOUS
+        confirmés par un humain (relecture complète, ou élément par élément pour vrai/faux et liens)."""
         entry = self.data["courses"].get(course_id) or {}
         given = entry.get("humanConfirmations") or {}
-        return all(sorted(given.get(k, [])) == sorted(v) for k, v in self.to_confirm(course_id).items())
+        if all(sorted(given.get(k, [])) == sorted(v) for k, v in self.to_confirm(course_id).items()):
+            return True
+        return not any(self.unconfirmed(course_id).values())
+
+    def items_sheet(self, course_ids):
+        """Fiche unique (story #99) des affirmations vrai/faux et des liens question -> section pas encore
+        confirmés : une case par élément, avec son empreinte ; cochez ce que vous avez vérifié (partiel possible)."""
+        lines = ["# Review sheet: true/false statements and question-to-section links", "",
+                 "Tick `- [x]` each item you have checked; leave the others unticked (they stay pending).",
+                 "Each box carries the fingerprint of the item: if the item changes, its confirmation is no longer",
+                 "valid and it comes back here. Record the ticked items with:", "",
+                 "```bash",
+                 "python3 scripts/course-review.py confirm --sheet review-sheets/items.md --reviewer \"<your name>\"",
+                 "```", ""]
+        total = 0
+        for course_id in course_ids:
+            left = self.unconfirmed(course_id)
+            items = self.items(course_id)
+            titles = section_titles(self.courses / f"{course_id}.md")
+            pending = [("tf", qid) for qid in left["trueFalseStatements"]] + \
+                      [("link", qid) for qid in left["sectionLinks"]]
+            if not pending:
+                continue
+            lines += [f"## {course_id}", ""]
+            for kind, qid in pending:
+                sha, q = items[(kind, qid)]
+                total += 1
+                if kind == "tf":
+                    lines += [f"### True/false `{qid}`", "", f"Statement: {q['prompt']}", "",
+                              f"Correct answer: **{q['correctOptionId'].capitalize()}**", "",
+                              f"Explanation: {q['explanation']}", ""]
+                else:
+                    order = q["section"]
+                    title = titles[order - 1] if 0 < order <= len(titles) else "MISSING SECTION"
+                    lines += [f"### Link `{qid}`", "", f"Question: {q['prompt']}", "",
+                              f"Linked course section: {order}. {title}", ""]
+                lines += [f"- [ ] {ITEM_CHECKS[kind]} {{{kind}:{course_id}:{qid}:{sha}}}", ""]
+        lines.insert(2, f"{total} item(s) awaiting a human confirmation.")
+        lines.insert(3, "")
+        return "\n".join(lines)
+
+    def confirm_items(self, text, reviewer, date):
+        """Inscrit les éléments COCHÉS de la fiche « sheet --items » ; refuse un élément modifié depuis la fiche."""
+        if not reviewer.strip() or AI_MENTION.search(reviewer):
+            raise SystemExit("--reviewer must name the human reviewer (no AI mention).")
+        confirmed = 0
+        for line in text.splitlines():
+            if not re.match(r"^- \[(x|X)\] ", line):
+                continue
+            token = ITEM_TOKEN.search(line)
+            if token is None:
+                raise SystemExit(f"Ticked line without an item fingerprint: {line}")
+            kind, course_id, qid, sha = token.groups()
+            if course_id not in self.course_ids():
+                raise SystemExit(f"Unknown course: {course_id}")
+            current = self.items(course_id).get((kind, qid))
+            if current is None or current[0] != sha:
+                raise SystemExit(f"{course_id}/{qid}: changed since the sheet was written "
+                                 "(regenerate it with « sheet --items » and check it again).")
+            entry = self.data["courses"].setdefault(course_id, {})
+            group = entry.setdefault("itemConfirmations", {}).setdefault(ITEM_KINDS[kind], {})
+            group[qid] = {"sha256": sha, "reviewer": reviewer.strip(), "confirmedAt": date}
+            confirmed += 1
+        return confirmed
 
     def verify_sheet(self, course_id, text):
         """Fiche remplie par l'expert : version actuelle, aucune case oubliée, toutes les cases de la fiche."""
@@ -221,6 +347,7 @@ class Register:
         course, exam, questions = self.current(course_id)
         cards_sha, cards = self.authored(course_id)
         previous = self.data["courses"].get(course_id, {}).get("notes", "")
+        item_confirmations = self.data["courses"].get(course_id, {}).get("itemConfirmations")
         if append and previous:
             notes = previous.rstrip() + " " + notes.strip()
         self.data["courses"][course_id] = {
@@ -238,6 +365,8 @@ class Register:
             self.data["courses"][course_id]["flashcardsReviewed"] = [c["id"] for c in cards]
         if kind == "human":
             self.data["courses"][course_id]["humanConfirmations"] = self.to_confirm(course_id)
+        if item_confirmations:
+            self.data["courses"][course_id]["itemConfirmations"] = item_confirmations
 
     def sheet(self, course_id):
         """Fiche de relecture (Markdown) de la version actuelle du cours et de son examen."""
@@ -346,6 +475,11 @@ def main(argv):
     sht = sub.add_parser("sheet")
     sht.add_argument("course_ids", nargs="*")
     sht.add_argument("--out", default=None, help="dossier de sortie (défaut : <dépôt>/review-sheets)")
+    sht.add_argument("--items", action="store_true", help="une seule fiche (items.md) des vrai/faux et liens à confirmer un par un")
+    cnf = sub.add_parser("confirm")
+    cnf.add_argument("--sheet", required=True)
+    cnf.add_argument("--reviewer", required=True)
+    cnf.add_argument("--date", default=datetime.date.today().isoformat())
     sht.add_argument("--pending", action="store_true", help="seulement les cours sans relecture humaine à jour (ou sans confirmation des vrai/faux, des liens, des points clés et des flashcards)")
     args = parser.parse_args(argv)
 
@@ -360,9 +494,18 @@ def main(argv):
                    if register.state(c) != ("up-to-date", "human") or not register.confirmed(c)]
         out = Path(args.out) if args.out else Path(args.root) / "review-sheets"
         out.mkdir(parents=True, exist_ok=True)
+        if args.items:
+            (out / "items.md").write_text(register.items_sheet(ids), encoding="utf-8")
+            print(f"Item review sheet written to {out / 'items.md'}.")
+            return 0
         for course_id in ids:
             (out / f"{course_id}.md").write_text(register.sheet(course_id), encoding="utf-8")
         print(f"{len(ids)} review sheet(s) written to {out}.")
+        return 0
+    if args.command == "confirm":
+        count = register.confirm_items(Path(args.sheet).read_text(encoding="utf-8"), args.reviewer, args.date)
+        register.save()
+        print(f"{count} item(s) confirmed by {args.reviewer.strip()}.")
         return 0
     if args.command == "record":
         for course_id in args.course_ids:
@@ -381,7 +524,7 @@ def main(argv):
         state, kind = register.state(course_id)
         human += kind == "human" and state == "up-to-date"
         if not (kind == "human" and state == "up-to-date" and register.confirmed(course_id)):
-            for key, ids in register.to_confirm(course_id).items():
+            for key, ids in register.unconfirmed(course_id).items():
                 pending[key] += len(ids)
         if args.command == "status":
             print(f"{course_id:32} {state:11} {kind}")

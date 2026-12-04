@@ -111,6 +111,67 @@ class ExamQualityTest {
         assertThat(undetected).as("courses whose section renumbering would go unnoticed").isEmpty();
     }
 
+    /**
+     * Story #99 : la section liée est proche de la question par le SENS (analyse sémantique latente,
+     * {@link SectionSemantics}), pas seulement par les mots : une section qui cite la notion en passant sans
+     * l'enseigner reste loin de la question. Lien refusé si sa proximité est inférieure à
+     * {@link #MIN_SEMANTIC_RATIO} fois celle de la section la plus proche du cours.
+     */
+    @Test
+    void everyLinkedSectionIsCloseInMeaningToItsQuestion() throws IOException {
+        SectionSemantics semantics = semantics();
+        List<String> problems = new ArrayList<>();
+        for (ExamDefinition exam : exams.values()) {
+            for (ExamDefinition.Question q : exam.questions()) {
+                if (q.section() != null && !isCloseInMeaning(semantics, q, exam.courseId(), q.section())) {
+                    problems.add(exam.courseId() + "/" + q.id() + " -> section " + q.section() + ", similarities "
+                            + java.util.Arrays.toString(semantics.similarities(q, exam.courseId())));
+                }
+            }
+        }
+        assertThat(problems).as("questions linked to a section that is far in meaning").isEmpty();
+    }
+
+    /** Le contrôle sémantique détecte, lui aussi, un décalage des numéros de section dans CHAQUE cours livré. */
+    @Test
+    void shiftingTheSectionNumbersOfAnyCourseIsDetectedByMeaningToo() throws IOException {
+        SectionSemantics semantics = semantics();
+        List<String> undetected = new ArrayList<>();
+        for (ExamDefinition exam : exams.values()) {
+            int size = sectionsOf(exam.courseId()).size();
+            boolean detected = exam.questions().stream().anyMatch(q ->
+                    !isCloseInMeaning(semantics, q, exam.courseId(), q.section() % size + 1));
+            if (!detected) {
+                undetected.add(exam.courseId());
+            }
+        }
+        assertThat(undetected).as("courses whose section renumbering would go unnoticed").isEmpty();
+    }
+
+    /** Proximité minimale de la section liée, en part de la section la plus proche (cosinus latents). */
+    static final double MIN_SEMANTIC_RATIO = 0.5;
+
+    /** La section {@code order} est-elle assez proche en SENS de la question (pur) ? */
+    static boolean isCloseInMeaning(SectionSemantics semantics, ExamDefinition.Question q, String courseId,
+                                    int order) {
+        double[] sims = semantics.similarities(q, courseId);
+        if (order < 1 || order > sims.length) {
+            return false;
+        }
+        double best = java.util.Arrays.stream(sims).max().orElse(0);
+        return best > 0 && sims[order - 1] >= MIN_SEMANTIC_RATIO * best;
+    }
+
+    /** Espace sémantique de TOUS les cours livrés (le corpus donne le sens des mots). */
+    private static SectionSemantics semantics() throws IOException {
+        Map<String, List<CourseSection>> sections = new java.util.TreeMap<>();
+        for (Resource md : new PathMatchingResourcePatternResolver().getResources("classpath*:courses/*.md")) {
+            String courseId = md.getFilename().substring(0, md.getFilename().length() - ".md".length());
+            sections.put(courseId, CourseMarkdown.split(courseId, md.getContentAsString(StandardCharsets.UTF_8)));
+        }
+        return SectionSemantics.of(sections);
+    }
+
     @Test
     void theCorrectAnswerIsNotGivenAwayByItsLength() {
         int total = 0;

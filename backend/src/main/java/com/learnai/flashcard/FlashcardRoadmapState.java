@@ -2,9 +2,9 @@ package com.learnai.flashcard;
 
 import com.learnai.roadmap.LearnerFlashcards;
 import com.learnai.user.LearnerTimeZones;
+import com.learnai.user.LearnerZone;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collection;
 import java.util.HashSet;
@@ -51,7 +51,7 @@ public class FlashcardRoadmapState implements LearnerFlashcards {
         if (courseIds.isEmpty()) {
             return 0;
         }
-        return session(userId, courseIds, zones.zoneOf(userId)).cards().size();
+        return session(userId, courseIds, zones.zone(userId)).cards().size();
     }
 
     /** Cartes dues des cours {@code courseIds} (ordre du parcours) ; aucune requête si la liste est vide. */
@@ -64,12 +64,20 @@ public class FlashcardRoadmapState implements LearnerFlashcards {
      * liste est vide.
      */
     public FlashcardDeck.Session session(String userId, Collection<String> courseIds, ZoneId zone) {
+        return session(userId, courseIds, LearnerZone.of(zone));
+    }
+
+    /**
+     * Session du jour de l'apprenant ({@link LearnerZone#dayStart} : un fuseau entré en vigueur aujourd'hui fait
+     * commencer le jour à cet instant, story #99).
+     */
+    public FlashcardDeck.Session session(String userId, Collection<String> courseIds, LearnerZone zone) {
         if (courseIds.isEmpty()) {
             return new FlashcardDeck.Session(List.of(), 0);
         }
         List<String> ids = List.copyOf(courseIds);
         Instant now = clock.instant();
-        Instant today = startOfDay(now, zone);
+        Instant today = zone.dayStart(now);
         Query query = Query.query(Criteria.where("userId").is(userId).orOperator(
                 Criteria.where("courseId").in(ids), Criteria.where("introducedAt").gte(today)));
         List<ReviewState> states = mongo.find(query, ReviewState.class);
@@ -81,15 +89,11 @@ public class FlashcardRoadmapState implements LearnerFlashcards {
 
     /** Début du jour suivant (quand une nouvelle carte refusée aujourd'hui pourra être introduite). */
     public Instant nextDay(ZoneId zone) {
-        return startOfDay(clock.instant(), zone).atZone(zone).plusDays(1).toInstant();
+        return LearnerZone.of(zone).nextDayStart(clock.instant());
     }
 
     public int newPerDay() {
         return newPerDay;
-    }
-
-    private static Instant startOfDay(Instant now, ZoneId zone) {
-        return LocalDate.ofInstant(now, zone).atStartOfDay(zone).toInstant();
     }
 
     /** Nombre d'états introduits depuis {@code since} (pur). */

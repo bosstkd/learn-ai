@@ -32,6 +32,11 @@ final class SectionRelevance {
     private SectionRelevance() {
     }
 
+    /** Mot-outil ignoré (partagé avec {@link SectionSemantics}). */
+    static boolean isStopWord(String word) {
+        return STOP.contains(word);
+    }
+
     /** Racine grossière d'un mot (assez pour rapprocher « splits »/« split », « training »/« train »). */
     static String stem(String word) {
         for (String suffix : SUFFIXES) {

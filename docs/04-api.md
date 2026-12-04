@@ -629,7 +629,7 @@ Historique des tentatives de l'apprenant connecté sur l'examen du cours, statis
 
 Session de révision du jour : flashcards à réviser (répétition espacée SM-2) des cours validés d'une roadmap. Seules les cartes dont la date de révision est atteinte, les cartes jamais révisées et les répétitions du jour sont renvoyées : d'abord les cartes déjà révisées (échéance la plus ancienne en premier), puis les nouvelles dans l'ordre du parcours, enfin les cartes notées `AGAIN` ou `HARD` aujourd'hui (`repeat: true`, voir `POST /api/reviews/{cardId}`).
 
-Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-tête facultatif `X-Time-Zone` : fuseau IANA du navigateur (par exemple `Europe/Paris`), qui définit le « jour » de l'apprenant ; absent, le fuseau retenu lors de sa dernière révision, sinon `FLASHCARDS_DAY_ZONE`. Cookie de session requis.
+Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-tête facultatif `X-Time-Zone` : fuseau IANA du navigateur (par exemple `Europe/Paris`), qui définit le « jour » de l'apprenant ; absent, le fuseau retenu pour l'apprenant, sinon `FLASHCARDS_DAY_ZONE`. Un fuseau différent de celui retenu ne s'applique qu'à partir du minuit suivant du fuseau retenu (il ne peut pas avancer le jour ni rouvrir le plafond de nouvelles cartes) ; seule la toute première déclaration s'applique immédiatement. Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|
@@ -671,7 +671,7 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-t
 
 ## POST /api/reviews/{cardId}
 
-Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine date de révision (SM-2). Corps : `{ "rating": "GOOD" }` (`AGAIN`, `HARD`, `GOOD` ou `EASY`, casse indifférente). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur) : il est retenu pour l'apprenant (tableau de bord). Cookie de session et jeton CSRF requis.
+Enregistre l'auto-évaluation d'une carte due et calcule sa prochaine date de révision (SM-2). Corps : `{ "rating": "GOOD" }` (`AGAIN`, `HARD`, `GOOD` ou `EASY`, casse indifférente). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur) : la première déclaration est retenue pour l'apprenant ; un autre fuseau est mis en attente et s'applique au minuit suivant du fuseau retenu. Cookie de session et jeton CSRF requis.
 
 Répétition le jour même (SM-2 d'origine) : une carte notée `AGAIN` ou `HARD` reçoit son intervalle SM-2 normal ET revient dans la séance du jour (`repeatToday: true`, `card` = la carte à remettre en fin de file, `repeat: true`) jusqu'à minuit (fuseau de l'apprenant) ; ces répétitions ne changent ni l'intervalle, ni le facteur de facilité, ni `dueAt` ; `GOOD` ou `EASY` les termine.
 
@@ -684,7 +684,7 @@ Répétition le jour même (SM-2 d'origine) : une carte notée `AGAIN` ou `HARD`
 | 404 | Carte inconnue, ou retirée du catalogue (question ou carte rédigée supprimée) | `{ "message": "Flashcard not found.", "errors": {} }` |
 | 409 | Carte pas encore due (déjà révisée, éventuellement au même instant depuis un autre onglet), ou nouvelle carte alors que le plafond de nouvelles cartes du jour est atteint | `{ "message": "This flashcard is not due yet.", "errors": {} }` |
 
-`dueAt` est minuit (fuseau de l'apprenant : `X-Time-Zone`, sinon le dernier retenu, sinon `FLASHCARDS_DAY_ZONE`, UTC par défaut) du jour de la révision + `intervalDays` jours.
+`dueAt` est minuit (fuseau effectif de l'apprenant, voir plus haut, sinon `FLASHCARDS_DAY_ZONE`, UTC par défaut) du jour de la révision + `intervalDays` jours.
 
 ## GET /api/courses/assets/{fichier}
 

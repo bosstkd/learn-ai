@@ -1,6 +1,6 @@
 package com.learnai.flashcard;
 
-import com.learnai.exam.ExamCatalog;
+import com.learnai.exam.ExamBank;
 import com.learnai.exam.ExamDefinition;
 import java.time.Clock;
 import java.time.Duration;
@@ -28,7 +28,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Écrit au démarrage les flashcards de chaque cours dans {@code flashcards} : une carte par question de la banque
- * de son examen ({@link ExamCatalog}), puis les cartes rédigées du cours ({@link AuthoredFlashcards}). Idempotent :
+ * de son examen EN BASE ({@link ExamBank}, story #99 : après {@code ExamBankSeeder}, une question modifiée en base
+ * modifie sa carte), puis les cartes rédigées du cours ({@link AuthoredFlashcards}). Idempotent :
  * seules les cartes nouvelles, modifiées ou remises en service sont écrites. Story #98 :
  * <ul>
  *   <li>carte RENOMMÉE ({@link FlashcardRenames} : ancien identifiant déclaré dans {@code formerIds} de la
@@ -43,12 +44,12 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component
-@Order(6)
+@Order(7)
 public class FlashcardSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(FlashcardSeeder.class);
 
-    private final ExamCatalog exams;
+    private final ExamBank exams;
     private final AuthoredFlashcards authored;
     private final FlashcardRepository repository;
     private final MongoTemplate mongo;
@@ -56,7 +57,7 @@ public class FlashcardSeeder implements ApplicationRunner {
     private final Duration retiredRetention;
 
     @Autowired
-    public FlashcardSeeder(ExamCatalog exams, AuthoredFlashcards authored, FlashcardRepository repository,
+    public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, FlashcardRepository repository,
                            MongoTemplate mongo, Clock clock,
                            @Value("${app.flashcards.retired-retention:P30D}") Duration retiredRetention) {
         if (retiredRetention.isNegative()) {

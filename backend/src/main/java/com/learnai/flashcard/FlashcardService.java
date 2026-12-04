@@ -4,6 +4,7 @@ import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
 import com.learnai.user.LearnerTimeZones;
+import com.learnai.user.LearnerZone;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -59,7 +60,7 @@ public class FlashcardService {
      * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
      */
     public DueFlashcards due(String userId, String roadmapId, String timeZone) {
-        ZoneId zone = zones.resolve(userId, timeZone);
+        LearnerZone zone = zones.resolve(userId, timeZone);
         String id = RoadmapService.roadmapIdOrDefault(roadmapId);
         RoadmapResponse roadmap = roadmaps.progressOf(userId, id);
         List<String> validated = RoadmapService.validatedCourseIds(roadmap);
@@ -108,10 +109,11 @@ public class FlashcardService {
         if (current != null && !current.isDue(now)) {
             throw new FlashcardNotDueException(current.dueAt());
         }
-        ZoneId zone = zones.remember(userId, timeZone);
+        LearnerZone learnerZone = zones.remember(userId, timeZone);
+        ZoneId zone = learnerZone.zone();
         // Nouvelle carte : place du jour réservée ATOMIQUEMENT (story #98), avant l'écriture de l'état.
-        if (current == null && !quota.reserve(userId, cardId, zone, deck.newPerDay())) {
-            throw new FlashcardNotDueException(deck.nextDay(zone));
+        if (current == null && !quota.reserve(userId, cardId, learnerZone, deck.newPerDay())) {
+            throw new FlashcardNotDueException(learnerZone.nextDayStart(now));
         }
         ReviewState updated = current != null && current.isRepeat(now)
                 ? repeated(current, rating, now)
@@ -123,7 +125,7 @@ public class FlashcardService {
                 throw new FlashcardNotDueException(states.findById(key).map(ReviewState::dueAt).orElse(null));
             } catch (RuntimeException e) {
                 if (!states.existsById(key)) {
-                    quota.release(userId, cardId, zone); // rien d'enregistré : la place est rendue
+                    quota.release(userId, cardId, learnerZone); // rien d'enregistré : la place est rendue
                 }
                 throw e;
             }
