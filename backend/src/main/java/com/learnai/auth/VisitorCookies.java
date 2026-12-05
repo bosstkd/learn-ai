@@ -31,8 +31,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>MATURITÉ (story #97) : un cookie n'identifie le navigateur ({@link #recognise}) qu'une fois âgé d'au moins
  * {@code VISITOR_COOKIE_MATURITY} (PT10M ; PT0S = dès son émission). Avant, la requête compte dans le compteur
- * commun {@code none} des requêtes sans cookie : un client qui jette ses cookies pour obtenir à chaque fois une
- * limite neuve n'y gagne plus rien, il partage la limite des requêtes sans cookie. Un ancien cookie
+ * commun des NOUVEAUX visiteurs ({@code new}, story #105 : limite {@code REGISTER_NEW_VISITORS_MAX_ATTEMPTS},
+ * distincte du compteur {@code none} des requêtes sans cookie) : un client qui jette ses cookies pour obtenir à
+ * chaque fois une limite neuve n'y gagne rien, il partage la limite des nouveaux visiteurs. Un ancien cookie
  * ({@code id.HMAC}, sans date) n'est plus reconnu : il est remplacé.
  */
 @Component
@@ -73,7 +74,7 @@ public class VisitorCookies {
 
     /**
      * Identifiant du navigateur si la requête porte un cookie valide (signature vérifiée) ET mûr (émis depuis au
-     * moins {@code VISITOR_COOKIE_MATURITY}) ; vide sinon (=> compteur commun des requêtes sans cookie).
+     * moins {@code VISITOR_COOKIE_MATURITY}) ; vide sinon.
      */
     public Optional<String> recognise(HttpServletRequest request) {
         return present(request).filter(this::mature).map(Visitor::id);
@@ -85,7 +86,7 @@ public class VisitorCookies {
     }
 
     /** Le cookie est-il assez ancien pour avoir sa propre limite ? */
-    boolean mature(Visitor visitor) {
+    public boolean mature(Visitor visitor) {
         return !visitor.issuedAt().plus(maturity).isAfter(clock.instant());
     }
 

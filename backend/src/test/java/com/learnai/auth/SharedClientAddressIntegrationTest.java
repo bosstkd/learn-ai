@@ -32,9 +32,12 @@ import org.springframework.test.web.servlet.ResultActions;
  * chaque navigateur (cookie visiteur) a sa propre limite d'inscription et son propre blocage email + adresse, sous
  * un plafond commun ; pas de blocage de l'adresse entière à la connexion. Story #97 : un cookie neuf n'a sa propre
  * limite qu'une fois mûr ({@code VISITOR_COOKIE_MATURITY}) ; avant, il partage la limite des requêtes sans cookie
- * (un client qui jette ses cookies n'obtient pas de limite neuve).
+ * (un client qui jette ses cookies n'obtient pas de limite neuve). Story #105 : ces nouveaux visiteurs partagent
+ * leur propre compteur ({@code |v|new}, {@code REGISTER_NEW_VISITORS_MAX_ATTEMPTS}), distinct de celui des requêtes
+ * sans cookie ({@code |v|none}) : des scripts sans cookie n'épuisent pas la limite des vrais nouveaux visiteurs.
  */
 @SpringBootTest(properties = {"app.registration.max-attempts=3", "app.registration.shared-max-attempts=6",
+        "app.registration.new-visitors-max-attempts=4",
         "app.login.ip-max-failures=3", "app.client.trust-shared-address-header=true",
         "app.client.shared-address-secret=" + SharedClientAddressIntegrationTest.SECRET})
 @AutoConfigureMockMvc
@@ -163,24 +166,28 @@ class SharedClientAddressIntegrationTest {
     }
 
     @Test
-    void aClientThatDiscardsItsCookiesSharesTheLimitOfCookielessRequests() throws Exception {
-        // Un cookie neuf à chaque requête : pas de limite neuve, le compteur commun « none » s'applique.
-        for (int i = 0; i < 3; i++) {
+    void aClientThatDiscardsItsCookiesSharesTheLimitOfNewVisitors() throws Exception {
+        // Un cookie neuf à chaque requête : pas de limite neuve, le compteur commun des nouveaux visiteurs s'applique.
+        for (int i = 0; i < 4; i++) {
             register("discard" + i + "@example.com", SECRET, newBrowser()).andExpect(status().isCreated());
         }
-        register("discard3@example.com", SECRET, newBrowser()).andExpect(status().isTooManyRequests());
-        register("discard4@example.com", SECRET, null).andExpect(status().isTooManyRequests());
-        assertThat(mongo.findById("shared|" + PROXY + "|v|none", RegistrationAttempt.class)).isNotNull();
-        // Un navigateur identifié depuis plus longtemps garde sa propre limite.
+        register("discard4@example.com", SECRET, newBrowser()).andExpect(status().isTooManyRequests());
+        assertThat(mongo.findById("shared|" + PROXY + "|v|new", RegistrationAttempt.class)).isNotNull();
+        // Les requêtes sans cookie ont leur propre compteur commun : pas touchées par les nouveaux visiteurs.
+        assertThat(mongo.findById("shared|" + PROXY + "|v|none", RegistrationAttempt.class)).isNull();
+        register("script@example.com", SECRET, null).andExpect(status().isCreated());
+        // Un navigateur identifié depuis plus longtemps garde sa propre limite (dernière place du plafond : 6).
         register("regular@example.com", SECRET, matureBrowser()).andExpect(status().isCreated());
     }
 
     @Test
-    void requestsWithoutVisitorCookieShareTheOrdinaryLimit() throws Exception {
+    void requestsWithoutVisitorCookieDoNotExhaustTheLimitOfNewVisitors() throws Exception {
         for (int i = 0; i < 3; i++) {
             register("script" + i + "@example.com", SECRET, null).andExpect(status().isCreated());
         }
         register("script3@example.com", SECRET, null).andExpect(status().isTooManyRequests());
+        // Un vrai nouveau visiteur (cookie reçu à l'instant) s'inscrit malgré les scripts sans cookie.
+        register("newcomer@example.com", SECRET, newBrowser()).andExpect(status().isCreated());
         register("browser@example.com", SECRET, matureBrowser()).andExpect(status().isCreated());
     }
 

@@ -135,7 +135,7 @@ blocks promotion when a condition fails. Common gates for ML:
   which also helps detect unfair behaviour.
 - **Operational checks**: model size, latency and memory must stay within budget.
 
-```python
+```python fragment
 if candidate_auc < champion_auc - 0.005 or candidate_p95_ms > 150:
     raise SystemExit("Quality gate failed: candidate not promoted")
 ```

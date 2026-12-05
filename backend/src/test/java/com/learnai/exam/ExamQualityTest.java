@@ -213,44 +213,19 @@ class ExamQualityTest {
      */
     @Test
     void theShippedTriageReportMatchesTheCurrentContent() throws IOException {
-        Map<String, Object> report = triageReport(semantics(), false);
-        ObjectMapper mapper = new ObjectMapper();
-        boolean upToDate = java.nio.file.Files.exists(SHIPPED_TRIAGE)
-                && mapper.readTree(SHIPPED_TRIAGE.toFile()).equals(mapper.valueToTree(report));
-        boolean force = "1".equals(System.getenv("LEARNAI_UPDATE_TRIAGE"))
-                || Boolean.getBoolean("learnai.update-triage");
-        if (triageAction(upToDate, force, strictTriage(System.getenv())) == TriageAction.WRITE) {
-            java.nio.file.Files.writeString(SHIPPED_TRIAGE,
-                    mapper.writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n");
-            if (!upToDate) {
-                System.err.println("WARNING: " + SHIPPED_TRIAGE + " was out of date and has been regenerated: "
-                        + "commit it with your course or exam change.");
-            }
-        }
-        assertThat(java.nio.file.Files.exists(SHIPPED_TRIAGE)).as(SHIPPED_TRIAGE + " is shipped").isTrue();
-        assertThat(mapper.readTree(SHIPPED_TRIAGE.toFile())).as(SHIPPED_TRIAGE + " is out of date (strict mode: CI, "
-                + "LEARNAI_RELEASE or LEARNAI_TRIAGE_STRICT): run the backend tests locally, they regenerate it, "
-                + "then commit it").isEqualTo(mapper.valueToTree(report));
+        com.learnai.support.ShippedReports.check(SHIPPED_TRIAGE, triageReport(semantics(), false));
     }
 
     /** Que faire du rapport de tri versionné (story #103, pur). */
     enum TriageAction { KEEP, WRITE, FAIL }
 
     static TriageAction triageAction(boolean upToDate, boolean force, boolean strict) {
-        if (force) {
-            return TriageAction.WRITE;
-        }
-        if (upToDate) {
-            return TriageAction.KEEP;
-        }
-        return strict ? TriageAction.FAIL : TriageAction.WRITE;
+        return TriageAction.valueOf(com.learnai.support.ShippedReports.action(upToDate, force, strict).name());
     }
 
-    /** Mode strict : CI, diffusion publique, ou demandé explicitement (pur). */
+    /** Mode strict : CI, diffusion publique, ou demandé explicitement (pur, {@link com.learnai.support.ShippedReports}). */
     static boolean strictTriage(Map<String, String> env) {
-        String ci = env.getOrDefault("CI", "");
-        return (!ci.isBlank() && !"false".equalsIgnoreCase(ci) && !"0".equals(ci))
-                || "1".equals(env.get("LEARNAI_RELEASE")) || "1".equals(env.get("LEARNAI_TRIAGE_STRICT"));
+        return com.learnai.support.ShippedReports.strict(env);
     }
 
     @Test

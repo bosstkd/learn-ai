@@ -22,7 +22,7 @@ $$
 If vectors are **normalised** to length 1, cosine similarity is just the dot product, which is cheap
 to compute.
 
-```python
+```python fragment
 import numpy as np
 
 def normalise(m: np.ndarray) -> np.ndarray:

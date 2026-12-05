@@ -103,7 +103,7 @@ class ClientAddressesTest {
     }
 
     @Test
-    void aFreshVisitorCookieSharesTheLimitOfCookielessRequestsUntilItIsMature() {
+    void aFreshVisitorCookieSharesTheLimitOfNewVisitorsUntilItIsMature() {
         MutableClock clock = new MutableClock(Instant.parse("2026-12-04T10:00:00Z"));
         VisitorCookies visitors = visitors(Duration.ofMinutes(10), clock);
         ClientAddresses trusted = new ClientAddresses(true, SECRET, "", visitors, clock);
@@ -114,14 +114,21 @@ class ClientAddressesTest {
         MockHttpServletRequest withCookie = request(SECRET);
         withCookie.setCookies(new Cookie(VisitorCookies.COOKIE_NAME, cookie));
 
-        // Cookie neuf (client qui jette ses cookies) : même compteur que les requêtes sans cookie.
-        assertThat(trusted.of(withCookie).addressKey()).isEqualTo("10.0.0.7|v|none");
+        // Cookie neuf (nouveau visiteur, ou client qui jette ses cookies) : compteur commun des NOUVEAUX visiteurs
+        // (story #105), distinct de celui des requêtes sans cookie.
+        assertThat(trusted.of(withCookie)).isEqualTo(new ClientAddress("10.0.0.7", true, null, true));
+        assertThat(trusted.of(withCookie).addressKey()).isEqualTo("10.0.0.7|v|new");
+        assertThat(trusted.of(request(SECRET)).addressKey()).isEqualTo("10.0.0.7|v|none");
         assertThat(visitors.present(withCookie)).isPresent();
         clock.advance(Duration.ofMinutes(9));
-        assertThat(trusted.of(withCookie).addressKey()).isEqualTo("10.0.0.7|v|none");
+        assertThat(trusted.of(withCookie).addressKey()).isEqualTo("10.0.0.7|v|new");
         // Mûr : sa propre limite.
         clock.advance(Duration.ofMinutes(1));
+        assertThat(trusted.of(withCookie)).isEqualTo(new ClientAddress("10.0.0.7", true, id));
         assertThat(trusted.of(withCookie).addressKey()).isEqualTo("10.0.0.7|v|" + id);
+        // Un visiteur reconnu n'est pas un nouveau visiteur.
+        assertThatThrownBy(() -> new ClientAddress("10.0.0.7", true, id, true))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -117,7 +117,7 @@ Three families of Transformers exist:
 
 The causal mask simply sets the scores of future positions to $-\infty$ before the softmax:
 
-```python
+```python fragment
 n = scores.shape[0]
 mask = np.triu(np.ones((n, n)), k=1).astype(bool)  # True above the diagonal
 scores[mask] = -np.inf                              # future tokens get weight 0

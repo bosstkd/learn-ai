@@ -72,6 +72,31 @@ class GrammarCheckTest {
                 """)).noneMatch(r -> r.startsWith("LEARNAI_"));
     }
 
+    /** Story #105 : sujets coordonnés par « and » et incises entre le sujet et le verbe. */
+    @Test
+    void agreementIsCheckedForCoordinatedSubjectsAndAcrossIncises() {
+        assertThat(rules("The encoder and the decoder is trained together."))
+                .contains(AgreementCheck.COORDINATED_SUBJECT);
+        assertThat(rules("The weight and bias has to be initialised.")).contains(AgreementCheck.COORDINATED_SUBJECT);
+        assertThat(rules("When the model and its tokenizer is saved, reload both."))
+                .contains(AgreementCheck.COORDINATED_SUBJECT);
+        assertThat(issues("The encoder and the decoder is trained together.")).anySatisfy(i ->
+                assertThat(i.covered()).isEqualTo("The encoder and the decoder is"));
+        assertThat(rules("The weights, after a few epochs, is stable.")).contains(AgreementCheck.PLURAL_SUBJECT);
+        assertThat(rules("These models (trained on text) has a large vocabulary."))
+                .contains(AgreementCheck.PLURAL_SUBJECT);
+        assertThat(rules("These layers, which are large, has many parameters."))
+                .contains(AgreementCheck.PLURAL_SUBJECT);
+        assertThat(rules("This model, in practice, are too slow.")).contains(AgreementCheck.SINGULAR_SUBJECT);
+        // Accords corrects avec les mêmes constructions : rien.
+        assertThat(rules("""
+                The encoder and the decoder are trained together. The weight and bias have to be initialised.
+                Each feature and label is stored. The train and test split is random. The weights, after a few epochs, are stable. These models (trained on text)
+                have a large vocabulary. This model, in practice, is too slow. The model trains and the loss is low.
+                The mean and the variance of the data are computed.
+                """)).noneMatch(r -> r.startsWith("LEARNAI_"));
+    }
+
     @Test
     void correctAgreementIsNotReported() {
         assertThat(rules("""

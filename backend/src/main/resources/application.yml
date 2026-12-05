@@ -43,6 +43,9 @@ app:
     # Adresse PARTAGÉE (proxy de confiance sans X-Forwarded-For, signalé par Nginx) : REGISTER_MAX_ATTEMPTS par
     # navigateur (cookie LEARNAI_VISITOR) + plafond de l'adresse entière REGISTER_SHARED_MAX_ATTEMPTS.
     shared-max-attempts: ${REGISTER_SHARED_MAX_ATTEMPTS:200}
+    # Nouveaux visiteurs d'une adresse partagée (cookie LEARNAI_VISITOR pas encore mûr, VISITOR_COOKIE_MATURITY) :
+    # compteur COMMUN à tous, distinct des requêtes sans cookie ; relevée à REGISTER_MAX_ATTEMPTS si plus basse.
+    new-visitors-max-attempts: ${REGISTER_NEW_VISITORS_MAX_ATTEMPTS:30}
     # Preuve de travail exigée à l'inscription (bits à zéro en tête de SHA-256 ; ~2^n calculs dans le navigateur).
     # 0 = désactivée. Défi à usage unique, valable REGISTER_CHALLENGE_TTL.
     pow-difficulty: ${REGISTER_POW_DIFFICULTY:17}

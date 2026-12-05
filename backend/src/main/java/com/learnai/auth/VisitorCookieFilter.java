@@ -35,7 +35,7 @@ public class VisitorCookieFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         ClientAddress address = clientAddresses.of(request);
         // Cookie valide mais pas encore mûr : on le garde (sinon il ne mûrirait jamais).
-        if (address.shared() && address.visitor() == null && visitors.present(request).isEmpty()) {
+        if (address.shared() && address.visitor() == null && !address.newVisitor()) {
             visitors.issue(request, response);
         }
         chain.doFilter(request, response);

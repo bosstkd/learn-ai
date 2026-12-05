@@ -26,6 +26,12 @@ import org.springframework.stereotype.Service;
  * {@code REGISTER_MAX_ATTEMPTS} : un visiteur ne consomme pas la limite des autres ; puis plafond de l'adresse
  * entière ({@code shared|ip}, {@code REGISTER_SHARED_MAX_ATTEMPTS}, 200 par défaut) contre un client qui jette ses
  * cookies. Une requête refusée par son compteur de navigateur n'entame pas le plafond commun.
+ * <p>
+ * NOUVEAUX visiteurs (story #105 : cookie valide pas encore mûr, {@link ClientAddress#newVisitor()}) : compteur
+ * commun {@code |v|new} doté de sa propre limite {@code REGISTER_NEW_VISITORS_MAX_ATTEMPTS} (30 par défaut, relevée à
+ * {@code REGISTER_MAX_ATTEMPTS} si elle est plus basse) : tant que le proxy n'envoie pas X-Forwarded-For, les vrais nouveaux visiteurs
+ * partagent encore une limite pendant {@code VISITOR_COOKIE_MATURITY}, mais elle est plus large et séparée de celle
+ * des scripts sans cookie ({@code |v|none}, limite ordinaire) ; un client qui jette ses cookies reste borné par elle.
  */
 @Service
 public class RegistrationRateLimiter {
@@ -34,17 +40,25 @@ public class RegistrationRateLimiter {
     private final Clock clock;
     private final int maxAttempts;
     private final int sharedMaxAttempts;
+    private final int newVisitorsMaxAttempts;
     private final Duration window;
 
     public RegistrationRateLimiter(MongoTemplate mongo, Clock clock, int maxAttempts, Duration window) {
         this(mongo, clock, maxAttempts, window, maxAttempts);
     }
 
+    /** Nouveaux visiteurs limités comme les autres navigateurs ({@code REGISTER_MAX_ATTEMPTS}). */
+    public RegistrationRateLimiter(MongoTemplate mongo, Clock clock, int maxAttempts, Duration window,
+                                   int sharedMaxAttempts) {
+        this(mongo, clock, maxAttempts, window, sharedMaxAttempts, maxAttempts);
+    }
+
     @Autowired
     public RegistrationRateLimiter(MongoTemplate mongo, Clock clock,
                                    @Value("${app.registration.max-attempts:10}") int maxAttempts,
                                    @Value("${app.registration.window:PT1H}") Duration window,
-                                   @Value("${app.registration.shared-max-attempts:200}") int sharedMaxAttempts) {
+                                   @Value("${app.registration.shared-max-attempts:200}") int sharedMaxAttempts,
+                                   @Value("${app.registration.new-visitors-max-attempts:30}") int newVisitorsMaxAttempts) {
         if (maxAttempts < 1 || sharedMaxAttempts < 1 || window.isNegative() || window.isZero()) {
             throw new IllegalStateException("REGISTER_MAX_ATTEMPTS, REGISTER_SHARED_MAX_ATTEMPTS and "
                     + "REGISTER_RATE_WINDOW must be positive.");
@@ -53,7 +67,14 @@ public class RegistrationRateLimiter {
         this.clock = clock;
         this.maxAttempts = maxAttempts;
         this.sharedMaxAttempts = sharedMaxAttempts;
+        // Partagée par tous les nouveaux visiteurs : jamais plus basse que la limite d'un seul navigateur.
+        this.newVisitorsMaxAttempts = Math.max(newVisitorsMaxAttempts, maxAttempts);
         this.window = window;
+    }
+
+    /** Limite effective du compteur commun des nouveaux visiteurs (au moins {@code REGISTER_MAX_ATTEMPTS}). */
+    int newVisitorsMaxAttempts() {
+        return newVisitorsMaxAttempts;
     }
 
     /** Compte une tentative pour cette adresse (non partagée). */
@@ -68,7 +89,8 @@ public class RegistrationRateLimiter {
             check(increment(client.ip(), now), maxAttempts, now);
             return;
         }
-        check(increment("shared|" + client.addressKey(), now), maxAttempts, now);
+        check(increment("shared|" + client.addressKey(), now),
+                client.newVisitor() ? newVisitorsMaxAttempts : maxAttempts, now);
         check(increment("shared|" + client.ip(), now), sharedMaxAttempts, now);
     }
 

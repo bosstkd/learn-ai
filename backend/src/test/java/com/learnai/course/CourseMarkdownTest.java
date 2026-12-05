@@ -209,6 +209,25 @@ class CourseMarkdownTest {
                 .isTrue();
     }
 
+    /** Story #105 : la déduction dit pourquoi (raisons lues par l'expert dans sa fiche). */
+    @Test
+    void theInferredDifficultyComesWithItsReasons() {
+        assertThat(CourseMarkdown.estimateDifficulty(List.of("x = 1", "print(x)")))
+                .isEqualTo(new CourseMarkdown.DifficultyEstimate("easy", 0, List.of()));
+        assertThat(CourseMarkdown.estimateDifficulty(List.of("weights = softmax(q @ k.T)")).reasons())
+                .containsExactly("concept:linear-algebra", "concept:probability");
+        CourseMarkdown.DifficultyEstimate loop = CourseMarkdown.estimateDifficulty(List.of(
+                "def total(rows):", "    for r in rows:", "        if r:", "            yield r"));
+        assertThat(loop.reasons()).containsExactly("control-flow", "definition", "nesting", "advanced-construct");
+        assertThat(loop.difficulty()).isEqualTo("hard");
+        // Exemple à difficulté déclarée : les raisons de la déduction restent connues (l'annotation l'emporte).
+        CourseMarkdown.CodeExample declared = CourseMarkdown.codeExamples(
+                "```python difficulty=easy\nfor x in xs:\n    print(x)\n```\n").get(0);
+        assertThat(declared.difficulty()).isEqualTo("easy");
+        assertThat(declared.reasons()).containsExactly("control-flow");
+        assertThat(declared.code()).containsExactly("for x in xs:", "    print(x)");
+    }
+
     /** Les vrais cours profitent de la déduction : des exemples de chaque niveau, aucun à annoter à la main. */
     @Test
     void theRealCoursesHaveExamplesOfEveryInferredDifficulty() throws Exception {

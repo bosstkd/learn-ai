@@ -32,7 +32,15 @@ import org.languagetool.JLanguageTool;
  *   2 à 10) ou « the » + nom pluriel + verbe singulier (is, was, has, does…) ;</li>
  *   <li>{@value #PRONOUN_SUBJECT} : they/we/you + verbe singulier ; he/she/it + verbe pluriel, sauf après un
  *   auxiliaire ou un verbe qui appelle l'infinitif (« does it have », « let it do »).</li>
+ *   <li>{@value #COORDINATED_SUBJECT} (story #105) : deux groupes nominaux SUJETS reliés par « and » + verbe singulier
+ *   (« The encoder and the decoder is », « The weight and bias has ») : le premier commence par un déterminant
+ *   (the, a, its…, jamais each/every) et son noyau est suivi de « and » ; le second a un déterminant (puis
+ *   modificateurs et noyau) ou se réduit à un seul nom, suivi du verbe.</li>
  * </ul>
+ * Story #105 : une INCISE peut séparer le sujet du verbe : entre parenthèses, ou entre virgules si elle commence par
+ * une préposition, un adverbe ou un relatif « which/who » (« The weights, after training, is », « These models,
+ * which are large, has ») : jusqu'à {@value #MAX_INCISE_TOKENS} mots. Restent invisibles : les relatives SANS
+ * virgules (« The model that we trained are »), les sujets coordonnés par or/nor/either…or.
  * Un faux positif se déclare comme les autres alertes dans {@code grammar-exceptions.txt}.
  */
 public final class AgreementCheck {
@@ -40,13 +48,22 @@ public final class AgreementCheck {
     public static final String SINGULAR_SUBJECT = "LEARNAI_SINGULAR_SUBJECT_PLURAL_VERB";
     public static final String PLURAL_SUBJECT = "LEARNAI_PLURAL_SUBJECT_SINGULAR_VERB";
     public static final String PRONOUN_SUBJECT = "LEARNAI_PRONOUN_VERB_AGREEMENT";
+    public static final String COORDINATED_SUBJECT = "LEARNAI_COORDINATED_SUBJECT_SINGULAR_VERB";
     /** Règles du projet et ce qu'elles vérifient. */
     public static final Map<String, String> RULES = Map.of(
             SINGULAR_SUBJECT, "singular determiner + singular noun followed by a plural verb",
             PLURAL_SUBJECT, "plural determiner (or the) + plural noun followed by a singular verb",
-            PRONOUN_SUBJECT, "subject pronoun followed by a verb of the wrong number");
+            PRONOUN_SUBJECT, "subject pronoun followed by a verb of the wrong number",
+            COORDINATED_SUBJECT, "two subjects joined by and followed by a singular verb");
     static final int MAX_MODIFIERS = 3;
     static final int MAX_ADVERBS = 2;
+    /** Longueur maximale (mots, ponctuation comprise) d'une incise entre le sujet et le verbe. */
+    static final int MAX_INCISE_TOKENS = 8;
+    /** Déterminants d'un premier sujet coordonné (each/every exclus : « each X and Y is » est singulier). */
+    private static final Set<String> COORDINATED_DETERMINERS = Set.of("the", "a", "an", "this", "that", "its",
+            "their", "our", "your", "my", "his", "her");
+    /** Relatifs qui ouvrent une incise entre virgules. */
+    private static final Set<String> INCISE_RELATIVES = Set.of("which", "who", "whose");
 
     /** « each of the models… » : le sujet est singulier quel que soit le nom après « of ». */
     private static final Set<String> SINGULAR_OF_SUBJECTS = Set.of("each", "one", "either", "neither");
@@ -117,6 +134,13 @@ public final class AgreementCheck {
             String word = lower(tokens[i]);
             String previous = i > 1 ? lower(tokens[i - 1]) : "";
             boolean subjectPosition = subjectPosition(tokens, i);
+            if (COORDINATED_DETERMINERS.contains(word) && subjectPosition) {
+                int verb = coordinatedSubject(tokens, i);
+                if (verb > 0) {
+                    mistakes.add(new Mistake(COORDINATED_SUBJECT, covered(tokens, i, verb), text));
+                    continue;
+                }
+            }
             if (SINGULAR_OF_SUBJECTS.contains(word) && subjectPosition && i + 1 < tokens.length
                     && lower(tokens[i + 1]).equals("of")) {
                 int verb = ofComplement(tokens, i + 2, PLURAL_VERBS, true);
@@ -190,13 +214,90 @@ public final class AgreementCheck {
         return -1;
     }
 
-    /** Position après au plus {@value #MAX_ADVERBS} adverbes à partir de {@code start}. */
+    /**
+     * Sujets coordonnés commençant au déterminant {@code start} : position du verbe SINGULIER qui les suit, -1 sinon
+     * (voir {@link #COORDINATED_SUBJECT}).
+     */
+    private static int coordinatedSubject(AnalyzedTokenReadings[] tokens, int start) {
+        for (int head = start + 1; head <= start + 1 + MAX_MODIFIERS && head + 2 < tokens.length; head++) {
+            AnalyzedTokenReadings candidate = tokens[head];
+            // Après un premier nom, un mot qui peut être un verbe conjugué (« The model trains and the loss is »)
+            // n'est pas le noyau : c'est le verbe d'une proposition.
+            // (l'étiqueteur garde souvent la seule lecture « nom pluriel » et fait de « model » un adjectif : tout
+            // pluriel en -s après un modificateur est traité comme un verbe possible, quitte à manquer « The hidden
+            // layers and the bias is »).
+            boolean finiteVerb = head > start + 1 && (candidate.hasPosTag("VBZ") || candidate.hasPosTag("VBP")
+                    || candidate.hasPosTag("VBD") || (onlyPluralNoun(candidate) && lower(candidate).endsWith("s")));
+            if (lower(tokens[head + 1]).equals("and") && noun(candidate) && !finiteVerb) {
+                return secondSubject(tokens, head + 2);
+            }
+            if (!modifier(candidate)) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    private static int secondSubject(AnalyzedTokenReadings[] tokens, int start) {
+        if (OF_DETERMINERS.contains(lower(tokens[start]))) {
+            for (int head = start + 1; head <= start + 1 + MAX_MODIFIERS && head + 1 < tokens.length; head++) {
+                int verb = afterAdverbs(tokens, head + 1);
+                if (verb < tokens.length && SINGULAR_VERBS.contains(lower(tokens[verb]))) {
+                    return noun(tokens[head]) ? verb : -1;
+                }
+                if (!modifier(tokens[head])) {
+                    return -1;
+                }
+            }
+            return -1;
+        }
+        int verb = afterAdverbs(tokens, start + 1);
+        return noun(tokens[start]) && verb < tokens.length && SINGULAR_VERBS.contains(lower(tokens[verb])) ? verb : -1;
+    }
+
+    private static boolean noun(AnalyzedTokenReadings token) {
+        return token.hasPosTagStartingWith("NN") && !token.getToken().contains("_");
+    }
+
+    /**
+     * Position du verbe attendu à partir de {@code start} : après au plus {@value #MAX_ADVERBS} adverbes et au plus
+     * une incise (voir la classe), avant ou après les adverbes.
+     */
     private static int afterAdverbs(AnalyzedTokenReadings[] tokens, int start) {
+        int k = adverbs(tokens, start);
+        int afterIncise = incise(tokens, k);
+        return afterIncise == k ? k : adverbs(tokens, afterIncise);
+    }
+
+    private static int adverbs(AnalyzedTokenReadings[] tokens, int start) {
         int k = start;
         while (k < tokens.length && k - start < MAX_ADVERBS && adverb(tokens[k])) {
             k++;
         }
         return k;
+    }
+
+    /** Position après l'incise qui commence en {@code start} ({@code start} s'il n'y en a pas). */
+    private static int incise(AnalyzedTokenReadings[] tokens, int start) {
+        if (start + 2 >= tokens.length) {
+            return start;
+        }
+        String open = tokens[start].getToken();
+        String close;
+        if (open.equals("(")) {
+            close = ")";
+        } else if (open.equals(",") && (tokens[start + 1].hasPosTag("IN") || adverb(tokens[start + 1])
+                || INCISE_RELATIVES.contains(lower(tokens[start + 1])))) {
+            close = ",";
+        } else {
+            return start;
+        }
+        for (int k = start + 2; k < tokens.length && k <= start + MAX_INCISE_TOKENS + 1; k++) {
+            if (tokens[k].getToken().equals(close)) {
+                return k + 1;
+            }
+        }
+        return start;
     }
 
     private static boolean adverb(AnalyzedTokenReadings token) {

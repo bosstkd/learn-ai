@@ -191,7 +191,7 @@ class CourseReviewRegisterTest {
             if (new TreeSet<>(ids).equals(new TreeSet<>(expected.getValue())) && ids.size() == expected.getValue().size()) {
                 continue;
             }
-            // Story #99 : vrai/faux et liens confirmables un par un (« itemConfirmations », empreinte à jour).
+            // Story #99/#105 : éléments confirmables un par un (« itemConfirmations », empreinte à jour).
             Map<String, String> current = items.get(expected.getKey());
             if (current == null) {
                 return false;
@@ -214,11 +214,39 @@ class CourseReviewRegisterTest {
         return CourseReviews.itemSha256(kind, prompt, answerOrSection, explanationOrTitle);
     }
 
-    /** Empreintes actuelles des vrai/faux et des liens d'un cours, par clé de confirmation puis par question. */
+    /** Empreinte d'un point clé (story #105, même calcul que {@code course-review.py takeaway_sha256}). */
+    static String keyTakeawaySha256(String sectionTitle, String point) {
+        return PracticeDifficultyReportTest.sha256("key-takeaway\n" + sectionTitle + "\n" + point);
+    }
+
+    /** Empreinte d'une flashcard rédigée (story #105, même calcul que {@code course-review.py card_sha256}). */
+    static String authoredCardSha256(String front, String back, String explanation) {
+        return PracticeDifficultyReportTest.sha256("authored-flashcard\n" + front + "\n" + back + "\n"
+                + (explanation == null ? "" : explanation));
+    }
+
+    /**
+     * Empreintes actuelles des éléments confirmables un par un d'un cours, par clé de confirmation puis par
+     * identifiant : vrai/faux et liens (story #99), points clés et flashcards rédigées (story #105).
+     */
     static Map<String, Map<String, String>> itemFingerprints(String courseId) throws IOException {
-        List<String> titles = CourseMarkdown.split(courseId,
-                Files.readString(COURSES.resolve(courseId + ".md"), StandardCharsets.UTF_8)).stream()
-                .map(CourseSection::title).toList();
+        List<CourseSection> sections = CourseMarkdown.split(courseId,
+                Files.readString(COURSES.resolve(courseId + ".md"), StandardCharsets.UTF_8));
+        List<String> titles = sections.stream().map(CourseSection::title).toList();
+        Map<String, String> takeaways = new java.util.HashMap<>();
+        for (CourseSection section : sections) {
+            for (int i = 0; i < section.keyTakeaways().size(); i++) {
+                takeaways.put("s" + section.order() + "." + (i + 1),
+                        keyTakeawaySha256(section.title(), section.keyTakeaways().get(i)));
+            }
+        }
+        Map<String, String> cards = new java.util.HashMap<>();
+        Path cardFile = FLASHCARDS.resolve(courseId + ".json");
+        if (Files.exists(cardFile)) {
+            new ObjectMapper().readTree(cardFile.toFile()).path("cards").forEach(c -> cards.put(c.path("id").asText(),
+                    authoredCardSha256(c.path("front").asText(), c.path("back").asText(),
+                            c.hasNonNull("explanation") ? c.path("explanation").asText() : null)));
+        }
         Map<String, String> trueFalse = new java.util.HashMap<>();
         Map<String, String> links = new java.util.HashMap<>();
         new ObjectMapper().readTree(EXAMS.resolve(courseId + ".json").toFile()).path("questions").forEach(q -> {
@@ -233,7 +261,8 @@ class CourseReviewRegisterTest {
                         order >= 1 && order <= titles.size() ? titles.get(order - 1) : ""));
             }
         });
-        return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links);
+        return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links, "keyTakeaways", takeaways,
+                "authoredFlashcards", cards);
     }
 
     /**
@@ -269,6 +298,13 @@ class CourseReviewRegisterTest {
                 .isEqualTo("587ce5dd9d7f6c6eb3e7b1c7b6ddd48f717552964cdc529bd5a45596db077b2c");
         assertThat(itemSha256("link", "Which collection keeps order?", "2", "Lists"))
                 .isEqualTo("edbfe779497afceeee0053148e5975383279914e3b29ebe908ff2696f5850850");
+        // Story #105 : points clés et flashcards rédigées, confirmables un par un eux aussi.
+        assertThat(keyTakeawaySha256("Lists", "Lists keep their order."))
+                .isEqualTo("44b0c7b7b29201163722400a41c11c7645077317b3d7f3868f4a7caa25020fa5");
+        assertThat(authoredCardSha256("What is a list?", "An ordered sequence", "Mutable."))
+                .isEqualTo("83c4380a77efd3720203984f94ca8269a2d3c5a3e3a7a9dd74be154fdbb7e91d");
+        assertThat(authoredCardSha256("What is a list?", "An ordered sequence", null))
+                .isEqualTo("5c8c957077557285291b02532305424f3e0f3666c3335f8b1babf6454b3fc981");
     }
 
     /**

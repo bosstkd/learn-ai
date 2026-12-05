@@ -140,7 +140,17 @@ public final class CourseMarkdown {
      * ({@code declaredMinutes} = {@code practice=N} ou {@code null} ; {@code difficulty} = easy|normal|hard).
      */
     record CodeExample(String language, int lines, Integer declaredMinutes, String difficulty,
-                       boolean difficultyDeclared) {
+                       boolean difficultyDeclared, List<String> code, List<String> reasons) {
+
+        CodeExample {
+            code = code == null ? List.of() : List.copyOf(code);
+            reasons = reasons == null ? List.of() : List.copyOf(reasons);
+        }
+
+        CodeExample(String language, int lines, Integer declaredMinutes, String difficulty,
+                    boolean difficultyDeclared) {
+            this(language, lines, declaredMinutes, difficulty, difficultyDeclared, List.of(), List.of());
+        }
 
         CodeExample(String language, int lines, Integer declaredMinutes, String difficulty) {
             this(language, lines, declaredMinutes, difficulty, true);
@@ -223,6 +233,24 @@ public final class CourseMarkdown {
      * Les commentaires ({@code #}, {@code //}) sont ignorés. L'annotation {@code difficulty=} reste prioritaire.
      */
     static String inferDifficulty(List<String> codeLines) {
+        return estimateDifficulty(codeLines).difficulty();
+    }
+
+    /**
+     * Difficulté déduite et ses RAISONS (story #105), lisibles par l'expert (fiche de relecture) : chaque critère
+     * qui a rapporté des points, dans l'ordre {@code control-flow}, {@code definition}, {@code nesting},
+     * {@code advanced-construct}, {@code many-structures}, puis {@code concept:<famille>} (familles triées,
+     * {@code concept:recursion} compris). Aucune raison = easy.
+     */
+    public record DifficultyEstimate(String difficulty, int score, List<String> reasons) {
+
+        public DifficultyEstimate {
+            reasons = List.copyOf(reasons);
+        }
+    }
+
+    /** Voir {@link #inferDifficulty} : même calcul, avec les critères retenus. */
+    static DifficultyEstimate estimateDifficulty(List<String> codeLines) {
         int control = 0;
         int definitions = 0;
         int maxDepth = 0;
@@ -265,7 +293,24 @@ public final class CourseMarkdown {
         }
         int score = (control > 0 ? 1 : 0) + (definitions > 0 ? 1 : 0) + (maxDepth >= 2 ? 1 : 0)
                 + (advanced ? 1 : 0) + (control + definitions >= 6 ? 1 : 0) + (concepts.size() >= 2 ? 3 : concepts.size());
-        return score == 0 ? "easy" : score >= 3 ? "hard" : "normal";
+        List<String> reasons = new ArrayList<>();
+        if (control > 0) {
+            reasons.add("control-flow");
+        }
+        if (definitions > 0) {
+            reasons.add("definition");
+        }
+        if (maxDepth >= 2) {
+            reasons.add("nesting");
+        }
+        if (advanced) {
+            reasons.add("advanced-construct");
+        }
+        if (control + definitions >= 6) {
+            reasons.add("many-structures");
+        }
+        concepts.stream().sorted().forEach(family -> reasons.add("concept:" + family));
+        return new DifficultyEstimate(score == 0 ? "easy" : score >= 3 ? "hard" : "normal", score, reasons);
     }
 
     private static CodeExample example(String language, List<String> code, String attributes) {
@@ -289,9 +334,10 @@ public final class CourseMarkdown {
                 difficulty = value;
             }
         }
+        DifficultyEstimate estimate = estimateDifficulty(code);
         return difficulty == null
-                ? new CodeExample(language, lines, declared, inferDifficulty(code), false)
-                : new CodeExample(language, lines, declared, difficulty, true);
+                ? new CodeExample(language, lines, declared, estimate.difficulty(), false, code, estimate.reasons())
+                : new CodeExample(language, lines, declared, difficulty, true, code, estimate.reasons());
     }
 
     public static int readingMinutes(int words) {

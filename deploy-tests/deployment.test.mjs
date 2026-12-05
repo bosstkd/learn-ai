@@ -99,6 +99,7 @@ function commonComposeChecks(file) {
   assert.ok('proxy-secret' in config.volumes)
   assert.equal(backend.ports, undefined, 'backend joignable seulement par Nginx')
   assert.equal(env.REGISTER_SHARED_MAX_ATTEMPTS, '200')
+  assert.equal(env.REGISTER_NEW_VISITORS_MAX_ATTEMPTS, '30')
   assert.equal(env.REGISTER_POW_ADAPTIVE_THRESHOLD, '50')
   return config
 }

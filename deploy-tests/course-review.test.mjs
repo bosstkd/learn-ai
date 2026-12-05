@@ -275,6 +275,89 @@ describe('scripts/course-review.py', () => {
     assert.equal(run(dir, 'check', '--require-human').status, 1)
   }))
 
+  // Story #105 : points clés et flashcards rédigées confirmables un par un, comme les vrai/faux et les liens.
+  test('key takeaways and authored flashcards can be confirmed item by item', () => withRepo((dir) => {
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
+      '# Intro', '', '## One', '', 'Text.', '', '### Key takeaways', '', '- First point.', '- Second point', '  continued.', ''
+    ].join('\n'))
+    const cards = join(dir, 'backend/src/main/resources/flashcards')
+    mkdirSync(cards)
+    writeFileSync(join(cards, 'intro.json'), JSON.stringify({ courseId: 'intro', cards: [
+      { id: 'c1', front: 'Front one?', back: 'Back one', explanation: 'Why one.' }] }))
+    run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'Claude', '--notes', 'draft')
+    const out = join(dir, 'items')
+    assert.equal(run(dir, 'sheet', '--items', '--out', out).status, 0)
+    const file = join(out, 'items.md')
+    const sheet = readFileSync(file, 'utf8')
+    assert.match(sheet, /5 item\(s\) awaiting a human confirmation/)
+    assert.match(sheet, /### Key takeaway `s1\.2` \(section 1\. One\)\n\nPoint: Second point continued\./)
+    assert.match(sheet, /### Authored flashcard `c1`\n\nFront: Front one\?\n\nBack: Back one\n\nExplanation: Why one\./)
+    // empreintes : même calcul que CourseReviewRegisterTest.keyTakeawaySha256 / authoredCardSha256
+    const kt = createHash('sha256').update('key-takeaway\nOne\nSecond point continued.').digest('hex')
+    const card = createHash('sha256').update('authored-flashcard\nFront one?\nBack one\nWhy one.').digest('hex')
+    assert.ok(sheet.includes(`{kt:intro:s1.2:${kt}}`))
+    assert.ok(sheet.includes(`{card:intro:c1:${card}}`))
+
+    // l'expert coche le 2e point clé et la carte
+    writeFileSync(file, sheet.replace(/- \[ \] ([^\n]*\{kt:intro:s1\.2:)/, '- [x] $1').replace(/- \[ \] ([^\n]*\{card:)/, '- [x] $1'))
+    const confirmed = run(dir, 'confirm', '--sheet', file, '--reviewer', 'Dr Ada Lovelace', '--date', '2026-12-05')
+    assert.equal(confirmed.status, 0, confirmed.stderr)
+    assert.match(confirmed.stdout, /2 item\(s\) confirmed/)
+    const entry = register(dir).courses.intro.itemConfirmations
+    assert.equal(entry.keyTakeaways['s1.2'].sha256, kt)
+    assert.equal(entry.authoredFlashcards.c1.reviewer, 'Dr Ada Lovelace')
+    assert.match(run(dir, 'status').stdout, /1 key takeaway\(s\), 0 authored flashcard\(s\)/)
+
+    // le point clé change : sa confirmation ne vaut plus
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
+      '# Intro', '', '## One', '', 'Text.', '', '### Key takeaways', '', '- First point.', '- Second point, reworded.', ''
+    ].join('\n'))
+    assert.match(run(dir, 'status').stdout, /2 key takeaway\(s\), 0 authored flashcard\(s\)/)
+  }))
+
+  // Story #105 : la difficulté DÉDUITE de chaque exemple de code est confirmée par l'expert dans sa fiche.
+  test('the review sheet asks the expert to confirm the inferred difficulty of every code example', () => withRepo((dir) => {
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
+      '# Intro', '', '## One', '', 'Text.', '', '```python', 'for x in xs:', '', '    print(x)', '```', '',
+      '```python difficulty=hard', 'y = 1', '```', '', '```output', '1', '```', ''
+    ].join('\n'))
+    // sans rapport des difficultés : la relecture humaine est refusée
+    const refused = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', tickedSheet(dir))
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /practice difficulty of code example\(s\) \[1, 2\] is not in/)
+
+    const sha = (lines) => createHash('sha256').update(lines.join('\n')).digest('hex')
+    writeFileSync(join(dir, 'backend/src/test/resources/practice-difficulty.json'), JSON.stringify({ courses: { intro: { examples: [
+      { index: 1, section: 1, language: 'python', codeSha256: sha(['for x in xs:', '    print(x)']), firstLine: 'for x in xs:',
+        difficulty: 'normal', declared: false, reasons: ['control-flow'], practiceMinutes: 2 },
+      { index: 2, section: 1, language: 'python', codeSha256: sha(['y = 1']), firstLine: 'y = 1',
+        difficulty: 'hard', declared: true, reasons: [], practiceMinutes: 4 }] } } }))
+    const out = join(dir, 'sheets')
+    run(dir, 'sheet', 'intro', '--out', out)
+    const text = readFileSync(join(out, 'intro.md'), 'utf8')
+    assert.match(text, /^## Code examples: practice difficulty$/m)
+    assert.match(text, /- \[ \] Example 1 \(`python`, section 1, first line: `for x in xs:`\): inferred difficulty \*\*normal\*\* \(control flow\) is right; otherwise add `difficulty=easy\|normal\|hard`/)
+    assert.match(text, /- Example 2 \(`python`, section 1, first line: `y = 1`\): difficulty \*\*hard\*\* declared by the author/)
+    assert.doesNotMatch(text, /Example 3/, 'output block: not a practice example')
+
+    // rapport à jour : check sans avertissement ; exemple modifié : avertissement, échec en mode strict (CI)
+    assert.doesNotMatch(run(dir, 'check').stderr, /practice-difficulty/)
+    // case de difficulté retirée de la fiche : refusée ; complète : relecture humaine inscrite
+    const sheet = tickedSheet(dir)
+    const filled = readFileSync(sheet, 'utf8')
+    writeFileSync(sheet, filled.replace(/- \[x\] Example 1 .*\n/, ''))
+    const missing = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', sheet)
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /box missing from the sheet: - \[ \] Example 1/)
+    writeFileSync(sheet, filled)
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', sheet)
+    assert.equal(human.status, 0, human.stderr)
+    const course = join(dir, 'backend/src/main/resources/courses/intro.md')
+    writeFileSync(course, readFileSync(course, 'utf8').replace('print(x)', 'print(x * 2)'))
+    assert.match(run(dir, 'check').stderr, /practice-difficulty\.json does not cover 1 code example\(s\) \(intro#1\)/)
+    assert.match(run(dir, 'check', '--strict-triage').stderr, /practice-difficulty\.json does not cover/)
+  }))
+
   test('a human review must name the human reviewer', () => withRepo((dir) => {
     const refused = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'James (relecture assistée par IA)', '--notes', 'x', '--sheet', tickedSheet(dir))
     assert.notEqual(refused.status, 0)
@@ -318,11 +401,15 @@ describe('scripts/course-review.py', () => {
     assert.match(text, /3 key takeaways close the sections of this course/)
     assert.match(text, /### Section 1\. One\n\n- \[ \] First point\.\n- \[ \] Second point continued\.\n- \[ \] Third point\./)
     assert.match(text, /### Section 2\. Two\n\n- \(no key takeaways\)/)
-    assert.doesNotMatch(text, /not a section/)
+    assert.doesNotMatch(text, /^#+ not a section/m)
 
     // --pending : un cours déjà relu par un humain n'a plus de fiche.
     assert.match(text, /To confirm one by one: 1 true\/false statement\(s\) and 1 question-to-section link\(s\)/)
     assert.match(text, /--sheet review-sheets\/intro\.md/)
+    // Story #105 : difficulté de l'exemple de code connue (rapport des difficultés) avant la relecture humaine.
+    writeFileSync(join(dir, 'backend/src/test/resources/practice-difficulty.json'), JSON.stringify({ courses: { intro: { examples: [
+      { index: 1, section: 1, language: 'python', codeSha256: createHash('sha256').update('## not a section').digest('hex'),
+        firstLine: '## not a section', difficulty: 'easy', declared: false, reasons: [], practiceMinutes: 1 }] } } }))
     const ticked = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', tickedSheet(dir))
     assert.equal(ticked.status, 0, ticked.stderr)
     const pending = run(dir, 'sheet', '--pending', '--out', join(dir, 'pending'))

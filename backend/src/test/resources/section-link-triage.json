@@ -477,7 +477,7 @@
     "questionId" : "tf-more-tools",
     "section" : 2,
     "sha256" : "628445238632905e49c49d7b88465f898a938ee4be17b6cbbf8aee69626285bc",
-    "meaningRatio" : 0.646,
+    "meaningRatio" : 0.645,
     "closestSection" : 1,
     "sharedTermsRatio" : 0.8
   }, {
@@ -661,7 +661,7 @@
     "questionId" : "tf-less-than-pretraining",
     "section" : 1,
     "sha256" : "24e608213ec7a3f5a2e2a51d0e62b4a4e87d8c7c4e2dd0b57a66af0ff36c4dc0",
-    "meaningRatio" : 0.919,
+    "meaningRatio" : 0.916,
     "closestSection" : 3,
     "sharedTermsRatio" : 1.0
   }, {
@@ -1069,7 +1069,7 @@
     "questionId" : "expect",
     "section" : 2,
     "sha256" : "a42dd79a5982dd15b54bb9ea2345c46ae1de9b919f4401cec5dbedfd8acb3fa8",
-    "meaningRatio" : 0.938,
+    "meaningRatio" : 0.937,
     "closestSection" : 1,
     "sharedTermsRatio" : 1.0
   }, {
@@ -1349,7 +1349,7 @@
     "questionId" : "test",
     "section" : 2,
     "sha256" : "920be5dac9b475287209a44438eb5a98f516d7f59a8ae4db8974d2a3024e22d9",
-    "meaningRatio" : 0.597,
+    "meaningRatio" : 0.599,
     "closestSection" : 1,
     "sharedTermsRatio" : 0.8
   }, {
@@ -1717,7 +1717,7 @@
     "questionId" : "tf-pinned-versions",
     "section" : 4,
     "sha256" : "287ae0f01730d153768800c7bd54a6b7f6d094ccc02ad9e93a66e4e1f68d7f0d",
-    "meaningRatio" : 0.555,
+    "meaningRatio" : 0.554,
     "closestSection" : 3,
     "sharedTermsRatio" : 0.857
   }, {
@@ -1853,7 +1853,7 @@
     "questionId" : "batch",
     "section" : 1,
     "sha256" : "4c09a5ae9df5b4a00405938f9917ea192db1772da7abe34d29c9d98bb23b4e98",
-    "meaningRatio" : 0.702,
+    "meaningRatio" : 0.703,
     "closestSection" : 4,
     "sharedTermsRatio" : 0.6
   }, {
@@ -1933,7 +1933,7 @@
     "questionId" : "drift",
     "section" : 1,
     "sha256" : "3cf56450adaf4cdb02891346ea5f902a736c3db1dd5570101853b1618a08b66d",
-    "meaningRatio" : 0.917,
+    "meaningRatio" : 0.92,
     "closestSection" : 2,
     "sharedTermsRatio" : 0.857
   }, {
@@ -1973,7 +1973,7 @@
     "questionId" : "outputs",
     "section" : 3,
     "sha256" : "7050b9fb43443f9f30371ac3e70525c215d4407638a4d7dcf5f8f1afc0692a3f",
-    "meaningRatio" : 0.975,
+    "meaningRatio" : 0.976,
     "closestSection" : 1,
     "sharedTermsRatio" : 1.0
   }, {
