@@ -269,7 +269,7 @@ Un apprenant qui n'est pas administrateur ne voit pas ce lien et l'adresse `/adm
 | The new password must be different from the current one. | Le nouveau mot de passe est identique à l'ancien. | Choisir un autre mot de passe. |
 | Please answer every question. | Une question de l'examen est restée sans réponse. | Répondre à toutes les questions puis cliquer sur **Submit my answers**. |
 | Please answer this question. | Une question du positionnement est restée sans réponse. | Répondre à la question affichée puis cliquer de nouveau sur **See my level**. |
-| New sign-ups are temporarily paused. Please try again later. | Trop de comptes attendent la confirmation de leur email (protection contre les créations de comptes en masse). | Réessayer un peu plus tard ; les comptes déjà créés ne sont pas concernés. |
+| New sign-ups are temporarily paused. Please try again later. | Une vague massive de créations de comptes est en cours (protection contre les créations de comptes en masse). | Réessayer un peu plus tard (au plus une heure en général) ; les comptes déjà confirmés ne sont pas concernés. Si vous vous étiez inscrit sans confirmer votre email depuis plus d'une heure pendant une telle vague, votre inscription en attente a pu être annulée : inscrivez-vous de nouveau. |
 | Unable to reach the server. Please try again later. | Le serveur ne répond pas. | Réessayer plus tard ou contacter l'administrateur. |
 
 Les erreurs de saisie s'affichent sous le champ concerné dès que vous quittez le champ ou que vous validez le formulaire.

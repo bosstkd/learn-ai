@@ -2,7 +2,8 @@
 # Test RÉEL de la montée de version des données MongoDB 4.4 -> 7.0 (scripts/mongo-upgrade.sh) avec Docker :
 #   1. volume jetable initialisé par un VRAI mongo:4.4 avec des données au format de l'application (comptes avec
 #      index unique uk_users_email, progression, journal des migrations) ;
-#   2. scripts/mongo-upgrade.sh --yes sur ce volume (5.0 -> 6.0 -> 7.0, featureCompatibilityVersion à chaque étape) ;
+#   2. scripts/mongo-upgrade.sh --yes sur ce volume (5.0 -> 6.0 -> 7.0, featureCompatibilityVersion à chaque étape,
+#      contrôle d'intégrité de l'inventaire avant/après compris) ;
 #   3. un VRAI mongo:7 redémarre sur le volume : featureCompatibilityVersion 7.0, documents et index conservés,
 #      l'index unique refuse toujours un doublon.
 # Exige Docker et un processeur AVX (MongoDB >= 5) : exécuté par la CI (job « mongo-upgrade ») et PAR DÉFAUT par

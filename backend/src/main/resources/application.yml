@@ -101,9 +101,12 @@ app:
     unverified-retention: ${UNVERIFIED_ACCOUNT_RETENTION:P7D}
     purge-interval: ${UNVERIFIED_ACCOUNT_PURGE_INTERVAL:PT1H}
     # Plafond GLOBAL de comptes en attente de confirmation (0 = sans plafond) : au-delà, toute nouvelle inscription
-    # reçoit 503 + Retry-After (UNVERIFIED_ACCOUNT_PURGE_INTERVAL) et l'exploitant est alerté ; borne ce qu'un
+    # remplace le plus ancien compte en attente (voir ci-dessous) ou reçoit 503 + Retry-After, l'exploitant est alerté ; borne ce qu'un
     # attaquant disposant de nombreuses adresses IP et de beaucoup de calcul peut créer.
     unverified-max: ${UNVERIFIED_ACCOUNTS_MAX:1000}
+    # Plafond atteint : le plus ancien compte en attente plus vieux que cette durée (0..UNVERIFIED_ACCOUNT_RETENTION)
+    # est supprimé pour faire place à la nouvelle inscription ; 503 seulement si tous sont plus récents.
+    unverified-eviction-min-age: ${UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE:PT1H}
   mail:
     # Serveur SMTP. MAIL_HOST vide => aucun envoi, le lien est écrit dans le journal (développement).
     host: ${MAIL_HOST:}

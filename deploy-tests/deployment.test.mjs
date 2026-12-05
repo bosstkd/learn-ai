@@ -193,6 +193,7 @@ describe('docker compose', () => {
       assert.equal(env.MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS, '8', 'alerte webhook renvoyée (story #96)')
       assert.equal(env.MAIL_ALERT_WEBHOOK_RETRY_DELAY, 'PT1M')
       assert.equal(env.UNVERIFIED_ACCOUNTS_MAX, '1000', 'plafond global des comptes en attente (story #96)')
+      assert.equal(env.UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE, 'PT1H', 'plus ancien compte en attente remplacé (story #104)')
     }
     assert.equal(devpilot({ MAIL_ALERT_TO: 'ops@example.org' }).MAIL_ALERT_TO, 'ops@example.org')
     for (const env of [recette, devpilot]) {

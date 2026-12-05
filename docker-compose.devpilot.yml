@@ -99,6 +99,7 @@ services:
       MAIL_ALERT_WEBHOOK_RETRY_DELAY: ${MAIL_ALERT_WEBHOOK_RETRY_DELAY:-PT1M}
       # Plafond global de comptes en attente de confirmation (au-delà : inscriptions suspendues, exploitant alerté).
       UNVERIFIED_ACCOUNTS_MAX: ${UNVERIFIED_ACCOUNTS_MAX:-1000}
+      UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE: ${UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE:-PT1H}
       # Base des liens des emails : URL absolue FIXE (jamais l'en-tête Host, falsifiable ; un chemin seul est refusé
       # au démarrage). Fournir l'adresse publique de l'environnement de test (https://hôte/test/learn-ai/) ;
       # défaut : l'interface servie localement par ce service web. Sans elle, les emails restent utilisables :

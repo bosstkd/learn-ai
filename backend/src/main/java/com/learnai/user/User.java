@@ -2,11 +2,14 @@ package com.learnai.user;
 
 import java.time.Instant;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 /** Compte apprenant. Le mot de passe n'est jamais stocké en clair : seul le hash BCrypt l'est. */
 @Document(collection = "users")
+// Story #104 : plus anciens comptes en attente d'abord (PendingAccountLimit, plafond atteint).
+@CompoundIndex(name = "ix_users_pending_created", def = "{'emailVerified': 1, 'createdAt': 1}")
 public class User {
 
     @Id

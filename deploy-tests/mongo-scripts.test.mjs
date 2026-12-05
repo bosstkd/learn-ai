@@ -21,6 +21,10 @@ case "$*" in
   "volume inspect "*) [ "\${FAKE_NO_VOLUME:-0}" = "1" ] && exit 1 ;;
   exec*setFeatureCompatibilityVersion*) [ "\${FAKE_FCV_FAILS:-}" != "" ] && case "$*" in *"'\${FAKE_FCV_FAILS}'"*) echo 0; exit 0 ;; esac; echo 1 ;;
   exec*ping*) [ "\${FAKE_NEVER_READY:-0}" = "1" ] || echo 1 ;;
+  exec*learnai-inventory*)
+    if [ -f "$FAKE_LOG.inv" ] && [ -n "\${FAKE_INVENTORY_AFTER:-}" ]; then echo "learnai-inventory: $FAKE_INVENTORY_AFTER"
+    elif [ "\${FAKE_INVENTORY_EMPTY:-0}" != "1" ]; then echo "learnai-inventory: learnai.users docs=2 indexes=_id_,uk_users_email!"; fi
+    touch "$FAKE_LOG.inv" ;;
   exec*learnai-upgrade-seed*) echo "learnai-upgrade-seed: 2" ;;
   exec*learnai-upgrade-check*) echo "learnai-upgrade-check: \${FAKE_CHECK:-OK} fcv=7.0 users=2" ;;
   "compose exec -T mongo mongodump"*) [ "\${FAKE_DUMP_FAILS:-0}" = "1" ] || echo "ARCHIVE-BYTES" ;;
@@ -71,18 +75,47 @@ describe('scripts/deploy.sh', () => {
     assert.equal(r.calls.at(-1), 'docker compose up -d --build')
   }))
 
-  test('machine sans AVX : mongo:4.4', () => withBox(({ run, noAvx }) => {
+  test('machine sans AVX : mongo:4.4, rappel de la bascule automatique sur machine AVX', () => withBox(({ run, noAvx, avx }) => {
     const r = run('deploy.sh', { CPUINFO: noAvx, FAKE_MONGO_IMAGE: 'mongo:4.4' })
     assert.equal(r.status, 0, r.stderr)
     assert.match(r.stdout, /mongo:4\.4/)
+    assert.match(r.stdout, /processeur sans AVX/)
+    assert.match(r.stdout, /automatique au premier\s+deploy: déploiement sur une machine AVX/)
+    assert.ok(!r.calls.some((c) => c.includes('mongodump')))
+    // 4.4 imposée par MONGO_IMAGE sur une machine AVX : pas de rappel trompeur.
+    const forced = run('deploy.sh', { CPUINFO: avx, MONGO_IMAGE: 'mongo:4.4' })
+    assert.equal(forced.status, 0)
+    assert.doesNotMatch(forced.stdout, /sans AVX/)
   }))
 
-  test('données 4.4 et machine AVX : refuse le saut direct vers 7 et indique la montée de version', () => withBox(({ run, avx }) => {
-    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:4.4' })
-    assert.equal(r.status, 2)
-    assert.match(r.stderr, /mongo-upgrade\.sh --yes/)
-    assert.match(r.stderr, /--upgrade-mongo/)
-    assert.ok(!r.calls.some((c) => c.includes(' up ')), 'pile non redémarrée')
+  test('données 4.4, machine AVX, --no-upgrade-mongo (ou MONGO_AUTO_UPGRADE=0) : refuse le saut direct vers 7', () => withBox(({ run, avx }) => {
+    for (const [env, args] of [[{}, ['--no-upgrade-mongo']], [{ MONGO_AUTO_UPGRADE: '0' }, []]]) {
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:4.4', ...env }, args)
+      assert.equal(r.status, 2)
+      assert.match(r.stderr, /mongo-upgrade\.sh --yes/)
+      assert.match(r.stderr, /--upgrade-mongo/)
+      assert.ok(!r.calls.some((c) => c.includes(' up ') || c.includes('mongodump')), 'pile non redémarrée')
+    }
+  }))
+
+  // Story #104 : la bascule ne dépend plus d'une option : premier déploiement sur une machine AVX = mongo:7.
+  test('données 4.4 et machine AVX, SANS option : sauvegarde, montée vérifiée puis mongo:7 automatiquement', () => withBox(({ run, avx, dir }) => {
+    const backups = join(dir, 'backups')
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:4.4', BACKUP_DIR: backups })
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(readdirSync(backups).length, 1)
+    assert.ok(r.calls.some((c) => c.endsWith('mongo:7.0')))
+    assert.match(r.stdout, /contrôle d'intégrité OK/)
+    assert.equal(r.calls.at(-1), 'docker compose up -d --build')
+    assert.match(r.stdout, /image MongoDB mongo:7/)
+  }))
+
+  test('montée de version échouée (intégrité) : pile non redémarrée, emplacement de la sauvegarde indiqué', () => withBox(({ run, avx, dir }) => {
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:4.4', BACKUP_DIR: join(dir, 'b'),
+      FAKE_INVENTORY_AFTER: 'learnai.users docs=1 indexes=_id_' })
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /pile NON redémarrée\. Sauvegarde des données 4\.4 : .*learnai-before-mongo7-.*\.archive/)
+    assert.ok(!r.calls.some((c) => c.includes('up -d --build')))
   }))
 
   test('--upgrade-mongo, données 4.4 et machine AVX : sauvegarde vérifiée, montée 5.0 -> 6.0 -> 7.0 puis démarrage en mongo:7', () => withBox(({ run, avx, dir }) => {
@@ -181,6 +214,37 @@ describe('scripts/mongo-upgrade.sh', () => {
     assert.equal(fcv.length, 3)
     assert.match(fcv[0], /'5\.0'\}\)/)
     assert.match(fcv[2], /'7\.0', confirm: true/)
+  }))
+
+  // Story #104 : chaque montée RÉELLE se vérifie elle-même (inventaire 5.0 avant / 7.0 après).
+  test('contrôle d\'intégrité : inventaire relevé en 5.0 (avant FCV) et en 7.0 (après), identiques => OK', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade.sh', { CPUINFO: avx }, ['--yes'])
+    assert.equal(r.status, 0, r.stderr)
+    const inventories = r.calls.map((c, i) => [c, i]).filter(([c]) => c.includes('learnai-inventory'))
+    assert.equal(inventories.length, 2)
+    const fcv = r.calls.map((c, i) => [c, i]).filter(([c]) => c.includes('setFeatureCompatibilityVersion'))
+    assert.ok(inventories[0][1] < fcv[0][1], 'avant toute modification')
+    assert.ok(inventories[1][1] > fcv[2][1], 'après la dernière étape')
+    const text = readFileSync(script('mongo-upgrade.sh'), 'utf8')
+    assert.match(text, /countDocuments/)
+    assert.match(text, /i\.unique/)
+    assert.match(r.stdout, /inventaire avant : learnai\.users docs=2 indexes=_id_,uk_users_email!/)
+    assert.match(r.stdout, /contrôle d'intégrité OK/)
+  }))
+
+  test('contrôle d\'intégrité : documents ou index différents après la montée => échec (restaurer la sauvegarde)', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade.sh', { CPUINFO: avx, FAKE_INVENTORY_AFTER: 'learnai.users docs=2 indexes=_id_' }, ['--yes'])
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /données différentes après la montée de version/)
+    assert.match(r.stderr, /restaurer la sauvegarde/)
+    assert.equal(r.calls.at(-1), 'docker rm -f learnai-mongo-upgrade')
+  }))
+
+  test('contrôle d\'intégrité : inventaire illisible avant la montée => arrêt avant toute modification', () => withBox(({ run, avx }) => {
+    const r = run('mongo-upgrade.sh', { CPUINFO: avx, FAKE_INVENTORY_EMPTY: '1' }, ['--yes'])
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /inventaire des données illisible/)
+    assert.ok(!r.calls.some((c) => c.includes('setFeatureCompatibilityVersion')))
   }))
 
   test('étape refusée : arrêt immédiat, conteneur temporaire supprimé', () => withBox(({ run, avx }) => {

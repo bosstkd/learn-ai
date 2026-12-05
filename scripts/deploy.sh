@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Déploiement (recette) : docker compose up -d --build avec l'image MongoDB adaptée au processeur
-# (scripts/mongo-image.sh : mongo:7 si AVX, sinon mongo:4.4). Refuse de passer directement un volume de
-# données 4.4 en 7 (MongoDB l'interdit) : lancer d'abord scripts/mongo-upgrade.sh --yes, ou en une commande :
-#   scripts/deploy.sh --upgrade-mongo : sauvegarde (mongodump --archive dans BACKUP_DIR, défaut backups/, vérifiée
-#   non vide), montée 4.4 -> 5.0 -> 6.0 -> 7.0 (scripts/mongo-upgrade.sh --yes), puis démarrage en mongo:7.
-#   Sans effet si les données sont déjà en 7 ou si le processeur n'a pas d'AVX (reste en 4.4) : on peut donc
-#   toujours déployer avec cette option ; changer de machine (AVX) suffit alors à passer la recette en mongo:7.
+# (scripts/mongo-image.sh : mongo:7 si AVX, sinon mongo:4.4). Données en 4.4 sur une machine AVX : bascule
+# AUTOMATIQUE (story #104, aucune option à ne pas oublier) : sauvegarde (mongodump --archive dans BACKUP_DIR, défaut
+# backups/, vérifiée non vide), montée 4.4 -> 5.0 -> 6.0 -> 7.0 (scripts/mongo-upgrade.sh --yes, contrôle d'intégrité
+# compris), puis démarrage en mongo:7. Sans effet si les données sont déjà en 7 ou si le processeur n'a pas d'AVX
+# (reste en 4.4, rappel affiché) : la recette passe en mongo:7 au premier déploiement sur une machine AVX.
+#   --upgrade-mongo : accepté (comportement par défaut). --no-upgrade-mongo (ou MONGO_AUTO_UPGRADE=0) : refuse le
+#   saut 4.4 -> 7 (code 2) au lieu de monter la version.
 #   scripts/deploy.sh --public : diffusion PUBLIQUE. Refuse de déployer (code 3, rien n'est démarré) tant que
 #   chaque cours n'a pas, dans sa version actuelle, une relecture HUMAINE complète inscrite au registre
 #   (python3 scripts/course-review.py check --require-human ; COURSE_REVIEW_CHECK remplace la commande, tests),
@@ -16,11 +17,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 DOCKER="${DOCKER:-docker}"
-UPGRADE=0
+UPGRADE="${MONGO_AUTO_UPGRADE:-1}"
 PUBLIC=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --upgrade-mongo) UPGRADE=1; shift ;;
+    --no-upgrade-mongo) UPGRADE=0; shift ;;
     --public) PUBLIC=1; shift ;;
     *) break ;;
   esac
@@ -48,7 +50,8 @@ major() { printf '%s' "$1" | sed -E 's/^.*:([0-9]+).*$/\1/;t;s/.*//'; }
 if [ -n "$current" ] && [ "$(major "$current")" = "4" ] && [ "$(major "$IMAGE")" = "7" ]; then
   if [ "$UPGRADE" != "1" ]; then
     echo "deploy: les données sont en MongoDB 4.4 ($current) et ce processeur permet $IMAGE." >&2
-    echo "deploy: relancer avec --upgrade-mongo (sauvegarde puis montée 4.4 -> 5.0 -> 6.0 -> 7.0 automatiques)," >&2
+    echo "deploy: relancer sans --no-upgrade-mongo / MONGO_AUTO_UPGRADE=0 (sauvegarde puis montée 4.4 -> 5.0 -> 6.0 -> 7.0" >&2
+    echo "deploy: automatiques, comme --upgrade-mongo)," >&2
     echo "deploy: ou faire une sauvegarde puis scripts/mongo-upgrade.sh --yes," >&2
     echo "deploy: ou rester en 4.4 : MONGO_IMAGE=mongo:4.4 $0" >&2
     exit 2
@@ -74,7 +77,16 @@ if [ -n "$current" ] && [ "$(major "$current")" = "4" ] && [ "$(major "$IMAGE")"
   fi
   chmod 600 "$archive" 2>/dev/null || true
   echo "deploy: montée de version des données (scripts/mongo-upgrade.sh --yes)"
-  DOCKER="$DOCKER" bash "$ROOT/scripts/mongo-upgrade.sh" --yes
+  if ! DOCKER="$DOCKER" bash "$ROOT/scripts/mongo-upgrade.sh" --yes; then
+    echo "deploy: montée de version échouée : pile NON redémarrée. Sauvegarde des données 4.4 : $archive" >&2
+    echo "deploy: (restauration : docs/02-installation.md, « Sauvegarde et restauration »)." >&2
+    exit 1
+  fi
+fi
+if [ "$(major "$IMAGE")" = "4" ] && ! grep -qw avx "${CPUINFO:-/proc/cpuinfo}" 2>/dev/null; then
+  echo "deploy: recette en $IMAGE (processeur sans AVX : MongoDB >= 5 ne peut pas démarrer ici) ; la bascule vers"
+  echo "deploy: mongo:7 (sauvegarde, montée de version, contrôle d'intégrité) sera automatique au premier"
+  echo "deploy: déploiement sur une machine AVX."
 fi
 echo "deploy: image MongoDB $IMAGE"
 MONGO_IMAGE="$IMAGE" exec "$DOCKER" compose up -d --build "$@"
