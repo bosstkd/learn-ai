@@ -94,8 +94,9 @@ public class RoadmapCatalog {
         }
         long gen = generation.get();
         Roadmap roadmap = roadmapRepository.findById(roadmapId).orElseThrow(RoadmapNotFoundException::new);
-        List<Step> steps = List.copyOf(stepRepository.findByRoadmapIdOrderByOrderAsc(roadmapId));
-        List<Course> courses = courseRepository.findByRoadmapIdOrderByOrderAsc(roadmapId);
+        List<Course> allCourses = courseRepository.findByRoadmapIdOrderByOrderAsc(roadmapId);
+        List<Step> steps = visibleSteps(stepRepository.findByRoadmapIdOrderByOrderAsc(roadmapId), allCourses);
+        List<Course> courses = allCourses.stream().filter(Course::isPublished).toList();
         Map<String, CourseDuration> byCourse = durationsOf(courses.stream().map(Course::getId).toList());
         Map<String, List<Course>> coursesByStep = courses.stream()
                 .map(c -> c.withDuration(byCourse.getOrDefault(c.getId(), CourseDuration.NONE)))
@@ -104,6 +105,31 @@ public class RoadmapCatalog {
         store(structures, roadmapId, structure, gen, now);
         courses.forEach(c -> store(roadmapOfCourse, c.getId(), roadmapId, gen, now));
         return structure;
+    }
+
+    /**
+     * Étapes vues par les apprenants (story #30, pur) : une étape sans aucun cours PUBLIÉ est masquée si elle a des
+     * cours (tous non publiés) ou si elle a été créée en ligne (étape en préparation) ; les prérequis qui la
+     * désignent sont retirés des autres étapes (une étape « précédente » implicite devient la précédente visible).
+     * Une étape des fichiers sans aucun cours reste visible (jamais validée, comportement de la story #72).
+     */
+    public static List<Step> visibleSteps(List<Step> steps, List<Course> courses) {
+        Map<String, List<Course>> byStep = courses.stream().collect(Collectors.groupingBy(Course::getStepId));
+        java.util.Set<String> hidden = new java.util.HashSet<>();
+        for (Step step : steps) {
+            List<Course> own = byStep.getOrDefault(step.getId(), List.of());
+            boolean anyPublished = own.stream().anyMatch(Course::isPublished);
+            if (!anyPublished && (!own.isEmpty() || step.isCreatedOnline())) {
+                hidden.add(step.getId());
+            }
+        }
+        if (hidden.isEmpty()) {
+            return List.copyOf(steps);
+        }
+        return steps.stream().filter(s -> !hidden.contains(s.getId()))
+                .map(s -> s.getPrerequisites() == null || s.getPrerequisites().stream().noneMatch(hidden::contains) ? s
+                        : s.with(s.getOrder(), s.getPrerequisites().stream().filter(p -> !hidden.contains(p)).toList()))
+                .toList();
     }
 
     private Map<String, CourseDuration> durationsOf(List<String> courseIds) {
@@ -126,7 +152,8 @@ public class RoadmapCatalog {
             return Optional.of(cached.value());
         }
         long gen = generation.get();
-        Optional<String> roadmapId = courseRepository.findById(courseId).map(Course::getRoadmapId);
+        Optional<String> roadmapId = courseRepository.findById(courseId).filter(Course::isPublished)
+                .map(Course::getRoadmapId);
         roadmapId.ifPresent(id -> store(roadmapOfCourse, courseId, id, gen, now));
         return roadmapId;
     }

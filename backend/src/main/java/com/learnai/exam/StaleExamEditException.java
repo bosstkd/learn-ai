@@ -8,6 +8,8 @@ public class StaleExamEditException extends RuntimeException {
 
     public static final String QUESTION = "This question changed meanwhile, please reload it.";
     public static final String ITEM = "This review item changed meanwhile, please reload it.";
+    /** Story #30 : banque entière d'un cours. */
+    public static final String BANK = "This exam changed meanwhile, please reload it.";
     public static final String CONFLICT = "This merge conflict is no longer current, please reload it.";
 
     public StaleExamEditException(String message) {

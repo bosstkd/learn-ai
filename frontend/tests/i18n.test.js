@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse } from 'vue/compiler-sfc'
 import { DEFAULT_LOCALE, messages, setLocale, t, tn } from '../src/i18n'
+// Catalogue des écrans d'administration (chargé à la demande) : ajouté comme dans l'application.
+import '../src/adminMessages'
 
 // Lettres accentuées ou ligaturées : absentes d'une interface en anglais.
 const NON_ENGLISH = /[À-ÖØ-öø-ÿŒœ]/

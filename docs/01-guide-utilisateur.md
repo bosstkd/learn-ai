@@ -265,6 +265,38 @@ Une question corrigée depuis cette page met aussitôt à jour la flashcard corr
 
 Un apprenant qui n'est pas administrateur ne voit pas ce lien et l'adresse `/admin` le ramène à la roadmap.
 
+## Gérer le contenu pédagogique (administrateurs)
+
+Depuis la page **Admin**, le lien **Manage steps, courses, exams and flashcards** ouvre l'écran **Learning content**. Il permet de faire évoluer la roadmap sans intervention technique. Il est réservé aux administrateurs : un apprenant qui saisit l'adresse `/admin/content` est ramené à la roadmap, et le serveur refuse ses demandes.
+
+L'écran liste les étapes de la roadmap (un sélecteur apparaît s'il y a plusieurs roadmaps) et, pour chacune, ses cours avec leur état : **Published** (visible des apprenants) ou **Not published** (invisible). « No exam yet » signale un cours sans examen. Une étape sans aucun cours publié porte la mention « Hidden from learners » : les apprenants ne la voient pas.
+
+### Créer ou modifier une étape
+
+1. Cliquez sur **New step** (ou **Edit the step** sur une étape existante).
+2. Saisissez l'identifiant (lettres minuscules, chiffres et tirets ; il ne pourra plus changer), le titre et la description.
+3. Choisissez les étapes à valider d'abord : par défaut **The previous step** ; décochez-la pour cocher vous-même les étapes requises (seules les étapes antérieures sont proposées ; aucune case cochée = étape ouverte dès le départ).
+4. Cliquez sur **Save**. Une nouvelle étape est ajoutée à la fin de la roadmap et reste masquée tant qu'elle n'a pas de cours publié. **Delete the step** supprime une étape créée ici, sans cours, qu'aucune autre étape ne requiert.
+
+### Créer, prévisualiser et publier un cours
+
+1. Sur l'étape voulue, cliquez sur **New course in this step** (ou **Edit** sur un cours existant).
+2. Saisissez l'identifiant, l'étape, le titre, le résumé et le contenu en Markdown, en anglais : chaque section commence par `## Titre` et se termine par `### Key takeaways` suivi de 3 à 5 points (voir `05-redaction-des-cours.md`).
+3. Cliquez sur **Preview** : les sections s'affichent comme les verront les apprenants (texte, code, formules, encadré des points clés), avec les durées de lecture et de pratique. Un contenu mal découpé (section trop longue, points clés absents…) est signalé avec la raison.
+4. Cliquez sur **Save**. Un nouveau cours est enregistré **non publié** : les apprenants ne le voient pas.
+5. Préparez l'examen (ci-dessous). Tant qu'il n'existe pas, le bouton **Publish** est désactivé et la raison est affichée (« A course cannot be published without an exam. »).
+6. Cliquez sur **Publish** : le cours apparaît aussitôt dans la roadmap des apprenants. **Unpublish** le retire (la progression des apprenants est conservée et réapparaît s'il est republié). **Delete the course** supprime un cours créé ici et non publié, avec son examen et ses flashcards ; un cours livré avec l'application se dépublie seulement.
+
+Un cours modifié ici n'est plus remplacé par la version livrée avec l'application lors des mises à jour : c'est la version de l'écran qui fait foi.
+
+### Préparer l'examen d'un cours
+
+La partie **Exam** de l'éditeur montre les questions du cours au format des fichiers d'examen (liste JSON). Pour un cours sans examen, **Use the template** remplit un modèle de cinq questions (trois questions à choix, une affirmation vrai/faux, une réponse courte) à compléter. Il faut au moins 3 questions ; chaque passage en tire 5. **Save** enregistre l'examen entier : une question incohérente (bonne réponse absente des options, explication vide…) est refusée avec la raison ; si quelqu'un a modifié l'examen entre-temps, il est rechargé. Un cours publié garde toujours un examen valide ; **Delete the exam** n'est proposé que pour un cours non publié.
+
+### Gérer les flashcards d'un cours
+
+Chaque question de l'examen est déjà une flashcard (« from the exam »). La partie **Flashcards** liste toutes les cartes du cours et permet d'en ajouter : recto (question), verso (réponse) et explication facultative, puis **Save**. Les cartes écrites ici (« written here ») se modifient (**Edit**) ou se suppriment (**Delete**) ; les apprenants les révisent une fois le cours validé. Une carte supprimée disparaît des révisions.
+
 ## Messages d'erreur possibles
 
 | Message affiché | Signification | Que faire |

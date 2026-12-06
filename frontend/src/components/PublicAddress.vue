@@ -26,6 +26,7 @@
 </template>
 
 <script setup>
+import '../adminMessages'
 import { ref } from 'vue'
 import { ApiError, currentPublicUrl, getPublicUrl, resetPublicUrl, savePublicUrl } from '../services/api'
 import { formatDateTime } from './statuses'

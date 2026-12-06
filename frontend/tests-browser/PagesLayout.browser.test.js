@@ -1,5 +1,5 @@
 // Mise en page MOBILE des autres pages (story #110) dans un VRAI navigateur : profil, examen (questions puis
-// correction), révision des flashcards et administration, à 375 px (téléphone) et 1280 px (ordinateur). Page
+// correction), révision des flashcards, administration et gestion du contenu (story #30), à 375 px (téléphone) et 1280 px (ordinateur). Page
 // complète (App + vue, API bouchonnée, textes longs réalistes) : aucun débordement horizontal du document, aucun
 // élément visible hors de l'écran (sauf à l'intérieur d'une zone qui défile horizontalement, comme un bloc de
 // code), aucun bouton dont le libellé est coupé, texte lisible. Même méthode que RoadmapLayout.browser.test.js.
@@ -87,9 +87,39 @@ function adminConflicts() {
   }]
 }
 
+// Gestion du contenu (story #30) : titres, identifiants et Markdown longs.
+const LONG_MARKDOWN = `## Choosing an approximate nearest neighbour index for ${LONG_CODE}\n\nText.\n\n### Key takeaways\n\n- One.\n- Two.\n- Three.\n`
+function contentStructure() {
+  const course = (id, published) => ({ id, order: 1, title: `A course with a rather long title about ${id}`, summary: '', published, createdOnline: !published, editedOnline: true, hasExam: published })
+  return {
+    roadmapId: 'ai-engineer', roadmapTitle: 'AI Engineer Roadmap',
+    roadmaps: [{ id: 'ai-engineer', title: 'AI Engineer Roadmap' }, { id: 'data', title: 'Data Engineer Roadmap' }],
+    steps: [
+      { id: 'python', order: 1, title: 'Python', description: '', prerequisites: null, createdOnline: false, editedOnline: false, hiddenFromLearners: false, courses: [course('python-basics', true)] },
+      { id: 'vector-search-and-retrieval-augmented-generation', order: 2, title: 'Vector search and retrieval-augmented generation in production', description: '', prerequisites: [], createdOnline: true, editedOnline: true, hiddenFromLearners: true, courses: [course('vector-databases-and-approximate-nearest-neighbours', false)] }
+    ]
+  }
+}
+function contentCourse() {
+  return {
+    id: 'vector-databases-and-approximate-nearest-neighbours', roadmapId: 'ai-engineer', stepId: 'vector-search-and-retrieval-augmented-generation', order: 1,
+    title: 'A course with a rather long title about vector databases', summary: 'Summary.', published: false, createdOnline: true, editedOnline: true,
+    markdown: LONG_MARKDOWN, hasContent: true, hasExam: false, publicationBlockers: ['A course cannot be published without an exam.']
+  }
+}
+
 /** Réponses de l'API selon l'URL (GET) ou la méthode (POST). */
 function api(url, options = {}) {
   const path = String(url)
+  if (path.includes('/admin/courses/preview')) {
+    return jsonResponse(200, { sections: [{ order: 1, title: `Choosing an approximate nearest neighbour index for ${LONG_CODE}`, markdown: `Text with \`${LONG_CODE}\`.`, wordCount: 3, readingMinutes: 1, keyTakeaways: ['One.', 'Two.', 'Three.'] }], readingMinutes: 1, practiceMinutes: 0 })
+  }
+  if (/\/admin\/courses(\?|$)/.test(path)) return jsonResponse(200, contentStructure())
+  if (path.includes('/admin/courses/')) return jsonResponse(200, contentCourse())
+  if (path.includes('/admin/exams/courses/')) return jsonResponse(200, { courseId: 'x', fingerprint: 'f', valid: false, published: false, questionsPerAttempt: 0, questions: [] })
+  if (path.includes('/admin/flashcards')) {
+    return jsonResponse(200, { courseId: 'x', served: true, cards: [{ id: 'x:q1', flashcardId: 'x:q1', source: 'EXAM', editable: false, front: `What does ${LONG_CODE} return?`, back: 'A very long answer that goes on and on.', explanation: null }] })
+  }
   if (options.method === 'POST' && path.includes('/attempts')) return jsonResponse(200, longExamResult())
   if (path.endsWith('/roadmaps')) return jsonResponse(200, sampleRoadmaps())
   if (path.includes('/roadmap')) return jsonResponse(200, sampleRoadmap())
@@ -211,5 +241,18 @@ describe.each(WIDTHS)('pages layout at %i px', (width) => {
     await vi.waitFor(() => expect(root.querySelector('[data-test^="conflict-"]')).not.toBeNull(), { timeout: 10000 })
     expect(root.querySelector('[data-test="nav-admin"]')).not.toBeNull()
     await expectReadableLayout(root, 'admin', width)
+  })
+
+  it('content administration (story #30)', async () => {
+    const root = await open('/admin/content', width, ADMIN)
+    await vi.waitFor(() => expect(root.querySelector('[data-test="content-structure"]')).not.toBeNull(), { timeout: 10000 })
+    await expectReadableLayout(root, 'admin-content', width)
+    root.querySelector('[data-test="content-edit-vector-databases-and-approximate-nearest-neighbours"]').click()
+    await vi.waitFor(() => expect(root.querySelector('[data-test="exam-editor"]')).not.toBeNull(), { timeout: 10000 })
+    root.querySelector('[data-test="course-preview"]').click()
+    await vi.waitFor(() => expect(root.querySelector('[data-test="course-preview-section-1"]')).not.toBeNull(), { timeout: 10000 })
+    await flushPromises()
+    await vi.waitFor(() => expect(root.querySelector('[aria-busy="true"]')).toBeNull())
+    await expectReadableLayout(root, 'admin-content-editor', width)
   })
 })

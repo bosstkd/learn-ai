@@ -1,0 +1,50 @@
+package com.learnai.roadmap;
+
+import java.util.Map;
+
+/**
+ * Story #30 : opération d'administration du contenu refusée : {@code status} = 400 (données invalides,
+ * {@code errors} par champ), 404 (élément inconnu) ou 409 (règle de publication, élément encore utilisé).
+ */
+public class ContentAdminException extends RuntimeException {
+
+    public static final String INVALID_COURSE = "Invalid course.";
+    public static final String INVALID_STEP = "Invalid step.";
+    public static final String INVALID_FLASHCARD = "Invalid flashcard.";
+    public static final String STEP_NOT_FOUND = "Step not found.";
+    public static final String FLASHCARD_NOT_FOUND = "Flashcard not found.";
+    public static final String NO_EXAM = "A course cannot be published without an exam.";
+    public static final String NO_CONTENT = "A course cannot be published without content.";
+    public static final String PUBLISHED_KEEPS_EXAM = "A published course must keep its exam: unpublish it first.";
+    public static final String DELETE_PUBLISHED = "Unpublish the course before deleting it.";
+    public static final String DELETE_FROM_FILES = "This course comes from the seed files: unpublish it instead.";
+    public static final String STEP_FROM_FILES = "This step comes from the seed files and cannot be deleted.";
+    public static final String STEP_HAS_COURSES = "Move or delete the courses of this step first.";
+    public static final String STEP_REQUIRED = "Other steps require this step: change their prerequisites first.";
+
+    private final int status;
+    private final Map<String, String> errors;
+
+    public ContentAdminException(int status, String message) {
+        this(status, message, Map.of());
+    }
+
+    public ContentAdminException(int status, String message, Map<String, String> errors) {
+        super(message);
+        this.status = status;
+        this.errors = Map.copyOf(errors);
+    }
+
+    /** 400 : champ {@code field} invalide. */
+    public static ContentAdminException invalid(String message, String field, String detail) {
+        return new ContentAdminException(400, message, Map.of(field, detail));
+    }
+
+    public int status() {
+        return status;
+    }
+
+    public Map<String, String> errors() {
+        return errors;
+    }
+}

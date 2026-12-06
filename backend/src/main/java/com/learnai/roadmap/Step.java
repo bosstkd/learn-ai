@@ -28,6 +28,12 @@ public class Step {
      */
     private List<String> prerequisites;
 
+    /** Story #30 : étape créée depuis l'administration (absente des fichiers de roadmap). */
+    private boolean createdOnline;
+
+    /** Story #30 : étape créée ou modifiée en ligne : le chargement des fichiers ne la remplace ni ne la supprime. */
+    private boolean editedOnline;
+
     protected Step() {
     }
 
@@ -43,6 +49,31 @@ public class Step {
                 List<String> prerequisites) {
         this(id, roadmapId, order, title, description);
         this.prerequisites = prerequisites == null ? null : List.copyOf(prerequisites);
+    }
+
+    /** Étape gérée depuis l'administration (story #30). */
+    public static Step online(String id, String roadmapId, int order, String title, String description,
+                              List<String> prerequisites, boolean createdOnline) {
+        Step step = new Step(id, roadmapId, order, title, description, prerequisites);
+        step.createdOnline = createdOnline;
+        step.editedOnline = true;
+        return step;
+    }
+
+    /** Même étape avec d'autres prérequis ({@code null} = étape précédente) et un autre rang. */
+    public Step with(int newOrder, List<String> newPrerequisites) {
+        Step copy = new Step(id, roadmapId, newOrder, title, description, newPrerequisites);
+        copy.createdOnline = createdOnline;
+        copy.editedOnline = editedOnline;
+        return copy;
+    }
+
+    public boolean isCreatedOnline() {
+        return createdOnline;
+    }
+
+    public boolean isEditedOnline() {
+        return editedOnline;
     }
 
     public String getId() {

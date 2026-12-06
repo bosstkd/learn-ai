@@ -75,11 +75,23 @@ public class CourseContentSeeder implements ApplicationRunner {
         return byCourse;
     }
 
+    /**
+     * Story #30 : un contenu modifié en ligne ({@code editedOnline}, administration) n'est ni remplacé ni supprimé :
+     * la base fait foi.
+     */
     public void load(Map<String, String> markdownByCourse) {
+        java.util.Set<String> online = new java.util.HashSet<>(contentRepository.findByEditedOnlineTrue().stream()
+                .map(CourseContentRepository.IdOnly::getId).toList());
         List<CourseContent> contents = new ArrayList<>();
-        markdownByCourse.forEach((id, md) -> contents.add(new CourseContent(id, CourseMarkdown.split(id, md))));
+        markdownByCourse.forEach((id, md) -> {
+            if (!online.contains(id)) {
+                contents.add(CourseContent.of(id, md, false));
+            }
+        });
         contentRepository.saveAll(contents);
-        contentRepository.deleteByIdNotIn(markdownByCourse.keySet());
+        java.util.Set<String> kept = new java.util.HashSet<>(markdownByCourse.keySet());
+        kept.addAll(online);
+        contentRepository.deleteByIdNotIn(kept);
         catalog.evict(); // la durée des cours (calculée à partir du contenu) a pu changer
         for (String id : markdownByCourse.keySet()) {
             if (!courseRepository.existsById(id)) {

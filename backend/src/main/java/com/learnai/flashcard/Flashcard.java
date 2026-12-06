@@ -50,6 +50,14 @@ public record Flashcard(@Id String id, @Indexed(name = "ix_flashcards_course") S
         return courseId + ":" + questionId;
     }
 
+    /** Préfixe des cartes saisies dans l'administration (story #30, {@link OnlineFlashcards}). */
+    public static final String ONLINE_PREFIX = "online-";
+
+    /** Carte saisie en ligne : {@code courseId:online-<id>}. */
+    public static String onlineIdOf(String courseId, String cardId) {
+        return idOf(courseId, ONLINE_PREFIX + cardId);
+    }
+
     public static String authoredIdOf(String courseId, String cardId) {
         return idOf(courseId, AUTHORED_PREFIX + cardId);
     }

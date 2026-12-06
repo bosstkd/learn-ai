@@ -19,6 +19,7 @@ const ExamView = () => import('../views/ExamView.vue')
 const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
 const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
 const AdminView = () => import('../views/AdminView.vue')
+const AdminContentView = () => import('../views/AdminContentView.vue')
 
 export const routes = [
   // Page d'accueil de l'apprenant connecté (story #29) : tableau de bord de progression.
@@ -44,6 +45,8 @@ export const routes = [
   { path: '/reviews', name: 'reviews', component: FlashcardReviewView, meta: { requiresAuth: true } },
   // Administration de la banque d'examen (story #102) : comptes administrateurs seulement (le serveur vérifie aussi).
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
+  // Gestion du contenu pédagogique (story #30) : étapes, cours (éditeur Markdown + aperçu), examens, flashcards.
+  { path: '/admin/content', name: 'admin-content', component: AdminContentView, meta: { requiresAuth: true, requiresAdmin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 

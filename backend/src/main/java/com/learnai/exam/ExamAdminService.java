@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -162,16 +161,7 @@ public class ExamAdminService {
         if (body.id() != null && !body.id().equals(questionId)) {
             throw new InvalidExamQuestionException("id", "The question id cannot be changed here.");
         }
-        ExamDefinition.QuestionType type;
-        try {
-            type = body.type() == null || body.type().isBlank() ? ExamDefinition.QuestionType.CHOICE
-                    : ExamDefinition.QuestionType.valueOf(body.type().trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new InvalidExamQuestionException("type", "Unknown question type.");
-        }
-        ExamDefinition.Question proposed = new ExamDefinition.Question(questionId, body.prompt(), body.options(),
-                body.correctOptionId(), body.explanation(), type, body.acceptedAnswers(), body.section(),
-                body.formerIds());
+        ExamDefinition.Question proposed = body.toQuestion(questionId);
         ExamQuestion edited = new ExamQuestion(current.id(), courseId, questionId, current.position(),
                 proposed.type(), proposed.prompt(), proposed.options(), proposed.correctOptionId(),
                 proposed.acceptedAnswers(), proposed.explanation(), proposed.section(), proposed.formerIds(),

@@ -110,7 +110,9 @@ public class PlacementService {
     public PlacementResponse submit(String userId, String roadmapId, Map<String, String> answers) {
         PlacementQuestionnaire questionnaire = questionnaires.require(roadmapId);
         PlacementDefinition definition = questionnaire.definition();
-        List<Course> courses = courseRepository.findByRoadmapIdOrderByOrderAsc(questionnaire.roadmapId());
+        // Story #30 : un cours non publié est invisible des apprenants, le positionnement ne le valide pas.
+        List<Course> courses = courseRepository.findByRoadmapIdOrderByOrderAsc(questionnaire.roadmapId()).stream()
+                .filter(Course::isPublished).toList();
         Map<String, List<String>> coursesByStep = courses.stream().collect(Collectors.groupingBy(
                 Course::getStepId, LinkedHashMap::new, Collectors.mapping(Course::getId, Collectors.toList())));
         // Validation des réponses avant toute écriture.

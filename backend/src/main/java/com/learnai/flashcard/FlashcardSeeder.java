@@ -73,6 +73,7 @@ public class FlashcardSeeder implements ApplicationRunner {
     private final Clock clock;
     private final Duration retiredRetention;
     private final FlashcardStateBackups backups;
+    private final OnlineFlashcards online;
     /** Nombre de cartes (retirées comprises) laissées par le dernier chargement ; -1 avant le premier. */
     private volatile long cardsAfterLoad = -1;
     /** Renommages non déclarés détectés par le dernier chargement. */
@@ -90,11 +91,19 @@ public class FlashcardSeeder implements ApplicationRunner {
         this(exams, authored, RecallBank.none(), repository, mongo, clock, retiredRetention, backups);
     }
 
+    /** Sans cartes saisies en ligne. */
+    public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, RecallBank recall,
+                           FlashcardRepository repository, MongoTemplate mongo, Clock clock, Duration retiredRetention,
+                           FlashcardStateBackups backups) {
+        this(exams, authored, recall, repository, mongo, clock, retiredRetention, backups, OnlineFlashcards.none());
+    }
+
     @Autowired
     public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, RecallBank recall,
                            FlashcardRepository repository, MongoTemplate mongo, Clock clock,
                            @Value("${app.flashcards.retired-retention:P30D}") Duration retiredRetention,
-                           FlashcardStateBackups backups) {
+                           FlashcardStateBackups backups, OnlineFlashcards online) {
+        this.online = online;
         if (retiredRetention.isNegative()) {
             throw new IllegalArgumentException("app.flashcards.retired-retention (FLASHCARDS_RETIRED_RETENTION) "
                     + "must not be negative.");
@@ -157,11 +166,15 @@ public class FlashcardSeeder implements ApplicationRunner {
     public synchronized int load() {
         List<ExamDefinition> catalog = exams.all().values().stream()
                 .sorted(Comparator.comparing(ExamDefinition::courseId)).toList();
+        Map<String, List<OnlineFlashcard>> onlineCards = online.byCourse();
         List<Flashcard> wanted = catalog.stream()
                 .flatMap(exam -> {
                     List<Flashcard> cards = new ArrayList<>(cardsOf(exam));
                     cards.addAll(authored.cardsOf(exam.courseId(), cards.size()));
                     cards.addAll(recallCardsOf(exam.courseId(), recall.find(exam.courseId()), cards.size()));
+                    // Story #30 : cartes saisies en ligne (cours qui a un examen seulement, comme les autres).
+                    cards.addAll(OnlineFlashcards.cardsOf(onlineCards.getOrDefault(exam.courseId(), List.of()),
+                            cards.size()));
                     return cards.stream();
                 }).toList();
         Map<String, List<String>> declared = new HashMap<>();

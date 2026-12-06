@@ -88,7 +88,8 @@ async function send(path, options, csrfToken) {
   }
 }
 
-async function request(path, options = {}) {
+/** Requête JSON vers l'API (CSRF, session glissante, 401, ApiError) ; exportée pour les modules chargés à la demande. */
+export async function request(path, options = {}) {
   const unsafe = !SAFE_METHODS.includes((options.method || 'GET').toUpperCase())
   let response = await send(path, options, unsafe ? readCookie(CSRF_COOKIE) || await fetchCsrfToken() : null)
   if (unsafe && response.status === 403 && response.headers?.get?.(CSRF_REJECTED_HEADER)) {

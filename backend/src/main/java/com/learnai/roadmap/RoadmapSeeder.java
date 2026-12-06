@@ -167,28 +167,73 @@ public class RoadmapSeeder implements ApplicationRunner {
         }
     }
 
-    /** Insère ou met à jour la roadmap ; l'ordre des étapes et des cours est celui du fichier. */
+    /**
+     * Insère ou met à jour la roadmap ; l'ordre des étapes et des cours est celui du fichier.
+     * Story #30 : les étapes et cours GÉRÉS EN LIGNE ({@code editedOnline}, administration) ne sont ni remplacés ni
+     * supprimés : la base fait foi. Une étape des fichiers modifiée en ligne garde son rang dans le fichier ; une
+     * étape créée en ligne est placée après celles du fichier (ordre relatif conservé) ; un prérequis d'une étape en
+     * ligne qui ne désigne plus une étape antérieure est retiré (avertissement) plutôt que de bloquer le démarrage.
+     */
     public void load(RoadmapDefinition definition) {
         validate(definition);
         String roadmapId = definition.id();
 
+        List<Step> stored = stepRepository.findByRoadmapIdOrderByOrderAsc(roadmapId);
+        java.util.Map<String, Step> onlineSteps = new java.util.LinkedHashMap<>();
+        stored.stream().filter(Step::isEditedOnline).forEach(st -> onlineSteps.put(st.getId(), st));
+        Set<String> onlineCourses = courseRepository.findByRoadmapIdOrderByOrderAsc(roadmapId).stream()
+                .filter(Course::isEditedOnline).map(Course::getId).collect(Collectors.toSet());
+
         List<Step> steps = new ArrayList<>();
         List<Course> courses = new ArrayList<>();
+        Set<String> fileStepIds = new HashSet<>();
         int stepOrder = 0;
         for (StepDefinition s : definition.steps()) {
-            steps.add(new Step(s.id(), roadmapId, ++stepOrder, s.title(), s.description(), s.prerequisites()));
+            fileStepIds.add(s.id());
+            Step online = onlineSteps.get(s.id());
+            steps.add(online != null ? online.with(++stepOrder, online.getPrerequisites())
+                    : new Step(s.id(), roadmapId, ++stepOrder, s.title(), s.description(), s.prerequisites()));
             int courseOrder = 0;
             for (CourseDefinition c : s.courses()) {
-                courses.add(new Course(c.id(), roadmapId, s.id(), ++courseOrder, c.title(), c.summary()));
+                courseOrder++;
+                if (!onlineCourses.contains(c.id())) {
+                    courses.add(new Course(c.id(), roadmapId, s.id(), courseOrder, c.title(), c.summary()));
+                }
             }
         }
+        for (Step online : onlineSteps.values()) {
+            if (!fileStepIds.contains(online.getId())) {
+                steps.add(online.with(++stepOrder, online.getPrerequisites()));
+            }
+        }
+        steps = withoutDanglingOnlinePrerequisites(steps);
         PrerequisiteGraph.of(steps); // rejette un prérequis inconnu, postérieur ou circulaire avant toute écriture
         roadmapRepository.save(new Roadmap(roadmapId, definition.title(), definition.description()));
         stepRepository.saveAll(steps);
         courseRepository.saveAll(courses);
         stepRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, steps.stream().map(Step::getId).toList());
-        courseRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, courses.stream().map(Course::getId).toList());
+        Set<String> keptCourses = new HashSet<>(onlineCourses);
+        courses.forEach(c -> keptCourses.add(c.getId()));
+        courseRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, keptCourses);
         catalog.evict(); // la structure en cache est périmée
+    }
+
+    /** Prérequis des étapes gérées en ligne réduits aux étapes antérieures (pur ; les étapes des fichiers intactes). */
+    static List<Step> withoutDanglingOnlinePrerequisites(List<Step> ordered) {
+        List<Step> result = new ArrayList<>();
+        Set<String> earlier = new HashSet<>();
+        for (Step step : ordered) {
+            List<String> declared = step.getPrerequisites();
+            if (step.isEditedOnline() && declared != null && !earlier.containsAll(declared)) {
+                List<String> kept = declared.stream().filter(earlier::contains).distinct().toList();
+                log.warn("Step '{}' (managed online) required {} : prerequisites that are no longer earlier steps "
+                        + "removed, kept {}.", step.getId(), declared, kept);
+                step = step.with(step.getOrder(), kept);
+            }
+            result.add(step);
+            earlier.add(step.getId());
+        }
+        return result;
     }
 
     private static void validate(RoadmapDefinition d) {

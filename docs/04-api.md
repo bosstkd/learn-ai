@@ -796,6 +796,31 @@ Routes réservées aux administrateurs (comptes `ADMIN_EMAILS` et rôles accord�
 | `GET /api/admin/exams/questions/{courseId}/{questionId}` | `{courseId, questionId, question, fingerprint, sourceSha256, editedInDatabase, revisions[{fingerprint, origin (FILE\|DATABASE), recordedAt, question}]}` (versions journalisées, la plus récente d'abord) ; 404 `Exam question not found.` |
 | `PUT /api/admin/exams/questions/{courseId}/{questionId}` | Corps `{fingerprint, question}` : enregistre la nouvelle version (journalisée avant écriture ; identifiant, position et empreinte de fichier inchangés ; la flashcard de la question est mise à jour aussitôt). 409 `This question changed meanwhile, please reload it.` si `fingerprint` n'est plus celle en base ; 400 `Invalid exam question.` (`errors.question` : règle enfreinte, `errors.type`, `errors.id`) |
 
+### Gestion du contenu pédagogique
+
+Mêmes restrictions (rôle administrateur). Erreurs : 400 `Invalid course.` / `Invalid step.` / `Invalid flashcard.` avec `errors` par champ (`id`, `stepId`, `title`, `summary`, `markdown`, `roadmapId`, `description`, `prerequisites`, `front`, `back`, `explanation`, `courseId`), 404 `Course not found.` / `Step not found.` / `Flashcard not found.` / `Roadmap not found.`, 409 pour une règle de gestion (message ci-dessous). Un cours ou une étape écrit par ces routes est « géré en ligne » (`editedOnline`) : le chargement des fichiers au démarrage ne le remplace ni ne le supprime plus.
+
+| Route | Effet |
+|---|---|
+| `GET /api/admin/courses?roadmapId=` | Structure COMPLÈTE de la roadmap (défaut si absent) : `{roadmapId, roadmapTitle, roadmaps[{id,title}], steps[{id, order, title, description, prerequisites, createdOnline, editedOnline, hiddenFromLearners, courses[{id, order, title, summary, published, createdOnline, editedOnline, hasExam}]}]}` |
+| `POST /api/admin/courses/preview` | Corps `{markdown}` : découpage tel que vu par les apprenants, sans écriture : `{sections[{order, title, markdown, wordCount, readingMinutes, keyTakeaways}], readingMinutes, practiceMinutes}` ; 400 `errors.markdown` (aucune section `## `, section vide ou de plus de 800 mots, points clés absents ou hors 3 à 5…) |
+| `GET /api/admin/courses/{id}` | Cours à éditer : `{id, roadmapId, stepId, order, title, summary, published, createdOnline, editedOnline, markdown (source), hasContent, hasExam, publicationBlockers[]}` |
+| `POST /api/admin/courses` | Corps `{id, stepId, title, summary, markdown}` : crée le cours NON publié à la fin de l'étape (201, même corps que ci-dessus) ; `id` = slug (2 à 63 caractères `a-z0-9-`) inutilisé |
+| `PUT /api/admin/courses/{id}` | Corps `{stepId, title, summary, markdown?}` : modifie le cours (publié ou non ; étape de la même roadmap ; `markdown` absent = contenu inchangé) |
+| `POST /api/admin/courses/{id}/publish` | Publie : visible des apprenants. 409 `A course cannot be published without an exam.` (`errors.exam` : aucun examen valide en base) ou `A course cannot be published without content.` |
+| `POST /api/admin/courses/{id}/unpublish` | Dépublie : le cours disparaît de la roadmap, des routes de cours et d'examen (404), des paquets de flashcards et du positionnement ; la progression est conservée |
+| `DELETE /api/admin/courses/{id}` | Supprime un cours créé en ligne et non publié, avec son contenu, son examen (journalisé) et ses flashcards saisies en ligne (204) ; 409 `Unpublish the course before deleting it.` ou `This course comes from the seed files: unpublish it instead.` |
+| `POST /api/admin/steps` | Corps `{id, roadmapId?, title, description, prerequisites}` (`prerequisites` absent/null = étape précédente, `[]` = aucun, sinon étapes ANTÉRIEURES) : ajoute l'étape à la fin (201) ; masquée des apprenants tant qu'elle n'a aucun cours publié |
+| `PUT /api/admin/steps/{id}` | Corps `{title, description, prerequisites}` ; 400 `errors.prerequisites` si le graphe devient invalide |
+| `DELETE /api/admin/steps/{id}` | Étape créée en ligne seulement (204) ; 409 `This step comes from the seed files and cannot be deleted.`, `Move or delete the courses of this step first.`, `Other steps require this step: change their prerequisites first.` |
+| `GET /api/admin/exams/courses/{courseId}` | Examen entier du cours (publié ou non) : `{courseId, fingerprint, valid, published, questionsPerAttempt, questions[]}` (format des fichiers) ; `valid` = servi aux apprenants (condition de publication) |
+| `PUT /api/admin/exams/courses/{courseId}` | Corps `{fingerprint, questions[]}` : remplace l'examen dans cet ordre (règles des fichiers : 3 à 30 questions, identifiants uniques… ; versions remplacées, retirées et nouvelles journalisées avant écriture ; une question conservée garde son empreinte de fichier, une nouvelle est « saisie en base » ; flashcards et durée mises à jour). 400 `Invalid exam question.` `errors.questions`, 409 `This exam changed meanwhile, please reload it.` |
+| `DELETE /api/admin/exams/courses/{courseId}` | Supprime l'examen d'un cours non publié (204) ; 409 `A published course must keep its exam: unpublish it first.` |
+| `GET /api/admin/flashcards?courseId=` | `{courseId, served, cards[{id, flashcardId, source (ONLINE\|EXAM\|RECALL\|FILE), editable, front, back, explanation}]}` : cartes saisies en ligne (modifiables) puis cartes servies du cours ; `served` faux = cours sans examen (aucune carte servie) |
+| `POST /api/admin/flashcards` | Corps `{courseId, id?, front, back, explanation?}` (201) : carte servie sous l'identifiant `courseId:online-<id>` (id généré s'il est absent) ; recto et verso de 1 à 500 caractères, recto unique dans le cours |
+| `PUT /api/admin/flashcards/{courseId}/{cardId}` | Corps `{front, back, explanation?}` |
+| `DELETE /api/admin/flashcards/{courseId}/{cardId}` | 204 : la carte est retirée des révisions (états de révision gardés pendant `FLASHCARDS_RETIRED_RETENTION`) |
+
 ### Relecture experte en ligne
 
 | Route | Effet |

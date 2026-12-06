@@ -2,6 +2,7 @@
   <section class="admin" data-test="admin">
     <h1>{{ t('admin.title') }}</h1>
     <p>{{ t('admin.intro') }}</p>
+    <p><RouterLink :to="{ name: 'admin-content' }" data-test="admin-content-link">{{ t('admin.contentLink') }}</RouterLink></p>
     <p v-if="error" class="error" role="alert" data-test="admin-error">{{ error }}</p>
 
     <section class="admin-block" data-test="admin-edits">
@@ -106,6 +107,7 @@
 </template>
 
 <script setup>
+import '../adminMessages'
 import { onMounted, reactive, ref } from 'vue'
 import {
   ApiError, dismissAdminExamConflict, getAdminExamConflicts, getAdminExamEdits, getAdminExamQuestion,

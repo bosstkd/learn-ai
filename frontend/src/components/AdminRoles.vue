@@ -29,6 +29,7 @@
 </template>
 
 <script setup>
+import '../adminMessages'
 import { ref } from 'vue'
 import { ApiError, getAdmins, grantAdmin, revokeAdmin } from '../services/api'
 import { formatDateTime } from './statuses'

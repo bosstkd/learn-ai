@@ -45,6 +45,7 @@
 </template>
 
 <script setup>
+import '../adminMessages'
 import { ref } from 'vue'
 import { ApiError, confirmExpertReviewItem, getExpertReviewItems, getExpertReviewSheet } from '../services/api'
 import { formatDateTime } from './statuses'

@@ -1,0 +1,195 @@
+package com.learnai.exam;
+
+import com.learnai.course.CourseNotFoundException;
+import com.learnai.roadmap.ContentAdminException;
+import com.learnai.roadmap.Course;
+import com.learnai.roadmap.CourseRepository;
+import com.learnai.roadmap.RoadmapCatalog;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+
+/**
+ * Story #30 : administration de l'examen ENTIER d'un cours ({@code /api/admin/exams/courses/{courseId}}) : création
+ * de l'examen d'un cours créé en ligne, ajout, modification, réordonnancement et retrait de questions. La banque est
+ * validée avec les règles des fichiers ({@link ExamDefinition#validate} : 3 à 30 questions...) ; chaque version
+ * remplacée ou retirée et chaque nouvelle version est inscrite au journal AVANT l'écriture
+ * ({@link ExamQuestionJournal}). Une question conservée garde son empreinte de fichier ({@code sourceSha256}) : les
+ * règles d'import ({@link ExamBankSeeder}) s'appliquent ; une question nouvelle est « saisie en base » (jamais
+ * supprimée par l'import). Après écriture : durée des cours recalculée ({@link RoadmapCatalog#evict}) et
+ * {@link ExamBankChanged} (flashcards).
+ */
+@Service
+public class ExamBankAdmin {
+
+    private final ExamQuestionRepository questions;
+    private final ExamQuestionJournal journal;
+    private final CourseRepository courses;
+    private final RoadmapCatalog catalog;
+    private final ApplicationEventPublisher events;
+
+    public ExamBankAdmin(ExamQuestionRepository questions, ExamQuestionJournal journal, CourseRepository courses,
+                         RoadmapCatalog catalog, ApplicationEventPublisher events) {
+        this.questions = questions;
+        this.journal = journal;
+        this.courses = courses;
+        this.catalog = catalog;
+        this.events = events;
+    }
+
+    /**
+     * Banque d'un cours au format des fichiers ; {@code valid} = servie aux apprenants (condition de publication).
+     */
+    public record BankView(String courseId, String fingerprint, boolean valid, boolean published,
+                           int questionsPerAttempt, List<Map<String, Object>> questions) {
+    }
+
+    /** @throws CourseNotFoundException cours inconnu (publié ou non) */
+    public BankView view(String courseId) {
+        Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        List<ExamQuestion> bank = questions.findByCourseIdOrderByPositionAsc(courseId);
+        return new BankView(courseId, fingerprintOf(bank), isValid(courseId, bank), course.isPublished(),
+                Math.min(ExamDefinition.QUESTIONS_PER_ATTEMPT, bank.size()),
+                bank.stream().map(ExamEditsEndpoint::fileFormat).toList());
+    }
+
+    /**
+     * Remplace la banque du cours par {@code update.questions()} (dans cet ordre).
+     *
+     * @throws CourseNotFoundException       cours inconnu (404)
+     * @throws StaleExamEditException        banque modifiée depuis son affichage (409)
+     * @throws InvalidExamQuestionException  banque incohérente (400, {@code errors.questions})
+     */
+    public BankView replace(String courseId, ExamAdminRequests.BankUpdate update) {
+        courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        if (update == null || update.questions() == null) {
+            throw new InvalidExamQuestionException("questions", "The questions are required.");
+        }
+        List<ExamQuestion> current = questions.findByCourseIdOrderByPositionAsc(courseId);
+        if (!fingerprintOf(current).equals(update.fingerprint())) {
+            throw new StaleExamEditException(StaleExamEditException.BANK);
+        }
+        List<ExamDefinition.Question> proposed = new ArrayList<>();
+        for (ExamAdminRequests.AdminQuestion body : update.questions()) {
+            if (body == null) {
+                throw new InvalidExamQuestionException("questions", "Empty question.");
+            }
+            proposed.add(body.toQuestion(body.id() == null ? null : body.id().trim()));
+        }
+        try {
+            new ExamDefinition(courseId, proposed).validate(courseId);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidExamQuestionException("questions", e.getMessage());
+        }
+        Map<String, ExamQuestion> existing = current.stream()
+                .collect(Collectors.toMap(ExamQuestion::questionId, Function.identity()));
+        List<ExamQuestion> wanted = plan(courseId, proposed, existing);
+        Set<String> wantedIds = wanted.stream().map(ExamQuestion::id).collect(Collectors.toSet());
+        List<ExamQuestion> removed = current.stream().filter(q -> !wantedIds.contains(q.id())).toList();
+        List<ExamQuestion> changed = wanted.stream()
+                .filter(q -> existing.get(q.questionId()) == null
+                        || !existing.get(q.questionId()).fingerprint().equals(q.fingerprint()))
+                .toList();
+        // Journal d'abord : aucune version (remplacée, retirée, nouvelle) ne peut se perdre.
+        for (ExamQuestion q : changed) {
+            ExamQuestion before = existing.get(q.questionId());
+            if (before != null) {
+                journal.record(before, ExamQuestionJournal.originOf(before));
+            }
+            journal.record(q, ExamQuestionJournal.originOf(q));
+        }
+        removed.forEach(q -> journal.record(q, ExamQuestionJournal.originOf(q)));
+        if (!changed.isEmpty()) {
+            questions.saveAll(changed);
+        }
+        if (!removed.isEmpty()) {
+            questions.deleteAllById(removed.stream().map(ExamQuestion::id).toList());
+        }
+        if (!changed.isEmpty() || !removed.isEmpty()) {
+            written(courseId);
+        }
+        return view(courseId);
+    }
+
+    /** Documents voulus (pur) : position = rang ; une question conservée garde son empreinte de fichier. */
+    static List<ExamQuestion> plan(String courseId, List<ExamDefinition.Question> proposed,
+                                   Map<String, ExamQuestion> existing) {
+        List<ExamQuestion> wanted = new ArrayList<>();
+        for (int i = 0; i < proposed.size(); i++) {
+            ExamDefinition.Question q = proposed.get(i);
+            ExamQuestion before = existing.get(q.id());
+            wanted.add(new ExamQuestion(ExamQuestion.idOf(courseId, q.id()), courseId, q.id(), i, q.type(),
+                    q.prompt(), q.options(), q.correctOptionId(), q.acceptedAnswers(), q.explanation(), q.section(),
+                    q.formerIds(), before == null ? null : before.sourceSha256()));
+        }
+        return wanted;
+    }
+
+    /**
+     * Supprime tout l'examen d'un cours NON publié (règle de publication : un cours publié garde son examen).
+     *
+     * @throws CourseNotFoundException cours inconnu (404)
+     * @throws ContentAdminException   cours publié (409)
+     */
+    public void delete(String courseId) {
+        Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        if (course.isPublished()) {
+            throw new ContentAdminException(409, ContentAdminException.PUBLISHED_KEEPS_EXAM);
+        }
+        deleteBank(courseId);
+    }
+
+    /** Supprime la banque (journalisée), sans contrôle : suppression d'un cours créé en ligne. */
+    public void deleteBank(String courseId) {
+        List<ExamQuestion> bank = questions.findByCourseIdOrderByPositionAsc(courseId);
+        if (bank.isEmpty()) {
+            return;
+        }
+        bank.forEach(q -> journal.record(q, ExamQuestionJournal.originOf(q)));
+        questions.deleteAllById(bank.stream().map(ExamQuestion::id).toList());
+        written(courseId);
+    }
+
+    /** L'examen du cours est-il servi aux apprenants (banque en base valide) ? */
+    public boolean hasExam(String courseId) {
+        return isValid(courseId, questions.findByCourseIdOrderByPositionAsc(courseId));
+    }
+
+    private void written(String courseId) {
+        catalog.evict(); // durée d'examen = taille de la banque
+        events.publishEvent(new ExamBankChanged(Set.of(courseId)));
+    }
+
+    private static boolean isValid(String courseId, List<ExamQuestion> bank) {
+        if (bank.isEmpty()) {
+            return false;
+        }
+        try {
+            new ExamDefinition(courseId, bank.stream().map(ExamQuestion::toQuestion).toList()).validate(courseId);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /** Empreinte de la banque (pur) : SHA-256 des empreintes des questions, dans l'ordre. */
+    static String fingerprintOf(List<ExamQuestion> bank) {
+        StringBuilder all = new StringBuilder();
+        bank.forEach(q -> all.append(q.fingerprint()).append('\n'));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(all.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

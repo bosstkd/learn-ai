@@ -123,6 +123,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(e.status()).body(new ApiError(e.getMessage(), Map.of()));
     }
 
+    /** Administration du contenu (story #30) : 400 (errors par champ), 404, 409 (règle de publication...). */
+    @ExceptionHandler(com.learnai.roadmap.ContentAdminException.class)
+    public ResponseEntity<ApiError> handleContentAdmin(com.learnai.roadmap.ContentAdminException e) {
+        return ResponseEntity.status(e.status()).body(new ApiError(e.getMessage(), e.errors()));
+    }
+
     @ExceptionHandler(com.learnai.exam.StaleExamEditException.class)
     public ResponseEntity<ApiError> handleStaleExamEdit(com.learnai.exam.StaleExamEditException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage(), Map.of()));

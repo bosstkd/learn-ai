@@ -1,0 +1,175 @@
+<template>
+  <section class="admin-panel" data-test="course-editor">
+    <h2>{{ isNew ? t('content.course.newTitle') : t('content.course.editTitle', { title: savedTitle }) }}</h2>
+    <p v-if="!isNew" data-test="course-status">
+      <span class="badge">{{ published ? t('content.published') : t('content.draft') }}</span>
+      {{ published ? t('content.course.visible') : t('content.course.invisible') }}
+    </p>
+    <form class="admin-form" @submit.prevent="save">
+      <label v-if="isNew">{{ t('content.course.id') }}
+        <input v-model.trim="id" required data-test="course-id">
+        <span class="muted">{{ t('content.idHint') }}</span>
+      </label>
+      <label>{{ t('content.course.step') }}
+        <select v-model="stepId" data-test="course-step">
+          <option v-for="s in steps" :key="s.id" :value="s.id">{{ s.title }}</option>
+        </select>
+      </label>
+      <label>{{ t('content.course.title') }} <input v-model="title" required data-test="course-title"></label>
+      <label>{{ t('content.course.summary') }}
+        <textarea v-model="summary" rows="2" data-test="course-summary"></textarea>
+      </label>
+      <label>{{ t('content.course.markdown') }}
+        <textarea v-model="markdown" rows="18" spellcheck="false" data-test="course-markdown"></textarea>
+        <span class="muted">{{ t('content.course.markdownHint') }}</span>
+      </label>
+      <p v-if="error" class="error" role="alert" data-test="course-error">{{ error }}</p>
+      <p v-if="savedMessage" data-test="course-saved">{{ savedMessage }}</p>
+      <div class="admin-actions">
+        <button type="button" :disabled="busy" data-test="course-preview" @click="showPreview">{{ t('content.course.preview') }}</button>
+        <button type="submit" :disabled="busy" data-test="course-save">{{ t('content.save') }}</button>
+        <template v-if="!isNew">
+          <button v-if="!published" type="button" :disabled="busy || blockers.length > 0" data-test="course-publish"
+                  @click="setPublished(true)">{{ t('content.course.publish') }}</button>
+          <button v-else type="button" :disabled="busy" data-test="course-unpublish"
+                  @click="setPublished(false)">{{ t('content.course.unpublish') }}</button>
+          <button v-if="createdOnline && !published" type="button" :disabled="busy" data-test="course-delete"
+                  @click="remove">{{ t('content.course.delete') }}</button>
+        </template>
+      </div>
+      <ul v-if="!isNew && !published && blockers.length" class="admin-list" data-test="course-blockers">
+        <li v-for="b in blockers" :key="b">{{ b }}</li>
+      </ul>
+    </form>
+
+    <section v-if="preview" class="admin-preview" data-test="course-preview-panel" :aria-label="t('content.course.previewTitle')">
+      <h3>{{ t('content.course.previewTitle') }}</h3>
+      <p class="muted" data-test="course-preview-duration">
+        {{ t('content.course.previewDuration', { reading: preview.readingMinutes, practice: preview.practiceMinutes }) }}
+      </p>
+      <article v-for="section in preview.sections" :key="section.order" class="course-section"
+               :data-test="`course-preview-section-${section.order}`">
+        <h2>{{ section.title }}</h2>
+        <MarkdownContent :source="section.markdown" />
+        <KeyTakeaways :points="section.keyTakeaways" :heading-id="`preview-takeaways-${section.order}`" />
+      </article>
+    </section>
+
+    <AdminExamEditor v-if="!isNew" :course-id="id" :published="published" @changed="refresh" />
+    <AdminFlashcards v-if="!isNew" :course-id="id" />
+  </section>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import {
+  createAdminCourse, deleteAdminCourse, getAdminCourse, previewAdminCourse, publishAdminCourse,
+  unpublishAdminCourse, updateAdminCourse
+} from '../services/adminContentApi'
+import MarkdownContent from './MarkdownContent.vue'
+import KeyTakeaways from './KeyTakeaways.vue'
+import AdminExamEditor from './AdminExamEditor.vue'
+import AdminFlashcards from './AdminFlashcards.vue'
+import { adminErrorMessage } from './adminContent'
+import { t } from '../i18n'
+
+const props = defineProps({
+  initial: { type: Object, required: true },
+  steps: { type: Array, default: () => [] }
+})
+const emit = defineEmits(['changed', 'deleted'])
+
+const isNew = ref(Boolean(props.initial.isNew))
+const id = ref(props.initial.id || '')
+const stepId = ref(props.initial.stepId || '')
+const title = ref(props.initial.title || '')
+const savedTitle = ref(props.initial.title || '')
+const summary = ref(props.initial.summary || '')
+const markdown = ref(props.initial.markdown || '')
+const published = ref(Boolean(props.initial.published))
+const createdOnline = ref(Boolean(props.initial.createdOnline))
+const blockers = ref(props.initial.publicationBlockers || [])
+const preview = ref(null)
+const error = ref('')
+const savedMessage = ref('')
+const busy = ref(false)
+
+function apply(course) {
+  isNew.value = false
+  id.value = course.id
+  stepId.value = course.stepId
+  title.value = course.title
+  savedTitle.value = course.title
+  summary.value = course.summary || ''
+  markdown.value = course.markdown || ''
+  published.value = course.published
+  createdOnline.value = course.createdOnline
+  blockers.value = course.publicationBlockers || []
+}
+
+async function run(action, message) {
+  error.value = ''
+  savedMessage.value = ''
+  busy.value = true
+  try {
+    const result = await action()
+    if (result) apply(result)
+    if (message) savedMessage.value = message
+    emit('changed')
+    return true
+  } catch (e) {
+    error.value = adminErrorMessage(e)
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
+async function showPreview() {
+  error.value = ''
+  busy.value = true
+  try {
+    preview.value = await previewAdminCourse(markdown.value)
+  } catch (e) {
+    preview.value = null
+    error.value = adminErrorMessage(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+function save() {
+  const body = { stepId: stepId.value, title: title.value, summary: summary.value, markdown: markdown.value }
+  return run(() => isNew.value ? createAdminCourse({ ...body, id: id.value }) : updateAdminCourse(id.value, body),
+    t('content.course.saved'))
+}
+
+function setPublished(value) {
+  return run(() => value ? publishAdminCourse(id.value) : unpublishAdminCourse(id.value),
+    value ? t('content.course.publishedNow') : t('content.course.unpublishedNow'))
+}
+
+/** L'examen a changé : les blocages de publication aussi. */
+async function refresh() {
+  try {
+    const course = await getAdminCourse(id.value)
+    blockers.value = course.publicationBlockers || []
+    emit('changed')
+  } catch (e) {
+    error.value = adminErrorMessage(e)
+  }
+}
+
+async function remove() {
+  error.value = ''
+  busy.value = true
+  try {
+    await deleteAdminCourse(id.value)
+    emit('deleted', id.value)
+  } catch (e) {
+    error.value = adminErrorMessage(e)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
