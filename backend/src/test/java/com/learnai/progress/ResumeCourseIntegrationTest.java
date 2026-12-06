@@ -238,4 +238,36 @@ class ResumeCourseIntegrationTest {
         assertThat(readings.findAll()).isEmpty();
         assertThat(progress.findAll()).isEmpty();
     }
+
+    // --- Story #55 : la position de lecture est restaurée à la réouverture du cours ---
+
+    private ResultActions course(String courseId) throws Exception {
+        return mvc.perform(get("/api/courses/" + courseId).cookie(Sessions.cookie(token)));
+    }
+
+    @Test
+    void theCourseIsReturnedWithTheSavedReadingPosition() throws Exception {
+        course(COURSE).andExpect(status().isOk()).andExpect(jsonPath("$.lastSection").doesNotExist());
+        open(COURSE, 3).andExpect(status().isOk());
+        course(COURSE).andExpect(jsonPath("$.lastSection").value(3));
+        open(COURSE, 2).andExpect(status().isOk());
+        course(COURSE).andExpect(jsonPath("$.lastSection").value(2))
+                .andExpect(jsonPath("$.readSections.length()").value(2));
+    }
+
+    @Test
+    void aPositionOnASectionThatNoLongerExistsIsNotRestored() throws Exception {
+        open(COURSE, 2).andExpect(status().isOk());
+        mongo.updateFirst(Query.query(Criteria.where("userId").is(userId)),
+                new Update().set("lastSection", 9), "course_progress");
+        course(COURSE).andExpect(status().isOk()).andExpect(jsonPath("$.lastSection").doesNotExist());
+    }
+
+    @Test
+    void theReadingPositionIsPerLearner() throws Exception {
+        open(COURSE, 3).andExpect(status().isOk());
+        MvcResult other = Accounts.register(mvc, mailer, "grace@example.com", "secret123456");
+        mvc.perform(get("/api/courses/" + COURSE).cookie(Sessions.cookie(Sessions.token(other))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.lastSection").doesNotExist());
+    }
 }

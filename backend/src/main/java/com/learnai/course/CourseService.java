@@ -22,9 +22,12 @@ public class CourseService {
     private final CourseReadingService readingService;
     private final CourseReviews reviews;
     private final MongoTemplate mongo;
+    private final LearnerCoursePositions positions;
 
     public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
-                         CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo) {
+                         CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo,
+                         LearnerCoursePositions positions) {
+        this.positions = positions;
         this.reviews = reviews;
         this.mongo = mongo;
         this.roadmapService = roadmapService;
@@ -34,7 +37,8 @@ public class CourseService {
 
     /**
      * Renvoie le cours et ses sections s'il est accessible à l'apprenant (le contenu n'est lu qu'après le
-     * contrôle d'accès), avec les sections déjà lues par l'apprenant.
+     * contrôle d'accès), avec les sections déjà lues par l'apprenant et sa position de lecture (story #55 :
+     * dernière section ouverte, 1 lecture de {@code course_progress}).
      *
      * Le cours est cherché dans la roadmap qui le contient ({@link RoadmapService#roadmapForCourse}).
      *
@@ -45,7 +49,13 @@ public class CourseService {
         return find(roadmapService.roadmapForCourse(userId, courseId), courseId,
                 id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()))
                 .withReadSections(readingService.readSections(userId, courseId))
-                .withReview(reviews.of(courseId));
+                .withReview(reviews.of(courseId))
+                .withLastSection(lastSection(userId, courseId));
+    }
+
+    private Integer lastSection(String userId, String courseId) {
+        var last = positions.lastSection(userId, courseId);
+        return last.isPresent() ? last.getAsInt() : null;
     }
 
     /**

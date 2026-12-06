@@ -51,6 +51,17 @@ class CourseServiceTest {
     }
 
     @Test
+    void theReadingPositionIsKeptOnlyIfTheSectionStillExists() {
+        CourseResponse course = find("c12");
+        int first = SECTIONS.get(0).order();
+        assertThat(course.lastSection()).isNull();
+        assertThat(course.withLastSection(first).lastSection()).isEqualTo(first);
+        assertThat(course.withLastSection(999).lastSection()).isNull();
+        assertThat(course.withLastSection(null).lastSection()).isNull();
+        assertThat(find("c11").withLastSection(1).lastSection()).isNull(); // cours sans contenu
+    }
+
+    @Test
     void courseWithoutWrittenContentHasNoSections() {
         CourseResponse course = find("c11");
         assertThat(course.sections()).isEmpty();

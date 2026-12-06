@@ -219,6 +219,51 @@ describe('CourseView', () => {
     expect(progressCalls(fetchMock)).toEqual([['/api/progress/python-basics', 'PUT', 2]])
   })
 
+  it('restores the saved reading position when the course is reopened without a section (story #55)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1, 2, 3], lastSection: 3 }))
+    const { wrapper, router } = await openCourse()
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Functions')
+    expect(wrapper.get('[data-test="toc-3"]').attributes('aria-current')).toBe('step')
+    expect(wrapper.get('[data-test="course-resumed"]').text()).toContain('section 3 of 3')
+    // La position enregistrée n'est pas écrasée par la première section.
+    expect(progressCalls(fetchMock)).toEqual([['/api/progress/python-basics', 'PUT', 3]])
+
+    await wrapper.get('[data-test="restart-course"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.section).toBe('1')
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Why Python')
+    expect(wrapper.find('[data-test="course-resumed"]').exists()).toBe(false)
+    expect(progressCalls(fetchMock).map((c) => c[2])).toEqual([3, 1])
+  })
+
+  it('prefers the section of the URL to the saved reading position', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', lastSection: 3 }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=2')
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Variables')
+    expect(wrapper.find('[data-test="course-resumed"]').exists()).toBe(false)
+  })
+
+  it('starts at the first section without notice when nothing was saved or the section is gone', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', lastSection: 9 }))
+    const { wrapper } = await openCourse()
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Why Python')
+    expect(wrapper.find('[data-test="course-resumed"]').exists()).toBe(false)
+  })
+
+  it('moving on from the restored section records the new position', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1, 2], lastSection: 2 }))
+    const { wrapper } = await openCourse()
+    await wrapper.get('[data-test="next-section"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Functions')
+    expect(wrapper.find('[data-test="course-resumed"]').exists()).toBe(false)
+    expect(progressCalls(fetchMock).map((c) => c[2])).toEqual([2, 3])
+  })
+
   it('keeps showing the section when recording it fails', async () => {
     loginAs()
     fetchMock

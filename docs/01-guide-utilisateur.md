@@ -177,6 +177,8 @@ Chaque section affichée est enregistrée comme la dernière section ouverte du 
 
 L'adresse de la page contient la section affichée (par exemple `?section=3`) : recharger la page ou l'enregistrer en favori vous ramène à la même section.
 
+Votre position de lecture est conservée : si vous rouvrez un cours plus tard (depuis la roadmap, un autre appareil ou un autre navigateur), il reprend à la dernière section que vous avez ouverte. Un bandeau **Welcome back: you are where you left off, in section N of M.** le signale ; le bouton **Start from the beginning** ramène à la première section.
+
 Cas particuliers :
 
 - Cours verrouillé (adresse saisie directement) : le message **This course is locked. Validate its prerequisite modules first.** s'affiche avec la liste des cours à valider, chacun suivi de son étape entre parenthèses (par exemple **NumPy and pandas (Python)**).

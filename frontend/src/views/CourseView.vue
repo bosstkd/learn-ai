@@ -38,7 +38,13 @@
         {{ t('course.empty') }}
       </p>
 
-      <div v-else class="course-layout">
+      <!-- Position de lecture restaurée (story #55) : le cours rouvert sans ?section reprend à la dernière section. -->
+      <p v-if="resumed" class="hint course-resumed" role="status" data-test="course-resumed">
+        {{ t('course.resumed', { index: index + 1, total: sections.length }) }}
+        <button type="button" class="restart-button" data-test="restart-course" @click="goTo(0)">{{ t('course.restart') }}</button>
+      </p>
+
+      <div v-if="sections.length" class="course-layout">
         <nav class="course-toc" :aria-label="t('course.toc')" data-test="course-toc">
           <ol>
             <li v-for="(s, i) in sections" :key="s.order">
@@ -130,15 +136,26 @@ const hasTakeaways = computed(() => sectionsWithTakeaways(course.value).length >
 const takeawaysRoute = computed(() => ({ name: 'course-takeaways', params: { courseId: course.value?.id } }))
 
 // La section affichée est portée par l'URL (?section=2) : rechargement et partage gardent la position.
-const index = computed(() => {
+// Sans ?section valide, le cours reprend à la position de lecture enregistrée (story #55 : `lastSection` du
+// serveur = dernière section ouverte), sinon à la première section.
+const requestedIndex = computed(() => {
   const n = Number.parseInt(route.query.section, 10)
-  return Number.isInteger(n) && n >= 1 && n <= sections.value.length ? n - 1 : 0
+  return Number.isInteger(n) && n >= 1 && n <= sections.value.length ? n - 1 : null
 })
+const savedIndex = computed(() => {
+  const last = course.value?.lastSection
+  const i = last == null ? -1 : sections.value.findIndex((s) => s.order === last)
+  return i > 0 ? i : null
+})
+const index = computed(() => requestedIndex.value ?? savedIndex.value ?? 0)
+// Message de reprise : affiché tant que l'apprenant n'a pas changé de section.
+const resumed = computed(() => requestedIndex.value === null && savedIndex.value !== null)
 const current = computed(() => sections.value[index.value])
 const isLast = computed(() => index.value === sections.value.length - 1)
 
 async function goTo(i) {
-  if (i < 0 || i >= sections.value.length || i === index.value) return
+  if (i < 0 || i >= sections.value.length) return
+  if (i === index.value && requestedIndex.value !== null) return
   await router.replace({ query: { ...route.query, section: String(i + 1) } })
   sectionEl.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
