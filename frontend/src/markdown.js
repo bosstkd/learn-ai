@@ -9,7 +9,6 @@ import hljs from 'highlight.js/lib/core'
 import { LOADERS, ALIASES } from 'virtual:highlight-languages'
 import { apiUrl } from './services/api'
 import { containsMath, KATEX_OPTIONS } from './mathDetection'
-import { t } from './i18n'
 
 // Langages de coloration : TOUS ceux du highlight.js installé (module virtuel généré par highlightLanguages.mjs),
 // chargés à la demande, un morceau chacun.
@@ -63,6 +62,16 @@ export function resolveAssetUrl(src) {
   return apiUrl(`courses/${src.replace(/^\.\//, '')}`)
 }
 
+/**
+ * Propriétés du composant CodeBlock pour un emplacement de bloc de code (data-code-block) du HTML rendu :
+ * texte brut (textContent : HTML échappé restitué, tabulations et espaces conservés), HTML coloré, langage.
+ */
+export function codeBlockOfSlot(slot) {
+  const code = slot.querySelector('pre code')
+  const language = /(?:^|\s)language-(\S+)/.exec(code?.className || '')?.[1] || 'text'
+  return { code: code?.textContent ?? '', highlighted: code?.innerHTML ?? '', language }
+}
+
 function highlight(code, lang) {
   const canonical = canonicalLanguage(lang)
   const language = canonical && hljs.getLanguage(canonical) ? canonical : null
@@ -78,19 +87,16 @@ function createRenderer() {
   // html: false => le HTML brut du Markdown est échappé (pas d'injection via v-html).
   const md = new MarkdownIt({ html: false, linkify: true, typographer: false, highlight })
 
-  // Chaque bloc de code, délimité (```) ou indenté de 4 espaces, est enveloppé avec un bouton « Copy »
-  // (data-copy-code) : le clic est traité par MarkdownContent.vue (délégation), qui copie le texte brut du
-  // <code> voisin.
-  const withCopyButton = (html) =>
-    `<div class="code-block" data-test="code-block"><button type="button" class="code-copy" data-copy-code`
-    + ` data-test="code-copy" aria-label="${escapeHtml(t('markdown.copyCodeLabel'))}">${escapeHtml(t('markdown.copyCode'))}</button>`
-    + `${html.replace(/\n$/, '')}</div>\n`
+  // Chaque bloc de code, délimité (```) ou indenté de 4 espaces, est rendu dans un EMPLACEMENT
+  // (data-code-block) qui contient déjà le <pre> coloré : MarkdownContent.vue y monte ensuite le composant
+  // unique components/CodeBlock.vue (même <pre> + bouton « Copy », seuls styles du bloc). Sans ce montage
+  // (HTML lu directement), le code reste lisible, sans bouton.
+  const inSlot = (html) => `<div class="code-block-slot" data-code-block>${html.replace(/\n$/, '')}</div>\n`
   const defaultFence = md.renderer.rules.fence
-  md.renderer.rules.fence = (tokens, idx, options, env, self) =>
-    withCopyButton(defaultFence(tokens, idx, options, env, self))
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => inSlot(defaultFence(tokens, idx, options, env, self))
   // Bloc indenté : même présentation qu'un bloc délimité sans langage (texte échappé, sans coloration).
   md.renderer.rules.code_block = (tokens, idx) =>
-    withCopyButton(`<pre class="hljs"><code class="language-text">${escapeHtml(tokens[idx].content)}</code></pre>`)
+    inSlot(`<pre class="hljs"><code class="language-text">${escapeHtml(tokens[idx].content)}</code></pre>`)
 
   const defaultImage = md.renderer.rules.image
   md.renderer.rules.image = (tokens, idx, options, env, self) => {

@@ -1,63 +1,70 @@
 <template>
-  <!-- HTML produit par renderMarkdown : le HTML brut du Markdown y est échappé. Les boutons « Copy » des blocs
-       de code (data-copy-code) sont traités ici par délégation du clic. -->
-  <div class="markdown" data-test="markdown" :aria-busy="pending ? 'true' : undefined" @click="onClick" v-html="html"></div>
+  <!-- HTML produit par renderMarkdown : le HTML brut du Markdown y est échappé. Chaque bloc de code est un
+       emplacement (data-code-block) où est monté le composant unique CodeBlock (bouton « Copy » compris). -->
+  <div ref="root" class="markdown" data-test="markdown" :aria-busy="pending ? 'true' : undefined" v-html="html"></div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue'
-import 'highlight.js/styles/github.css'
-import { isReady, prepareMarkdown, renderMarkdown } from '../markdown'
-import { copyText } from '../clipboard'
-import { t } from '../i18n'
-
-/** Durée d'affichage de « Copied! » avant le retour au libellé « Copy ». */
-const COPY_FEEDBACK_MS = 2000
+import { getCurrentInstance, h, nextTick, onBeforeUnmount, ref, render, watch } from 'vue'
+import { codeBlockOfSlot, isReady, prepareMarkdown, renderMarkdown } from '../markdown'
+import CodeBlock from './CodeBlock.vue'
 
 const props = defineProps({ source: { type: String, default: '' } })
 const emit = defineEmits(['rendered', 'copied'])
 
+const root = ref(null)
 const html = ref('')
 const pending = ref(false)
+const appContext = getCurrentInstance()?.appContext
 let generation = 0
-const timers = new Set()
+let mounted = []
+
+function unmountBlocks() {
+  mounted.forEach((slot) => render(null, slot))
+  mounted = []
+}
+
+// Remplace le contenu de chaque emplacement par le composant CodeBlock (contexte de l'application conservé).
+function mountBlocks() {
+  const slots = root.value ? [...root.value.querySelectorAll('[data-code-block]')] : []
+  for (const slot of slots) {
+    const vnode = h(CodeBlock, { ...codeBlockOfSlot(slot), onCopied: (text) => emit('copied', text) })
+    vnode.appContext = appContext
+    slot.textContent = ''
+    render(vnode, slot)
+    mounted.push(slot)
+  }
+}
+
+async function show(rendered, current) {
+  if (rendered === html.value && !pending.value) {
+    emit('rendered') // même HTML : le DOM et ses blocs montés sont déjà à jour
+    return
+  }
+  unmountBlocks()
+  html.value = rendered
+  pending.value = false
+  await nextTick()
+  if (current !== generation) return
+  mountBlocks()
+  emit('rendered')
+}
 
 // KaTeX et les langages de coloration sont chargés à la demande : rendu immédiat s'ils le sont déjà, sinon
 // après leur chargement (une source plus récente remplace un rendu en cours).
 watch(() => props.source, async (source) => {
   const current = ++generation
   if (isReady(source)) {
-    html.value = renderMarkdown(source)
-    pending.value = false
-    emit('rendered')
+    await show(renderMarkdown(source), current)
     return
   }
+  unmountBlocks()
   pending.value = true
   html.value = ''
   const rendered = await prepareMarkdown(source)
   if (current !== generation) return
-  html.value = rendered
-  pending.value = false
-  emit('rendered')
+  await show(rendered, current)
 }, { immediate: true })
 
-// Copie en un clic : texte brut du bloc (textContent du <code>, sans le balisage de coloration).
-async function onClick(event) {
-  const button = event.target.closest?.('[data-copy-code]')
-  if (!button) return
-  const code = button.parentElement?.querySelector('pre code')
-  if (!code) return
-  const ok = await copyText(code.textContent)
-  button.textContent = ok ? t('markdown.copied') : t('markdown.copyFailed')
-  button.dataset.state = ok ? 'copied' : 'failed'
-  if (ok) emit('copied', code.textContent)
-  const timer = setTimeout(() => {
-    timers.delete(timer)
-    button.textContent = t('markdown.copyCode')
-    delete button.dataset.state
-  }, COPY_FEEDBACK_MS)
-  timers.add(timer)
-}
-
-onBeforeUnmount(() => timers.forEach(clearTimeout))
+onBeforeUnmount(unmountBlocks)
 </script>

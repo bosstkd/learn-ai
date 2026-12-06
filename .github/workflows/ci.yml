@@ -73,6 +73,30 @@ jobs:
         working-directory: frontend
         run: npm run check:bundle
 
+  frontend-browser:
+    name: Frontend dans un vrai navigateur (Vitest browser, Chromium)
+    runs-on: ubuntu-latest
+    # Image Docker officielle de Playwright (même version que frontend/ et e2e/) : Chromium et ses bibliothèques
+    # déjà installés.
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installation
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Mise en page à 1280 et 375 px (+ captures de revue)
+        env:
+          BROWSER_LIBS: "off"
+        run: bash scripts/browser-tests.sh --captures browser-captures
+      - name: Captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-captures
+          path: browser-captures
+          if-no-files-found: ignore
+
   deployment:
     name: Configuration de déploiement
     runs-on: ubuntu-latest
@@ -94,7 +118,7 @@ jobs:
 
   images:
     name: Images Docker (${{ matrix.mongo }})
-    needs: [backend, content, frontend, deployment]
+    needs: [backend, content, frontend, frontend-browser, deployment]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

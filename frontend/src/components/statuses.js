@@ -197,6 +197,27 @@ export function attemptsSummary(history) {
  * Texte d'examen découpé en morceaux de texte et de code en ligne (entre accents graves, comme dans les cours) :
  * [{ text, code }]. Un accent grave sans fermeture reste du texte. Rendu par InlineText.vue sans v-html.
  */
+/**
+ * Découpe un texte d'examen (explication) en prose et blocs de code délimités (```lang ... ```, chacun sur sa
+ * ligne) : `[{block: false, text}, {block: true, code, language}]`. Le code garde son contenu exact (tabulations,
+ * espaces finaux) suivi d'un saut de ligne, comme un bloc Markdown ; une clôture absente laisse le texte tel quel.
+ */
+export function codeBlockParts(text) {
+  const source = String(text ?? '')
+  const parts = []
+  const fence = /(^|\n)```([^\n`]*)\n([\s\S]*?\n)?```[ \t]*(?=\n|$)/g
+  let last = 0
+  for (const match of source.matchAll(fence)) {
+    const prose = source.slice(last, match.index + match[1].length).trim()
+    if (prose) parts.push({ block: false, text: prose })
+    parts.push({ block: true, code: match[3] ?? '', language: match[2].trim() || 'text' })
+    last = match.index + match[0].length
+  }
+  const rest = source.slice(last).trim()
+  if (rest || !parts.length) parts.push({ block: false, text: last ? rest : source })
+  return parts.filter((p) => p.block || p.text)
+}
+
 export function inlineCodeParts(text) {
   const source = String(text ?? '')
   const parts = []
@@ -218,9 +239,18 @@ export function inlineCodeParts(text) {
  * gras, formules). Un point qui commencerait comme un marqueur de liste (« 3. », « - ») est échappé pour rester
  * du texte.
  */
+// Point clé contenant un bloc de code délimité : ses lignes de suite sont gardées (désindentées puis indentées
+// de 2 espaces sous la puce) pour que le bloc s'affiche avec le composant CodeBlock.
+function pointWithCodeBlock(point) {
+  const [first, ...rest] = point.split('\n')
+  const indents = rest.filter((l) => l.trim()).map((l) => l.match(/^[ \t]*/)[0].length)
+  const common = indents.length ? Math.min(...indents) : 0
+  return [first.trim(), ...rest.map((l) => (l.trim() ? `  ${l.slice(common)}` : ''))].join('\n')
+}
+
 export function takeawaysMarkdown(points) {
   return (points ?? [])
-    .map((p) => String(p).trim().replace(/\s*\n\s*/g, ' '))
+    .map((p) => (/\n[ \t]*```/.test(String(p)) ? pointWithCodeBlock(String(p).trim()) : String(p).trim().replace(/\s*\n\s*/g, ' ')))
     .filter((p) => p.length > 0)
     .map((p) => `- ${p.replace(/^(\d+)([.)])/, '$1\\$2').replace(/^([-*+])(\s)/, '\\$1$2')}`)
     .join('\n')

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import MarkdownContent from '../src/components/MarkdownContent.vue'
-import { prepareMarkdown } from '../src/markdown'
 import { copyText } from '../src/clipboard'
 
 const SOURCE = 'Intro.\n\n```python difficulty=hard\nimport numpy as np\nx = np.ones(3)  # <b>\n```\n\n```\nplain\n```\n\n    indented'
@@ -23,8 +22,9 @@ afterEach(() => {
 
 describe('code blocks of a lesson', () => {
   it('wraps every code block (fenced or indented), highlighted, with a copy button', async () => {
-    const div = document.createElement('div')
-    div.innerHTML = await prepareMarkdown(SOURCE)
+    // Blocs montés par MarkdownContent (composant CodeBlock) dans le HTML rendu.
+    const wrapper = await mountRendered()
+    const div = wrapper.element
     const blocks = div.querySelectorAll('[data-test="code-block"]')
     expect(blocks).toHaveLength(3)
     const [python, plain, indented] = blocks

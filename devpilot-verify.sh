@@ -17,6 +17,10 @@
 #                  de Chromium. Exécuté dès que la machine le permet (« scripts/e2e.sh --supported » : Linux x86_64
 #                  Debian/Ubuntu ou macOS), sinon sauté avec la raison. E2E=1 : exigé (échec si impossible) ;
 #                  E2E=0 : sauté. E2E_STACK=docker : même scénario sur la pile Docker complète (comme la CI).
+# BROWSER_TESTS=auto (défaut) : tests de mise en page du front dans un vrai Chromium (mode navigateur de Vitest,
+#                  scripts/browser-tests.sh : bouton « Copy » des blocs de code à 1280 et 375 px ; ~10 s) dès que
+#                  la plate-forme le permet (« scripts/browser-tests.sh --supported »), sinon sautés avec la raison ;
+#                  1 : exigés ; 0 : sautés. Toujours exécutés par la CI (image Playwright).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
@@ -54,6 +58,21 @@ npm ci --no-audit --no-fund
 npm test
 BASE_HREF=/test/learn-ai/ npm run build
 npm run check:bundle
+
+case "${BROWSER_TESTS:-auto}" in
+  1)
+    echo "== Frontend : mise en page dans un vrai navigateur (Vitest browser, Chromium) (BROWSER_TESTS=1) =="
+    bash "$ROOT/scripts/browser-tests.sh" ;;
+  auto)
+    if BROWSER_REASON="$(bash "$ROOT/scripts/browser-tests.sh" --supported 2>&1)"; then
+      echo "== Frontend : mise en page dans un vrai navigateur (Vitest browser, Chromium) (BROWSER_TESTS=auto) =="
+      bash "$ROOT/scripts/browser-tests.sh"
+    else
+      echo "(tests navigateur du front SAUTÉS, plate-forme non prise en charge : $BROWSER_REASON ; ils tournent dans la CI)"
+    fi ;;
+  0) echo "(BROWSER_TESTS=0 : tests navigateur du front SAUTÉS)" ;;
+  *) echo "BROWSER_TESTS doit valoir auto, 1 ou 0 (reçu : $BROWSER_TESTS)" >&2; exit 2 ;;
+esac
 
 case "${REAL_MONGO:-auto}" in
   1)

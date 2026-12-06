@@ -36,3 +36,7 @@ review-sheets/
 
 # Sauvegardes faites par scripts/deploy.sh --upgrade-mongo (données personnelles)
 backups/
+
+# Captures des tests navigateur du front (scripts/browser-tests.sh --captures les copie dans docs/captures/)
+frontend/tests-browser/__captures__/
+frontend/tests-browser/__screenshots__/

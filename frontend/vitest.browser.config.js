@@ -1,0 +1,27 @@
+// Tests de mise en page dans un VRAI navigateur (mode navigateur de Vitest, fournisseur Playwright, Chromium
+// headless) : `npm run test:browser`, lancé par scripts/browser-tests.sh (navigateur + bibliothèques sans sudo),
+// devpilot-verify.sh et la CI. Les tests jsdom restent dans vite.config.js (`npm test`).
+import { defineConfig } from 'vitest/config'
+import viteConfig from './vite.config.js'
+
+// Même configuration Vite (plugins, base) ; options de test propres (pas de fusion : les listes s'ajouteraient).
+const { test: _jsdomTests, ...vite } = viteConfig
+
+export default defineConfig({
+  ...vite,
+  test: {
+    include: ['tests-browser/**/*.browser.test.js'],
+    browser: {
+      enabled: true,
+      provider: 'playwright',
+      headless: true,
+      screenshotFailures: false,
+      // fenêtre plus large que la plus grande largeur testée : l'iframe des tests n'est jamais réduite
+      viewport: { width: 1280, height: 900 },
+      instances: [{
+        browser: 'chromium',
+        context: { viewport: { width: 1400, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] }
+      }]
+    }
+  }
+})

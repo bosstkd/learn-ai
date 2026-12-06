@@ -83,7 +83,9 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.match(spec, /data-test="code-copy"/)
     assert.match(spec, /button\.click\(\)/)
     assert.match(spec, /navigator\.clipboard\.readText\(\)/)
-    assert.match(read('frontend/src/markdown.js'), /data-test="code-copy"/)
+    // bouton rendu par le composant unique de bloc de code (story #106), monté par MarkdownContent
+    assert.match(read('frontend/src/components/CodeBlock.vue'), /data-test="code-copy"/)
+    assert.match(read('frontend/src/components/MarkdownContent.vue'), /h\(CodeBlock,/)
     assert.match(read('backend/src/main/resources/courses/python-basics.md'), /^```python/m,
       'le cours ouvert par le test contient un exemple de code délimité')
   })
@@ -265,5 +267,57 @@ print(json.dumps(out))
     assert.deepEqual(out.lookup, { 'libnew.so.1': 'libnew1', 'libold.so.2': 'libold2' })
     assert.deepEqual(out.release, ['debian', '12', 'bookworm'])
     assert.deepEqual(out.key, ['debian12-x64', 'ubuntu24.04-arm64'])
+  })
+
+  // --- Story #106 : tests de mise en page du front dans un vrai navigateur (mode navigateur de Vitest) ---
+
+  test('Playwright : même version dans e2e/, frontend/ et l\'image Docker du job CI frontend-browser', () => {
+    const e2e = JSON.parse(read('e2e/package.json')).devDependencies['@playwright/test']
+    const front = JSON.parse(read('frontend/package.json'))
+    assert.equal(front.devDependencies.playwright, e2e, 'navigateurs du cache ~/.cache/ms-playwright partagés')
+    assert.equal(front.devDependencies['@vitest/browser'], front.devDependencies.vitest.replace(/^\^/, ''))
+    assert.equal(front.scripts['test:browser'], 'vitest run --config vitest.browser.config.js')
+    const { config } = loadCompose(join(ROOT, '.github/workflows/ci.yml'))
+    const job = config.jobs['frontend-browser']
+    assert.equal(job.container.image, `mcr.microsoft.com/playwright:v${e2e}-noble`)
+    const runs = job.steps.map((s) => s.run ?? '').join('\n')
+    assert.match(runs, /bash scripts\/browser-tests\.sh --captures browser-captures/)
+    assert.equal(job.steps.find((s) => (s.run ?? '').includes('browser-tests.sh')).env.BROWSER_LIBS, 'off')
+    assert.ok(config.jobs.images.needs.includes('frontend-browser'))
+  })
+
+  test('devpilot-verify.sh lance les tests navigateur du front par défaut (BROWSER_TESTS=auto)', () => {
+    const verify = read('devpilot-verify.sh')
+    assert.match(verify, /case "\$\{BROWSER_TESTS:-auto\}" in/)
+    assert.match(verify, /auto\)\n {4}if BROWSER_REASON="\$\(bash "\$ROOT\/scripts\/browser-tests\.sh" --supported 2>&1\)"; then\n.*\n {6}bash "\$ROOT\/scripts\/browser-tests\.sh"/)
+    assert.match(verify, /0\) echo "\(BROWSER_TESTS=0 : tests navigateur du front SAUTÉS\)" ;;/)
+    const config = read('frontend/vitest.browser.config.js')
+    assert.match(config, /provider: 'playwright'/)
+    assert.match(config, /include: \['tests-browser\/\*\*\/\*\.browser\.test\.js'\]/)
+    const layout = read('frontend/tests-browser/CodeBlockLayout.browser.test.js')
+    assert.match(layout, /const WIDTHS = \[1280, 375\]/)
+  })
+
+  test('scripts/browser-tests.sh --supported : Linux x86_64 Debian/Ubuntu ou macOS, sinon la raison', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'browser-tests-'))
+    try {
+      const release = join(dir, 'os-release')
+      const run = (env) => spawnSync('bash', [join(ROOT, 'scripts/browser-tests.sh'), '--supported'],
+        { encoding: 'utf8', env: { ...process.env, BROWSER_OS_RELEASE: release, ...env } })
+      writeFileSync(release, 'ID=alpine\n')
+      assert.equal(run({ BROWSER_UNAME_S: 'Darwin', BROWSER_UNAME_M: 'arm64' }).status, 0)
+      const windows = run({ BROWSER_UNAME_S: 'MINGW64_NT', BROWSER_UNAME_M: 'x86_64' })
+      assert.equal(windows.status, 1)
+      assert.match(windows.stderr, /système MINGW64_NT non pris en charge/)
+      assert.match(run({ BROWSER_UNAME_S: 'Linux', BROWSER_UNAME_M: 'aarch64' }).stderr, /architecture aarch64/)
+      const alpine = run({ BROWSER_UNAME_S: 'Linux', BROWSER_UNAME_M: 'x86_64' })
+      assert.equal(alpine.status, 1)
+      assert.match(alpine.stderr, /distribution alpine/)
+      assert.equal(run({ BROWSER_UNAME_S: 'Linux', BROWSER_UNAME_M: 'x86_64', BROWSER_LIBS: 'off' }).status, 0)
+      const usage = spawnSync('bash', [join(ROOT, 'scripts/browser-tests.sh'), '--bogus'], { encoding: 'utf8' })
+      assert.equal(usage.status, 2)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

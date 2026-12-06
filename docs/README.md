@@ -30,3 +30,5 @@ Learn AI est une application web qui accompagne l'apprenant sur une roadmap pour
 | [03-architecture.md](03-architecture.md) | Composants, données, choix techniques |
 | [04-api.md](04-api.md) | Référence de l'API REST |
 | [05-redaction-des-cours.md](05-redaction-des-cours.md) | Rédaction, contrôle et relecture du contenu des cours |
+
+Le dossier `captures/` contient les captures de revue du bouton **Copy** des blocs de code (leçon, points clés, correction d'examen ; 1280 et 375 px de large), produites par `scripts/browser-tests.sh --captures docs/captures`.
