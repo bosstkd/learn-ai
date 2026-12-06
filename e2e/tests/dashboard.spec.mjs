@@ -28,6 +28,10 @@ const NETWORK = {
   uploadKbps: Number(process.env.E2E_UPLOAD_KBPS ?? 5_000)
 }
 const PASSWORD = 'e2e-password-' + Date.now()
+// Recette de livraison (E2E_STACK=remote, scripts/e2e.sh) : application DÉJÀ déployée (E2E_BASE_URL), compte actif
+// existant fourni par l'opérateur (E2E_EMAIL/E2E_PASSWORD, jamais écrits dans le dépôt) ; seul le test de copie
+// tourne (pas de journal du backend pour lire un lien de vérification, pas de roadmap de 100 modules).
+const REMOTE = process.env.E2E_STACK === 'remote'
 
 /** Preuve de travail d'inscription (comme le navigateur) : SHA-256(challenge:nonce) avec `difficulty` bits à zéro. */
 function solve(challenge, difficulty) {
@@ -100,6 +104,7 @@ async function measure(browser, baseURL, email) {
 
 test('login then dashboard with 100 modules in under 2 seconds for a remote client (median, real MongoDB)',
   async ({ browser, request, baseURL }) => {
+    test.skip(REMOTE, 'mesure sur la pile de test uniquement (roadmap de 100 modules)')
     test.setTimeout(60_000 + (RUNS + WARMUP) * 20_000)
     const email = await registerAccount(request)
 
@@ -120,14 +125,15 @@ test('login then dashboard with 100 modules in under 2 seconds for a remote clie
 // rédigé, vraie API Clipboard (permissions accordées au contexte), puis relecture du presse-papiers.
 test('the Copy button of a course code example puts the raw code in the real clipboard',
   async ({ browser, request, baseURL }) => {
-    const email = await registerAccount(request)
+    const email = REMOTE ? process.env.E2E_EMAIL : await registerAccount(request)
+    const password = REMOTE ? process.env.E2E_PASSWORD : PASSWORD
     const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true })
     try {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL).origin })
       const page = await context.newPage()
       await page.goto('login')
       await page.locator('[data-test="email"]').fill(email)
-      await page.locator('[data-test="password"]').fill(PASSWORD)
+      await page.locator('[data-test="password"]').fill(password)
       await page.locator('[data-test="submit"]').click()
       await expect(page).toHaveURL(/\/roadmap$/)
 
@@ -145,6 +151,16 @@ test('the Copy button of a course code example puts the raw code in the real cli
       await button.click()
       await expect(status).toHaveText('Copied!')
       await expect(status).toHaveAttribute('data-state', 'copied')
+      // seconde copie d'affilée (story #108) : région vidée puis réécrite => annoncée de nouveau
+      await status.evaluate((region) => {
+        window.__learnaiAnnounced = []
+        new MutationObserver(() => window.__learnaiAnnounced.push(region.textContent))
+          .observe(region, { childList: true, characterData: true, subtree: true })
+      })
+      await button.click()
+      await expect.poll(() => page.evaluate(() => window.__learnaiAnnounced.filter((t, i, all) => t !== all[i - 1])))
+        .toEqual(['', 'Copied!'])
+      await expect(status).toHaveText('Copied!')
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected)
       // message effacé après 2 s, le bouton garde son libellé
       await expect(status).toHaveText('', { timeout: 5_000 })

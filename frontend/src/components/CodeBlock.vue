@@ -4,7 +4,8 @@
          qui défile horizontalement, bouton « Copy » ancré en haut à droite du CONTENEUR (pas dans le <pre> : il ne
          défile pas avec une ligne longue) au-dessus d'une bande réservée (padding-top du <pre>) où il ne cache
          jamais la première ligne. Le résultat de la copie s'affiche dans la même bande, à gauche du bouton, dans
-         une région aria-live polite (un seul message à la fois). Le code en ligne (InlineText) n'utilise pas ce
+         une région aria-live polite (un seul message à la fois ; deux copies d'affilée : région vidée puis message
+         réécrit, pour qu'il soit annoncé de nouveau). Le code en ligne (InlineText) n'utilise pas ce
          composant. -->
     <button
       type="button"
@@ -35,6 +36,12 @@ import { t } from '../i18n'
 
 /** Durée d'affichage de « Copied! » (ou du message d'échec) ; repart de zéro à chaque nouvelle copie. */
 const COPY_FEEDBACK_MS = 2000
+/**
+ * Délai entre l'effacement de la région aria-live et la réécriture du message quand un message est DÉJÀ affiché
+ * (deux copies d'affilée) : un texte identique réécrit à l'identique n'est pas annoncé par tous les lecteurs
+ * d'écran ; vider la région, laisser passer ce délai (mutation DOM distincte), puis réécrire garantit l'annonce.
+ */
+const ANNOUNCE_RESET_MS = 100
 
 const props = defineProps({
   // Texte brut copié tel quel (tabulations, espaces finaux, Unicode compris).
@@ -56,6 +63,7 @@ const message = computed(() => {
 const languageClass = computed(() => `language-${props.language || 'text'}`)
 
 let timer = null
+let announceTimer = null
 // Numéro de la dernière copie demandée : le résultat d'une copie dépassée (double clic rapide) est ignoré.
 let latest = 0
 
@@ -64,16 +72,39 @@ async function copy() {
   const text = props.code
   const ok = await copyText(text)
   if (attempt !== latest) return
-  state.value = ok ? 'copied' : 'failed'
   if (ok) emit('copied', text)
+  announce(ok ? 'copied' : 'failed')
+}
+
+/** Affiche le message dans la région aria-live ; si un message est déjà affiché, la vide puis le réécrit. */
+function announce(next) {
   clearTimeout(timer)
+  clearTimeout(announceTimer)
+  timer = null
+  announceTimer = null
+  if (state.value === null) {
+    show(next)
+    return
+  }
+  state.value = null
+  announceTimer = setTimeout(() => {
+    announceTimer = null
+    show(next)
+  }, ANNOUNCE_RESET_MS)
+}
+
+function show(next) {
+  state.value = next
   timer = setTimeout(() => {
     timer = null
     state.value = null
   }, COPY_FEEDBACK_MS)
 }
 
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  clearTimeout(announceTimer)
+})
 </script>
 
 <style>

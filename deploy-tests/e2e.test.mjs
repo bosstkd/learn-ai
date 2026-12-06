@@ -90,6 +90,57 @@ describe('test navigateur de bout en bout (e2e/)', () => {
       'le cours ouvert par le test contient un exemple de code délimité')
   })
 
+  test('recette de livraison (E2E_STACK=remote) : seul le test de copie est rejoué contre l\'application déployée', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-remote-'))
+    try {
+      const calls = join(dir, 'calls.log')
+      const fake = (name) => {
+        const path = join(dir, name)
+        writeFileSync(path, `#!/usr/bin/env bash\necho "${name} $* | stack=\${E2E_STACK:-} url=\${E2E_BASE_URL:-} pwd=$(basename "$PWD")" >> "${calls}"\n`)
+        chmodSync(path, 0o755)
+        return path
+      }
+      fake('npm')
+      const npx = fake('npx')
+      const run = (env) => spawnSync('bash', [join(ROOT, 'scripts/e2e.sh')], {
+        encoding: 'utf8',
+        env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, NPX: npx, E2E_BROWSER_LIBS: 'off', E2E_STACK: 'remote', ...env }
+      })
+      const secret = 'not-a-real-password-123'
+      const ok = run({ E2E_BASE_URL: 'https://recette.example/test/learn-ai/', E2E_EMAIL: 'operator@example.com', E2E_PASSWORD: secret })
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout)
+      const log = readFileSync(calls, 'utf8')
+      assert.match(log, /npx playwright install chromium/)
+      assert.match(log, /npx playwright test --grep the Copy button of a course code example \| stack=remote url=https:\/\/recette\.example\/test\/learn-ai\/ pwd=e2e/)
+      assert.doesNotMatch(log, /generate-roadmap|docker|mvn/, 'rien n\'est construit ni démarré')
+      assert.ok(!(ok.stdout + ok.stderr + log).includes(secret), 'mot de passe jamais affiché ni passé en argument')
+      // le titre filtré est bien celui du test de copie du scénario
+      assert.match(read('e2e/tests/dashboard.spec.mjs'), /test\('the Copy button of a course code example /)
+      assert.match(read('e2e/tests/dashboard.spec.mjs'), /test\.skip\(REMOTE,/)
+
+      rmSync(calls)
+      const missing = run({ E2E_BASE_URL: 'https://recette.example/test/learn-ai/' })
+      assert.notEqual(missing.status, 0)
+      assert.match(missing.stderr, /variable\(s\) manquante\(s\) : E2E_EMAIL E2E_PASSWORD/)
+      const relative = run({ E2E_BASE_URL: 'recette.example/test/learn-ai', E2E_EMAIL: 'a@b.c', E2E_PASSWORD: secret })
+      assert.notEqual(relative.status, 0)
+      assert.match(relative.stderr, /E2E_BASE_URL doit être une adresse http\(s\):\/\/ absolue terminée par « \/ »/)
+      const unknown = run({ E2E_STACK: 'prod' })
+      assert.notEqual(unknown.status, 0)
+      assert.match(unknown.stderr, /E2E_STACK inconnu : prod \(local\|docker\|remote\)/)
+      assert.throws(() => readFileSync(calls), 'aucune installation avant le contrôle des paramètres')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('le test de copie vérifie qu\'une seconde copie d\'affilée est annoncée de nouveau (région vidée puis réécrite)', () => {
+    const spec = read('e2e/tests/dashboard.spec.mjs')
+    assert.match(spec, /new MutationObserver/)
+    assert.match(spec, /toEqual\(\['', 'Copied!'\]\)/)
+    assert.match(read('frontend/src/components/CodeBlock.vue'), /ANNOUNCE_RESET_MS/)
+  })
+
   test('scripts/e2e.sh : pile locale sans Docker (vrai MongoDB, backend, vite preview) ou pile Docker', () => {
     const script = read('scripts/e2e.sh')
     assert.match(script, /node "\$ROOT\/e2e\/generate-roadmap\.mjs" 100/)

@@ -210,6 +210,26 @@ describe('copy button accessibility in a real browser (story #107)', () => {
     expect(status.getAttribute('aria-live')).toBe('polite')
   })
 
+  it('announces a second successful copy again: the live region is emptied, then rewritten (story #108)', async () => {
+    await page.viewport(1280, 900)
+    const { oneLine: block } = mountBlocks()
+    const button = block.querySelector('[data-test="code-copy"]')
+    const status = block.querySelector('[data-test="code-copy-status"]')
+    const texts = []
+    const observer = new MutationObserver(() => texts.push(status.textContent))
+    observer.observe(status, { childList: true, characterData: true, subtree: true })
+    try {
+      await userEvent.click(button)
+      await expect.poll(() => status.textContent).toBe('Copied!')
+      await userEvent.click(button)
+      await expect.poll(() => texts.filter((t, i) => t !== texts[i - 1])).toEqual(['Copied!', '', 'Copied!'])
+      expect(status.textContent).toBe('Copied!')
+      expect(await navigator.clipboard.readText()).toBe(ONE_LINE)
+    } finally {
+      observer.disconnect()
+    }
+  })
+
   it('shows the failure message inside the top band at 375 px when the clipboard is refused', async () => {
     await page.viewport(375, 900)
     const clipboard = navigator.clipboard

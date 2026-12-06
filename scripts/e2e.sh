@@ -4,6 +4,11 @@
 #   E2E_STACK=local (défaut)  SANS Docker : vrai MongoDB 4.4 local (scripts/real-mongo-tests.sh, REAL_MONGO_CMD),
 #                             backend (jar Spring Boot) et interface (build Vite servi par « vite preview », /api relayé).
 #   E2E_STACK=docker          pile docker compose complète (Nginx HTTPS) + e2e/docker-compose.e2e.yml, comme la CI.
+#   E2E_STACK=remote          recette de LIVRAISON : rien n'est démarré ; seul le test de copie (bouton « Copy »
+#                             d'un cours, presse-papiers relu, seconde copie réannoncée) est rejoué contre
+#                             l'application déjà déployée E2E_BASE_URL (ex. https://hote/test/learn-ai/) avec un
+#                             compte ACTIF existant E2E_EMAIL / E2E_PASSWORD (variables d'environnement, jamais
+#                             écrites dans le dépôt ; compte dédié : sa progression de lecture de python-basics est écrite).
 # Chromium : « npx playwright install chromium » (dans ~/.cache/ms-playwright) ; sous Debian ou Ubuntu sans sudo,
 # les bibliothèques système manquantes sont extraites dans .cache/e2e-browser-libs (scripts/e2e-browser-libs.py,
 # paquets tirés de la table du Playwright installé ; E2E_BROWSER_LIBS=off pour ne pas le faire).
@@ -19,6 +24,8 @@ API_PORT="${E2E_API_PORT:-18091}"
 MVN="${MVN:-mvn}"
 NPX="${NPX:-npx}"
 COMPOSE_FILES=(-f docker-compose.yml -f e2e/docker-compose.e2e.yml)
+# Titre (motif --grep) du test de copie rejoué par la recette de livraison (E2E_STACK=remote).
+COPY_TEST="the Copy button of a course code example"
 
 log() { echo "e2e: $*"; }
 die() { log "$*" >&2; exit 1; }
@@ -122,10 +129,27 @@ if [ "${1:-}" = "--local-stack" ]; then
   exit 0
 fi
 
+# Recette de livraison : contrôle des paramètres AVANT toute installation.
+remote_check() {
+  local missing=() var
+  for var in E2E_BASE_URL E2E_EMAIL E2E_PASSWORD; do
+    [ -n "${!var:-}" ] || missing+=("$var")
+  done
+  [ ${#missing[@]} -eq 0 ] || die "E2E_STACK=remote : variable(s) manquante(s) : ${missing[*]}"
+  case "$E2E_BASE_URL" in
+    http://*/|https://*/) ;;
+    *) die "E2E_BASE_URL doit être une adresse http(s):// absolue terminée par « / » (ex. https://hote/test/learn-ai/)" ;;
+  esac
+}
+
+case "$STACK" in local|docker|remote) ;; *) die "E2E_STACK inconnu : $STACK (local|docker|remote)" ;; esac
+[ "$STACK" != "remote" ] || remote_check
 command -v node >/dev/null || die "Node.js requis"
 prepare_browser
-log "roadmap de 100 modules"
-node "$ROOT/e2e/generate-roadmap.mjs" 100
+if [ "$STACK" != "remote" ]; then
+  log "roadmap de 100 modules"
+  node "$ROOT/e2e/generate-roadmap.mjs" 100
+fi
 
 case "$STACK" in
   local)
@@ -148,6 +172,9 @@ case "$STACK" in
       exit 1
     fi
     ;;
-  *) die "E2E_STACK inconnu : $STACK (local|docker)" ;;
+  remote)
+    log "recette de livraison : test de copie contre $E2E_BASE_URL (compte $E2E_EMAIL)"
+    (cd "$ROOT/e2e" && E2E_STACK=remote E2E_BASE_URL="$E2E_BASE_URL" "$NPX" playwright test --grep "$COPY_TEST")
+    ;;
 esac
 log "OK"

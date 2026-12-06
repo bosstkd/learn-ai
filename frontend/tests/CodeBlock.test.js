@@ -147,6 +147,7 @@ describe('CodeBlock accessibility and feedback (story #107)', () => {
     await flushPromises()
     expect(writeText).toHaveBeenCalledTimes(3)
     expect(wrapper.findAll('[data-test="code-copy-status"]')).toHaveLength(1)
+    // 2e copie : région vidée (story #108) ; 3e copie pendant le délai de réécriture : message réécrit aussitôt
     expect(status(wrapper).text()).toBe('Copied!')
     // le délai repart de zéro au dernier clic : toujours affiché 1,9 s après
     vi.advanceTimersByTime(1900)
@@ -158,6 +159,92 @@ describe('CodeBlock accessibility and feedback (story #107)', () => {
     expect(errors).not.toHaveBeenCalled()
     errors.mockRestore()
     wrapper.unmount()
+  })
+
+  it('empties then rewrites the live region when two copies succeed in a row (story #108)', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(CodeBlock, { props: { code: 'a\n' }, attachTo: document.body })
+    const region = status(wrapper).element
+    const texts = []
+    const observer = new MutationObserver(() => texts.push(region.textContent))
+    observer.observe(region, { childList: true, characterData: true, subtree: true })
+    const button = wrapper.get('[data-test="code-copy"]')
+    await button.trigger('click')
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('Copied!')
+    await button.trigger('click')
+    await flushPromises()
+    // seconde copie : la région est d'abord vidée (mutation distincte) ...
+    expect(status(wrapper).text()).toBe('')
+    vi.advanceTimersByTime(99)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('')
+    // ... puis le même message est réécrit : nouvelle annonce
+    vi.advanceTimersByTime(1)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('Copied!')
+    expect(status(wrapper).attributes('data-state')).toBe('copied')
+    observer.disconnect()
+    expect(texts.filter((t, i) => t !== texts[i - 1])).toEqual(['Copied!', '', 'Copied!'])
+    expect(wrapper.emitted('copied')).toHaveLength(2)
+    vi.advanceTimersByTime(2000)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('')
+    wrapper.unmount()
+  })
+
+  it('announces a failure after a success the same way (empty, then the new message)', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(CodeBlock, { props: { code: 'a\n' } })
+    await wrapper.get('[data-test="code-copy"]').trigger('click')
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('Copied!')
+    writeText.mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'))
+    document.execCommand = vi.fn(() => false)
+    try {
+      await wrapper.get('[data-test="code-copy"]').trigger('click')
+      await flushPromises()
+      expect(status(wrapper).text()).toBe('')
+      vi.advanceTimersByTime(100)
+      await flushPromises()
+      expect(status(wrapper).text()).toBe('Copy failed, select the code manually')
+      expect(status(wrapper).attributes('data-state')).toBe('failed')
+    } finally {
+      delete document.execCommand
+    }
+  })
+
+  it('a copy made while the message is being rewritten wins and is announced once', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(CodeBlock, { props: { code: 'a\n' } })
+    const button = wrapper.get('[data-test="code-copy"]')
+    await button.trigger('click')
+    await flushPromises()
+    await button.trigger('click')
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('')
+    vi.advanceTimersByTime(50)
+    await button.trigger('click') // pendant le délai de réécriture : région vide => message immédiat
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('Copied!')
+    vi.advanceTimersByTime(1999)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('Copied!')
+    vi.advanceTimersByTime(1)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('')
+  })
+
+  it('unmounting during the rewrite delay leaves no pending timer', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(CodeBlock, { props: { code: 'a\n' } })
+    const button = wrapper.get('[data-test="code-copy"]')
+    await button.trigger('click')
+    await flushPromises()
+    await button.trigger('click')
+    await flushPromises()
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('ignores the result of a copy overtaken by a newer one', async () => {
