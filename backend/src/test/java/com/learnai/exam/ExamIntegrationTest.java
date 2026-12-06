@@ -283,6 +283,10 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.questions[?(@.type == 'SHORT_ANSWER')].options[*]").isEmpty())
                 .andExpect(jsonPath("$..acceptedAnswers").isEmpty())
                 .andExpect(jsonPath("$..correctOptionId").isEmpty())
+                // Story #27 : la correction (explication, section liée) n'est connue qu'après la soumission.
+                .andExpect(jsonPath("$.questions[*].explanation").isEmpty())
+                .andExpect(jsonPath("$.questions[*].section").isEmpty())
+                .andExpect(jsonPath("$.corrections").doesNotExist())
                 .andReturn();
         List<String> ids = new ArrayList<>();
         List<String> shortIds = new ArrayList<>();

@@ -59,6 +59,8 @@
         <ExamAttemptHistory :history="history" />
       </header>
 
+      <p v-if="result && restored" class="hint" role="status" data-test="exam-correction-restored">{{ t('exam.correctionRestored') }}</p>
+
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
         <p class="exam-status" :class="result.passed ? 'exam-status--validated' : 'exam-status--not-validated'" data-test="exam-status">
           {{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
@@ -74,7 +76,7 @@
           <p>{{ t('exam.reviewSectionsTitle') }}</p>
           <ul>
             <li v-for="s in reviewSections" :key="s.order" :data-test="`review-${s.order}`">
-              <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(s.order) } }">{{ t('exam.reviewSectionItem', { order: s.order, title: s.title }) }}</RouterLink>
+              <RouterLink :to="correctionSectionRoute(courseId, s.order)">{{ t('exam.reviewSectionItem', { order: s.order, title: s.title }) }}</RouterLink>
               <span class="hint"> ({{ tn('exam.sectionMistakes', s.mistakes) }})</span>
             </li>
           </ul>
@@ -148,11 +150,13 @@
 
 <script setup>
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import * as api from '../services/api'
+import { clearCorrection, readCorrection, saveCorrection } from '../examCorrections'
+import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import {
-  attemptsSummary, formatDay, isEmptyStepPrerequisite, mistakesCount, nextReviewLabel, prerequisiteKey,
+  attemptsSummary, correctionSectionRoute, formatDay, isEmptyStepPrerequisite, mistakesCount, nextReviewLabel, prerequisiteKey,
   prerequisiteLabel, retryRuleLabel, retryWaitLabel, retryWaitMs, sectionsToReview
 } from '../components/statuses'
 import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
@@ -164,7 +168,9 @@ import ExamShortAnswerQuestion from '../components/ExamShortAnswerQuestion.vue'
 const EXAM_NOT_FOUND = 'Exam not found.'
 
 const route = useRoute()
+const router = useRouter()
 const roadmap = useRoadmapStore()
+const auth = useAuthStore()
 
 const courseId = computed(() => route.params.courseId)
 const exam = ref(null)
@@ -174,6 +180,8 @@ const answers = reactive({})
 const result = ref(null)
 const submitting = ref(false)
 const submitError = ref(null)
+// Story #27 : correction conservée réaffichée au retour d'une section du cours (`?correction=1`).
+const restored = ref(false)
 // Examen rechargé parce que l'envoi ne correspondait plus au dernier tirage (409 : autre onglet, déjà corrigé).
 const reloaded = ref(false)
 // Story #23 : examen échoué il y a moins que le délai configuré (429) : {retryAvailableAt, history}.
@@ -253,6 +261,18 @@ async function load({ afterConflict = false } = {}) {
   cooldown.value = null
   stopTicker()
   reset()
+  restored.value = false
+  // Story #27 : retour depuis une section du cours => la correction conservée, sans nouveau tirage.
+  const saved = route.query.correction === '1' && !afterConflict ? readCorrection(auth.user?.id, courseId.value) : null
+  if (saved) {
+    exam.value = saved.exam
+    Object.assign(answers, saved.answers)
+    result.value = saved.result
+    restored.value = true
+    loading.value = false
+    if (!saved.result.passed && retryWaitMs(saved.result.history?.retryAvailableAt, Date.now())) startTicker()
+    return
+  }
   try {
     exam.value = await api.getExam(courseId.value)
   } catch (e) {
@@ -281,6 +301,7 @@ async function submit() {
   submitting.value = true
   try {
     result.value = await api.submitExam(courseId.value, { ...answers })
+    saveCorrection(auth.user?.id, courseId.value, { exam: exam.value, answers: { ...answers }, result: result.value })
     // Cours validé : statuts et modules débloqués à jour sur la roadmap.
     if (result.value.passed) await roadmap.load()
     else if (result.value.history?.retryAvailableAt) startTicker()
@@ -307,7 +328,13 @@ async function submit() {
 }
 
 // Nouvelle tentative : l'examen est rechargé (nouveau tirage dans la banque, questions ratées en premier).
-function retry() {
+// La correction conservée est oubliée : elle ne doit pas réapparaître à la place du nouvel examen.
+async function retry() {
+  clearCorrection(auth.user?.id, courseId.value)
+  if (route.query.correction) {
+    const { correction: _ignored, ...query } = route.query
+    await router.replace({ query })
+  }
   load()
 }
 

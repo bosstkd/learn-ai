@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  correctionRoute, correctionSectionRoute,
   correctAnswer, givenAnswer, mistakesCount, sectionsToReview,
   durationBreakdown, inlineCodeParts,
   isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
@@ -185,5 +186,12 @@ describe('scroll position inside a section (story #110)', () => {
       const y = sectionScrollY(200, 3000, 1000, percent)
       expect(sectionScrollPercent({ top: 200 - y, height: 3000 }, 1000)).toBe(percent)
     }
+  })
+})
+
+describe('exam correction links (story #27)', () => {
+  it('links a correction to its course section and back', () => {
+    expect(correctionSectionRoute('python-basics', 2)).toEqual({ name: 'course', params: { courseId: 'python-basics' }, query: { section: '2', from: 'exam' } })
+    expect(correctionRoute('python-basics')).toEqual({ name: 'exam', params: { courseId: 'python-basics' }, query: { correction: '1' } })
   })
 })

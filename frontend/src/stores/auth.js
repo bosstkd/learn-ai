@@ -4,6 +4,7 @@
 import { defineStore } from 'pinia'
 import * as api from '../services/api'
 import { solveChallenge } from '../proofOfWork'
+import { clearAllCorrections } from '../examCorrections'
 
 export const STORAGE_KEY = 'learnai.session'
 
@@ -115,6 +116,7 @@ export const useAuthStore = defineStore('auth', {
       this.user = null
       this.expiresAt = null
       localStorage.removeItem(STORAGE_KEY)
+      clearAllCorrections()
     }
   }
 })

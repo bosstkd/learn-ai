@@ -62,6 +62,24 @@ describe('CourseView', () => {
     expect(options.credentials).toBe('same-origin')
   })
 
+  it('offers a way back to the exam correction when opened from it (story #27)', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse('/courses/python-basics?section=2&from=exam')
+
+    const back = wrapper.get('[data-test="back-to-correction"]')
+    expect(back.text()).toBe('← Back to my exam correction')
+    expect(back.attributes('href')).toBe('/courses/python-basics/exam?correction=1')
+  })
+
+  it('offers no way back to a correction when the course is opened normally', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+
+    expect(wrapper.find('[data-test="back-to-correction"]').exists()).toBe(false)
+  })
+
   it('says when a course still awaits a review by a human expert', async () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(200, sampleCourse({ review: { kind: 'AI_ASSISTED', reviewedAt: '2026-12-03' } })))

@@ -21,6 +21,7 @@ describe('ExamView', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     loginAs()
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
@@ -115,12 +116,104 @@ describe('ExamView', () => {
     expect(wrapper.find('[data-test="review-section-q1"]').exists()).toBe(false)
     const link = wrapper.get('[data-test="review-section-q2"] a')
     expect(link.text()).toBe('Review this in the lesson: 2. Variables and types')
-    expect(link.attributes('href')).toBe('/courses/python-basics?section=2')
+    expect(link.attributes('href')).toBe('/courses/python-basics?section=2&from=exam')
     // Story #101 : lien proposé automatiquement, pas encore confirmé par un expert => signalé.
     expect(wrapper.get('[data-test="section-suggested-q2"]').text()).toContain('not yet confirmed by an expert')
     // Récapitulatif des sections à relire.
     expect(wrapper.get('[data-test="review-2"]').text()).toBe('2. Variables and types (1 mistake)')
     expect(wrapper.find('[data-test="review-1"]').exists()).toBe(false)
+  })
+
+  describe('coming back from a section of the course (story #27)', () => {
+    beforeEach(() => sessionStorage.clear())
+
+    it('keeps no correction before the exam is submitted', async () => {
+      fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+      await openExam()
+
+      expect(Object.keys(sessionStorage)).toEqual([])
+    })
+
+    it('shows the kept correction again, without drawing a new exam', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const first = await openExam()
+      await answer(first.wrapper, { q1: 'a', q2: 'b' })
+      first.wrapper.unmount()
+      fetchMock.mockClear()
+
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(wrapper.get('[data-test="exam-correction-restored"]').text()).toContain('your last attempt')
+      expect(wrapper.get('[data-test="exam-score"]').text()).toContain('1/2 (50%)')
+      expect(wrapper.get('[data-test="given-q2"]').text()).toBe('Your answer: q2 B')
+      expect(wrapper.get('[data-test="expected-q2"]').text()).toBe('Correct answer: q2 A')
+      expect(wrapper.get('[data-test="explanation-q2"]').text()).toBe('Why: Because q2.')
+      expect(wrapper.get('[data-test="review-section-q2"] a').attributes('href')).toBe('/courses/python-basics?section=2&from=exam')
+      expect(wrapper.get('[data-test="option-q2-b"]').element.checked).toBe(true)
+      expect(wrapper.find('[data-test="exam-submit"]').exists()).toBe(false)
+    })
+
+    it('loads the exam normally when no correction was kept', async () => {
+      fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="exam-correction-restored"]').exists()).toBe(false)
+    })
+
+    it('never shows the correction of another learner', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const first = await openExam()
+      await answer(first.wrapper, { q1: 'a', q2: 'b' })
+      first.wrapper.unmount()
+
+      loginAs({ id: 'someone-else', email: 'other@example.com' })
+      fetchMock.mockReset()
+      fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
+    })
+
+    it('forgets the kept correction when the learner tries again', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const first = await openExam()
+      await answer(first.wrapper, { q1: 'a', q2: 'b' })
+      first.wrapper.unmount()
+
+      fetchMock.mockReset()
+      fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+      const { wrapper, router } = await openExam('/courses/python-basics/exam?correction=1')
+      await wrapper.get('[data-test="exam-retry"]').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query.correction).toBeUndefined()
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
+      expect(Object.keys(sessionStorage)).toEqual([])
+    })
+
+    it('forgets every kept correction at the end of the session', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const { wrapper, auth } = await openExam()
+      await answer(wrapper, { q1: 'a', q2: 'b' })
+      expect(Object.keys(sessionStorage)).toHaveLength(1)
+
+      auth.endSession()
+
+      expect(Object.keys(sessionStorage)).toEqual([])
+    })
   })
 
   it('does not flag a review link confirmed by an expert (story #101)', async () => {

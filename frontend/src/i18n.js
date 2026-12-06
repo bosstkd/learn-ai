@@ -198,6 +198,7 @@ export const messages = {
     'course.retakeExam': 'Retake the exam',
     'course.examLocked': 'The exam unlocks once every section has been read ({read}/{total} read so far).',
     'course.sectionRead': 'Read',
+    'course.backToCorrection': 'Back to my exam correction',
     'course.resumed': 'Welcome back: you are where you left off, in section {index} of {total}.',
     'course.restart': 'Start from the beginning',
     'course.scrollRestored': 'We scrolled back to where you stopped reading in this section.',
@@ -229,6 +230,7 @@ export const messages = {
     'takeaways.sectionTitle': '{index}. {title}',
 
     'exam.backToCourse': 'Back to the course',
+    'exam.correctionRestored': 'This is the correction of your last attempt, as you left it.',
     'exam.loading': 'Loading the exam…',
     'exam.noExam': 'This course has no exam yet.',
     'exam.kicker': 'Exam',

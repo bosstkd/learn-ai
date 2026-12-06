@@ -1,6 +1,8 @@
 <template>
   <section class="course-page">
     <RouterLink :to="{ name: 'roadmap' }" class="back-link" data-test="back-to-roadmap">← {{ t('common.backToRoadmap') }}</RouterLink>
+    <!-- Story #27 : section ouverte depuis la correction d'un examen => retour à cette correction. -->
+    <RouterLink v-if="fromExam" :to="correctionRoute(route.params.courseId)" class="back-link" data-test="back-to-correction">← {{ t('course.backToCorrection') }}</RouterLink>
 
     <p v-if="loading" data-test="loading">{{ t('course.loading') }}</p>
 
@@ -120,11 +122,13 @@ import KeyTakeaways from '../components/KeyTakeaways.vue'
 import SectionRecall from '../components/SectionRecall.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways } from '../components/statuses'
+import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways } from '../components/statuses'
 import { t, tn } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
+// Story #27 : cours ouvert depuis un lien de correction d'examen.
+const fromExam = computed(() => route.query.from === 'exam')
 const roadmap = useRoadmapStore()
 
 const course = ref(null)

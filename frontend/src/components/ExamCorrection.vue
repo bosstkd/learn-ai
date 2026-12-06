@@ -21,7 +21,7 @@
       </template>
     </div>
     <p v-if="!correction.correct && correction.section" :data-test="`review-section-${question.id}`">
-      <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(correction.section.order) } }">
+      <RouterLink :to="correctionSectionRoute(courseId, correction.section.order)">
         {{ t('exam.reviewSection', { order: correction.section.order, title: correction.section.title }) }}
       </RouterLink>
       <small v-if="correction.section.confirmed !== true" class="hint" :data-test="`section-suggested-${question.id}`">
@@ -38,7 +38,7 @@ import { computed } from 'vue'
 import { t } from '../i18n'
 import CodeBlock from './CodeBlock.vue'
 import InlineText from './InlineText.vue'
-import { codeBlockParts, correctAnswer, givenAnswer } from './statuses'
+import { codeBlockParts, correctAnswer, correctionSectionRoute, givenAnswer } from './statuses'
 
 const props = defineProps({
   question: { type: Object, required: true },

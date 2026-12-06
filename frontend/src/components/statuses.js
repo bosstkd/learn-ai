@@ -297,6 +297,19 @@ export function sectionsToReview(corrections) {
   return [...byOrder.values()].sort((a, b) => a.order - b.order)
 }
 
+/**
+ * Story #27 : lien profond d'une correction vers une section du cours. `from=exam` fait proposer au cours un
+ * retour vers la correction conservée (`examCorrections.js`).
+ */
+export function correctionSectionRoute(courseId, order) {
+  return { name: 'course', params: { courseId }, query: { section: String(order), from: 'exam' } }
+}
+
+/** Retour du cours vers la dernière correction d'examen conservée dans l'onglet. */
+export function correctionRoute(courseId) {
+  return { name: 'exam', params: { courseId }, query: { correction: '1' } }
+}
+
 /** Nombre de questions ratées. */
 export function mistakesCount(corrections) {
   return (corrections ?? []).filter((c) => !c.correct).length
