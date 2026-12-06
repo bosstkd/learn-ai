@@ -71,7 +71,7 @@ describe('session synchronised across browser tabs', () => {
     expect(router.currentRoute.value.fullPath).toBe('/profile')
   })
 
-  it('goes back to the roadmap when another tab logs in as someone else', async () => {
+  it('goes back to the dashboard when another tab logs in as someone else', async () => {
     loginAs(ada)
     const { router, auth } = await mountAt('/profile')
     await flushPromises()
@@ -80,7 +80,7 @@ describe('session synchronised across browser tabs', () => {
     await flushPromises()
 
     expect(auth.user.email).toBe('bob@example.com')
-    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
   it('takes a renewed expiry from another tab and ignores unrelated keys', async () => {

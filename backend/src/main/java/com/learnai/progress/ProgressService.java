@@ -1,5 +1,7 @@
 package com.learnai.progress;
 
+import com.learnai.activity.LearningActivity;
+import com.learnai.activity.ActivityKind;
 import com.learnai.roadmap.ProgressStatus;
 
 import com.learnai.course.CourseLockedException;
@@ -42,8 +44,12 @@ public class ProgressService {
     private final Clock clock;
     private final CourseReadingService readingService;
 
+    private final LearningActivity activity;
+
     public ProgressService(RoadmapService roadmapService, CourseProgressRepository progressRepository,
-                           MongoTemplate mongo, Clock clock, CourseReadingService readingService) {
+                           MongoTemplate mongo, Clock clock, CourseReadingService readingService,
+                           LearningActivity activity) {
+        this.activity = activity;
         this.roadmapService = roadmapService;
         this.readingService = readingService;
         this.mongo = mongo;
@@ -187,6 +193,7 @@ public class ProgressService {
         } catch (DuplicateKeyException e) {
             previous = upsertLastSection(userId, courseId, section, scroll); // insertion concurrente
         }
+        activity.record(userId, ActivityKind.SECTION_READ); // story #29 : jour d'apprentissage
         boolean started = previous == null && status == Status.AVAILABLE;
         return new CourseResume(courseId, started ? Status.IN_PROGRESS : status, started, section,
                 reading.readSections(), reading.totalSections(), reading.allSectionsRead(), scroll);

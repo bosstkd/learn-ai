@@ -290,6 +290,17 @@ export function getDueFlashcards(roadmapId) {
   return request(withRoadmap('reviews/due', roadmapId), { method: 'GET', headers: timeZoneHeaders() })
 }
 
+/**
+ * Tableau de bord de progression (story #29) de la roadmap choisie (défaut si absente) : {roadmapId, roadmapTitle,
+ * courses {validatedCourses, totalCourses, percent}, exams {attempts, passedAttempts, coursesAttempted,
+ * averageScorePercent|null, averageBestScorePercent|null}, streak {current, longest, activeToday, totalActiveDays,
+ * lastActiveDay|null, week [{day, active}]}, timeZone, flashcardsDue, examReviewsDue}. Le fuseau du navigateur
+ * définit « aujourd'hui ».
+ */
+export function getDashboard(roadmapId) {
+  return request(withRoadmap('dashboard', roadmapId), { method: 'GET', headers: timeZoneHeaders() })
+}
+
 /** En-tête portant le fuseau IANA du navigateur : il définit le « jour » des révisions de l'apprenant. */
 export const TIME_ZONE_HEADER = 'X-Time-Zone'
 

@@ -68,7 +68,7 @@ describe('Legacy password change', () => {
       email: 'old@example.com', currentPassword: 'abcdef1234', newPassword: 'a-longer-passw0rd'
     })
     expect(auth.isAuthenticated).toBe(true)
-    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
   it('shows the server errors', async () => {

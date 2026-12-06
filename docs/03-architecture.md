@@ -46,6 +46,8 @@ Migrations de données : chaque migration (`DataMigration`, identifiant `NNN-nom
   - `flashcard/` : révisions par répétition espacée. Documents `Flashcard` (collection `flashcards`) et `ReviewState` (collection `flashcard_review_states`) et leurs dépôts, `FlashcardSeeder` (cartes tirées des banques d'examen au démarrage), `Sm2` (algorithme SM-2, pur), `Rating` (Again, Hard, Good, Easy), `FlashcardDeck` (cartes dues, pur), `FlashcardService`, `FlashcardController` (`GET /api/reviews/due`, `POST /api/reviews/{cardId}`), `FlashcardRoadmapState` (nombre de cartes dues pour le tableau de bord, implémente `roadmap/LearnerFlashcards`).
   - `progress/` : document `CourseProgress` (progression d'apprentissage d'un apprenant sur un cours) et son dépôt, `ProgressService` (début d'un cours `start`, validation par examen `validateByExam`), `ProgressController` (`POST /api/courses/{id}/start`), `ProgressRoadmapState` (fournit à la roadmap les statuts d'apprentissage, implémente `roadmap/LearnerProgress`), `CourseStart` (réponse du début de cours), `LegacyProgressFormatRepair` (conversion au démarrage de l'ancien format, voir plus bas).
   - `placement/` : questionnaire de positionnement. `PlacementDefinition` (modèle des fichiers `src/main/resources/placement/<roadmapId>.json`, un questionnaire par roadmap, validés au démarrage par `PlacementQuestionnaires`), `PlacementRules` (règles d'attribution, fonctions pures), `PlacementService` (application des validations par positionnement, résultat, point de départ), `PlacementController` (`/api/placement`), document `PlacementResult`, `PlacementQuestionnaireRegistry` (versions du questionnaire en base, voir plus bas), `PlacementRoadmapState` (fournit à la roadmap l'état de positionnement d'un apprenant), `PlacementResultStepIdMigration` (migration journalisée : `stepId` des anciens résultats, voir plus bas).
+  - `activity/` : journal des jours d'apprentissage (`LearningActivity.record`, appelé après chaque section affichée, examen corrigé, flashcard révisée, réponse ou quiz de rappel ; collection `learning_days`), calcul pur de la série `LearningStreak`, migration `012-learning-days` qui reconstitue les jours passés à partir des traces datées.
+  - `dashboard/` : `DashboardController` (`GET /api/dashboard`) et `DashboardService` (progression de la roadmap, agrégation des tentatives d'examen `exam/ExamStatistics`, série de jours, flashcards et révisions dues).
   - `web/` : `ApiExceptionHandler` et format d'erreur commun `ApiError` ; `StartupGateFilter` (503 + `Retry-After` sur `/api/**` tant que les tâches de démarrage ne sont pas terminées).
   - `migration/` : `DataMigration` (migration de données identifiée, idempotente) et `DataMigrationRunner` (exécute au démarrage, dans l'ordre des identifiants, les migrations absentes du journal `schema_migrations`, puis les y inscrit).
   - `health/` : `HealthController` (`GET /api/health`, 200 ou 503 sans détail) et `MongoHealthConfig` (indicateur MongoDB fondé sur la commande `ping`, compatible avec toutes les versions de MongoDB et le serveur en mémoire des tests).
@@ -56,7 +58,7 @@ Migrations de données : chaque migration (`DataMigration`, identifiant `NNN-nom
   - `stores/roadmap.js` : store Pinia de la roadmap (`load()` recharge depuis l'API ; à appeler après chaque cours validé).
   - `services/api.js` : appels HTTP ; `stores/auth.js` : store Pinia d'authentification (utilisateur et échéance de session, connexion, inscription, déconnexion), persisté dans le `localStorage` (clé `learnai.session`) ; le JWT, lui, reste dans le cookie HttpOnly et n'est jamais accessible au JavaScript.
   - `validation.js` : règles de saisie identiques à celles du backend.
-  - `router/` : routes et gardes de navigation (`requiresAuth` renvoie vers `/login?redirect=...`, `guestOnly` renvoie vers la roadmap).
+  - `router/` : routes et gardes de navigation (`requiresAuth` renvoie vers `/login?redirect=...`, `guestOnly` renvoie vers le tableau de bord `/dashboard`, page d'accueil après la connexion).
 
 ## Données
 
@@ -249,6 +251,23 @@ Collection `placement_skips` (un document par apprenant et par roadmap dont il a
 | `skippedAt` | date | Date du dernier choix d'ignorer (remplacée si l'apprenant ignore de nouveau) |
 
 Ce document n'a aucun effet sur la progression : il sert uniquement à ne plus afficher l'invitation au positionnement sur la roadmap (`RoadmapResponse.placementSkippedAt`). Un résultat de positionnement, s'il existe, reste prioritaire à l'affichage.
+
+### Tableau de bord et série de jours
+
+Collection `learning_days` (un document par apprenant et par jour civil de son fuseau, jamais supprimé) :
+
+| Champ | Type | Description |
+|---|---|---|
+| `_id` | string | `userId|AAAA-MM-JJ` |
+| `userId` | string | Apprenant |
+| `day` | string | Jour civil `AAAA-MM-JJ` dans le fuseau effectif de l'apprenant au moment de l'action |
+| `events` | int | Nombre d'actions d'apprentissage ce jour-là |
+| `kinds` | string[] | Types d'actions : `SECTION_READ`, `EXAM_ATTEMPT`, `FLASHCARD_REVIEW`, `RECALL_ANSWER`, `RECALL_SKIP` |
+| `firstAt`, `lastAt` | date | Première et dernière action du jour |
+
+Index `ix_learning_days_user_day` (`userId`, `day` décroissant). Chaque action est enregistrée par un upsert atomique (`$inc`, `$addToSet`, `$min`, `$max`) ; un échec d'écriture est journalisé sans faire échouer l'action de l'apprenant. La migration `012-learning-days` reconstitue les jours passés à partir des dates déjà en base (tentatives d'examen, réponses et quiz de rappel, dernière révision de chaque flashcard, dernière section ouverte et dernière lecture de chaque cours) : l'historique fin des révisions de flashcards et des lectures antérieures n'existant pas, la série reconstituée peut être plus courte que la réalité.
+
+`GET /api/dashboard` assemble : la progression de la roadmap (mêmes règles que la roadmap), une agrégation MongoDB sur `exam_attempts` (`$match` apprenant + cours de la roadmap, `$group` par cours puis global : tentatives, réussites, somme et meilleur score), les jours actifs (1 lecture indexée) réduits en série par une fonction pure (`LearningStreak.of` : série en cours jusqu'à aujourd'hui ou hier, plus longue série, 7 derniers jours), les flashcards dues et les révisions d'examen dues.
 
 ### Flashcards et répétition espacée
 

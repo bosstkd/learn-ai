@@ -1,0 +1,60 @@
+package com.learnai.activity;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.TreeSet;
+
+/**
+ * Série de jours d'apprentissage consécutifs (story #29), calcul PUR à partir des jours actifs de l'apprenant
+ * (fuseau de l'apprenant) et du jour courant.
+ * <ul>
+ *   <li>{@code current} : jours consécutifs se terminant aujourd'hui ; si rien n'a encore été fait aujourd'hui, la
+ *   série se termine hier et reste en cours ({@code activeToday} faux : à prolonger aujourd'hui) ; 0 si le dernier
+ *   jour actif est avant-hier ou plus ancien ;</li>
+ *   <li>{@code longest} : plus longue série jamais atteinte ({@code >= current}) ;</li>
+ *   <li>{@code week} : les {@link #WEEK_DAYS} derniers jours (le plus ancien d'abord, aujourd'hui en dernier).</li>
+ * </ul>
+ * Les jours postérieurs à {@code today} (changement de fuseau) sont ignorés.
+ */
+public record LearningStreak(int current, int longest, boolean activeToday, int totalActiveDays,
+                             LocalDate lastActiveDay, List<DayActivity> week) {
+
+    public static final int WEEK_DAYS = 7;
+
+    /** Un jour de la semaine affichée. */
+    public record DayActivity(LocalDate day, boolean active) {
+    }
+
+    public static LearningStreak of(Collection<LocalDate> activeDays, LocalDate today) {
+        TreeSet<LocalDate> days = new TreeSet<>();
+        for (LocalDate d : activeDays) {
+            if (d != null && !d.isAfter(today)) {
+                days.add(d);
+            }
+        }
+        boolean activeToday = days.contains(today);
+        int current = 0;
+        LocalDate cursor = activeToday ? today : today.minusDays(1);
+        while (days.contains(cursor)) {
+            current++;
+            cursor = cursor.minusDays(1);
+        }
+        int longest = 0;
+        int run = 0;
+        LocalDate previous = null;
+        for (LocalDate d : days) {
+            run = previous != null && previous.plusDays(1).equals(d) ? run + 1 : 1;
+            longest = Math.max(longest, run);
+            previous = d;
+        }
+        List<DayActivity> week = new ArrayList<>(WEEK_DAYS);
+        for (int i = WEEK_DAYS - 1; i >= 0; i--) {
+            LocalDate d = today.minusDays(i);
+            week.add(new DayActivity(d, days.contains(d)));
+        }
+        return new LearningStreak(current, longest, activeToday, days.size(), days.isEmpty() ? null : days.last(),
+                List.copyOf(week));
+    }
+}

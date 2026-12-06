@@ -1,5 +1,7 @@
 package com.learnai.exam;
 
+import com.learnai.activity.LearningActivity;
+import com.learnai.activity.ActivityKind;
 import com.learnai.course.CourseReadingService;
 import com.learnai.course.CourseReviews;
 import com.learnai.course.CourseService;
@@ -78,20 +80,22 @@ public class ExamService {
     private final Clock clock;
     private final RandomGenerator random;
     private final Duration retryDelay;
+    private final LearningActivity activity;
 
     @Autowired
     public ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                        ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
                        CourseReadingService readings, CourseReviews reviews, Clock clock,
-                       @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay) {
+                       @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay, LearningActivity activity) {
         this(bank, roadmapService, progressService, attempts, draws, schedules, readings, reviews, clock,
-                new Random(), retryDelay);
+                new Random(), retryDelay, activity);
     }
 
     ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                 ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
                 CourseReadingService readings, CourseReviews reviews, Clock clock, RandomGenerator random,
-                Duration retryDelay) {
+                Duration retryDelay, LearningActivity activity) {
+        this.activity = activity;
         if (retryDelay == null || retryDelay.isNegative()) {
             throw new IllegalArgumentException("app.exams.retry-delay must be zero or positive");
         }
@@ -168,6 +172,7 @@ public class ExamService {
                         .filter(c -> !c.correct()).map(ExamResult.Correction::questionId).toList(),
                 List.copyOf(drawn.questionIds())));
         draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
+        activity.record(userId, ActivityKind.EXAM_ATTEMPT); // story #29 : jour d'apprentissage
         ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 now, retryDelay);
         // Échéance de révision lue par la roadmap (état dérivé des tentatives, recalculé en entier).

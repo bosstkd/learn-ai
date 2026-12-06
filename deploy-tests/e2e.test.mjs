@@ -59,6 +59,9 @@ describe('test navigateur de bout en bout (e2e/)', () => {
       assert.match(login, new RegExp(`data-test="${selector}"`))
     }
     assert.match(read('frontend/src/components/RoadmapStep.vue'), /data-test="course-status"/)
+    assert.match(spec, /data-test="dashboard-courses-count"/)
+    assert.match(read('frontend/src/views/DashboardView.vue'), /data-test="dashboard-courses-count"/)
+    assert.match(read('frontend/src/App.vue'), /data-test="nav-roadmap"/)
   })
 
   test('la mesure simule un client distant, à froid, et retient la médiane de plusieurs passages', () => {

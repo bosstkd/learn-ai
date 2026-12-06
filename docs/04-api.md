@@ -324,6 +324,31 @@ Liste les roadmaps disponibles, triées par identifiant. Cookie de session requi
 
 `defaultRoadmap` : roadmap servie par `GET /api/roadmap` sans paramètre.
 
+## GET /api/dashboard
+
+Tableau de bord de progression de l'apprenant connecté (cookie de session requis, sinon 401). Paramètre facultatif `roadmapId` (absent ou vide = roadmap par défaut ; inconnu => 404 `Roadmap not found.`). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur, invalide => 400 `Invalid time zone.`) : retenu comme fuseau de l'apprenant s'il n'en a pas encore (mêmes règles que les flashcards), il définit « aujourd'hui ».
+
+```json
+{
+  "roadmapId": "ai-engineer",
+  "roadmapTitle": "AI Engineer Roadmap",
+  "courses": { "validatedCourses": 2, "totalCourses": 25, "percent": 8 },
+  "exams": { "attempts": 3, "passedAttempts": 1, "coursesAttempted": 2, "averageScorePercent": 67, "averageBestScorePercent": 70 },
+  "streak": {
+    "current": 3, "longest": 4, "activeToday": true, "totalActiveDays": 7, "lastActiveDay": "2026-12-06",
+    "week": [ { "day": "2026-11-30", "active": false }, { "day": "2026-12-06", "active": true } ]
+  },
+  "timeZone": "Europe/Paris",
+  "flashcardsDue": 12,
+  "examReviewsDue": 1
+}
+```
+
+- `courses` : mêmes valeurs que `progress` de `GET /api/roadmap` (positionnement compris).
+- `exams` : agrégation MongoDB des tentatives (`exam_attempts`) de l'apprenant sur les cours de la roadmap ; `averageScorePercent` = moyenne arrondie des scores de toutes les tentatives, `averageBestScorePercent` = moyenne des meilleurs scores par cours ; `null` sans tentative.
+- `streak` : jours d'apprentissage (`learning_days`, toutes roadmaps) ; `current` = jours consécutifs jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été fait aujourd'hui (`activeToday` faux) ; `week` = les 7 derniers jours, aujourd'hui en dernier ; `lastActiveDay` `null` si aucun.
+- `flashcardsDue` : cartes à réviser aujourd'hui (comme `GET /api/reviews/due`) ; `examReviewsDue` : examens de cours validés à repasser (révision espacée).
+
 ## Positionnement : paramètre roadmapId
 
 Chaque roadmap peut avoir son propre questionnaire de positionnement. Les quatre endpoints `/api/placement…` acceptent le paramètre de requête facultatif `roadmapId` (ex. `/api/placement/questionnaire?roadmapId=ai-engineer`) ; vide ou absent : roadmap par défaut. Le résultat et le choix d'ignorer sont propres à chaque roadmap : un positionnement ne valide que des cours de sa roadmap et ne remplace pas celui d'une autre roadmap. Roadmap sans questionnaire (ou inconnue) : 404 `{ "message": "No placement questionnaire for this roadmap.", "errors": {} }`.

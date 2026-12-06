@@ -93,9 +93,12 @@ async function measure(browser, baseURL, email) {
 
     const start = Date.now()
     await page.locator('[data-test="submit"]').click()
-    await expect(page.locator('[data-test="course-status"]')).toHaveCount(MODULES, { timeout: 15_000 })
+    // Page d'accueil = tableau de bord (story #29), calculé sur les 100 modules de la roadmap.
+    await expect(page.locator('[data-test="dashboard-courses-count"]')).toHaveText(/^\d+ \/ [1-9]\d*$/, { timeout: 15_000 })
     const elapsed = Date.now() - start
-    await expect(page).toHaveURL(/\/roadmap$/)
+    await expect(page).toHaveURL(/\/dashboard$/)
+    await page.locator('[data-test="nav-roadmap"]').click()
+    await expect(page.locator('[data-test="course-status"]')).toHaveCount(MODULES, { timeout: 15_000 })
     return elapsed
   } finally {
     await context.close()
@@ -159,7 +162,7 @@ test('the Copy button of a course code example puts the raw code in the real cli
       await page.locator('[data-test="email"]').fill(email)
       await page.locator('[data-test="password"]').fill(password)
       await page.locator('[data-test="submit"]').click()
-      await expect(page).toHaveURL(/\/roadmap$/)
+      await expect(page).toHaveURL(/\/dashboard$/)
 
       await page.goto('courses/python-basics?section=1')
       const block = page.locator('[data-test="code-block"]').first()

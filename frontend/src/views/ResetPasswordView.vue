@@ -68,7 +68,7 @@ async function submit() {
     await auth.resetPassword(token, newPassword.value)
     // Une éventuelle session précédente (autre compte) ne doit pas laisser ses données affichées.
     roadmap.clear()
-    await router.replace({ name: 'roadmap' })
+    await router.replace({ name: 'dashboard' })
   } catch (e) {
     if (e.fieldErrors?.newPassword) {
       errors.newPassword = e.fieldErrors.newPassword

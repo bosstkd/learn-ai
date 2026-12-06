@@ -1,5 +1,7 @@
 package com.learnai.recall;
 
+import com.learnai.activity.LearningActivity;
+import com.learnai.activity.ActivityKind;
 import com.learnai.course.CourseReadingService;
 import com.learnai.course.CourseService;
 import com.learnai.course.SectionNotFoundException;
@@ -64,16 +66,20 @@ public class SectionRecallService {
     private final Clock clock;
     private final RandomGenerator random;
 
+    private final LearningActivity activity;
+
     @Autowired
     public SectionRecallService(RoadmapService roadmaps, CourseReadingService readings, RecallBank bank,
                                 SectionRecallAnswerRepository answers, SectionRecallSkipRepository skips,
-                                FlashcardService flashcards, Clock clock) {
-        this(roadmaps, readings, bank, answers, skips, flashcards, clock, new Random());
+                                FlashcardService flashcards, Clock clock, LearningActivity activity) {
+        this(roadmaps, readings, bank, answers, skips, flashcards, clock, new Random(), activity);
     }
 
     SectionRecallService(RoadmapService roadmaps, CourseReadingService readings, RecallBank bank,
                          SectionRecallAnswerRepository answers, SectionRecallSkipRepository skips,
-                         FlashcardService flashcards, Clock clock, RandomGenerator random) {
+                         FlashcardService flashcards, Clock clock, RandomGenerator random,
+                         LearningActivity activity) {
+        this.activity = activity;
         this.roadmaps = roadmaps;
         this.readings = readings;
         this.bank = bank;
@@ -116,6 +122,7 @@ public class SectionRecallService {
         }
         Instant now = clock.instant();
         skips.save(new SectionRecallSkip(null, userId, courseId, order, ids, now));
+        activity.record(userId, ActivityKind.RECALL_SKIP);
         return new RecallSkip(courseId, order, ids, now);
     }
 
@@ -171,6 +178,7 @@ public class SectionRecallService {
         answers.save(new SectionRecallAnswer(null, userId, courseId, order, q.id(), given, correct, now));
         FlashcardService.RecallScheduling review = flashcards.recordRecall(userId,
                 Flashcard.recallIdOf(courseId, q.id()), correct, timeZone);
+        activity.record(userId, ActivityKind.RECALL_ANSWER); // story #29 : jour d'apprentissage
         return new RecallResult(courseId, order, q.id(), given, correct, q.expectedAnswer(), expectedLabel(q),
                 q.explanation(), review);
     }

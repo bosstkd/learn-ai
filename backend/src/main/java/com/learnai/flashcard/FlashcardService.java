@@ -1,5 +1,7 @@
 package com.learnai.flashcard;
 
+import com.learnai.activity.LearningActivity;
+import com.learnai.activity.ActivityKind;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
@@ -36,9 +38,13 @@ public class FlashcardService {
     private final NewCardQuota quota;
     private final FlashcardStateBackups backups;
 
+    private final LearningActivity activity;
+
     public FlashcardService(FlashcardRepository cards, ReviewStateRepository states, FlashcardRoadmapState deck,
                             RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones,
-                            NewCardQuota quota, FlashcardStateBackups backups) {
+                            NewCardQuota quota, FlashcardStateBackups backups,
+                            LearningActivity activity) {
+        this.activity = activity;
         this.quota = quota;
         this.backups = backups;
         this.cards = cards;
@@ -140,6 +146,7 @@ public class FlashcardService {
             }
         }
         backups.save(updated); // story #100 : copie de secours (déploiement progressif)
+        activity.record(userId, ActivityKind.FLASHCARD_REVIEW, zone); // story #29 : jour d'apprentissage
         boolean repeatToday = updated.isRepeat(now);
         DueFlashcards.CardView again = repeatToday
                 ? DueFlashcards.CardView.of(card, updated, courseTitle(roadmap, card.courseId()), now) : null;

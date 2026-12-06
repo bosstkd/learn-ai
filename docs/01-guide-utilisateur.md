@@ -91,9 +91,20 @@ Cas rare : si vous refaites le questionnaire (par exemple dans un autre onglet) 
 
 Ce remplacement se fait d'un seul coup : en cas de panne pendant l'enregistrement, votre résultat précédent reste entièrement en place, sans état intermédiaire. Si vous envoyez vos réponses deux fois (double clic, deux onglets), les deux envois aboutissent et le dernier est retenu. Si le questionnaire est modifié par l'équipe pédagogique, votre résultat reste affiché avec les intitulés (niveau, objectif) de la version que vous avez passée.
 
+## Suivre sa progression (tableau de bord)
+
+Le tableau de bord **Your progress** est la page d'accueil : il s'affiche après la connexion et à tout moment par le lien **Dashboard** de la barre du haut. Il porte sur la roadmap choisie sur la page Roadmap (indiquée en haut : **Roadmap: …**, avec le lien **Open the roadmap**). Il présente quatre cadres :
+
+1. **Courses validated** : le nombre de cours validés sur le nombre total de cours de la roadmap (par exemple **2 / 25**), une barre de progression et le pourcentage. Les cours validés par le questionnaire de positionnement comptent.
+2. **Average exam score** : la moyenne des scores de toutes vos tentatives d'examen sur cette roadmap (réussies ou non), le nombre de tentatives et de réussites, et la moyenne de vos meilleurs scores par cours. Tant que vous n'avez passé aucun examen : **No exam taken yet.**
+3. **Learning streak** : votre série de jours d'apprentissage consécutifs, la plus longue série atteinte et les 7 derniers jours (pastille verte = jour actif). Une journée compte dès que vous lisez une section de cours, passez un examen, révisez une flashcard ou répondez à (ou passez) un quiz de fin de section. Si vous n'avez encore rien fait aujourd'hui, la série d'hier reste en cours jusqu'à minuit : le message **Learn something today to keep your streak going.** vous le rappelle. Les jours suivent le fuseau horaire de votre navigateur.
+4. **Cards to review** : le nombre de flashcards à réviser aujourd'hui, avec le bouton **Start reviewing**, et le rappel des examens à repasser (révision espacée) s'il y en a.
+
+Les chiffres sont recalculés à chaque affichage de la page.
+
 ## Consulter la roadmap
 
-La page **Your AI engineer roadmap** s'affiche après la connexion. Elle présente le parcours complet pour devenir AI engineer.
+La page **Your AI engineer roadmap** s'ouvre par le lien **Roadmap** de la barre du haut (ou **Open the roadmap** du tableau de bord). Elle présente le parcours complet pour devenir AI engineer.
 
 Choisir une roadmap : lorsque l'application propose plusieurs roadmaps, une liste **Roadmap** apparaît sous le titre. Choisissez-y la roadmap à afficher : la page affiche alors son titre, sa progression et ses étapes. Votre choix est mémorisé dans ce navigateur (il est oublié à la déconnexion) ; la progression, le positionnement et le choix d'ignorer le questionnaire sont propres à chaque roadmap. L'invitation au questionnaire de positionnement ne s'affiche que pour une roadmap qui en possède un ; la page **Profile** présente le positionnement de chaque roadmap qui possède un questionnaire. Avec une seule roadmap, la liste n'est pas affichée.
 
@@ -286,7 +297,7 @@ Les erreurs de saisie s'affichent sous le champ concerné dès que vous quittez 
 1. Ouvrez l'application. Si vous n'êtes pas connecté, la page **Log in** s'affiche (toute page privée y renvoie automatiquement).
 2. Saisissez votre adresse email dans **Email** et votre mot de passe dans **Password**.
 3. Cliquez sur **Log in**.
-4. Vous arrivez sur **Your AI engineer roadmap** (ou sur la page que vous vouliez ouvrir). Votre adresse email et le bouton **Log out** apparaissent en haut à droite.
+4. Vous arrivez sur votre tableau de bord **Your progress** (ou sur la page que vous vouliez ouvrir). Votre adresse email et le bouton **Log out** apparaissent en haut à droite.
 
 Si l'email ou le mot de passe est faux, le message **Invalid email or password.** s'affiche et le mot de passe est effacé. Pour des raisons de sécurité, l'application ne dit pas lequel des deux est incorrect : vérifiez les deux.
 
@@ -296,7 +307,7 @@ Si votre compte a été créé avec un mot de passe plus court que la règle act
 
 1. Votre email est prérempli ; saisissez votre mot de passe actuel dans **Current password**.
 2. Saisissez un nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre) dans **New password**, puis de nouveau dans **Confirm the new password**.
-3. Cliquez sur **Save and continue** : vous êtes connecté et arrivez sur la roadmap. Par sécurité, vos autres sessions ouvertes (autres appareils) sont fermées.
+3. Cliquez sur **Save and continue** : vous êtes connecté et arrivez sur votre tableau de bord. Par sécurité, vos autres sessions ouvertes (autres appareils) sont fermées.
 
 Lors de la mise en place de ce contrôle, les sessions déjà ouvertes des comptes dont le mot de passe n'avait encore jamais été vérifié par une connexion ont été fermées une fois : leurs titulaires ont dû se reconnecter (et changer leur mot de passe s'il était trop court). Après une connexion réussie avec un mot de passe conforme, ce n'est plus nécessaire.
 
@@ -322,7 +333,7 @@ Pour fermer **toutes** vos sessions (appareil perdu, ordinateur partagé oublié
 2. Sur la page **Forgot your password?**, saisissez l'adresse email de votre compte puis cliquez sur **Send me a link**.
 3. Le message **If an account exists for …, a link to choose a new password is on its way.** s'affiche, que l'adresse ait un compte ou non (l'application ne révèle à personne quelles adresses ont un compte). Si votre compte existe, vous recevez l'email **Reset your password - learn AI** ; si votre adresse n'a pas encore été confirmée, vous recevez à la place un nouveau lien de confirmation. Un seul email est envoyé par minute pour une même adresse.
 4. Cliquez sur le lien de l'email (valable 1 heure, utilisable une seule fois). Si le lien ne s'ouvre pas, cliquez sur **The link does not open? Enter the code from the email** (sous le message de l'étape 3) et collez le code donné dans l'email dans **Code from the email**. La page **Choose a new password** s'ouvre : saisissez le nouveau mot de passe (au moins 12 caractères, dont une lettre et un chiffre) dans **New password**, puis dans **Confirm the new password**, et cliquez sur **Save my new password**.
-5. Vous êtes connecté et arrivez sur la roadmap. Toutes vos autres sessions (autres appareils, autres navigateurs) sont fermées, et un éventuel blocage de connexion de votre compte (trop de mots de passe faux) est levé.
+5. Vous êtes connecté et arrivez sur votre tableau de bord. Toutes vos autres sessions (autres appareils, autres navigateurs) sont fermées, et un éventuel blocage de connexion de votre compte (trop de mots de passe faux) est levé.
 
 Si le lien a déjà servi, a expiré ou a été remplacé par un lien plus récent, le message **This password reset link is invalid or has expired.** s'affiche avec **Request a new link** : redemandez un lien.
 

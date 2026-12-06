@@ -45,7 +45,7 @@
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { safeRedirect } from '../router'
+import { HOME, safeRedirect } from '../router'
 import { t } from '../i18n'
 import { PASSWORD_MIN_LENGTH, validateEmail, validatePassword } from '../validation'
 
@@ -78,7 +78,7 @@ async function submit() {
   submitting.value = true
   try {
     await auth.changePassword(email.value.trim(), currentPassword.value, newPassword.value)
-    await router.push(safeRedirect(route.query.redirect) || { name: 'roadmap' })
+    await router.push(safeRedirect(route.query.redirect) || HOME)
   } catch (e) {
     if (e.fieldErrors?.newPassword) errors.newPassword = e.fieldErrors.newPassword
     else globalError.value = e.message

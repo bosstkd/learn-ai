@@ -1,0 +1,129 @@
+<template>
+  <section class="dashboard">
+    <h1 data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
+
+    <p v-if="loading && !dashboard" data-test="dashboard-loading">{{ t('dashboard.loading') }}</p>
+
+    <div v-else-if="error" class="alert" role="alert" data-test="dashboard-error">
+      {{ error }}
+      <button type="button" class="retry-button" data-test="dashboard-retry" @click="load">{{ t('common.retry') }}</button>
+    </div>
+
+    <template v-if="dashboard">
+      <p class="hint" data-test="dashboard-roadmap">
+        {{ t('dashboard.roadmap', { title: dashboard.roadmapTitle }) }} ·
+        <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="dashboard-open-roadmap">{{ t('dashboard.openRoadmap') }}</RouterLink>
+      </p>
+
+      <div class="dashboard-grid">
+        <section v-if="courses" class="dashboard-tile" data-test="dashboard-courses">
+          <h2>{{ t('dashboard.courses.title') }}</h2>
+          <p class="dashboard-figure" data-test="dashboard-courses-count">
+            {{ t('dashboard.courses.count', { validated: courses.validatedCourses, total: courses.totalCourses }) }}
+          </p>
+          <div
+            class="progress-bar"
+            role="progressbar"
+            :aria-label="t('dashboard.courses.title')"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="courses.percent"
+          >
+            <div class="progress-bar-fill" :style="{ width: `${courses.percent}%` }"></div>
+          </div>
+          <span class="hint" data-test="dashboard-courses-percent">{{ t('dashboard.courses.percent', { percent: courses.percent }) }}</span>
+        </section>
+
+        <section v-if="exams" class="dashboard-tile" data-test="dashboard-exams">
+          <h2>{{ t('dashboard.exams.title') }}</h2>
+          <template v-if="exams.attempts > 0">
+            <p class="dashboard-figure" data-test="dashboard-average-score">{{ exams.averageScorePercent }}%</p>
+            <p class="hint" data-test="dashboard-exam-attempts">
+              {{ tn('dashboard.exams.attempts', exams.attempts, { passed: exams.passedAttempts }) }}
+            </p>
+            <p v-if="exams.averageBestScorePercent !== null && exams.averageBestScorePercent !== undefined" class="hint" data-test="dashboard-best-score">
+              {{ t('dashboard.exams.best', { score: exams.averageBestScorePercent }) }}
+            </p>
+          </template>
+          <p v-else class="hint" data-test="dashboard-no-exam">{{ t('dashboard.exams.none') }}</p>
+        </section>
+
+        <section v-if="streak" class="dashboard-tile" data-test="dashboard-streak">
+          <h2>{{ t('dashboard.streak.title') }}</h2>
+          <p class="dashboard-figure" data-test="dashboard-streak-current">{{ tn('dashboard.streak.days', streak.current) }}</p>
+          <p class="hint" data-test="dashboard-streak-hint">{{ streakHint }}</p>
+          <p class="hint" data-test="dashboard-streak-longest">
+            {{ t('dashboard.streak.longest', { days: tn('dashboard.streak.days', streak.longest) }) }}
+          </p>
+          <ol class="streak-week" :aria-label="t('dashboard.streak.week')" data-test="dashboard-streak-week">
+            <li
+              v-for="(d, i) in streak.week || []"
+              :key="d.day"
+              :class="['streak-day', { active: d.active }]"
+              :data-test="`streak-day-${i}`"
+              :data-active="d.active"
+              :title="`${d.day}: ${d.active ? t('dashboard.streak.active') : t('dashboard.streak.inactive')}`"
+            >
+              <span class="streak-dot" aria-hidden="true"></span>
+              <span class="streak-label">{{ weekdayLabel(d.day) }}</span>
+            </li>
+          </ol>
+        </section>
+
+        <section v-if="typeof dashboard.flashcardsDue === 'number'" class="dashboard-tile" data-test="dashboard-flashcards">
+          <h2>{{ t('dashboard.flashcards.title') }}</h2>
+          <p class="dashboard-figure" data-test="dashboard-flashcards-due">{{ tn('dashboard.flashcards.due', dashboard.flashcardsDue) }}</p>
+          <RouterLink v-if="dashboard.flashcardsDue > 0" :to="{ name: 'reviews' }" class="continue-button" data-test="dashboard-start-flashcards">
+            {{ t('dashboard.flashcards.start') }}
+          </RouterLink>
+          <p v-if="dashboard.examReviewsDue > 0" class="hint" data-test="dashboard-exam-reviews">
+            {{ tn('dashboard.examReviews', dashboard.examReviewsDue) }}
+          </p>
+        </section>
+      </div>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import * as api from '../services/api'
+import { useRoadmapStore } from '../stores/roadmap'
+import { weekdayLabel } from '../components/statuses'
+import { t, tn } from '../i18n'
+
+const store = useRoadmapStore()
+const dashboard = ref(null)
+const loading = ref(false)
+const error = ref(null)
+
+const courses = computed(() => dashboard.value?.courses ?? null)
+const exams = computed(() => dashboard.value?.exams ?? null)
+const streak = computed(() => dashboard.value?.streak ?? null)
+const streakHint = computed(() => {
+  const s = streak.value
+  if (!s) return ''
+  if (s.activeToday) return t('dashboard.streak.doneToday')
+  return s.current > 0 ? t('dashboard.streak.keepGoing') : t('dashboard.streak.start')
+})
+
+// Tableau de bord de la roadmap choisie sur la page Roadmap. 401 : interception globale (installGuards) ;
+// roadmap choisie disparue (404) : retour à la roadmap par défaut.
+async function load() {
+  loading.value = true
+  error.value = null
+  try {
+    dashboard.value = await api.getDashboard(store.selectedId || undefined)
+  } catch (e) {
+    if (e.status === 404 && store.selectedId) {
+      store.select(null)
+      return load()
+    }
+    if (e.status !== 401) error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+</script>

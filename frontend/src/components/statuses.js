@@ -334,3 +334,9 @@ export function sectionScrollY(sectionTop, height, viewport, percent) {
   const range = Math.max(0, height - viewport)
   return Math.round(sectionTop + (range * Math.max(0, Math.min(100, percent))) / 100)
 }
+
+/** Jour de semaine abrégé d'une date « AAAA-MM-JJ » (jour civil, sans fuseau) : « Mon » (texte brut si invalide). */
+export function weekdayLabel(day) {
+  const d = new Date(`${day}T12:00:00`)
+  return Number.isNaN(d.getTime()) ? String(day) : d.toLocaleDateString('en-GB', { weekday: 'short' })
+}

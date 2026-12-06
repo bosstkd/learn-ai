@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
 import RoadmapView from '../views/RoadmapView.vue'
+import DashboardView from '../views/DashboardView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import PlacementView from '../views/PlacementView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
@@ -20,7 +21,8 @@ const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
 const AdminView = () => import('../views/AdminView.vue')
 
 export const routes = [
-  { path: '/', redirect: { name: 'roadmap' } },
+  // Page d'accueil de l'apprenant connecté (story #29) : tableau de bord de progression.
+  { path: '/', redirect: { name: 'dashboard' } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
   // Lien reçu par email : accessible connecté ou non (le jeton fait foi).
@@ -28,6 +30,7 @@ export const routes = [
   // Mot de passe oublié : demande du lien (invités), puis page du lien reçu (sans garde : le jeton fait foi).
   { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordView, meta: { guestOnly: true } },
   { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
+  { path: '/dashboard', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
   { path: '/placement', name: 'placement', component: PlacementView, meta: { requiresAuth: true } },
@@ -43,6 +46,14 @@ export const routes = [
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
+
+/** Page d'accueil après la connexion (story #29). */
+export const HOME = { name: 'dashboard' }
+
+/** Pages d'accueil : inutile de les mémoriser comme destination après reconnexion. */
+function loginQuery(fullPath) {
+  return fullPath !== '/roadmap' && fullPath !== '/dashboard' ? { redirect: fullPath } : {}
+}
 
 /** N'accepte qu'un chemin interne (évite les redirections ouvertes après connexion). */
 export function safeRedirect(value) {
@@ -65,11 +76,11 @@ function syncSessionAcrossTabs(router, pinia) {
     const current = router.currentRoute.value
     if (change === 'ended' || change === 'switched') useRoadmapStore(pinia).clear()
     if (change === 'ended' && current.meta.requiresAuth) {
-      router.replace({ name: 'login', query: current.fullPath !== '/roadmap' ? { redirect: current.fullPath } : {} })
+      router.replace({ name: 'login', query: loginQuery(current.fullPath) })
     } else if (change === 'switched') {
-      router.replace({ name: 'roadmap' })
+      router.replace(HOME)
     } else if (change === 'started' && current.meta.guestOnly) {
-      router.replace(safeRedirect(current.query.redirect) || { name: 'roadmap' })
+      router.replace(safeRedirect(current.query.redirect) || HOME)
     }
   }
   window.addEventListener('storage', storageListener)
@@ -88,7 +99,7 @@ export function installGuards(router, pinia) {
     useRoadmapStore(pinia).clear()
     const current = router.currentRoute.value
     if (current.meta.requiresAuth) {
-      router.replace({ name: 'login', query: current.fullPath !== '/roadmap' ? { redirect: current.fullPath } : {} })
+      router.replace({ name: 'login', query: loginQuery(current.fullPath) })
     }
   })
   // Chaque navigation (y compris retour arrière/avant du navigateur) repasse par cette garde :
@@ -101,9 +112,9 @@ export function installGuards(router, pinia) {
         auth.endSession()
         useRoadmapStore(pinia).clear()
       }
-      return { name: 'login', query: to.fullPath !== '/roadmap' ? { redirect: to.fullPath } : {} }
+      return { name: 'login', query: loginQuery(to.fullPath) }
     }
-    if (to.meta.guestOnly && auth.isAuthenticated) return { name: 'roadmap' }
+    if (to.meta.guestOnly && auth.isAuthenticated) return HOME
     if (to.meta.requiresAdmin && !auth.user?.admin) return { name: 'roadmap' }
     return true
   })

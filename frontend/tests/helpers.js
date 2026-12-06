@@ -274,3 +274,20 @@ export function sampleRecallResult(correct, overrides = {}) {
     ...overrides
   }
 }
+
+/** Tableau de bord (GET /api/dashboard, story #29) : 2 cours validés sur 5, série de 3 jours. */
+export function sampleDashboard(overrides = {}) {
+  const week = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']
+    .map((day, i) => ({ day, active: i >= 4 }))
+  return {
+    roadmapId: 'ai-engineer',
+    roadmapTitle: 'AI Engineer Roadmap',
+    courses: { validatedCourses: 2, totalCourses: 5, percent: 40 },
+    exams: { attempts: 3, passedAttempts: 2, coursesAttempted: 2, averageScorePercent: 73, averageBestScorePercent: 90 },
+    streak: { current: 3, longest: 5, activeToday: true, totalActiveDays: 9, lastActiveDay: '2026-12-06', week },
+    timeZone: 'Europe/Paris',
+    flashcardsDue: 4,
+    examReviewsDue: 1,
+    ...overrides
+  }
+}

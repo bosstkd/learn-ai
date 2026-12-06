@@ -57,7 +57,7 @@ describe('Forgotten password', () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { router } = await mountAt('/forgot-password')
-    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(router.currentRoute.value.name).toBe('dashboard')
   })
 })
 
@@ -90,7 +90,7 @@ describe('Password reset link', () => {
     expect(url).toBe('/api/auth/reset-password')
     expect(JSON.parse(options.body)).toEqual({ token: 'abc123', newPassword: 'brand new password 2' })
     expect(auth.isAuthenticated).toBe(true)
-    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
   it('checks the password locally first', async () => {
@@ -139,7 +139,7 @@ describe('Password reset link', () => {
     await wrapper.get('[data-test="reset-code"]').setValue('  code_FROM-mail \n')
     await choose(wrapper, 'brand new password 2')
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ token: 'code_FROM-mail', newPassword: 'brand new password 2' })
-    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
   it('does not ask for a code when the link carries it', async () => {

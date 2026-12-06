@@ -49,7 +49,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ResendVerification from '../components/ResendVerification.vue'
 import { useAuthStore } from '../stores/auth'
-import { safeRedirect } from '../router'
+import { HOME, safeRedirect } from '../router'
 import { t } from '../i18n'
 
 const router = useRouter()
@@ -73,7 +73,7 @@ async function submit() {
   submitting.value = true
   try {
     await auth.login(email.value.trim(), password.value)
-    await router.push(safeRedirect(route.query.redirect) || { name: 'roadmap' })
+    await router.push(safeRedirect(route.query.redirect) || HOME)
   } catch (e) {
     // Message générique du serveur (401) : on ne désigne aucun champ en particulier.
     password.value = ''
