@@ -54,6 +54,19 @@ public class ExamService {
     /** Score minimal (en %) pour réussir (story #23 : 80 %, soit 4 bonnes réponses sur 5) : {@code correct * 100 >= PASS_THRESHOLD_PERCENT * total}. */
     public static final int PASS_THRESHOLD_PERCENT = 80;
 
+    /**
+     * Story #54 : un module est validé lorsque tous ses examens de cours ont un score >= 70 %. Avec
+     * {@link ExamDefinition#QUESTIONS_PER_ATTEMPT} = 5 questions, réussir à 70 % ou à {@link #PASS_THRESHOLD_PERCENT}
+     * revient au même (4/5) : vérifié par {@code ExamServiceTest} ; changer le nombre de questions par tentative
+     * oblige à trancher entre les deux règles.
+     */
+    public static final int MODULE_VALIDATION_MIN_SCORE_PERCENT = 70;
+
+    /** Réussite d'une tentative ({@code correct} bonnes réponses sur {@code total}), fonction pure. */
+    public static boolean passes(int correct, int total) {
+        return total > 0 && correct * 100 >= PASS_THRESHOLD_PERCENT * total;
+    }
+
     private final ExamBank bank;
     private final RoadmapService roadmapService;
     private final ProgressService progressService;
@@ -344,7 +357,7 @@ public class ExamService {
             throw new InvalidExamAnswersException(errors);
         }
         int total = drawn.size();
-        boolean passed = correct * 100 >= PASS_THRESHOLD_PERCENT * total;
+        boolean passed = passes(correct, total);
         return new ExamResult(exam.courseId(), correct, total, correct * 100 / total, PASS_THRESHOLD_PERCENT,
                 passed, corrections, null);
     }

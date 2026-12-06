@@ -22,7 +22,7 @@ class CourseServiceTest {
                     new StepView("s1", 1, "First", "d1", Status.IN_PROGRESS, Progress.of(1, 2),
                             List.of(course("c11", 1, Status.VALIDATED), course("c12", 2, Status.AVAILABLE)), List.of()),
                     new StepView("s2", 2, "Second", "d2", Status.LOCKED, Progress.of(0, 2),
-                            List.of(course("c21", 1, Status.LOCKED), course("c22", 2, Status.IN_PROGRESS)),
+                            List.of(course("c21", 1, Status.LOCKED), course("c22", 2, Status.VALIDATED)),
                             List.of(MISSING))), null);
 
     private static final List<CourseSection> SECTIONS = List.of(
@@ -66,8 +66,9 @@ class CourseServiceTest {
     }
 
     @Test
-    void courseAlreadyStartedRemainsAccessibleInALockedStep() {
-        assertThat(find("c22").status()).isEqualTo(Status.IN_PROGRESS);
+    void courseAlreadyValidatedRemainsAccessibleInALockedStep() {
+        // Story #54 : un cours seulement commencé d'un module verrouillé est LOCKED (RoadmapService.build).
+        assertThat(find("c22").status()).isEqualTo(Status.VALIDATED);
     }
 
     @Test

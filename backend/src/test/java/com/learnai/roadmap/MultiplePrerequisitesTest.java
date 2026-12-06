@@ -116,11 +116,24 @@ class MultiplePrerequisitesTest {
     }
 
     @Test
-    void startedCourseOfALockedModuleRemainsAccessible() {
+    void startedCourseOfALockedModuleIsLockedToo() {
+        // Story #54 : un module n'est accessible que si tous ses prérequis sont validés.
         Map<String, ProgressStatus> progress = validated("a1");
         progress.put("d1", ProgressStatus.STARTED);
         RoadmapResponse r = build(progress);
         assertThat(step(r, "d").status()).isEqualTo(Status.LOCKED);
-        assertThat(step(r, "d").courses().get(0).status()).isEqualTo(Status.IN_PROGRESS);
+        assertThat(step(r, "d").courses().get(0).status()).isEqualTo(Status.LOCKED);
+        assertThat(step(r, "d").missingPrerequisites()).isNotEmpty();
+    }
+
+    @Test
+    void aValidatedCourseOfAModuleLockedAgainStaysValidatedButItsOtherCoursesAreLocked() {
+        Map<String, ProgressStatus> progress = validated("b1");
+        progress.put("b2", ProgressStatus.STARTED);
+        RoadmapResponse r = build(progress);
+        assertThat(step(r, "b").status()).isEqualTo(Status.LOCKED);
+        assertThat(step(r, "b").courses()).extracting(RoadmapResponse.CourseView::status)
+                .containsExactly(Status.VALIDATED, Status.LOCKED);
+        assertThat(missing(r, "b")).containsExactly("a1");
     }
 }

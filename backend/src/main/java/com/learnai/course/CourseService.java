@@ -81,7 +81,7 @@ public class CourseService {
 
     /**
      * Contrôle d'accès commun aux endpoints de cours et d'examen : localise le cours dans la roadmap de
-     * l'apprenant et refuse l'accès s'il est verrouillé (un cours déjà commencé ou validé reste accessible).
+     * l'apprenant et refuse l'accès s'il est verrouillé (story #54 : seul un cours déjà VALIDATED d'un module redevenu verrouillé reste accessible).
      *
      * @throws CourseNotFoundException cours inconnu de la roadmap
      * @throws CourseLockedException   cours verrouillé (modules prérequis non validés)

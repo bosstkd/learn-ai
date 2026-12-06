@@ -423,6 +423,80 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.validation.unlockedSteps[*].id", Matchers.contains("mathematics")));
     }
 
+    // --- Déverrouillage progressif des modules (story #54) ---
+
+    /** Toutes les routes de contenu d'un cours, appelées comme par une URL saisie directement. */
+    private void expectEveryContentRouteForbidden(String courseId) throws Exception {
+        mvc.perform(get("/api/courses/" + courseId).cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.missingPrerequisites").isNotEmpty());
+        mvc.perform(get("/api/courses/" + courseId + "/takeaways").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/courses/" + courseId + "/start").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/progress/" + courseId).cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/exams/" + courseId).cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden());
+        submit(courseId, unloadedAnswers(courseId)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aLockedModuleRefusesDirectAccessUntilTheLastExamOfItsPrerequisiteIsPassed() throws Exception {
+        expectEveryContentRouteForbidden("math-linear-algebra");
+        String[] python = {"python-basics", "python-data-structures", "python-oop-and-modules"};
+        for (String c : python) {
+            submit(c, answers(c, 4)).andExpect(jsonPath("$.passed").value(true))
+                    .andExpect(jsonPath("$.validation.unlockedSteps", Matchers.hasSize(0)));
+        }
+        expectEveryContentRouteForbidden("math-linear-algebra");
+
+        submit("python-numpy-pandas", answers("python-numpy-pandas", 4))
+                .andExpect(jsonPath("$.passed").value(true))
+                .andExpect(jsonPath("$.validation.stepValidated").value(true))
+                .andExpect(jsonPath("$.validation.unlockedSteps[*].id", Matchers.contains("mathematics")));
+
+        // Visible immédiatement : la roadmap et l'accès direct au cours reflètent le déblocage.
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.steps[0].status").value("VALIDATED"))
+                .andExpect(jsonPath("$.steps[1].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.steps[1].courses[0].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.steps[2].status").value("LOCKED"));
+        mvc.perform(get("/api/courses/math-linear-algebra").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk());
+        // Machine learning requiert aussi les mathématiques : toujours verrouillé.
+        expectEveryContentRouteForbidden("ml-fundamentals");
+    }
+
+    @Test
+    void aModuleIsNotValidatedWhileOneOfItsExamsIsBelowSeventyPercent() throws Exception {
+        for (String c : new String[]{"python-basics", "python-data-structures", "python-oop-and-modules"}) {
+            submit(c, answers(c, 5)).andExpect(jsonPath("$.passed").value(true));
+        }
+        submit("python-numpy-pandas", answers("python-numpy-pandas", 3))
+                .andExpect(jsonPath("$.scorePercent").value(60))
+                .andExpect(jsonPath("$.passed").value(false))
+                .andExpect(jsonPath("$.validation").doesNotExist());
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.steps[0].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.steps[1].status").value("LOCKED"));
+        expectEveryContentRouteForbidden("math-linear-algebra");
+    }
+
+    @Test
+    void aStartedCourseOfALockedModuleIsRefusedToo() throws Exception {
+        // Progression antérieure (prérequis ajoutés depuis, positionnement repassé…) : le module reste verrouillé.
+        progress.save(new CourseProgress(userId, "ml-fundamentals", ProgressStatus.STARTED, java.time.Instant.now()));
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.steps[2].status").value("LOCKED"))
+                .andExpect(jsonPath("$.steps[2].courses[0].status").value("LOCKED"))
+                .andExpect(jsonPath("$.resume").doesNotExist());
+        expectEveryContentRouteForbidden("ml-fundamentals");
+        assertThat(progress.findByUserIdAndCourseId(userId, "ml-fundamentals").orElseThrow().getStatus())
+                .isEqualTo(ProgressStatus.STARTED);
+    }
+
     // --- Tentatives conservées, historique, répétition espacée ---
 
     @Test

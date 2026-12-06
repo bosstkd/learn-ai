@@ -434,7 +434,7 @@ Cookie de session requis.
 |---|---|---|
 | 200 | Cours accessible (statut `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED`) | Cours (ci-dessous) |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
-| 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": {}, "missingPrerequisites": [{ "stepId": "python", "stepTitle": "Python", "courseId": "python-numpy-pandas", "courseTitle": "NumPy and pandas", "emptyStep": false }] }` |
+| 403 | Cours verrouillé (étapes prérequises non validées ; vaut aussi pour un cours déjà commencé dont l'étape est verrouillée ; seul un cours `VALIDATED` reste accessible) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": {}, "missingPrerequisites": [{ "stepId": "python", "stepTitle": "Python", "courseId": "python-numpy-pandas", "courseTitle": "NumPy and pandas", "emptyStep": false }] }` |
 | 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
 
 Exemple de réponse 200 :

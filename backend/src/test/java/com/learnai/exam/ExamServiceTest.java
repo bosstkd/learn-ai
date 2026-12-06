@@ -19,6 +19,21 @@ class ExamServiceTest {
     private static final ExamDefinition EXAM = new ExamDefinition("c",
             List.of(question("q1"), question("q2"), question("q3"), question("q4")));
 
+    /**
+     * Story #54 : module validé lorsque tous ses examens ont un score >= 70 %. Avec le nombre de questions par
+     * tentative, le seuil de 80 % du cours donne exactement la même décision pour chaque score possible.
+     */
+    @Test
+    void passingAnExamIsTheSameAsScoringAtLeastSeventyPercent() {
+        int total = ExamDefinition.QUESTIONS_PER_ATTEMPT;
+        for (int correct = 0; correct <= total; correct++) {
+            boolean seventyPercent = correct * 100 >= ExamService.MODULE_VALIDATION_MIN_SCORE_PERCENT * total;
+            assertThat(ExamService.passes(correct, total)).as("%d/%d", correct, total).isEqualTo(seventyPercent);
+        }
+        assertThat(ExamService.PASS_THRESHOLD_PERCENT)
+                .isGreaterThanOrEqualTo(ExamService.MODULE_VALIDATION_MIN_SCORE_PERCENT);
+    }
+
     @Test
     void theCourseIsValidatedFromEightyPercent() {
         assertThat(ExamService.PASS_THRESHOLD_PERCENT).isEqualTo(80);
