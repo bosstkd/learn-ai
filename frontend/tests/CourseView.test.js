@@ -118,7 +118,7 @@ describe('CourseView', () => {
     await copy.trigger('click')
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith('print("hi")\n')
-    expect(copy.text()).toBe('Copied!')
+    expect(block.get('[data-test="code-copy-status"]').text()).toBe('Copied!')
   })
 
   it('ends each section with its key takeaways box (story #26)', async () => {

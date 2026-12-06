@@ -101,13 +101,13 @@ describe.each(WIDTHS)('copy button layout at %i px', (width) => {
     }
   })
 
-  it('never overlaps the first line of code (reserved top band of about 2.5 rem)', async () => {
+  it('never overlaps the first line of code (reserved top band of 3.25 rem)', async () => {
     await page.viewport(width, 900)
     const blocks = mountBlocks()
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
     for (const block of Object.values(blocks)) {
       const pre = block.querySelector('pre')
-      expect(parseFloat(getComputedStyle(pre).paddingTop)).toBeCloseTo(2.5 * rem, 0)
+      expect(parseFloat(getComputedStyle(pre).paddingTop)).toBeCloseTo(3.25 * rem, 0)
       const button = block.querySelector('[data-test="code-copy"]').getBoundingClientRect()
       const line = firstLineRect(block)
       expect(intersects(button, line)).toBe(false)
@@ -140,8 +140,100 @@ describe.each(WIDTHS)('copy button layout at %i px', (width) => {
     expect(document.elementFromPoint((after.left + after.right) / 2, (after.top + after.bottom) / 2)).toBe(button)
 
     await userEvent.click(button)
-    await expect.poll(() => button.textContent).toBe('Copied!')
+    await expect.poll(() => block.querySelector('[data-test="code-copy-status"]').textContent).toBe('Copied!')
     expect(await navigator.clipboard.readText()).toBe(LONG_LINE)
+  })
+})
+
+/** Luminance relative WCAG d'une couleur CSS rgb()/rgba() calculée. */
+function luminance(color) {
+  const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map((v) => {
+    const c = Number(v) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+describe('copy button accessibility in a real browser (story #107)', () => {
+  it('offers a touch target of at least 44 x 44 px at 375 px, above the first line of code', async () => {
+    await page.viewport(375, 900)
+    const blocks = mountBlocks()
+    for (const block of Object.values(blocks)) {
+      const button = block.querySelector('[data-test="code-copy"]').getBoundingClientRect()
+      expect(button.width).toBeGreaterThanOrEqual(44)
+      expect(button.height).toBeGreaterThanOrEqual(44)
+      const line = firstLineRect(block)
+      expect(intersects(button, line)).toBe(false)
+      expect(button.bottom).toBeLessThanOrEqual(line.top)
+      expect(button.right).toBeLessThanOrEqual(window.innerWidth)
+    }
+  })
+
+  it('has a contrast of at least 4.5:1 against the background of the block (text, border and messages)', async () => {
+    await page.viewport(375, 900)
+    const { oneLine: block } = mountBlocks()
+    const background = getComputedStyle(block.querySelector('pre')).backgroundColor
+    const button = block.querySelector('[data-test="code-copy"]')
+    const style = getComputedStyle(button)
+    expect(style.opacity).toBe('1')
+    expect(contrast(style.color, style.backgroundColor)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(style.color, background)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(style.borderTopColor, background)).toBeGreaterThanOrEqual(4.5)
+    const status = block.querySelector('[data-test="code-copy-status"]')
+    for (const state of [undefined, 'copied', 'failed']) {
+      if (state) status.dataset.state = state
+      expect(contrast(getComputedStyle(status).color, background)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('shows a visible focus ring with the keyboard, and Enter copies like a click', async () => {
+    await page.viewport(375, 900)
+    const { oneLine: block } = mountBlocks()
+    const button = block.querySelector('[data-test="code-copy"]')
+    const status = block.querySelector('[data-test="code-copy-status"]')
+    await navigator.clipboard.writeText('nothing yet')
+    await userEvent.tab()
+    expect(document.activeElement).toBe(button)
+    expect(button.matches(':focus-visible')).toBe(true)
+    const focused = getComputedStyle(button)
+    expect(focused.outlineStyle).toBe('solid')
+    expect(parseFloat(focused.outlineWidth)).toBeGreaterThanOrEqual(2)
+    expect(contrast(focused.outlineColor, getComputedStyle(block.querySelector('pre')).backgroundColor)).toBeGreaterThanOrEqual(4.5)
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => status.textContent).toBe('Copied!')
+    expect(await navigator.clipboard.readText()).toBe(ONE_LINE)
+    expect(status.getAttribute('aria-live')).toBe('polite')
+  })
+
+  it('shows the failure message inside the top band at 375 px when the clipboard is refused', async () => {
+    await page.viewport(375, 900)
+    const clipboard = navigator.clipboard
+    const original = clipboard.writeText
+    clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'))
+    const execCommand = document.execCommand
+    document.execCommand = () => false
+    try {
+      const { oneLine: block } = mountBlocks()
+      const button = block.querySelector('[data-test="code-copy"]')
+      const status = block.querySelector('[data-test="code-copy-status"]')
+      await userEvent.click(button)
+      await expect.poll(() => status.textContent).toBe('Copy failed, select the code manually')
+      const box = status.getBoundingClientRect()
+      // message entièrement lisible (pas tronqué), sans recouvrir le bouton ni la première ligne de code
+      expect(status.scrollWidth).toBeLessThanOrEqual(status.clientWidth)
+      expect(status.scrollHeight).toBeLessThanOrEqual(status.clientHeight)
+      expect(intersects(box, button.getBoundingClientRect())).toBe(false)
+      expect(box.bottom).toBeLessThanOrEqual(firstLineRect(block).top)
+      if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/copy-failed-375.png` })
+    } finally {
+      clipboard.writeText = original
+      document.execCommand = execCommand
+    }
   })
 })
 

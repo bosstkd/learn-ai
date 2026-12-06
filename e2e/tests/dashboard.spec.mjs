@@ -139,12 +139,16 @@ test('the Copy button of a course code example puts the raw code in the real cli
       expect(expected.trim().length).toBeGreaterThan(0)
 
       await page.evaluate(() => navigator.clipboard.writeText('nothing copied yet'))
+      await expect(button).toHaveAttribute('aria-label', 'Copy code')
+      const status = block.locator('[data-test="code-copy-status"]')
+      await expect(status).toHaveAttribute('aria-live', 'polite')
       await button.click()
-      await expect(button).toHaveText('Copied!')
-      await expect(button).toHaveAttribute('data-state', 'copied')
+      await expect(status).toHaveText('Copied!')
+      await expect(status).toHaveAttribute('data-state', 'copied')
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected)
-      // retour au libellé après 2 s
-      await expect(button).toHaveText('Copy', { timeout: 5_000 })
+      // message effacé après 2 s, le bouton garde son libellé
+      await expect(status).toHaveText('', { timeout: 5_000 })
+      await expect(button).toHaveText('Copy')
     } finally {
       await context.close()
     }

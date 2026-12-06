@@ -180,9 +180,9 @@ export const messages = {
     'duration.exam': '{duration} exam',
 
     'markdown.copyCode': 'Copy',
-    'markdown.copyCodeLabel': 'Copy this code to the clipboard',
+    'markdown.copyCodeLabel': 'Copy code',
     'markdown.copied': 'Copied!',
-    'markdown.copyFailed': 'Copy failed',
+    'markdown.copyFailed': 'Copy failed, select the code manually',
 
     'course.loading': 'Loading the course…',
     'course.duration': 'Estimated duration: {duration}',

@@ -41,7 +41,7 @@ describe('CodeBlock', () => {
     expect(block.get('pre').find('button').exists()).toBe(false)
     expect(button.text()).toBe('Copy')
     expect(button.attributes('type')).toBe('button')
-    expect(button.attributes('aria-label')).toBe('Copy this code to the clipboard')
+    expect(button.attributes('aria-label')).toBe('Copy code')
     expect(block.get('pre code.language-python').text()).toBe('x = 1')
   })
 
@@ -51,7 +51,7 @@ describe('CodeBlock', () => {
     await wrapper.get('[data-test="code-copy"]').trigger('click')
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith(TRICKY)
-    expect(wrapper.get('[data-test="code-copy"]').text()).toBe('Copied!')
+    expect(wrapper.get('[data-test="code-copy-status"]').text()).toBe('Copied!')
     expect(wrapper.emitted('copied')[0]).toEqual([TRICKY])
   })
 
@@ -70,7 +70,115 @@ describe('CodeBlock', () => {
     await wrapper.get('[data-test="code-copy"]').trigger('click')
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith('')
-    expect(wrapper.get('[data-test="code-copy"]').text()).toBe('Copied!')
+    expect(wrapper.get('[data-test="code-copy-status"]').text()).toBe('Copied!')
+  })
+})
+
+describe('CodeBlock accessibility and feedback (story #107)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  const status = (wrapper) => wrapper.get('[data-test="code-copy-status"]')
+
+  it('has the accessible name "Copy code" and a polite live region, empty at rest', () => {
+    const wrapper = mount(CodeBlock, { props: { code: 'x = 1\n' } })
+    const button = wrapper.get('[data-test="code-copy"]')
+    expect(button.attributes('aria-label')).toBe('Copy code')
+    // le texte visible « Copy » est contenu dans le nom accessible (WCAG 2.5.3)
+    expect(button.attributes('aria-label')).toContain(button.text())
+    expect(status(wrapper).attributes('aria-live')).toBe('polite')
+    expect(status(wrapper).attributes('role')).toBe('status')
+    expect(status(wrapper).text()).toBe('')
+    // la région est hors du bouton : l'annonce ne change pas le nom du bouton
+    expect(button.element.contains(status(wrapper).element)).toBe(false)
+  })
+
+  it('copies when Enter is pressed, exactly like a click', async () => {
+    const wrapper = mount(CodeBlock, { props: { code: 'print(1)\n' } })
+    await wrapper.get('[data-test="code-copy"]').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText).toHaveBeenCalledWith('print(1)\n')
+    expect(status(wrapper).text()).toBe('Copied!')
+    expect(wrapper.emitted('copied')).toHaveLength(1)
+  })
+
+  it('shows "Copied!" in the live region for 2 seconds, then clears it', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(CodeBlock, { props: { code: 'a\n' } })
+    await wrapper.get('[data-test="code-copy"]').trigger('click')
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('Copied!')
+    expect(status(wrapper).attributes('data-state')).toBe('copied')
+    vi.advanceTimersByTime(1999)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('Copied!')
+    vi.advanceTimersByTime(1)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('')
+    expect(status(wrapper).attributes('data-state')).toBeUndefined()
+  })
+
+  it('tells how to recover when the clipboard is refused', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError')) } })
+    document.execCommand = vi.fn(() => false)
+    try {
+      const wrapper = mount(CodeBlock, { props: { code: 'a\n' } })
+      await wrapper.get('[data-test="code-copy"]').trigger('click')
+      await flushPromises()
+      expect(status(wrapper).text()).toBe('Copy failed, select the code manually')
+      expect(status(wrapper).attributes('data-state')).toBe('failed')
+      expect(status(wrapper).attributes('aria-live')).toBe('polite')
+      expect(wrapper.emitted('copied')).toBeUndefined()
+    } finally {
+      delete document.execCommand
+    }
+  })
+
+  it('a quick double click shows a single message and restarts its 2 second delay', async () => {
+    vi.useFakeTimers()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mount(CodeBlock, { props: { code: 'a\n' }, attachTo: document.body })
+    const button = wrapper.get('[data-test="code-copy"]')
+    await button.trigger('click')
+    await flushPromises()
+    vi.advanceTimersByTime(1500)
+    await button.trigger('click')
+    await button.trigger('click') // double clic rapide : deux copies en cours en même temps
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledTimes(3)
+    expect(wrapper.findAll('[data-test="code-copy-status"]')).toHaveLength(1)
+    expect(status(wrapper).text()).toBe('Copied!')
+    // le délai repart de zéro au dernier clic : toujours affiché 1,9 s après
+    vi.advanceTimersByTime(1900)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('Copied!')
+    vi.advanceTimersByTime(100)
+    await flushPromises()
+    expect(status(wrapper).text()).toBe('')
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('ignores the result of a copy overtaken by a newer one', async () => {
+    let rejectFirst
+    const clipboard = vi.fn()
+      .mockImplementationOnce(() => new Promise((_, reject) => { rejectFirst = reject }))
+      .mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: clipboard } })
+    document.execCommand = vi.fn(() => false)
+    try {
+      const wrapper = mount(CodeBlock, { props: { code: 'a\n' } })
+      await wrapper.get('[data-test="code-copy"]').trigger('click')
+      await wrapper.get('[data-test="code-copy"]').trigger('click')
+      await flushPromises()
+      expect(status(wrapper).text()).toBe('Copied!')
+      rejectFirst(new Error('denied'))
+      await flushPromises()
+      expect(status(wrapper).text()).toBe('Copied!')
+    } finally {
+      delete document.execCommand
+    }
   })
 })
 
