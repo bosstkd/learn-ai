@@ -129,3 +129,26 @@ describe('RoadmapStep — prerequisite modules', () => {
     expect(mount(RoadmapStep, { props: { step: legacy } }).find('[data-test="step-requires"]').exists()).toBe(false)
   })
 })
+
+// Story #53 : un module affiche chacun des quatre statuts (libellé, classe de couleur, pastille, verrou).
+describe('RoadmapStep — one rendering per status', () => {
+  const cases = [
+    { status: 'LOCKED', label: 'Locked', css: 'locked', marker: '3', lockedHelp: true },
+    { status: 'AVAILABLE', label: 'Available', css: 'available', marker: '3', lockedHelp: false },
+    { status: 'IN_PROGRESS', label: 'In progress', css: 'in-progress', marker: '3', lockedHelp: false },
+    { status: 'VALIDATED', label: 'Validated', css: 'validated', marker: '✓', lockedHelp: false }
+  ]
+
+  it.each(cases)('renders a $status module', ({ status, label, css, marker, lockedHelp }) => {
+    const step = { ...lockedStep, status, missingPrerequisites: status === 'LOCKED' ? lockedStep.missingPrerequisites : [] }
+    const wrapper = mount(RoadmapStep, { props: { step } })
+    expect(wrapper.attributes('data-status')).toBe(status)
+    expect(wrapper.classes()).toContain(`step--${css}`)
+    const badge = wrapper.get('[data-test="step-status"]')
+    expect(badge.text()).toBe(label)
+    expect(badge.classes()).toContain(`badge--${css}`)
+    expect(wrapper.get('.step-marker').text()).toBe(marker)
+    expect(wrapper.find('[data-test="prerequisites-toggle"]').exists()).toBe(lockedHelp)
+    expect(wrapper.get('[data-test="step-title"]').text()).toBe('Step 3 · Machine Learning')
+  })
+})

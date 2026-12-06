@@ -18,7 +18,7 @@
 #                  Debian/Ubuntu ou macOS), sinon sauté avec la raison. E2E=1 : exigé (échec si impossible) ;
 #                  E2E=0 : sauté. E2E_STACK=docker : même scénario sur la pile Docker complète (comme la CI).
 # BROWSER_TESTS=auto (défaut) : tests de mise en page du front dans un vrai Chromium (mode navigateur de Vitest,
-#                  scripts/browser-tests.sh : bouton « Copy » des blocs de code à 1280 et 375 px ; ~10 s) dès que
+#                  scripts/browser-tests.sh : bouton « Copy » et roadmap (story #53) à 1280 et 375 px ; ~10 s) dès que
 #                  la plate-forme le permet (« scripts/browser-tests.sh --supported »), sinon sautés avec la raison ;
 #                  1 : exigés ; 0 : sautés. Toujours exécutés par la CI (image Playwright).
 set -euo pipefail

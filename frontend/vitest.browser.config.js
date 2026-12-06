@@ -9,6 +9,8 @@ const { test: _jsdomTests, ...vite } = viteConfig
 
 export default defineConfig({
   ...vite,
+  // pré-optimisées d'emblée : sinon Vite recharge le test à leur découverte (page complète, story #53)
+  optimizeDeps: { ...vite.optimizeDeps, include: [...(vite.optimizeDeps?.include ?? []), 'vue-router', 'pinia'] },
   test: {
     include: ['tests-browser/**/*.browser.test.js'],
     browser: {

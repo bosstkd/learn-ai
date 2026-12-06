@@ -193,3 +193,18 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
 .takeaways-section { background: #fff; border-radius: 8px; padding: 1rem 1.5rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); margin-bottom: 1rem; }
 .takeaways-section-title { margin: 0; font-size: 1.1rem; }
 .takeaways-section .key-takeaways { margin-top: 0.75rem; }
+/* Roadmap lisible sur mobile (story #53, vérifié à 375 px par tests-browser/RoadmapLayout.browser.test.js) :
+   rien ne déborde, la barre du haut passe à la ligne, l'en-tête d'étape et les cours s'empilent. */
+.step-body { min-width: 0; overflow-wrap: anywhere; }
+.topbar { flex-wrap: wrap; gap: 0.5rem; }
+.topbar-nav { flex-wrap: wrap; min-width: 0; }
+.topbar-user { overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 600px) {
+  .topbar { padding: 0.6rem 1rem; }
+  .content { margin-top: 1rem; padding: 0 0.75rem; }
+  .step { gap: 0.6rem; }
+  .step-body { padding: 0.85rem 0.9rem; }
+  .step-header { flex-wrap: wrap; gap: 0.4rem; }
+  .course { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+  .course-meta { flex-wrap: wrap; }
+}

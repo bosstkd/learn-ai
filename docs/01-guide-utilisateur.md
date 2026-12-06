@@ -148,6 +148,8 @@ La position est enregistrée à chaque changement de section (boutons **Next →
 
 Le titre d'un cours débloqué est un lien : cliquez dessus pour l'ouvrir (voir « Suivre un cours »). Le contenu d'un cours verrouillé n'est pas accessible, même en saisissant directement son adresse : le serveur refuse l'accès tant que les prérequis ne sont pas validés. La roadmap et le pourcentage sont rechargés à chaque ouverture de la page : ils tiennent compte des derniers cours validés.
 
+Sur téléphone (dès 375 px de large), la page reste lisible sans défilement horizontal : la barre du haut passe sur deux lignes, le statut d'une étape se place sous son titre si la place manque, et la durée et le statut de chaque cours s'affichent sous son titre. Captures : `captures/roadmap-375.png`, `captures/roadmap-locked-375.png`, `captures/roadmap-1280.png`.
+
 Si la roadmap ne peut pas être chargée, un message d'erreur s'affiche avec un bouton **Retry** pour réessayer. Si votre session a expiré, vous êtes renvoyé vers la page **Log in**.
 
 ## Suivre un cours
