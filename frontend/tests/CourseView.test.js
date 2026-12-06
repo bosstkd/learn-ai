@@ -13,7 +13,7 @@ function serveCourse(fetchMock, course = sampleCourse(), recall = null) {
   let status = course.status
   fetchMock.mockImplementation((url, options = {}) => {
     // Question de rappel de fin de section (story #56) : aucune par défaut (404).
-    if (/\/recall$/.test(url)) {
+    if (/\/recall(\/skip)?$/.test(url)) {
       return recall ? recall(url, options) : jsonResponse(404, { message: 'No recall question for this section.', errors: {} })
     }
     if (/\/api\/progress\//.test(url)) {
@@ -528,11 +528,15 @@ describe('CourseView', () => {
     expect(auth.user).not.toBeNull()
   })
 
-  describe('quick recall question (story #56)', () => {
-    const recallServer = (answeredBefore = false) => (url, options) => {
-      const section = Number(url.match(/sections\/(\d+)\/recall$/)[1])
-      if (options.method === 'POST') return jsonResponse(200, sampleRecallResult(false, { section }))
-      return jsonResponse(200, sampleRecall({ section, answeredBefore }))
+  describe('quick recall quiz (story #56/#28)', () => {
+    const recallServer = (overrides = {}) => (url, options) => {
+      const section = Number(url.match(/sections\/(\d+)\/recall/)[1])
+      if (/\/skip$/.test(url)) return jsonResponse(200, { courseId: 'python-basics', section, skippedQuestionIds: JSON.parse(options.body).questionIds, skippedAt: '2026-12-06T10:00:00Z' })
+      if (options.method === 'POST') {
+        const { questionId } = JSON.parse(options.body)
+        return jsonResponse(200, sampleRecallResult(false, { section, questionId }))
+      }
+      return jsonResponse(200, sampleRecall({ section, ...overrides }))
     }
 
     it('asks it after the key takeaways and before moving on to the next section', async () => {
@@ -545,28 +549,48 @@ describe('CourseView', () => {
       expect(html.indexOf('section-recall')).toBeGreaterThan(html.indexOf('key-takeaways'))
       expect(html.indexOf('section-recall')).toBeLessThan(html.indexOf('next-section'))
 
-      // « Next » montre la question tant qu'elle n'a pas de réponse.
+      // « Next » montre le quiz tant qu'il n'est ni terminé ni passé.
       await wrapper.get('[data-test="next-section"]').trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.query.section).toBeUndefined()
-      expect(wrapper.get('[data-test="recall-required"]').text()).toBe('Answer the quick recall question before moving on to the next section.')
+      expect(wrapper.get('[data-test="recall-required"]').text()).toBe('Answer or skip the quick quiz before moving on to the next section.')
 
-      await wrapper.get('[data-test="recall-option-a"]').setValue(true)
-      await wrapper.get('[data-test="recall-form"]').trigger('submit')
+      await wrapper.get('[data-test="recall-option-why-a"]').setValue(true)
+      await wrapper.get('[data-test="recall-form-why"]').trigger('submit')
       await flushPromises()
-      expect(wrapper.get('[data-test="recall-expected"]').text()).toContain('Its libraries')
+      expect(wrapper.get('[data-test="recall-expected-why"]').text()).toContain('Its libraries')
+      expect(wrapper.find('[data-test="recall-required"]').exists()).toBe(true) // une question reste
+
+      await wrapper.get('[data-test="recall-option-braces-true"]').setValue(true)
+      await wrapper.get('[data-test="recall-form-braces"]').trigger('submit')
+      await flushPromises()
       expect(wrapper.find('[data-test="recall-required"]').exists()).toBe(false)
 
       await wrapper.get('[data-test="next-section"]').trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.query.section).toBe('2')
       expect(fetchMock.mock.calls.map((c) => c[0])).toContain('/api/courses/python-basics/sections/2/recall')
-      expect(wrapper.find('[data-test="recall-feedback"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="recall-summary"]').exists()).toBe(false)
     })
 
-    it('lets the learner move on when the section recall was answered on a previous visit', async () => {
+    it('lets the learner skip the quiz, records it, then move on', async () => {
       loginAs()
-      serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer(true))
+      serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer())
+      const { wrapper, router } = await openCourse()
+      await flushPromises()
+      await wrapper.get('[data-test="recall-skip"]').trigger('click')
+      await flushPromises()
+      const skip = fetchMock.mock.calls.find((c) => c[0].endsWith('/recall/skip'))
+      expect(skip[0]).toBe('/api/courses/python-basics/sections/1/recall/skip')
+      expect(JSON.parse(skip[1].body)).toEqual({ questionIds: ['why', 'braces'] })
+      await wrapper.get('[data-test="next-section"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.section).toBe('2')
+    })
+
+    it('lets the learner move on when the section quiz was answered on a previous visit', async () => {
+      loginAs()
+      serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer({ answeredBefore: true }))
       const { wrapper, router } = await openCourse()
       await flushPromises()
       expect(wrapper.find('[data-test="section-recall"]').exists()).toBe(true)
@@ -576,4 +600,3 @@ describe('CourseView', () => {
     })
   })
 })
-

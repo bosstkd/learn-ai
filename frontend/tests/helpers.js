@@ -228,23 +228,33 @@ export function sampleFlashcards(overrides = {}) {
   }
 }
 
-/** Question de rappel de fin de section (story #56), telle que servie par GET .../sections/{n}/recall. */
+/** Mini-quiz de fin de section (story #56/#28), tel que servi par GET .../sections/{n}/recall : un choix + un vrai/faux. */
 export function sampleRecall(overrides = {}) {
   return {
     courseId: 'python-basics',
     section: 1,
     sectionTitle: 'Why Python',
-    question: {
-      id: 'why',
-      prompt: 'Why is Python the main language of AI engineering?',
-      type: 'CHOICE',
-      options: [
-        { id: 'a', label: 'It is the fastest language' },
-        { id: 'b', label: 'Its libraries, such as `numpy`' }
-      ]
-    },
+    questions: [
+      {
+        id: 'why',
+        prompt: 'Why is Python the main language of AI engineering?',
+        type: 'CHOICE',
+        options: [
+          { id: 'a', label: 'It is the fastest language' },
+          { id: 'b', label: 'Its libraries, such as `numpy`' }
+        ]
+      },
+      {
+        id: 'braces',
+        prompt: 'Python uses braces to delimit blocks.',
+        type: 'TRUE_FALSE',
+        options: [{ id: 'true', label: 'True' }, { id: 'false', label: 'False' }]
+      }
+    ],
     answeredBefore: false,
+    skippedBefore: false,
     questionsInSection: 2,
+    countsTowardsExam: false,
     ...overrides
   }
 }

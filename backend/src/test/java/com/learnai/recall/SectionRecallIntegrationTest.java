@@ -46,6 +46,8 @@ import org.springframework.test.web.servlet.ResultActions;
 /**
  * Story #56 : question de rappel de fin de section, correction immédiate, réponse enregistrée et reportée en SM-2.
  * Story #110 : questions de la banque de RAPPEL (séparée de l'examen), options mélangées.
+ * Story #28 : mini-quiz de 2 à 3 questions, hors score d'examen, que l'apprenant peut passer (choix enregistré),
+ * statistiques.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -81,6 +83,12 @@ class SectionRecallIntegrationTest {
     private SectionRecallAnswerRepository answers;
 
     @Autowired
+    private SectionRecallSkipRepository skips;
+
+    @Autowired
+    private com.learnai.exam.ExamAttemptRepository attempts;
+
+    @Autowired
     private MongoTemplate mongo;
 
     @Autowired
@@ -95,6 +103,7 @@ class SectionRecallIntegrationTest {
         progress.deleteAll();
         states.deleteAll();
         answers.deleteAll();
+        skips.deleteAll();
         mongo.remove(new Query(), FlashcardStateBackups.COLLECTION);
         mongo.remove(new Query(), NewCardQuota.Counter.class);
         MvcResult registered = Accounts.register(mvc, mailer, "recall@example.com", "secret123456");
@@ -102,7 +111,15 @@ class SectionRecallIntegrationTest {
         token = Sessions.token(registered);
     }
 
+    /** Première question du quiz (ordre de présentation). */
     private JsonNode question(int section) throws Exception {
+        JsonNode quiz = quiz(section);
+        com.fasterxml.jackson.databind.node.ObjectNode q = quiz.deepCopy();
+        q.set("question", quiz.at("/questions/0"));
+        return q;
+    }
+
+    private JsonNode quiz(int section) throws Exception {
         MvcResult r = mvc.perform(get(URL + section + "/recall").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk()).andReturn();
         return json.readTree(r.getResponse().getContentAsString());
@@ -114,6 +131,19 @@ class SectionRecallIntegrationTest {
         body.put("answer", answer);
         return mvc.perform(post(URL + section + "/recall").cookie(Sessions.cookie(token))
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    private ResultActions skip(int section, java.util.List<String> questionIds) throws Exception {
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("questionIds", questionIds);
+        return mvc.perform(post(URL + section + "/recall/skip").cookie(Sessions.cookie(token))
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    private static java.util.List<String> ids(JsonNode quiz) {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        quiz.get("questions").forEach(q -> ids.add(q.get("id").asText()));
+        return ids;
     }
 
     @Autowired
@@ -278,6 +308,79 @@ class SectionRecallIntegrationTest {
                 .andExpect(jsonPath("$.message").value("This recall question is no longer current, please reload it."));
         assertThat(answers.count()).isZero();
         assertThat(states.count()).isZero();
+    }
+
+    /** Story #28 : 2 à 3 questions par section, sans réponses, hors score d'examen. */
+    @Test
+    void everySectionAsksAQuizOfTwoToThreeQuestionsThatNeverCountsTowardsTheExam() throws Exception {
+        int sections = readings.sectionTitles(COURSE).size();
+        for (int section = 1; section <= sections; section++) {
+            JsonNode quiz = quiz(section);
+            assertThat(quiz.get("questions").size()).isBetween(SectionRecallService.QUIZ_MIN_QUESTIONS,
+                    SectionRecallService.QUIZ_MAX_QUESTIONS);
+            assertThat(ids(quiz)).doesNotHaveDuplicates();
+            assertThat(quiz.get("countsTowardsExam").asBoolean()).isFalse();
+            assertThat(quiz.toString()).doesNotContain("correctOptionId").doesNotContain("explanation");
+        }
+        JsonNode quiz = quiz(1);
+        for (JsonNode q : quiz.get("questions")) {
+            answer(1, q.get("id").asText(), q.at("/options/0/id").asText()).andExpect(status().isOk());
+        }
+        assertThat(attempts.count()).as("no exam attempt is recorded").isZero();
+        mvc.perform(get("/api/exams/" + COURSE + "/attempts").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.attempts").value(0));
+    }
+
+    /** Story #28 : passer le quiz est permis et enregistré ; sans effet sur la répétition espacée. */
+    @Test
+    void skippingTheQuizIsRecorded() throws Exception {
+        JsonNode quiz = quiz(1);
+        assertThat(quiz.get("skippedBefore").asBoolean()).isFalse();
+        // Une question répondue, l'autre passée.
+        java.util.List<String> ids = ids(quiz);
+        answer(1, ids.get(0), quiz.at("/questions/0/options/0/id").asText()).andExpect(status().isOk());
+        skip(1, ids.subList(1, ids.size())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.section").value(1))
+                .andExpect(jsonPath("$.skippedQuestionIds[0]").value(ids.get(1)))
+                .andExpect(jsonPath("$.skippedAt").exists());
+
+        assertThat(skips.findByUserIdAndCourseId(userId, COURSE)).singleElement().satisfies(s -> {
+            assertThat(s.section()).isEqualTo(1);
+            assertThat(s.questionIds()).containsExactlyElementsOf(ids.subList(1, ids.size()));
+        });
+        assertThat(states.count()).as("only the answered question is scheduled").isEqualTo(1);
+        assertThat(quiz(1).get("skippedBefore").asBoolean()).isTrue();
+        assertThat(quiz(2).get("skippedBefore").asBoolean()).isFalse();
+
+        // Statistiques du cours.
+        mvc.perform(get("/api/courses/" + COURSE + "/recall/stats").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courseId").value(COURSE))
+                .andExpect(jsonPath("$.sections.length()").value(readings.sectionTitles(COURSE).size()))
+                .andExpect(jsonPath("$.sections[0].section").value(1))
+                .andExpect(jsonPath("$.sections[0].answered").value(1))
+                .andExpect(jsonPath("$.sections[0].skippedQuestions").value(ids.size() - 1))
+                .andExpect(jsonPath("$.sections[0].skippedQuizzes").value(1))
+                .andExpect(jsonPath("$.sections[1].answered").value(0))
+                .andExpect(jsonPath("$.sections[1].accuracyPercent").doesNotExist())
+                .andExpect(jsonPath("$.totals.answered").value(1))
+                .andExpect(jsonPath("$.totals.skippedQuizzes").value(1));
+    }
+
+    @Test
+    void invalidSkipsAreRefused() throws Exception {
+        skip(1, java.util.List.of()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.questionIds").exists());
+        mvc.perform(post(URL + "1/recall/skip").cookie(Sessions.cookie(token)).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andExpect(status().isBadRequest());
+        skip(2, java.util.List.of(first(1).id())).andExpect(status().isConflict());
+        skip(99, java.util.List.of(first(1).id())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/courses/ml-fundamentals/sections/1/recall/skip").cookie(Sessions.cookie(token))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"questionIds\":[\"x\"]}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/courses/ml-fundamentals/recall/stats").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden());
+        assertThat(skips.count()).isZero();
     }
 
     @Test

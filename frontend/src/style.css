@@ -200,6 +200,10 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
 .section-recall-title { margin: 0 0 0.25rem; font-size: 1.05rem; }
 .section-recall form { margin-top: 0.5rem; }
 .recall-required { color: #9a3412; }
+.recall-question { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid #fde68a; }
+.recall-question-number { font-weight: 600; }
+.recall-summary { font-weight: 600; margin: 0.75rem 0 0.25rem; }
+.recall-skip { margin-top: 0.75rem; background: #fff; color: #713f12; border: 1px solid #a16207; }
 /* Roadmap lisible sur mobile (story #53, vérifié à 375 px par tests-browser/RoadmapLayout.browser.test.js) :
    rien ne déborde, la barre du haut passe à la ligne, l'en-tête d'étape et les cours s'empilent. */
 .step-body { min-width: 0; overflow-wrap: anywhere; }

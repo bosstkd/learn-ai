@@ -76,14 +76,13 @@
           <h2 :id="`section-title-${current.order}`" data-test="section-title">{{ current.title }}</h2>
           <MarkdownContent :source="current.markdown" @rendered="restoreScroll" />
           <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
-          <!-- Question de rappel (story #56), après les points clés et avant de passer à la section suivante. -->
+          <!-- Mini-quiz de rappel (story #56/#28), après les points clés et avant de passer à la section suivante. -->
           <SectionRecall
             ref="recallEl"
             :key="`${course.id}-${current.order}`"
             :course-id="course.id"
             :section="current.order"
             @update:pending="recallPending = $event"
-            @answered="recallBlocked = false"
           />
 
           <div v-if="isLast" class="course-end" data-test="course-end">

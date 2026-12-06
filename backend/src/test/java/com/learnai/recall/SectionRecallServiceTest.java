@@ -66,6 +66,35 @@ class SectionRecallServiceTest {
         assertThat(SectionRecallService.choose(List.of(), List.of())).isEmpty();
     }
 
+    /** Story #28 : quiz = les premières questions dans l'ordre de choose, au plus max. */
+    @Test
+    void theQuizTakesUpToThreeQuestionsInChoiceOrder() {
+        List<Question> qs = List.of(choice("q1", 1), choice("q2", 1), choice("q3", 1), choice("q4", 1));
+        assertThat(SectionRecallService.quiz(qs, List.of(), SectionRecallService.QUIZ_MAX_QUESTIONS))
+                .extracting(Question::id).containsExactly("q1", "q2", "q3");
+        assertThat(SectionRecallService.quiz(qs, List.of(answered("q1", false, 0), answered("q2", true, 1)), 3))
+                .extracting(Question::id).containsExactly("q3", "q4", "q1");
+        assertThat(SectionRecallService.quiz(qs.subList(0, 2), List.of(), 3)).hasSize(2);
+        assertThat(SectionRecallService.quiz(List.of(), List.of(), 3)).isEmpty();
+    }
+
+    @Test
+    void statsCountAnswersAndSkipsPerExistingSection() {
+        Map<Integer, String> titles = new java.util.LinkedHashMap<>();
+        titles.put(2, "Two");
+        titles.put(1, "One");
+        Instant at = Instant.parse("2026-12-01T10:00:00Z");
+        List<SectionRecallAnswer> answers = List.of(answered("q1", true, 0), answered("q2", false, 1),
+                answered("q3", true, 2), new SectionRecallAnswer(null, "u", "c", 9, "gone", "a", true, at));
+        List<SectionRecallSkip> skipped = List.of(new SectionRecallSkip(null, "u", "c", 2, List.of("x", "y"), at),
+                new SectionRecallSkip(null, "u", "c", 7, List.of("z"), at));
+        RecallStats stats = SectionRecallService.stats("c", titles, answers, skipped);
+        assertThat(stats.sections()).extracting(RecallStats.SectionStats::section).containsExactly(1, 2);
+        assertThat(stats.sections().get(0)).isEqualTo(new RecallStats.SectionStats(1, "One", 3, 2, 0, 0, 66));
+        assertThat(stats.sections().get(1)).isEqualTo(new RecallStats.SectionStats(2, "Two", 0, 0, 2, 1, null));
+        assertThat(stats.totals()).isEqualTo(new RecallStats.Totals(3, 2, 2, 1, 66));
+    }
+
     @Test
     void validatesAndLabelsAnswers() {
         Question q = choice("q1", 1);

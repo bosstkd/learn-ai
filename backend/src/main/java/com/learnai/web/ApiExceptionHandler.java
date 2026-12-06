@@ -269,7 +269,11 @@ public class ApiExceptionHandler {
     /** 400 : réponse de rappel absente ou invalide ({@code errors.answer} ou {@code errors.questionId}). */
     @ExceptionHandler(com.learnai.recall.InvalidRecallAnswerException.class)
     public ResponseEntity<ApiError> handleInvalidRecall(com.learnai.recall.InvalidRecallAnswerException e) {
-        String message = "answer".equals(e.getField()) ? "Please give an answer." : "Unknown question.";
+        String message = switch (e.getField()) {
+            case "answer" -> "Please give an answer.";
+            case "questionIds" -> "List the questions you skip.";
+            default -> "Unknown question.";
+        };
         return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of(e.getField(), message)));
     }
 }

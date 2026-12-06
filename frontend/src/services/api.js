@@ -320,8 +320,9 @@ export function reviewFlashcard(cardId, rating) {
 }
 
 /**
- * Question de rappel de fin de section (story #56) : {courseId, section, sectionTitle, question: {id, prompt,
- * options, type, maxAnswerLength?}, answeredBefore, questionsInSection} ; 404 si la section n'en a pas.
+ * Mini-quiz de fin de section (story #56/#28) : {courseId, section, sectionTitle, questions: [{id, prompt,
+ * options, type, maxAnswerLength?}] (2 à 3), answeredBefore, skippedBefore, questionsInSection,
+ * countsTowardsExam: false} ; 404 si la section n'a pas de question de rappel.
  */
 export function getSectionRecall(courseId, section) {
   return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall`)
@@ -335,6 +336,13 @@ export function getSectionRecall(courseId, section) {
 export function answerSectionRecall(courseId, section, questionId, answer) {
   return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall`, {
     method: 'POST', body: JSON.stringify({ questionId, answer }), headers: timeZoneHeaders()
+  })
+}
+
+/** Passer le mini-quiz (story #28) : questions laissées sans réponse ; le choix est enregistré. 409 si le quiz a changé. */
+export function skipSectionRecall(courseId, section, questionIds) {
+  return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall/skip`, {
+    method: 'POST', body: JSON.stringify({ questionIds })
   })
 }
 

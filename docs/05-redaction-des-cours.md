@@ -42,7 +42,7 @@ Règles réponse courte : la réponse attendue tient en 1 à 3 mots et est ensei
 
 ## Questions de rappel de fin de section
 
-Après chaque section, l'application pose une question de rappel (encadré **Quick recall**). Ces questions forment une banque SÉPARÉE de l'examen : `backend/src/main/resources/recall/<courseId>.json`, jamais tirées à l'examen (l'apprenant ne voit donc avant l'examen aucune de ses questions). Format : celui d'une question d'examen, avec `section` obligatoire :
+Après chaque section, l'application pose un mini-quiz de 2 à 3 questions de rappel (encadré **Quick quiz**, hors score d'examen ; au plus 3 par visite, les autres tournent d'une visite à l'autre). Ces questions forment une banque SÉPARÉE de l'examen : `backend/src/main/resources/recall/<courseId>.json`, jamais tirées à l'examen (l'apprenant ne voit donc avant l'examen aucune de ses questions). Format : celui d'une question d'examen, avec `section` obligatoire :
 
 ```json
 {

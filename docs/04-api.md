@@ -502,19 +502,23 @@ Récapitulatif d'un cours : titre et points clés de chaque section, sans le Mar
 
 ## GET /api/courses/{courseId}/sections/{n}/recall
 
-Question de rappel de fin de section (rappel actif juste après la lecture). La question vient de la banque de RAPPEL du cours (`backend/src/main/resources/recall/<courseId>.json`), séparée de l'examen : aucune question de rappel n'est posée à l'examen. Elle est rattachée à la section `n` (champ `section`) ; ses options sont mélangées à chaque appel, comme à l'examen ; elle change d'une visite à l'autre : d'abord les questions jamais posées en rappel (ordre de la banque), puis celle ratée la dernière fois, puis la moins récemment posée. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`), puis 404 `Section not found.` ou 404 `No recall question for this section.`. Aucune écriture. Cookie de session requis.
+Mini-quiz de rappel actif de fin de section : 2 à 3 questions (toutes celles de la section si elle en a moins de 3 ; banques livrées : 2 par section, un choix et un vrai/faux). Les questions viennent de la banque de RAPPEL du cours (`backend/src/main/resources/recall/<courseId>.json`), séparée de l'examen : aucune question de rappel n'est posée à l'examen et le quiz n'entre JAMAIS dans le score de l'examen (`countsTowardsExam` toujours `false`). Elles sont rattachées à la section `n` (champ `section`) ; leurs options sont mélangées à chaque appel, comme à l'examen ; le quiz change d'une visite à l'autre quand la section a plus de 3 questions : d'abord les questions jamais posées en rappel (ordre de la banque), puis celles ratées la dernière fois, puis les moins récemment posées. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`), puis 404 `Section not found.` ou 404 `No recall question for this section.`. Aucune écriture. Cookie de session requis.
 
 ```json
 {
   "courseId": "python-basics", "section": 1, "sectionTitle": "Why Python for AI engineering",
-  "question": { "id": "s1-ecosystem", "prompt": "What makes Python the usual choice for AI work?", "type": "CHOICE",
-                "options": [{ "id": "c", "label": "Its scientific and machine learning libraries" }, "..."] },
-  "answeredBefore": false, "questionsInSection": 2
+  "questions": [
+    { "id": "s1-ecosystem", "prompt": "What makes Python the usual choice for AI work?", "type": "CHOICE",
+      "options": [{ "id": "c", "label": "Its scientific and machine learning libraries" }, "..."] },
+    { "id": "s1-speed", "prompt": "Python is chosen for AI because it is the fastest language.", "type": "TRUE_FALSE",
+      "options": [{ "id": "false", "label": "False" }, { "id": "true", "label": "True" }] }
+  ],
+  "answeredBefore": false, "skippedBefore": false, "questionsInSection": 2, "countsTowardsExam": false
 }
 ```
 
-- `question` : même format qu'une question d'examen, sans bonne réponse ni explication (`type` `CHOICE` ou `TRUE_FALSE` (options `true`/`false`) ; `SHORT_ANSWER` (`options` vide, `maxAnswerLength` 200) est accepté par le format mais la banque livrée n'en contient pas), options dans un ordre aléatoire.
-- `answeredBefore` : l'apprenant a déjà répondu à une question de rappel de cette section (l'interface ne retient alors plus le passage à la section suivante).
+- `questions` : même format qu'une question d'examen, sans bonne réponse ni explication (`type` `CHOICE` ou `TRUE_FALSE` (options `true`/`false`) ; `SHORT_ANSWER` (`options` vide, `maxAnswerLength` 200) est accepté par le format mais la banque livrée n'en contient pas), options dans un ordre aléatoire. Chaque question se corrige séparément (`POST` ci-dessous).
+- `answeredBefore` : l'apprenant a déjà répondu à une question de rappel de cette section ; `skippedBefore` : il a déjà passé le quiz de cette section. Dans les deux cas l'interface ne retient plus le passage à la section suivante.
 
 ## POST /api/courses/{courseId}/sections/{n}/recall
 
@@ -531,6 +535,35 @@ Corps : `{ "questionId": "s1-ecosystem", "answer": "b" }` (identifiant d'option,
 
 - `review.scheduled` : faux si rien n'a été reprogrammé (carte pas encore due et réponse juste, carte absente, révision simultanée) ; `intervalDays`/`dueAt` donnent alors l'échéance existante (ou null).
 - Erreurs : 400 `Invalid recall answer.` avec `errors.answer` (réponse vide, option inconnue, texte de plus de 200 caractères) ou `errors.questionId` (absent) ; 409 `This recall question is no longer current, please reload it.` (question qui n'est pas/plus rattachée à cette section) ; 400 `Invalid time zone.` ; mêmes 401/403/404 que `GET`. Rien n'est enregistré en cas d'erreur.
+
+## POST /api/courses/{courseId}/sections/{n}/recall/skip
+
+L'apprenant PASSE le mini-quiz de la section. Corps : `{ "questionIds": ["s1-speed"] }` = questions du quiz laissées sans réponse (au moins une). Le choix est ENREGISTRÉ (collection `section_recall_skips`, un document par choix, jamais modifié) pour les statistiques ; aucun effet sur la répétition espacée ni sur l'examen ; les questions passées restent « jamais posées » et reviennent en priorité à la visite suivante. Cookie de session requis.
+
+```json
+{ "courseId": "python-basics", "section": 1, "skippedQuestionIds": ["s1-speed"], "skippedAt": "2026-12-06T10:00:00Z" }
+```
+
+- Erreurs : 400 `Invalid recall answer.` avec `errors.questionIds` (liste absente ou vide) ; 409 `This recall question is no longer current, please reload it.` (une question n'est pas/plus de cette section) ; mêmes 401/403/404 que `GET .../recall`. Rien n'est enregistré en cas d'erreur.
+
+## GET /api/courses/{courseId}/recall/stats
+
+Statistiques des mini-quiz du cours pour l'apprenant connecté (réponses enregistrées et quiz passés). Même contrôle d'accès que le cours (401, 403, 404). Aucune écriture.
+
+```json
+{
+  "courseId": "python-basics",
+  "sections": [
+    { "section": 1, "sectionTitle": "Why Python for AI engineering", "answered": 1, "correct": 1,
+      "skippedQuestions": 1, "skippedQuizzes": 1, "accuracyPercent": 100 },
+    { "section": 2, "sectionTitle": "Variables and types", "answered": 0, "correct": 0,
+      "skippedQuestions": 0, "skippedQuizzes": 0, "accuracyPercent": null }
+  ],
+  "totals": { "answered": 1, "correct": 1, "skippedQuestions": 1, "skippedQuizzes": 1, "accuracyPercent": 100 }
+}
+```
+
+- Une ligne par section actuelle du cours (réponses d'une section disparue ignorées) ; `answered` compte chaque réponse (une question répondue à deux visites compte deux fois) ; `accuracyPercent` = `correct` x 100 / `answered` arrondi à l'entier inférieur, `null` sans réponse.
 
 ## POST /api/courses/{courseId}/start
 

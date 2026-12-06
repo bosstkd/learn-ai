@@ -19,6 +19,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.Random;
 import java.util.random.RandomGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +41,12 @@ import org.springframework.stereotype.Service;
  * <p>
  * Accès : comme le cours (404 cours inconnu, 403 verrouillé ; 1 lecture de structure + 1 de progression), puis
  * 404 {@code Section not found.} ou {@code No recall question for this section.}
+ * <p>
+ * Story #28 : MINI-QUIZ de {@link #QUIZ_MIN_QUESTIONS} à {@link #QUIZ_MAX_QUESTIONS} questions par section
+ * ({@link #quiz}, pur : les premières dans l'ordre de {@link #choose}), chacune corrigée dès sa réponse ; le quiz
+ * n'entre jamais dans le score de l'examen (banque séparée, aucune écriture de tentative d'examen). L'apprenant
+ * peut le PASSER ({@link #skip}) : choix enregistré ({@link SectionRecallSkip}) ; réponses et choix alimentent
+ * {@link #stats}.
  */
 @Service
 public class SectionRecallService {
@@ -46,36 +54,108 @@ public class SectionRecallService {
     private final RoadmapService roadmaps;
     private final CourseReadingService readings;
     private final RecallBank bank;
+    /** Taille du mini-quiz d'une section (story #28) : 2 à 3 questions (toutes si la section en a moins). */
+    public static final int QUIZ_MIN_QUESTIONS = 2;
+    public static final int QUIZ_MAX_QUESTIONS = 3;
+
     private final SectionRecallAnswerRepository answers;
+    private final SectionRecallSkipRepository skips;
     private final FlashcardService flashcards;
     private final Clock clock;
     private final RandomGenerator random;
 
     @Autowired
     public SectionRecallService(RoadmapService roadmaps, CourseReadingService readings, RecallBank bank,
-                                SectionRecallAnswerRepository answers, FlashcardService flashcards, Clock clock) {
-        this(roadmaps, readings, bank, answers, flashcards, clock, new Random());
+                                SectionRecallAnswerRepository answers, SectionRecallSkipRepository skips,
+                                FlashcardService flashcards, Clock clock) {
+        this(roadmaps, readings, bank, answers, skips, flashcards, clock, new Random());
     }
 
     SectionRecallService(RoadmapService roadmaps, CourseReadingService readings, RecallBank bank,
-                         SectionRecallAnswerRepository answers, FlashcardService flashcards, Clock clock,
-                         RandomGenerator random) {
+                         SectionRecallAnswerRepository answers, SectionRecallSkipRepository skips,
+                         FlashcardService flashcards, Clock clock, RandomGenerator random) {
         this.roadmaps = roadmaps;
         this.readings = readings;
         this.bank = bank;
         this.answers = answers;
+        this.skips = skips;
         this.flashcards = flashcards;
         this.clock = clock;
         this.random = random;
     }
 
-    public RecallQuestion question(String userId, String courseId, int order) {
+    public RecallQuiz quiz(String userId, String courseId, int order) {
         String title = requireSection(userId, courseId, order);
         List<Question> candidates = candidates(courseId, order);
         List<SectionRecallAnswer> previous = answers.findByUserIdAndCourseIdAndSection(userId, courseId, order);
-        Question q = choose(candidates, previous).orElseThrow(RecallQuestionNotFoundException::new);
-        return new RecallQuestion(courseId, order, title, ExamResponse.QuestionView.of(q, shuffled(q.options(), random)),
-                !previous.isEmpty(), candidates.size());
+        List<Question> chosen = quiz(candidates, previous, QUIZ_MAX_QUESTIONS);
+        if (chosen.isEmpty()) {
+            throw new RecallQuestionNotFoundException();
+        }
+        List<ExamResponse.QuestionView> views = chosen.stream()
+                .map(q -> ExamResponse.QuestionView.of(q, shuffled(q.options(), random))).toList();
+        boolean skippedBefore = skips.existsByUserIdAndCourseIdAndSection(userId, courseId, order);
+        return new RecallQuiz(courseId, order, title, views, !previous.isEmpty(), skippedBefore, candidates.size(), false);
+    }
+
+    /**
+     * Quiz passé (story #28) : enregistre les questions laissées sans réponse (400 {@code errors.questionIds} si la
+     * liste est vide, 409 si une question n'est pas/plus de la section). Aucun effet sur la répétition espacée.
+     */
+    public RecallSkip skip(String userId, String courseId, int order, RecallSkipRequest request) {
+        if (request == null || request.questionIds() == null || request.questionIds().isEmpty()
+                || request.questionIds().stream().anyMatch(id -> id == null || id.isBlank())) {
+            throw new InvalidRecallAnswerException("questionIds");
+        }
+        requireSection(userId, courseId, order);
+        java.util.Set<String> known = new java.util.HashSet<>();
+        candidates(courseId, order).forEach(q -> known.add(q.id()));
+        List<String> ids = request.questionIds().stream().distinct().toList();
+        if (!known.containsAll(ids)) {
+            throw new StaleRecallQuestionException();
+        }
+        Instant now = clock.instant();
+        skips.save(new SectionRecallSkip(null, userId, courseId, order, ids, now));
+        return new RecallSkip(courseId, order, ids, now);
+    }
+
+    /** Statistiques des mini-quiz du cours pour l'apprenant (story #28) : mêmes 403/404 que le cours, 2 lectures. */
+    public RecallStats stats(String userId, String courseId) {
+        CourseService.requireAccessible(roadmaps.roadmapForCourse(userId, courseId), courseId);
+        return stats(courseId, readings.sectionTitles(courseId), answers.findByUserIdAndCourseId(userId, courseId),
+                skips.findByUserIdAndCourseId(userId, courseId));
+    }
+
+    /** Agrégation pure : une ligne par section existante (sections disparues ignorées), dans l'ordre du cours. */
+    static RecallStats stats(String courseId, Map<Integer, String> titles, List<SectionRecallAnswer> answered,
+                             List<SectionRecallSkip> skipped) {
+        SortedMap<Integer, int[]> counts = new TreeMap<>();
+        titles.keySet().forEach(k -> counts.put(k, new int[4]));
+        for (SectionRecallAnswer a : answered) {
+            int[] c = counts.get(a.section());
+            if (c != null) {
+                c[0]++;
+                c[1] += a.correct() ? 1 : 0;
+            }
+        }
+        for (SectionRecallSkip k : skipped) {
+            int[] c = counts.get(k.section());
+            if (c != null) {
+                c[2] += k.questionIds() == null ? 0 : k.questionIds().size();
+                c[3]++;
+            }
+        }
+        List<RecallStats.SectionStats> rows = new ArrayList<>();
+        int[] total = new int[4];
+        counts.forEach((section, c) -> {
+            rows.add(new RecallStats.SectionStats(section, titles.get(section), c[0], c[1], c[2], c[3],
+                    RecallStats.accuracy(c[0], c[1])));
+            for (int i = 0; i < 4; i++) {
+                total[i] += c[i];
+            }
+        });
+        return new RecallStats(courseId, rows, new RecallStats.Totals(total[0], total[1], total[2], total[3],
+                RecallStats.accuracy(total[0], total[1])));
     }
 
     public RecallResult answer(String userId, String courseId, int order, RecallRequest request, String timeZone) {
@@ -123,6 +203,14 @@ public class SectionRecallService {
      * la moins récemment posée ; vide si la section n'a aucune question.
      */
     static Optional<Question> choose(List<Question> candidates, List<SectionRecallAnswer> previous) {
+        return quiz(candidates, previous, 1).stream().findFirst();
+    }
+
+    /**
+     * Questions du mini-quiz (story #28, pur) : les {@code max} premières dans l'ordre de {@link #choose} (jamais
+     * posées dans l'ordre de la banque, puis ratées la dernière fois, puis les moins récemment posées).
+     */
+    static List<Question> quiz(List<Question> candidates, List<SectionRecallAnswer> previous, int max) {
         Map<String, SectionRecallAnswer> last = new HashMap<>();
         for (SectionRecallAnswer a : previous) {
             last.merge(a.questionId(), a, (x, y) -> y.answeredAt().isAfter(x.answeredAt()) ? y : x);
@@ -131,7 +219,7 @@ public class SectionRecallService {
                 .<Question>comparingInt(q -> last.containsKey(q.id()) ? 1 : 0)
                 .thenComparingInt(q -> last.containsKey(q.id()) && last.get(q.id()).correct() ? 1 : 0)
                 .thenComparing(q -> last.containsKey(q.id()) ? last.get(q.id()).answeredAt() : Instant.MIN);
-        return candidates.stream().sorted(order).findFirst(); // tri stable : ordre de la banque à égalité
+        return candidates.stream().sorted(order).limit(max).toList(); // tri stable : ordre de la banque à égalité
     }
 
     /** Réponse utilisable : option existante, ou texte non vide d'au plus {@code MAX_SHORT_ANSWER_LENGTH}. */
