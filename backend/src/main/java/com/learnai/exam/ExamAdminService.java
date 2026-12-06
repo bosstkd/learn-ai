@@ -35,11 +35,13 @@ public class ExamAdminService {
     private final ExamQuestionJournal journal;
     private final ExamEditsEndpoint editsEndpoint;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final ExamBankAdmin bankAdmin;
 
     public ExamAdminService(ExamQuestionRepository questions, ExamQuestionRevisionRepository revisions,
                             ExamMergeConflictRepository conflicts, ExamQuestionJournal journal,
                             ExamEditsEndpoint editsEndpoint,
-                            org.springframework.context.ApplicationEventPublisher events) {
+                            org.springframework.context.ApplicationEventPublisher events, ExamBankAdmin bankAdmin) {
+        this.bankAdmin = bankAdmin;
         this.events = events;
         this.questions = questions;
         this.revisions = revisions;
@@ -170,8 +172,13 @@ public class ExamAdminService {
         return question(courseId, questionId);
     }
 
-    /** Valide la banque avec {@code edited}, journalise l'ancienne puis la nouvelle version, puis écrit. */
+    /**
+     * Valide la banque avec {@code edited}, journalise l'ancienne puis la nouvelle version, puis écrit. Story #115 :
+     * refusé (409) pour un cours publié géré en ligne quand la relecture humaine est exigée
+     * ({@link ExamBankAdmin#requireEditableWithoutReview}) au lieu de le dépublier.
+     */
     private void write(ExamQuestion current, ExamQuestion edited) {
+        bankAdmin.requireEditableWithoutReview(current.courseId());
         List<ExamDefinition.Question> bank = questions.findByCourseIdOrderByPositionAsc(current.courseId()).stream()
                 .map(q -> q.id().equals(edited.id()) ? edited.toQuestion() : q.toQuestion()).toList();
         try {
@@ -179,6 +186,7 @@ public class ExamAdminService {
         } catch (IllegalArgumentException e) {
             throw new InvalidExamQuestionException("question", e.getMessage());
         }
+        bankAdmin.requireEnglishIfPublished(current.courseId(), bank, "question");
         // Journal d'abord : ni la version remplacée ni la nouvelle ne peuvent se perdre.
         journal.record(current, ExamQuestionJournal.originOf(current));
         journal.record(edited, ExamQuestionJournal.originOf(edited));

@@ -66,6 +66,13 @@ public class CourseContent {
         return this;
     }
 
+    /** Story #115 : ce contenu avec ce suivi de fichier ({@code FileVersions.track}) ; modifie l'objet. */
+    public CourseContent withFileTracking(com.learnai.roadmap.FileVersions.Tracking tracking) {
+        this.fileSha256 = tracking.fileSha256();
+        this.pendingFileSha256 = tracking.pendingFileSha256();
+        return this;
+    }
+
     /** Ce contenu, avec une version de fichier en attente ({@code null} = aucune) ; modifie l'objet. */
     public CourseContent withPendingFileVersion(String pending) {
         this.pendingFileSha256 = pending;

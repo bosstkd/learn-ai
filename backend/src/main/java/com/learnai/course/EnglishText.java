@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Heuristique de langue pour les contenus rédigés (tests) : la prose (hors code, formules, liens) doit être de
+ * Heuristique de langue pour les contenus rédigés : la prose (hors code, formules, liens) doit être de
  * l'anglais correct. Ne remplace pas une relecture éditoriale (docs/05-redaction-des-cours.md) mais détecte :
  * <ul>
  *   <li>un passage rédigé dans une autre langue, même court (lettres accentuées, mots-outils étrangers, trop peu
@@ -30,9 +30,12 @@ import java.util.stream.Collectors;
  *   un même texte (« normalise » et « normalize »).</li>
  * </ul>
  * Un mot qu'un cours emploie légitimement (nom propre, citation) se déclare dans
- * {@code src/test/resources/english-exceptions.properties} ({@code <courseId>=mot1,mot2}) au lieu de modifier les
+ * {@code src/main/resources/english-exceptions.properties} ({@code <courseId>=mot1,mot2}) au lieu de modifier les
  * listes : voir {@link #exceptionsFor(String)}. Les locutions latines usuelles de l'anglais ({@link #LOAN_PHRASES})
  * sont acceptées.
+ * <p>Story #115 : code PRINCIPAL (plus seulement les tests des fichiers livrés) : l'administration du contenu
+ * l'applique aux cours, examens et flashcards modifiés en ligne ({@link #issues}) ; la grammaire (LanguageTool) reste
+ * dans le projet séparé content-check.
  */
 public final class EnglishText {
 
@@ -129,6 +132,7 @@ public final class EnglishText {
     /** Lettres latines accentuées ou ligaturées : absentes d'un texte anglais (hors code). */
     private static final Pattern NON_ENGLISH_LETTER = Pattern.compile("[À-ÖØ-öø-ÿŒœ]");
 
+    private static final String TOO_FEW_ENGLISH = "too few English function words: ";
     private static final String EXCEPTIONS_FILE = "english-exceptions.properties";
     private static Map<String, Set<String>> exceptions;
 
@@ -186,7 +190,7 @@ public final class EnglishText {
         }
         long english = words.stream().filter(ENGLISH::contains).count();
         if (words.size() < 20 || english * 100 < 15L * words.size()) {
-            problems.add("too few English function words: " + english + "/" + words.size());
+            problems.add(TOO_FEW_ENGLISH + english + "/" + words.size());
         }
         List<String> misspelt = words.stream().filter(MISSPELLINGS::containsKey).filter(w -> !ok.contains(w))
                 .distinct().map(w -> w + " -> " + MISSPELLINGS.get(w)).toList();
@@ -280,8 +284,22 @@ public final class EnglishText {
     }
 
     /**
+     * Story #115 : problèmes d'un texte {@code part} (« course », « exam », « flashcard x »...) du cours
+     * {@code courseId}, préfixés par {@code part}, avec les exceptions du cours. {@code shortText} : texte court
+     * (flashcard, examen de quelques questions) : la proportion de mots-outils anglais n'y est pas significative.
+     */
+    public static List<String> issues(String courseId, String part, String text, boolean shortText) {
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        return problems(text, exceptionsFor(courseId)).stream()
+                .filter(p -> !shortText || !p.startsWith(TOO_FEW_ENGLISH))
+                .map(p -> part + ": " + p).toList();
+    }
+
+    /**
      * Mots autorisés pour un cours (et son examen) : clé {@code <courseId>} du fichier
-     * {@value #EXCEPTIONS_FILE} (ressource de test), valeurs séparées par des virgules. Vide si non déclaré.
+     * {@value #EXCEPTIONS_FILE} (ressource du classpath), valeurs séparées par des virgules. Vide si non déclaré.
      */
     public static Set<String> exceptionsFor(String courseId) {
         return exceptions().getOrDefault(courseId, Set.of());

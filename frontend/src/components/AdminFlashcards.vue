@@ -39,6 +39,8 @@ import { t } from '../i18n'
 import '../adminMessages'
 
 const props = defineProps({ courseId: { type: String, required: true } })
+// Story #115 : une carte écrite change le contrôle d'anglais du cours (éditeur de cours rafraîchi).
+const emit = defineEmits(['changed'])
 
 const deck = ref(null)
 const editing = ref(null)
@@ -88,6 +90,7 @@ async function save() {
     else await createAdminFlashcard({ ...body, courseId: props.courseId })
     reset()
     await load()
+    emit('changed')
   } catch (e) {
     error.value = adminErrorMessage(e)
   } finally {
@@ -102,6 +105,7 @@ async function remove(card) {
     await deleteAdminFlashcard(props.courseId, card.id)
     if (editing.value === card.id) reset()
     await load()
+    emit('changed')
   } catch (e) {
     error.value = adminErrorMessage(e)
   } finally {

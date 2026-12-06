@@ -69,4 +69,24 @@ class CourseRankTest {
         assertThat(reverted.isPublished()).isTrue();
         assertThat(edited.withOrder(4).getFileSha256()).isEqualTo(edited.getFileSha256());
     }
+
+    // --- Story #115 : élément modifié en ligne sans version de fichier connue ---
+
+    @Test
+    void anElementWithoutAKnownFileVersionTakesTheCurrentFileAsItsBase() {
+        FileVersions.Tracking legacy = FileVersions.track(null, "file-v2");
+        assertThat(legacy.fileSha256()).isEqualTo("file-v2");
+        assertThat(legacy.pendingFileSha256()).as("not reported as newer").isNull();
+        assertThat(legacy.baselineAdopted()).isTrue();
+
+        assertThat(FileVersions.track("file-v2", "file-v2"))
+                .isEqualTo(new FileVersions.Tracking("file-v2", null, false));
+        assertThat(FileVersions.track("file-v1", "file-v2"))
+                .isEqualTo(new FileVersions.Tracking("file-v1", "file-v2", false));
+        Course course = Course.online("c", "r", "s", 1, "T", "S", true, false).withPendingFileVersion("old");
+        Course tracked = course.withFileTracking(legacy);
+        assertThat(tracked.getFileSha256()).isEqualTo("file-v2");
+        assertThat(tracked.getPendingFileSha256()).isNull();
+        assertThat(tracked.isEditedOnline()).isTrue();
+    }
 }

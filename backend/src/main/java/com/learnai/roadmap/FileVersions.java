@@ -33,6 +33,30 @@ public final class FileVersions {
         return sha256("markdown", markdown == null ? "" : markdown.replace("\r\n", "\n"));
     }
 
+    /**
+     * Suivi de fichier d'un élément géré en ligne : version de base ({@code fileSha256}), version plus récente en
+     * attente ({@code pendingFileSha256}, null = aucune) ; {@code baselineAdopted} = la base vient d'être fixée.
+     */
+    public record Tracking(String fileSha256, String pendingFileSha256, boolean baselineAdopted) {
+    }
+
+    /**
+     * Story #115 : suivi d'un élément géré en ligne quand le fichier livré vaut {@code currentFileSha} (pur).
+     * <ul>
+     *   <li>base connue ({@code knownFileSha}) : en attente si le fichier en diffère, rien sinon ;</li>
+     *   <li>base INCONNUE (élément modifié en ligne avant la story #114, qui n'enregistrait pas la version du fichier) :
+     *   le fichier actuel DEVIENT la base, sans rien signaler (on ne peut pas savoir s'il a changé : le signaler
+     *   « Newer file » à chaque élément ancien était presque toujours faux) ; une ancienne attente posée faute de
+     *   base est effacée. Les changements suivants du fichier sont de nouveau détectés.</li>
+     * </ul>
+     */
+    public static Tracking track(String knownFileSha, String currentFileSha) {
+        if (knownFileSha == null) {
+            return new Tracking(currentFileSha, null, true);
+        }
+        return new Tracking(knownFileSha, knownFileSha.equals(currentFileSha) ? null : currentFileSha, false);
+    }
+
     static String sha256(String... parts) {
         StringBuilder text = new StringBuilder();
         for (String part : parts) {

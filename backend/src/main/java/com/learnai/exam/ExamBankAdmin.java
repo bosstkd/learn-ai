@@ -82,12 +82,7 @@ public class ExamBankAdmin {
      */
     public BankView replace(String courseId, ExamAdminRequests.BankUpdate update) {
         Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
-        // Story #114 : CONTENT_REQUIRE_HUMAN_REVIEW : l'examen d'un cours publié géré en ligne ne change pas sans
-        // nouvelle relecture (dépublier, modifier, relire, republier).
-        if (onlineReviews.required() && course.isPublished()
-                && contents.findById(courseId).map(com.learnai.course.CourseContent::isEditedOnline).orElse(false)) {
-            throw new ContentAdminException(409, ContentAdminException.PUBLISHED_NEEDS_REVIEW);
-        }
+        requireEditableWithoutReview(course);
         if (update == null || update.questions() == null) {
             throw new InvalidExamQuestionException("questions", "The questions are required.");
         }
@@ -107,6 +102,7 @@ public class ExamBankAdmin {
         } catch (IllegalArgumentException e) {
             throw new InvalidExamQuestionException("questions", e.getMessage());
         }
+        requireEnglishIfPublished(courseId, proposed, "questions");
         Map<String, ExamQuestion> existing = current.stream()
                 .collect(Collectors.toMap(ExamQuestion::questionId, Function.identity()));
         List<ExamQuestion> wanted = plan(courseId, proposed, existing);
@@ -139,6 +135,72 @@ public class ExamBankAdmin {
         }
         return view(courseId);
     }
+
+    /**
+     * Story #114/#115 : avec {@code CONTENT_REQUIRE_HUMAN_REVIEW=true}, l'examen d'un cours PUBLIÉ dont le contenu est
+     * géré en ligne ne change pas sans nouvelle relecture (dépublier, modifier, relire, republier) : même règle pour
+     * l'examen entier ({@link #replace}) et pour l'éditeur question par question / l'arbitrage des conflits
+     * ({@link ExamAdminService}), qui DÉPUBLIAIT le cours en silence au lieu de refuser.
+     *
+     * @throws ContentAdminException 409 {@link ContentAdminException#PUBLISHED_NEEDS_REVIEW}
+     */
+    public void requireEditableWithoutReview(String courseId) {
+        courses.findById(courseId).ifPresent(this::requireEditableWithoutReview);
+    }
+
+    private void requireEditableWithoutReview(Course course) {
+        if (onlineReviews.required() && course.isPublished() && contents.findById(course.getId())
+                .map(com.learnai.course.CourseContent::isEditedOnline).orElse(false)) {
+            throw new ContentAdminException(409, ContentAdminException.PUBLISHED_NEEDS_REVIEW);
+        }
+    }
+
+    /**
+     * Story #115 : texte rédigé d'un examen (énoncés, options, réponses acceptées, explications), tel que contrôlé
+     * par {@link com.learnai.course.EnglishText} (pur).
+     */
+    public static String englishTextOf(List<ExamDefinition.Question> questions) {
+        StringBuilder text = new StringBuilder();
+        for (ExamDefinition.Question q : questions) {
+            text.append(q.prompt()).append('\n');
+            if (q.options() != null) {
+                q.options().forEach(o -> text.append(o.label()).append('\n'));
+            }
+            if (q.acceptedAnswers() != null) {
+                q.acceptedAnswers().forEach(a -> text.append(a).append('\n'));
+            }
+            text.append(q.explanation() == null ? "" : q.explanation()).append('\n');
+        }
+        return text.toString();
+    }
+
+    /** Story #115 : problèmes de langue de l'examen EN BASE du cours (vide = anglais correct ou pas d'examen). */
+    public List<String> englishIssues(String courseId) {
+        List<ExamDefinition.Question> bank = questions.findByCourseIdOrderByPositionAsc(courseId).stream()
+                .map(ExamQuestion::toQuestion).toList();
+        return bank.isEmpty() ? List.of()
+                : com.learnai.course.EnglishText.issues(courseId, "exam", englishTextOf(bank), false);
+    }
+
+    /**
+     * Story #115 : l'examen d'un cours PUBLIÉ ne s'enregistre qu'en anglais correct ({@link com.learnai.course.EnglishText},
+     * contrôles des fichiers livrés) ; un cours non publié peut l'être (problèmes listés, publication bloquée).
+     *
+     * @throws InvalidExamQuestionException 400 {@code errors.<field>}
+     */
+    void requireEnglishIfPublished(String courseId, List<ExamDefinition.Question> bank, String field) {
+        boolean published = courses.findById(courseId).map(Course::isPublished).orElse(false);
+        if (!published) {
+            return;
+        }
+        List<String> issues = com.learnai.course.EnglishText.issues(courseId, "exam", englishTextOf(bank), false);
+        if (!issues.isEmpty()) {
+            throw new InvalidExamQuestionException(field, ENGLISH_REQUIRED + String.join("; ", issues));
+        }
+    }
+
+    /** Début du message d'un examen de cours publié refusé pour sa langue. */
+    public static final String ENGLISH_REQUIRED = "A published course only accepts correct English: ";
 
     /** Documents voulus (pur) : position = rang ; une question conservée garde son empreinte de fichier. */
     static List<ExamQuestion> plan(String courseId, List<ExamDefinition.Question> proposed,

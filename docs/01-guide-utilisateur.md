@@ -291,11 +291,11 @@ Un cours modifié ici n'est plus remplacé par la version livrée avec l'applica
 
 ### Revenir à la version livrée
 
-Quand une mise à jour de l'application apporte une nouvelle version d'une étape ou d'un cours que vous avez modifié ici, elle n'est pas appliquée : la mention **Newer file** apparaît à côté de l'élément, et l'éditeur l'explique.
+Quand une mise à jour de l'application apporte une nouvelle version d'une étape ou d'un cours que vous avez modifié ici, elle n'est pas appliquée : la mention **Newer file** apparaît à côté de l'élément, et l'éditeur l'explique. Un élément modifié dans une ancienne version de l'application (qui ne notait pas la version livrée de départ) prend la version livrée actuelle comme point de départ : il n'est pas signalé à tort, et seules les mises à jour suivantes le sont.
 
 1. Ouvrez le cours (**Edit**) ou l'étape (**Edit the step**).
 2. Cliquez sur **Go back to the delivered file**, puis confirmez.
-3. Le cours reprend son titre, son résumé, son contenu et sa place livrés, il redevient publié, et les questions d'examen livrées que vous aviez retirées reviennent. Vos flashcards écrites ici sont conservées. Une étape reprend son titre, sa description et ses prérequis livrés.
+3. Le cours reprend son titre, son résumé, son contenu et sa place livrés, il redevient publié, et son examen redevient exactement l'examen livré : les questions retirées reviennent, les questions modifiées reprennent leur texte livré, les questions ajoutées ici sont retirées (toutes ces versions restent consultables dans l'historique des questions de l'écran **Admin**). Les flashcards écrites ici pour ce cours sont supprimées. Une étape reprend son titre, sa description et ses prérequis livrés.
 
 Une question d'examen livrée que vous retirez ici ne revient plus lors des mises à jour ; seule cette reprise (ou un nouvel ajout dans l'examen) la remet.
 
@@ -303,10 +303,11 @@ Une question d'examen livrée que vous retirez ici ne revient plus lors des mise
 
 Les cours livrés sont relus et contrôlés avant chaque version ; ceux dont le contenu est écrit ici doivent l'être depuis l'écran. Tant que ce n'est pas fait, les apprenants voient que le cours n'a pas encore été relu par un expert. La partie **Editorial review** de l'éditeur :
 
-1. **Download for the language check** télécharge le cours ; l'exploitant lance `python3 scripts/online-content-check.py <cours>.export.json` (vérification de l'anglais britannique par LanguageTool) et corrige le cours ici si des alertes apparaissent.
-2. Cochez les six points (anglais vérifié, exactitude technique, accord avec le résumé, points clés et rappel utiles, examen juste, texte original) puis **Record my review**.
+1. Le contrôle d'anglais des cours livrés s'applique automatiquement : l'éditeur liste sous le formulaire (et dans l'aperçu) les textes qui ne passent pas (lettres accentuées ou mots d'une autre langue, trop peu de mots anglais, fautes fréquentes, mot répété, « a/an », mélange d'orthographes britannique et américaine), pour le titre, le contenu, l'examen et les flashcards écrites ici. Tant qu'il en reste, **Publish** est désactivé ; un cours déjà publié refuse d'enregistrer un texte qui ne passe pas.
+2. Pour la grammaire et le style, **Download for the language check** télécharge le cours ; l'exploitant lance `python3 scripts/online-content-check.py <cours>.export.json` (vérification de l'anglais britannique par LanguageTool) et corrige le cours ici si des alertes apparaissent.
+3. Cochez les six points (anglais vérifié, exactitude technique, accord avec le résumé, points clés et rappel utiles, examen juste, texte original) puis **Record my review**.
 
-La relecture ne vaut que pour la version relue : toute modification du contenu ou de l'examen la retire. Si l'exploitant exige une relecture humaine (`CONTENT_REQUIRE_HUMAN_REVIEW`), un cours écrit ici ne peut être publié qu'une fois relu, et un cours publié doit être dépublié avant de changer de contenu ou d'examen.
+La relecture ne vaut que pour la version relue : toute modification du contenu ou de l'examen la retire. Si l'exploitant exige une relecture humaine (`CONTENT_REQUIRE_HUMAN_REVIEW`), un cours écrit ici ne peut être publié qu'une fois relu, et un cours publié doit être dépublié avant de changer de contenu ou d'examen, y compris question par question depuis l'écran **Admin** (la modification est refusée, le cours reste publié).
 
 ### Préparer l'examen d'un cours
 

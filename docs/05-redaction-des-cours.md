@@ -146,7 +146,7 @@ Le mot est alors ignoré pour ce cours et son examen. Une exception qui ne sert 
 
 ### Cours écrits dans l'administration
 
-Un cours créé ou modifié dans l'écran **Learning content** n'est pas dans les fichiers livrés : `content-check`, `EnglishText` et le registre de relecture ne le voient pas. Contrôle de l'anglais : dans l'éditeur, **Download for the language check** télécharge `<courseId>.export.json`, puis, depuis la racine du dépôt :
+Un cours créé ou modifié dans l'écran **Learning content** n'est pas dans les fichiers livrés : `content-check` et le registre de relecture ne le voient pas. Le contrôle léger `EnglishText` (mêmes règles et mêmes exceptions `english-exceptions.properties` que pour les fichiers) s'applique en ligne : titre et résumé, contenu, examen et flashcards écrites en ligne ; les problèmes sont listés dans l'éditeur et l'aperçu, bloquent la publication, et un cours publié refuse un texte qui ne passe pas (400). Grammaire et style (LanguageTool) : dans l'éditeur, **Download for the language check** télécharge `<courseId>.export.json`, puis, depuis la racine du dépôt :
 
 ```bash
 python3 scripts/online-content-check.py vector-db.export.json

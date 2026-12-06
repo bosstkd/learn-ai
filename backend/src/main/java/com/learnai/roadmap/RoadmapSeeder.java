@@ -177,6 +177,8 @@ public class RoadmapSeeder implements ApplicationRunner {
      * notée ({@code pendingFileSha256}, avertissement, signalée dans l'administration qui peut rendre la main au
      * fichier) ; les rangs des cours de chaque étape sont RENUMÉROTÉS ({@link #rankCourses}) : cours des fichiers
      * dans l'ordre du fichier, puis cours créés (ou déplacés) en ligne : jamais deux cours au même rang.
+     * Story #115 : un élément modifié en ligne SANS version de fichier connue (antérieur à #114) prend le fichier
+     * actuel pour base ({@link FileVersions#track}) au lieu d'être signalé « Newer file ».
      */
     public void load(RoadmapDefinition definition) {
         validate(definition);
@@ -194,17 +196,21 @@ public class RoadmapSeeder implements ApplicationRunner {
         Set<String> fileStepIds = new HashSet<>();
         Set<String> fileCourseIds = new HashSet<>();
         List<String> ignoredFileVersions = new ArrayList<>();
+        List<String> adoptedBaselines = new ArrayList<>();
         int stepOrder = 0;
         for (StepDefinition s : definition.steps()) {
             fileStepIds.add(s.id());
             String stepSha = FileVersions.step(s.title(), s.description(), s.prerequisites());
             Step online = onlineSteps.get(s.id());
             if (online != null) {
-                String pending = stepSha.equals(online.getFileSha256()) ? null : stepSha;
-                if (pending != null) {
+                FileVersions.Tracking tracking = FileVersions.track(online.getFileSha256(), stepSha);
+                if (tracking.pendingFileSha256() != null) {
                     ignoredFileVersions.add("step " + s.id());
                 }
-                steps.add(online.withPendingFileVersion(pending).with(++stepOrder, online.getPrerequisites()));
+                if (tracking.baselineAdopted()) {
+                    adoptedBaselines.add("step " + s.id());
+                }
+                steps.add(online.withFileTracking(tracking).with(++stepOrder, online.getPrerequisites()));
             } else {
                 steps.add(Step.fromFile(s.id(), roadmapId, ++stepOrder, s.title(), s.description(), s.prerequisites(),
                         stepSha));
@@ -216,11 +222,14 @@ public class RoadmapSeeder implements ApplicationRunner {
                 String courseSha = FileVersions.course(s.id(), c.title(), c.summary());
                 Course onlineCourse = onlineCourses.get(c.id());
                 if (onlineCourse != null) {
-                    String pending = courseSha.equals(onlineCourse.getFileSha256()) ? null : courseSha;
-                    if (pending != null) {
+                    FileVersions.Tracking tracking = FileVersions.track(onlineCourse.getFileSha256(), courseSha);
+                    if (tracking.pendingFileSha256() != null) {
                         ignoredFileVersions.add("course " + c.id());
                     }
-                    fileSequence.add(onlineCourse.withPendingFileVersion(pending));
+                    if (tracking.baselineAdopted()) {
+                        adoptedBaselines.add("course " + c.id());
+                    }
+                    fileSequence.add(onlineCourse.withFileTracking(tracking));
                 } else {
                     fileSequence.add(Course.fromFile(c.id(), roadmapId, s.id(), courseOrder, c.title(), c.summary(),
                             courseSha));
@@ -240,6 +249,11 @@ public class RoadmapSeeder implements ApplicationRunner {
             log.warn("Roadmap '{}': {} element(s) managed online have a NEWER version in the delivered files, which is "
                     + "not applied: {}. Compare them in the content administration and use \"Go back to the delivered "
                     + "file\" to take the file version.", roadmapId, ignoredFileVersions.size(), ignoredFileVersions);
+        }
+        if (!adoptedBaselines.isEmpty()) {
+            log.info("Roadmap '{}': {} element(s) edited online before file versions were recorded now use the "
+                    + "current delivered file as their base (not reported as newer): {}", roadmapId,
+                    adoptedBaselines.size(), adoptedBaselines);
         }
         roadmapRepository.save(new Roadmap(roadmapId, definition.title(), definition.description()));
         stepRepository.saveAll(steps);

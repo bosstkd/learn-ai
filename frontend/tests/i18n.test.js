@@ -225,6 +225,15 @@ describe('i18n', () => {
       expect(offenders).toEqual([])
     })
 
+    // Story #115 : les appels d'API d'administration vivent dans des modules chargés avec l'écran d'administration.
+    it('administration API calls stay out of the entry bundle', () => {
+      const closure = [...entryClosure()].map(rel)
+      expect(closure).toContain('services/api.js')
+      const offenders = closure.filter((f) => /services\/admin\w*Api'/.test(readFileSync(join(SRC, f), 'utf8'))
+        || /['"`]admin\//.test(readFileSync(join(SRC, f), 'utf8')))
+      expect(offenders).toEqual([])
+    })
+
     it('lazy catalogs do not redefine keys of the entry catalog', () => {
       const all = Object.values(LAZY_CATALOGS).flatMap((c) => Object.keys(c.en))
       expect(new Set(all).size).toBe(all.length)

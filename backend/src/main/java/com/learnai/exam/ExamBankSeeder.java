@@ -201,13 +201,91 @@ public class ExamBankSeeder implements ApplicationRunner {
 
     /**
      * Story #114 : rend aux fichiers les questions du cours retirées en ligne (traces supprimées) puis relance
-     * l'import : elles reviennent dans leur version livrée.
+     * l'import : elles reviennent dans leur version livrée (les modifications faites en base suivent les règles de
+     * l'import). Voir {@link #revertCourseToFile} pour la reprise COMPLÈTE.
      */
     public int restoreRemovedQuestions(String courseId) {
         if (removals != null) {
             removals.deleteByCourseId(courseId);
         }
         return load();
+    }
+
+    /** Écritures d'une reprise complète (pur) : à écrire, à supprimer, versions remplacées à journaliser. */
+    public record Revert(List<ExamQuestion> write, List<String> delete, List<ExamQuestionRevision> journal) {
+        public boolean changed() {
+            return !write.isEmpty() || !delete.isEmpty();
+        }
+    }
+
+    /**
+     * Story #115 : reprise COMPLÈTE de l'examen d'un cours (pur) : la banque devient EXACTEMENT le fichier livré
+     * ({@code file}, avec ses empreintes) : questions retirées en ligne remises, questions modifiées en base remises
+     * dans leur version livrée (y compris rang), questions saisies en ligne supprimées. Toute version remplacée ou
+     * supprimée qui n'est pas au journal ({@code journaled}) y est inscrite : rien n'est perdu.
+     */
+    public static Revert revertPlan(List<ExamQuestion> file, List<ExamQuestion> database,
+                                    Map<String, ExamQuestionRevision> journaled, Instant now) {
+        Map<String, ExamQuestion> stored = new HashMap<>();
+        database.forEach(q -> stored.put(q.id(), q));
+        Map<String, ExamQuestionRevision> journal = new LinkedHashMap<>();
+        List<ExamQuestion> write = new ArrayList<>();
+        for (ExamQuestion q : file) {
+            ExamQuestion before = stored.get(q.id());
+            if (q.equals(before)) {
+                continue;
+            }
+            if (before != null) {
+                note(journal, journaled, before, ExamQuestionJournal.originOf(before), now);
+            }
+            note(journal, journaled, q, ExamQuestionRevision.Origin.FILE, now);
+            write.add(q);
+        }
+        Set<String> fileIds = file.stream().map(ExamQuestion::id).collect(Collectors.toSet());
+        List<String> delete = new ArrayList<>();
+        database.stream().filter(q -> !fileIds.contains(q.id())).sorted(Comparator.comparing(ExamQuestion::id))
+                .forEach(q -> {
+                    note(journal, journaled, q, ExamQuestionJournal.originOf(q), now);
+                    delete.add(q.id());
+                });
+        return new Revert(List.copyOf(write), List.copyOf(delete), List.copyOf(journal.values()));
+    }
+
+    /**
+     * Story #115 : rend l'examen du cours à son fichier livré ({@link #revertPlan}) : journal d'abord, puis
+     * écritures ; traces de retrait et conflits à arbitrer du cours oubliés (ils portaient sur des versions écartées).
+     *
+     * @return reprise effectuée ; {@code null} si aucun fichier d'examen ne décrit ce cours (rien n'est écrit)
+     */
+    public Revert revertCourseToFile(String courseId) {
+        ExamDefinition exam = catalog.find(courseId).orElse(null);
+        if (exam == null) {
+            return null;
+        }
+        List<ExamQuestion> database = repository.findByCourseIdOrderByPositionAsc(courseId);
+        Map<String, ExamQuestionRevision> journaled = new HashMap<>();
+        revisions.findAll().forEach(r -> journaled.put(r.id(), r));
+        Revert revert = revertPlan(ExamQuestion.bankOf(exam), database, journaled, clock.instant());
+        if (!revert.journal().isEmpty()) {
+            revisions.saveAll(revert.journal());
+        }
+        if (removals != null) {
+            removals.deleteByCourseId(courseId);
+        }
+        conflicts.deleteAllById(database.stream().map(ExamQuestion::id).toList());
+        if (!revert.write().isEmpty()) {
+            repository.saveAll(revert.write());
+        }
+        if (!revert.delete().isEmpty()) {
+            repository.deleteAllById(revert.delete());
+        }
+        if (revert.changed()) {
+            structure.evict();
+            events.publishEvent(new ExamBankChanged(Set.of(courseId)));
+            log.info("Exam of course '{}' reverted to its delivered file: {} question(s) written, {} removed",
+                    courseId, revert.write().size(), revert.delete().size());
+        }
+        return revert;
     }
 
     /** Importe les fichiers d'examen ; renvoie le nombre de questions écrites ou supprimées. */

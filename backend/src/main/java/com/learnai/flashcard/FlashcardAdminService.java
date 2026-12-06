@@ -161,9 +161,37 @@ public class FlashcardAdminService {
                 errors.put("front", "Another card of this course has the same front.");
             }
         }
+        if (errors.isEmpty() && courses.findById(courseId).map(com.learnai.roadmap.Course::isPublished).orElse(false)) {
+            // Story #115 : carte d'un cours publié = servie aussitôt : anglais correct exigé (contrôles des fichiers).
+            List<String> issues = com.learnai.course.EnglishText.issues(courseId, "flashcard",
+                    textOf(request.front(), request.back(), request.explanation()), true);
+            if (!issues.isEmpty()) {
+                errors.put("front", ENGLISH_REQUIRED + String.join("; ", issues));
+            }
+        }
         if (!errors.isEmpty()) {
             throw new ContentAdminException(400, ContentAdminException.INVALID_FLASHCARD, errors);
         }
+    }
+
+    /** Début du message d'une carte de cours publié refusée pour sa langue. */
+    static final String ENGLISH_REQUIRED = "A published course only accepts correct English: ";
+
+    /**
+     * Story #115 : problèmes de langue des cartes saisies en ligne du cours ({@link com.learnai.course.EnglishText},
+     * texte court), une entrée par carte fautive.
+     */
+    public List<String> englishIssues(String courseId) {
+        List<String> issues = new java.util.ArrayList<>();
+        for (OnlineFlashcard card : onlineCards(courseId)) {
+            issues.addAll(com.learnai.course.EnglishText.issues(courseId, "flashcard " + card.cardId(),
+                    textOf(card.front(), card.back(), card.explanation()), true));
+        }
+        return issues;
+    }
+
+    private static String textOf(String front, String back, String explanation) {
+        return front + "\n" + back + "\n" + (explanation == null ? "" : explanation);
     }
 
     private List<OnlineFlashcard> onlineCards(String courseId) {

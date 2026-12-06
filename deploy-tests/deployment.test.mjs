@@ -66,7 +66,9 @@ function commonComposeChecks(file) {
   const healthcheck = mongo.healthcheck.test.join(' ')
   assert.match(healthcheck, /command -v mongosh/)
   assert.match(healthcheck, /mongo --quiet/)
-  assert.equal(backend.build.context, './backend')
+  // story #115 : contexte = racine (bibliothèque prose-markdown + backend, .dockerignore en liste blanche)
+  assert.equal(backend.build.context, '.')
+  assert.equal(backend.build.dockerfile, 'backend/Dockerfile')
   assert.equal(web.build.context, './frontend')
   assert.ok('BASE_HREF' in web.build.args)
   // Ordre de démarrage : mongo sain -> backend sain -> web.
@@ -228,8 +230,10 @@ describe('Dockerfiles multi-stage', () => {
       assert.match(dockerfile, /^FROM \S+ AS build$/m)
       assert.match(dockerfile, /COPY --from=build /)
       assert.match(dockerfile, /^HEALTHCHECK /m)
-      const ignore = read(`${dir}/.dockerignore`)
-      assert.match(ignore, dir === 'backend' ? /target/ : /node_modules/)
+      // backend : contexte = racine du dépôt (story #115), .dockerignore racine en liste blanche
+      const ignore = read(dir === 'backend' ? '.dockerignore' : `${dir}/.dockerignore`)
+      if (dir === 'backend') assert.match(ignore, /^\*$/m)
+      else assert.match(ignore, /node_modules/)
     })
   }
 

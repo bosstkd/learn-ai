@@ -7,6 +7,7 @@ import com.learnai.course.CourseNotFoundException;
 import com.learnai.course.CourseContentSeeder;
 import com.learnai.course.CourseReviews;
 import com.learnai.course.CourseSection;
+import com.learnai.course.EnglishText;
 import com.learnai.course.OnlineCourseReviews;
 import com.learnai.exam.ExamBankAdmin;
 import com.learnai.exam.ExamBankSeeder;
@@ -56,6 +57,9 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ContentAdminService {
+
+    /** Début du message d'une modification de cours publié refusée pour sa langue (story #115). */
+    static final String ENGLISH_REQUIRED = "A published course only accepts correct English: ";
 
     /** Identifiant de cours ou d'étape : slug. */
     static final Pattern SLUG = Pattern.compile("[a-z0-9][a-z0-9-]{1,62}");
@@ -134,11 +138,37 @@ public class ContentAdminService {
         return detail(courses.findById(courseId).orElseThrow(CourseNotFoundException::new));
     }
 
-    /** Aperçu du Markdown (rien n'est écrit). @throws ContentAdminException Markdown invalide (400) */
-    public ContentAdmin.Preview preview(String markdown) {
+    /**
+     * Aperçu du Markdown (rien n'est écrit) avec les problèmes du contrôle d'anglais ({@code courseId} facultatif :
+     * exceptions de langue du cours). @throws ContentAdminException Markdown invalide (400)
+     */
+    public ContentAdmin.Preview preview(String courseId, String markdown) {
         List<CourseSection> sections = split("preview", markdown);
         return new ContentAdmin.Preview(sections, CourseMarkdown.totalMinutes(sections),
-                CourseMarkdown.practiceMinutes(sections));
+                CourseMarkdown.practiceMinutes(sections),
+                EnglishText.issues(courseId == null ? "" : courseId, "course", markdown, false));
+    }
+
+    /** Aperçu sans cours (exceptions de langue d'aucun cours). */
+    public ContentAdmin.Preview preview(String markdown) {
+        return preview(null, markdown);
+    }
+
+    /**
+     * Story #115 : contrôle d'anglais des FICHIERS livrés ({@link EnglishText} : lettres et mots étrangers,
+     * proportion de mots-outils anglais, fautes courantes, mot répété, article, mélange UK/US ; exceptions du cours)
+     * appliqué au cours tel qu'il est en base : titre et résumé, contenu, examen, cartes saisies en ligne.
+     */
+    List<String> languageIssues(Course course, CourseContent content) {
+        String courseId = course.getId();
+        List<String> issues = new ArrayList<>(EnglishText.issues(courseId, "title and summary",
+                course.getTitle() + ". " + course.getSummary(), true));
+        if (content != null) {
+            issues.addAll(EnglishText.issues(courseId, "course", content.source(), false));
+        }
+        issues.addAll(exams.englishIssues(courseId));
+        issues.addAll(flashcards.englishIssues(courseId));
+        return issues;
     }
 
     /** Crée un cours NON publié, à la fin de son étape. */
@@ -191,6 +221,21 @@ public class ContentAdminService {
             throw new ContentAdminException(409, ContentAdminException.PUBLISHED_NEEDS_REVIEW,
                     Map.of("markdown", ContentAdminException.PUBLISHED_NEEDS_REVIEW));
         }
+        if (current.isPublished()) {
+            // Story #115 : un cours publié est lu aussitôt : ses textes passent le contrôle d'anglais des fichiers.
+            Map<String, String> language = new LinkedHashMap<>();
+            List<String> meta = EnglishText.issues(courseId, "title and summary",
+                    request.title().trim() + ". " + summaryOf(request), true);
+            if (!meta.isEmpty()) {
+                language.put("title", ENGLISH_REQUIRED + String.join("; ", meta));
+            }
+            List<String> body = content == null ? List.of()
+                    : EnglishText.issues(courseId, "course", content.source(), false);
+            if (!body.isEmpty()) {
+                language.put("markdown", ENGLISH_REQUIRED + String.join("; ", body));
+            }
+            failIfAny(ContentAdminException.INVALID_COURSE, language);
+        }
         int order = step.getId().equals(current.getStepId()) ? current.getOrder() : nextOrder(step);
         Course course = Course.online(courseId, current.getRoadmapId(), step.getId(), order, request.title().trim(),
                 summaryOf(request), current.isPublished(), current.isCreatedOnline()).keepingFileVersions(current);
@@ -212,7 +257,8 @@ public class ContentAdminService {
         List<String> blockers = blockers(courseId);
         if (!blockers.isEmpty()) {
             String field = blockers.get(0).equals(ContentAdminException.NO_EXAM) ? "exam"
-                    : blockers.get(0).equals(ContentAdminException.NOT_REVIEWED) ? "review" : "markdown";
+                    : blockers.get(0).equals(ContentAdminException.NOT_REVIEWED) ? "review"
+                    : blockers.get(0).equals(ContentAdminException.NOT_ENGLISH) ? "language" : "markdown";
             throw new ContentAdminException(409, blockers.get(0), Map.of(field, blockers.get(0)));
         }
         return setPublished(current, true);
@@ -252,15 +298,24 @@ public class ContentAdminService {
 
     /** Raisons qui empêchent la publication (vide = publiable). */
     List<String> blockers(String courseId) {
+        Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        CourseContent content = contents.findById(courseId).orElse(null);
+        return blockers(course, content, languageIssues(course, content));
+    }
+
+    private List<String> blockers(Course course, CourseContent content, List<String> languageIssues) {
+        String courseId = course.getId();
         List<String> blockers = new ArrayList<>();
-        boolean hasContent = contents.findById(courseId).map(c -> !c.getSections().isEmpty()).orElse(false);
+        boolean hasContent = content != null && !content.getSections().isEmpty();
         if (!hasContent) {
             blockers.add(ContentAdminException.NO_CONTENT);
         }
         if (!exams.hasExam(courseId)) {
             blockers.add(ContentAdminException.NO_EXAM);
         }
-        CourseContent content = contents.findById(courseId).orElse(null);
+        if (!languageIssues.isEmpty()) {
+            blockers.add(ContentAdminException.NOT_ENGLISH);
+        }
         if (onlineReviews.required() && content != null && content.isEditedOnline()
                 && onlineReviews.current(content).isEmpty()) {
             blockers.add(ContentAdminException.NOT_REVIEWED);
@@ -274,13 +329,15 @@ public class ContentAdminService {
         boolean contentOnline = content != null && content.isEditedOnline();
         boolean pending = course.getPendingFileSha256() != null
                 || (content != null && content.getPendingFileSha256() != null);
+        List<String> languageIssues = languageIssues(course, content);
         return new ContentAdmin.CourseDetail(course.getId(), course.getRoadmapId(), course.getStepId(),
                 course.getOrder(), course.getTitle(), course.getSummary(), course.isPublished(),
                 course.isCreatedOnline(), course.isEditedOnline(), content == null ? "" : content.source(),
-                content != null && !content.getSections().isEmpty(), hasExam, blockers(course.getId()), pending,
+                content != null && !content.getSections().isEmpty(), hasExam,
+                blockers(course, content, languageIssues), pending,
                 !course.isCreatedOnline() && (course.isEditedOnline() || contentOnline),
                 content == null ? null : OnlineCourseReviews.fingerprint(content), reviewOf(course, content),
-                onlineReviews.required());
+                onlineReviews.required(), languageIssues);
     }
 
     /** Relecture de la version actuelle : en ligne pour un contenu géré en ligne, sinon registre des fichiers. */
@@ -334,9 +391,11 @@ public class ContentAdminService {
 
     /**
      * Story #114 : rend un cours des fichiers à sa version LIVRÉE : méta et rang (fichier de roadmap), contenu
-     * (Markdown), questions d'examen retirées en ligne (réinsérées) ; il redevient publié comme tout cours des fichiers.
-     * Les modifications de questions faites en base suivent leurs règles (story #99) ; les cartes saisies en ligne
-     * restent ; la relecture en ligne est oubliée (le registre livré s'applique de nouveau).
+     * (Markdown) ; il redevient publié comme tout cours des fichiers. Story #115 : reprise COMPLÈTE : l'examen redevient
+     * exactement le fichier livré ({@link ExamBankSeeder#revertCourseToFile} : questions retirées remises, questions
+     * modifiées en base remises dans leur version livrée, questions saisies en ligne retirées ; tout est journalisé)
+     * et les flashcards saisies en ligne du cours sont supprimées ; la relecture en ligne est oubliée (le registre
+     * livré s'applique de nouveau).
      *
      * @throws ContentAdminException 409 cours créé en ligne ou absent des fichiers livrés
      */
@@ -355,7 +414,8 @@ public class ContentAdminService {
         }
         roadmapSeeder.load(definition);
         onlineReviews.invalidate(List.of(courseId));
-        examSeeder.restoreRemovedQuestions(courseId);
+        examSeeder.revertCourseToFile(courseId);
+        flashcards.deleteCourseCards(courseId);
         flashcardSeeder.load();
         return detail(courses.findById(courseId).orElseThrow(CourseNotFoundException::new));
     }

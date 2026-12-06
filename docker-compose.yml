@@ -19,7 +19,9 @@ services:
 
   backend:
     build:
-      context: ./backend
+      # Racine du dépôt (bibliothèque prose-markdown + backend ; liste blanche .dockerignore), story #115.
+      context: .
+      dockerfile: backend/Dockerfile
     image: learn-ai-backend:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:

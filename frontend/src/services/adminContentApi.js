@@ -39,9 +39,13 @@ export function deleteAdminCourse(courseId) {
   return request(adminCoursePath(courseId), { method: 'DELETE' })
 }
 
-/** Aperçu du Markdown : {sections[{order, title, markdown, keyTakeaways}], readingMinutes, practiceMinutes} ; 400 errors.markdown. */
-export function previewAdminCourse(markdown) {
-  return request('admin/courses/preview', { method: 'POST', body: JSON.stringify({ markdown }) })
+/**
+ * Aperçu du Markdown : {sections[{order, title, markdown, keyTakeaways}], readingMinutes, practiceMinutes,
+ * languageIssues} ; 400 errors.markdown. `courseId` (cours existant) : exceptions de langue du cours (story #115).
+ */
+export function previewAdminCourse(markdown, courseId = null) {
+  const body = courseId ? { markdown, courseId } : { markdown }
+  return request('admin/courses/preview', { method: 'POST', body: JSON.stringify(body) })
 }
 
 /** Crée une étape : {id, roadmapId, title, description, prerequisites (null = étape précédente)}. */

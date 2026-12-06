@@ -5,7 +5,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-const LIMITS = { courseViewGzipKb: 70, entryGzipKb: 110 }
+// Story #115 : entrée ~75 kB gzip (outils de développement Vue retirés du build, API d'administration à part).
+const LIMITS = { courseViewGzipKb: 70, entryGzipKb: 90 }
 // Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
 const LAZY_CATALOGS = ['src/adminMessages.js', 'src/learningMessages.js', 'src/examMessages.js', 'src/accountMessages.js']
 /** Textes assez longs pour être caractéristiques (les plus courts, « Save »…, existent aussi ailleurs). */
@@ -73,6 +74,11 @@ else {
     const leaked = lazyTexts(catalog).filter((text) => code.includes(text))
     if (leaked.length) errors.push(`${entry} embeds ${leaked.length} text(s) of ${catalog}, e.g. "${leaked[0]}"`)
   }
+  // Story #115 : les fonctions d'API d'administration (src/services/adminApi.js, adminContentApi.js) restent hors de
+  // l'entrée, et les outils de développement Vue (@vue/devtools-kit, importé par Pinia) hors du build.
+  const adminPaths = [...new Set([...code.matchAll(/["'`]admin\/[\w/-]*/g)].map((m) => m[0].slice(1)))]
+  if (adminPaths.length) errors.push(`${entry} embeds administration API calls: ${adminPaths.join(', ')}`)
+  if (code.includes('__VUE_DEVTOOLS_KIT')) errors.push(`${entry} embeds @vue/devtools-kit (devtoolsApiStub.mjs alias)`)
   console.log(`${entry}: ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb}, margin ${(LIMITS.entryGzipKb - size).toFixed(1)} kB)`)
 }
 // Tous les langages de highlight.js sont disponibles (pas de liste fermée), chacun dans son morceau.

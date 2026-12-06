@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Découpage Markdown -> prose (ProseMarkdown), bibliothèque partagée par le test de langue du backend
-  (EnglishText, dépendance de TEST) et le contrôle LanguageTool (content-check). Projet autonome, sans dépendance
+  Découpage Markdown -> prose (ProseMarkdown), bibliothèque partagée par le contrôle de langue du backend
+  (EnglishText, dépendance d'EXÉCUTION depuis la story #115 : appliqué aussi aux cours modifiés en ligne) et le
+  contrôle LanguageTool (content-check). Projet autonome, sans dépendance
   hors JDK : chaque consommateur dépend de l'ARTEFACT (com.learnai:learn-ai-prose-markdown), jamais d'un chemin de
   sources d'un autre projet. Construite dans le réacteur de l'agrégateur racine (../pom.xml, story #100) :
   mvn -pl backend -am test / mvn -pl content-check -am verify, sans installation préalable.

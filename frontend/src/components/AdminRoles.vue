@@ -31,7 +31,8 @@
 <script setup>
 import '../adminMessages'
 import { ref } from 'vue'
-import { ApiError, getAdmins, grantAdmin, revokeAdmin } from '../services/api'
+import { ApiError } from '../services/api'
+import { getAdmins, grantAdmin, revokeAdmin } from '../services/adminApi'
 import { formatDateTime } from './statuses'
 import { t } from '../i18n'
 

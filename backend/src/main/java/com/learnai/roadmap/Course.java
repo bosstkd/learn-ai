@@ -117,6 +117,14 @@ public class Course {
         return copy;
     }
 
+    /** Story #115 : même cours avec ce suivi de fichier ({@link FileVersions#track}). */
+    public Course withFileTracking(FileVersions.Tracking tracking) {
+        Course copy = copy();
+        copy.fileSha256 = tracking.fileSha256();
+        copy.pendingFileSha256 = tracking.pendingFileSha256();
+        return copy;
+    }
+
     /** Même cours avec une version de fichier en attente ({@code null} = aucune). */
     public Course withPendingFileVersion(String pending) {
         Course copy = copy();

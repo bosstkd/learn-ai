@@ -53,6 +53,12 @@
       <ul v-if="!isNew && !published && blockers.length" class="admin-list" data-test="course-blockers">
         <li v-for="b in blockers" :key="b">{{ b }}</li>
       </ul>
+      <div v-if="!isNew && languageIssues.length" class="admin-block warning" data-test="course-language-issues">
+        <p>{{ t('content.course.languageIssues') }}</p>
+        <ul class="admin-list">
+          <li v-for="issue in languageIssues" :key="issue">{{ issue }}</li>
+        </ul>
+      </div>
     </form>
 
     <section v-if="preview" class="admin-preview" data-test="course-preview-panel" :aria-label="t('content.course.previewTitle')">
@@ -60,6 +66,12 @@
       <p class="muted" data-test="course-preview-duration">
         {{ t('content.course.previewDuration', { reading: preview.readingMinutes, practice: preview.practiceMinutes }) }}
       </p>
+      <div v-if="preview.languageIssues?.length" class="warning" data-test="course-preview-language">
+        <p>{{ t('content.course.previewLanguage') }}</p>
+        <ul class="admin-list">
+          <li v-for="issue in preview.languageIssues" :key="issue">{{ issue }}</li>
+        </ul>
+      </div>
       <article v-for="section in preview.sections" :key="section.order" class="course-section"
                :data-test="`course-preview-section-${section.order}`">
         <h2>{{ section.title }}</h2>
@@ -71,7 +83,7 @@
     <AdminCourseReview v-if="!isNew && review" :key="contentSha256 || 'none'" :course-id="id" :review="review"
                        :content-sha256="contentSha256" :review-required="reviewRequired" @reviewed="reviewed" />
     <AdminExamEditor v-if="!isNew" :course-id="id" :published="published" @changed="refresh" />
-    <AdminFlashcards v-if="!isNew" :course-id="id" />
+    <AdminFlashcards v-if="!isNew" :course-id="id" @changed="refresh" />
   </section>
 </template>
 
@@ -106,6 +118,8 @@ const markdown = ref(props.initial.markdown || '')
 const published = ref(Boolean(props.initial.published))
 const createdOnline = ref(Boolean(props.initial.createdOnline))
 const blockers = ref(props.initial.publicationBlockers || [])
+// Story #115 : contrôle d'anglais des fichiers livrés appliqué au cours tel qu'il est en base.
+const languageIssues = ref(props.initial.languageIssues || [])
 // Story #114 : version plus récente du fichier livré ignorée, reprise du fichier, relecture.
 const fileUpdatePending = ref(Boolean(props.initial.fileUpdatePending))
 const revertible = ref(Boolean(props.initial.revertible))
@@ -129,6 +143,7 @@ function apply(course) {
   published.value = course.published
   createdOnline.value = course.createdOnline
   blockers.value = course.publicationBlockers || []
+  languageIssues.value = course.languageIssues || []
   fileUpdatePending.value = Boolean(course.fileUpdatePending)
   revertible.value = Boolean(course.revertible)
   review.value = course.review || null
@@ -158,7 +173,7 @@ async function showPreview() {
   error.value = ''
   busy.value = true
   try {
-    preview.value = await previewAdminCourse(markdown.value)
+    preview.value = await previewAdminCourse(markdown.value, isNew.value ? null : id.value)
   } catch (e) {
     preview.value = null
     error.value = adminErrorMessage(e)
@@ -190,11 +205,12 @@ function reviewed(course) {
   emit('changed')
 }
 
-/** L'examen a changé : les blocages de publication et la relecture aussi. */
+/** L'examen ou les cartes ont changé : les blocages de publication, le contrôle d'anglais et la relecture aussi. */
 async function refresh() {
   try {
     const course = await getAdminCourse(id.value)
     blockers.value = course.publicationBlockers || []
+    languageIssues.value = course.languageIssues || []
     review.value = course.review || null
     emit('changed')
   } catch (e) {

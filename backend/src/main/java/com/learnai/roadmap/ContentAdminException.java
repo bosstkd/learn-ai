@@ -28,6 +28,8 @@ public class ContentAdminException extends RuntimeException {
             + "scripts/course-review.py.";
     public static final String REVIEW_STALE = "The course changed since it was displayed: reload it and review it again.";
     public static final String INVALID_REVIEW = "Invalid review.";
+    /** Story #115 : contrôle d'anglais des fichiers livrés (EnglishText) appliqué au contenu géré en ligne. */
+    public static final String NOT_ENGLISH = "A course cannot be published until its texts pass the English check.";
     public static final String NOT_REVIEWED = "A human review of the current version is required before publishing "
             + "(CONTENT_REQUIRE_HUMAN_REVIEW).";
     public static final String PUBLISHED_NEEDS_REVIEW = "Unpublish the course before changing it: every change of a "

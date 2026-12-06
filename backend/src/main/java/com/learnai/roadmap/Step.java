@@ -93,6 +93,14 @@ public class Step {
         return this;
     }
 
+    /** Story #115 : même étape avec ce suivi de fichier ({@link FileVersions#track}). */
+    public Step withFileTracking(FileVersions.Tracking tracking) {
+        Step copy = with(order, prerequisites);
+        copy.fileSha256 = tracking.fileSha256();
+        copy.pendingFileSha256 = tracking.pendingFileSha256();
+        return copy;
+    }
+
     /** Même étape avec une version de fichier en attente ({@code null} = aucune). */
     public Step withPendingFileVersion(String pending) {
         Step copy = with(order, prerequisites);

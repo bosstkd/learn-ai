@@ -21,11 +21,19 @@ public final class ContentAdmin {
                               List<String> prerequisites) {
     }
 
-    public record PreviewRequest(String markdown) {
+    /** {@code courseId} facultatif (story #115) : exceptions de langue du cours édité. */
+    public record PreviewRequest(String markdown, String courseId) {
+        public PreviewRequest(String markdown) {
+            this(markdown, null);
+        }
     }
 
-    /** Aperçu du Markdown : sections telles que les verront les apprenants, durées de lecture et de pratique. */
-    public record Preview(List<CourseSection> sections, int readingMinutes, int practiceMinutes) {
+    /**
+     * Aperçu du Markdown : sections telles que les verront les apprenants, durées de lecture et de pratique ;
+     * story #115 : {@code languageIssues} = problèmes relevés par le contrôle d'anglais (EnglishText).
+     */
+    public record Preview(List<CourseSection> sections, int readingMinutes, int practiceMinutes,
+                          List<String> languageIssues) {
     }
 
     public record RoadmapRef(String id, String title) {
@@ -57,13 +65,15 @@ public final class ContentAdmin {
     /**
      * Cours à éditer : méta, Markdown source et état de publication. Story #114 : {@code fileUpdatePending},
      * {@code revertible} ; {@code contentSha256} = empreinte de la version affichée (relecture) ; {@code review} =
-     * relecture de la version actuelle ; {@code reviewRequired} = {@code CONTENT_REQUIRE_HUMAN_REVIEW}.
+     * relecture de la version actuelle ; {@code reviewRequired} = {@code CONTENT_REQUIRE_HUMAN_REVIEW}. Story #115 :
+     * {@code languageIssues} = problèmes du contrôle d'anglais (titre, résumé, contenu, examen, cartes saisies en
+     * ligne) ; non vide => publication bloquée ({@code NOT_ENGLISH}).
      */
     public record CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,
                                boolean published, boolean createdOnline, boolean editedOnline, String markdown,
                                boolean hasContent, boolean hasExam, List<String> publicationBlockers,
                                boolean fileUpdatePending, boolean revertible, String contentSha256,
-                               ReviewView review, boolean reviewRequired) {
+                               ReviewView review, boolean reviewRequired, List<String> languageIssues) {
     }
 
     /**

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import highlightLanguages from './highlightLanguages.mjs'
@@ -13,7 +14,11 @@ function normalizeBase(value) {
 
 const apiProxy = { '/api': process.env.API_PROXY_TARGET || 'http://localhost:8080' }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // Story #115 : en build, @vue/devtools-api (importé par Pinia, inutilisé en production) -> module vide.
+  resolve: command === 'build'
+    ? { alias: { '@vue/devtools-api': fileURLToPath(new URL('./devtoolsApiStub.mjs', import.meta.url)) } }
+    : {},
   base: normalizeBase(process.env.BASE_HREF),
   plugins: [vue(), highlightLanguages(), mathRules()],
   build: {
@@ -39,4 +44,4 @@ export default defineConfig({
     // Cookie CSRF déjà posé (comme après la première réponse de l'API) : pas d'appel GET /api/auth/csrf imprévu.
     setupFiles: ['tests/setup.js']
   }
-})
+}))

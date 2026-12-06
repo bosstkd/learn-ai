@@ -216,4 +216,38 @@ class ExamBankSeederTest {
         // sans trace (avant la story) : réinsérée, comme toute question nouvelle
         assertThat(ExamBankSeeder.plan(List.of(A, B), Map.of(B.id(), B)).write()).containsExactly(A);
     }
+
+    // --- Story #115 : reprise COMPLÈTE de l'examen d'un cours ---
+
+    @Test
+    void goingBackToTheFileRestoresExactlyTheDeliveredBankAndJournalsWhatItReplaces() {
+        ExamQuestion editedB = edited(B);
+        ExamQuestion authored = ExamQuestion.of("c", 2, ExamDefinition.Question.trueFalse("online",
+                "Statement written online.", true, "Because.")).withSource(null);
+        // A retirée en ligne, B modifiée en base, une question saisie en ligne
+        ExamBankSeeder.Revert revert = ExamBankSeeder.revertPlan(List.of(A, B), List.of(editedB, authored), Map.of(),
+                NOW);
+        assertThat(revert.write()).containsExactly(A, B);
+        assertThat(revert.delete()).containsExactly(authored.id());
+        assertThat(revert.journal()).extracting(ExamQuestionRevision::fingerprint)
+                .contains(editedB.fingerprint(), authored.fingerprint(), A.fingerprint(), B.fingerprint());
+        assertThat(revert.journal()).filteredOn(r -> r.fingerprint().equals(editedB.fingerprint()))
+                .extracting(ExamQuestionRevision::origin).containsExactly(ExamQuestionRevision.Origin.DATABASE);
+        assertThat(revert.changed()).isTrue();
+
+        // déjà conforme au fichier : rien à écrire ; versions déjà au journal non réinscrites
+        ExamBankSeeder.Revert nothing = ExamBankSeeder.revertPlan(List.of(A, B), List.of(A, B), Map.of(), NOW);
+        assertThat(nothing.changed()).isFalse();
+        assertThat(nothing.journal()).isEmpty();
+        Map<String, ExamQuestionRevision> journaled = Map.of(
+                ExamQuestionRevision.idOf(editedB.id(), editedB.fingerprint()),
+                ExamQuestionRevision.of(editedB, ExamQuestionRevision.Origin.DATABASE, NOW));
+        assertThat(ExamBankSeeder.revertPlan(List.of(B), List.of(editedB), journaled, NOW).journal())
+                .extracting(ExamQuestionRevision::fingerprint).containsExactly(B.fingerprint());
+        // même contenu à un autre rang : remis au rang du fichier
+        ExamQuestion moved = new ExamQuestion(B.id(), B.courseId(), B.questionId(), 5, B.type(), B.prompt(),
+                B.options(), B.correctOptionId(), B.acceptedAnswers(), B.explanation(), B.section(), B.formerIds(),
+                B.sourceSha256());
+        assertThat(ExamBankSeeder.revertPlan(List.of(B), List.of(moved), Map.of(), NOW).write()).containsExactly(B);
+    }
 }

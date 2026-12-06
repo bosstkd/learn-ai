@@ -31,20 +31,32 @@ describe('prose-markdown : bibliothèque autonome', () => {
     assert.doesNotMatch(pom, /\.\.\/backend\/src\/(shared|main\/java)/)
   })
 
-  test('backend : dépendance de TEST dans un profil inactif avec -Dmaven.test.skip=true (image Docker)', () => {
+  test('story #115 : backend : dépendance d\'EXÉCUTION (contrôle d\'anglais en ligne), construite par l\'image Docker', () => {
     const pom = withoutComments(read('backend/pom.xml'))
     assert.doesNotMatch(pom, /build-helper/)
     assert.doesNotMatch(pom, /src\/shared/)
-    const profile = pom.match(/<profile>([\s\S]*?)<\/profile>/)
-    assert.ok(profile, 'profil language-tests')
-    assert.match(profile[1], /<name>!maven\.test\.skip<\/name>/)
-    assert.match(profile[1], DEPENDENCY)
-    assert.match(profile[1], /<scope>test<\/scope>/)
+    assert.doesNotMatch(pom, /<profile>/, 'plus de profil language-tests')
+    const dependency = pom.match(/<dependency>\s*<groupId>com\.learnai<\/groupId>[\s\S]*?<\/dependency>/)
+    assert.ok(dependency, 'dépendance prose-markdown')
+    assert.match(dependency[0], DEPENDENCY)
+    assert.doesNotMatch(dependency[0], /<scope>/, 'portée compile (dans le jar livré)')
+    assert.ok(existsSync(join(ROOT, 'backend/src/main/java/com/learnai/course/EnglishText.java')))
+    assert.ok(!existsSync(join(ROOT, 'backend/src/test/java/com/learnai/course/EnglishText.java')))
+    // image : contexte = racine, bibliothèque installée dans l'étape de construction AVANT le backend
     const dockerfile = read('backend/Dockerfile')
-    assert.match(dockerfile, /mvn -B -q -Dmaven\.test\.skip=true dependency:go-offline/)
-    assert.match(dockerfile, /mvn -B -q -Dmaven\.test\.skip=true package/)
+    const lib = dockerfile.indexOf('mvn -B -q -f prose-markdown/pom.xml -Dmaven.test.skip=true install')
+    const backend = dockerfile.indexOf('mvn -B -q -f backend/pom.xml -Dmaven.test.skip=true package')
+    assert.ok(lib > 0 && backend > lib, 'prose-markdown puis backend')
+    assert.match(dockerfile, /COPY prose-markdown\/src prose-markdown\/src/)
+    assert.match(dockerfile, /mvn -B -q -f backend\/pom\.xml -Dmaven\.test\.skip=true dependency:go-offline/)
+    assert.match(dockerfile, /COPY --from=build \/build\/backend\/target\/learn-ai-backend-\*\.jar/)
     assert.doesNotMatch(dockerfile, /-DskipTests/)
-    assert.match(read('scripts/e2e.sh'), /-Dmaven\.test\.skip=true package/)
+    // liste blanche du contexte racine : seulement la bibliothèque et le backend
+    const ignore = read('.dockerignore').split('\n').filter((l) => l && !l.startsWith('#'))
+    assert.deepEqual(ignore, ['*', '!prose-markdown/pom.xml', '!prose-markdown/src', '!backend/pom.xml', '!backend/src'])
+    assert.ok(!existsSync(join(ROOT, 'backend/.dockerignore')), 'ignoré avec un contexte racine')
+    // test local : réacteur racine (bibliothèque + backend), tests non compilés
+    assert.match(read('scripts/e2e.sh'), /\(cd "\$ROOT" && "\$MVN" -B -q -pl backend -am -Dmaven\.test\.skip=true package\)/)
   })
 
   test('story #100 : agrégateur racine, construite DANS LE RÉACTEUR de ses consommateurs (aucun mvn install préalable)', () => {

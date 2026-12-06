@@ -109,10 +109,11 @@
 <script setup>
 import '../adminMessages'
 import { onMounted, reactive, ref } from 'vue'
+import { ApiError } from '../services/api'
 import {
-  ApiError, dismissAdminExamConflict, getAdminExamConflicts, getAdminExamEdits, getAdminExamQuestion,
+  dismissAdminExamConflict, getAdminExamConflicts, getAdminExamEdits, getAdminExamQuestion,
   resolveAdminExamConflict, saveAdminExamQuestion
-} from '../services/api'
+} from '../services/adminApi'
 import { formatDateTime } from '../components/statuses'
 import AdminRoles from '../components/AdminRoles.vue'
 import PublicAddress from '../components/PublicAddress.vue'

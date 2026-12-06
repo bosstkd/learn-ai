@@ -93,12 +93,15 @@ public class CourseContentSeeder implements ApplicationRunner {
      * Story #30 : un contenu modifié en ligne ({@code editedOnline}, administration) n'est ni remplacé ni supprimé :
      * la base fait foi. Story #114 : si son fichier a changé depuis la version sur laquelle s'appuie la modification
      * en ligne, la nouvelle version est notée ({@code pendingFileSha256}) et signalée (avertissement, administration).
+     * Story #115 : sans version de base connue (modifié avant #114), le fichier actuel devient la base
+     * ({@code FileVersions.track}) : pas de faux « Newer file ».
      */
     public void load(Map<String, String> markdownByCourse) {
         java.util.Set<String> online = new java.util.HashSet<>(contentRepository.findByEditedOnlineTrue().stream()
                 .map(CourseContentRepository.IdOnly::getId).toList());
         List<CourseContent> contents = new ArrayList<>();
         List<String> ignored = new ArrayList<>();
+        List<String> adopted = new ArrayList<>();
         markdownByCourse.forEach((id, md) -> {
             if (!online.contains(id)) {
                 contents.add(CourseContent.fromFile(id, md));
@@ -106,12 +109,17 @@ public class CourseContentSeeder implements ApplicationRunner {
             }
             String sha = com.learnai.roadmap.FileVersions.markdown(md);
             contentRepository.findById(id).ifPresent(stored -> {
-                String pending = sha.equals(stored.getFileSha256()) ? null : sha;
-                if (pending != null) {
+                com.learnai.roadmap.FileVersions.Tracking tracking =
+                        com.learnai.roadmap.FileVersions.track(stored.getFileSha256(), sha);
+                if (tracking.pendingFileSha256() != null) {
                     ignored.add(id);
                 }
-                if (!java.util.Objects.equals(pending, stored.getPendingFileSha256())) {
-                    contents.add(stored.withPendingFileVersion(pending));
+                if (tracking.baselineAdopted()) {
+                    adopted.add(id);
+                }
+                if (!java.util.Objects.equals(tracking.pendingFileSha256(), stored.getPendingFileSha256())
+                        || !java.util.Objects.equals(tracking.fileSha256(), stored.getFileSha256())) {
+                    contents.add(stored.withFileTracking(tracking));
                 }
             });
         });
@@ -124,6 +132,10 @@ public class CourseContentSeeder implements ApplicationRunner {
             log.warn("{} course content(s) edited online have a NEWER delivered Markdown file, which is not applied: "
                     + "{}. Use \"Go back to the delivered file\" in the content administration to take it.",
                     ignored.size(), ignored);
+        }
+        if (!adopted.isEmpty()) {
+            log.info("{} course content(s) edited online before file versions were recorded now use the current "
+                    + "delivered Markdown as their base (not reported as newer): {}", adopted.size(), adopted);
         }
         for (String id : markdownByCourse.keySet()) {
             if (!courseRepository.existsById(id)) {

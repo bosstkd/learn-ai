@@ -22,7 +22,7 @@ jobs:
           java-version: "17"
           cache: maven
       # Docker est disponible sur le runner : RealMongoIntegrationTest s'exécute sur un vrai MongoDB 7 (Testcontainers).
-      # Réacteur racine (pom.xml) : prose-markdown (dépendance de test) construite avec le backend, sans install.
+      # Réacteur racine (pom.xml) : prose-markdown (dépendance du backend) construite avec le backend, sans install.
       - name: Tests et packaging
         run: mvn -B -pl prose-markdown,backend verify
       # Même commande qu'en local sans Docker : mongod téléchargé (SHA-256 vérifié) et démarré par le script.

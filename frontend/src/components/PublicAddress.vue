@@ -28,7 +28,8 @@
 <script setup>
 import '../adminMessages'
 import { ref } from 'vue'
-import { ApiError, currentPublicUrl, getPublicUrl, resetPublicUrl, savePublicUrl } from '../services/api'
+import { ApiError } from '../services/api'
+import { currentPublicUrl, getPublicUrl, resetPublicUrl, savePublicUrl } from '../services/adminApi'
 import { formatDateTime } from './statuses'
 import { t } from '../i18n'
 

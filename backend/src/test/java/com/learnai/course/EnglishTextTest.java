@@ -92,4 +92,17 @@ class EnglishTextTest {
         assertThat(EnglishText.prose(text)).isEqualTo(com.learnai.markdown.ProseMarkdown.prose(text))
                 .doesNotContain("schéma").doesNotContain("pour");
     }
+
+    // --- Story #115 : contrôle appliqué aux textes gérés en ligne ---
+
+    @Test
+    void issuesArePrefixedByTheirPartAndShortTextsSkipTheProportionOfEnglishWords() {
+        assertThat(EnglishText.issues("any", "course", ENGLISH, false)).isEmpty();
+        assertThat(EnglishText.issues("any", "flashcard x", "What is a tensor?\nAn array.", true)).isEmpty();
+        assertThat(EnglishText.issues("any", "flashcard x", "What is a tensor?\nAn array.", false))
+                .singleElement().asString().startsWith("flashcard x: too few English function words");
+        assertThat(EnglishText.issues("any", "exam", "Le modèle est entraîné avec les données.", true))
+                .isNotEmpty().allSatisfy(issue -> assertThat(issue).startsWith("exam: "));
+        assertThat(EnglishText.issues("any", "course", "  ", false)).isEmpty();
+    }
 }

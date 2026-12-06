@@ -367,4 +367,40 @@ describe('AdminContentView', () => {
       expect(createObjectURL).toHaveBeenCalledTimes(1)
     })
   })
+
+  // Story #115 : le contrôle d'anglais des fichiers livrés s'applique au contenu géré en ligne.
+  it('shows the English check of the course, of its preview, and refreshes it when a card changes', async () => {
+    const issue = 'course: foreign function words: [les, une]'
+    let detailCalls = 0
+    const { wrapper } = await mountContent({
+      'GET admin/courses/vector-db': () => {
+        detailCalls++
+        return jsonResponse(200, sampleDetail({
+          publicationBlockers: ['A course cannot be published until its texts pass the English check.'],
+          languageIssues: detailCalls > 1 ? [] : [issue]
+        }))
+      },
+      'POST admin/courses/preview': () => jsonResponse(200, {
+        sections: [{ order: 1, title: 'Intro', markdown: 'Text.', keyTakeaways: ['One.', 'Two.', 'Three.'] }],
+        readingMinutes: 1, practiceMinutes: 0, languageIssues: [issue]
+      }),
+      'POST admin/flashcards': () => jsonResponse(201, { id: 'c1' })
+    })
+    await wrapper.get('[data-test="content-edit-vector-db"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="course-language-issues"]').text()).toContain(issue)
+    expect(wrapper.get('[data-test="course-blockers"]').text()).toContain('English check')
+
+    await wrapper.get('[data-test="course-preview"]').trigger('click')
+    await flushPromises()
+    expect(bodyOf(fetchMock, 'POST admin/courses/preview')).toEqual({ markdown: MARKDOWN, courseId: 'vector-db' })
+    expect(wrapper.get('[data-test="course-preview-language"]').text()).toContain(issue)
+
+    await wrapper.get('[data-test="card-front"]').setValue('What is a vector?')
+    await wrapper.get('[data-test="card-back"]').setValue('A list of numbers.')
+    await wrapper.get('[data-test="card-form"]').trigger('submit')
+    await flushPromises()
+    expect(detailCalls).toBe(2)
+    expect(wrapper.find('[data-test="course-language-issues"]').exists()).toBe(false)
+  })
 })

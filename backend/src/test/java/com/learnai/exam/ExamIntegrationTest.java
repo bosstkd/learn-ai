@@ -173,13 +173,8 @@ class ExamIntegrationTest {
         courses.findAll().forEach(c -> {
             ExamDefinition exam = catalog.find(c.getId()).orElse(null);
             assertThat(exam).as("exam of " + c.getId()).isNotNull();
-            StringBuilder text = new StringBuilder();
-            exam.questions().forEach(q -> {
-                text.append(q.prompt()).append('\n').append(q.explanation()).append('\n');
-                q.options().forEach(o -> text.append(o.label()).append('\n'));
-                q.acceptedAnswers().forEach(a -> text.append(a).append('\n'));
-            });
-            assertThat(EnglishText.problems(text.toString(), EnglishText.exceptionsFor(c.getId())))
+            // Story #115 : MÊME texte et MÊME contrôle que l'administration en ligne (ExamBankAdmin.englishIssues).
+            assertThat(EnglishText.issues(c.getId(), "exam", ExamBankAdmin.englishTextOf(exam.questions()), false))
                     .as("exam of " + c.getId()).isEmpty();
         });
     }

@@ -38,7 +38,7 @@ public class ContentAdminController {
 
     @PostMapping("/courses/preview")
     public ContentAdmin.Preview preview(@RequestBody ContentAdmin.PreviewRequest request) {
-        return admin.preview(request == null ? null : request.markdown());
+        return request == null ? admin.preview(null, null) : admin.preview(request.courseId(), request.markdown());
     }
 
     @GetMapping("/courses/{courseId}")

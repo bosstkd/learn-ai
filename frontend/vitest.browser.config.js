@@ -5,7 +5,8 @@ import { defineConfig } from 'vitest/config'
 import viteConfig from './vite.config.js'
 
 // Même configuration Vite (plugins, base) ; options de test propres (pas de fusion : les listes s'ajouteraient).
-const { test: _jsdomTests, ...vite } = viteConfig
+// vite.config.js est une fonction (alias propre au build, story #115) : configuration de « serve ».
+const { test: _jsdomTests, ...vite } = viteConfig({ command: 'serve', mode: 'test' })
 
 export default defineConfig({
   ...vite,

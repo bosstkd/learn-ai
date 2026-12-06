@@ -47,7 +47,8 @@
 <script setup>
 import '../adminMessages'
 import { ref } from 'vue'
-import { ApiError, confirmExpertReviewItem, getExpertReviewItems, getExpertReviewSheet } from '../services/api'
+import { ApiError } from '../services/api'
+import { confirmExpertReviewItem, getExpertReviewItems, getExpertReviewSheet } from '../services/adminApi'
 import { formatDateTime } from './statuses'
 import { t } from '../i18n'
 
