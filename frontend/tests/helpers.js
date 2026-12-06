@@ -227,3 +227,40 @@ export function sampleFlashcards(overrides = {}) {
     ...overrides
   }
 }
+
+/** Question de rappel de fin de section (story #56), telle que servie par GET .../sections/{n}/recall. */
+export function sampleRecall(overrides = {}) {
+  return {
+    courseId: 'python-basics',
+    section: 1,
+    sectionTitle: 'Why Python',
+    question: {
+      id: 'why',
+      prompt: 'Why is Python the main language of AI engineering?',
+      type: 'CHOICE',
+      options: [
+        { id: 'a', label: 'It is the fastest language' },
+        { id: 'b', label: 'Its libraries, such as `numpy`' }
+      ]
+    },
+    answeredBefore: false,
+    questionsInSection: 2,
+    ...overrides
+  }
+}
+
+/** Correction d'une question de rappel (POST .../recall). */
+export function sampleRecallResult(correct, overrides = {}) {
+  return {
+    courseId: 'python-basics',
+    section: 1,
+    questionId: 'why',
+    givenAnswer: correct ? 'b' : 'a',
+    correct,
+    expectedAnswer: 'b',
+    expectedLabel: 'Its libraries, such as `numpy`',
+    explanation: 'Python is chosen for its ecosystem, not for raw speed.',
+    review: { cardId: 'python-basics:why', scheduled: true, rating: correct ? 'GOOD' : 'AGAIN', intervalDays: 1, dueAt: '2026-12-07T00:00:00Z' },
+    ...overrides
+  }
+}

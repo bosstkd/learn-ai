@@ -147,6 +147,69 @@ public class FlashcardService {
                 updated.easeFactor(), updated.dueAt(), now, repeatToday, again);
     }
 
+    /**
+     * Story #56 : réponse à une question de RAPPEL en fin de section ({@code recall/}) reportée dans la répétition
+     * espacée de la flashcard tirée de la même question d'examen ({@link Flashcard#idOf}) : juste = GOOD, fausse =
+     * AGAIN. Aucun contrôle de paquet (le cours n'a pas à être validé : la carte entrera dans le paquet avec cet
+     * état, donc déjà programmée) ni de plafond de nouvelles cartes ({@code introducedAt} reste null : le rappel
+     * n'est pas une séance de flashcards). Carte déjà suivie et pas encore due : une bonne réponse ne change rien,
+     * une mauvaise la fait échouer (SM-2). Carte absente/retirée ou écriture concurrente : rien n'est programmé
+     * ({@code scheduled} faux). Fuseau : comme {@link #review}.
+     *
+     * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
+     */
+    public RecallScheduling recordRecall(String userId, String courseId, String questionId, boolean correct,
+                                         String timeZone) {
+        LearnerTimeZones.parse(timeZone);
+        String cardId = Flashcard.idOf(courseId, questionId);
+        Flashcard card = cards.findById(cardId).filter(Flashcard::active).orElse(null);
+        if (card == null) {
+            return RecallScheduling.notScheduled(cardId, null);
+        }
+        Rating rating = correct ? Rating.GOOD : Rating.AGAIN;
+        Instant now = clock.instant();
+        String key = ReviewState.key(userId, cardId);
+        ReviewState current = states.findById(key).orElse(null);
+        if (current != null && correct && !current.isDue(now)) {
+            return RecallScheduling.notScheduled(cardId, current);
+        }
+        ZoneId zone = zones.remember(userId, timeZone).zone();
+        ReviewState updated;
+        if (current == null) {
+            Sm2.State next = Sm2.next(Sm2.State.NEW, rating);
+            updated = new ReviewState(key, userId, cardId, card.courseId(), next.repetitions(), next.intervalDays(),
+                    next.easeFactor(), Sm2.dueAt(now, next.intervalDays(), zone), now, rating, 1, null,
+                    Sm2.repeatToday(rating) ? Sm2.endOfDay(now, zone) : null);
+            try {
+                mongo.insert(updated);
+            } catch (DuplicateKeyException e) { // révision simultanée : elle l'emporte
+                return RecallScheduling.notScheduled(cardId, states.findById(key).orElse(null));
+            }
+        } else {
+            updated = current.isRepeat(now) ? repeated(current, rating, now)
+                    : scheduled(current, key, userId, card, rating, now, zone);
+            Query unchanged = Query.query(Criteria.where("_id").is(key).and("reviews").is(current.reviews()));
+            if (mongo.findAndReplace(unchanged, updated) == null) {
+                return RecallScheduling.notScheduled(cardId, states.findById(key).orElse(null));
+            }
+        }
+        backups.save(updated);
+        return new RecallScheduling(cardId, true, rating, updated.intervalDays(), updated.dueAt());
+    }
+
+    /**
+     * Effet d'une réponse de rappel sur la répétition espacée : {@code scheduled} = état SM-2 écrit avec
+     * {@code rating} ; {@code intervalDays}/{@code dueAt} = échéance de la carte (null si elle n'a pas d'état).
+     */
+    public record RecallScheduling(String cardId, boolean scheduled, Rating rating, Integer intervalDays,
+                                   Instant dueAt) {
+
+        static RecallScheduling notScheduled(String cardId, ReviewState state) {
+            return new RecallScheduling(cardId, false, null, state == null ? null : state.intervalDays(),
+                    state == null ? null : state.dueAt());
+        }
+    }
+
     /** Révision programmée (SM-2) ; note sous GOOD => répétition jusqu'à la fin du jour. */
     private static ReviewState scheduled(ReviewState current, String key, String userId, Flashcard card,
                                          Rating rating, Instant now, ZoneId zone) {

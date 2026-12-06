@@ -317,6 +317,25 @@ export function reviewFlashcard(cardId, rating) {
   })
 }
 
+/**
+ * Question de rappel de fin de section (story #56) : {courseId, section, sectionTitle, question: {id, prompt,
+ * options, type, maxAnswerLength?}, answeredBefore, questionsInSection} ; 404 si la section n'en a pas.
+ */
+export function getSectionRecall(courseId, section) {
+  return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall`)
+}
+
+/**
+ * Réponse à la question de rappel (identifiant d'option ou texte) : {questionId, givenAnswer, correct,
+ * expectedAnswer, expectedLabel, explanation, review: {cardId, scheduled, rating, intervalDays, dueAt}} ;
+ * enregistrée et reportée dans la répétition espacée. 409 si la question n'est plus celle de la section.
+ */
+export function answerSectionRecall(courseId, section, questionId, answer) {
+  return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall`, {
+    method: 'POST', body: JSON.stringify({ questionId, answer }), headers: timeZoneHeaders()
+  })
+}
+
 // --- Administration de la banque d'examen (story #102, rôle administrateur : ADMIN_EMAILS) ---
 
 const adminQuestionPath = (courseId, questionId) =>

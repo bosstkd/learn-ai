@@ -72,6 +72,15 @@
           <h2 :id="`section-title-${current.order}`" data-test="section-title">{{ current.title }}</h2>
           <MarkdownContent :source="current.markdown" />
           <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
+          <!-- Question de rappel (story #56), après les points clés et avant de passer à la section suivante. -->
+          <SectionRecall
+            ref="recallEl"
+            :key="`${course.id}-${current.order}`"
+            :course-id="course.id"
+            :section="current.order"
+            @update:pending="recallPending = $event"
+            @answered="recallBlocked = false"
+          />
 
           <div v-if="isLast" class="course-end" data-test="course-end">
             <p>{{ t('course.end') }}</p>
@@ -90,10 +99,11 @@
             <button type="button" class="nav-button" data-test="previous-section" :disabled="index === 0" @click="goTo(index - 1)">
               ← {{ t('common.previous') }}
             </button>
-            <button type="button" class="nav-button" data-test="next-section" :disabled="isLast" @click="goTo(index + 1)">
+            <button type="button" class="nav-button" data-test="next-section" :disabled="isLast" @click="next">
               {{ t('common.next') }} →
             </button>
           </div>
+          <p v-if="recallBlocked && recallPending" class="hint recall-required" role="alert" data-test="recall-required">{{ t('recall.required') }}</p>
         </article>
       </div>
     </template>
@@ -105,6 +115,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
+import SectionRecall from '../components/SectionRecall.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'
@@ -118,6 +129,11 @@ const course = ref(null)
 const loading = ref(false)
 const error = ref(null)
 const sectionEl = ref(null)
+const recallEl = ref(null)
+// Question de rappel de la section (story #56) : tant qu'elle attend une première réponse, « Next » la montre au
+// lieu de changer de section (le sommaire reste libre).
+const recallPending = ref(false)
+const recallBlocked = ref(false)
 
 const sections = computed(() => course.value?.sections ?? [])
 // Sections lues (numéros) : l'examen n'est accessible (côté serveur aussi) qu'une fois toutes les sections lues.
@@ -156,8 +172,18 @@ const isLast = computed(() => index.value === sections.value.length - 1)
 async function goTo(i) {
   if (i < 0 || i >= sections.value.length) return
   if (i === index.value && requestedIndex.value !== null) return
+  recallBlocked.value = false
   await router.replace({ query: { ...route.query, section: String(i + 1) } })
   sectionEl.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+}
+
+function next() {
+  if (recallPending.value) {
+    recallBlocked.value = true
+    recallEl.value?.focus?.()
+    return
+  }
+  goTo(index.value + 1)
 }
 
 async function load() {

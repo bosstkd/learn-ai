@@ -498,6 +498,38 @@ Récapitulatif d'un cours : titre et points clés de chaque section, sans le Mar
 
 - `sections` : toutes les sections du cours, dans l'ordre (`keyTakeaways` vide pour une section sans encadré) ; `readSections` : sections lues (l'examen s'ouvre quand toutes le sont, ou si le cours est validé).
 
+## GET /api/courses/{courseId}/sections/{n}/recall
+
+Question de rappel de fin de section (rappel actif juste après la lecture). La question est une question de la banque d'examen du cours rattachée à la section `n` (champ `section` de l'examen) ; elle change d'une visite à l'autre : d'abord les questions jamais posées en rappel (ordre de la banque), puis celle ratée la dernière fois, puis la moins récemment posée. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`), puis 404 `Section not found.` ou 404 `No recall question for this section.`. Aucune écriture. Cookie de session requis.
+
+```json
+{
+  "courseId": "python-basics", "section": 1, "sectionTitle": "Why Python for AI engineering",
+  "question": { "id": "why", "prompt": "Why is Python the main language of AI engineering?", "type": "CHOICE",
+                "options": [{ "id": "a", "label": "It is the fastest language for every task" }, "..."] },
+  "answeredBefore": false, "questionsInSection": 2
+}
+```
+
+- `question` : même format qu'une question d'examen, sans bonne réponse ni explication (`type` `CHOICE`, `TRUE_FALSE` (options `true`/`false`) ou `SHORT_ANSWER` (`options` vide, `maxAnswerLength` 200)).
+- `answeredBefore` : l'apprenant a déjà répondu à une question de rappel de cette section (l'interface ne retient alors plus le passage à la section suivante).
+
+## POST /api/courses/{courseId}/sections/{n}/recall
+
+Corps : `{ "questionId": "why", "answer": "b" }` (identifiant d'option, ou texte pour une réponse courte). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur, comme pour les révisions). Corrige immédiatement, ENREGISTRE la réponse (collection `section_recall_answers`) et la reporte dans la répétition espacée de la flashcard de la même question : bonne réponse = note `GOOD`, mauvaise = `AGAIN` (algorithme SM-2 des révisions). Une carte déjà suivie et pas encore due n'est pas reprogrammée par une bonne réponse (une mauvaise la fait échouer). Le cours n'a pas à être validé : la carte entrera dans le paquet de révision déjà programmée ; le rappel ne consomme pas le plafond quotidien de nouvelles cartes.
+
+```json
+{
+  "courseId": "python-basics", "section": 1, "questionId": "why", "givenAnswer": "a", "correct": false,
+  "expectedAnswer": "b", "expectedLabel": "Its libraries, such as NumPy, pandas and PyTorch",
+  "explanation": "Python is chosen for its rich scientific and machine learning ecosystem, not for raw speed.",
+  "review": { "cardId": "python-basics:why", "scheduled": true, "rating": "AGAIN", "intervalDays": 1, "dueAt": "2026-12-07T00:00:00Z" }
+}
+```
+
+- `review.scheduled` : faux si rien n'a été reprogrammé (carte pas encore due et réponse juste, carte absente, révision simultanée) ; `intervalDays`/`dueAt` donnent alors l'échéance existante (ou null).
+- Erreurs : 400 `Invalid recall answer.` avec `errors.answer` (réponse vide, option inconnue, texte de plus de 200 caractères) ou `errors.questionId` (absent) ; 409 `This recall question is no longer current, please reload it.` (question qui n'est pas/plus rattachée à cette section) ; 400 `Invalid time zone.` ; mêmes 401/403/404 que `GET`. Rien n'est enregistré en cas d'erreur.
+
 ## POST /api/courses/{courseId}/start
 
 Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `course_progress`) : le cours et son étape passent à `IN_PROGRESS` sur la roadmap. L'interface l'appelle à l'ouverture d'un cours `AVAILABLE` sans section (sinon `PUT /api/progress/{courseId}` commence le cours). Idempotent : un cours déjà commencé ou validé (par examen ou par positionnement) n'est pas modifié. Pas de corps de requête. Cookie de session requis.

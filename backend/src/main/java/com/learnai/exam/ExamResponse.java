@@ -25,7 +25,7 @@ public record ExamResponse(String courseId, String courseTitle, int passThreshol
             this(id, prompt, options, ExamDefinition.QuestionType.CHOICE, null);
         }
 
-        static QuestionView of(ExamDefinition.Question q, List<ExamDefinition.Option> options) {
+        public static QuestionView of(ExamDefinition.Question q, List<ExamDefinition.Option> options) {
             return new QuestionView(q.id(), q.prompt(), options, q.type(),
                     q.isShortAnswer() ? ExamDefinition.MAX_SHORT_ANSWER_LENGTH : null);
         }

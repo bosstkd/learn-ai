@@ -240,6 +240,31 @@
       "correctOptionId": "false",
       "explanation": "Each registration creates a new numbered version and old versions stay unchanged, so you can always compare them or go back.",
       "section": 4
+    },
+    {
+      "id": "ingredients",
+      "prompt": "A machine learning model is the product of which three things?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Code, hardware and team size"
+        },
+        {
+          "id": "b",
+          "label": "Dashboards, alerts and releases"
+        },
+        {
+          "id": "c",
+          "label": "Code, data and configuration"
+        },
+        {
+          "id": "d",
+          "label": "Documentation, reviews and the date of the deployment"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Code, data and configuration (hyperparameters, random seeds, library versions) together produce a model; changing any one of them can change it, which is why reproducibility needs all three.",
+      "section": 1
     }
   ]
 }

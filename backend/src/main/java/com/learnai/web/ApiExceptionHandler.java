@@ -253,4 +253,23 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleFlashcardNotDue(com.learnai.flashcard.FlashcardNotDueException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage(), Map.of()));
     }
+
+    /** 404 : section sans question de rappel (story #56). */
+    @ExceptionHandler(com.learnai.recall.RecallQuestionNotFoundException.class)
+    public ResponseEntity<ApiError> handleRecallNotFound(com.learnai.recall.RecallQuestionNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** 409 : question de rappel qui n'est plus rattachée à la section ; l'interface en recharge une. */
+    @ExceptionHandler(com.learnai.recall.StaleRecallQuestionException.class)
+    public ResponseEntity<ApiError> handleStaleRecall(com.learnai.recall.StaleRecallQuestionException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
+    /** 400 : réponse de rappel absente ou invalide ({@code errors.answer} ou {@code errors.questionId}). */
+    @ExceptionHandler(com.learnai.recall.InvalidRecallAnswerException.class)
+    public ResponseEntity<ApiError> handleInvalidRecall(com.learnai.recall.InvalidRecallAnswerException e) {
+        String message = "answer".equals(e.getField()) ? "Please give an answer." : "Unknown question.";
+        return ResponseEntity.badRequest().body(new ApiError(e.getMessage(), Map.of(e.getField(), message)));
+    }
 }
