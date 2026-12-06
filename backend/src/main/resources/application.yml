@@ -189,6 +189,13 @@ app:
     # Rôles administrateur accordés EN LIGNE (écran « Admin », collection admin_grants) : gardés en mémoire au plus
     # ce délai (un retrait fait sur une autre instance s'applique au plus après lui ; PT0S = relus à chaque requête).
     roles-cache-ttl: ${ADMIN_ROLES_CACHE_TTL:PT10S}
+  acceptance-account:
+    # Compte de RECETTE (story #109) créé ACTIF au démarrage pour la recette de livraison (E2E_STACK=remote
+    # scripts/e2e.sh) : email vide = aucun. Mot de passe obligatoire si l'email est donné (règle des mots de passe),
+    # en clair (.env, jamais versionné) ou dans un fichier. Un compte ordinaire au même email n'est jamais modifié.
+    email: ${ACCEPTANCE_ACCOUNT_EMAIL:}
+    password: ${ACCEPTANCE_ACCOUNT_PASSWORD:}
+    password-file: ${ACCEPTANCE_ACCOUNT_PASSWORD_FILE:}
   flashcards:
     # Fuseau qui définit le « jour » des révisions par répétition espacée (SM-2, story #24) : une carte dont
     # l'intervalle est de N jours redevient due à minuit (ce fuseau) N jours après sa révision.

@@ -4,7 +4,7 @@
 // Lancement : node --test deploy-tests/*.test.mjs
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -139,6 +139,99 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.match(spec, /new MutationObserver/)
     assert.match(spec, /toEqual\(\['', 'Copied!'\]\)/)
     assert.match(read('frontend/src/components/CodeBlock.vue'), /ANNOUNCE_RESET_MS/)
+    // story #109 : vérifié aussi dans l'ARBRE D'ACCESSIBILITÉ de Chromium (ce que lisent les lecteurs d'écran),
+    // horloge de la page contrôlée : état vide observé, puis message réexposé 100 ms plus tard
+    assert.match(spec, /Accessibility\.getPartialAXTree/)
+    assert.match(spec, /Accessibility\.queryAXTree/)
+    assert.match(spec, /page\.clock\.install\(\)/)
+    assert.match(spec, /page\.clock\.runFor\(100\)/)
+    assert.match(spec, /live: 'polite', atomic: true, text: ''/)
+    assert.match(spec, /live: 'polite', atomic: true, text: 'Copied!'/)
+  })
+
+  test('recette de livraison : le compte de recette du .env (ACCEPTANCE_ACCOUNT_*) sert par défaut (story #109)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-acceptance-'))
+    try {
+      const calls = join(dir, 'calls.log')
+      for (const name of ['npm', 'npx']) {
+        writeFileSync(join(dir, name), `#!/usr/bin/env bash\necho "${name} $* | stack=\${E2E_STACK:-} email=\${E2E_EMAIL:-} pw=\${E2E_PASSWORD:+set}" >> "${calls}"\n`)
+        chmodSync(join(dir, name), 0o755)
+      }
+      const secret = 'acceptance-secret-456'
+      const run = (env) => spawnSync('bash', [join(ROOT, 'scripts/e2e.sh')], {
+        encoding: 'utf8',
+        env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, NPX: join(dir, 'npx'), E2E_BROWSER_LIBS: 'off', E2E_STACK: 'remote',
+          E2E_BASE_URL: 'https://recette.example/test/learn-ai/', ...env }
+      })
+      const ok = run({ ACCEPTANCE_ACCOUNT_EMAIL: 'acceptance@example.com', ACCEPTANCE_ACCOUNT_PASSWORD: secret })
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout)
+      const log = readFileSync(calls, 'utf8')
+      assert.match(log, /npx playwright test --grep the Copy button of a course code example \| stack=remote email=acceptance@example\.com pw=set/)
+      assert.ok(!(ok.stdout + ok.stderr + log).includes(secret), 'mot de passe jamais affiché')
+      // E2E_EMAIL/E2E_PASSWORD explicites restent prioritaires
+      rmSync(calls)
+      assert.equal(run({ ACCEPTANCE_ACCOUNT_EMAIL: 'acceptance@example.com', ACCEPTANCE_ACCOUNT_PASSWORD: secret,
+        E2E_EMAIL: 'operator@example.com', E2E_PASSWORD: secret }).status, 0)
+      assert.match(readFileSync(calls, 'utf8'), /email=operator@example\.com pw=set/)
+      const none = run({})
+      assert.notEqual(none.status, 0)
+      assert.match(none.stderr, /ACCEPTANCE_ACCOUNT_EMAIL\/ACCEPTANCE_ACCOUNT_PASSWORD du compte de recette/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('la pile locale démarre le backend avec un compte de recette puis REJOUE le mode remote contre elle (story #109)', () => {
+    // Copie du script dans un faux dépôt (ROOT = dossier parent du script) : faux java, curl, node et npx.
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-rehearsal-'))
+    try {
+      const repo = join(dir, 'repo')
+      const bin = join(dir, 'bin')
+      for (const d of ['scripts', 'backend/target', 'frontend', 'e2e']) mkdirSync(join(repo, d), { recursive: true })
+      for (const d of [bin]) mkdirSync(d, { recursive: true })
+      writeFileSync(join(repo, 'scripts/e2e.sh'), read('scripts/e2e.sh'))
+      writeFileSync(join(repo, 'backend/target/learn-ai-backend-1.0.0.jar'), '')
+      const calls = join(dir, 'calls.log')
+      const fake = (name, body) => {
+        writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`)
+        chmodSync(join(bin, name), 0o755)
+      }
+      fake('java', `ok=no; [[ "\${ACCEPTANCE_ACCOUNT_PASSWORD:-}" =~ ^e2e-[0-9a-f]{24}$ ]] && ok=yes; echo "java $* | account=\${ACCEPTANCE_ACCOUNT_EMAIL:-} password-ok=$ok" >> "${calls}"`)
+      fake('curl', 'exit 0')
+      fake('node', 'exit 0')
+      fake('npx', `echo "npx $* | stack=\${E2E_STACK:-} url=\${E2E_BASE_URL:-} email=\${E2E_EMAIL:-} pw=\${E2E_PASSWORD:+set}" >> "${calls}"`)
+      const run = (env) => spawnSync('bash', [join(repo, 'scripts/e2e.sh'), '--local-stack'], {
+        encoding: 'utf8',
+        env: { PATH: `${bin}:${process.env.PATH}`, HOME: dir, NPX: join(bin, 'npx'), LEARNAI_TEST_MONGO: '127.0.0.1:27099', ...env }
+      })
+      const ok = run({})
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout)
+      const log = readFileSync(calls, 'utf8').trim().split('\n')
+      assert.match(log[0], /^java -jar .*learn-ai-backend-1\.0\.0\.jar \| account=acceptance-e2e@example\.com password-ok=yes$/)
+      assert.match(log[1], /^npx playwright test \| stack= url=http:\/\/127\.0\.0\.1:18090\/ /, 'scénario complet d\'abord')
+      assert.match(log[2], /^npx playwright test --grep the Copy button of a course code example \| stack=remote url=http:\/\/127\.0\.0\.1:18090\/ email=acceptance-e2e@example\.com pw=set$/,
+        'puis la recette de livraison (mode remote) contre la même pile, avec le compte de recette')
+      assert.equal(log.length, 3)
+      assert.match(ok.stdout + ok.stderr, /recette de livraison \(mode remote\)/)
+
+      rmSync(calls)
+      assert.equal(run({ E2E_REMOTE_REHEARSAL: '0' }).status, 0)
+      assert.equal(readFileSync(calls, 'utf8').trim().split('\n').filter((l) => l.startsWith('npx')).length, 1)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('la pile Docker transmet le compte de recette au backend et rejoue aussi le mode remote (story #109)', () => {
+    const script = read('scripts/e2e.sh')
+    const docker = script.slice(script.indexOf('  docker)\n'))
+    assert.match(docker, /acceptance_account[^\n]*\n\s*docker compose "\$\{COMPOSE_FILES\[@\]\}" up/)
+    assert.match(docker, /rehearse_remote/)
+    for (const file of ['docker-compose.yml', 'docker-compose.devpilot.yml']) {
+      const raw = environmentOf(loadCompose(join(ROOT, file), {}).raw.services.backend)
+      assert.equal(raw.ACCEPTANCE_ACCOUNT_EMAIL, '${ACCEPTANCE_ACCOUNT_EMAIL:-}', file)
+      assert.equal(raw.ACCEPTANCE_ACCOUNT_PASSWORD, '${ACCEPTANCE_ACCOUNT_PASSWORD:-}', `${file} : aucun mot de passe par défaut`)
+    }
   })
 
   test('scripts/e2e.sh : pile locale sans Docker (vrai MongoDB, backend, vite preview) ou pile Docker', () => {

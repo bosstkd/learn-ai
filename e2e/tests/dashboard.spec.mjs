@@ -121,6 +121,27 @@ test('login then dashboard with 100 modules in under 2 seconds for a remote clie
     expect(result).toBeLessThan(MAX_MS)
   })
 
+/**
+ * Région aria-live du premier bloc de code telle que l'expose l'ARBRE D'ACCESSIBILITÉ de Chromium (CDP), c'est-à-dire
+ * ce que le navigateur transmet aux lecteurs d'écran (NVDA, JAWS, VoiceOver lisent cet arbre via les API
+ * d'accessibilité du système) : rôle, propriétés live/atomic, texte exposé (nœuds StaticText de la région).
+ */
+async function liveRegionInAccessibilityTree(cdp) {
+  const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-test="code-copy-status"]' })
+  const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })
+  const region = nodes[0]
+  const property = (name) => region.properties?.find((p) => p.name === name)?.value?.value
+  const { nodes: texts } = await cdp.send('Accessibility.queryAXTree', { nodeId, role: 'StaticText' })
+  return {
+    role: region.role?.value,
+    ignored: region.ignored,
+    live: property('live'),
+    atomic: property('atomic'),
+    text: texts.map((t) => t.name?.value ?? '').join('')
+  }
+}
+
 // Copie d'un exemple de code dans un VRAI navigateur (Chromium) : vrai clic sur le bouton « Copy » d'un cours
 // rédigé, vraie API Clipboard (permissions accordées au contexte), puis relecture du presse-papiers.
 test('the Copy button of a course code example puts the raw code in the real clipboard',
@@ -131,6 +152,9 @@ test('the Copy button of a course code example puts the raw code in the real cli
     try {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL).origin })
       const page = await context.newPage()
+      // Horloge de la page contrôlée (story #109) : la réannonce est observée ENTRE l'effacement de la région et sa
+      // réécriture (100 ms), sans dépendre de la vitesse de la machine ni du réseau de la recette.
+      await page.clock.install()
       await page.goto('login')
       await page.locator('[data-test="email"]').fill(email)
       await page.locator('[data-test="password"]').fill(password)
@@ -148,9 +172,17 @@ test('the Copy button of a course code example puts the raw code in the real cli
       await expect(button).toHaveAttribute('aria-label', 'Copy code')
       const status = block.locator('[data-test="code-copy-status"]')
       await expect(status).toHaveAttribute('aria-live', 'polite')
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('Accessibility.enable')
+      // arbre d'accessibilité : région de statut polie et atomique, vide avant toute copie
+      expect(await liveRegionInAccessibilityTree(cdp))
+        .toEqual({ role: 'status', ignored: false, live: 'polite', atomic: true, text: '' })
+      // temps de la page figé : les messages restent affichés tant que le test ne fait pas avancer l'horloge
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
       await button.click()
       await expect(status).toHaveText('Copied!')
       await expect(status).toHaveAttribute('data-state', 'copied')
+      await expect.poll(async () => (await liveRegionInAccessibilityTree(cdp)).text).toBe('Copied!')
       // seconde copie d'affilée (story #108) : région vidée puis réécrite => annoncée de nouveau
       await status.evaluate((region) => {
         window.__learnaiAnnounced = []
@@ -158,12 +190,22 @@ test('the Copy button of a course code example puts the raw code in the real cli
           .observe(region, { childList: true, characterData: true, subtree: true })
       })
       await button.click()
-      await expect.poll(() => page.evaluate(() => window.__learnaiAnnounced.filter((t, i, all) => t !== all[i - 1])))
-        .toEqual(['', 'Copied!'])
+      // 1) région VIDÉE : plus aucun texte exposé aux lecteurs d'écran (arbre d'accessibilité, pas seulement le DOM)
+      await expect(status).toHaveText('')
+      await expect.poll(() => liveRegionInAccessibilityTree(cdp))
+        .toEqual({ role: 'status', ignored: false, live: 'polite', atomic: true, text: '' })
+      // 2) 100 ms plus tard : message RÉÉCRIT, de nouveau exposé dans la même région live
+      await page.clock.runFor(100)
       await expect(status).toHaveText('Copied!')
+      await expect.poll(() => liveRegionInAccessibilityTree(cdp))
+        .toEqual({ role: 'status', ignored: false, live: 'polite', atomic: true, text: 'Copied!' })
+      expect(await page.evaluate(() => window.__learnaiAnnounced.filter((t, i, all) => t !== all[i - 1])))
+        .toEqual(['', 'Copied!'])
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected)
       // message effacé après 2 s, le bouton garde son libellé
-      await expect(status).toHaveText('', { timeout: 5_000 })
+      await page.clock.runFor(2000)
+      await expect(status).toHaveText('')
+      expect((await liveRegionInAccessibilityTree(cdp)).text).toBe('')
       await expect(button).toHaveText('Copy')
     } finally {
       await context.close()

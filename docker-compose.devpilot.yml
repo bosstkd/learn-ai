@@ -70,6 +70,10 @@ services:
       CONTENT_REQUIRE_HUMAN_REVIEW: ${CONTENT_REQUIRE_HUMAN_REVIEW:-false}
       # Comptes administrateurs (emails séparés par des virgules) : écran Admin de la banque d'examen.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      # Compte de RECETTE créé actif au démarrage (recette de livraison E2E_STACK=remote scripts/e2e.sh) : vide =
+      # aucun. Mot de passe (règle des mots de passe) : .env uniquement, jamais versionné.
+      ACCEPTANCE_ACCOUNT_EMAIL: ${ACCEPTANCE_ACCOUNT_EMAIL:-}
+      ACCEPTANCE_ACCOUNT_PASSWORD: ${ACCEPTANCE_ACCOUNT_PASSWORD:-}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.

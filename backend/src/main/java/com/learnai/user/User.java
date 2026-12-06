@@ -85,6 +85,12 @@ public class User {
 
     private Instant pendingTimeZoneAt;
 
+    /**
+     * Compte de RECETTE créé et entretenu au démarrage d'après {@code ACCEPTANCE_ACCOUNT_EMAIL} (story #109,
+     * {@code auth/AcceptanceAccount}) ; {@code null} = compte ordinaire, jamais modifié par ce mécanisme.
+     */
+    private Boolean acceptanceAccount;
+
     protected User() {
     }
 
@@ -209,5 +215,17 @@ public class User {
         this.verificationTokenHash = null;
         this.verificationSentAt = null;
         this.verificationExpiresAt = null;
+    }
+
+    public boolean isAcceptanceAccount() {
+        return Boolean.TRUE.equals(acceptanceAccount);
+    }
+
+    /** Compte de recette (story #109) : actif d'emblée, email considéré comme vérifié par l'exploitant. */
+    public void markAcceptanceAccount(Instant at) {
+        this.acceptanceAccount = true;
+        if (!isEmailVerified() || emailVerifiedAt == null) {
+            markEmailVerified(at);
+        }
     }
 }
