@@ -79,13 +79,15 @@ public class ContentAdminService {
     private final ExamBankSeeder examSeeder;
     private final OnlineCourseReviews onlineReviews;
     private final CourseReviews fileReviews;
+    private final com.learnai.exam.RecallBankAdmin recall;
 
     public ContentAdminService(RoadmapRepository roadmaps, StepRepository steps, CourseRepository courses,
                                CourseContentRepository contents, ExamBankAdmin exams,
                                FlashcardAdminService flashcards, FlashcardSeeder flashcardSeeder,
                                RoadmapCatalog catalog, RoadmapSeeder roadmapSeeder, CourseContentSeeder contentSeeder,
                                ExamBankSeeder examSeeder, OnlineCourseReviews onlineReviews,
-                               CourseReviews fileReviews) {
+                               CourseReviews fileReviews, com.learnai.exam.RecallBankAdmin recall) {
+        this.recall = recall;
         this.roadmapSeeder = roadmapSeeder;
         this.contentSeeder = contentSeeder;
         this.examSeeder = examSeeder;
@@ -167,6 +169,7 @@ public class ContentAdminService {
             issues.addAll(EnglishText.issues(courseId, "course", content.source(), false));
         }
         issues.addAll(exams.englishIssues(courseId));
+        issues.addAll(recall.englishIssues(courseId));
         issues.addAll(flashcards.englishIssues(courseId));
         return issues;
     }
@@ -283,6 +286,7 @@ public class ContentAdminService {
         onlineReviews.invalidate(List.of(courseId));
         flashcards.deleteCourseCards(courseId);
         exams.deleteBank(courseId);
+        recall.deleteBank(courseId);
         flashcardSeeder.load();
         catalog.evict();
     }
@@ -415,6 +419,7 @@ public class ContentAdminService {
         roadmapSeeder.load(definition);
         onlineReviews.invalidate(List.of(courseId));
         examSeeder.revertCourseToFile(courseId);
+        recall.revertCourseToFile(courseId, null);
         flashcards.deleteCourseCards(courseId);
         flashcardSeeder.load();
         return detail(courses.findById(courseId).orElseThrow(CourseNotFoundException::new));

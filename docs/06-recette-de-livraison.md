@@ -9,8 +9,8 @@ Ce document décrit les contrôles à faire après chaque livraison sur l'enviro
 | 1. Fusion sur `main` | DevPilot ou opérateur | Non (hors dépôt) | Fusion de la branche de la story |
 | 2. Compte de recette | Opérateur, une seule fois | Oui, au démarrage du backend | `ACCEPTANCE_ACCOUNT_EMAIL` et `ACCEPTANCE_ACCOUNT_PASSWORD` dans `.env` |
 | 3. Déploiement de test | DevPilot ou opérateur | Oui | `docker compose -f docker-compose.devpilot.yml up -d --build` |
-| 4. Test de copie sur l'application déployée | DevPilot ou opérateur | Oui | `E2E_STACK=remote E2E_BASE_URL=... scripts/e2e.sh` |
-| 5. Lecteurs d'écran | Personne qui teste l'accessibilité | Non | Procédure plus bas |
+| 4. Test de copie sur l'application déployée | DevPilot ou opérateur | Oui | `scripts/delivery-acceptance.sh https://hote/test/learn-ai/` |
+| 5. Lecteurs d'écran | Personne qui teste l'accessibilité | Non (résultat consigné) | Procédure plus bas, puis `scripts/screen-reader-check.py record` |
 
 Le dépôt ne peut ni fusionner ni déployer lui-même : les étapes 1, 3, 4 et 5 restent à lancer à chaque livraison. Le mode remote du test (étape 4) est en revanche validé en continu : `./devpilot-verify.sh` et la CI le rejouent, avec le même script et un vrai navigateur, contre une vraie pile démarrée pour l'occasion (pile locale sans Docker, ou pile Docker en CI), avec un compte de recette créé par le backend exactement comme sur l'environnement déployé.
 
@@ -25,7 +25,7 @@ ACCEPTANCE_ACCOUNT_EMAIL=recette@exemple.org
 ACCEPTANCE_ACCOUNT_PASSWORD=<mot de passe d'au moins 12 caractères, avec une lettre et un chiffre>
 ```
 
-2. Redémarrer le backend (`docker compose -f docker-compose.devpilot.yml up -d`). Le journal du backend indique `Acceptance account recette@exemple.org: created`, puis `unchanged` aux démarrages suivants.
+2. Redémarrer le backend (`docker compose -f docker-compose.devpilot.yml up -d`). Le journal du backend indique `Acceptance account recette@exemple.org: created`, puis `unchanged` aux démarrages suivants. Tant que le compte n'est pas déclaré, la pile de test (`ACCEPTANCE_ACCOUNT_EXPECTED=true` dans `docker-compose.devpilot.yml`) écrit au démarrage l'avertissement `No acceptance account is declared…`, et `scripts/deploy.sh` affiche une ATTENTION (`--require-acceptance-account` : refus, code 4).
 3. Comportement :
    - le compte est créé actif, sans email envoyé, et n'est jamais administrateur (un email listé dans `ADMIN_EMAILS` ou ayant reçu le rôle est refusé : le backend ne démarre pas) ;
    - changer le mot de passe dans `.env` puis redémarrer le remplace et ferme les sessions ouvertes du compte ;
@@ -38,7 +38,13 @@ Le compte de recette est un compte apprenant normal : sa progression de lecture 
 
 ## Lancer le test de livraison
 
-Depuis une machine qui a accès à l'application déployée (Linux x86_64 Debian ou Ubuntu, ou macOS, avec Node.js et Python 3), à la racine du dépôt, avec les mêmes variables que le `.env` :
+Depuis une machine qui a accès à l'application déployée (Linux x86_64 Debian ou Ubuntu, ou macOS, avec Node.js et Python 3), à la racine du dépôt, avec le même `.env` que l'environnement déployé :
+
+```bash
+scripts/delivery-acceptance.sh https://hote/test/learn-ai/
+```
+
+Le script lit `.env` (autre fichier : `ENV_FILE`), vérifie que le compte de recette est déclaré (sinon code 4 et la marche à suivre) puis que l'application répond (`api/health` = UP, sinon code 3, rien n'est testé), rejoue le test de copie (`E2E_STACK=remote scripts/e2e.sh`), rappelle l'état des vérifications par lecteurs d'écran et écrit un compte rendu JSON daté dans `delivery-reports/` (adresse, commit, compte utilisé, résultat ; jamais le mot de passe ; dossier ignoré par git, à joindre au compte rendu de livraison). Code de sortie 0 = recette automatique réussie. Équivalent manuel :
 
 ```bash
 set -a; . ./.env; set +a
@@ -76,10 +82,16 @@ Procédure, pour chaque combinaison :
 5. Coller dans un éditeur de texte. Attendu : le code exact du bloc.
 6. Sur un navigateur qui refuse l'accès au presse-papiers (ou en refusant la permission), appuyer sur Entrée. Attendu : le lecteur annonce **Copy failed, select the code manually**.
 
-Consigner le résultat dans le compte rendu de livraison, sous cette forme :
+Consigner le résultat de chaque combinaison dans le registre versionné `acceptance/screen-reader-checks.json`, puis le committer :
 
-| Date | Version de l'application | Lecteur et version | Système et navigateur | Étapes 2 à 6 | Remarques |
-| --- | --- | --- | --- | --- | --- |
-| AAAA-MM-JJ | commit | NVDA 2026.x | Windows 11, Firefox | OK / KO (étape) | |
+```bash
+python3 scripts/screen-reader-check.py record --reader NVDA --reader-version 2026.1 --platform Windows \
+  --browser Firefox --tester "Prénom Nom" --result ok --app-version <commit>
+python3 scripts/screen-reader-check.py record --reader JAWS --reader-version 2026 --platform Windows \
+  --browser Chrome --tester "Prénom Nom" --result ko --failed-step 4 --notes "Copied! annoncé une seule fois"
+python3 scripts/screen-reader-check.py status
+```
+
+Chaque vérification garde l'empreinte du composant vérifié (`frontend/src/components/CodeBlock.vue`) : si le composant change, ou après un an, elle est périmée et `status` la redemande (avec la commande à lancer). `--tester` nomme la personne qui a écouté le lecteur (jamais une IA) ; un KO exige l'étape ratée. `./devpilot-verify.sh` affiche un avertissement tant que les cinq combinaisons ne sont pas vérifiées OK ; en diffusion publique (`LEARNAI_RELEASE=1`), `check --strict` le refuse.
 
 Un résultat KO à l'étape 4 signifie que ce lecteur ne réannonce pas le message : l'augmentation du délai entre l'effacement et la réécriture (`ANNOUNCE_RESET_MS` dans `CodeBlock.vue`, 100 ms) est la première piste.

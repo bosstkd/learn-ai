@@ -83,6 +83,7 @@
     <AdminCourseReview v-if="!isNew && review" :key="contentSha256 || 'none'" :course-id="id" :review="review"
                        :content-sha256="contentSha256" :review-required="reviewRequired" @reviewed="reviewed" />
     <AdminExamEditor v-if="!isNew" :course-id="id" :published="published" @changed="refresh" />
+    <AdminRecallEditor v-if="!isNew" :course-id="id" @changed="refresh" />
     <AdminFlashcards v-if="!isNew" :course-id="id" @changed="refresh" />
   </section>
 </template>
@@ -98,6 +99,7 @@ import MarkdownContent from './MarkdownContent.vue'
 import KeyTakeaways from './KeyTakeaways.vue'
 import AdminExamEditor from './AdminExamEditor.vue'
 import AdminFlashcards from './AdminFlashcards.vue'
+import AdminRecallEditor from './AdminRecallEditor.vue'
 import { adminErrorMessage } from './adminContent'
 import { t } from '../i18n'
 import '../adminMessages'

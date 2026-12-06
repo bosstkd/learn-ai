@@ -12,6 +12,10 @@
 #   (python3 scripts/course-review.py check --require-human ; COURSE_REVIEW_CHECK remplace la commande, tests),
 #   puis démarre le backend avec CONTENT_REQUIRE_HUMAN_REVIEW=true (il refuserait lui aussi un cours non relu).
 #   Les deux options se combinent, dans n'importe quel ordre.
+#   Story #111 : déploiement de RECETTE (sans --public) : vérifie que le compte de recette est déclaré
+#   (ACCEPTANCE_ACCOUNT_EMAIL + ACCEPTANCE_ACCOUNT_PASSWORD ou _PASSWORD_FILE, dans l'environnement ou dans ENV_FILE,
+#   défaut .env) : sinon ATTENTION (la recette de livraison ne pourra pas se connecter) ; avec
+#   --require-acceptance-account, refus (code 4, rien n'est démarré).
 #   COMPOSE_FILE (défaut docker-compose.yml), arguments supplémentaires transmis à « docker compose up ».
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,11 +23,14 @@ cd "$ROOT"
 DOCKER="${DOCKER:-docker}"
 UPGRADE="${MONGO_AUTO_UPGRADE:-1}"
 PUBLIC=0
+REQUIRE_ACCEPTANCE=0
+ENV_FILE="${ENV_FILE:-$ROOT/.env}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --upgrade-mongo) UPGRADE=1; shift ;;
     --no-upgrade-mongo) UPGRADE=0; shift ;;
     --public) PUBLIC=1; shift ;;
+    --require-acceptance-account) REQUIRE_ACCEPTANCE=1; shift ;;
     *) break ;;
   esac
 done
@@ -37,6 +44,30 @@ if [ "$PUBLIC" = "1" ]; then
     exit 3
   fi
   export CONTENT_REQUIRE_HUMAN_REVIEW=true
+fi
+# Valeur d'une variable : environnement, sinon dernière affectation dans ENV_FILE (guillemets retirés).
+env_value() {
+  local name="$1" value="${!1:-}"
+  if [ -z "$value" ] && [ -f "$ENV_FILE" ]; then
+    value="$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$name=//p" "$ENV_FILE" | tail -n 1 | tr -d '\r')"
+    value="${value#[\"\']}"; value="${value%[\"\']}"
+  fi
+  printf '%s' "$value"
+}
+if [ "$PUBLIC" != "1" ]; then
+  acceptance_email="$(env_value ACCEPTANCE_ACCOUNT_EMAIL)"
+  if [ -n "$acceptance_email" ] && { [ -n "$(env_value ACCEPTANCE_ACCOUNT_PASSWORD)" ] \
+      || [ -n "$(env_value ACCEPTANCE_ACCOUNT_PASSWORD_FILE)" ]; }; then
+    echo "deploy: compte de recette déclaré : $acceptance_email"
+  elif [ "$REQUIRE_ACCEPTANCE" = "1" ]; then
+    echo "deploy: aucun compte de recette déclaré : ajouter ACCEPTANCE_ACCOUNT_EMAIL et ACCEPTANCE_ACCOUNT_PASSWORD" >&2
+    echo "deploy: à $ENV_FILE (jamais versionné), puis relancer. Rien n'a été démarré." >&2
+    echo "deploy: (docs/06-recette-de-livraison.md, « Préparer le compte de recette »)" >&2
+    exit 4
+  else
+    echo "deploy: ATTENTION : aucun compte de recette déclaré (ACCEPTANCE_ACCOUNT_EMAIL et ACCEPTANCE_ACCOUNT_PASSWORD"
+    echo "deploy: dans $ENV_FILE) : la recette de livraison (scripts/delivery-acceptance.sh) ne pourra pas se connecter."
+  fi
 fi
 IMAGE="$(sh "$ROOT/scripts/mongo-image.sh")"
 

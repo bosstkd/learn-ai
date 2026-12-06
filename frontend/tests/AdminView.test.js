@@ -257,6 +257,28 @@ describe('AdminView', () => {
     }
   }
 
+  // Story #111 : les questions de rappel se confirment une par une, comme les vrai/faux et les liens.
+  it('shows recall questions to confirm one by one', async () => {
+    const { wrapper } = await mountAdmin([])
+    const recall = { kind: 'recall', courseId: 'python-basics', questionId: 's1-why', sha256: 'c'.repeat(64), prompt: 'Why use a notebook?', answer: 'To explore data', explanation: 'Fast feedback.', section: 1, sectionTitle: 'Running Python', confirmation: null, options: ['a) To explore data', 'b) To compile code'] }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { pending: 1, confirmedOnline: 0, items: [recall] }))
+    await wrapper.get('[data-test="expert-review-form"]').trigger('submit')
+    await flushPromises()
+    const item = wrapper.get('[data-test="review-item-recall-python-basics-s1-why"]')
+    expect(item.text()).toContain('Recall question (section 1. Running Python): Why use a notebook?')
+    expect(item.get('[data-test="review-item-options"]').text()).toContain('b) To compile code')
+    expect(item.text()).toContain('Answer marked correct: To explore data')
+    expect(item.text()).toContain('distinct from the exam')
+
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { ...recall, confirmation: { reviewer: 'admin@example.com', confirmedAt: '2026-12-06T10:00:00Z' } }))
+    await item.get('[data-test="review-item-confirm"]').setValue(true)
+    await flushPromises()
+    const [url, options] = fetchMock.mock.calls.at(-1)
+    expect(url).toBe('/api/admin/reviews/items/recall/python-basics/s1-why')
+    expect(JSON.parse(options.body)).toEqual({ sha256: 'c'.repeat(64), confirmed: true })
+    expect(item.get('[data-test="review-item-confirmed"]').text()).toContain('Confirmed by admin@example.com')
+  })
+
   it('lets the expert confirm items one by one and download the ticked sheet', async () => {
     const { wrapper } = await mountAdmin([])
     await wrapper.get('[data-test="expert-review-course"]').setValue('python-basics')

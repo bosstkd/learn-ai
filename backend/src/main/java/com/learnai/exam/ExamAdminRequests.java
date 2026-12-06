@@ -20,6 +20,18 @@ public final class ExamAdminRequests {
          *
          * @throws InvalidExamQuestionException type inconnu (400)
          */
+        /**
+         * Story #111 : question du modèle au format des fichiers (valeurs par défaut omises : {@code type} CHOICE,
+         * options d'un vrai/faux, listes vides), forme stockée de la banque de rappel en base.
+         */
+        public static AdminQuestion of(ExamDefinition.Question q) {
+            boolean choice = q.type() == ExamDefinition.QuestionType.CHOICE;
+            return new AdminQuestion(q.id(), choice ? null : q.type().name(), q.prompt(),
+                    choice ? List.copyOf(q.options()) : null, q.correctOptionId(),
+                    q.acceptedAnswers().isEmpty() ? null : List.copyOf(q.acceptedAnswers()), q.explanation(),
+                    q.section(), q.formerIds().isEmpty() ? null : List.copyOf(q.formerIds()));
+        }
+
         public ExamDefinition.Question toQuestion(String questionId) {
             ExamDefinition.QuestionType parsed;
             try {

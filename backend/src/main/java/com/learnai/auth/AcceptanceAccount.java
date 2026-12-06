@@ -62,6 +62,13 @@ public class AcceptanceAccount implements ApplicationRunner {
     private final LoginAttemptService loginAttempts;
     private final AdminAccounts admins;
     private final Clock clock;
+    private boolean expected;
+
+    /** Message d'avertissement (story #111) quand la pile de test attend un compte de recette non déclaré. */
+    public static final String MISSING_WARNING = "No acceptance account is declared: the delivery acceptance test "
+            + "(E2E_STACK=remote scripts/e2e.sh, scripts/delivery-acceptance.sh) cannot log in. Add "
+            + "ACCEPTANCE_ACCOUNT_EMAIL and ACCEPTANCE_ACCOUNT_PASSWORD to the .env file of this environment, then "
+            + "restart the backend (docs/06-recette-de-livraison.md).";
 
     public AcceptanceAccount(@Value("${app.acceptance-account.email:}") String email,
                              @Value("${app.acceptance-account.password:}") String password,
@@ -114,6 +121,10 @@ public class AcceptanceAccount implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         Outcome outcome = ensure();
+        String missing = missingWarning(expected, outcome);
+        if (missing != null) {
+            log.warn(missing);
+        }
         switch (outcome) {
             case DISABLED -> { }
             case REFUSED_EXISTING_ACCOUNT -> log.error("Acceptance account {}: an ordinary learner account already uses "
@@ -121,6 +132,17 @@ public class AcceptanceAccount implements ApplicationRunner {
             default -> log.info("Acceptance account {}: {} (active, for the delivery acceptance test).", email,
                     outcome.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '));
         }
+    }
+
+    /** {@code ACCEPTANCE_ACCOUNT_EXPECTED} (story #111) : la pile attend un compte de recette. */
+    @Value("${app.acceptance-account.expected:false}")
+    void setExpected(boolean expected) {
+        this.expected = expected;
+    }
+
+    /** Avertissement à journaliser (pur) : compte attendu mais non déclaré ; null sinon. */
+    static String missingWarning(boolean expected, Outcome outcome) {
+        return expected && outcome == Outcome.DISABLED ? MISSING_WARNING : null;
     }
 
     /** Crée ou entretient le compte de recette configuré (idempotent). */

@@ -23,6 +23,19 @@
             {{ t('admin.review.checkTrueFalse') }}
           </label>
         </template>
+        <template v-else-if="item.kind === 'recall'">
+          <p>{{ t('admin.review.recallQuestion', { text: item.prompt, order: item.section, title: item.sectionTitle }) }}</p>
+          <ul v-if="item.options" data-test="review-item-options">
+            <li v-for="option in item.options" :key="option">{{ option }}</li>
+          </ul>
+          <p>{{ t('admin.review.answer', { answer: item.answer === 'true' ? t('admin.review.true') : item.answer === 'false' ? t('admin.review.false') : item.answer }) }}</p>
+          <p class="muted">{{ t('admin.review.explanation', { text: item.explanation }) }}</p>
+          <label>
+            <input type="checkbox" :checked="!!item.confirmation" :disabled="busy" data-test="review-item-confirm"
+                   @change="toggle(item, $event.target.checked)">
+            {{ t('admin.review.checkRecall') }}
+          </label>
+        </template>
         <template v-else>
           <p>{{ t('admin.review.question', { text: item.prompt }) }}</p>
           <p>{{ t('admin.review.section', { order: item.section, title: item.sectionTitle }) }}</p>

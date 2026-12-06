@@ -121,3 +121,28 @@ export function reviewAdminCourse(courseId, contentSha256, checked) {
 export function exportAdminCourse(courseId) {
   return request(`${adminCoursePath(courseId)}/export`, { method: 'GET' })
 }
+
+const adminRecallPath = (courseId) => `admin/recall/courses/${encodeURIComponent(courseId)}`
+
+/**
+ * Story #111 : banque de rappel d'un cours, en base : {courseId, fingerprint, editedOnline, fromFiles,
+ * fileUpdatePending, published, sections[{order, title}], questions[], languageIssues[]}.
+ */
+export function getAdminRecall(courseId) {
+  return request(adminRecallPath(courseId), { method: 'GET' })
+}
+
+/** Remplace la banque de rappel (409 si `fingerprint` a changé, 400 errors.questions). */
+export function saveAdminRecall(courseId, fingerprint, questions) {
+  return request(adminRecallPath(courseId), { method: 'PUT', body: JSON.stringify({ fingerprint, questions }) })
+}
+
+/** Rend la banque de rappel au fichier livré (409 sans fichier). */
+export function revertAdminRecall(courseId) {
+  return request(`${adminRecallPath(courseId)}/revert`, { method: 'POST' })
+}
+
+/** Journal des versions : [{fingerprint, origin FILE|DATABASE, recordedAt, recordedBy, current, questions}]. */
+export function getAdminRecallRevisions(courseId) {
+  return request(`${adminRecallPath(courseId)}/revisions`, { method: 'GET' })
+}

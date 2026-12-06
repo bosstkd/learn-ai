@@ -200,6 +200,9 @@ app:
     email: ${ACCEPTANCE_ACCOUNT_EMAIL:}
     password: ${ACCEPTANCE_ACCOUNT_PASSWORD:}
     password-file: ${ACCEPTANCE_ACCOUNT_PASSWORD_FILE:}
+    # Story #111 : true (pile de TEST, docker-compose.devpilot.yml) => WARN explicite au démarrage tant qu'aucun
+    # compte de recette n'est déclaré (la recette de livraison ne pourrait pas se connecter).
+    expected: ${ACCEPTANCE_ACCOUNT_EXPECTED:false}
   flashcards:
     # Fuseau qui définit le « jour » des révisions par répétition espacée (SM-2, story #24) : une carte dont
     # l'intervalle est de N jours redevient due à minuit (ce fuseau) N jours après sa révision.

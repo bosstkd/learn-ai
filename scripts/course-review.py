@@ -29,7 +29,7 @@ Commandes :
                               backend/target/section-link-triage.json s'il existe ; un lien absent du rapport ou
                               modifié depuis est ESTIMÉ ici par les termes communs), --limit N = lot des N éléments
                               prioritaires ; story #105 : aussi les points clés (kt) et les flashcards rédigées
-                              (card), confirmables un par un
+                              (card), confirmables un par un ; story #111 : aussi les questions de rappel (recall)
   confirm --sheet FICHE --reviewer NOM [--date AAAA-MM-JJ]
                               (story #103 : FICHE peut aussi être expert-confirmations.md, téléchargée depuis l'écran
                               Admin où l'expert a confirmé les éléments en ligne)
@@ -101,20 +101,24 @@ RECALL_CHECKS = ("Answerable from its section alone (just read by the learner), 
                  "Distinct from every exam question (the exam stays a test on unseen questions)",
                  "Plausible distractors, no positional option, explanation correct, in British English")
 # Éléments à confirmer un par un par l'expert humain (clés de « humanConfirmations »), dans l'ordre d'affichage.
-CONFIRMATIONS = ("trueFalseStatements", "sectionLinks", "keyTakeaways", "authoredFlashcards")
+CONFIRMATIONS = ("trueFalseStatements", "sectionLinks", "keyTakeaways", "authoredFlashcards", "recallQuestions")
 # Story #39 : la correction d'une question ratée renvoie vers une section du cours.
 SECTION_CHECK = "The linked course section is the one that teaches this notion"
 KINDS = ("human", "ai-assisted")
 # Story #99 : confirmations élément par élément (fiche « sheet --items », commande « confirm »).
 # Story #105 : aussi les points clés (« kt », identifiant s<section>.<n>) et les flashcards rédigées (« card »).
-ITEM_KINDS = {"tf": "trueFalseStatements", "link": "sectionLinks", "kt": "keyTakeaways", "card": "authoredFlashcards"}
+# Story #111 : aussi chaque question de RAPPEL de fin de section (« recall »).
+ITEM_KINDS = {"tf": "trueFalseStatements", "link": "sectionLinks", "kt": "keyTakeaways", "card": "authoredFlashcards",
+              "recall": "recallQuestions"}
 ITEM_CHECKS = {
     "tf": "Unambiguously true or false, the answer marked correct is right, the explanation is exact",
     "link": SECTION_CHECK,
     "kt": TAKEAWAY_CHECK,
     "card": FLASHCARD_CHECK,
+    "recall": "Answerable from its section alone, single correct answer, distinct from the exam, plausible "
+              "distractors, explanation correct, in British English",
 }
-ITEM_TOKEN = re.compile(r"\{(tf|link|kt|card):([a-z0-9-]+):([A-Za-z0-9_.-]+):([0-9a-f]{64})\}")
+ITEM_TOKEN = re.compile(r"\{(tf|link|kt|card|recall):([a-z0-9-]+):([A-Za-z0-9_.-]+):([0-9a-f]{64})\}")
 # Story #105 : difficulté de pratique de chaque exemple de code, écrite par PracticeDifficultyReportTest (versionné) ;
 # la fiche de chaque cours demande à l'expert de confirmer chaque difficulté DÉDUITE (sinon : difficulty=...).
 DIFFICULTY_REPORT = "backend/src/test/resources/practice-difficulty.json"
@@ -258,6 +262,15 @@ def card_sha256(card):
                        + (card.get("explanation") or ""))
 
 
+def recall_sha256(q):
+    """Empreinte d'une question de rappel (story #111, même calcul que CourseReviews.recallSha256) : section, type,
+    énoncé, options (« id) label », aucune pour un vrai/faux), réponse juste, explication."""
+    kind = q.get("type") or "CHOICE"
+    options = [] if kind == "TRUE_FALSE" else [f"{o['id']}) {o['label']}" for o in q.get("options") or []]
+    return text_sha256("recall-question\n" + str(q.get("section")) + "\n" + kind + "\n" + q["prompt"] + "\n"
+                       + "\n".join(options) + "\n" + q["correctOptionId"] + "\n" + q["explanation"])
+
+
 def code_examples(path):
     """(langage, lignes non vides) de chaque exemple de code à pratiquer, comme CourseMarkdown.codeExamples."""
     examples, fence, language, code = [], None, None, []
@@ -367,6 +380,7 @@ class Register:
             "keyTakeaways": [f"s{number}.{index}" for number, (_, points) in enumerate(takeaways, 1)
                              for index in range(1, len(points) + 1)],
             "authoredFlashcards": [c["id"] for c in self.authored(course_id)[1]],
+            "recallQuestions": [q["id"] for q in self.recall_bank(course_id)[1]],
         }
 
     def items(self, course_id):
@@ -386,6 +400,8 @@ class Register:
                                                        {"section": number, "title": title, "point": point})
         for card in self.authored(course_id)[1]:
             found[("card", card["id"])] = (card_sha256(card), card)
+        for q in self.recall_bank(course_id)[1]:
+            found[("recall", q["id"])] = (recall_sha256(q), q)
         return found
 
     def unconfirmed(self, course_id):
@@ -506,10 +522,13 @@ class Register:
                 pending.append(((2, 0), course_rank, course_id, "kt", qid))
             for qid in left["authoredFlashcards"]:
                 pending.append(((3, 0), course_rank, course_id, "card", qid))
+            for qid in left["recallQuestions"]:
+                pending.append(((4, 0), course_rank, course_id, "recall", qid))
         pending.sort(key=lambda p: (p[0], p[1]))
         selected = pending[:limit] if limit else pending
         lines = ["# Review sheet: items awaiting a human confirmation", "",
-                 "True/false statements, question-to-section links, key takeaways and authored flashcards.", "",
+                 "True/false statements, question-to-section links, key takeaways, authored flashcards and",
+                 "end-of-section recall questions.", "",
                  "Tick `- [x]` each item you have checked; leave the others unticked (they stay pending).",
                  "Each box carries the fingerprint of the item: if the item changes, its confirmation is no longer",
                  "valid and it comes back here. Record the ticked items with:", "",
@@ -528,7 +547,19 @@ class Register:
             lines += [f"## {course_id}", ""]
             for _, _, _, kind, qid in mine:
                 sha, q = items[(kind, qid)]
-                if kind == "kt":
+                if kind == "recall":
+                    order = q.get("section")
+                    title = titles[order - 1] if order and 0 < order <= len(titles) else "MISSING SECTION"
+                    lines += [f"### Recall question `{qid}` (section {order}. {title})", "", f"Question: {q['prompt']}", ""]
+                    if q.get("type") == "TRUE_FALSE":
+                        lines += [f"True or false. Correct answer: **{q['correctOptionId'].capitalize()}**", ""]
+                    else:
+                        for o in q.get("options") or []:
+                            mark = "**correct**" if o["id"] == q["correctOptionId"] else "distractor"
+                            lines.append(f"- {o['id']}) {o['label']} ({mark})")
+                        lines.append("")
+                    lines += [f"Explanation: {q['explanation']}", ""]
+                elif kind == "kt":
                     lines += [f"### Key takeaway `{qid}` (section {q['section']}. {q['title']})", "",
                               f"Point: {q['point']}", ""]
                 elif kind == "card":
@@ -964,8 +995,8 @@ def main(argv):
         elif args.command == "check" and args.require_human and kind != "human":
             problems.append(f"{course_id}: awaiting a human review (current: {kind})")
         elif args.command == "check" and args.require_human and not register.confirmed(course_id):
-            problems.append(f"{course_id}: true/false statements, question-to-section links, key takeaways or "
-                            "authored flashcards not confirmed by the human review (record it again with --sheet)")
+            problems.append(f"{course_id}: true/false statements, question-to-section links, key takeaways, "
+                            "authored flashcards or recall questions not confirmed by the human review (record it again with --sheet)")
     if args.command == "check":
         stale = register.stale_triage()
         if stale:
@@ -992,7 +1023,7 @@ def main(argv):
     print(f"{human}/{total} course(s) reviewed by a human in their current version.")
     print(f"Awaiting a human confirmation: {pending['trueFalseStatements']} true/false statement(s), "
           f"{pending['sectionLinks']} question-to-section link(s), {pending['keyTakeaways']} key takeaway(s), "
-          f"{pending['authoredFlashcards']} authored flashcard(s).")
+          f"{pending['authoredFlashcards']} authored flashcard(s), {pending['recallQuestions']} recall question(s).")
     if args.command == "check":
         for problem in problems:
             print(problem, file=sys.stderr)

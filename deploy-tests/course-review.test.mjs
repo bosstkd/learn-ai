@@ -114,7 +114,7 @@ describe('scripts/course-review.py', () => {
     assert.equal(register(dir).courses.intro.notes, 'First pass. Checked the maths.')
     // Story #95 : affirmations vrai/faux et liens question -> section confirmés un par un par l'expert.
     assert.deepEqual(register(dir).courses.intro.humanConfirmations,
-      { trueFalseStatements: ['t1'], sectionLinks: ['q1'], keyTakeaways: [], authoredFlashcards: [] })
+      { trueFalseStatements: ['t1'], sectionLinks: ['q1'], keyTakeaways: [], authoredFlashcards: [], recallQuestions: [] })
     const ok = run(dir, 'check', '--require-human')
     assert.equal(ok.status, 0, ok.stderr)
     assert.match(ok.stdout, /1\/1 course\(s\) reviewed by a human/)
@@ -167,7 +167,7 @@ describe('scripts/course-review.py', () => {
     writeFileSync(join(dir, 'backend/src/main/resources/course-reviews.json'), JSON.stringify(data))
     const release = run(dir, 'check', '--require-human')
     assert.equal(release.status, 1)
-    assert.match(release.stderr, /intro: true\/false statements, question-to-section links, key takeaways or authored flashcards not confirmed/)
+    assert.match(release.stderr, /intro: true\/false statements, question-to-section links, key takeaways, authored flashcards or recall questions not confirmed/)
     assert.equal(run(dir, 'check').status, 0, 'hors diffusion publique, le registre reste valide')
     assert.match(run(dir, 'status').stdout, /Awaiting a human confirmation: 1 true\/false statement\(s\), 1 question-to-section link\(s\)/)
   }))
@@ -391,6 +391,45 @@ describe('scripts/course-review.py', () => {
     const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Ada Lovelace', '--notes', 'Ok.', '--sheet', join(out, 'intro.md'))
     assert.notEqual(human.status, 0)
     assert.match(human.stderr, /not the one of the current version/)
+  }))
+
+  // Story #111 : chaque question de rappel est confirmable UNE PAR UNE (fiche --items), et la relecture humaine
+  // complète l'inscrit dans humanConfirmations.
+  test('recall questions can be confirmed one by one and are part of the human confirmations (story #111)', () => withRepo((dir) => {
+    const recallDir = join(dir, 'backend/src/main/resources/recall')
+    mkdirSync(recallDir, { recursive: true })
+    const bank = (prompt) => JSON.stringify({
+      courseId: 'intro', questions: [{ ...question('s1-a', 1), prompt }, { ...trueFalse('s1-b'), section: 1 }]
+    })
+    writeFileSync(join(recallDir, 'intro.json'), bank('Recall prompt?'))
+    assert.equal(run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'Claude', '--notes', 'draft').status, 0)
+    assert.match(run(dir, 'status').stdout, /2 recall question\(s\)/)
+
+    const out = join(dir, 'items')
+    assert.equal(run(dir, 'sheet', '--items', '--out', out).status, 0)
+    const file = join(out, 'items.md')
+    const sheet = readFileSync(file, 'utf8')
+    assert.match(sheet, /### Recall question `s1-a` \(section 1\. One\)\n\nQuestion: Recall prompt\?/)
+    assert.match(sheet, /- b\) Right s1-a \(\*\*correct\*\*\)/)
+    // empreinte : même calcul que CourseReviews.recallSha256
+    const sha = createHash('sha256').update('recall-question\n1\nCHOICE\nRecall prompt?\na) Wrong s1-a\nb) Right s1-a\nb\nBecause s1-a.').digest('hex')
+    assert.ok(sheet.includes(`{recall:intro:s1-a:${sha}}`))
+
+    writeFileSync(file, sheet.replace(/- \[ \] ([^\n]*\{recall:intro:s1-a:)/, '- [x] $1'))
+    const confirmed = run(dir, 'confirm', '--sheet', file, '--reviewer', 'Dr Ada Lovelace', '--date', '2026-12-06')
+    assert.equal(confirmed.status, 0, confirmed.stderr)
+    assert.equal(register(dir).courses.intro.itemConfirmations.recallQuestions['s1-a'].sha256, sha)
+    assert.match(run(dir, 'status').stdout, /1 recall question\(s\)/)
+
+    // la question change : sa confirmation ne vaut plus
+    writeFileSync(join(recallDir, 'intro.json'), bank('Reworded recall prompt?'))
+    assert.match(run(dir, 'status').stdout, /2 recall question\(s\)/)
+
+    // relecture humaine complète : toutes les questions de rappel confirmées
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', tickedSheet(dir))
+    assert.equal(human.status, 0, human.stderr)
+    assert.deepEqual(register(dir).courses.intro.humanConfirmations.recallQuestions, ['s1-a', 's1-b'])
+    assert.equal(run(dir, 'check', '--require-human').status, 0)
   }))
 
   test('a human review must name the human reviewer', () => withRepo((dir) => {

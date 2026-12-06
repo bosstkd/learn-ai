@@ -36,6 +36,8 @@ review-sheets/
 
 # Sauvegardes faites par scripts/deploy.sh --upgrade-mongo (données personnelles)
 backups/
+# Comptes rendus de recette de livraison (story #111, propres à un environnement)
+delivery-reports/
 
 # Captures des tests navigateur du front (scripts/browser-tests.sh --captures les copie dans docs/captures/)
 frontend/tests-browser/__captures__/

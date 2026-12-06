@@ -68,6 +68,35 @@ describe('scripts/mongo-image.sh', () => {
 })
 
 describe('scripts/deploy.sh', () => {
+  // Story #111 : le compte de recette (recette de livraison) doit être déclaré sur l'environnement de test.
+  test('compte de recette : déclaré (.env ou environnement), absent = ATTENTION, exigé = refus code 4', () => withBox(({ run, avx, dir }) => {
+    const envFile = join(dir, 'env')
+    writeFileSync(envFile, 'MAIL_PASSWORD=x\nexport ACCEPTANCE_ACCOUNT_EMAIL="recette@example.org"\nACCEPTANCE_ACCOUNT_PASSWORD=\'a-strong-pass-123\'\n')
+    const declared = run('deploy.sh', { CPUINFO: avx, ENV_FILE: envFile })
+    assert.equal(declared.status, 0, declared.stderr)
+    assert.match(declared.stdout, /compte de recette déclaré : recette@example\.org/)
+    assert.doesNotMatch(declared.stdout, /a-strong-pass/, 'mot de passe jamais affiché')
+
+    const viaEnv = run('deploy.sh', { CPUINFO: avx, ENV_FILE: join(dir, 'absent'), ACCEPTANCE_ACCOUNT_EMAIL: 'r@example.org', ACCEPTANCE_ACCOUNT_PASSWORD_FILE: '/run/secret' })
+    assert.match(viaEnv.stdout, /compte de recette déclaré : r@example\.org/)
+
+    writeFileSync(envFile, 'ACCEPTANCE_ACCOUNT_EMAIL=recette@example.org\n')
+    const warned = run('deploy.sh', { CPUINFO: avx, ENV_FILE: envFile })
+    assert.equal(warned.status, 0)
+    assert.match(warned.stdout, /ATTENTION : aucun compte de recette déclaré/)
+    assert.equal(warned.calls.at(-1), 'docker compose up -d --build')
+
+    const required = run('deploy.sh', { CPUINFO: avx, ENV_FILE: envFile }, ['--require-acceptance-account'])
+    assert.equal(required.status, 4)
+    assert.match(required.stderr, /Rien n'a été démarré/)
+    assert.equal(required.calls.length, warned.calls.length, 'pile non démarrée (aucun appel à docker)')
+
+    // diffusion publique : pas de compte de recette attendu
+    const pub = run('deploy.sh', { CPUINFO: avx, ENV_FILE: envFile, COURSE_REVIEW_CHECK: 'true' }, ['--public'])
+    assert.equal(pub.status, 0, pub.stderr)
+    assert.doesNotMatch(pub.stdout, /compte de recette/)
+  }))
+
   test('première installation sur machine AVX : compose démarré avec mongo:7', () => withBox(({ run, avx }) => {
     const r = run('deploy.sh', { CPUINFO: avx })
     assert.equal(r.status, 0, r.stderr)

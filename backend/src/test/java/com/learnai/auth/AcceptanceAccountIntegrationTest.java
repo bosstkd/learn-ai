@@ -208,4 +208,18 @@ class AcceptanceAccountIntegrationTest {
         assertThatThrownBy(() -> AcceptanceAccount.resolvePassword("", dir.resolve("missing").toString()))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("ACCEPTANCE_ACCOUNT_PASSWORD_FILE");
     }
+
+    /**
+     * Story #111 : sur la pile de TEST ({@code ACCEPTANCE_ACCOUNT_EXPECTED=true}, docker-compose.devpilot.yml), un
+     * compte de recette non déclaré est signalé au démarrage avec la marche à suivre ; jamais ailleurs.
+     */
+    @Test
+    void aTestStackWithoutAcceptanceAccountSaysWhatToDeclare() {
+        assertThat(AcceptanceAccount.missingWarning(true, AcceptanceAccount.Outcome.DISABLED))
+                .contains("ACCEPTANCE_ACCOUNT_EMAIL").contains("ACCEPTANCE_ACCOUNT_PASSWORD").contains(".env")
+                .contains("docs/06-recette-de-livraison.md");
+        assertThat(AcceptanceAccount.missingWarning(false, AcceptanceAccount.Outcome.DISABLED)).isNull();
+        assertThat(AcceptanceAccount.missingWarning(true, AcceptanceAccount.Outcome.CREATED)).isNull();
+        assertThat(AcceptanceAccount.missingWarning(true, AcceptanceAccount.Outcome.UNCHANGED)).isNull();
+    }
 }

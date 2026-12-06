@@ -76,6 +76,8 @@ services:
       # aucun. Mot de passe (règle des mots de passe) : .env uniquement, jamais versionné.
       ACCEPTANCE_ACCOUNT_EMAIL: ${ACCEPTANCE_ACCOUNT_EMAIL:-}
       ACCEPTANCE_ACCOUNT_PASSWORD: ${ACCEPTANCE_ACCOUNT_PASSWORD:-}
+      # Pile de test : avertissement au démarrage tant que le compte de recette n'est pas déclaré dans .env.
+      ACCEPTANCE_ACCOUNT_EXPECTED: ${ACCEPTANCE_ACCOUNT_EXPECTED:-true}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.

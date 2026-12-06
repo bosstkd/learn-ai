@@ -403,4 +403,78 @@ describe('AdminContentView', () => {
     expect(detailCalls).toBe(2)
     expect(wrapper.find('[data-test="course-language-issues"]').exists()).toBe(false)
   })
+
+  // Story #111 : banque de rappel éditable en ligne, chargée au clic, journal des versions.
+  describe('recall questions', () => {
+    const recallBank = (overrides = {}) => ({
+      courseId: 'vector-db', fingerprint: 'r0', editedOnline: false, fromFiles: true, fileUpdatePending: false,
+      published: false, sections: [{ order: 1, title: 'Intro' }],
+      questions: [{ id: 's1-q', section: 1, type: 'TRUE_FALSE', prompt: 'Vectors have a length.', correctOptionId: 'true', explanation: 'They do.' }],
+      languageIssues: [], ...overrides
+    })
+
+    async function openEditor(routes) {
+      const mounted = await mountContent(routes)
+      await mounted.wrapper.get('[data-test="content-edit-vector-db"]').trigger('click')
+      await flushPromises()
+      return mounted
+    }
+
+    it('loads on demand, saves with the displayed fingerprint and shows the history', async () => {
+      const edited = recallBank({ fingerprint: 'r1', editedOnline: true, questions: [{ ...recallBank().questions[0], prompt: 'Vectors have a norm.' }] })
+      const { wrapper } = await openEditor({
+        'GET admin/recall/courses/vector-db': () => jsonResponse(200, recallBank()),
+        'PUT admin/recall/courses/vector-db': () => jsonResponse(200, edited),
+        'GET admin/recall/courses/vector-db/revisions': () => jsonResponse(200, [
+          { fingerprint: 'r1', origin: 'DATABASE', recordedAt: '2026-12-06T10:00:00Z', recordedBy: 'admin@example.com', current: true, questions: edited.questions },
+          { fingerprint: 'r0', origin: 'FILE', recordedAt: '2026-12-05T10:00:00Z', recordedBy: null, current: false, questions: recallBank().questions }
+        ])
+      })
+      expect(calls(fetchMock)).not.toContain('GET admin/recall/courses/vector-db')
+      await wrapper.get('[data-test="recall-load"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-test="recall-state"]').text()).toContain('Delivered file version. 1 question.')
+      expect(wrapper.get('[data-test="recall-sections"]').text()).toContain('1. Intro')
+      expect(wrapper.find('[data-test="recall-revert"]').exists()).toBe(false)
+
+      const questions = [{ ...recallBank().questions[0], prompt: 'Vectors have a norm.' }]
+      await wrapper.get('[data-test="recall-json"]').setValue(JSON.stringify(questions))
+      await wrapper.get('[data-test="recall-save"]').trigger('click')
+      await flushPromises()
+      expect(bodyOf(fetchMock, 'PUT admin/recall/courses/vector-db')).toEqual({ fingerprint: 'r0', questions })
+      expect(wrapper.get('[data-test="recall-saved"]').exists()).toBe(true)
+      expect(wrapper.get('[data-test="recall-state"]').text()).toContain('Edited online')
+      expect(wrapper.find('[data-test="recall-revert"]').exists()).toBe(true)
+
+      await wrapper.get('[data-test="recall-history"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-test="recall-revision-0"]').text()).toContain('online edit by admin@example.com')
+      expect(wrapper.get('[data-test="recall-revision-1"]').text()).toContain('delivered file by the import')
+      await wrapper.get('[data-test="recall-revision-1"]').get('[data-test="recall-revision-use"]').trigger('click')
+      expect(JSON.parse(wrapper.get('[data-test="recall-json"]').element.value)).toEqual(recallBank().questions)
+    })
+
+    it('reports a refused bank and reverts to the delivered file', async () => {
+      const { wrapper } = await openEditor({
+        'GET admin/recall/courses/vector-db': () => jsonResponse(200, recallBank({ editedOnline: true, fileUpdatePending: true })),
+        'PUT admin/recall/courses/vector-db': () => jsonResponse(400, { message: 'Invalid recall questions.', errors: { questions: 'question s1-q: section 9 does not exist in the course' } }),
+        'POST admin/recall/courses/vector-db/revert': () => jsonResponse(200, recallBank())
+      })
+      await wrapper.get('[data-test="recall-load"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-test="recall-file-update"]').text()).toContain('newer delivered file')
+      await wrapper.get('[data-test="recall-json"]').setValue('not json')
+      await wrapper.get('[data-test="recall-save"]').trigger('click')
+      expect(wrapper.get('[data-test="recall-error"]').text()).toBe('The questions are not valid JSON.')
+      await wrapper.get('[data-test="recall-json"]').setValue('[]')
+      await wrapper.get('[data-test="recall-save"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-test="recall-error"]').text()).toContain('section 9 does not exist')
+      await wrapper.get('[data-test="recall-revert"]').trigger('click')
+      await flushPromises()
+      expect(calls(fetchMock)).toContain('POST admin/recall/courses/vector-db/revert')
+      expect(wrapper.find('[data-test="recall-file-update"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="recall-state"]').text()).toContain('Delivered file version.')
+    })
+  })
 })

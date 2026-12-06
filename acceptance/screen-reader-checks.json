@@ -1,0 +1,31 @@
+{
+  "component": "frontend/src/components/CodeBlock.vue",
+  "required": [
+    {
+      "reader": "NVDA",
+      "platform": "Windows",
+      "browser": "Firefox"
+    },
+    {
+      "reader": "NVDA",
+      "platform": "Windows",
+      "browser": "Chrome"
+    },
+    {
+      "reader": "JAWS",
+      "platform": "Windows",
+      "browser": "Chrome"
+    },
+    {
+      "reader": "VoiceOver",
+      "platform": "macOS",
+      "browser": "Safari"
+    },
+    {
+      "reader": "VoiceOver",
+      "platform": "iOS",
+      "browser": "Safari"
+    }
+  ],
+  "checks": []
+}

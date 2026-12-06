@@ -36,8 +36,12 @@ python3 -I "$ROOT/scripts/check-code-blocks.py"
 if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
   echo "== Diffusion publique : relecture humaine de chaque cours exigée (LEARNAI_RELEASE=1) =="
   python3 "$ROOT/scripts/course-review.py" check --require-human
+  echo "== Diffusion publique : vérification manuelle par lecteurs d'écran du bouton Copy exigée =="
+  python3 "$ROOT/scripts/screen-reader-check.py" check --strict
 else
   python3 "$ROOT/scripts/course-review.py" check
+  # Story #111 : simple avertissement hors diffusion publique (vérification manuelle à consigner).
+  python3 "$ROOT/scripts/screen-reader-check.py" check
 fi
 
 echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="

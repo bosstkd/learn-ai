@@ -197,8 +197,10 @@ class CourseReviewRegisterTest {
                 links.add(q.path("id").asText());
             }
         });
+        List<String> recall = new ArrayList<>(recallFingerprints(courseId).keySet());
         return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links,
-                "keyTakeaways", keyTakeawayIds(courseId), "authoredFlashcards", authoredCardIds(courseId));
+                "keyTakeaways", keyTakeawayIds(courseId), "authoredFlashcards", authoredCardIds(courseId),
+                "recallQuestions", recall);
     }
 
     static boolean confirmsEverything(String courseId) throws IOException {
@@ -281,7 +283,29 @@ class CourseReviewRegisterTest {
             }
         });
         return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links, "keyTakeaways", takeaways,
-                "authoredFlashcards", cards);
+                "authoredFlashcards", cards, "recallQuestions", recallFingerprints(courseId));
+    }
+
+    /**
+     * Story #111 : empreintes des questions de RAPPEL livrées ({@code CourseReviews.recallSha256}, même calcul que
+     * {@code course-review.py recall_sha256}), dans l'ordre du fichier ; vide sans fichier.
+     */
+    static Map<String, String> recallFingerprints(String courseId) throws IOException {
+        Map<String, String> recall = new java.util.LinkedHashMap<>();
+        Path file = RECALL.resolve(courseId + ".json");
+        if (Files.exists(file)) {
+            new ObjectMapper().readTree(file.toFile()).path("questions").forEach(q -> {
+                String type = q.hasNonNull("type") ? q.path("type").asText() : "CHOICE";
+                List<String> options = new ArrayList<>();
+                if (!"TRUE_FALSE".equals(type)) {
+                    q.path("options").forEach(o -> options.add(o.path("id").asText() + ") " + o.path("label").asText()));
+                }
+                recall.put(q.path("id").asText(), CourseReviews.recallSha256(q.path("section").asInt(), type,
+                        q.path("prompt").asText(), options, q.path("correctOptionId").asText(),
+                        q.path("explanation").asText()));
+            });
+        }
+        return recall;
     }
 
     /**
@@ -324,6 +348,12 @@ class CourseReviewRegisterTest {
                 .isEqualTo("83c4380a77efd3720203984f94ca8269a2d3c5a3e3a7a9dd74be154fdbb7e91d");
         assertThat(authoredCardSha256("What is a list?", "An ordered sequence", null))
                 .isEqualTo("5c8c957077557285291b02532305424f3e0f3666c3335f8b1babf6454b3fc981");
+        // Story #111 : questions de rappel, confirmables une par une elles aussi.
+        assertThat(CourseReviews.recallSha256(2, "CHOICE", "Which keeps order?", List.of("a) A list", "b) A set"),
+                "a", "Lists keep order."))
+                .isEqualTo("356a0607c70c419a5b1b35c3923049d7044a7749649e7e2fdaf6ebe1897868ce");
+        assertThat(CourseReviews.recallSha256(1, "TRUE_FALSE", "Sets keep order.", List.of(), "false", "They do not."))
+                .isEqualTo("1c6df99e3ff33070ed0541d39f465723a5598d4a78d4303eee8077a9b06fb10b");
     }
 
     /**

@@ -1,11 +1,6 @@
 package com.learnai.exam;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.exam.ExamDefinition.Question;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -14,26 +9,29 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.stereotype.Component;
 
 /**
  * Banque de RAPPEL de fin de section (story #110), SÉPARÉE de la banque d'examen : les questions posées après la
  * lecture d'une section ne sont jamais tirées à l'examen (l'examen reste une preuve de compétence sur des questions
- * inédites). Motif {@code RECALL_PATTERN} (défaut {@code classpath*:recall/*.json}), un fichier par cours
- * {@code <courseId>.json} : {@code {courseId, questions:[{id, section, prompt, type?, options?, correctOptionId,
- * explanation}]}} (même format qu'une question d'examen ; {@code section} obligatoire). Lue et validée au
- * démarrage ({@link #validate}, pur) : cours sans examen, identifiant invalide ou en double, question incohérente,
- * section absente ou énoncé identique à une question de l'examen du cours => démarrage refusé.
+ * inédites). Fichiers livrés {@code recall/<courseId>.json} ({@link RecallFiles}) : {@code {courseId,
+ * questions:[{id, section, prompt, type?, options?, correctOptionId, explanation}]}} (même format qu'une question
+ * d'examen ; {@code section} obligatoire), validés au démarrage ({@link #validate}, pur).
+ * <p>
+ * Story #111 : la banque SERVIE est EN BASE (collection {@code recall_banks}, {@link RecallBankEntry}), importée des
+ * fichiers par {@link RecallBankSeeder} et modifiable en ligne ({@link RecallBankAdmin}) : chaque lecture relit la
+ * base (1 requête), toutes les instances voient la même version sans redémarrage.
  * <p>
  * Chaque question est aussi une flashcard ({@code FlashcardSeeder}, identifiant {@code courseId:recall-<id>}) :
  * une réponse de rappel est reportée dans sa répétition espacée.
  */
 @Component
 public class RecallBank {
+
+    private static final Logger log = LoggerFactory.getLogger(RecallBank.class);
 
     /** Identifiant d'une question de rappel : slug court. */
     static final Pattern QUESTION_ID = Pattern.compile("[a-z0-9][a-z0-9-]{0,59}");
@@ -42,28 +40,19 @@ public class RecallBank {
     public record RecallFile(String courseId, List<Question> questions) {
     }
 
-    private final Map<String, List<Question>> questions;
+    private final RecallBankRepository repository;
+    private final Map<String, List<Question>> memory;
 
     @Autowired
-    public RecallBank(ObjectMapper objectMapper, ResourcePatternResolver resolver, ExamCatalog exams,
-                      @Value("${app.recall.pattern:classpath*:recall/*.json}") String pattern) throws IOException {
-        Map<String, List<Question>> read = new TreeMap<>();
-        for (Resource resource : resolver.getResources(pattern)) {
-            String name = resource.getFilename();
-            if (name == null || !name.endsWith(".json")) {
-                continue;
-            }
-            String courseId = name.substring(0, name.length() - ".json".length());
-            RecallFile file = read(objectMapper, resource);
-            validate(file, courseId, exams.find(courseId).orElse(null));
-            read.put(courseId, List.copyOf(file.questions()));
-        }
-        this.questions = Collections.unmodifiableMap(read);
+    public RecallBank(RecallBankRepository repository) {
+        this.repository = repository;
+        this.memory = null;
     }
 
-    /** Banque donnée (tests). */
+    /** Banque donnée, en mémoire (tests). */
     public RecallBank(Map<String, List<Question>> questions) {
-        this.questions = Map.copyOf(questions);
+        this.repository = null;
+        this.memory = Map.copyOf(questions);
     }
 
     /** Banque vide (tests). */
@@ -71,11 +60,13 @@ public class RecallBank {
         return new RecallBank(Map.of());
     }
 
-    private static RecallFile read(ObjectMapper objectMapper, Resource resource) {
-        try (InputStream in = resource.getInputStream()) {
-            return objectMapper.readValue(in, RecallFile.class);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read recall questions " + resource, e);
+    private static List<Question> questionsOf(RecallBankEntry entry) {
+        try {
+            return RecallQuestions.questions(entry.questions());
+        } catch (RuntimeException e) {
+            log.error("Recall bank of course '{}' is unreadable in the database, not served: {}", entry.courseId(),
+                    e.getMessage());
+            return List.of();
         }
     }
 
@@ -122,9 +113,12 @@ public class RecallBank {
         }
     }
 
-    /** Questions de rappel d'un cours, dans l'ordre du fichier (vide sans fichier). */
+    /** Questions de rappel d'un cours, dans l'ordre de la banque (vide sans banque). */
     public List<Question> find(String courseId) {
-        return questions.getOrDefault(courseId, List.of());
+        if (memory != null) {
+            return memory.getOrDefault(courseId, List.of());
+        }
+        return repository.findById(courseId).map(RecallBank::questionsOf).orElse(List.of());
     }
 
     /** Questions de rappel rattachées à la section {@code order} d'un cours, dans l'ordre du fichier. */
@@ -139,6 +133,11 @@ public class RecallBank {
 
     /** Banques par cours (tri alphabétique). */
     public Map<String, List<Question>> all() {
-        return new TreeMap<>(questions);
+        if (memory != null) {
+            return new TreeMap<>(memory);
+        }
+        Map<String, List<Question>> all = new TreeMap<>();
+        repository.findAll().forEach(entry -> all.put(entry.courseId(), questionsOf(entry)));
+        return all;
     }
 }
