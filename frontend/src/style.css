@@ -215,3 +215,9 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
   .course { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
   .course-meta { flex-wrap: wrap; }
 }
+/* Autres pages lisibles sur mobile (story #110, vérifié à 375 px par tests-browser/PagesLayout.browser.test.js :
+   profil, examen, flashcards, administration) : un mot ou du code en ligne très long passe à la ligne au lieu
+   d'élargir la page ; un fieldset ne s'élargit plus à la largeur de son contenu (min-width par défaut). */
+.inline-text, .inline-text code, .exam-question, .exam-option, .flashcard, .card-front, .card-back, .content p,
+.content li, .content legend, .content label, .content td, .content dd { overflow-wrap: anywhere; }
+fieldset { min-width: 0; }

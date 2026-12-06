@@ -1,0 +1,137 @@
+{
+  "courseId": "dl-sequences-attention",
+  "questions": [
+    {
+      "id": "s1-same-weights-any-length",
+      "section": 1,
+      "prompt": "Why can a single recurrent network handle sequences of any length?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It stores one weight matrix per position"
+        },
+        {
+          "id": "b",
+          "label": "It pads every sequence to one fixed size first"
+        },
+        {
+          "id": "c",
+          "label": "It reuses the same weights at every step"
+        },
+        {
+          "id": "d",
+          "label": "It processes all positions in parallel"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The same weights `W_h` and `W_x` are applied at each step, so one small set of parameters works whatever the length of the sequence."
+    },
+    {
+      "id": "s1-gates-fully-solve",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "The gates of LSTM and GRU networks fully solve the vanishing gradient problem of recurrent networks.",
+      "correctOptionId": "false",
+      "explanation": "Gates that decide what to keep or forget help, but the lesson says they do not fully solve the problem."
+    },
+    {
+      "id": "s2-softmax-role",
+      "section": 2,
+      "prompt": "In attention, what does the softmax do to the query-key scores?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It sorts them from most to least relevant"
+        },
+        {
+          "id": "b",
+          "label": "It divides them by the key dimension"
+        },
+        {
+          "id": "c",
+          "label": "It keeps only the single highest score"
+        },
+        {
+          "id": "d",
+          "label": "It turns them into weights that sum to 1"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The softmax converts the dot-product scores into weights that sum to 1, and the output is the weighted sum of the values."
+    },
+    {
+      "id": "s2-one-step-path",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "In self-attention, the path between two distant words is a single step long.",
+      "correctOptionId": "true",
+      "explanation": "Every token can directly see every other token, so the path is one step instead of up to `n` steps in an RNN."
+    },
+    {
+      "id": "s3-feed-forward-per-token",
+      "section": 3,
+      "prompt": "In a Transformer block, how is the position-wise feed-forward network applied?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only to the last token of the sequence"
+        },
+        {
+          "id": "b",
+          "label": "To each token independently"
+        },
+        {
+          "id": "c",
+          "label": "Across all tokens through attention weights"
+        },
+        {
+          "id": "d",
+          "label": "Only between the encoder and the decoder"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The feed-forward network is two linear layers with a non-linearity, applied to each token independently."
+    },
+    {
+      "id": "s3-encoder-only-both-directions",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Encoder-only Transformers read the whole text in both directions and suit classification and embeddings.",
+      "correctOptionId": "true",
+      "explanation": "Encoder-only models see the full text in both directions, which makes them a good fit for classification and embeddings."
+    },
+    {
+      "id": "s4-reduce-generation-cost",
+      "section": 4,
+      "prompt": "Which engineering technique mentioned in the lesson reduces the cost of attention during generation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Caching the keys and values"
+        },
+        {
+          "id": "b",
+          "label": "Adding more attention heads"
+        },
+        {
+          "id": "c",
+          "label": "Removing the residual connections"
+        },
+        {
+          "id": "d",
+          "label": "Doubling the context window"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Caching the keys and values computed for earlier tokens avoids recomputing them, alongside efficient kernels and sparse or sliding-window attention."
+    },
+    {
+      "id": "s4-scaling-levels-off",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Transformer performance tends to level off quickly when more parameters, data and compute are added.",
+      "correctOptionId": "false",
+      "explanation": "The lesson explains that performance keeps improving predictably as parameters, data and compute grow, which drove the growth of large language models."
+    }
+  ]
+}

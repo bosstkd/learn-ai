@@ -10,7 +10,12 @@ const { test: _jsdomTests, ...vite } = viteConfig
 export default defineConfig({
   ...vite,
   // pré-optimisées d'emblée : sinon Vite recharge le test à leur découverte (page complète, story #53)
-  optimizeDeps: { ...vite.optimizeDeps, include: [...(vite.optimizeDeps?.include ?? []), 'vue-router', 'pinia'] },
+  // story #110 : aussi les langages highlight.js (pages examen/flashcards : rendu Markdown chargé à la demande),
+  // sinon le rechargement à froid interrompt les tests de mise en page suivants
+  optimizeDeps: {
+    ...vite.optimizeDeps,
+    include: [...(vite.optimizeDeps?.include ?? []), 'vue-router', 'pinia', 'highlight.js/lib/core', 'highlight.js/lib/languages/*']
+  },
   test: {
     include: ['tests-browser/**/*.browser.test.js'],
     browser: {

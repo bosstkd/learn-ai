@@ -1441,14 +1441,6 @@
     "closestSection" : 1,
     "sharedTermsRatio" : 0.571
   }, {
-    "courseId" : "ml-model-evaluation",
-    "questionId" : "overfitting",
-    "section" : 1,
-    "sha256" : "be0d50d950e653d09014fa2ba3c888ab4498a2553b4d79f21bb4227a71dc0edd",
-    "meaningRatio" : 1.0,
-    "closestSection" : 1,
-    "sharedTermsRatio" : 1.0
-  }, {
     "courseId" : "ml-regression-classification",
     "questionId" : "linear",
     "section" : 1,
@@ -1831,14 +1823,6 @@
     "sha256" : "4fa1ec9f1304a71402d6d209f72f7ebd753bcfbc0c90ff1e3a05212adda841d7",
     "meaningRatio" : 1.0,
     "closestSection" : 4,
-    "sharedTermsRatio" : 1.0
-  }, {
-    "courseId" : "mlops-experiment-tracking",
-    "questionId" : "ingredients",
-    "section" : 1,
-    "sha256" : "e7bc435f8c0389066638b5c8e3dfdb50006cde920e8d0041093f2486061f3cc0",
-    "meaningRatio" : 1.0,
-    "closestSection" : 1,
     "sharedTermsRatio" : 1.0
   }, {
     "courseId" : "mlops-model-serving",

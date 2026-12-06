@@ -241,6 +241,68 @@ describe('CourseView', () => {
     expect(progressCalls(fetchMock).map((c) => c[2])).toEqual([3, 1])
   })
 
+  it('scrolls back inside the saved section and keeps that scroll position (story #110)', async () => {
+    loginAs()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1, 2], lastSection: 2, lastSectionScroll: 50 }))
+    // Section de 3000 px dont le haut est à 200 px du haut du document, fenêtre de 1000 px (jsdom : 768 par défaut).
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 200, height: 3000 })
+    const { wrapper } = await openCourse()
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 200 + 1000, behavior: 'auto' }))
+    expect(wrapper.get('[data-test="course-scroll-restored"]').text()).toContain('stopped reading')
+    // La réouverture conserve le défilement enregistré (pas de retour en haut côté serveur).
+    const bodies = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    expect(bodies).toEqual([{ section: 2, scroll: 50 }])
+    wrapper.unmount()
+    rect.mockRestore()
+    innerHeight.mockRestore()
+  })
+
+  it('records the scroll position inside the section after a pause in scrolling (story #110)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1] }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=1')
+    vi.useFakeTimers()
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    try {
+      const section = wrapper.get('[data-test="course-section"]').element
+      section.getBoundingClientRect = () => ({ top: -750, height: 2500 })
+      window.dispatchEvent(new Event('scroll'))
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(1000)
+      // Une seule requête par pause de lecture, avec le défilement dans la section (750 / (2500 - 1000) = 50 %).
+      const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+      expect(bodies()).toEqual([{ section: 1 }, { section: 1, scroll: 50 }])
+      // Même position : rien de plus ; quitter la page enregistre la dernière position.
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(bodies()).toHaveLength(2)
+      section.getBoundingClientRect = () => ({ top: -1500, height: 2500 })
+      window.dispatchEvent(new Event('scroll'))
+      wrapper.unmount()
+      expect(bodies()).toEqual([{ section: 1 }, { section: 1, scroll: 50 }, { section: 1, scroll: 100 }])
+    } finally {
+      vi.useRealTimers()
+      innerHeight.mockRestore()
+    }
+  })
+
+  it('opens another section at its top, without restoring the scroll of the saved one (story #110)', async () => {
+    loginAs()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', lastSection: 3, lastSectionScroll: 40 }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=2')
+    await flushPromises()
+    expect(scrollTo).not.toHaveBeenCalled()
+    wrapper.unmount()
+    expect(wrapper.find('[data-test="course-scroll-restored"]').exists()).toBe(false)
+    const bodies = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    expect(bodies).toEqual([{ section: 2 }])
+  })
+
   it('prefers the section of the URL to the saved reading position', async () => {
     loginAs()
     serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', lastSection: 3 }))

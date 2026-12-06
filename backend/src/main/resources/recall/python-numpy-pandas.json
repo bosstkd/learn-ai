@@ -1,0 +1,104 @@
+{
+  "courseId": "python-numpy-pandas",
+  "questions": [
+    {
+      "id": "s1-create-zeros",
+      "section": 1,
+      "prompt": "Which call creates an array of zeros with 2 rows and 3 columns?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`np.zeros((2, 3))`"
+        },
+        {
+          "id": "b",
+          "label": "`np.ones((2, 3))`"
+        },
+        {
+          "id": "c",
+          "label": "`np.arange(2, 3)`"
+        },
+        {
+          "id": "d",
+          "label": "`np.zeros(2) + np.zeros(3)`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "`np.zeros` takes the shape as a tuple, so `np.zeros((2, 3))` gives 2 rows and 3 columns of zeros."
+    },
+    {
+      "id": "s1-vector-shape",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "The array `np.array([1.0, 2.0, 3.0])` has the shape `(1, 3)`.",
+      "correctOptionId": "false",
+      "explanation": "A one-dimensional array of three numbers has the shape `(3,)`, as `x.shape` shows."
+    },
+    {
+      "id": "s2-standardise",
+      "section": 2,
+      "prompt": "How do you standardise a feature value `x` with mean `mu` and standard deviation `sigma`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(x - sigma) / mu`"
+        },
+        {
+          "id": "b",
+          "label": "`(x - mu) / sigma^2`"
+        },
+        {
+          "id": "c",
+          "label": "`(x - mu) / sigma`"
+        },
+        {
+          "id": "d",
+          "label": "`(x + mu) * sigma`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Standardising subtracts the mean and divides by the standard deviation, giving `z = (x - mu) / sigma`."
+    },
+    {
+      "id": "s2-centre-columns",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Subtracting `X.mean(axis=0)` from `X` uses broadcasting to centre each column.",
+      "correctOptionId": "true",
+      "explanation": "The row of column means is virtually stretched to every row of `X`, so each column ends up with a mean of zero."
+    },
+    {
+      "id": "s3-sort-rows",
+      "section": 3,
+      "prompt": "Which call orders the rows of `df` by the `params_m` column?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`df.head(\"params_m\")`"
+        },
+        {
+          "id": "b",
+          "label": "`df.describe(\"params_m\")`"
+        },
+        {
+          "id": "c",
+          "label": "`df.groupby(\"params_m\").mean()`"
+        },
+        {
+          "id": "d",
+          "label": "`df.sort_values(\"params_m\")`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "`df.sort_values` sorts the rows by the given column; `head` shows the first rows and `groupby` groups them."
+    },
+    {
+      "id": "s3-describe",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "`df.describe()` returns the first rows of the DataFrame.",
+      "correctOptionId": "false",
+      "explanation": "`df.describe()` summarises the data with statistics; `df.head()` is the call that shows the first rows."
+    }
+  ]
+}

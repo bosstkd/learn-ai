@@ -200,6 +200,7 @@ export const messages = {
     'course.sectionRead': 'Read',
     'course.resumed': 'Welcome back: you are where you left off, in section {index} of {total}.',
     'course.restart': 'Start from the beginning',
+    'course.scrollRestored': 'We scrolled back to where you stopped reading in this section.',
     'course.allTakeaways': 'All key takeaways',
     'course.reviewTakeaways': 'Review the key takeaways of every section',
 

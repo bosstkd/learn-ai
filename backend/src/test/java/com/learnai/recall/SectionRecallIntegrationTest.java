@@ -8,6 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.course.CourseReadingService;
+import com.learnai.exam.ExamBank;
+import com.learnai.exam.ExamDefinition;
+import com.learnai.exam.ExamDefinition.Question;
+import com.learnai.exam.RecallBank;
+import com.learnai.flashcard.Flashcard;
 import com.learnai.flashcard.FlashcardStateBackups;
 import com.learnai.flashcard.NewCardQuota;
 import com.learnai.flashcard.Rating;
@@ -37,7 +43,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Story #56 : question de rappel de fin de section, correction immédiate, réponse enregistrée et reportée en SM-2. */
+/**
+ * Story #56 : question de rappel de fin de section, correction immédiate, réponse enregistrée et reportée en SM-2.
+ * Story #110 : questions de la banque de RAPPEL (séparée de l'examen), options mélangées.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 class SectionRecallIntegrationTest {
@@ -74,6 +83,9 @@ class SectionRecallIntegrationTest {
     @Autowired
     private MongoTemplate mongo;
 
+    @Autowired
+    private CourseReadingService readings;
+
     private String userId;
     private String token;
 
@@ -104,6 +116,30 @@ class SectionRecallIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
     }
 
+    @Autowired
+    private RecallBank recallBank;
+
+    @Autowired
+    private ExamBank examBank;
+
+    /** Questions de rappel de la section 1 du cours (banque livrée) : un choix puis un vrai/faux. */
+    private Question first(int section) {
+        return recallBank.questionsOfSection(COURSE, section).get(0);
+    }
+
+    private Question second(int section) {
+        return recallBank.questionsOfSection(COURSE, section).get(1);
+    }
+
+    private static String wrongOption(Question q) {
+        return q.options().stream().map(ExamDefinition.Option::id).filter(id -> !id.equals(q.correctOptionId()))
+                .findFirst().orElseThrow();
+    }
+
+    private static String label(Question q) {
+        return q.options().stream().filter(o -> o.id().equals(q.correctOptionId())).findFirst().orElseThrow().label();
+    }
+
     @Test
     void asksAQuestionLinkedToTheSectionWithoutItsAnswer() throws Exception {
         JsonNode q = question(1);
@@ -111,34 +147,75 @@ class SectionRecallIntegrationTest {
         assertThat(q.get("section").asInt()).isEqualTo(1);
         assertThat(q.get("sectionTitle").asText()).isNotBlank();
         assertThat(q.get("answeredBefore").asBoolean()).isFalse();
-        assertThat(q.get("questionsInSection").asInt()).isEqualTo(2);
-        // Première question de la section dans l'ordre de la banque, sans bonne réponse ni explication.
-        assertThat(q.at("/question/id").asText()).isEqualTo("why");
+        assertThat(q.get("questionsInSection").asInt()).isEqualTo(recallBank.questionsOfSection(COURSE, 1).size())
+                .isGreaterThanOrEqualTo(2);
+        // Première question de rappel de la section dans l'ordre de la banque, sans bonne réponse ni explication.
+        assertThat(q.at("/question/id").asText()).isEqualTo(first(1).id());
         assertThat(q.at("/question/type").asText()).isEqualTo("CHOICE");
-        assertThat(q.at("/question/options")).hasSize(4);
+        assertThat(q.at("/question/options")).hasSize(first(1).options().size());
         assertThat(q.toString()).doesNotContain("correctOptionId").doesNotContain("explanation");
+    }
+
+    /** Story #110 : le rappel ne montre JAMAIS une question de l'examen (banque séparée). */
+    @Test
+    void recallQuestionsAreNeverExamQuestions() throws Exception {
+        java.util.Set<String> examPrompts = new java.util.HashSet<>();
+        examBank.find(COURSE).orElseThrow().questions().forEach(q -> examPrompts.add(q.prompt()));
+        int sections = readings.sectionTitles(COURSE).size();
+        for (int section = 1; section <= sections; section++) {
+            for (int visit = 0; visit < recallBank.questionsOfSection(COURSE, section).size(); visit++) {
+                JsonNode q = question(section);
+                assertThat(examPrompts).doesNotContain(q.at("/question/prompt").asText());
+                answer(section, q.at("/question/id").asText(), q.at("/question/options/0/id").asText())
+                        .andExpect(status().isOk());
+            }
+        }
+        // Une question d'examen rattachée à une section est refusée comme une question inconnue.
+        Question exam = examBank.find(COURSE).orElseThrow().questions().stream()
+                .filter(q -> q.section() != null && !q.isShortAnswer()).findFirst().orElseThrow();
+        answer(exam.section(), exam.id(), exam.correctOptionId()).andExpect(status().isConflict());
+    }
+
+    /** Story #110 : options mélangées à chaque présentation, comme à l'examen. */
+    @Test
+    void theOptionsAreShuffledAtEachPresentation() throws Exception {
+        java.util.Set<String> orders = new java.util.HashSet<>();
+        for (int i = 0; i < 20; i++) {
+            JsonNode q = question(1);
+            assertThat(q.at("/question/id").asText()).isEqualTo(first(1).id()); // jamais répondue : même question
+            StringBuilder order = new StringBuilder();
+            q.at("/question/options").forEach(o -> order.append(o.get("id").asText()));
+            orders.add(order.toString());
+            java.util.List<String> labels = new java.util.ArrayList<>();
+            q.at("/question/options").forEach(o -> labels.add(o.get("label").asText()));
+            assertThat(labels).containsExactlyInAnyOrderElementsOf(first(1).options().stream().map(ExamDefinition.Option::label).toList());
+        }
+        assertThat(orders).as("the bank order is not always shown").hasSizeGreaterThan(1);
     }
 
     @Test
     void aWrongAnswerIsCorrectedImmediatelyRecordedAndScheduledForReview() throws Exception {
-        answer(1, "why", "a").andExpect(status().isOk())
+        Question q = first(1);
+        String card = Flashcard.recallIdOf(COURSE, q.id());
+        String wrong = wrongOption(q);
+        answer(1, q.id(), wrong).andExpect(status().isOk())
                 .andExpect(jsonPath("$.correct").value(false))
-                .andExpect(jsonPath("$.givenAnswer").value("a"))
-                .andExpect(jsonPath("$.expectedAnswer").value("b"))
-                .andExpect(jsonPath("$.expectedLabel").value("Its libraries, such as NumPy, pandas and PyTorch"))
-                .andExpect(jsonPath("$.explanation").isNotEmpty())
-                .andExpect(jsonPath("$.review.cardId").value(COURSE + ":why"))
+                .andExpect(jsonPath("$.givenAnswer").value(wrong))
+                .andExpect(jsonPath("$.expectedAnswer").value(q.correctOptionId()))
+                .andExpect(jsonPath("$.expectedLabel").value(label(q)))
+                .andExpect(jsonPath("$.explanation").value(q.explanation()))
+                .andExpect(jsonPath("$.review.cardId").value(card))
                 .andExpect(jsonPath("$.review.scheduled").value(true))
                 .andExpect(jsonPath("$.review.rating").value("AGAIN"))
                 .andExpect(jsonPath("$.review.intervalDays").value(1));
 
         assertThat(answers.findByUserIdAndCourseIdAndSection(userId, COURSE, 1))
                 .singleElement().satisfies(a -> {
-                    assertThat(a.questionId()).isEqualTo("why");
+                    assertThat(a.questionId()).isEqualTo(q.id());
                     assertThat(a.correct()).isFalse();
-                    assertThat(a.answer()).isEqualTo("a");
+                    assertThat(a.answer()).isEqualTo(wrong);
                 });
-        ReviewState state = states.findById(ReviewState.key(userId, COURSE + ":why")).orElseThrow();
+        ReviewState state = states.findById(ReviewState.key(userId, card)).orElseThrow();
         assertThat(state.lastRating()).isEqualTo(Rating.AGAIN);
         assertThat(state.repetitions()).isZero();
         assertThat(state.introducedAt()).as("does not use the daily cap of new flashcards").isNull();
@@ -146,60 +223,58 @@ class SectionRecallIntegrationTest {
 
     @Test
     void theNextVisitAsksAnotherQuestionThenTheMissedOne() throws Exception {
-        answer(1, "why", "a").andExpect(status().isOk());
+        answer(1, first(1).id(), wrongOption(first(1))).andExpect(status().isOk());
         JsonNode next = question(1);
-        assertThat(next.at("/question/id").asText()).isEqualTo("tf-curly-braces");
+        Question tf = second(1);
+        assertThat(next.at("/question/id").asText()).isEqualTo(tf.id());
         assertThat(next.at("/question/type").asText()).isEqualTo("TRUE_FALSE");
         assertThat(next.get("answeredBefore").asBoolean()).isTrue();
 
-        answer(1, "tf-curly-braces", "false").andExpect(status().isOk())
+        answer(1, tf.id(), tf.correctOptionId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.correct").value(true))
-                .andExpect(jsonPath("$.expectedLabel").value("False"))
+                .andExpect(jsonPath("$.expectedLabel").value(label(tf)))
                 .andExpect(jsonPath("$.review.rating").value("GOOD"));
         // La question ratée revient avant la question réussie.
-        assertThat(question(1).at("/question/id").asText()).isEqualTo("why");
+        assertThat(question(1).at("/question/id").asText()).isEqualTo(first(1).id());
     }
 
     @Test
     void aCorrectAnswerFeedsTheFlashcardOnceTheCourseIsValidated() throws Exception {
-        answer(1, "why", "b").andExpect(status().isOk())
+        Question q = first(1);
+        String card = Flashcard.recallIdOf(COURSE, q.id());
+        answer(1, q.id(), q.correctOptionId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.correct").value(true))
                 .andExpect(jsonPath("$.review.intervalDays").value(1));
-        ReviewState state = states.findById(ReviewState.key(userId, COURSE + ":why")).orElseThrow();
+        ReviewState state = states.findById(ReviewState.key(userId, card)).orElseThrow();
         assertThat(state.repetitions()).isEqualTo(1);
         assertThat(state.dueAt()).isAfter(Instant.now());
 
         // Une 2e bonne réponse avant l'échéance ne change pas la programmation.
-        answer(1, "why", "b").andExpect(status().isOk())
+        answer(1, q.id(), q.correctOptionId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.review.scheduled").value(false));
         assertThat(states.findById(state.id()).orElseThrow().reviews()).isEqualTo(1);
 
-        // Cours validé : la carte entre dans le paquet DÉJÀ programmée (pas nouvelle, pas due aujourd'hui).
+        // Cours validé : la carte de rappel entre dans le paquet DÉJÀ programmée (pas nouvelle, pas due aujourd'hui).
         progress.save(new CourseProgress(userId, COURSE, ProgressStatus.VALIDATED, Instant.now()));
         JsonNode due = json.readTree(mvc.perform(get("/api/reviews/due").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        due.get("cards").forEach(c -> assertThat(c.get("id").asText()).isNotEqualTo(COURSE + ":why"));
-    }
-
-    @Test
-    void shortAnswersAreComparedLikeInTheExam() throws Exception {
-        assertThat(question(3).at("/question/maxAnswerLength").isMissingNode()).isTrue(); // 1re question = choix
-        answer(3, "continue", "  `Continue` ").andExpect(status().isOk())
-                .andExpect(jsonPath("$.correct").value(true))
-                .andExpect(jsonPath("$.expectedLabel").value("continue"));
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        due.get("cards").forEach(c -> ids.add(c.get("id").asText()));
+        assertThat(ids).doesNotContain(card)
+                .as("the other recall cards of the course are in the deck").contains(Flashcard.recallIdOf(COURSE, second(1).id()));
     }
 
     @Test
     void invalidAnswersAreRefused() throws Exception {
-        answer(1, "why", "").andExpect(status().isBadRequest())
+        Question q = first(1);
+        answer(1, q.id(), "").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid recall answer."))
                 .andExpect(jsonPath("$.errors.answer").exists());
-        answer(1, "why", "z").andExpect(status().isBadRequest());
+        answer(1, q.id(), "z").andExpect(status().isBadRequest());
         answer(1, null, "a").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.questionId").exists());
-        answer(3, "continue", "x".repeat(201)).andExpect(status().isBadRequest());
         // Question d'une autre section (ou disparue de la banque) : 409.
-        answer(2, "why", "b").andExpect(status().isConflict())
+        answer(2, q.id(), q.correctOptionId()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("This recall question is no longer current, please reload it."));
         assertThat(answers.count()).isZero();
         assertThat(states.count()).isZero();

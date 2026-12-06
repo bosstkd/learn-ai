@@ -163,3 +163,27 @@ describe('exam corrections (story #39)', () => {
     expect(formatDelay(7200)).toBe('2 h')
   })
 })
+
+describe('scroll position inside a section (story #110)', () => {
+  it('measures how far the section is scrolled, as a whole percentage', async () => {
+    const { sectionScrollPercent } = await import('../src/components/statuses')
+    expect(sectionScrollPercent({ top: 100, height: 3000 }, 1000)).toBe(0) // haut de section visible
+    expect(sectionScrollPercent({ top: -1000, height: 3000 }, 1000)).toBe(50)
+    expect(sectionScrollPercent({ top: -2000, height: 3000 }, 1000)).toBe(100)
+    expect(sectionScrollPercent({ top: -5000, height: 3000 }, 1000)).toBe(100)
+    expect(sectionScrollPercent({ top: -100, height: 800 }, 1000)).toBe(0) // section plus courte que la fenêtre
+    expect(sectionScrollPercent(null, 1000)).toBe(0)
+  })
+
+  it('turns a saved percentage back into a page position (inverse)', async () => {
+    const { sectionScrollPercent, sectionScrollY } = await import('../src/components/statuses')
+    expect(sectionScrollY(200, 3000, 1000, 50)).toBe(1200)
+    expect(sectionScrollY(200, 3000, 1000, 0)).toBe(200)
+    expect(sectionScrollY(200, 3000, 1000, 150)).toBe(2200)
+    expect(sectionScrollY(200, 800, 1000, 70)).toBe(200)
+    for (const percent of [0, 13, 50, 87, 100]) {
+      const y = sectionScrollY(200, 3000, 1000, percent)
+      expect(sectionScrollPercent({ top: 200 - y, height: 3000 }, 1000)).toBe(percent)
+    }
+  })
+})

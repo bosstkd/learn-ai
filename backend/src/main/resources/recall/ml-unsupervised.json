@@ -1,0 +1,137 @@
+{
+  "courseId": "ml-unsupervised",
+  "questions": [
+    {
+      "id": "s1-hard-to-evaluate",
+      "section": 1,
+      "prompt": "Why are the results of unsupervised learning harder to evaluate than supervised ones?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The algorithms rarely converge to a stable, repeatable answer"
+        },
+        {
+          "id": "b",
+          "label": "They need far more labelled examples to be tested"
+        },
+        {
+          "id": "c",
+          "label": "There is no ground truth to compare them against"
+        },
+        {
+          "id": "d",
+          "label": "Their outputs are always expressed as probabilities"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Without labels there is no ground truth, so you rely on internal scores, visual inspection and above all domain experts."
+    },
+    {
+      "id": "s1-ticket-grouping",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Grouping support tickets by topic is an example of dimensionality reduction.",
+      "correctOptionId": "false",
+      "explanation": "Grouping similar examples together, such as tickets by topic or customers into segments, is clustering."
+    },
+    {
+      "id": "s2-centroid-update",
+      "section": 2,
+      "prompt": "In the second step of each k-means iteration, where does each centroid move?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To the point that lies farthest from it in the cluster"
+        },
+        {
+          "id": "b",
+          "label": "To the median of the whole dataset"
+        },
+        {
+          "id": "c",
+          "label": "To a new random position in the data"
+        },
+        {
+          "id": "d",
+          "label": "To the mean of the points assigned to it"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "k-means alternates assigning each point to its nearest centroid and moving each centroid to the mean of the points assigned to it."
+    },
+    {
+      "id": "s2-gaussian-mixture-soft",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Gaussian mixture models give each point a soft, probabilistic membership of the clusters.",
+      "correctOptionId": "true",
+      "explanation": "Unlike k-means, which assigns each point to exactly one cluster, Gaussian mixture models give soft, probabilistic cluster memberships."
+    },
+    {
+      "id": "s3-components-eigenvectors",
+      "section": 3,
+      "prompt": "Mathematically, what are the principal components found by PCA?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The eigenvectors of the covariance matrix"
+        },
+        {
+          "id": "b",
+          "label": "The centroids found by running k-means"
+        },
+        {
+          "id": "c",
+          "label": "The rows of the data with the largest norm"
+        },
+        {
+          "id": "d",
+          "label": "The original features with most variance"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The principal components are the eigenvectors of the covariance matrix, and each eigenvalue gives the variance along its component."
+    },
+    {
+      "id": "s3-variance-share",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "`PCA(n_components=0.95)` always keeps exactly 95 principal components.",
+      "correctOptionId": "false",
+      "explanation": "A value between `0` and `1` is a share of variance: PCA keeps as many components as needed to retain 95% of the variance."
+    },
+    {
+      "id": "s4-contamination",
+      "section": 4,
+      "prompt": "What does the `contamination` parameter of `IsolationForest` set?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The number of random trees to build"
+        },
+        {
+          "id": "b",
+          "label": "The expected share of anomalies in the data"
+        },
+        {
+          "id": "c",
+          "label": "The maximum depth allowed for each tree"
+        },
+        {
+          "id": "d",
+          "label": "The scaling applied to every feature"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The `contamination` parameter sets the expected share of anomalies and therefore the threshold; tune it with domain experts."
+    },
+    {
+      "id": "s4-autoencoder-error",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "An autoencoder flags an input as unusual when its reconstruction error is high.",
+      "correctOptionId": "true",
+      "explanation": "An autoencoder learns to reconstruct normal data, so unusual inputs are reconstructed badly and get a high reconstruction error."
+    }
+  ]
+}

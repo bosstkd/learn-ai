@@ -96,6 +96,10 @@ TAKEAWAY_CHECK = "Exact, consistent with the section, and worth remembering on i
 TAKEAWAYS_HEADING = "### Key takeaways"
 # Story #98 : flashcards rédigées (backend/src/main/resources/flashcards/<courseId>.json), relues une par une.
 FLASHCARD_CHECK = "Correct, answerable from the course, the back answers the front exactly, in British English"
+# Story #110 : banque de RAPPEL de fin de section (recall/<courseId>.json), séparée de l'examen, relue avec le cours.
+RECALL_CHECKS = ("Answerable from its section alone (just read by the learner), single correct answer",
+                 "Distinct from every exam question (the exam stays a test on unseen questions)",
+                 "Plausible distractors, no positional option, explanation correct, in British English")
 # Éléments à confirmer un par un par l'expert humain (clés de « humanConfirmations »), dans l'ordre d'affichage.
 CONFIRMATIONS = ("trueFalseStatements", "sectionLinks", "keyTakeaways", "authoredFlashcards")
 # Story #39 : la correction d'une question ratée renvoie vers une section du cours.
@@ -308,6 +312,7 @@ class Register:
         self.courses = self.root / "backend/src/main/resources/courses"
         self.exams = self.root / "backend/src/main/resources/exams"
         self.flashcards = self.root / "backend/src/main/resources/flashcards"
+        self.recall = self.root / "backend/src/main/resources/recall"
         self.file = self.root / "backend/src/main/resources/course-reviews.json"
         self.data = json.loads(self.file.read_text(encoding="utf-8"))
 
@@ -326,16 +331,26 @@ class Register:
             return None, []
         return sha256(path), json.loads(path.read_text(encoding="utf-8")).get("cards", [])
 
+    def recall_bank(self, course_id):
+        """(empreinte, questions) de la banque de rappel du cours (story #110) ; (None, []) sans fichier."""
+        path = self.recall / f"{course_id}.json"
+        if not path.exists():
+            return None, []
+        return sha256(path), json.loads(path.read_text(encoding="utf-8")).get("questions", [])
+
     def state(self, course_id):
         entry = self.data["courses"].get(course_id)
         if entry is None:
             return "missing", None
         course, exam, questions = self.current(course_id)
         cards_sha, cards = self.authored(course_id)
+        recall_sha, recall = self.recall_bank(course_id)
         up_to_date = (entry.get("courseSha256") == course and entry.get("examSha256") == exam
                       and sorted(entry.get("examQuestionsReviewed", [])) == sorted(questions)
                       and entry.get("flashcardsSha256") == cards_sha
-                      and sorted(entry.get("flashcardsReviewed", [])) == sorted(c["id"] for c in cards))
+                      and sorted(entry.get("flashcardsReviewed", [])) == sorted(c["id"] for c in cards)
+                      and entry.get("recallSha256") == recall_sha
+                      and sorted(entry.get("recallQuestionsReviewed", [])) == sorted(q["id"] for q in recall))
         return ("up-to-date" if up_to_date else "stale"), entry.get("reviewerKind", "?")
 
     def exam(self, course_id):
@@ -624,7 +639,9 @@ class Register:
         """Fiche remplie par l'expert : version actuelle, aucune case oubliée, toutes les cases de la fiche."""
         course, exam, _ = self.current(course_id)
         cards_sha = self.authored(course_id)[0]
-        if course not in text or exam not in text or (cards_sha is not None and cards_sha not in text):
+        recall_sha = self.recall_bank(course_id)[0]
+        if course not in text or exam not in text or (cards_sha is not None and cards_sha not in text) \
+                or (recall_sha is not None and recall_sha not in text):
             raise SystemExit(f"{course_id}: the sheet is not the one of the current version "
                              "(regenerate it with « sheet » and review again).")
         unticked = [line for line in text.splitlines() if line.startswith("- [ ] ")]
@@ -698,6 +715,10 @@ class Register:
         if cards_sha is not None:
             self.data["courses"][course_id]["flashcardsSha256"] = cards_sha
             self.data["courses"][course_id]["flashcardsReviewed"] = [c["id"] for c in cards]
+        recall_sha, recall = self.recall_bank(course_id)
+        if recall_sha is not None:
+            self.data["courses"][course_id]["recallSha256"] = recall_sha
+            self.data["courses"][course_id]["recallQuestionsReviewed"] = [q["id"] for q in recall]
         if kind == "human":
             self.data["courses"][course_id]["humanConfirmations"] = self.to_confirm(course_id)
         if item_confirmations:
@@ -722,6 +743,10 @@ class Register:
         if cards_sha is not None:
             lines.append(f"- Authored flashcards: `backend/src/main/resources/flashcards/{course_id}.json` "
                          f"(SHA-256 `{cards_sha}`)")
+        recall_sha, recall = self.recall_bank(course_id)
+        if recall_sha is not None:
+            lines.append(f"- End-of-section recall bank: `backend/src/main/resources/recall/{course_id}.json` "
+                         f"(SHA-256 `{recall_sha}`)")
         lines += [
             f"- Current register entry: {state} ({kind or 'none'})",
             f"- Exam bank: {len(questions)} questions (5 are drawn at each attempt, with at least one short answer and one true/false statement)",
@@ -773,6 +798,21 @@ class Register:
                     lines.append(f"- [ ] {where}: inferred difficulty **{entry['difficulty']}** ({reasons}) is "
                                  f"right; {DIFFICULTY_CHECK}")
             lines.append("")
+        if recall:
+            lines += ["## End-of-section recall questions", "",
+                      f"{len(recall)} questions asked right after reading a section (never drawn in the exam). "
+                      "Check each one.", ""]
+            for q in recall:
+                title = titles[q["section"] - 1] if 0 < q.get("section", 0) <= len(titles) else "MISSING SECTION"
+                lines += [f"### Recall `{q['id']}` (section {q.get('section')}. {title}): {q['prompt']}", ""]
+                if q.get("type") == "TRUE_FALSE":
+                    lines.append(f"True or false. Correct answer: **{q['correctOptionId'].capitalize()}**")
+                for o in q.get("options") or []:
+                    mark = "**correct**" if o["id"] == q["correctOptionId"] else "distractor"
+                    lines.append(f"- {o['id']}) {o['label']} ({mark})")
+                lines += ["", f"Explanation: {q['explanation']}", ""]
+                lines += [f"- [ ] {item}" for item in RECALL_CHECKS]
+                lines.append("")
         lines += ["## Exam questions", ""]
         for number, q in enumerate(exam["questions"], 1):
             lines += [f"### {number}. `{q['id']}`: {q['prompt']}", ""]

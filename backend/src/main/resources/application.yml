@@ -182,6 +182,10 @@ app:
     # interface d'administration, qui journalise chaque enregistrement) est inscrite au plus après ce délai ; les
     # modifications faites avec scripts/mongosh/learnai-exam-edit.js sont toutes inscrites (file exam_question_direct_edits).
     journal-sweep-interval: ${EXAM_JOURNAL_SWEEP_INTERVAL:PT10S}
+  recall:
+    # Banque de RAPPEL de fin de section, séparée de l'examen (story #110) : un fichier JSON par cours (nom =
+    # identifiant du cours), validé au démarrage ; chaque question est aussi une flashcard.
+    pattern: ${RECALL_PATTERN:classpath*:recall/*.json}
   admin:
     # Comptes administrateurs (emails séparés par des virgules, vide = aucun) : accès à /api/admin/** et à l'écran
     # « Admin » (modifications de la banque d'examen, conflits de fusion, édition journalisée des questions).

@@ -1,0 +1,104 @@
+{
+  "courseId": "math-linear-algebra",
+  "questions": [
+    {
+      "id": "s1-vector-addition",
+      "section": 1,
+      "prompt": "How do you add two vectors `u` and `v` of the same size?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Multiply matching components and sum the products"
+        },
+        {
+          "id": "b",
+          "label": "Add matching components to get a new vector"
+        },
+        {
+          "id": "c",
+          "label": "Add the norms of the two vectors together"
+        },
+        {
+          "id": "d",
+          "label": "Write the components of `v` after those of `u`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Vectors add component by component, so `u + v` is the vector of the sums `u_i + v_i`; geometrically, the two vectors are placed tip to tail."
+    },
+    {
+      "id": "s1-data-point-as-vector",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "In machine learning, a single data point such as a customer is represented as a vector of features.",
+      "correctOptionId": "true",
+      "explanation": "A vector is an ordered list of numbers, and each data point (an image, a sentence embedding, a customer) is described by its feature vector."
+    },
+    {
+      "id": "s2-large-positive-dot-product",
+      "section": 2,
+      "prompt": "What does a large positive dot product between two vectors tell you?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They are perpendicular to each other"
+        },
+        {
+          "id": "b",
+          "label": "They point in opposite directions"
+        },
+        {
+          "id": "c",
+          "label": "They point roughly the same way"
+        },
+        {
+          "id": "d",
+          "label": "They have exactly the same length"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The dot product measures alignment: a large positive value means the vectors point the same way, while a negative one means they point in opposite directions."
+    },
+    {
+      "id": "s2-cosine-multiplies-norms",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Cosine similarity is obtained by multiplying the dot product by the norms of the two vectors.",
+      "correctOptionId": "false",
+      "explanation": "Cosine similarity divides the dot product by the product of the norms, which removes the effect of length and keeps a value between `-1` and `1`."
+    },
+    {
+      "id": "s3-product-entry",
+      "section": 3,
+      "prompt": "In the matrix product `AB`, how is the entry `(i, j)` computed?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Dot product of column `i` of `A` with row `j` of `B`"
+        },
+        {
+          "id": "b",
+          "label": "Product of entry `(i, j)` of `A` and entry `(i, j)` of `B`"
+        },
+        {
+          "id": "c",
+          "label": "Sum of row `i` of `A` and column `j` of `B`"
+        },
+        {
+          "id": "d",
+          "label": "Dot product of row `i` of `A` with column `j` of `B`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Each entry `(i, j)` of `AB` is the dot product of row `i` of `A` with column `j` of `B`, which is why the inner dimensions must match."
+    },
+    {
+      "id": "s3-layer-transforms-vector",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "A neural network layer computing `y = Wx + b` transforms the input vector `x` by multiplying it by the matrix `W`.",
+      "correctOptionId": "true",
+      "explanation": "Multiplying a matrix by a vector transforms the vector, and this is exactly what a layer does before adding the bias `b`."
+    }
+  ]
+}

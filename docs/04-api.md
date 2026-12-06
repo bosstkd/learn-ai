@@ -466,7 +466,8 @@ Exemple de réponse 200 :
   ],
   "readSections": [1],
   "review": { "kind": "AI_ASSISTED", "reviewedAt": "2026-12-03" },
-  "lastSection": 1
+  "lastSection": 1,
+  "lastSectionScroll": 35
 }
 ```
 
@@ -475,6 +476,7 @@ Exemple de réponse 200 :
 - `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté, déclarée ou déduite du code : voir `GET /api/roadmap`), `examMinutes` (1 minute par question posée à un passage de l'examen, soit 5, 0 sans examen).
 - `readSections` : numéros (`order`) des sections déjà lues par l'apprenant ; l'examen s'ouvre quand toutes le sont.
 - `lastSection` : position de lecture de l'apprenant = dernière section ouverte (enregistrée par `PUT /api/progress/{courseId}`) ; `null` si le cours n'a jamais été ouvert ou si cette section n'existe plus. L'interface rouvre le cours à cette section lorsque l'adresse ne précise pas `?section=`.
+- `lastSectionScroll` : défilement enregistré dans cette section (pourcentage 0 à 100) ; `null` = haut de la section, ou pas de position. L'interface ramène la page à cet endroit quand elle rouvre cette section.
 - `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `duration.readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
 - Chaque section compte au plus 800 mots (`wordCount`, points clés compris) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
 - `keyTakeaways` : les 3 à 5 points clés qui terminent la section, en anglais (Markdown en ligne : code entre accents graves, gras, formules `$...$`), dans l'ordre ; ils ne figurent pas dans `markdown`. L'interface les affiche dans un encadré « Key takeaways » à la fin de la section et les regroupe sur la page récapitulative du cours (`/courses/{id}/takeaways`, qui lit `GET /api/courses/{courseId}/takeaways`).
@@ -500,30 +502,30 @@ Récapitulatif d'un cours : titre et points clés de chaque section, sans le Mar
 
 ## GET /api/courses/{courseId}/sections/{n}/recall
 
-Question de rappel de fin de section (rappel actif juste après la lecture). La question est une question de la banque d'examen du cours rattachée à la section `n` (champ `section` de l'examen) ; elle change d'une visite à l'autre : d'abord les questions jamais posées en rappel (ordre de la banque), puis celle ratée la dernière fois, puis la moins récemment posée. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`), puis 404 `Section not found.` ou 404 `No recall question for this section.`. Aucune écriture. Cookie de session requis.
+Question de rappel de fin de section (rappel actif juste après la lecture). La question vient de la banque de RAPPEL du cours (`backend/src/main/resources/recall/<courseId>.json`), séparée de l'examen : aucune question de rappel n'est posée à l'examen. Elle est rattachée à la section `n` (champ `section`) ; ses options sont mélangées à chaque appel, comme à l'examen ; elle change d'une visite à l'autre : d'abord les questions jamais posées en rappel (ordre de la banque), puis celle ratée la dernière fois, puis la moins récemment posée. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`), puis 404 `Section not found.` ou 404 `No recall question for this section.`. Aucune écriture. Cookie de session requis.
 
 ```json
 {
   "courseId": "python-basics", "section": 1, "sectionTitle": "Why Python for AI engineering",
-  "question": { "id": "why", "prompt": "Why is Python the main language of AI engineering?", "type": "CHOICE",
-                "options": [{ "id": "a", "label": "It is the fastest language for every task" }, "..."] },
+  "question": { "id": "s1-ecosystem", "prompt": "What makes Python the usual choice for AI work?", "type": "CHOICE",
+                "options": [{ "id": "c", "label": "Its scientific and machine learning libraries" }, "..."] },
   "answeredBefore": false, "questionsInSection": 2
 }
 ```
 
-- `question` : même format qu'une question d'examen, sans bonne réponse ni explication (`type` `CHOICE`, `TRUE_FALSE` (options `true`/`false`) ou `SHORT_ANSWER` (`options` vide, `maxAnswerLength` 200)).
+- `question` : même format qu'une question d'examen, sans bonne réponse ni explication (`type` `CHOICE` ou `TRUE_FALSE` (options `true`/`false`) ; `SHORT_ANSWER` (`options` vide, `maxAnswerLength` 200) est accepté par le format mais la banque livrée n'en contient pas), options dans un ordre aléatoire.
 - `answeredBefore` : l'apprenant a déjà répondu à une question de rappel de cette section (l'interface ne retient alors plus le passage à la section suivante).
 
 ## POST /api/courses/{courseId}/sections/{n}/recall
 
-Corps : `{ "questionId": "why", "answer": "b" }` (identifiant d'option, ou texte pour une réponse courte). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur, comme pour les révisions). Corrige immédiatement, ENREGISTRE la réponse (collection `section_recall_answers`) et la reporte dans la répétition espacée de la flashcard de la même question : bonne réponse = note `GOOD`, mauvaise = `AGAIN` (algorithme SM-2 des révisions). Une carte déjà suivie et pas encore due n'est pas reprogrammée par une bonne réponse (une mauvaise la fait échouer). Le cours n'a pas à être validé : la carte entrera dans le paquet de révision déjà programmée ; le rappel ne consomme pas le plafond quotidien de nouvelles cartes.
+Corps : `{ "questionId": "s1-ecosystem", "answer": "b" }` (identifiant d'option, ou texte pour une réponse courte). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur, comme pour les révisions). Corrige immédiatement, ENREGISTRE la réponse (collection `section_recall_answers`) et la reporte dans la répétition espacée de la flashcard de la question de rappel (identifiant `<courseId>:recall-<questionId>`) : bonne réponse = note `GOOD`, mauvaise = `AGAIN` (algorithme SM-2 des révisions). Une carte déjà suivie et pas encore due n'est pas reprogrammée par une bonne réponse (une mauvaise la fait échouer). Le cours n'a pas à être validé : la carte entrera dans le paquet de révision déjà programmée ; le rappel ne consomme pas le plafond quotidien de nouvelles cartes.
 
 ```json
 {
-  "courseId": "python-basics", "section": 1, "questionId": "why", "givenAnswer": "a", "correct": false,
-  "expectedAnswer": "b", "expectedLabel": "Its libraries, such as NumPy, pandas and PyTorch",
+  "courseId": "python-basics", "section": 1, "questionId": "s1-ecosystem", "givenAnswer": "a", "correct": false,
+  "expectedAnswer": "c", "expectedLabel": "Its scientific and machine learning libraries",
   "explanation": "Python is chosen for its rich scientific and machine learning ecosystem, not for raw speed.",
-  "review": { "cardId": "python-basics:why", "scheduled": true, "rating": "AGAIN", "intervalDays": 1, "dueAt": "2026-12-07T00:00:00Z" }
+  "review": { "cardId": "python-basics:recall-s1-ecosystem", "scheduled": true, "rating": "AGAIN", "intervalDays": 1, "dueAt": "2026-12-07T00:00:00Z" }
 }
 ```
 
@@ -548,12 +550,12 @@ Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `cou
 
 Enregistre la section ouverte par l'apprenant : elle devient la dernière section du cours (`lastSection` dans `course_progress`, bouton « Continue » de la roadmap) et elle est marquée lue (collection `course_section_reads`, seule liste des sections lues ; c'est la seule route qui marque une section lue). Un cours `AVAILABLE` passe à `IN_PROGRESS` (comme `POST /api/courses/{courseId}/start`) ; un cours validé le reste. L'interface l'appelle à chaque changement de section, y compris à l'ouverture du cours. Idempotent. Cookie de session et jeton CSRF requis.
 
-Corps : `{ "section": 3 }` (numéro de section, à partir de 1).
+Corps : `{ "section": 3, "scroll": 40 }` : numéro de section (à partir de 1) et, facultatif, défilement dans la section (`scroll`, pourcentage entier 0 à 100 de la partie de la section qui défile sous la fenêtre ; absent = haut de la section, le défilement enregistré est alors effacé). L'interface envoie `scroll` environ une seconde après chaque arrêt du défilement et à la sortie de la page.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Section enregistrée | `{ "courseId": "python-basics", "status": "IN_PROGRESS", "started": false, "lastSection": 3, "readSections": [1, 2, 3], "totalSections": 4, "allSectionsRead": false }` |
-| 400 | `section` absent ou inférieur à 1 | `{ "message": "Invalid request data.", "errors": { "section": "Section is required." } }` (ou `Section must be at least 1.`) |
+| 200 | Section enregistrée | `{ "courseId": "python-basics", "status": "IN_PROGRESS", "started": false, "lastSection": 3, "readSections": [1, 2, 3], "totalSections": 4, "allSectionsRead": false, "lastSectionScroll": 40 }` |
+| 400 | `section` absent ou inférieur à 1, `scroll` hors de 0 à 100 | `{ "message": "Invalid request data.", "errors": { "section": "Section is required." } }` (ou `Section must be at least 1.`, ou `errors.scroll` `Scroll must be between 0 and 100.`) |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Cours verrouillé (rien n'est écrit) | Comme `GET /api/courses/{courseId}` |
 | 404 | Cours inconnu, ou section inexistante (rien n'est écrit) | `{ "message": "Course not found.", "errors": {} }` ou `{ "message": "Section not found.", "errors": {} }` |

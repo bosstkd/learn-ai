@@ -237,31 +237,6 @@
       "correctOptionId": "false",
       "explanation": "Choosing settings by looking at the test score leaks information into the model, so that score becomes optimistic; tune on a validation set instead.",
       "section": 2
-    },
-    {
-      "id": "overfitting",
-      "prompt": "A model has a low training error but a much higher test error. What is the most likely problem?",
-      "options": [
-        {
-          "id": "a",
-          "label": "The model is too simple to capture the pattern"
-        },
-        {
-          "id": "b",
-          "label": "The model is overfitting"
-        },
-        {
-          "id": "c",
-          "label": "The test set was used for training"
-        },
-        {
-          "id": "d",
-          "label": "The training error was measured on the wrong scale"
-        }
-      ],
-      "correctOptionId": "b",
-      "explanation": "Overfitting means the model memorises noise in the training set: training error is low, but test error is much higher. Underfitting gives high error on both.",
-      "section": 1
     }
   ]
 }

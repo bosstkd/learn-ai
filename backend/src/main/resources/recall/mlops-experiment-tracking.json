@@ -1,0 +1,137 @@
+{
+  "courseId": "mlops-experiment-tracking",
+  "questions": [
+    {
+      "id": "s1-auditability-benefit",
+      "section": 1,
+      "prompt": "Regulated domains often demand proof of which data trained which model. Which benefit of reproducibility is this?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Debugging"
+        },
+        {
+          "id": "b",
+          "label": "Collaboration"
+        },
+        {
+          "id": "c",
+          "label": "Auditability"
+        },
+        {
+          "id": "d",
+          "label": "Speed"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Auditability is the benefit that lets a team prove which data was used to train which model."
+    },
+    {
+      "id": "s1-only-author-rebuilds",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Reproducibility means that only the original author of a model is able to rebuild it.",
+      "correctOptionId": "false",
+      "explanation": "Reproducibility means that anyone on the team can rebuild a given model, or explain exactly how it was built."
+    },
+    {
+      "id": "s2-immutable-snapshots",
+      "section": 2,
+      "prompt": "How do immutable snapshots version a dataset?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The whole dataset is committed directly into the Git history"
+        },
+        {
+          "id": "b",
+          "label": "Each version gets a unique path and is never overwritten"
+        },
+        {
+          "id": "c",
+          "label": "New data overwrites the previous version in the same storage path"
+        },
+        {
+          "id": "d",
+          "label": "Only a random sample of rows is kept for each version"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Each dataset version is stored in object storage under a unique path, such as `v3`, and is never overwritten."
+    },
+    {
+      "id": "s2-content-hash-change",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "If the logged content hash of the data files changes, the data itself has changed.",
+      "correctOptionId": "true",
+      "explanation": "A content hash is computed from the files, so a different hash means the data changed."
+    },
+    {
+      "id": "s3-artefact-example",
+      "section": 3,
+      "prompt": "Which item is logged as an artefact of a training run rather than as a parameter or a metric?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The learning rate"
+        },
+        {
+          "id": "b",
+          "label": "The final validation AUC"
+        },
+        {
+          "id": "c",
+          "label": "The dataset version"
+        },
+        {
+          "id": "d",
+          "label": "A confusion matrix plot"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Artefacts are files such as the trained model, plots and confusion matrices; learning rate and dataset version are parameters, AUC is a metric."
+    },
+    {
+      "id": "s3-skip-failed-runs",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Failed training runs should be left out of the experiment tracker so that only useful results are kept.",
+      "correctOptionId": "false",
+      "explanation": "Good tracking habits include recording failed runs too, so the history stays complete."
+    },
+    {
+      "id": "s4-archived-stage",
+      "section": 4,
+      "prompt": "In a typical registry lifecycle, what happens to a version once a better one replaces it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It is archived and kept for audit and rollback"
+        },
+        {
+          "id": "b",
+          "label": "It is deleted from the registry straight away"
+        },
+        {
+          "id": "c",
+          "label": "It moves back to the staging stage for more tests"
+        },
+        {
+          "id": "d",
+          "label": "It is retrained on the latest data"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A replaced version moves to the archived stage, where it is kept for audit and possible rollback."
+    },
+    {
+      "id": "s4-staging-validation",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "In the staging stage, a model version is validated on fresh data and tested with the serving code.",
+      "correctOptionId": "true",
+      "explanation": "Staging is where a registered version is validated on fresh data, checked for bias and tested with the serving code."
+    }
+  ]
+}

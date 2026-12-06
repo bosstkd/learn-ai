@@ -43,6 +43,8 @@
         {{ t('course.resumed', { index: index + 1, total: sections.length }) }}
         <button type="button" class="restart-button" data-test="restart-course" @click="goTo(0)">{{ t('course.restart') }}</button>
       </p>
+      <!-- Story #110 : la page revient aussi à l'endroit où la lecture s'était arrêtée DANS la section. -->
+      <p v-if="scrollRestored" class="hint" role="status" data-test="course-scroll-restored">{{ t('course.scrollRestored') }}</p>
 
       <div v-if="sections.length" class="course-layout">
         <nav class="course-toc" :aria-label="t('course.toc')" data-test="course-toc">
@@ -70,7 +72,7 @@
             <div class="section-progress-fill" :style="{ width: `${((index + 1) * 100) / sections.length}%` }"></div>
           </div>
           <h2 :id="`section-title-${current.order}`" data-test="section-title">{{ current.title }}</h2>
-          <MarkdownContent :source="current.markdown" />
+          <MarkdownContent :source="current.markdown" @rendered="restoreScroll" />
           <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
           <!-- Question de rappel (story #56), après les points clés et avant de passer à la section suivante. -->
           <SectionRecall
@@ -111,14 +113,14 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
 import SectionRecall from '../components/SectionRecall.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'
+import { durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways } from '../components/statuses'
 import { t, tn } from '../i18n'
 
 const route = useRoute()
@@ -173,6 +175,8 @@ async function goTo(i) {
   if (i < 0 || i >= sections.value.length) return
   if (i === index.value && requestedIndex.value !== null) return
   recallBlocked.value = false
+  pendingRestore.value = null
+  scrollRestored.value = false
   await router.replace({ query: { ...route.query, section: String(i + 1) } })
   sectionEl.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
@@ -193,6 +197,11 @@ async function load() {
   try {
     course.value = await api.getCourse(route.params.courseId)
     readSet.value = new Set(course.value.readSections ?? [])
+    // Story #110 : défilement enregistré dans la dernière section, restauré si le cours rouvre CETTE section.
+    const scroll = course.value.lastSectionScroll
+    pendingRestore.value = requestedIndex.value === null && Number.isInteger(scroll) && scroll > 0 && current.value?.order === course.value.lastSection
+      ? { order: course.value.lastSection, percent: scroll }
+      : null
     // Un cours avec des sections est commencé par l'enregistrement de la section affichée (saveSection).
     if (course.value.status === 'AVAILABLE' && !sections.value.length) markStarted(course.value.id)
   } catch (e) {
@@ -218,9 +227,9 @@ async function markStarted(courseId) {
 // Chaque section affichée est enregistrée (story #25) : dernière section ouverte (bouton « Continue » de la
 // roadmap) et section lue. Un cours disponible devient alors commencé : la roadmap est rechargée. Un échec
 // n'empêche pas la lecture (nouvel envoi au prochain changement de section ; 401 : géré par le client API).
-async function saveSection(courseId, order) {
+async function saveSection(courseId, order, scroll = null) {
   try {
-    const result = await api.saveCourseProgress(courseId, order)
+    const result = await api.saveCourseProgress(courseId, order, scroll)
     if (course.value?.id !== courseId) return
     readSet.value = Array.isArray(result?.readSections)
       ? new Set(result.readSections)
@@ -236,6 +245,70 @@ watch(() => route.params.courseId, (id) => id && load(), { immediate: true })
 watch(() => [course.value?.id, current.value?.order], ([courseId, order], previous) => {
   if (!courseId || order === undefined) return
   if (previous && previous[0] === courseId && previous[1] === order) return
-  saveSection(courseId, order)
+  clearTimeout(scrollTimer)
+  scrollTimer = null
+  // Section rouverte à son défilement enregistré : il est conservé (sinon la section s'ouvre en haut).
+  const restore = pendingRestore.value?.order === order ? pendingRestore.value.percent : null
+  lastSentScroll = restore ?? 0
+  saveSection(courseId, order, restore)
+})
+
+// --- Story #110 : défilement DANS la section, enregistré et restauré ---
+const pendingRestore = ref(null)
+const scrollRestored = ref(false)
+// Délai sans défilement avant d'enregistrer la position (une requête par pause de lecture, pas par pixel).
+const SCROLL_SAVE_DELAY_MS = 1000
+let scrollTimer = null
+let lastSentScroll = 0
+
+function currentScrollPercent() {
+  const el = sectionEl.value
+  if (!el?.getBoundingClientRect) return null
+  return sectionScrollPercent(el.getBoundingClientRect(), window.innerHeight)
+}
+
+function saveScroll() {
+  scrollTimer = null
+  const percent = currentScrollPercent()
+  const courseId = course.value?.id
+  const order = current.value?.order
+  if (percent === null || !courseId || order === undefined || percent === lastSentScroll) return
+  lastSentScroll = percent
+  saveSection(courseId, order, percent)
+}
+
+function onScroll() {
+  if (pendingRestore.value) return // la page n'est pas encore revenue à la position enregistrée
+  clearTimeout(scrollTimer)
+  scrollTimer = setTimeout(saveScroll, SCROLL_SAVE_DELAY_MS)
+}
+
+// Contenu de la section rendu (hauteur connue) : la page revient au défilement enregistré, une seule fois.
+function restoreScroll() {
+  const restore = pendingRestore.value
+  const el = sectionEl.value
+  if (!restore || restore.order !== current.value?.order || !el?.getBoundingClientRect) return
+  pendingRestore.value = null
+  const rect = el.getBoundingClientRect()
+  const y = sectionScrollY(rect.top + (window.scrollY || 0), rect.height, window.innerHeight, restore.percent)
+  window.scrollTo?.({ top: y, behavior: 'auto' })
+  scrollRestored.value = true
+}
+
+function flushScroll() {
+  if (scrollTimer) {
+    clearTimeout(scrollTimer)
+    saveScroll()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('pagehide', flushScroll)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('pagehide', flushScroll)
+  flushScroll() // quitter la page enregistre la dernière position
 })
 </script>

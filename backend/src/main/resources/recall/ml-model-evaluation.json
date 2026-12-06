@@ -1,0 +1,137 @@
+{
+  "courseId": "ml-model-evaluation",
+  "questions": [
+    {
+      "id": "s1-high-variance-model",
+      "section": 1,
+      "prompt": "Which kind of model is overly sensitive to the particular training sample, like a very deep decision tree?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A high-bias model"
+        },
+        {
+          "id": "b",
+          "label": "A model that underfits"
+        },
+        {
+          "id": "c",
+          "label": "A high-variance model"
+        },
+        {
+          "id": "d",
+          "label": "A baseline model"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A high-variance model depends heavily on the training sample it was given, whereas a high-bias model makes strong, wrong assumptions."
+    },
+    {
+      "id": "s1-choices-leak-information",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Every decision made while looking at a dataset, such as choosing features, leaks a little information from it.",
+      "correctOptionId": "true",
+      "explanation": "Data that has influenced your choices can no longer give an unbiased score, which is why a model must never be judged on it."
+    },
+    {
+      "id": "s2-grouped-rows",
+      "section": 2,
+      "prompt": "Several rows of a dataset come from the same patient. How should you split the data?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Keep all the rows of a patient in one split"
+        },
+        {
+          "id": "b",
+          "label": "Shuffle the rows so each patient appears everywhere"
+        },
+        {
+          "id": "c",
+          "label": "Stratify the split on the age of each patient"
+        },
+        {
+          "id": "d",
+          "label": "Put the newest row of each patient in the test set"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Rows from the same patient must stay in the same split, for example with `GroupShuffleSplit`, otherwise the model recognises the person instead of learning the pattern."
+    },
+    {
+      "id": "s2-validation-fits-parameters",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "The validation set is used to fit the model parameters, while the training set is used to tune hyperparameters.",
+      "correctOptionId": "false",
+      "explanation": "It is the other way round: the training set fits the parameters and the validation set is used to compare models and tune hyperparameters."
+    },
+    {
+      "id": "s3-deep-learning-single-split",
+      "section": 3,
+      "prompt": "Why do large deep learning models usually rely on a single validation set rather than cross-validation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Cross-validation does not work with neural networks"
+        },
+        {
+          "id": "b",
+          "label": "Cross-validation needs a separate test set in each fold"
+        },
+        {
+          "id": "c",
+          "label": "A single split always gives a less noisy score"
+        },
+        {
+          "id": "d",
+          "label": "It costs `k` trainings, which is too expensive"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Cross-validation trains the model `k` times, which is too costly for large deep learning models, so a single held-out validation set is preferred."
+    },
+    {
+      "id": "s3-gridsearch-uses-test-set",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Because `GridSearchCV` runs cross-validation internally, the test set can safely be used as one of its folds.",
+      "correctOptionId": "false",
+      "explanation": "`GridSearchCV` runs cross-validation on the training data only; the test set still stays aside until the very end."
+    },
+    {
+      "id": "s4-r-squared-zero",
+      "section": 4,
+      "prompt": "What does an `R^2` of `0` mean for a regression model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It predicts every target value perfectly"
+        },
+        {
+          "id": "b",
+          "label": "It does no better than predicting the mean"
+        },
+        {
+          "id": "c",
+          "label": "Its errors are all exactly equal to zero"
+        },
+        {
+          "id": "d",
+          "label": "It explains the whole variance in the data"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "`R^2` is the share of variance explained: `1` is perfect and `0` is the same as always predicting the mean."
+    },
+    {
+      "id": "s4-roc-auc-ranking",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "ROC AUC is the probability that a random positive example is ranked above a random negative one.",
+      "correctOptionId": "true",
+      "explanation": "ROC AUC measures ranking quality and does not depend on the decision threshold; with heavy imbalance, the precision-recall curve is more informative."
+    }
+  ]
+}

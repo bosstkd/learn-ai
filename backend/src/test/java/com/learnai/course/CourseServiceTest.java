@@ -59,6 +59,10 @@ class CourseServiceTest {
         assertThat(course.withLastSection(999).lastSection()).isNull();
         assertThat(course.withLastSection(null).lastSection()).isNull();
         assertThat(find("c11").withLastSection(1).lastSection()).isNull(); // cours sans contenu
+        // Story #110 : le défilement suit la section ; perdu avec elle.
+        assertThat(course.withPosition(first, 40).lastSectionScroll()).isEqualTo(40);
+        assertThat(course.withPosition(999, 40).lastSectionScroll()).isNull();
+        assertThat(course.withLastSection(first).lastSectionScroll()).isNull();
     }
 
     @Test

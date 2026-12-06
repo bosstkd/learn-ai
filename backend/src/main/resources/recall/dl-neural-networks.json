@@ -1,0 +1,137 @@
+{
+  "courseId": "dl-neural-networks",
+  "questions": [
+    {
+      "id": "s1-bias-role",
+      "section": 1,
+      "prompt": "In a perceptron, what is the role of the bias `b`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It squashes the output into `(0, 1)`"
+        },
+        {
+          "id": "b",
+          "label": "It shifts the decision boundary"
+        },
+        {
+          "id": "c",
+          "label": "It sets the size of each training step"
+        },
+        {
+          "id": "d",
+          "label": "It sets how many inputs the neuron reads"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The weights say how much each input matters, while the bias shifts the straight line that the perceptron draws through the input space."
+    },
+    {
+      "id": "s1-perceptron-and",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "A single perceptron with suitable weights and bias can compute the logical AND of two binary inputs.",
+      "correctOptionId": "true",
+      "explanation": "AND is linearly separable: with weights `1` and `1` and a bias of `-1.5`, only the input `(1, 1)` gives a positive score."
+    },
+    {
+      "id": "s2-regression-output",
+      "section": 2,
+      "prompt": "Which output activation suits a network that predicts a temperature, which can be negative?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sigmoid"
+        },
+        {
+          "id": "b",
+          "label": "Softmax"
+        },
+        {
+          "id": "c",
+          "label": "ReLU"
+        },
+        {
+          "id": "d",
+          "label": "No activation"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Regression output uses no activation, so any real value can be predicted; sigmoid, softmax and ReLU would restrict the range."
+    },
+    {
+      "id": "s2-tanh-range",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "The tanh activation maps its input into the interval from `0` to `1`.",
+      "correctOptionId": "false",
+      "explanation": "Tanh maps to the interval from `-1` to `1` and is zero-centred; it is sigmoid that maps into `(0, 1)`."
+    },
+    {
+      "id": "s3-mini-batch",
+      "section": 3,
+      "prompt": "Why does mini-batch stochastic gradient descent estimate the gradient on small batches?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It gives the exact gradient at every step"
+        },
+        {
+          "id": "b",
+          "label": "It removes the need to pick a learning rate"
+        },
+        {
+          "id": "c",
+          "label": "It is much faster and adds helpful noise"
+        },
+        {
+          "id": "d",
+          "label": "It guarantees reaching the global minimum"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Estimating the gradient on 32 to 512 examples instead of the whole dataset is much faster, and the noise it adds is helpful."
+    },
+    {
+      "id": "s3-tiny-learning-rate",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "A learning rate that is far too small makes training progress very slowly.",
+      "correctOptionId": "true",
+      "explanation": "The learning rate controls the step size: too large and training diverges or oscillates, too small and it crawls."
+    },
+    {
+      "id": "s4-backward-cost",
+      "section": 4,
+      "prompt": "Roughly how much does the backward pass cost compared with the forward pass?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Roughly twice as much"
+        },
+        {
+          "id": "b",
+          "label": "About a thousand times more"
+        },
+        {
+          "id": "c",
+          "label": "One forward pass per weight"
+        },
+        {
+          "id": "d",
+          "label": "Nothing, it is free"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Each gradient is reused, so the backward pass costs only a small constant factor more than the forward pass, roughly twice."
+    },
+    {
+      "id": "s4-one-pass-per-weight",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Backpropagation needs a separate forward pass for each weight to compute its gradient.",
+      "correctOptionId": "false",
+      "explanation": "Backpropagation applies the chain rule in a single backward sweep, which gives the gradient of every weight at once."
+    }
+  ]
+}

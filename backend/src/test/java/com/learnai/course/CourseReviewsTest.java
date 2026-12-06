@@ -51,6 +51,18 @@ class CourseReviewsTest {
                 .isEqualTo(Review.NONE);
     }
 
+    /** Story #110 : la banque de rappel de fin de section fait partie de la version relue. */
+    @Test
+    void theRecallBankIsPartOfTheReviewedVersion() throws Exception {
+        JsonNode withRecall = JSON.readTree("{\"courseSha256\":\"c\",\"examSha256\":\"e\",\"recallSha256\":\"r\","
+                + "\"reviewedAt\":\"2026-12-01\",\"reviewerKind\":\"human\"}");
+        assertThat(CourseReviews.reviewOf(withRecall, "c", "e", null, "r").kind()).isEqualTo(Kind.HUMAN);
+        assertThat(CourseReviews.reviewOf(withRecall, "c", "e", null, "changed")).isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(withRecall, "c", "e", null, null)).as("recall bank removed").isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(entry("human", "c", "e"), "c", "e", null, "r")).as("recall never reviewed")
+                .isEqualTo(Review.NONE);
+    }
+
     @Test
     void theShippedRegisterCoversEveryCourseWithItsCurrentVersion() {
         CourseReviews reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);

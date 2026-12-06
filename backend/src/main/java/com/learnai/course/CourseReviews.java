@@ -246,8 +246,9 @@ public class CourseReviews {
                 String id = name.substring(0, name.length() - ".md".length());
                 Resource exam = resolver.getResource("classpath:exams/" + id + ".json");
                 Resource cards = resolver.getResource("classpath:flashcards/" + id + ".json");
+                Resource recall = resolver.getResource("classpath:recall/" + id + ".json");
                 result.put(id, reviewOf(entries.path(id), sha256(course), exam.exists() ? sha256(exam) : null,
-                        cards.exists() ? sha256(cards) : null));
+                        cards.exists() ? sha256(cards) : null, recall.exists() ? sha256(recall) : null));
             }
             return result;
         } catch (IOException e) {
@@ -265,6 +266,19 @@ public class CourseReviews {
      * {@code flashcardsSha} = empreinte des flashcards rédigées (null sans fichier : l'entrée ne doit pas en avoir).
      */
     static Review reviewOf(JsonNode entry, String courseSha, String examSha, String flashcardsSha) {
+        return reviewOf(entry, courseSha, examSha, flashcardsSha, null);
+    }
+
+    /**
+     * Comme {@link #reviewOf(JsonNode, String, String, String)}, avec la banque de RAPPEL de fin de section
+     * (story #110, {@code recall/<courseId>.json}) : {@code recallSha} null sans fichier.
+     */
+    static Review reviewOf(JsonNode entry, String courseSha, String examSha, String flashcardsSha, String recallSha) {
+        String recordedRecall = entry == null || !entry.hasNonNull("recallSha256") ? null
+                : entry.get("recallSha256").asText();
+        if (!java.util.Objects.equals(recallSha, recordedRecall)) {
+            return Review.NONE;
+        }
         if (entry == null || entry.isMissingNode() || !courseSha.equals(entry.path("courseSha256").asText())
                 || (examSha != null && !examSha.equals(entry.path("examSha256").asText()))) {
             return Review.NONE;

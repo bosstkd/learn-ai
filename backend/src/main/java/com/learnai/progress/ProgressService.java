@@ -170,21 +170,29 @@ public class ProgressService {
      * @throws com.learnai.course.SectionNotFoundException le cours n'a pas cette section
      */
     public CourseResume recordSection(String userId, String courseId, int section) {
+        return recordSection(userId, courseId, section, null);
+    }
+
+    /**
+     * Comme {@link #recordSection(String, String, int)}, avec le défilement dans la section (story #110 :
+     * {@code scroll} 0..100, null = haut de la section, alors effacé).
+     */
+    public CourseResume recordSection(String userId, String courseId, int section, Integer scroll) {
         RoadmapResponse roadmap = roadmapService.roadmapForCourse(userId, courseId);
         Status status = CourseService.requireAccessible(roadmap, courseId).course().status();
         CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section);
         CourseProgress previous;
         try {
-            previous = upsertLastSection(userId, courseId, section);
+            previous = upsertLastSection(userId, courseId, section, scroll);
         } catch (DuplicateKeyException e) {
-            previous = upsertLastSection(userId, courseId, section); // insertion concurrente
+            previous = upsertLastSection(userId, courseId, section, scroll); // insertion concurrente
         }
         boolean started = previous == null && status == Status.AVAILABLE;
         return new CourseResume(courseId, started ? Status.IN_PROGRESS : status, started, section,
-                reading.readSections(), reading.totalSections(), reading.allSectionsRead());
+                reading.readSections(), reading.totalSections(), reading.allSectionsRead(), scroll);
     }
 
-    private CourseProgress upsertLastSection(String userId, String courseId, int section) {
+    private CourseProgress upsertLastSection(String userId, String courseId, int section, Integer scroll) {
         Instant now = clock.instant();
         Query query = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId));
         Update update = new Update()
@@ -194,6 +202,11 @@ public class ProgressService {
                 .set("lastSectionAt", now)
                 .unset("sectionsRead") // ancienne copie (story #94) : la seule liste est course_section_reads
                 .unset("totalSections");
+        if (scroll == null) {
+            update.unset("lastSectionScroll");
+        } else {
+            update.set("lastSectionScroll", scroll);
+        }
         return mongo.findAndModify(query, update, FindAndModifyOptions.options().upsert(true).returnNew(false),
                 CourseProgress.class);
     }

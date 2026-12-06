@@ -301,3 +301,23 @@ export function sectionsToReview(corrections) {
 export function mistakesCount(corrections) {
   return (corrections ?? []).filter((c) => !c.correct).length
 }
+
+/**
+ * Défilement dans une section (story #110), en pourcentage entier 0..100 de la partie de la section qui peut
+ * défiler sous la fenêtre : `rect` = getBoundingClientRect() de la section (top relatif à la fenêtre), `viewport`
+ * = hauteur de la fenêtre. Section plus courte que la fenêtre ou haut de section visible => 0.
+ */
+export function sectionScrollPercent(rect, viewport) {
+  const range = (rect?.height ?? 0) - viewport
+  if (!(range > 0) || !(rect.top < 0)) return 0
+  return Math.max(0, Math.min(100, Math.round((-rect.top * 100) / range)))
+}
+
+/**
+ * Position verticale de la page (window.scrollY) qui ramène la section au défilement `percent` : inverse de
+ * `sectionScrollPercent` ; `sectionTop` = haut de la section dans le document (rect.top + scrollY).
+ */
+export function sectionScrollY(sectionTop, height, viewport, percent) {
+  const range = Math.max(0, height - viewport)
+  return Math.round(sectionTop + (range * Math.max(0, Math.min(100, percent))) / 100)
+}

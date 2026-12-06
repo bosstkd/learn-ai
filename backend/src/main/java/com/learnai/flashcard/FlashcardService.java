@@ -149,7 +149,8 @@ public class FlashcardService {
 
     /**
      * Story #56 : réponse à une question de RAPPEL en fin de section ({@code recall/}) reportée dans la répétition
-     * espacée de la flashcard tirée de la même question d'examen ({@link Flashcard#idOf}) : juste = GOOD, fausse =
+     * espacée de la flashcard {@code cardId} (story #110 : carte de la question de RAPPEL,
+     * {@link Flashcard#recallIdOf}) : juste = GOOD, fausse =
      * AGAIN. Aucun contrôle de paquet (le cours n'a pas à être validé : la carte entrera dans le paquet avec cet
      * état, donc déjà programmée) ni de plafond de nouvelles cartes ({@code introducedAt} reste null : le rappel
      * n'est pas une séance de flashcards). Carte déjà suivie et pas encore due : une bonne réponse ne change rien,
@@ -158,10 +159,8 @@ public class FlashcardService {
      *
      * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
      */
-    public RecallScheduling recordRecall(String userId, String courseId, String questionId, boolean correct,
-                                         String timeZone) {
+    public RecallScheduling recordRecall(String userId, String cardId, boolean correct, String timeZone) {
         LearnerTimeZones.parse(timeZone);
-        String cardId = Flashcard.idOf(courseId, questionId);
         Flashcard card = cards.findById(cardId).filter(Flashcard::active).orElse(null);
         if (card == null) {
             return RecallScheduling.notScheduled(cardId, null);

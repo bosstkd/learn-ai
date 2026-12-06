@@ -1,10 +1,13 @@
 package com.learnai.progress;
 
 import com.learnai.course.LearnerCoursePositions;
-import java.util.OptionalInt;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
-/** Position de lecture lue dans {@code course_progress.lastSection} (1 requête par apprenant et cours). */
+/**
+ * Position de lecture lue dans {@code course_progress} ({@code lastSection}, {@code lastSectionScroll} ; 1 requête
+ * par apprenant et cours).
+ */
 @Component
 public class ProgressCoursePositions implements LearnerCoursePositions {
 
@@ -15,10 +18,9 @@ public class ProgressCoursePositions implements LearnerCoursePositions {
     }
 
     @Override
-    public OptionalInt lastSection(String userId, String courseId) {
+    public Optional<Position> position(String userId, String courseId) {
         return progress.findByUserIdAndCourseId(userId, courseId)
-                .map(CourseProgress::getLastSection)
-                .map(OptionalInt::of)
-                .orElse(OptionalInt.empty());
+                .filter(p -> p.getLastSection() != null)
+                .map(p -> new Position(p.getLastSection(), p.getLastSectionScroll()));
     }
 }

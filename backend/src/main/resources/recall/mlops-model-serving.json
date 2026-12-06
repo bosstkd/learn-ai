@@ -1,0 +1,137 @@
+{
+  "courseId": "mlops-model-serving",
+  "questions": [
+    {
+      "id": "s1-streaming-inference",
+      "section": 1,
+      "prompt": "On what does streaming inference make its predictions?",
+      "options": [
+        {
+          "id": "a",
+          "label": "On a whole table scored by a nightly job"
+        },
+        {
+          "id": "b",
+          "label": "On HTTP requests while each caller waits for an answer"
+        },
+        {
+          "id": "c",
+          "label": "On events as they flow through a message queue"
+        },
+        {
+          "id": "d",
+          "label": "On training data before the model is saved"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Streaming inference scores events flowing through a message queue, a middle ground between online and batch."
+    },
+    {
+      "id": "s1-start-online-first",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Many teams start with online serving and move to batch inference only when the product requires it.",
+      "correctOptionId": "false",
+      "explanation": "It is the other way round: many teams start with batch, which is simpler and cheaper, and move to online serving when needed."
+    },
+    {
+      "id": "s2-inference-servers",
+      "section": 2,
+      "prompt": "Which features do inference servers such as Triton or vLLM add for large models?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Automatic retraining on new labels"
+        },
+        {
+          "id": "b",
+          "label": "Input validation with type hints"
+        },
+        {
+          "id": "c",
+          "label": "Drift detection on live production data"
+        },
+        {
+          "id": "d",
+          "label": "GPU management and dynamic batching"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Inference servers add GPU management, dynamic batching of concurrent requests and optimised runtimes, while the API contract stays the same."
+    },
+    {
+      "id": "s2-return-model-version",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Returning the model version with each prediction makes debugging and auditing easier.",
+      "correctOptionId": "true",
+      "explanation": "The section lists returning the model version as a production habit that makes debugging and auditing possible."
+    },
+    {
+      "id": "s3-copy-requirements-first",
+      "section": 3,
+      "prompt": "Why copy `requirements.txt` into the image before copying the code?",
+      "options": [
+        {
+          "id": "a",
+          "label": "So the container runs as a non-root user"
+        },
+        {
+          "id": "b",
+          "label": "So Docker can cache the dependency layer"
+        },
+        {
+          "id": "c",
+          "label": "So secrets are kept out of the image"
+        },
+        {
+          "id": "d",
+          "label": "So the image is tagged with the Git version"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Copying the requirements first lets Docker reuse the cached dependency layer when only the code changes."
+    },
+    {
+      "id": "s3-latest-tag-only",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Tagging container images only with `latest` is good practice because it always points to the newest model.",
+      "correctOptionId": "false",
+      "explanation": "Images should be tagged with the model or Git version, never only `latest`, so each deployment is identifiable."
+    },
+    {
+      "id": "s4-ab-testing",
+      "section": 4,
+      "prompt": "Which rollout strategy splits users between versions to measure business impact with statistical rigour?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A/B testing"
+        },
+        {
+          "id": "b",
+          "label": "Shadow deployment"
+        },
+        {
+          "id": "c",
+          "label": "Canary release"
+        },
+        {
+          "id": "d",
+          "label": "Blue-green deployment"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A/B testing splits users between versions to measure the real business impact with statistical rigour."
+    },
+    {
+      "id": "s4-chunks-memory",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Large batch jobs should process their data in chunks to keep memory usage under control.",
+      "correctOptionId": "true",
+      "explanation": "The section advises processing large data in chunks to control memory."
+    }
+  ]
+}

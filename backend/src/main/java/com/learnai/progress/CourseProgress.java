@@ -39,6 +39,9 @@ public class CourseProgress {
 
     private Instant lastSectionAt;
 
+    /** Story #110 : défilement dans la dernière section (pourcentage 0..100), null = haut de la section. */
+    private Integer lastSectionScroll;
+
     protected CourseProgress() {
     }
 
@@ -75,5 +78,9 @@ public class CourseProgress {
 
     public Instant getLastSectionAt() {
         return lastSectionAt;
+    }
+
+    public Integer getLastSectionScroll() {
+        return lastSectionScroll;
     }
 }

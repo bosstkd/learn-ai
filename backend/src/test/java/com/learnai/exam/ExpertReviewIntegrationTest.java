@@ -78,8 +78,8 @@ class ExpertReviewIntegrationTest {
     void theExpertConfirmsItemsOneByOneAndDownloadsTheTickedSheet() throws Exception {
         mvc.perform(get("/api/admin/reviews/items").cookie(learner)).andExpect(status().isForbidden());
         JsonNode all = items("");
-        // aujourd'hui : rien n'est confirmé dans le registre (50 vrai/faux, 302 liens)
-        assertThat(all.get("pending").asInt()).isEqualTo(352);
+        // aujourd'hui : rien n'est confirmé dans le registre (50 vrai/faux, 300 liens)
+        assertThat(all.get("pending").asInt()).isEqualTo(350);
         assertThat(all.get("confirmedOnline").asInt()).isZero();
 
         JsonNode course = items("?courseId=python-basics");

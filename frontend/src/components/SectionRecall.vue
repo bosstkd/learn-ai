@@ -64,9 +64,9 @@
 </template>
 
 <script setup>
-// Une question de rappel par section (story #56) : tirée de la banque d'examen du cours (question rattachée à la
-// section) ; la réponse est corrigée tout de suite, enregistrée par le serveur et reportée dans la répétition
-// espacée (flashcard de la même question). Section sans question ou erreur de chargement : rien n'est affiché et
+// Une question de rappel par section (story #56) : tirée de la banque de RAPPEL du cours (story #110 : séparée de l'examen,
+// options mélangées par le serveur) ; la réponse est corrigée tout de suite, enregistrée par le serveur et reportée dans la répétition
+// espacée (flashcard de la question de rappel). Section sans question ou erreur de chargement : rien n'est affiché et
 // la lecture n'est jamais bloquée. `pending` (événement `update:pending`) : question affichée, pas encore
 // répondue, et jamais répondue pour cette section => la page retient le passage à la section suivante.
 import { computed, nextTick, ref, watch } from 'vue'

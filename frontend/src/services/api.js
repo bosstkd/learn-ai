@@ -200,8 +200,10 @@ export function startCourse(courseId) {
  * marquée lue ; le cours devient commencé s'il était disponible. Renvoie
  * {courseId, status, started, lastSection, readSections, totalSections, allSectionsRead}.
  */
-export function saveCourseProgress(courseId, section) {
-  return request(`progress/${encodeURIComponent(courseId)}`, { method: 'PUT', body: JSON.stringify({ section }) })
+export function saveCourseProgress(courseId, section, scroll = null) {
+  // Story #110 : `scroll` = défilement dans la section (0..100), absent = haut de la section.
+  const body = Number.isInteger(scroll) ? { section, scroll } : { section }
+  return request(`progress/${encodeURIComponent(courseId)}`, { method: 'PUT', body: JSON.stringify(body) })
 }
 
 /**

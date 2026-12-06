@@ -358,6 +358,41 @@ describe('scripts/course-review.py', () => {
     assert.match(run(dir, 'check', '--strict-triage').stderr, /practice-difficulty\.json does not cover/)
   }))
 
+  test('the end-of-section recall bank is part of the reviewed version and of the review sheet (story #110)', () => withRepo((dir) => {
+    const recallDir = join(dir, 'backend/src/main/resources/recall')
+    mkdirSync(recallDir, { recursive: true })
+    const recall = (prompt) => JSON.stringify({
+      courseId: 'intro',
+      questions: [{ ...question('s1-a', 1), prompt }, { ...trueFalse('s1-b'), section: 1 }]
+    })
+    writeFileSync(join(recallDir, 'intro.json'), recall('Recall prompt?'))
+    assert.equal(run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'Recall.').status, 0)
+    const entry = register(dir).courses.intro
+    assert.equal(entry.recallSha256, createHash('sha256').update(recall('Recall prompt?')).digest('hex'))
+    assert.deepEqual(entry.recallQuestionsReviewed, ['s1-a', 's1-b'])
+    assert.equal(run(dir, 'check').status, 0)
+
+    // La fiche de l'expert liste chaque question de rappel avec ses cases.
+    const out = join(dir, 'sheets')
+    assert.equal(run(dir, 'sheet', 'intro', '--out', out).status, 0)
+    const sheet = readFileSync(join(out, 'intro.md'), 'utf8')
+    assert.match(sheet, /## End-of-section recall questions/)
+    assert.match(sheet, /### Recall `s1-a` \(section 1\. One\): Recall prompt\?/)
+    assert.match(sheet, /- \[ \] Distinct from every exam question/)
+    assert.ok(sheet.includes(entry.recallSha256))
+
+    // Une question de rappel modifiée rend la relecture périmée.
+    writeFileSync(join(recallDir, 'intro.json'), recall('Changed recall prompt?'))
+    const check = run(dir, 'check')
+    assert.equal(check.status, 1)
+    assert.match(check.stderr, /intro/)
+    // Une fiche d'avant la modification est refusée pour une relecture humaine.
+    writeFileSync(join(out, 'intro.md'), sheet.replaceAll('- [ ] ', '- [x] '))
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Ada Lovelace', '--notes', 'Ok.', '--sheet', join(out, 'intro.md'))
+    assert.notEqual(human.status, 0)
+    assert.match(human.stderr, /not the one of the current version/)
+  }))
+
   test('a human review must name the human reviewer', () => withRepo((dir) => {
     const refused = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'James (relecture assistée par IA)', '--notes', 'x', '--sheet', tickedSheet(dir))
     assert.notEqual(refused.status, 0)

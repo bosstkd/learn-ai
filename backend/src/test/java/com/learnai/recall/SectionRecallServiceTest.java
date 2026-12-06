@@ -3,11 +3,16 @@ package com.learnai.recall;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.learnai.exam.ExamDefinition;
+import com.learnai.exam.RecallBank;
 import com.learnai.exam.ExamDefinition.Option;
 import com.learnai.exam.ExamDefinition.Question;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
 
 class SectionRecallServiceTest {
@@ -24,10 +29,28 @@ class SectionRecallServiceTest {
 
     @Test
     void keepsOnlyTheQuestionsOfTheSectionInBankOrder() {
-        ExamDefinition exam = new ExamDefinition("c", List.of(choice("q1", 2), choice("q2", 1),
-                Question.shortAnswer("q3", "Name?", List.of("x"), "Because."), choice("q4", 1)));
-        assertThat(SectionRecallService.questionsOfSection(exam, 1)).extracting(Question::id).containsExactly("q2", "q4");
-        assertThat(SectionRecallService.questionsOfSection(exam, 3)).isEmpty();
+        RecallBank bank = new RecallBank(Map.of("c", List.of(choice("q1", 2), choice("q2", 1),
+                Question.shortAnswer("q3", "Name?", List.of("x"), "Because.").withSection(2), choice("q4", 1))));
+        assertThat(bank.questionsOfSection("c", 1)).extracting(Question::id).containsExactly("q2", "q4");
+        assertThat(bank.questionsOfSection("c", 3)).isEmpty();
+        assertThat(bank.questionsOfSection("other", 1)).isEmpty();
+    }
+
+    /** Story #110 : options mélangées à chaque présentation, comme à l'examen ; contenu inchangé. */
+    @Test
+    void optionsAreShuffledLikeInTheExam() {
+        List<Option> four = List.of(new Option("a", "A"), new Option("b", "B"), new Option("c", "C"), new Option("d", "D"));
+        RandomGenerator random = new SplittableRandom(7);
+        Set<List<String>> orders = new HashSet<>();
+        for (int i = 0; i < 50; i++) {
+            List<Option> shuffled = SectionRecallService.shuffled(four, random);
+            assertThat(shuffled).containsExactlyInAnyOrderElementsOf(four);
+            orders.add(shuffled.stream().map(Option::id).toList());
+        }
+        assertThat(orders).as("several orders, not always the bank order").hasSizeGreaterThan(5);
+        assertThat(SectionRecallService.shuffled(four, new SplittableRandom(7)))
+                .isEqualTo(SectionRecallService.shuffled(four, new SplittableRandom(7)));
+        assertThat(four).extracting(Option::id).containsExactly("a", "b", "c", "d"); // source intacte
     }
 
     @Test

@@ -1,0 +1,137 @@
+{
+  "courseId": "math-probability",
+  "questions": [
+    {
+      "id": "s1-complement-rule",
+      "section": 1,
+      "prompt": "If an event `A` has probability `P(A) = 0.3`, what is the probability that `A` does not happen?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`0.3`"
+        },
+        {
+          "id": "b",
+          "label": "`0.7`"
+        },
+        {
+          "id": "c",
+          "label": "`0.09`"
+        },
+        {
+          "id": "d",
+          "label": "`1.3`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "By the complement rule, `P(not A) = 1 - P(A)`, so the probability is `1 - 0.3 = 0.7`."
+    },
+    {
+      "id": "s1-model-estimates-features-given-label",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "A supervised model estimates `P(x | y)`, the probability of the input features given the label.",
+      "correctOptionId": "false",
+      "explanation": "Conditioning goes the other way: a supervised model estimates `P(y | x)`, the probability of a label given the input features."
+    },
+    {
+      "id": "s2-discrete-variable-function",
+      "section": 2,
+      "prompt": "Which function describes a discrete random variable such as the number of clicks on an ad?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A probability density function"
+        },
+        {
+          "id": "b",
+          "label": "A cumulative loss function"
+        },
+        {
+          "id": "c",
+          "label": "A probability mass function"
+        },
+        {
+          "id": "d",
+          "label": "A softmax output function"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A discrete random variable takes countable values and is described by a probability mass function `P(X = x)`; a density function is used for continuous variables."
+    },
+    {
+      "id": "s2-training-loss-expectation",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "The training loss is an expectation that we approximate with the average loss over the training examples.",
+      "correctOptionId": "true",
+      "explanation": "The training loss is the average loss over the data distribution, an expectation, which we estimate with the average over our training examples."
+    },
+    {
+      "id": "s3-counts-per-interval",
+      "section": 3,
+      "prompt": "Which distribution models counts of events in a fixed interval, such as requests per second?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Bernoulli"
+        },
+        {
+          "id": "b",
+          "label": "Uniform"
+        },
+        {
+          "id": "c",
+          "label": "Categorical"
+        },
+        {
+          "id": "d",
+          "label": "Poisson"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The Poisson distribution describes counts of events in a fixed interval, with mean `lambda`."
+    },
+    {
+      "id": "s3-normal-one-sigma",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "About 95% of the values of a normal distribution lie within one standard deviation of the mean.",
+      "correctOptionId": "false",
+      "explanation": "About 68% of the values lie within one standard deviation of the mean; about 95% lie within two standard deviations."
+    },
+    {
+      "id": "s4-naive-bayes-assumption",
+      "section": 4,
+      "prompt": "What does the Naive Bayes classifier assume about the features?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They are independent given the class"
+        },
+        {
+          "id": "b",
+          "label": "They all follow a normal distribution"
+        },
+        {
+          "id": "c",
+          "label": "They are independent of the class"
+        },
+        {
+          "id": "d",
+          "label": "They share the same prior probability"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Naive Bayes, often used for spam filtering, applies Bayes' theorem and assumes that the features are independent once the class is known."
+    },
+    {
+      "id": "s4-likelihood-definition",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "In Bayes' theorem, the likelihood `P(E | H)` is how probable the evidence is if the hypothesis is true.",
+      "correctOptionId": "true",
+      "explanation": "The likelihood measures how probable the evidence `E` is when the hypothesis `H` holds; combined with the prior, it gives the posterior."
+    }
+  ]
+}

@@ -50,12 +50,7 @@ public class CourseService {
                 id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()))
                 .withReadSections(readingService.readSections(userId, courseId))
                 .withReview(reviews.of(courseId))
-                .withLastSection(lastSection(userId, courseId));
-    }
-
-    private Integer lastSection(String userId, String courseId) {
-        var last = positions.lastSection(userId, courseId);
-        return last.isPresent() ? last.getAsInt() : null;
+                .withPosition(positions.position(userId, courseId));
     }
 
     /**

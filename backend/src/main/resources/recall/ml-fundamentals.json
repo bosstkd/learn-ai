@@ -1,0 +1,137 @@
+{
+  "courseId": "ml-fundamentals",
+  "questions": [
+    {
+      "id": "s1-inference",
+      "section": 1,
+      "prompt": "What does inference mean in machine learning?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Adjusting the parameters to minimise the loss"
+        },
+        {
+          "id": "b",
+          "label": "Choosing settings such as the learning rate"
+        },
+        {
+          "id": "c",
+          "label": "Collecting and labelling the training examples"
+        },
+        {
+          "id": "d",
+          "label": "Using the trained model on new data"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Inference is the use of a trained model on new data; adjusting the parameters to minimise the loss is training."
+    },
+    {
+      "id": "s1-good-fit-simple-rule",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Machine learning is a good fit when a simple rule written by hand already solves the problem.",
+      "correctOptionId": "false",
+      "explanation": "Machine learning is a poor fit when a simple rule works; it shines when rules are too complex to write by hand or the environment changes."
+    },
+    {
+      "id": "s2-clustering",
+      "section": 2,
+      "prompt": "Which unsupervised task groups similar examples together, for example to build customer segments?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Dimensionality reduction"
+        },
+        {
+          "id": "b",
+          "label": "Clustering"
+        },
+        {
+          "id": "c",
+          "label": "Regression"
+        },
+        {
+          "id": "d",
+          "label": "Anomaly detection"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Clustering groups similar unlabelled examples, such as customer segments; dimensionality reduction compresses features and anomaly detection finds unusual examples."
+    },
+    {
+      "id": "s2-kmeans-without-labels",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "In scikit-learn, a clustering model such as `KMeans` is fitted without the labels `y`.",
+      "correctOptionId": "true",
+      "explanation": "`KMeans` is an unsupervised model, so `fit` only receives the features, whereas a supervised model such as `LinearRegression` needs `y`."
+    },
+    {
+      "id": "s3-irreducible-noise",
+      "section": 3,
+      "prompt": "Which part of the expected test error cannot be removed by any model?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The squared bias"
+        },
+        {
+          "id": "b",
+          "label": "The variance"
+        },
+        {
+          "id": "c",
+          "label": "The irreducible noise"
+        },
+        {
+          "id": "d",
+          "label": "The complexity of the model"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "For squared error, the expected error is bias squared plus variance plus irreducible noise, and no model can remove the noise."
+    },
+    {
+      "id": "s3-complexity-trade-off",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Increasing model complexity, for example with deeper trees, usually reduces bias but increases variance.",
+      "correctOptionId": "true",
+      "explanation": "This is the bias-variance trade-off: more complexity lowers bias but raises variance, and the best model minimises their sum."
+    },
+    {
+      "id": "s4-lasso-zero-weights",
+      "section": 4,
+      "prompt": "Which regularisation can push some weights to exactly zero and therefore also select features?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L1 (Lasso)"
+        },
+        {
+          "id": "b",
+          "label": "L2 (Ridge)"
+        },
+        {
+          "id": "c",
+          "label": "Early stopping"
+        },
+        {
+          "id": "d",
+          "label": "Data augmentation"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The L1 penalty of Lasso can push weights to exactly zero, which removes features; the L2 penalty of Ridge only shrinks them."
+    },
+    {
+      "id": "s4-underfit-more-regularisation",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "When a model underfits, adding more regularisation is the usual cure.",
+      "correctOptionId": "false",
+      "explanation": "Against underfitting you reduce regularisation, use a more expressive model and add better features; more regularisation fights overfitting."
+    }
+  ]
+}

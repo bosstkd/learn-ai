@@ -40,6 +40,8 @@ class CourseReviewRegisterTest {
     private static final Path EXAMS = Path.of("src/main/resources/exams");
     /** Flashcards rédigées (facultatives) : relues avec le cours (story #98). */
     private static final Path FLASHCARDS = Path.of("src/main/resources/flashcards");
+    /** Banque de rappel de fin de section (story #110) : relue avec le cours. */
+    private static final Path RECALL = Path.of("src/main/resources/recall");
     private static final Path REGISTER = Path.of("src/main/resources/course-reviews.json");
     /** Points de la relecture (docs/05-redaction-des-cours.md, « Relecture éditoriale »). */
     static final Set<String> CHECKLIST = Set.of("english", "technical-accuracy", "fit-with-summary", "anchoring",
@@ -97,6 +99,23 @@ class CourseReviewRegisterTest {
             String recorded = review.hasNonNull("flashcardsSha256") ? review.get("flashcardsSha256").asText() : null;
             if (!java.util.Objects.equals(cards, recorded)) {
                 stale.add(id + ": authored flashcards changed since the review, new flashcardsSha256 = " + cards);
+            }
+            // Story #110 : la banque de rappel de fin de section fait partie de la version relue.
+            Path recallFile = RECALL.resolve(id + ".json");
+            String recall = Files.exists(recallFile) ? sha256(recallFile) : null;
+            String recordedRecall = review.hasNonNull("recallSha256") ? review.get("recallSha256").asText() : null;
+            if (!java.util.Objects.equals(recall, recordedRecall)) {
+                stale.add(id + ": recall questions changed since the review, new recallSha256 = " + recall);
+            }
+            if (recall != null) {
+                List<String> reviewed = new ArrayList<>();
+                review.path("recallQuestionsReviewed").forEach(q -> reviewed.add(q.asText()));
+                List<String> current = new ArrayList<>();
+                new ObjectMapper().readTree(recallFile.toFile()).path("questions")
+                        .forEach(q -> current.add(q.path("id").asText()));
+                if (!new java.util.HashSet<>(reviewed).equals(new java.util.HashSet<>(current))) {
+                    stale.add(id + ": recallQuestionsReviewed must list every recall question");
+                }
             }
         }
         assertThat(stale).as("review again, then update src/main/resources/course-reviews.json").isEmpty();
@@ -342,8 +361,8 @@ class CourseReviewRegisterTest {
                 assertThat(review.has("humanConfirmations")).as(id + ": confirmations without a human review").isFalse();
             }
         }
-        // 50 affirmations vrai/faux (2 par cours) et 302 liens à confirmer dans les cours livrés (12 par cours +
-        // 2 questions ajoutées par la story #56 pour que chaque section ait une question de rappel)
+        // 50 affirmations vrai/faux (2 par cours) et 300 liens à confirmer dans les cours livrés (12 par cours ; story
+        // #110 : les 2 questions ajoutées par la story #56 pour le rappel sont retirées, le rappel a sa propre banque)
         int trueFalse = 0;
         int links = 0;
         for (String id : courseIds) {
@@ -351,7 +370,7 @@ class CourseReviewRegisterTest {
             links += toConfirm(id).get("sectionLinks").size();
         }
         assertThat(trueFalse).isEqualTo(2 * courseIds.size());
-        assertThat(links).isEqualTo(12 * courseIds.size() + 2);
+        assertThat(links).isEqualTo(12 * courseIds.size());
         // Story #98 : chaque point clé (3 à 5 par section) et chaque flashcard rédigée est aussi à confirmer.
         int takeaways = 0;
         int cards = 0;

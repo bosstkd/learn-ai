@@ -270,4 +270,42 @@ class ResumeCourseIntegrationTest {
         mvc.perform(get("/api/courses/" + COURSE).cookie(Sessions.cookie(Sessions.token(other))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.lastSection").doesNotExist());
     }
+
+    // --- Story #110 : le défilement DANS la section est enregistré et restauré ---
+
+    @Test
+    void theScrollPositionInsideTheSectionIsSavedAndRestored() throws Exception {
+        open(COURSE, "{\"section\":2,\"scroll\":45}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastSection").value(2))
+                .andExpect(jsonPath("$.lastSectionScroll").value(45));
+        course(COURSE).andExpect(jsonPath("$.lastSection").value(2))
+                .andExpect(jsonPath("$.lastSectionScroll").value(45));
+        assertThat(progress.findByUserId(userId)).singleElement()
+                .satisfies(p -> assertThat(p.getLastSectionScroll()).isEqualTo(45));
+        // La lecture continue plus bas dans la même section.
+        open(COURSE, "{\"section\":2,\"scroll\":80}").andExpect(status().isOk());
+        course(COURSE).andExpect(jsonPath("$.lastSectionScroll").value(80));
+        // Section ouverte sans défilement = haut de la section : l'ancien défilement est oublié.
+        open(COURSE, 3).andExpect(status().isOk()).andExpect(jsonPath("$.lastSectionScroll").doesNotExist());
+        course(COURSE).andExpect(jsonPath("$.lastSection").value(3))
+                .andExpect(jsonPath("$.lastSectionScroll").doesNotExist());
+    }
+
+    @Test
+    void anInvalidScrollIsRejectedWithoutWriting() throws Exception {
+        open(COURSE, "{\"section\":1,\"scroll\":101}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.scroll").value("Scroll must be between 0 and 100."));
+        open(COURSE, "{\"section\":1,\"scroll\":-1}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.scroll").exists());
+        assertThat(progress.findByUserId(userId)).isEmpty();
+    }
+
+    @Test
+    void theScrollOfASectionThatNoLongerExistsIsNotRestored() throws Exception {
+        open(COURSE, "{\"section\":2,\"scroll\":60}").andExpect(status().isOk());
+        mongo.updateFirst(Query.query(Criteria.where("userId").is(userId)),
+                new Update().set("lastSection", 9), "course_progress");
+        course(COURSE).andExpect(jsonPath("$.lastSection").doesNotExist())
+                .andExpect(jsonPath("$.lastSectionScroll").doesNotExist());
+    }
 }
