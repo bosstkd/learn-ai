@@ -36,6 +36,7 @@ import { onMounted, ref } from 'vue'
 import { createAdminFlashcard, deleteAdminFlashcard, getAdminFlashcards, updateAdminFlashcard } from '../services/adminContentApi'
 import { adminErrorMessage } from './adminContent'
 import { t } from '../i18n'
+import '../adminMessages'
 
 const props = defineProps({ courseId: { type: String, required: true } })
 

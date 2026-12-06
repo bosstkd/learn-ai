@@ -6,6 +6,10 @@ import { parse } from 'vue/compiler-sfc'
 import { DEFAULT_LOCALE, messages, setLocale, t, tn } from '../src/i18n'
 // Catalogue des écrans d'administration (chargé à la demande) : ajouté comme dans l'application.
 import '../src/adminMessages'
+import { learningMessages } from '../src/learningMessages'
+import { accountMessages } from '../src/accountMessages'
+import { examMessages } from '../src/examMessages'
+import { adminMessages } from '../src/adminMessages'
 
 // Lettres accentuées ou ligaturées : absentes d'une interface en anglais.
 const NON_ENGLISH = /[À-ÖØ-öø-ÿŒœ]/
@@ -166,5 +170,64 @@ describe('i18n', () => {
     const catalog = Object.keys(messages[DEFAULT_LOCALE])
     expect([...keys].filter((k) => !catalog.includes(k)).sort(), 'missing keys').toEqual([])
     expect(catalog.filter((k) => !keys.has(k)).sort(), 'unused keys').toEqual([])
+  })
+
+  // Story #114 : le bundle d'entrée est proche de sa limite ; les textes des écrans chargés à la demande vivent dans
+  // des catalogues séparés (adminMessages, learningMessages, examMessages, accountMessages), jamais importés par le code d'entrée.
+  describe('texts of lazy screens stay out of the entry bundle', () => {
+    const LAZY_CATALOGS = { adminMessages, learningMessages, examMessages, accountMessages }
+    // Fonctions pures partagées appelées SEULEMENT par des écrans paresseux (ExamView, FlashcardReviewView), qui
+    // importent eux-mêmes le catalogue avant tout appel : le fichier est dans l'entrée, les textes non.
+    const RUNTIME_ONLY_USERS = { 'components/statuses.js': ['exam.', 'reviews.'] }
+    const rel = (file) => file.slice(SRC.length + 1).replaceAll('\\', '/')
+
+    /** Fichiers de src/ importés STATIQUEMENT depuis main.js (les import() dynamiques sont exclus). */
+    function entryClosure() {
+      const seen = new Set()
+      const pending = [join(SRC, 'main.js')]
+      while (pending.length) {
+        const file = pending.pop()
+        if (seen.has(file)) continue
+        seen.add(file)
+        const code = readFileSync(file, 'utf8')
+        for (const [, spec] of code.matchAll(/^\s*import\s+(?:[^'"()]*?\s+from\s+)?['"](\.{1,2}\/[^'"]+)['"]/gm)) {
+          const base = join(file, '..', spec)
+          const target = [base, `${base}.js`, `${base}/index.js`].find((f) => {
+            try { return readFileSync(f) && true } catch { return false }
+          })
+          if (target && /\.(js|vue)$/.test(target)) pending.push(target)
+        }
+      }
+      return seen
+    }
+
+    it('no file of the entry bundle imports a lazy catalog', () => {
+      const closure = [...entryClosure()].map(rel)
+      expect(closure).toContain('router/index.js')
+      expect(closure).not.toContain('views/CourseView.vue')
+      const offenders = closure.filter((f) => Object.keys(LAZY_CATALOGS)
+        .some((name) => readFileSync(join(SRC, f), 'utf8').includes(`/${name}'`)))
+      expect(offenders).toEqual([])
+    })
+
+    it('every file using a key of a lazy catalog imports that catalog', () => {
+      const offenders = []
+      for (const file of sourceFiles(SRC, ['.js', '.vue']).filter((f) => !/(i18n|Messages)\.js$/.test(f))) {
+        const source = readFileSync(file, 'utf8')
+        for (const [name, catalog] of Object.entries(LAZY_CATALOGS)) {
+          const keys = new Set(Object.keys(catalog.en).map((k) => k.replace(/\.(one|other)$/, '')))
+          const used = [...source.matchAll(/(?<![\w.$])tn?\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]).filter((k) => keys.has(k))
+          const allowed = RUNTIME_ONLY_USERS[rel(file)] ?? []
+          const unexplained = used.filter((k) => !allowed.some((prefix) => k.startsWith(prefix)))
+          if (unexplained.length && !source.includes(`/${name}'`)) offenders.push(`${rel(file)}: ${name} (${unexplained[0]})`)
+        }
+      }
+      expect(offenders).toEqual([])
+    })
+
+    it('lazy catalogs do not redefine keys of the entry catalog', () => {
+      const all = Object.values(LAZY_CATALOGS).flatMap((c) => Object.keys(c.en))
+      expect(new Set(all).size).toBe(all.length)
+    })
   })
 })

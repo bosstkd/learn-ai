@@ -46,6 +46,7 @@
 
 <script setup>
 import { t } from '../i18n'
+import '../accountMessages'
 
 defineProps({ result: { type: Object, required: true } })
 

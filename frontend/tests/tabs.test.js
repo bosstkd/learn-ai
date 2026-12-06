@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { expiresIn, jsonResponse, loginAs, mountAt, sampleExam, sampleRoadmap } from './helpers'
+import { expiresIn, jsonResponse, loginAs, mountAt, sampleExam, sampleRoadmap , settle } from './helpers'
 import { useRoadmapStore } from '../src/stores/roadmap'
 
 const KEY = 'learnai.session'
@@ -32,11 +32,11 @@ describe('session synchronised across browser tabs', () => {
   it('leaves a protected page as soon as another tab logs out, without any request', async () => {
     loginAs(ada)
     const { router, auth, wrapper } = await mountAt('/courses/python-basics/exam')
-    await flushPromises()
+    await settle()
     const calls = fetchMock.mock.calls.length
 
     otherTabWrites(null)
-    await flushPromises()
+    await settle()
 
     expect(auth.user).toBeNull()
     expect(router.currentRoute.value.name).toBe('login')
@@ -48,12 +48,12 @@ describe('session synchronised across browser tabs', () => {
   it('clears the learner data when another tab logs out (also after "log out everywhere")', async () => {
     loginAs(ada)
     const { router } = await mountAt('/roadmap')
-    await flushPromises()
+    await settle()
     const roadmap = useRoadmapStore()
     expect(roadmap.roadmap).not.toBeNull()
 
     otherTabWrites(null)
-    await flushPromises()
+    await settle()
 
     expect(roadmap.roadmap).toBeNull()
     expect(router.currentRoute.value.name).toBe('login')
@@ -65,7 +65,7 @@ describe('session synchronised across browser tabs', () => {
     expect(router.currentRoute.value.name).toBe('login')
 
     otherTabWrites({ user: ada, expiresAt: expiresIn(3600) })
-    await flushPromises()
+    await settle()
 
     expect(auth.user).toEqual(ada)
     expect(router.currentRoute.value.fullPath).toBe('/profile')
@@ -74,10 +74,10 @@ describe('session synchronised across browser tabs', () => {
   it('goes back to the dashboard when another tab logs in as someone else', async () => {
     loginAs(ada)
     const { router, auth } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
 
     otherTabWrites({ user: { id: 'u2', email: 'bob@example.com' }, expiresAt: expiresIn(3600) })
-    await flushPromises()
+    await settle()
 
     expect(auth.user.email).toBe('bob@example.com')
     expect(router.currentRoute.value.name).toBe('dashboard')
@@ -86,12 +86,12 @@ describe('session synchronised across browser tabs', () => {
   it('takes a renewed expiry from another tab and ignores unrelated keys', async () => {
     loginAs(ada, 60)
     const { router, auth } = await mountAt('/roadmap')
-    await flushPromises()
+    await settle()
     const renewed = expiresIn(7 * 24 * 3600)
 
     otherTabWrites({ user: ada, expiresAt: renewed })
     window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: 'x' }))
-    await flushPromises()
+    await settle()
 
     expect(auth.expiresAt).toBe(renewed)
     expect(router.currentRoute.value.name).toBe('roadmap')

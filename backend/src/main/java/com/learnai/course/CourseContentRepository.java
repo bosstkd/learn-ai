@@ -14,6 +14,9 @@ public interface CourseContentRepository extends MongoRepository<CourseContent, 
     /** Contenus modifiés en ligne (story #30 ; projection sur l'identifiant). */
     List<IdOnly> findByEditedOnlineTrue();
 
+    /** Story #114 : contenus dont le fichier livré a une version plus récente, ignorée (projection). */
+    List<IdOnly> findByPendingFileSha256IsNotNull();
+
     interface IdOnly {
         String getId();
     }

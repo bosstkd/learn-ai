@@ -33,6 +33,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import 'highlight.js/styles/github.css'
 import { copyText } from '../clipboard'
 import { t } from '../i18n'
+import '../learningMessages'
 
 /** Durée d'affichage de « Copied! » (ou du message d'échec) ; repart de zéro à chaque nouvelle copie. */
 const COPY_FEEDBACK_MS = 2000

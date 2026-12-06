@@ -235,3 +235,7 @@ fieldset { min-width: 0; }
 .streak-day { display: flex; flex-direction: column; align-items: center; font-size: 0.75rem; color: #475569; }
 .streak-dot { width: 1rem; height: 1rem; border-radius: 50%; background: #e2e8f0; border: 1px solid #94a3b8; }
 .streak-day.active .streak-dot { background: #16a34a; border-color: #15803d; }
+
+/* Story #114 : avertissement de l'administration du contenu (fichier livré plus récent). Contraste >= 4,5:1. */
+.warning { color: #7a4100; }
+.badge.warning { background: #fff4e0; color: #7a4100; }

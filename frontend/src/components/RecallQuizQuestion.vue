@@ -75,6 +75,7 @@ import { computed, ref } from 'vue'
 import * as api from '../services/api'
 import InlineText from './InlineText.vue'
 import { t, tn } from '../i18n'
+import '../learningMessages'
 
 const props = defineProps({
   courseId: { type: String, required: true },

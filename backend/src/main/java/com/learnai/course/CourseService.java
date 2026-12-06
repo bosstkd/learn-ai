@@ -23,10 +23,12 @@ public class CourseService {
     private final CourseReviews reviews;
     private final MongoTemplate mongo;
     private final LearnerCoursePositions positions;
+    private final OnlineCourseReviews onlineReviews;
 
     public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
                          CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo,
-                         LearnerCoursePositions positions) {
+                         LearnerCoursePositions positions, OnlineCourseReviews onlineReviews) {
+        this.onlineReviews = onlineReviews;
         this.positions = positions;
         this.reviews = reviews;
         this.mongo = mongo;
@@ -46,11 +48,22 @@ public class CourseService {
      * @throws CourseLockedException   cours verrouillé (modules prérequis non validés)
      */
     public CourseResponse courseFor(String userId, String courseId) {
-        return find(roadmapService.roadmapForCourse(userId, courseId), courseId,
-                id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()))
-                .withReadSections(readingService.readSections(userId, courseId))
-                .withReview(reviews.of(courseId))
+        CourseContent[] content = new CourseContent[1];
+        CourseResponse response = find(roadmapService.roadmapForCourse(userId, courseId), courseId, id -> {
+            content[0] = contentRepository.findById(id).orElse(null);
+            return content[0] == null ? List.of() : content[0].getSections();
+        });
+        return response.withReadSections(readingService.readSections(userId, courseId))
+                .withReview(reviewOf(courseId, content[0]))
                 .withPosition(positions.position(userId, courseId));
+    }
+
+    /**
+     * Story #114 : contenu géré EN LIGNE => relecture en ligne ({@link OnlineCourseReviews}, 1 lecture) ; sinon le
+     * registre livré (la relecture d'un fichier ne vaut pas pour un contenu modifié en ligne).
+     */
+    private CourseReviews.Review reviewOf(String courseId, CourseContent content) {
+        return content != null && content.isEditedOnline() ? onlineReviews.of(content) : reviews.of(courseId);
     }
 
     /**

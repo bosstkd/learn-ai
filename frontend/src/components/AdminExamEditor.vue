@@ -27,6 +27,7 @@ import { onMounted, ref } from 'vue'
 import { deleteAdminExam, getAdminExam, saveAdminExam } from '../services/adminContentApi'
 import { adminErrorMessage, examTemplate } from './adminContent'
 import { t, tn } from '../i18n'
+import '../adminMessages'
 
 const props = defineProps({
   courseId: { type: String, required: true },

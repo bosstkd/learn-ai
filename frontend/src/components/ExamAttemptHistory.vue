@@ -22,6 +22,7 @@
 import { computed } from 'vue'
 import { formatDateTime } from './statuses'
 import { t } from '../i18n'
+import '../examMessages'
 
 const props = defineProps({ history: { type: Object, default: null } })
 const attempts = computed(() => props.history?.recent ?? [])

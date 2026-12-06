@@ -44,6 +44,18 @@ public class Course {
      */
     private boolean editedOnline;
 
+    /**
+     * Story #114 : empreinte ({@link FileVersions#course}) de la version du fichier de roadmap écrite par le seeder, ou
+     * sur laquelle s'appuie la modification en ligne ; {@code null} : cours créé en ligne, ou document ancien.
+     */
+    private String fileSha256;
+
+    /**
+     * Story #114 : version PLUS RÉCENTE du fichier, ignorée parce que le cours est géré en ligne ({@code null} :
+     * aucune) ; signalée à l'administration, qui peut rendre la main au fichier.
+     */
+    private String pendingFileSha256;
+
     @Transient
     private CourseDuration duration = CourseDuration.NONE;
 
@@ -79,6 +91,67 @@ public class Course {
         course.createdOnline = createdOnline;
         course.editedOnline = true;
         return course;
+    }
+
+    /** Cours écrit par le seeder d'après son fichier ({@code fileSha256} : {@link FileVersions#course}). */
+    public static Course fromFile(String id, String roadmapId, String stepId, int order, String title, String summary,
+                                  String fileSha256) {
+        Course course = new Course(id, roadmapId, stepId, order, title, summary);
+        course.fileSha256 = fileSha256;
+        return course;
+    }
+
+    /** Ce cours (nouvellement construit) reprend le suivi de fichier de {@code previous} (story #114). */
+    public Course keepingFileVersions(Course previous) {
+        if (previous != null) {
+            this.fileSha256 = previous.fileSha256;
+            this.pendingFileSha256 = previous.pendingFileSha256;
+        }
+        return this;
+    }
+
+    /** Même cours à un autre rang dans son étape. */
+    public Course withOrder(int newOrder) {
+        Course copy = copy();
+        copy.order = newOrder;
+        return copy;
+    }
+
+    /** Même cours avec une version de fichier en attente ({@code null} = aucune). */
+    public Course withPendingFileVersion(String pending) {
+        Course copy = copy();
+        copy.pendingFileSha256 = pending;
+        return copy;
+    }
+
+    /**
+     * Story #114 : rendu aux fichiers livrés : plus géré en ligne (publié comme tout cours des fichiers) ; le seeder
+     * le réécrit ensuite d'après son fichier.
+     */
+    public Course revertedToFile() {
+        Course copy = copy();
+        copy.editedOnline = false;
+        copy.published = null;
+        copy.pendingFileSha256 = null;
+        return copy;
+    }
+
+    public String getFileSha256() {
+        return fileSha256;
+    }
+
+    public String getPendingFileSha256() {
+        return pendingFileSha256;
+    }
+
+    private Course copy() {
+        Course copy = new Course(id, roadmapId, stepId, order, title, summary, duration);
+        copy.published = published;
+        copy.createdOnline = createdOnline;
+        copy.editedOnline = editedOnline;
+        copy.fileSha256 = fileSha256;
+        copy.pendingFileSha256 = pendingFileSha256;
+        return copy;
     }
 
     /** Publié (visible des apprenants) ? */
@@ -132,10 +205,8 @@ public class Course {
         if (getDuration().equals(value)) {
             return this;
         }
-        Course copy = new Course(id, roadmapId, stepId, order, title, summary, value);
-        copy.published = published;
-        copy.createdOnline = createdOnline;
-        copy.editedOnline = editedOnline;
+        Course copy = copy();
+        copy.duration = value == null ? CourseDuration.NONE : value;
         return copy;
     }
 }

@@ -33,6 +33,12 @@ public class CourseContent {
     /** Story #30 : contenu modifié en ligne : le chargement des fichiers ne le remplace ni ne le supprime plus. */
     private boolean editedOnline;
 
+    /** Story #114 : empreinte ({@code FileVersions.markdown}) du fichier écrit, ou base de la modification en ligne. */
+    private String fileSha256;
+
+    /** Story #114 : version plus récente du fichier, ignorée parce que le contenu est modifié en ligne. */
+    private String pendingFileSha256;
+
     protected CourseContent() {
     }
 
@@ -42,6 +48,36 @@ public class CourseContent {
         content.markdown = markdown;
         content.editedOnline = editedOnline;
         return content;
+    }
+
+    /** Contenu écrit par le seeder d'après son fichier Markdown (empreinte du fichier retenue). */
+    public static CourseContent fromFile(String id, String markdown) {
+        CourseContent content = of(id, markdown, false);
+        content.fileSha256 = com.learnai.roadmap.FileVersions.markdown(markdown);
+        return content;
+    }
+
+    /** Ce contenu (nouvellement construit) reprend le suivi de fichier de {@code previous} (story #114). */
+    public CourseContent keepingFileVersions(CourseContent previous) {
+        if (previous != null) {
+            this.fileSha256 = previous.fileSha256;
+            this.pendingFileSha256 = previous.pendingFileSha256;
+        }
+        return this;
+    }
+
+    /** Ce contenu, avec une version de fichier en attente ({@code null} = aucune) ; modifie l'objet. */
+    public CourseContent withPendingFileVersion(String pending) {
+        this.pendingFileSha256 = pending;
+        return this;
+    }
+
+    public String getFileSha256() {
+        return fileSha256;
+    }
+
+    public String getPendingFileSha256() {
+        return pendingFileSha256;
     }
 
     /** Markdown source ; reconstitué à partir des sections pour un document ancien. */

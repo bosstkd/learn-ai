@@ -123,6 +123,7 @@ import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways } from '../components/statuses'
 import { t, tn } from '../i18n'
+import '../learningMessages'
 
 const route = useRoute()
 const router = useRouter()

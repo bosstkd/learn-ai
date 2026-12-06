@@ -36,9 +36,20 @@ public class ExamBankAdmin {
     private final CourseRepository courses;
     private final RoadmapCatalog catalog;
     private final ApplicationEventPublisher events;
+    private final ExamQuestionRemovalRepository removals;
+    private final java.time.Clock clock;
+    private final com.learnai.course.CourseContentRepository contents;
+    private final com.learnai.course.OnlineCourseReviews onlineReviews;
 
     public ExamBankAdmin(ExamQuestionRepository questions, ExamQuestionJournal journal, CourseRepository courses,
-                         RoadmapCatalog catalog, ApplicationEventPublisher events) {
+                         RoadmapCatalog catalog, ApplicationEventPublisher events,
+                         ExamQuestionRemovalRepository removals, java.time.Clock clock,
+                         com.learnai.course.CourseContentRepository contents,
+                         com.learnai.course.OnlineCourseReviews onlineReviews) {
+        this.contents = contents;
+        this.onlineReviews = onlineReviews;
+        this.removals = removals;
+        this.clock = clock;
         this.questions = questions;
         this.journal = journal;
         this.courses = courses;
@@ -70,7 +81,13 @@ public class ExamBankAdmin {
      * @throws InvalidExamQuestionException  banque incohérente (400, {@code errors.questions})
      */
     public BankView replace(String courseId, ExamAdminRequests.BankUpdate update) {
-        courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        // Story #114 : CONTENT_REQUIRE_HUMAN_REVIEW : l'examen d'un cours publié géré en ligne ne change pas sans
+        // nouvelle relecture (dépublier, modifier, relire, republier).
+        if (onlineReviews.required() && course.isPublished()
+                && contents.findById(courseId).map(com.learnai.course.CourseContent::isEditedOnline).orElse(false)) {
+            throw new ContentAdminException(409, ContentAdminException.PUBLISHED_NEEDS_REVIEW);
+        }
         if (update == null || update.questions() == null) {
             throw new InvalidExamQuestionException("questions", "The questions are required.");
         }
@@ -108,6 +125,9 @@ public class ExamBankAdmin {
             journal.record(q, ExamQuestionJournal.originOf(q));
         }
         removed.forEach(q -> journal.record(q, ExamQuestionJournal.originOf(q)));
+        // Story #114 : une question des fichiers retirée ici ne revient pas au redémarrage ; remise, elle est rendue.
+        rememberRemovals(removed);
+        removals.deleteAllById(wantedIds);
         if (!changed.isEmpty()) {
             questions.saveAll(changed);
         }
@@ -155,8 +175,18 @@ public class ExamBankAdmin {
             return;
         }
         bank.forEach(q -> journal.record(q, ExamQuestionJournal.originOf(q)));
+        rememberRemovals(bank);
         questions.deleteAllById(bank.stream().map(ExamQuestion::id).toList());
         written(courseId);
+    }
+
+    /** Trace des questions LIVRÉES retirées en ligne (story #114) : l'import ne les réinsère plus. */
+    private void rememberRemovals(List<ExamQuestion> removed) {
+        List<ExamQuestionRemoval> fromFiles = removed.stream().filter(q -> q.sourceSha256() != null)
+                .map(q -> ExamQuestionRemoval.of(q, clock.instant())).toList();
+        if (!fromFiles.isEmpty()) {
+            removals.saveAll(fromFiles);
+        }
     }
 
     /** L'examen du cours est-il servi aux apprenants (banque en base valide) ? */

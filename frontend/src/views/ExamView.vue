@@ -161,6 +161,7 @@ import {
 } from '../components/statuses'
 import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
 import { t, tn } from '../i18n'
+import '../examMessages'
 import ExamChoiceQuestion from '../components/ExamChoiceQuestion.vue'
 import ExamShortAnswerQuestion from '../components/ExamShortAnswerQuestion.vue'
 

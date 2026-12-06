@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { authResponse, jsonResponse, mountAt, sampleRoadmap } from './helpers'
+import { authResponse, jsonResponse, mountAt, sampleRoadmap , settle } from './helpers'
 
 async function fill(wrapper, { current = 'abcdef1234', next = 'a-longer-passw0rd', confirm = next } = {}) {
   await wrapper.get('[data-test="current-password"]').setValue(current)
   await wrapper.get('[data-test="new-password"]').setValue(next)
   await wrapper.get('[data-test="confirm-password"]').setValue(confirm)
   await wrapper.get('form').trigger('submit')
-  await flushPromises()
+  await settle()
 }
 
 describe('Legacy password change', () => {
@@ -31,7 +31,7 @@ describe('Legacy password change', () => {
     await wrapper.get('[data-test="email"]').setValue(' old@example.com ')
     await wrapper.get('[data-test="password"]').setValue('abcdef1234')
     await wrapper.get('form').trigger('submit')
-    await flushPromises()
+    await settle()
 
     expect(router.currentRoute.value.name).toBe('change-password')
     expect(router.currentRoute.value.query).toEqual({ email: 'old@example.com', redirect: '/profile' })

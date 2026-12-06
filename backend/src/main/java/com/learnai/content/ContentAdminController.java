@@ -1,6 +1,9 @@
 package com.learnai.content;
 
+import com.learnai.user.User;
+import com.learnai.user.UserRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ContentAdminController {
 
     private final ContentAdminService admin;
+    private final UserRepository users;
 
-    public ContentAdminController(ContentAdminService admin) {
+    public ContentAdminController(ContentAdminService admin, UserRepository users) {
         this.admin = admin;
+        this.users = users;
     }
 
     @GetMapping("/courses")
@@ -66,6 +71,31 @@ public class ContentAdminController {
     public ResponseEntity<Void> delete(@PathVariable String courseId) {
         admin.delete(courseId);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Story #114 : rend le cours à ses fichiers livrés (409 si créé en ligne ou absent des fichiers). */
+    @PostMapping("/courses/{courseId}/revert")
+    public ContentAdmin.CourseDetail revert(@PathVariable String courseId) {
+        return admin.revert(courseId);
+    }
+
+    /** Story #114 : relecture humaine de la version actuelle d'un cours géré en ligne. */
+    @PostMapping("/courses/{courseId}/review")
+    public ContentAdmin.CourseDetail review(@AuthenticationPrincipal String userId, @PathVariable String courseId,
+                                            @RequestBody ContentAdmin.ReviewRequest request) {
+        return admin.review(courseId, request, users.findById(userId).map(User::getEmail).orElse(userId));
+    }
+
+    /** Story #114 : export pour le contrôle rédactionnel ({@code scripts/online-content-check.py}). */
+    @GetMapping("/courses/{courseId}/export")
+    public ContentAdmin.Export export(@PathVariable String courseId) {
+        return admin.export(courseId);
+    }
+
+    /** Story #114 : rend l'étape à son fichier livré. */
+    @PostMapping("/steps/{stepId}/revert")
+    public ContentAdmin.StepItem revertStep(@PathVariable String stepId) {
+        return admin.revertStep(stepId);
     }
 
     @PostMapping("/steps")

@@ -21,6 +21,7 @@
 // Question à choix unique (CHOICE) ou vrai/faux (TRUE_FALSE, options True/False servies par l'API, story #38) :
 // la réponse envoyée est l'identifiant de l'option choisie.
 import { t } from '../i18n'
+import '../examMessages'
 import InlineText from './InlineText.vue'
 import ExamCorrection from './ExamCorrection.vue'
 

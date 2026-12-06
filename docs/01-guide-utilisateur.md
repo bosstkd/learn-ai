@@ -287,7 +287,26 @@ L'écran liste les étapes de la roadmap (un sélecteur apparaît s'il y a plusi
 5. Préparez l'examen (ci-dessous). Tant qu'il n'existe pas, le bouton **Publish** est désactivé et la raison est affichée (« A course cannot be published without an exam. »).
 6. Cliquez sur **Publish** : le cours apparaît aussitôt dans la roadmap des apprenants. **Unpublish** le retire (la progression des apprenants est conservée et réapparaît s'il est republié). **Delete the course** supprime un cours créé ici et non publié, avec son examen et ses flashcards ; un cours livré avec l'application se dépublie seulement.
 
-Un cours modifié ici n'est plus remplacé par la version livrée avec l'application lors des mises à jour : c'est la version de l'écran qui fait foi.
+Un cours modifié ici n'est plus remplacé par la version livrée avec l'application lors des mises à jour : c'est la version de l'écran qui fait foi. Un cours ajouté ici se place après les cours livrés de son étape, même si une mise à jour en ajoute d'autres.
+
+### Revenir à la version livrée
+
+Quand une mise à jour de l'application apporte une nouvelle version d'une étape ou d'un cours que vous avez modifié ici, elle n'est pas appliquée : la mention **Newer file** apparaît à côté de l'élément, et l'éditeur l'explique.
+
+1. Ouvrez le cours (**Edit**) ou l'étape (**Edit the step**).
+2. Cliquez sur **Go back to the delivered file**, puis confirmez.
+3. Le cours reprend son titre, son résumé, son contenu et sa place livrés, il redevient publié, et les questions d'examen livrées que vous aviez retirées reviennent. Vos flashcards écrites ici sont conservées. Une étape reprend son titre, sa description et ses prérequis livrés.
+
+Une question d'examen livrée que vous retirez ici ne revient plus lors des mises à jour ; seule cette reprise (ou un nouvel ajout dans l'examen) la remet.
+
+### Relire un cours écrit ou modifié ici
+
+Les cours livrés sont relus et contrôlés avant chaque version ; ceux dont le contenu est écrit ici doivent l'être depuis l'écran. Tant que ce n'est pas fait, les apprenants voient que le cours n'a pas encore été relu par un expert. La partie **Editorial review** de l'éditeur :
+
+1. **Download for the language check** télécharge le cours ; l'exploitant lance `python3 scripts/online-content-check.py <cours>.export.json` (vérification de l'anglais britannique par LanguageTool) et corrige le cours ici si des alertes apparaissent.
+2. Cochez les six points (anglais vérifié, exactitude technique, accord avec le résumé, points clés et rappel utiles, examen juste, texte original) puis **Record my review**.
+
+La relecture ne vaut que pour la version relue : toute modification du contenu ou de l'examen la retire. Si l'exploitant exige une relecture humaine (`CONTENT_REQUIRE_HUMAN_REVIEW`), un cours écrit ici ne peut être publié qu'une fois relu, et un cours publié doit être dépublié avant de changer de contenu ou d'examen.
 
 ### Préparer l'examen d'un cours
 

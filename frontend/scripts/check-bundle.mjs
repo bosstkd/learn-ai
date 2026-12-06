@@ -6,6 +6,14 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const LIMITS = { courseViewGzipKb: 70, entryGzipKb: 110 }
+// Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
+const LAZY_CATALOGS = ['src/adminMessages.js', 'src/learningMessages.js', 'src/examMessages.js', 'src/accountMessages.js']
+/** Textes assez longs pour être caractéristiques (les plus courts, « Save »…, existent aussi ailleurs). */
+function lazyTexts(file) {
+  const source = readFileSync(file, 'utf8')
+  return [...source.matchAll(/^\s+'[\w.]+': '((?:\\.|[^'\\])*)',?$/gm)].map((m) => m[1].replace(/\\'/g, "'"))
+    .filter((text) => text.length >= 25 && !text.includes('{'))
+}
 const dir = join(process.argv[2] || 'dist', 'assets')
 const files = readdirSync(dir)
 const errors = []
@@ -58,7 +66,14 @@ if (!entry) errors.push('entry chunk not found')
 else {
   const size = gzipKb(entry)
   if (size > LIMITS.entryGzipKb) errors.push(`${entry} is ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb})`)
-  if (readFileSync(join(dir, entry), 'utf8').includes('KaTeX parse error')) errors.push(`${entry} embeds KaTeX`)
+  const code = readFileSync(join(dir, entry), 'utf8')
+  if (code.includes('KaTeX parse error')) errors.push(`${entry} embeds KaTeX`)
+  // Story #114 : les textes des écrans chargés à la demande restent dans leurs catalogues (src/*Messages.js).
+  for (const catalog of LAZY_CATALOGS) {
+    const leaked = lazyTexts(catalog).filter((text) => code.includes(text))
+    if (leaked.length) errors.push(`${entry} embeds ${leaked.length} text(s) of ${catalog}, e.g. "${leaked[0]}"`)
+  }
+  console.log(`${entry}: ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb}, margin ${(LIMITS.entryGzipKb - size).toFixed(1)} kB)`)
 }
 // Tous les langages de highlight.js sont disponibles (pas de liste fermée), chacun dans son morceau.
 for (const lang of ['python', 'sql', 'yaml', 'haskell', 'lua', 'elixir']) only(`${lang}-`, '.js')

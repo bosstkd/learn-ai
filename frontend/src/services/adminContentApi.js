@@ -97,3 +97,23 @@ export function updateAdminFlashcard(courseId, cardId, card) {
 export function deleteAdminFlashcard(courseId, cardId) {
   return request(`admin/flashcards/${encodeURIComponent(courseId)}/${encodeURIComponent(cardId)}`, { method: 'DELETE' })
 }
+
+/** Story #114 : rend le cours à ses fichiers livrés (409 si créé en ligne ou absent des fichiers). */
+export function revertAdminCourse(courseId) {
+  return request(`${adminCoursePath(courseId)}/revert`, { method: 'POST' })
+}
+
+/** Story #114 : rend l'étape à son fichier livré. */
+export function revertAdminStep(stepId) {
+  return request(`admin/steps/${encodeURIComponent(stepId)}/revert`, { method: 'POST' })
+}
+
+/** Story #114 : relecture humaine de la version affichée (`contentSha256`) d'un cours géré en ligne. */
+export function reviewAdminCourse(courseId, contentSha256, checked) {
+  return request(`${adminCoursePath(courseId)}/review`, { method: 'POST', body: JSON.stringify({ contentSha256, checked }) })
+}
+
+/** Story #114 : export {courseId, markdown, exam} pour scripts/online-content-check.py (LanguageTool). */
+export function exportAdminCourse(courseId) {
+  return request(`${adminCoursePath(courseId)}/export`, { method: 'GET' })
+}

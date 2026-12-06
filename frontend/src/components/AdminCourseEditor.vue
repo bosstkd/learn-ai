@@ -5,6 +5,19 @@
       <span class="badge">{{ published ? t('content.published') : t('content.draft') }}</span>
       {{ published ? t('content.course.visible') : t('content.course.invisible') }}
     </p>
+    <div v-if="!isNew && (fileUpdatePending || revertible)" class="admin-block" data-test="course-files">
+      <p v-if="fileUpdatePending" class="warning" data-test="course-file-update">{{ t('content.course.fileUpdate') }}</p>
+      <p v-else class="muted" data-test="course-managed-online">{{ t('content.course.managedOnline') }}</p>
+      <template v-if="revertible">
+        <button v-if="!confirmRevert" type="button" :disabled="busy" data-test="course-revert"
+                @click="confirmRevert = true">{{ t('content.course.revert') }}</button>
+        <span v-else>
+          {{ t('content.course.revertConfirm') }}
+          <button type="button" :disabled="busy" data-test="course-revert-confirm" @click="revert">{{ t('content.course.revertYes') }}</button>
+          <button type="button" class="link-button" data-test="course-revert-cancel" @click="confirmRevert = false">{{ t('content.cancel') }}</button>
+        </span>
+      </template>
+    </div>
     <form class="admin-form" @submit.prevent="save">
       <label v-if="isNew">{{ t('content.course.id') }}
         <input v-model.trim="id" required data-test="course-id">
@@ -55,6 +68,8 @@
       </article>
     </section>
 
+    <AdminCourseReview v-if="!isNew && review" :key="contentSha256 || 'none'" :course-id="id" :review="review"
+                       :content-sha256="contentSha256" :review-required="reviewRequired" @reviewed="reviewed" />
     <AdminExamEditor v-if="!isNew" :course-id="id" :published="published" @changed="refresh" />
     <AdminFlashcards v-if="!isNew" :course-id="id" />
   </section>
@@ -64,14 +79,16 @@
 import { ref } from 'vue'
 import {
   createAdminCourse, deleteAdminCourse, getAdminCourse, previewAdminCourse, publishAdminCourse,
-  unpublishAdminCourse, updateAdminCourse
+  revertAdminCourse, unpublishAdminCourse, updateAdminCourse
 } from '../services/adminContentApi'
+import AdminCourseReview from './AdminCourseReview.vue'
 import MarkdownContent from './MarkdownContent.vue'
 import KeyTakeaways from './KeyTakeaways.vue'
 import AdminExamEditor from './AdminExamEditor.vue'
 import AdminFlashcards from './AdminFlashcards.vue'
 import { adminErrorMessage } from './adminContent'
 import { t } from '../i18n'
+import '../adminMessages'
 
 const props = defineProps({
   initial: { type: Object, required: true },
@@ -89,6 +106,13 @@ const markdown = ref(props.initial.markdown || '')
 const published = ref(Boolean(props.initial.published))
 const createdOnline = ref(Boolean(props.initial.createdOnline))
 const blockers = ref(props.initial.publicationBlockers || [])
+// Story #114 : version plus récente du fichier livré ignorée, reprise du fichier, relecture.
+const fileUpdatePending = ref(Boolean(props.initial.fileUpdatePending))
+const revertible = ref(Boolean(props.initial.revertible))
+const confirmRevert = ref(false)
+const review = ref(props.initial.review || null)
+const contentSha256 = ref(props.initial.contentSha256 || null)
+const reviewRequired = ref(Boolean(props.initial.reviewRequired))
 const preview = ref(null)
 const error = ref('')
 const savedMessage = ref('')
@@ -105,6 +129,11 @@ function apply(course) {
   published.value = course.published
   createdOnline.value = course.createdOnline
   blockers.value = course.publicationBlockers || []
+  fileUpdatePending.value = Boolean(course.fileUpdatePending)
+  revertible.value = Boolean(course.revertible)
+  review.value = course.review || null
+  contentSha256.value = course.contentSha256 || null
+  reviewRequired.value = Boolean(course.reviewRequired)
 }
 
 async function run(action, message) {
@@ -149,11 +178,24 @@ function setPublished(value) {
     value ? t('content.course.publishedNow') : t('content.course.unpublishedNow'))
 }
 
-/** L'examen a changé : les blocages de publication aussi. */
+/** Rend le cours à ses fichiers livrés (story #114). */
+function revert() {
+  confirmRevert.value = false
+  return run(() => revertAdminCourse(id.value), t('content.course.reverted'))
+}
+
+function reviewed(course) {
+  apply(course)
+  savedMessage.value = t('content.review.recorded')
+  emit('changed')
+}
+
+/** L'examen a changé : les blocages de publication et la relecture aussi. */
 async function refresh() {
   try {
     const course = await getAdminCourse(id.value)
     blockers.value = course.publicationBlockers || []
+    review.value = course.review || null
     emit('changed')
   } catch (e) {
     error.value = adminErrorMessage(e)

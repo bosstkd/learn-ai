@@ -4,8 +4,12 @@ import com.learnai.course.CourseContent;
 import com.learnai.course.CourseContentRepository;
 import com.learnai.course.CourseMarkdown;
 import com.learnai.course.CourseNotFoundException;
+import com.learnai.course.CourseContentSeeder;
+import com.learnai.course.CourseReviews;
 import com.learnai.course.CourseSection;
+import com.learnai.course.OnlineCourseReviews;
 import com.learnai.exam.ExamBankAdmin;
+import com.learnai.exam.ExamBankSeeder;
 import com.learnai.flashcard.FlashcardAdminService;
 import com.learnai.flashcard.FlashcardSeeder;
 import com.learnai.roadmap.ContentAdminException;
@@ -14,11 +18,15 @@ import com.learnai.roadmap.CourseRepository;
 import com.learnai.roadmap.PrerequisiteGraph;
 import com.learnai.roadmap.Roadmap;
 import com.learnai.roadmap.RoadmapCatalog;
+import com.learnai.roadmap.RoadmapDefinition;
 import com.learnai.roadmap.RoadmapNotFoundException;
 import com.learnai.roadmap.RoadmapRepository;
+import com.learnai.roadmap.RoadmapSeeder;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Step;
 import com.learnai.roadmap.StepRepository;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -62,11 +70,23 @@ public class ContentAdminService {
     private final FlashcardAdminService flashcards;
     private final FlashcardSeeder flashcardSeeder;
     private final RoadmapCatalog catalog;
+    private final RoadmapSeeder roadmapSeeder;
+    private final CourseContentSeeder contentSeeder;
+    private final ExamBankSeeder examSeeder;
+    private final OnlineCourseReviews onlineReviews;
+    private final CourseReviews fileReviews;
 
     public ContentAdminService(RoadmapRepository roadmaps, StepRepository steps, CourseRepository courses,
                                CourseContentRepository contents, ExamBankAdmin exams,
                                FlashcardAdminService flashcards, FlashcardSeeder flashcardSeeder,
-                               RoadmapCatalog catalog) {
+                               RoadmapCatalog catalog, RoadmapSeeder roadmapSeeder, CourseContentSeeder contentSeeder,
+                               ExamBankSeeder examSeeder, OnlineCourseReviews onlineReviews,
+                               CourseReviews fileReviews) {
+        this.roadmapSeeder = roadmapSeeder;
+        this.contentSeeder = contentSeeder;
+        this.examSeeder = examSeeder;
+        this.onlineReviews = onlineReviews;
+        this.fileReviews = fileReviews;
         this.roadmaps = roadmaps;
         this.steps = steps;
         this.courses = courses;
@@ -88,13 +108,19 @@ public class ContentAdminService {
         Set<String> visible = RoadmapCatalog.visibleSteps(stepList, courseList).stream().map(Step::getId)
                 .collect(Collectors.toSet());
         Map<String, List<Course>> byStep = courseList.stream().collect(Collectors.groupingBy(Course::getStepId));
+        Set<String> pendingContents = contents.findByPendingFileSha256IsNotNull().stream()
+                .map(CourseContentRepository.IdOnly::getId).collect(Collectors.toSet());
         List<ContentAdmin.StepItem> items = stepList.stream().map(s -> new ContentAdmin.StepItem(s.getId(),
                 s.getOrder(), s.getTitle(), s.getDescription(), s.getPrerequisites(), s.isCreatedOnline(),
                 s.isEditedOnline(), !visible.contains(s.getId()),
-                byStep.getOrDefault(s.getId(), List.of()).stream().sorted(Comparator.comparingInt(Course::getOrder))
+                byStep.getOrDefault(s.getId(), List.of()).stream()
+                        .sorted(Comparator.comparingInt(Course::getOrder).thenComparing(Course::getId))
                         .map(c -> new ContentAdmin.CourseItem(c.getId(), c.getOrder(), c.getTitle(), c.getSummary(),
-                                c.isPublished(), c.isCreatedOnline(), c.isEditedOnline(), exams.hasExam(c.getId())))
-                        .toList())).toList();
+                                c.isPublished(), c.isCreatedOnline(), c.isEditedOnline(), exams.hasExam(c.getId()),
+                                c.getPendingFileSha256() != null || pendingContents.contains(c.getId()),
+                                !c.isCreatedOnline() && (c.isEditedOnline() || pendingContents.contains(c.getId()))))
+                        .toList(), s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline()))
+                .toList();
         List<ContentAdmin.RoadmapRef> all = roadmaps.findAll().stream()
                 .sorted(Comparator.comparing((Roadmap r) -> !RoadmapService.DEFAULT_ROADMAP_ID.equals(r.getId()))
                         .thenComparing(Roadmap::getId))
@@ -156,14 +182,18 @@ public class ContentAdminService {
         failIfAny(ContentAdminException.INVALID_COURSE, errors);
         CourseContent content = null;
         if (request.markdown() != null) {
-            String source = contents.findById(courseId).map(CourseContent::source).orElse(null);
-            if (!request.markdown().equals(source)) {
-                content = content(courseId, request.markdown());
+            CourseContent stored = contents.findById(courseId).orElse(null);
+            if (!request.markdown().equals(stored == null ? null : stored.source())) {
+                content = content(courseId, request.markdown()).keepingFileVersions(stored);
             }
+        }
+        if (content != null && current.isPublished() && onlineReviews.required()) {
+            throw new ContentAdminException(409, ContentAdminException.PUBLISHED_NEEDS_REVIEW,
+                    Map.of("markdown", ContentAdminException.PUBLISHED_NEEDS_REVIEW));
         }
         int order = step.getId().equals(current.getStepId()) ? current.getOrder() : nextOrder(step);
         Course course = Course.online(courseId, current.getRoadmapId(), step.getId(), order, request.title().trim(),
-                summaryOf(request), current.isPublished(), current.isCreatedOnline());
+                summaryOf(request), current.isPublished(), current.isCreatedOnline()).keepingFileVersions(current);
         courses.save(course);
         if (content != null) {
             contents.save(content);
@@ -181,8 +211,9 @@ public class ContentAdminService {
         Course current = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         List<String> blockers = blockers(courseId);
         if (!blockers.isEmpty()) {
-            throw new ContentAdminException(409, blockers.get(0),
-                    Map.of(blockers.contains(ContentAdminException.NO_EXAM) ? "exam" : "markdown", blockers.get(0)));
+            String field = blockers.get(0).equals(ContentAdminException.NO_EXAM) ? "exam"
+                    : blockers.get(0).equals(ContentAdminException.NOT_REVIEWED) ? "review" : "markdown";
+            throw new ContentAdminException(409, blockers.get(0), Map.of(field, blockers.get(0)));
         }
         return setPublished(current, true);
     }
@@ -203,6 +234,7 @@ public class ContentAdminService {
         }
         courses.deleteById(courseId);
         contents.deleteById(courseId);
+        onlineReviews.invalidate(List.of(courseId));
         flashcards.deleteCourseCards(courseId);
         exams.deleteBank(courseId);
         flashcardSeeder.load();
@@ -211,7 +243,8 @@ public class ContentAdminService {
 
     private ContentAdmin.CourseDetail setPublished(Course current, boolean published) {
         Course course = Course.online(current.getId(), current.getRoadmapId(), current.getStepId(),
-                current.getOrder(), current.getTitle(), current.getSummary(), published, current.isCreatedOnline());
+                current.getOrder(), current.getTitle(), current.getSummary(), published, current.isCreatedOnline())
+                .keepingFileVersions(current);
         courses.save(course);
         catalog.evict();
         return detail(course);
@@ -227,16 +260,131 @@ public class ContentAdminService {
         if (!exams.hasExam(courseId)) {
             blockers.add(ContentAdminException.NO_EXAM);
         }
+        CourseContent content = contents.findById(courseId).orElse(null);
+        if (onlineReviews.required() && content != null && content.isEditedOnline()
+                && onlineReviews.current(content).isEmpty()) {
+            blockers.add(ContentAdminException.NOT_REVIEWED);
+        }
         return blockers;
     }
 
     private ContentAdmin.CourseDetail detail(Course course) {
         CourseContent content = contents.findById(course.getId()).orElse(null);
         boolean hasExam = exams.hasExam(course.getId());
+        boolean contentOnline = content != null && content.isEditedOnline();
+        boolean pending = course.getPendingFileSha256() != null
+                || (content != null && content.getPendingFileSha256() != null);
         return new ContentAdmin.CourseDetail(course.getId(), course.getRoadmapId(), course.getStepId(),
                 course.getOrder(), course.getTitle(), course.getSummary(), course.isPublished(),
                 course.isCreatedOnline(), course.isEditedOnline(), content == null ? "" : content.source(),
-                content != null && !content.getSections().isEmpty(), hasExam, blockers(course.getId()));
+                content != null && !content.getSections().isEmpty(), hasExam, blockers(course.getId()), pending,
+                !course.isCreatedOnline() && (course.isEditedOnline() || contentOnline),
+                content == null ? null : OnlineCourseReviews.fingerprint(content), reviewOf(course, content),
+                onlineReviews.required());
+    }
+
+    /** Relecture de la version actuelle : en ligne pour un contenu géré en ligne, sinon registre des fichiers. */
+    private ContentAdmin.ReviewView reviewOf(Course course, CourseContent content) {
+        if (content != null && content.isEditedOnline()) {
+            return onlineReviews.current(content)
+                    .map(r -> new ContentAdmin.ReviewView("ONLINE", CourseReviews.Kind.HUMAN.name(), r.reviewer(),
+                            r.reviewedAt()))
+                    .orElse(new ContentAdmin.ReviewView("ONLINE", CourseReviews.Kind.NOT_REVIEWED.name(), null, null));
+        }
+        return new ContentAdmin.ReviewView("FILES", fileReviews.of(course.getId()).kind().name(), null, null);
+    }
+
+    // ---------------------------------------------------------------- relecture et contrôle rédactionnel (#114)
+
+    /**
+     * Story #114 : enregistre la relecture HUMAINE de la version actuelle d'un cours dont le contenu est géré en ligne
+     * ({@code reviewer} = email de l'administrateur). Les six points sont exigés.
+     *
+     * @throws ContentAdminException 409 contenu des fichiers (registre) ou version affichée périmée ; 400 point manquant
+     */
+    public ContentAdmin.CourseDetail review(String courseId, ContentAdmin.ReviewRequest request, String reviewer) {
+        Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        CourseContent content = contents.findById(courseId).orElse(null);
+        if (content == null || !content.isEditedOnline()) {
+            throw new ContentAdminException(409, ContentAdminException.REVIEW_FROM_FILES);
+        }
+        if (request == null || !OnlineCourseReviews.fingerprint(content).equals(request.contentSha256())) {
+            throw new ContentAdminException(409, ContentAdminException.REVIEW_STALE);
+        }
+        List<String> checked = request.checked() == null ? List.of() : request.checked();
+        List<String> missing = OnlineCourseReviews.CHECKLIST.stream().filter(p -> !checked.contains(p)).toList();
+        if (!missing.isEmpty()) {
+            throw ContentAdminException.invalid(ContentAdminException.INVALID_REVIEW, "checked",
+                    "Check every point before recording the review: " + String.join(", ", missing) + ".");
+        }
+        onlineReviews.record(content, reviewer, OnlineCourseReviews.CHECKLIST);
+        return detail(course);
+    }
+
+    /** Story #114 : export du cours (Markdown + examen au format des fichiers) pour LanguageTool. */
+    public ContentAdmin.Export export(String courseId) {
+        courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        String markdown = contents.findById(courseId).map(CourseContent::source).orElse("");
+        ExamBankAdmin.BankView bank = exams.view(courseId);
+        return new ContentAdmin.Export(courseId, markdown,
+                Map.of("courseId", courseId, "questions", bank.questions()));
+    }
+
+    // ---------------------------------------------------------------- rendre la main aux fichiers (#114)
+
+    /**
+     * Story #114 : rend un cours des fichiers à sa version LIVRÉE : méta et rang (fichier de roadmap), contenu
+     * (Markdown), questions d'examen retirées en ligne (réinsérées) ; il redevient publié comme tout cours des fichiers.
+     * Les modifications de questions faites en base suivent leurs règles (story #99) ; les cartes saisies en ligne
+     * restent ; la relecture en ligne est oubliée (le registre livré s'applique de nouveau).
+     *
+     * @throws ContentAdminException 409 cours créé en ligne ou absent des fichiers livrés
+     */
+    public ContentAdmin.CourseDetail revert(String courseId) {
+        Course current = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        if (current.isCreatedOnline()) {
+            throw new ContentAdminException(409, ContentAdminException.REVERT_CREATED_ONLINE);
+        }
+        RoadmapDefinition definition = definitionWith(d -> d.steps().stream()
+                .anyMatch(s -> s.courses().stream().anyMatch(c -> c.id().equals(courseId))));
+        try {
+            courses.save(current.revertedToFile());
+            contentSeeder.revertToFile(courseId);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        roadmapSeeder.load(definition);
+        onlineReviews.invalidate(List.of(courseId));
+        examSeeder.restoreRemovedQuestions(courseId);
+        flashcardSeeder.load();
+        return detail(courses.findById(courseId).orElseThrow(CourseNotFoundException::new));
+    }
+
+    /**
+     * Story #114 : rend une étape des fichiers à sa version livrée (titre, description, prérequis, rang) ; ses cours
+     * ne changent pas.
+     *
+     * @throws ContentAdminException 404 inconnue ; 409 créée en ligne ou absente des fichiers livrés
+     */
+    public ContentAdmin.StepItem revertStep(String stepId) {
+        Step current = steps.findById(stepId)
+                .orElseThrow(() -> new ContentAdminException(404, ContentAdminException.STEP_NOT_FOUND));
+        if (current.isCreatedOnline()) {
+            throw new ContentAdminException(409, ContentAdminException.REVERT_CREATED_ONLINE);
+        }
+        RoadmapDefinition definition = definitionWith(d -> d.steps().stream().anyMatch(s -> s.id().equals(stepId)));
+        steps.save(current.revertedToFile());
+        roadmapSeeder.load(definition);
+        return item(steps.findById(stepId).orElseThrow());
+    }
+
+    private RoadmapDefinition definitionWith(java.util.function.Predicate<RoadmapDefinition> containing) {
+        try {
+            return roadmapSeeder.readAll().stream().filter(containing).findFirst()
+                    .orElseThrow(() -> new ContentAdminException(409, ContentAdminException.REVERT_NOT_IN_FILES));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private Step validateMeta(ContentAdmin.CourseRequest request, Map<String, String> errors) {
@@ -253,6 +401,7 @@ public class ContentAdminService {
         return step;
     }
 
+    /** Contenu saisi en ligne (validé) ; l'appelant reprend le suivi de fichier du contenu remplacé. */
     private CourseContent content(String courseId, String markdown) {
         split(courseId, markdown); // 400 lisible avant toute écriture
         return CourseContent.of(courseId, markdown, true);
@@ -323,7 +472,8 @@ public class ContentAdminService {
         validateStepText(request, errors);
         failIfAny(ContentAdminException.INVALID_STEP, errors);
         Step step = Step.online(stepId, current.getRoadmapId(), current.getOrder(), request.title().trim(),
-                descriptionOf(request), request.prerequisites(), current.isCreatedOnline());
+                descriptionOf(request), request.prerequisites(), current.isCreatedOnline())
+                .keepingFileVersions(current);
         List<Step> all = new ArrayList<>(steps.findByRoadmapIdOrderByOrderAsc(current.getRoadmapId()).stream()
                 .map(s -> s.getId().equals(stepId) ? step : s).toList());
         checkGraph(all);
@@ -354,7 +504,8 @@ public class ContentAdminService {
 
     private ContentAdmin.StepItem item(Step s) {
         return new ContentAdmin.StepItem(s.getId(), s.getOrder(), s.getTitle(), s.getDescription(),
-                s.getPrerequisites(), s.isCreatedOnline(), s.isEditedOnline(), false, List.of());
+                s.getPrerequisites(), s.isCreatedOnline(), s.isEditedOnline(), false, List.of(),
+                s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline());
     }
 
     private static void validateStepText(ContentAdmin.StepRequest request, Map<String, String> errors) {

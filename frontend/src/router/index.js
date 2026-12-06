@@ -3,18 +3,21 @@ import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
 import RoadmapView from '../views/RoadmapView.vue'
 import DashboardView from '../views/DashboardView.vue'
-import ProfileView from '../views/ProfileView.vue'
-import PlacementView from '../views/PlacementView.vue'
-import VerifyEmailView from '../views/VerifyEmailView.vue'
-import ChangePasswordView from '../views/ChangePasswordView.vue'
-import ForgotPasswordView from '../views/ForgotPasswordView.vue'
-import ResetPasswordView from '../views/ResetPasswordView.vue'
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
 const CourseView = () => import('../views/CourseView.vue')
+// Story #114 : pages hors du parcours d'arrivée (profil, positionnement) chargées à la demande, avec leurs textes
+// (src/accountMessages.js) : le bundle d'entrée garde de la marge sous sa limite (scripts/check-bundle.mjs).
+const ProfileView = () => import('../views/ProfileView.vue')
+const PlacementView = () => import('../views/PlacementView.vue')
+// Pages ouvertes depuis un email ou en cas d'oubli : rarement visitées, chargées à la demande (story #114).
+const VerifyEmailView = () => import('../views/VerifyEmailView.vue')
+const ChangePasswordView = () => import('../views/ChangePasswordView.vue')
+const ForgotPasswordView = () => import('../views/ForgotPasswordView.vue')
+const ResetPasswordView = () => import('../views/ResetPasswordView.vue')
 const ExamView = () => import('../views/ExamView.vue')
 const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
 const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')

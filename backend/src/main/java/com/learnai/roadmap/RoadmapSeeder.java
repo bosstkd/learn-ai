@@ -173,6 +173,10 @@ public class RoadmapSeeder implements ApplicationRunner {
      * supprimés : la base fait foi. Une étape des fichiers modifiée en ligne garde son rang dans le fichier ; une
      * étape créée en ligne est placée après celles du fichier (ordre relatif conservé) ; un prérequis d'une étape en
      * ligne qui ne désigne plus une étape antérieure est retiré (avertissement) plutôt que de bloquer le démarrage.
+     * Story #114 : une NOUVELLE version du fichier d'un élément géré en ligne n'est plus ignorée en silence : elle est
+     * notée ({@code pendingFileSha256}, avertissement, signalée dans l'administration qui peut rendre la main au
+     * fichier) ; les rangs des cours de chaque étape sont RENUMÉROTÉS ({@link #rankCourses}) : cours des fichiers
+     * dans l'ordre du fichier, puis cours créés (ou déplacés) en ligne : jamais deux cours au même rang.
      */
     public void load(RoadmapDefinition definition) {
         validate(definition);
@@ -181,23 +185,45 @@ public class RoadmapSeeder implements ApplicationRunner {
         List<Step> stored = stepRepository.findByRoadmapIdOrderByOrderAsc(roadmapId);
         java.util.Map<String, Step> onlineSteps = new java.util.LinkedHashMap<>();
         stored.stream().filter(Step::isEditedOnline).forEach(st -> onlineSteps.put(st.getId(), st));
-        Set<String> onlineCourses = courseRepository.findByRoadmapIdOrderByOrderAsc(roadmapId).stream()
-                .filter(Course::isEditedOnline).map(Course::getId).collect(Collectors.toSet());
+        java.util.Map<String, Course> onlineCourses = new java.util.LinkedHashMap<>();
+        courseRepository.findByRoadmapIdOrderByOrderAsc(roadmapId).stream().filter(Course::isEditedOnline)
+                .forEach(c -> onlineCourses.put(c.getId(), c));
 
         List<Step> steps = new ArrayList<>();
-        List<Course> courses = new ArrayList<>();
+        List<Course> fileSequence = new ArrayList<>();
         Set<String> fileStepIds = new HashSet<>();
+        Set<String> fileCourseIds = new HashSet<>();
+        List<String> ignoredFileVersions = new ArrayList<>();
         int stepOrder = 0;
         for (StepDefinition s : definition.steps()) {
             fileStepIds.add(s.id());
+            String stepSha = FileVersions.step(s.title(), s.description(), s.prerequisites());
             Step online = onlineSteps.get(s.id());
-            steps.add(online != null ? online.with(++stepOrder, online.getPrerequisites())
-                    : new Step(s.id(), roadmapId, ++stepOrder, s.title(), s.description(), s.prerequisites()));
+            if (online != null) {
+                String pending = stepSha.equals(online.getFileSha256()) ? null : stepSha;
+                if (pending != null) {
+                    ignoredFileVersions.add("step " + s.id());
+                }
+                steps.add(online.withPendingFileVersion(pending).with(++stepOrder, online.getPrerequisites()));
+            } else {
+                steps.add(Step.fromFile(s.id(), roadmapId, ++stepOrder, s.title(), s.description(), s.prerequisites(),
+                        stepSha));
+            }
             int courseOrder = 0;
             for (CourseDefinition c : s.courses()) {
                 courseOrder++;
-                if (!onlineCourses.contains(c.id())) {
-                    courses.add(new Course(c.id(), roadmapId, s.id(), courseOrder, c.title(), c.summary()));
+                fileCourseIds.add(c.id());
+                String courseSha = FileVersions.course(s.id(), c.title(), c.summary());
+                Course onlineCourse = onlineCourses.get(c.id());
+                if (onlineCourse != null) {
+                    String pending = courseSha.equals(onlineCourse.getFileSha256()) ? null : courseSha;
+                    if (pending != null) {
+                        ignoredFileVersions.add("course " + c.id());
+                    }
+                    fileSequence.add(onlineCourse.withPendingFileVersion(pending));
+                } else {
+                    fileSequence.add(Course.fromFile(c.id(), roadmapId, s.id(), courseOrder, c.title(), c.summary(),
+                            courseSha));
                 }
             }
         }
@@ -208,14 +234,41 @@ public class RoadmapSeeder implements ApplicationRunner {
         }
         steps = withoutDanglingOnlinePrerequisites(steps);
         PrerequisiteGraph.of(steps); // rejette un prérequis inconnu, postérieur ou circulaire avant toute écriture
+        List<Course> others = onlineCourses.values().stream().filter(c -> !fileCourseIds.contains(c.getId())).toList();
+        List<Course> courses = rankCourses(fileSequence, others);
+        if (!ignoredFileVersions.isEmpty()) {
+            log.warn("Roadmap '{}': {} element(s) managed online have a NEWER version in the delivered files, which is "
+                    + "not applied: {}. Compare them in the content administration and use \"Go back to the delivered "
+                    + "file\" to take the file version.", roadmapId, ignoredFileVersions.size(), ignoredFileVersions);
+        }
         roadmapRepository.save(new Roadmap(roadmapId, definition.title(), definition.description()));
         stepRepository.saveAll(steps);
         courseRepository.saveAll(courses);
         stepRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, steps.stream().map(Step::getId).toList());
-        Set<String> keptCourses = new HashSet<>(onlineCourses);
-        courses.forEach(c -> keptCourses.add(c.getId()));
-        courseRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, keptCourses);
+        courseRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, courses.stream().map(Course::getId).toList());
         catalog.evict(); // la structure en cache est périmée
+    }
+
+    /**
+     * Rangs des cours (pur, story #114) : dans chaque étape, d'abord les cours décrits par le fichier
+     * ({@code fileSequence}, ordre du fichier, y compris ceux modifiés en ligne restés dans cette étape), puis les
+     * autres cours ({@code others} : créés en ligne, ou déplacés en ligne dans l'étape), par rang enregistré puis
+     * identifiant ; numérotés 1, 2, 3... sans doublon. L'étape d'un cours est la sienne ({@code stepId}), qui peut
+     * différer de celle du fichier pour un cours déplacé en ligne.
+     */
+    static List<Course> rankCourses(List<Course> fileSequence, List<Course> others) {
+        java.util.Map<String, List<Course>> byStep = new java.util.LinkedHashMap<>();
+        fileSequence.forEach(c -> byStep.computeIfAbsent(c.getStepId(), k -> new ArrayList<>()).add(c));
+        others.stream().sorted(Comparator.comparingInt(Course::getOrder).thenComparing(Course::getId))
+                .forEach(c -> byStep.computeIfAbsent(c.getStepId(), k -> new ArrayList<>()).add(c));
+        List<Course> ranked = new ArrayList<>();
+        byStep.values().forEach(list -> {
+            for (int i = 0; i < list.size(); i++) {
+                Course c = list.get(i);
+                ranked.add(c.getOrder() == i + 1 ? c : c.withOrder(i + 1));
+            }
+        });
+        return ranked;
     }
 
     /** Prérequis des étapes gérées en ligne réduits aux étapes antérieures (pur ; les étapes des fichiers intactes). */

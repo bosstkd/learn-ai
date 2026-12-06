@@ -85,6 +85,7 @@ import * as api from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'
+import '../accountMessages'
 import { PASSWORD_MIN_LENGTH, validatePassword } from '../validation'
 
 const auth = useAuthStore()

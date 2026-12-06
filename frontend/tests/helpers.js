@@ -1,4 +1,5 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '../src/App.vue'
@@ -289,5 +290,18 @@ export function sampleDashboard(overrides = {}) {
     flashcardsDue: 4,
     examReviewsDue: 1,
     ...overrides
+  }
+}
+
+/**
+ * Attend la fin d'une navigation vers une page chargée à la demande (story #114 : profil, positionnement, pages
+ * ouvertes depuis un email sont paresseuses) : promesses en attente + imports dynamiques, deux fois (le composant
+ * chargé déclenche à son tour ses requêtes).
+ */
+export async function settle() {
+  for (let i = 0; i < 2; i++) {
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
   }
 }

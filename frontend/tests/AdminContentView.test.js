@@ -260,4 +260,111 @@ describe('AdminContentView', () => {
     expect(calls(fetchMock).filter((c) => c.startsWith('GET admin/courses?roadmapId=ai-engineer'))).toHaveLength(1)
     expect(wrapper.find('[data-test="content-error"]').exists()).toBe(false)
   })
+
+  // Story #114 : version plus récente du fichier livré signalée, reprise du fichier depuis l'écran, relecture en ligne.
+  describe('delivered files and online review (story #114)', () => {
+    const fileCourse = (overrides = {}) => sampleDetail({
+      id: 'python-basics', stepId: 'python', title: 'Python basics (edited)', published: true, createdOnline: false,
+      editedOnline: true, hasExam: true, publicationBlockers: [], fileUpdatePending: true, revertible: true,
+      contentSha256: 'sha-py', review: { source: 'ONLINE', kind: 'NOT_REVIEWED' }, reviewRequired: false, ...overrides
+    })
+    const withNewerFiles = () => {
+      const structure = sampleStructure()
+      Object.assign(structure.steps[0], { editedOnline: true, fileUpdatePending: true, revertible: true })
+      Object.assign(structure.steps[0].courses[0], { editedOnline: true, fileUpdatePending: true, revertible: true })
+      return structure
+    }
+    const fileRoutes = (extra = {}) => ({
+      'GET admin/courses': () => jsonResponse(200, withNewerFiles()),
+      'GET admin/courses/python-basics': () => jsonResponse(200, fileCourse()),
+      'GET admin/exams/courses/python-basics': () => jsonResponse(200, { ...emptyBank, courseId: 'python-basics' }),
+      'GET admin/flashcards?courseId=python-basics': () => jsonResponse(200, { ...emptyDeck, courseId: 'python-basics' }),
+      ...extra
+    })
+
+    it('flags a newer delivered file and takes the course back to its file on request', async () => {
+      const { wrapper } = await mountContent(fileRoutes({
+        'POST admin/courses/python-basics/revert': () => jsonResponse(200, fileCourse({
+          title: 'Python basics', editedOnline: false, fileUpdatePending: false, revertible: false,
+          review: { source: 'FILES', kind: 'AI_ASSISTED' }
+        }))
+      }))
+      expect(wrapper.get('[data-test="course-file-update-python-basics"]').text()).toBe('Newer file')
+      expect(wrapper.find('[data-test="step-file-update-python"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="course-file-update-vector-db"]').exists()).toBe(false)
+
+      await wrapper.get('[data-test="content-edit-python-basics"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-test="course-file-update"]').text()).toContain('newer version of this course')
+      await wrapper.get('[data-test="course-revert"]').trigger('click')
+      expect(calls(fetchMock)).not.toContain('POST admin/courses/python-basics/revert')
+      await wrapper.get('[data-test="course-revert-cancel"]').trigger('click')
+      await wrapper.get('[data-test="course-revert"]').trigger('click')
+      await wrapper.get('[data-test="course-revert-confirm"]').trigger('click')
+      await flushPromises()
+      expect(calls(fetchMock)).toContain('POST admin/courses/python-basics/revert')
+      expect(wrapper.get('[data-test="course-saved"]').text()).toBe('The course now follows its delivered file again.')
+      expect(wrapper.find('[data-test="course-files"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="course-review-state"]').text()).toContain('AI-assisted review only')
+      expect(wrapper.find('[data-test="course-review-form"]').exists()).toBe(false)
+    })
+
+    it('takes a step back to its delivered file', async () => {
+      const { wrapper } = await mountContent(fileRoutes({
+        'POST admin/steps/python/revert': () => jsonResponse(200, { ...sampleStructure().steps[0], fileUpdatePending: false, revertible: false })
+      }))
+      await wrapper.get('[data-test="content-step-edit-python"]').trigger('click')
+      expect(wrapper.get('[data-test="step-file-update"]').text()).toContain('newer version of this step')
+      await wrapper.get('[data-test="step-revert"]').trigger('click')
+      await wrapper.get('[data-test="step-revert-confirm"]').trigger('click')
+      await flushPromises()
+      expect(calls(fetchMock)).toContain('POST admin/steps/python/revert')
+      expect(wrapper.find('[data-test="step-form"]').exists()).toBe(false)
+    })
+
+    it('records the review of a course managed online once every point is checked, and exports it for LanguageTool', async () => {
+      const reviewed = fileCourse({
+        id: 'vector-db', stepId: 'vectors', createdOnline: true, fileUpdatePending: false, revertible: false,
+        review: { source: 'ONLINE', kind: 'HUMAN', reviewer: 'admin@example.com', reviewedAt: '2026-12-06T10:00:00Z' }
+      })
+      const { wrapper } = await mountContent({
+        'GET admin/courses/vector-db': () => jsonResponse(200, fileCourse({
+          id: 'vector-db', stepId: 'vectors', createdOnline: true, fileUpdatePending: false, revertible: false,
+          contentSha256: 'sha-v1', reviewRequired: true
+        })),
+        'POST admin/courses/vector-db/review': () => jsonResponse(200, reviewed),
+        'GET admin/courses/vector-db/export': () => jsonResponse(200, { courseId: 'vector-db', markdown: MARKDOWN, exam: { courseId: 'vector-db', questions: [] } })
+      })
+      await wrapper.get('[data-test="content-edit-vector-db"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-test="course-files"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="course-review-state"]').text()).toContain('Not reviewed')
+      expect(wrapper.find('[data-test="course-review-required"]').exists()).toBe(true)
+      expect(wrapper.get('[data-test="course-review-hint"]').text())
+        .toContain('python3 scripts/online-content-check.py vector-db.export.json')
+
+      const submit = wrapper.get('[data-test="course-review-submit"]')
+      expect(submit.attributes('disabled')).toBeDefined()
+      for (const point of ['english', 'technical-accuracy', 'fit-with-summary', 'anchoring', 'exam', 'originality']) {
+        await wrapper.get(`[data-test="review-check-${point}"]`).setValue(true)
+      }
+      expect(submit.attributes('disabled')).toBeUndefined()
+      await wrapper.get('[data-test="course-review-form"]').trigger('submit')
+      await flushPromises()
+      expect(bodyOf(fetchMock, 'POST admin/courses/vector-db/review')).toEqual({
+        contentSha256: 'sha-v1',
+        checked: ['english', 'technical-accuracy', 'fit-with-summary', 'anchoring', 'exam', 'originality']
+      })
+      expect(wrapper.get('[data-test="course-review-state"]').text()).toContain('Reviewed by an expert')
+      expect(wrapper.get('[data-test="course-review-state"]').text()).toContain('admin@example.com')
+      expect(wrapper.get('[data-test="course-saved"]').text()).toBe('Review recorded for this version.')
+
+      const createObjectURL = vi.fn(() => 'blob:x')
+      vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
+      await wrapper.get('[data-test="course-export"]').trigger('click')
+      await flushPromises()
+      expect(calls(fetchMock)).toContain('GET admin/courses/vector-db/export')
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+    })
+  })
 })

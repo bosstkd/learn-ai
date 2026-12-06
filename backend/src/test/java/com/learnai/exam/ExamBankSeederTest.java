@@ -193,4 +193,27 @@ class ExamBankSeederTest {
         assertThat(result.conflicts()).containsExactly("options");
         assertThat(ExamQuestionMerge.changedFields(base, db)).containsExactly("options");
     }
+
+    /** Story #114 : une question livrée retirée en ligne ne revient pas au redémarrage, même fichier inchangé. */
+    @Test
+    void aDeliveredQuestionRemovedOnlineIsNotInsertedAgain() {
+        Instant now = Instant.parse("2026-12-06T10:00:00Z");
+        ExamBankSeeder.Plan plan = ExamBankSeeder.plan(List.of(A, B), Map.of(B.id(), B), Map.of(),
+                Map.of(A.id(), A.sourceSha256()), now);
+        assertThat(plan.write()).isEmpty();
+        assertThat(plan.delete()).isEmpty();
+        assertThat(plan.keptRemovals()).containsExactly(A.id());
+        assertThat(plan.changedRemovals()).isEmpty();
+
+        // le fichier en apporte une nouvelle version : signalée, toujours pas réinsérée
+        ExamQuestion newer = ExamQuestion.of("c", 0, ExamDefinition.Question.trueFalse("a", "Statement a, revised.",
+                true, "Because a."));
+        plan = ExamBankSeeder.plan(List.of(newer, B), Map.of(B.id(), B), Map.of(),
+                Map.of(A.id(), A.sourceSha256()), now);
+        assertThat(plan.write()).isEmpty();
+        assertThat(plan.changedRemovals()).containsExactly(A.id());
+
+        // sans trace (avant la story) : réinsérée, comme toute question nouvelle
+        assertThat(ExamBankSeeder.plan(List.of(A, B), Map.of(B.id(), B)).write()).containsExactly(A);
+    }
 }

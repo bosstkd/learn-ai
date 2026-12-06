@@ -36,6 +36,7 @@
 // est fausse, lien vers la section du cours qui enseigne la notion (`correction.section`, servie par l'API).
 import { computed } from 'vue'
 import { t } from '../i18n'
+import '../examMessages'
 import CodeBlock from './CodeBlock.vue'
 import InlineText from './InlineText.vue'
 import { codeBlockParts, correctAnswer, correctionSectionRoute, givenAnswer } from './statuses'

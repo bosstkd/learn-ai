@@ -144,6 +144,16 @@ ml-fundamentals=cours
 
 Le mot est alors ignoré pour ce cours et son examen. Une exception qui ne sert plus (mot absent du cours) fait échouer `CourseContentIntegrationTest.everyEnglishExceptionIsStillUsed` : supprimez-la. Les locutions latines usuelles en anglais (« et al. », « vice versa », « per se », « a priori », « de facto », « ad hoc ») sont acceptées sans exception.
 
+### Cours écrits dans l'administration
+
+Un cours créé ou modifié dans l'écran **Learning content** n'est pas dans les fichiers livrés : `content-check`, `EnglishText` et le registre de relecture ne le voient pas. Contrôle de l'anglais : dans l'éditeur, **Download for the language check** télécharge `<courseId>.export.json`, puis, depuis la racine du dépôt :
+
+```bash
+python3 scripts/online-content-check.py vector-db.export.json
+```
+
+Le script écrit le cours et son examen au format des fichiers livrés dans un dossier temporaire (`--out` pour le garder, `--write-only` pour ne pas lancer Maven) et lance le test `OnlineContentGrammarTest` de `content-check` sur ce dossier (LanguageTool, vocabulaire technique commun ; pas d'exception par cours). Corrigez le cours en ligne jusqu'à ce qu'il ne signale plus rien, puis enregistrez la relecture dans l'éditeur (six points, dont `english`).
+
 ## Relecture éditoriale
 
 Avant d'intégrer un cours nouveau ou modifié (fichier `.md` ou examen `.json`), un relecteur vérifie :

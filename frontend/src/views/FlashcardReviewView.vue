@@ -65,6 +65,7 @@ import InlineText from '../components/InlineText.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t, tn } from '../i18n'
+import '../examMessages'
 import { timeZoneChangeLabel } from '../components/statuses'
 
 // Auto-évaluation SM-2 : du plus faible (oubliée) au plus fort (sans effort).

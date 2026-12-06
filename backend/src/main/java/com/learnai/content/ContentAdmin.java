@@ -35,20 +35,55 @@ public final class ContentAdmin {
     public record Structure(String roadmapId, String roadmapTitle, List<RoadmapRef> roadmaps, List<StepItem> steps) {
     }
 
-    /** Étape ; {@code hiddenFromLearners} = aucun cours publié (étape en préparation). */
+    /**
+     * Étape ; {@code hiddenFromLearners} = aucun cours publié (étape en préparation) ; story #114 :
+     * {@code fileUpdatePending} = le fichier livré a une version plus récente, ignorée parce que l'étape est gérée en
+     * ligne ; {@code revertible} = étape des fichiers gérée en ligne (peut être rendue à son fichier).
+     */
     public record StepItem(String id, int order, String title, String description, List<String> prerequisites,
                            boolean createdOnline, boolean editedOnline, boolean hiddenFromLearners,
-                           List<CourseItem> courses) {
+                           List<CourseItem> courses, boolean fileUpdatePending, boolean revertible) {
     }
 
-    /** Cours dans la structure ; {@code hasExam} = examen servi (condition de publication). */
+    /**
+     * Cours dans la structure ; {@code hasExam} = examen servi (condition de publication) ; story #114 :
+     * {@code fileUpdatePending}/{@code revertible} comme pour les étapes (cours ou contenu).
+     */
     public record CourseItem(String id, int order, String title, String summary, boolean published,
-                             boolean createdOnline, boolean editedOnline, boolean hasExam) {
+                             boolean createdOnline, boolean editedOnline, boolean hasExam, boolean fileUpdatePending,
+                             boolean revertible) {
     }
 
-    /** Cours à éditer : méta, Markdown source et état de publication. */
+    /**
+     * Cours à éditer : méta, Markdown source et état de publication. Story #114 : {@code fileUpdatePending},
+     * {@code revertible} ; {@code contentSha256} = empreinte de la version affichée (relecture) ; {@code review} =
+     * relecture de la version actuelle ; {@code reviewRequired} = {@code CONTENT_REQUIRE_HUMAN_REVIEW}.
+     */
     public record CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,
                                boolean published, boolean createdOnline, boolean editedOnline, String markdown,
-                               boolean hasContent, boolean hasExam, List<String> publicationBlockers) {
+                               boolean hasContent, boolean hasExam, List<String> publicationBlockers,
+                               boolean fileUpdatePending, boolean revertible, String contentSha256,
+                               ReviewView review, boolean reviewRequired) {
+    }
+
+    /**
+     * Relecture de la version actuelle : {@code source} = {@code FILES} (contenu livré : registre
+     * {@code course-reviews.json}, script) ou {@code ONLINE} (contenu géré en ligne : relecture enregistrée ici) ;
+     * {@code kind} = HUMAN | AI_ASSISTED | NOT_REVIEWED ; {@code reviewer}/{@code reviewedAt} pour une relecture en
+     * ligne à jour.
+     */
+    public record ReviewView(String source, String kind, String reviewer, java.time.Instant reviewedAt) {
+    }
+
+    /** Relecture en ligne : version relue ({@code contentSha256} affichée) et points cochés (les six exigés). */
+    public record ReviewRequest(String contentSha256, List<String> checked) {
+    }
+
+    /**
+     * Export d'un cours pour le contrôle rédactionnel (LanguageTool) : {@code scripts/online-content-check.py}
+     * l'écrit au format des fichiers livrés ({@code courses/<id>.md}, {@code exams/<id>.json}) et lance
+     * {@code content-check}.
+     */
+    public record Export(String courseId, String markdown, java.util.Map<String, Object> exam) {
     }
 }

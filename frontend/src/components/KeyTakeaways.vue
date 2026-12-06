@@ -11,6 +11,7 @@ import { computed } from 'vue'
 import MarkdownContent from './MarkdownContent.vue'
 import { takeawaysMarkdown } from './statuses'
 import { t } from '../i18n'
+import '../learningMessages'
 
 const props = defineProps({
   points: { type: Array, default: () => [] },

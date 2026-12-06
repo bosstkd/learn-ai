@@ -1,6 +1,7 @@
 package com.learnai.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,7 +14,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.course.CourseContent;
 import com.learnai.course.CourseContentRepository;
 import com.learnai.course.CourseContentSeeder;
+import com.learnai.course.OnlineCourseReview;
+import com.learnai.course.OnlineCourseReviews;
+import com.learnai.exam.ExamBankChanged;
+import com.learnai.exam.ExamBankSeeder;
 import com.learnai.exam.ExamQuestion;
+import com.learnai.exam.ExamQuestionRemoval;
+import com.learnai.exam.ExamQuestionRemovalRepository;
 import com.learnai.exam.ExamQuestionRepository;
 import com.learnai.flashcard.Flashcard;
 import com.learnai.flashcard.FlashcardRepository;
@@ -21,6 +28,7 @@ import com.learnai.flashcard.FlashcardSeeder;
 import com.learnai.flashcard.OnlineFlashcard;
 import com.learnai.roadmap.Course;
 import com.learnai.roadmap.CourseRepository;
+import com.learnai.roadmap.RoadmapDefinition;
 import com.learnai.roadmap.RoadmapSeeder;
 import com.learnai.roadmap.Step;
 import com.learnai.roadmap.StepRepository;
@@ -33,6 +41,7 @@ import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +51,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -115,6 +126,14 @@ class ContentAdminIntegrationTest {
     private CourseContentSeeder contentSeeder;
     @Autowired
     private MongoTemplate mongo;
+    @Autowired
+    private ExamBankSeeder examSeeder;
+    @Autowired
+    private ExamQuestionRemovalRepository removals;
+    @Autowired
+    private OnlineCourseReviews onlineReviews;
+    @Autowired
+    private OnlineReviewGuard guard;
 
     private Cookie admin;
     private Cookie learner;
@@ -136,8 +155,12 @@ class ContentAdminIntegrationTest {
         courses.deleteAll(courses.findAll().stream().filter(Course::isEditedOnline).toList());
         steps.deleteAll(steps.findAll().stream().filter(Step::isEditedOnline).toList());
         contents.deleteAll(contents.findAll().stream().filter(CourseContent::isEditedOnline).toList());
+        removals.deleteAll();
+        mongo.remove(new Query(), OnlineCourseReview.class);
+        ReflectionTestUtils.setField(onlineReviews, "required", false);
         roadmapSeeder.load(roadmapSeeder.readDefault());
         contentSeeder.load(contentSeeder.readDefault());
+        examSeeder.load();
         flashcardSeeder.load();
     }
 
@@ -391,5 +414,264 @@ class ContentAdminIntegrationTest {
         assertThat(mongo.exists(Query.query(Criteria.where("courseId").is(course)), OnlineFlashcard.class)).isFalse();
         mvc.perform(delete("/api/admin/flashcards/" + course + "/slicing").cookie(admin))
                 .andExpect(status().isNotFound());
+    }
+
+    // ------------------------------------------------------------------ story #114
+
+    private JsonNode detail(String courseId) throws Exception {
+        return body(mvc.perform(get("/api/admin/courses/" + courseId).cookie(admin)).andExpect(status().isOk())
+                .andReturn());
+    }
+
+    private JsonNode structureCourse(String courseId) throws Exception {
+        JsonNode structure = body(mvc.perform(get("/api/admin/courses").cookie(admin)).andReturn());
+        for (JsonNode step : structure.get("steps")) {
+            for (JsonNode course : step.get("courses")) {
+                if (course.get("id").asText().equals(courseId)) {
+                    return course;
+                }
+            }
+        }
+        throw new AssertionError(courseId);
+    }
+
+    /** Simule une version plus ancienne du fichier comme base de la modification en ligne (= fichier modifié depuis). */
+    private void fileChangedSinceTheOnlineEdit(Class<?> type, String id) {
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(id)), new Update().set("fileSha256", "older-file"), type);
+    }
+
+    @Test
+    void aNewerDeliveredFileOfAnElementEditedOnlineIsReportedThenTakenBackOnRequest() throws Exception {
+        JsonNode before = detail("python-basics");
+        assertThat(before.get("fileUpdatePending").asBoolean()).isFalse();
+        assertThat(before.get("revertible").asBoolean()).isFalse();
+        String fileTitle = before.get("title").asText();
+        mvc.perform(withJson(put("/api/admin/courses/python-basics"), Map.of("stepId", "python",
+                        "title", "Python basics (edited)", "summary", before.get("summary").asText(),
+                        "markdown", before.get("markdown").asText().replaceFirst("## ([^\\n]+)", "## $1 (edited)")))
+                        .cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revertible").value(true))
+                .andExpect(jsonPath("$.fileUpdatePending").value(false));
+        mvc.perform(withJson(put("/api/admin/steps/python"), Map.of("title", "Python (edited)",
+                "description", "Edited.")).cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revertible").value(true));
+
+        // redémarrage, fichiers INCHANGÉS : rien à signaler
+        roadmapSeeder.load(roadmapSeeder.readDefault());
+        contentSeeder.load(contentSeeder.readDefault());
+        assertThat(detail("python-basics").get("fileUpdatePending").asBoolean()).isFalse();
+
+        // les fichiers livrés ont changé depuis : signalé (cours, contenu, étape), la version en ligne reste en place
+        fileChangedSinceTheOnlineEdit(Course.class, "python-basics");
+        fileChangedSinceTheOnlineEdit(Step.class, "python");
+        roadmapSeeder.load(roadmapSeeder.readDefault());
+        assertThat(detail("python-basics").get("fileUpdatePending").asBoolean()).isTrue();
+        assertThat(courses.findById("python-basics").orElseThrow().getTitle()).isEqualTo("Python basics (edited)");
+        assertThat(structureCourse("python-basics").get("fileUpdatePending").asBoolean()).isTrue();
+        JsonNode structure = body(mvc.perform(get("/api/admin/courses").cookie(admin)).andReturn());
+        assertThat(structure.at("/steps/0/fileUpdatePending").asBoolean()).isTrue();
+        fileChangedSinceTheOnlineEdit(CourseContent.class, "python-basics");
+        contentSeeder.load(contentSeeder.readDefault());
+        assertThat(contents.findById("python-basics").orElseThrow().getPendingFileSha256()).isNotNull();
+        assertThat(contents.findById("python-basics").orElseThrow().getSections().get(0).title()).endsWith("(edited)");
+
+        // rendre la main aux fichiers livrés depuis l'écran : cours, contenu, étape
+        mvc.perform(post("/api/admin/courses/python-basics/unpublish").cookie(admin)).andExpect(status().isOk());
+        JsonNode reverted = body(mvc.perform(post("/api/admin/courses/python-basics/revert").cookie(admin))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(reverted.get("title").asText()).isEqualTo(fileTitle);
+        assertThat(reverted.get("editedOnline").asBoolean()).isFalse();
+        assertThat(reverted.get("published").asBoolean()).isTrue();
+        assertThat(reverted.get("fileUpdatePending").asBoolean()).isFalse();
+        assertThat(reverted.get("revertible").asBoolean()).isFalse();
+        assertThat(reverted.at("/review/source").asText()).isEqualTo("FILES");
+        CourseContent content = contents.findById("python-basics").orElseThrow();
+        assertThat(content.isEditedOnline()).isFalse();
+        assertThat(content.getSections().get(0).title()).doesNotEndWith("(edited)");
+        assertThat(learnerCourseIds()).contains("python-basics");
+        mvc.perform(post("/api/admin/steps/python/revert").cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.editedOnline").value(false)).andExpect(jsonPath("$.fileUpdatePending").value(false));
+        assertThat(steps.findById("python").orElseThrow().getTitle()).isNotEqualTo("Python (edited)");
+
+        // ce qui a été créé en ligne n'a pas de fichier à reprendre
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                "prerequisites", List.of())).cookie(admin)).andExpect(status().isCreated());
+        mvc.perform(post("/api/admin/steps/" + STEP + "/revert").cookie(admin)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(
+                        "This was created online: there is no delivered file to go back to."));
+        mvc.perform(post("/api/admin/courses/nope/revert").cookie(admin)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/admin/courses/python-basics/revert").cookie(learner)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aCourseCreatedOnlineIsRankedAfterTheCoursesTheFilesAddLaterToItsStep() throws Exception {
+        mvc.perform(withJson(post("/api/admin/courses"), Map.of("id", COURSE, "stepId", "python",
+                        "title", "Vector databases", "markdown", MARKDOWN)).cookie(admin))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.order").value(5));
+
+        // une nouvelle version du fichier ajoute un cours à la même étape (même rang 5 qu'avant la story)
+        RoadmapDefinition file = roadmapSeeder.readDefault();
+        List<RoadmapDefinition.StepDefinition> stepsOfFile = new ArrayList<>(file.steps());
+        RoadmapDefinition.StepDefinition python = stepsOfFile.get(0);
+        List<RoadmapDefinition.CourseDefinition> pythonCourses = new ArrayList<>(python.courses());
+        pythonCourses.add(new RoadmapDefinition.CourseDefinition("python-new-file-course", "New", "Added by a file."));
+        stepsOfFile.set(0, new RoadmapDefinition.StepDefinition(python.id(), python.title(), python.description(),
+                python.prerequisites(), pythonCourses));
+        try {
+            roadmapSeeder.load(new RoadmapDefinition(file.id(), file.title(), file.description(), stepsOfFile));
+            List<Course> ranked = courses.findByRoadmapIdOrderByOrderAsc(file.id()).stream()
+                    .filter(c -> c.getStepId().equals("python")).toList();
+            assertThat(ranked).extracting(Course::getOrder).containsExactlyInAnyOrder(1, 2, 3, 4, 5, 6);
+            assertThat(courses.findById("python-new-file-course").orElseThrow().getOrder()).isEqualTo(5);
+            assertThat(courses.findById(COURSE).orElseThrow().getOrder()).isEqualTo(6);
+            assertThat(courses.findById(COURSE).orElseThrow().isEditedOnline()).isTrue();
+        } finally {
+            roadmapSeeder.load(roadmapSeeder.readDefault());
+        }
+        assertThat(courses.findById(COURSE).orElseThrow().getOrder()).isEqualTo(5);
+    }
+
+    @Test
+    void aDeliveredQuestionRemovedOnlineStaysRemovedAfterARestartUntilTheCourseIsReverted() throws Exception {
+        JsonNode bank = body(mvc.perform(get("/api/admin/exams/courses/python-basics").cookie(admin)).andReturn());
+        List<Map<String, Object>> kept = new ArrayList<>();
+        bank.get("questions").forEach(q -> kept.add(json.convertValue(q, Map.class)));
+        String removed = (String) kept.remove(0).get("id");
+        mvc.perform(withJson(put("/api/admin/exams/courses/python-basics"),
+                        Map.of("fingerprint", bank.get("fingerprint").asText(), "questions", kept)).cookie(admin))
+                .andExpect(status().isOk());
+        assertThat(removals.findByCourseId("python-basics")).extracting(ExamQuestionRemoval::questionId)
+                .containsExactly(removed);
+
+        // redémarrage, fichier d'examen inchangé : la question ne revient pas
+        examSeeder.load();
+        assertThat(questions.findByCourseIdOrderByPositionAsc("python-basics")).extracting(ExamQuestion::questionId)
+                .doesNotContain(removed).hasSize(kept.size());
+
+        // rendre le cours à ses fichiers remet la question livrée
+        mvc.perform(post("/api/admin/courses/python-basics/revert").cookie(admin)).andExpect(status().isOk());
+        assertThat(questions.findByCourseIdOrderByPositionAsc("python-basics")).extracting(ExamQuestion::questionId)
+                .contains(removed).hasSize(kept.size() + 1);
+        assertThat(removals.findByCourseId("python-basics")).isEmpty();
+    }
+
+    /** Crée un cours en ligne avec son examen ; renvoie son détail. */
+    private JsonNode createdCourseWithExam() throws Exception {
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                "prerequisites", List.of())).cookie(admin)).andExpect(status().isCreated());
+        mvc.perform(withJson(post("/api/admin/courses"), Map.of("id", COURSE, "stepId", STEP,
+                "title", "Vector databases", "markdown", MARKDOWN)).cookie(admin)).andExpect(status().isCreated());
+        String fingerprint = body(mvc.perform(get("/api/admin/exams/courses/" + COURSE).cookie(admin)).andReturn())
+                .get("fingerprint").asText();
+        mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                Map.of("fingerprint", fingerprint, "questions", examQuestions())).cookie(admin))
+                .andExpect(status().isOk());
+        return detail(COURSE);
+    }
+
+    @Test
+    void aCourseManagedOnlineIsReviewedOnlineAndExportedForTheLanguageCheck() throws Exception {
+        JsonNode detail = createdCourseWithExam();
+        assertThat(detail.at("/review/source").asText()).isEqualTo("ONLINE");
+        assertThat(detail.at("/review/kind").asText()).isEqualTo("NOT_REVIEWED");
+        assertThat(detail.get("reviewRequired").asBoolean()).isFalse();
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin)).andExpect(status().isOk());
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.review.kind").value("NOT_REVIEWED"));
+
+        // export pour LanguageTool (scripts/online-content-check.py)
+        mvc.perform(get("/api/admin/courses/" + COURSE + "/export").cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.courseId").value(COURSE))
+                .andExpect(jsonPath("$.markdown").value(MARKDOWN))
+                .andExpect(jsonPath("$.exam.courseId").value(COURSE))
+                .andExpect(jsonPath("$.exam.questions.length()").value(5));
+
+        // relecture : tous les points, version affichée
+        String sha = detail.get("contentSha256").asText();
+        mvc.perform(withJson(post("/api/admin/courses/" + COURSE + "/review"),
+                        Map.of("contentSha256", sha, "checked", List.of("english"))).cookie(admin))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.checked").exists());
+        mvc.perform(withJson(post("/api/admin/courses/" + COURSE + "/review"),
+                        Map.of("contentSha256", "stale", "checked", OnlineCourseReviews.CHECKLIST)).cookie(admin))
+                .andExpect(status().isConflict());
+        mvc.perform(withJson(post("/api/admin/courses/" + COURSE + "/review"),
+                        Map.of("contentSha256", sha, "checked", OnlineCourseReviews.CHECKLIST)).cookie(learner))
+                .andExpect(status().isForbidden());
+        mvc.perform(withJson(post("/api/admin/courses/" + COURSE + "/review"),
+                        Map.of("contentSha256", sha, "checked", OnlineCourseReviews.CHECKLIST)).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.review.kind").value("HUMAN"))
+                .andExpect(jsonPath("$.review.reviewer").value("admin@example.com"));
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.review.kind").value("HUMAN"));
+
+        // un cours des fichiers se relit avec le registre livré
+        mvc.perform(withJson(post("/api/admin/courses/python-basics/review"),
+                        Map.of("contentSha256", sha, "checked", OnlineCourseReviews.CHECKLIST)).cookie(admin))
+                .andExpect(status().isConflict());
+
+        // l'examen change : la relecture ne vaut plus
+        JsonNode bank = body(mvc.perform(get("/api/admin/exams/courses/" + COURSE).cookie(admin)).andReturn());
+        List<Map<String, Object>> changed = examQuestions();
+        changed.set(0, Map.of("id", "q1", "prompt", "Question number one, reworded?",
+                "options", List.of(Map.of("id", "a", "label", "Answer A1"), Map.of("id", "b", "label", "B1")),
+                "correctOptionId", "a", "explanation", "Because of reason 1.", "section", 1));
+        mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                Map.of("fingerprint", bank.get("fingerprint").asText(), "questions", changed)).cookie(admin))
+                .andExpect(status().isOk());
+        assertThat(detail(COURSE).at("/review/kind").asText()).isEqualTo("NOT_REVIEWED");
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner))
+                .andExpect(jsonPath("$.review.kind").value("NOT_REVIEWED"));
+        // le contenu change : idem
+        mvc.perform(withJson(post("/api/admin/courses/" + COURSE + "/review"),
+                Map.of("contentSha256", sha, "checked", OnlineCourseReviews.CHECKLIST)).cookie(admin))
+                .andExpect(status().isOk());
+        mvc.perform(withJson(put("/api/admin/courses/" + COURSE), Map.of("stepId", STEP, "title", "Vector databases",
+                "markdown", MARKDOWN.replace("Choosing an index", "Picking an index"))).cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.review.kind").value("NOT_REVIEWED"));
+    }
+
+    @Test
+    void withARequiredHumanReviewACourseManagedOnlineIsPublishedAndChangedOnlyOnceReviewed() throws Exception {
+        JsonNode detail = createdCourseWithExam();
+        ReflectionTestUtils.setField(onlineReviews, "required", true);
+        assertThat(detail(COURSE).get("publicationBlockers").toString())
+                .contains("A human review of the current version is required");
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errors.review").exists());
+        mvc.perform(withJson(post("/api/admin/courses/" + COURSE + "/review"),
+                Map.of("contentSha256", detail.get("contentSha256").asText(),
+                        "checked", OnlineCourseReviews.CHECKLIST)).cookie(admin)).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin)).andExpect(status().isOk());
+
+        // publié : ni contenu ni examen ne changent sans nouvelle relecture
+        mvc.perform(withJson(put("/api/admin/courses/" + COURSE), Map.of("stepId", STEP, "title", "Vector databases",
+                        "markdown", MARKDOWN.replace("Choosing an index", "Picking an index"))).cookie(admin))
+                .andExpect(status().isConflict());
+        String fingerprint = body(mvc.perform(get("/api/admin/exams/courses/" + COURSE).cookie(admin)).andReturn())
+                .get("fingerprint").asText();
+        mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                Map.of("fingerprint", fingerprint, "questions", examQuestions().subList(0, 4))).cookie(admin))
+                .andExpect(status().isConflict());
+        // le titre seul peut changer
+        mvc.perform(withJson(put("/api/admin/courses/" + COURSE), Map.of("stepId", STEP, "title", "Vector stores"))
+                .cookie(admin)).andExpect(status().isOk());
+        assertThat(learnerCourseIds()).contains(COURSE);
+        assertThat(guard.publishedWithoutReview()).isEmpty();
+        guard.run(null);
+
+        // examen modifié par un autre chemin (import, éditeur de questions) : relecture oubliée, cours dépublié
+        guard.onExamBankChanged(new ExamBankChanged(Set.of(COURSE)));
+        assertThat(courses.findById(COURSE).orElseThrow().isPublished()).isFalse();
+        assertThat(learnerCourseIds()).doesNotContain(COURSE);
+
+        // publié sans relecture (mode désactivé) : le démarrage avec relecture exigée est refusé
+        ReflectionTestUtils.setField(onlineReviews, "required", false);
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin)).andExpect(status().isOk());
+        assertThat(guard.publishedWithoutReview()).containsExactly(COURSE);
+        guard.run(null); // avertissement seulement
+        ReflectionTestUtils.setField(onlineReviews, "required", true);
+        assertThatThrownBy(() -> guard.run(null)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(COURSE);
     }
 }

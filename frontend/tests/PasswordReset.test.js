@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { authResponse, jsonResponse, loginAs, mountAt, sampleRoadmap } from './helpers'
+import { authResponse, jsonResponse, loginAs, mountAt, sampleRoadmap , settle } from './helpers'
 
 describe('Forgotten password', () => {
   let fetchMock
@@ -17,7 +17,7 @@ describe('Forgotten password', () => {
     const { wrapper, router } = await mountAt('/login')
     await wrapper.get('[data-test="email"]').setValue(' ada@example.com ')
     await wrapper.get('[data-test="to-forgot"]').trigger('click')
-    await flushPromises()
+    await settle()
 
     expect(router.currentRoute.value.name).toBe('forgot-password')
     expect(wrapper.get('[data-test="email"]').element.value).toBe('ada@example.com')
@@ -28,7 +28,7 @@ describe('Forgotten password', () => {
     const { wrapper } = await mountAt('/forgot-password')
     await wrapper.get('[data-test="email"]').setValue('ada@example.com')
     await wrapper.get('[data-test="forgot-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
 
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/forgot-password')
@@ -41,14 +41,14 @@ describe('Forgotten password', () => {
   it('checks the email before calling the server and shows server errors', async () => {
     const { wrapper } = await mountAt('/forgot-password')
     await wrapper.get('[data-test="forgot-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
     expect(fetchMock).not.toHaveBeenCalled()
     expect(wrapper.get('[data-test="email-error"]').text()).toBe('Email is required.')
 
     fetchMock.mockReturnValueOnce(jsonResponse(429, { message: 'Too many sign-up or email requests.', errors: {} }))
     await wrapper.get('[data-test="email"]').setValue('ada@example.com')
     await wrapper.get('[data-test="forgot-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
     expect(wrapper.get('[data-test="global-error"]').text()).toContain('Too many')
     expect(wrapper.find('[data-test="forgot-sent"]').exists()).toBe(false)
   })
@@ -76,7 +76,7 @@ describe('Password reset link', () => {
     await wrapper.get('[data-test="new-password"]').setValue(next)
     await wrapper.get('[data-test="confirm-password"]').setValue(confirm)
     await wrapper.get('[data-test="reset-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
   }
 
   it('sets the new password, opens the session and goes to the roadmap', async () => {
@@ -112,7 +112,7 @@ describe('Password reset link', () => {
     expect(wrapper.get('[data-test="global-error"]').text()).toContain('invalid or has expired')
     expect(auth.isAuthenticated).toBe(false)
     await wrapper.get('[data-test="global-error"] [data-test="to-forgot"]').trigger('click')
-    await flushPromises()
+    await settle()
     expect(router.currentRoute.value.name).toBe('forgot-password')
   })
 

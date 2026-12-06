@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { authResponse, jsonResponse, loginAs, mountAt, sampleQuestionnaire } from './helpers'
+import { authResponse, jsonResponse, loginAs, mountAt, sampleQuestionnaire , settle } from './helpers'
 
 describe('VerifyEmailView', () => {
   let fetchMock
@@ -19,7 +19,7 @@ describe('VerifyEmailView', () => {
       .mockReturnValueOnce(jsonResponse(200, body))
       .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
     const { wrapper, router, auth } = await mountAt('/verify-email?token=abc_DEF-123')
-    await flushPromises()
+    await settle()
 
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/verify-email')
@@ -38,7 +38,7 @@ describe('VerifyEmailView', () => {
       .mockReturnValueOnce(jsonResponse(200, authResponse()))
       .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
     const { auth } = await mountAt('/verify-email?token=t')
-    await flushPromises()
+    await settle()
 
     expect(auth.user.email).toBe('ada@example.com')
   })
@@ -51,7 +51,7 @@ describe('VerifyEmailView', () => {
       }))
       .mockReturnValueOnce(jsonResponse(202, null))
     const { wrapper, router, auth } = await mountAt('/verify-email?token=old')
-    await flushPromises()
+    await settle()
 
     expect(wrapper.get('[data-test="verify-error"]').text()).toBe('This verification link is invalid or has expired.')
     expect(router.currentRoute.value.name).toBe('verify-email')
@@ -59,7 +59,7 @@ describe('VerifyEmailView', () => {
 
     await wrapper.get('[data-test="resend-email"]').setValue('Ada@example.com ')
     await wrapper.get('[data-test="resend-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
     expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/resend-verification')
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ email: 'Ada@example.com' })
     expect(wrapper.find('[data-test="resend-done"]').exists()).toBe(true)
@@ -67,11 +67,11 @@ describe('VerifyEmailView', () => {
 
   it('validates the email before asking for a new link', async () => {
     const { wrapper } = await mountAt('/verify-email')
-    await flushPromises()
+    await settle()
 
     expect(wrapper.find('[data-test="verify-error"]').exists()).toBe(false)
     await wrapper.get('[data-test="resend-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
     expect(wrapper.find('[data-test="resend-error"]').exists()).toBe(true)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -85,22 +85,22 @@ describe('VerifyEmailView', () => {
       .mockReturnValueOnce(jsonResponse(200, authResponse()))
       .mockReturnValue(jsonResponse(200, sampleQuestionnaire()))
     const { wrapper, router, auth } = await mountAt('/verify-email')
-    await flushPromises()
+    await settle()
     expect(fetchMock).not.toHaveBeenCalled()
 
     await wrapper.get('[data-test="verify-code-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
     expect(wrapper.get('[data-test="verify-code-error"]').text()).toBe('Please paste the code from the email.')
     expect(fetchMock).not.toHaveBeenCalled()
 
     await wrapper.get('[data-test="verify-code"]').setValue('wrong')
     await wrapper.get('[data-test="verify-code-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
     expect(wrapper.get('[data-test="verify-error"]').text()).toContain('invalid or has expired')
 
     await wrapper.get('[data-test="verify-code"]').setValue('  abc_DEF-123 ')
     await wrapper.get('[data-test="verify-code-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ token: 'abc_DEF-123' })
     expect(auth.isAuthenticated).toBe(true)
     expect(router.currentRoute.value.name).toBe('placement')

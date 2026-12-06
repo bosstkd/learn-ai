@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import '../src/examMessages'
 import {
   correctionRoute, correctionSectionRoute,
   correctAnswer, givenAnswer, mistakesCount, sectionsToReview,

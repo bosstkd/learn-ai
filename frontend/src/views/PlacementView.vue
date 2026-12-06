@@ -90,6 +90,7 @@ import PlacementResult from '../components/PlacementResult.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'
+import '../accountMessages'
 
 const roadmap = useRoadmapStore()
 const router = useRouter()

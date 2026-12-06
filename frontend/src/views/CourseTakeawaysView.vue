@@ -55,6 +55,7 @@ import KeyTakeaways from '../components/KeyTakeaways.vue'
 import * as api from '../services/api'
 import { prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'
 import { t } from '../i18n'
+import '../learningMessages'
 
 const route = useRoute()
 const course = ref(null)

@@ -21,6 +21,17 @@ public class ContentAdminException extends RuntimeException {
     public static final String STEP_FROM_FILES = "This step comes from the seed files and cannot be deleted.";
     public static final String STEP_HAS_COURSES = "Move or delete the courses of this step first.";
     public static final String STEP_REQUIRED = "Other steps require this step: change their prerequisites first.";
+    // Story #114 : rendre la main aux fichiers livrés, relecture des cours gérés en ligne.
+    public static final String REVERT_CREATED_ONLINE = "This was created online: there is no delivered file to go back to.";
+    public static final String REVERT_NOT_IN_FILES = "This is no longer in the delivered files.";
+    public static final String REVIEW_FROM_FILES = "This course uses its delivered file: its review is recorded with "
+            + "scripts/course-review.py.";
+    public static final String REVIEW_STALE = "The course changed since it was displayed: reload it and review it again.";
+    public static final String INVALID_REVIEW = "Invalid review.";
+    public static final String NOT_REVIEWED = "A human review of the current version is required before publishing "
+            + "(CONTENT_REQUIRE_HUMAN_REVIEW).";
+    public static final String PUBLISHED_NEEDS_REVIEW = "Unpublish the course before changing it: every change of a "
+            + "published course must be reviewed again (CONTENT_REQUIRE_HUMAN_REVIEW).";
 
     private final int status;
     private final Map<String, String> errors;

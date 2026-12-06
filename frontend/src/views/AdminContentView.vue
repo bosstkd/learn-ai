@@ -17,6 +17,7 @@
         <header class="admin-step-head">
           <h3>{{ t('content.stepHeading', { order: step.order, title: step.title }) }}</h3>
           <span v-if="step.hiddenFromLearners" class="badge" data-test="step-hidden">{{ t('content.stepHidden') }}</span>
+          <span v-if="step.fileUpdatePending" class="badge warning" :data-test="`step-file-update-${step.id}`">{{ t('content.fileUpdateBadge') }}</span>
           <button type="button" class="link-button" :data-test="`content-step-edit-${step.id}`"
                   @click="editStep(step)">{{ t('content.editStep') }}</button>
           <button type="button" class="link-button" :data-test="`content-new-course-${step.id}`"
@@ -28,6 +29,7 @@
             <span class="badge" :data-test="`course-state-${course.id}`">
               {{ course.published ? t('content.published') : t('content.draft') }}
             </span>
+            <span v-if="course.fileUpdatePending" class="badge warning" :data-test="`course-file-update-${course.id}`">{{ t('content.fileUpdateBadge') }}</span>
             <span v-if="!course.hasExam" class="muted" :data-test="`course-no-exam-${course.id}`">{{ t('content.noExam') }}</span>
             <button type="button" class="link-button" :data-test="`content-edit-${course.id}`"
                     @click="openCourse(course.id)">{{ t('content.edit') }}</button>

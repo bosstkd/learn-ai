@@ -50,6 +50,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import * as api from '../services/api'
 import RecallQuizQuestion from './RecallQuizQuestion.vue'
 import { t } from '../i18n'
+import '../learningMessages'
 
 const props = defineProps({
   courseId: { type: String, required: true },
