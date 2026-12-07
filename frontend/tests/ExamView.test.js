@@ -158,13 +158,49 @@ describe('ExamView', () => {
       expect(wrapper.find('[data-test="exam-submit"]').exists()).toBe(false)
     })
 
-    it('loads the exam normally when no correction was kept', async () => {
-      fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+    it('loads the exam normally when neither the tab nor the server kept a correction', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(404, { message: 'No exam correction to show.', errors: {} }))
+        .mockReturnValue(jsonResponse(200, sampleExam()))
       const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
 
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics')
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts/latest')
+      expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics')
       expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="exam-correction-restored"]').exists()).toBe(false)
+    })
+
+    // Story #113 : lien ouvert dans un autre onglet ou navigateur rouvert : la correction vient du serveur.
+    it('shows the correction kept by the server when the tab has none', async () => {
+      fetchMock.mockReturnValueOnce(jsonResponse(200, {
+        exam: sampleExam(), answers: { q1: 'a', q2: 'b' }, result: sampleExamResult(false), attemptedAt: '2026-12-06T10:00:00Z'
+      }))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts/latest')
+      expect(wrapper.get('[data-test="exam-correction-restored"]').exists()).toBe(true)
+      expect(wrapper.get('[data-test="exam-score"]').text()).toContain('1/2 (50%)')
+      expect(wrapper.get('[data-test="given-q2"]').text()).toBe('Your answer: q2 B')
+      expect(wrapper.get('[data-test="option-q2-b"]').element.checked).toBe(true)
+      expect(wrapper.find('[data-test="exam-submit"]').exists()).toBe(false)
+      // gardée ensuite par l'onglet : le retour suivant ne refait pas de requête
+      wrapper.unmount()
+      fetchMock.mockClear()
+      const again = await openExam('/courses/python-basics/exam?correction=1')
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(again.wrapper.get('[data-test="exam-result"]').exists()).toBe(true)
+    })
+
+    it('loads the exam normally when the server correction cannot be read', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(500, { message: 'Boom.', errors: {} }))
+        .mockReturnValue(jsonResponse(200, sampleExam()))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.find('[data-test="exam-slide-1"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="exam-error"]').exists()).toBe(false)
     })
 
     it('never shows the correction of another learner', async () => {
@@ -177,10 +213,14 @@ describe('ExamView', () => {
 
       loginAs({ id: 'someone-else', email: 'other@example.com' })
       fetchMock.mockReset()
-      fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(404, { message: 'No exam correction to show.', errors: {} }))
+        .mockReturnValue(jsonResponse(200, sampleExam()))
       const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
 
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics')
+      // l'onglet ne prête pas la correction de l'autre apprenant : seul le serveur est interrogé, pour CE compte
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts/latest')
+      expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics')
       expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
     })
 

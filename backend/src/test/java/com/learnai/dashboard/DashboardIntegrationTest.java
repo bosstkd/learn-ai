@@ -80,6 +80,12 @@ class DashboardIntegrationTest {
     private LearningDaysMigration migration;
 
     @Autowired
+    private com.learnai.activity.LearningDaysMoreSourcesMigration moreSources;
+
+    @Autowired
+    private com.learnai.activity.LearningDaysStartupRepair repair;
+
+    @Autowired
     private MongoTemplate mongo;
 
     private String userId;
@@ -92,6 +98,7 @@ class DashboardIntegrationTest {
         attempts.deleteAll();
         mongo.dropCollection(LearningDay.COLLECTION);
         mongo.dropCollection("course_section_reads");
+        mongo.dropCollection("flashcard_review_state_backups");
         MvcResult registered = Accounts.register(mvc, mailer, "ada@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
         token = Sessions.token(registered);
@@ -234,5 +241,61 @@ class DashboardIntegrationTest {
         JsonNode body = dashboard();
         assertThat(body.at("/streak/current").asInt()).isEqualTo(2);
         assertThat(body.at("/streak/activeToday").asBoolean()).isFalse();
+    }
+
+    private static Instant noonDaysAgo(int days) {
+        return today().minusDays(days).atTime(12, 0).atZone(ZoneId.of(ZONE)).toInstant();
+    }
+
+    /**
+     * Story #113 : la migration 013 ajoute les jours que la 012 ignorait (début d'un cours, copies de secours des
+     * états de flashcards) et marque les jours reconstitués ; le tableau de bord signale jusqu'à quand.
+     */
+    @Test
+    void theSecondRebuildAddsMoreTracesAndFlagsRebuiltDays() throws Exception {
+        dashboard(); // fuseau retenu pour l'apprenant
+        mongo.getCollection("course_progress").insertOne(new org.bson.Document("userId", userId)
+                .append("courseId", "python-basics").append("status", "VALIDATED")
+                .append("updatedAt", java.util.Date.from(noonDaysAgo(5))));
+        mongo.getCollection("flashcard_review_state_backups").insertOne(new org.bson.Document("_id", userId + "|c:q1")
+                .append("userId", userId).append("cardId", "c:q1")
+                .append("lastReviewedAt", java.util.Date.from(noonDaysAgo(4))));
+        // Jour reconstitué par la 012 (dernière action AVANT son passage) et jour vécu en direct aujourd'hui.
+        Instant before012 = noonDaysAgo(30);
+        mongo.insert(new LearningDay(LearningDay.key(userId, today().minusDays(3).toString()), userId,
+                today().minusDays(3).toString(), 1, Set.of(ActivityKind.EXAM_ATTEMPT), before012, before012));
+        mongo.getCollection("schema_migrations").updateOne(
+                new org.bson.Document("_id", LearningDaysMigration.ID),
+                new org.bson.Document("$set", new org.bson.Document("appliedAt", java.util.Date.from(noonDaysAgo(2)))),
+                new com.mongodb.client.model.UpdateOptions().upsert(true));
+        activeOn(today());
+
+        moreSources.migrate();
+        moreSources.migrate(); // rejouée : rien de plus
+        for (int days : new int[] {5, 4, 3}) {
+            LearningDay day = mongo.findById(LearningDay.key(userId, today().minusDays(days).toString()), LearningDay.class);
+            assertThat(day).as("day -%d", days).isNotNull();
+            assertThat(day.rebuilt()).as("day -%d", days).isTrue();
+        }
+        assertThat(mongo.findById(LearningDay.key(userId, today().toString()), LearningDay.class).rebuilt()).isNull();
+
+        JsonNode body = dashboard();
+        assertThat(body.at("/streak/rebuiltUntil").asText()).isEqualTo(today().minusDays(3).toString());
+        assertThat(body.at("/streak/longest").asInt()).isEqualTo(3);
+    }
+
+    /** Story #113 : au démarrage, une action récente dont le jour n'a pas été écrit est de nouveau comptée. */
+    @Test
+    void theStartupRepairCountsRecentActionsWhoseDayWasNotWritten() throws Exception {
+        dashboard();
+        attempts.insert(new ExamAttempt(null, userId, "python-basics", noonDaysAgo(1), 3, 5, 60, false, List.of()));
+        attempts.insert(new ExamAttempt(null, userId, "python-basics", noonDaysAgo(10), 3, 5, 60, false, List.of()));
+        assertThat(repair.repair()).isGreaterThanOrEqualTo(1);
+        LearningDay day = mongo.findById(LearningDay.key(userId, today().minusDays(1).toString()), LearningDay.class);
+        assertThat(day.kinds()).containsExactly(ActivityKind.EXAM_ATTEMPT);
+        assertThat(day.rebuilt()).isTrue();
+        // hors de la période : laissé à la migration
+        assertThat(mongo.findById(LearningDay.key(userId, today().minusDays(10).toString()), LearningDay.class)).isNull();
+        assertThat(dashboard().at("/streak/current").asInt()).isEqualTo(1);
     }
 }

@@ -105,6 +105,22 @@ describe('DashboardView', () => {
     expect(wrapper.get('[data-test="dashboard-streak-hint"]').text()).toBe('Learn something today to keep your streak going.')
   })
 
+  // Story #113 : jours reconstitués depuis des traces partielles : la série peut être sous-estimée, c'est dit.
+  it('says when the activity history was rebuilt from incomplete records', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard()))
+    const plain = await openDashboard()
+    expect(plain.wrapper.find('[data-test="dashboard-streak-rebuilt"]').exists()).toBe(false)
+    plain.wrapper.unmount()
+
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard({
+      streak: { ...sampleDashboard().streak, rebuiltUntil: '2026-12-03' }
+    })))
+    const { wrapper } = await openDashboard()
+    expect(wrapper.get('[data-test="dashboard-streak-rebuilt"]').text())
+      .toBe('Your activity up to 3 December 2026 was rebuilt from incomplete records: some earlier days may be missing.')
+  })
+
   it('shows the error and retries', async () => {
     loginAs()
     fetchMock

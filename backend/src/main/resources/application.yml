@@ -220,6 +220,16 @@ app:
     # les états de révision qu'elle ne connaît pas) : intervalle de la vérification qui recharge les cartes et
     # rétablit les états depuis leur copie de secours (flashcard_review_state_backups) dès que des cartes ont disparu.
     repair-interval: ${FLASHCARDS_REPAIR_INTERVAL:PT5M}
+  time-zones:
+    # Story #113 : journal des jours d'apprentissage : le fuseau de l'apprenant lu en base est réutilisé pendant
+    # ce délai par chaque instance (pas de lecture supplémentaire à chaque action ; PT0S = lecture à chaque fois).
+    cache-ttl: ${TIME_ZONE_CACHE_TTL:PT5M}
+  activity:
+    # Story #113 : jour d'apprentissage dont l'écriture a échoué : gardé en mémoire et réessayé à cet intervalle.
+    retry-interval: ${LEARNING_DAYS_RETRY_INTERVAL:PT1M}
+    # Au démarrage, les jours des actions de cette période sont reconstitués depuis les traces des actions
+    # (tentatives, réponses, états de révision, lectures) : répare une écriture perdue (arrêt brutal). PT0S = off.
+    repair-window: ${LEARNING_DAYS_REPAIR_WINDOW:P2D}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.

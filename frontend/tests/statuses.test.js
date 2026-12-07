@@ -265,3 +265,11 @@ describe('content administration helpers (story #30)', async () => {
     expect(template[0].options.map((o) => o.label)).toHaveLength(3)
   })
 })
+
+describe('calendarDayLabel (story #113)', () => {
+  it('formats a calendar day without shifting it to another time zone', async () => {
+    const { calendarDayLabel } = await import('../src/components/statuses')
+    expect(calendarDayLabel('2026-12-03')).toBe('3 December 2026')
+    expect(calendarDayLabel('not a day')).toBe('not a day')
+  })
+})

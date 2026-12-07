@@ -185,7 +185,7 @@ public class ExamService {
         attempts.insert(new ExamAttempt(null, userId, courseId, now, graded.correct(), graded.total(),
                 graded.scorePercent(), graded.passed(), graded.corrections().stream()
                         .filter(c -> !c.correct()).map(ExamResult.Correction::questionId).toList(),
-                List.copyOf(drawn.questionIds())));
+                List.copyOf(drawn.questionIds()), givenAnswers(graded.corrections())));
         draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
         // Story #112 : les questions posées programment leurs flashcards (révision, pas nouvelle carte).
         Map<String, Boolean> answered = new LinkedHashMap<>();
@@ -198,6 +198,73 @@ public class ExamService {
         schedules.record(userId, courseId, history);
         return new ExamResult(graded.courseId(), graded.correct(), graded.total(), graded.scorePercent(),
                 graded.passThresholdPercent(), graded.passed(), graded.corrections(), validation, history);
+    }
+
+    /** Réponses données (telles que corrigées : texte tapé sans espaces de bord), dans l'ordre de correction. */
+    static List<ExamAttempt.GivenAnswer> givenAnswers(List<ExamResult.Correction> corrections) {
+        return corrections.stream().map(c -> new ExamAttempt.GivenAnswer(c.questionId(), c.answer())).toList();
+    }
+
+    /**
+     * Story #113 : correction de la DERNIÈRE tentative, reconstituée côté serveur à partir des réponses enregistrées
+     * dans {@code exam_attempts} (lien ouvert dans un autre onglet, navigateur rouvert). Score, total et réussite
+     * = ceux ENREGISTRÉS ; questions, bonnes réponses, explications et sections = contenu ACTUEL de la banque
+     * (question renommée suivie par {@code formerIds}, question retirée depuis omise). Pas de nouveau tirage, rien
+     * écrit ; mêmes 403/404 que l'examen (cours verrouillé, inconnu, sans examen).
+     *
+     * @throws ExamCorrectionNotFoundException aucune tentative, ou dernière tentative antérieure à la story #113
+     */
+    public LatestExamCorrection latestCorrection(String userId, String courseId) {
+        RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
+        CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap.current(), courseId);
+        ExamDefinition exam = bank.find(courseId).orElseThrow(ExamNotFoundException::new);
+        List<ExamAttempt> all = attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId);
+        if (all.isEmpty() || all.get(all.size() - 1).answers() == null) {
+            throw new ExamCorrectionNotFoundException();
+        }
+        ExamAttempt last = all.get(all.size() - 1).withCurrentIds(exam.currentIdsByFormerId());
+        Map<Integer, String> titles = readings.sectionTitles(courseId);
+        List<ExamResult.Correction> corrections = replay(exam, last, titles,
+                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order, title));
+        Map<String, ExamDefinition.Question> byId = new HashMap<>();
+        exam.questions().forEach(q -> byId.put(q.id(), q));
+        List<ExamResponse.QuestionView> questions = corrections.stream()
+                .map(c -> byId.get(c.questionId())).map(q -> ExamResponse.QuestionView.of(q, q.options())).toList();
+        Map<String, String> answers = new LinkedHashMap<>();
+        corrections.forEach(c -> answers.put(c.questionId(), c.answer() == null ? "" : c.answer()));
+        ExamHistory history = ExamHistory.of(all, clock.instant(), retryDelay);
+        ExamResult result = new ExamResult(courseId, last.correct(), last.total(), last.scorePercent(),
+                PASS_THRESHOLD_PERCENT, last.passed(), corrections, null, history);
+        return new LatestExamCorrection(new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT,
+                questions, history, exam.questions().size()), answers, result, last.attemptedAt());
+    }
+
+    /**
+     * Correction (pure) d'une tentative ENREGISTRÉE avec le contenu actuel de la banque : une correction par
+     * question posée encore présente, dans l'ordre de présentation ; une réponse devenue invalide (option retirée)
+     * est simplement fausse (jamais d'erreur 400 : la tentative est déjà corrigée et notée).
+     */
+    static List<ExamResult.Correction> replay(ExamDefinition exam, ExamAttempt attempt,
+                                              Map<Integer, String> sectionTitles,
+                                              ExamResult.LinkConfirmations confirmations) {
+        Map<String, ExamDefinition.Question> bank = new LinkedHashMap<>();
+        exam.questions().forEach(q -> bank.put(q.id(), q));
+        Map<String, String> given = attempt.answersById();
+        List<String> asked = attempt.questionIds() != null ? attempt.questionIds() : List.copyOf(given.keySet());
+        List<ExamResult.Correction> corrections = new ArrayList<>();
+        for (String id : new LinkedHashSet<>(asked)) {
+            ExamDefinition.Question q = bank.get(id);
+            if (q == null) {
+                continue;
+            }
+            String answer = given.get(id);
+            ExamResult.SectionLink section = q.section() != null && sectionTitles.containsKey(q.section())
+                    ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section()),
+                            confirmations.confirmed(q, q.section(), sectionTitles.get(q.section()))) : null;
+            corrections.add(new ExamResult.Correction(q.id(), answer, q.correctOptionId(), q.accepts(answer),
+                    q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null, section));
+        }
+        return corrections;
     }
 
     /** Tentatives dont les questions renommées depuis portent leur identifiant actuel (pur, story #100). */

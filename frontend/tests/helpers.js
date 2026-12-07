@@ -285,7 +285,7 @@ export function sampleDashboard(overrides = {}) {
     roadmapTitle: 'AI Engineer Roadmap',
     courses: { validatedCourses: 2, totalCourses: 5, percent: 40 },
     exams: { attempts: 3, passedAttempts: 2, coursesAttempted: 2, averageScorePercent: 73, averageBestScorePercent: 90 },
-    streak: { current: 3, longest: 5, activeToday: true, totalActiveDays: 9, lastActiveDay: '2026-12-06', week },
+    streak: { current: 3, longest: 5, activeToday: true, totalActiveDays: 9, lastActiveDay: '2026-12-06', week, rebuiltUntil: null },
     timeZone: 'Europe/Paris',
     flashcardsDue: 4,
     examReviewsDue: 1,

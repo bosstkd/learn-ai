@@ -17,9 +17,12 @@ import java.util.TreeSet;
  *   <li>{@code week} : les {@link #WEEK_DAYS} derniers jours (le plus ancien d'abord, aujourd'hui en dernier).</li>
  * </ul>
  * Les jours postérieurs à {@code today} (changement de fuseau) sont ignorés.
+ * {@code rebuiltUntil} (story #113) : dernier jour RECONSTITUÉ depuis des traces partielles ({@link LearningDay#rebuilt}),
+ * {@code null} si aucun : jusqu'à ce jour, des jours actifs peuvent manquer (séries peut-être plus courtes que la
+ * réalité) ; l'interface le signale.
  */
 public record LearningStreak(int current, int longest, boolean activeToday, int totalActiveDays,
-                             LocalDate lastActiveDay, List<DayActivity> week) {
+                             LocalDate lastActiveDay, List<DayActivity> week, LocalDate rebuiltUntil) {
 
     public static final int WEEK_DAYS = 7;
 
@@ -27,7 +30,13 @@ public record LearningStreak(int current, int longest, boolean activeToday, int 
     public record DayActivity(LocalDate day, boolean active) {
     }
 
+    /** Série sans jour reconstitué. */
     public static LearningStreak of(Collection<LocalDate> activeDays, LocalDate today) {
+        return of(activeDays, today, null);
+    }
+
+    /** Série ; {@code rebuiltUntil} postérieur à {@code today} est ignoré comme les jours actifs. */
+    public static LearningStreak of(Collection<LocalDate> activeDays, LocalDate today, LocalDate rebuiltUntil) {
         TreeSet<LocalDate> days = new TreeSet<>();
         for (LocalDate d : activeDays) {
             if (d != null && !d.isAfter(today)) {
@@ -55,6 +64,6 @@ public record LearningStreak(int current, int longest, boolean activeToday, int 
             week.add(new DayActivity(d, days.contains(d)));
         }
         return new LearningStreak(current, longest, activeToday, days.size(), days.isEmpty() ? null : days.last(),
-                List.copyOf(week));
+                List.copyOf(week), rebuiltUntil == null || rebuiltUntil.isAfter(today) ? null : rebuiltUntil);
     }
 }

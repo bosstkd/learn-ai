@@ -43,6 +43,7 @@ export const messages = {
     'dashboard.streak.week': 'Last 7 days',
     'dashboard.streak.active': 'active',
     'dashboard.streak.inactive': 'no activity',
+    'dashboard.streak.rebuilt': 'Your activity up to {date} was rebuilt from incomplete records: some earlier days may be missing.',
     'dashboard.flashcards.title': 'Cards to review',
     'dashboard.flashcards.due.one': '{count} card due today',
     'dashboard.flashcards.due.other': '{count} cards due today',

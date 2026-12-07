@@ -441,4 +441,33 @@ class ExamServiceTest {
         // Tirage aléatoire : sur plusieurs tentatives, toute la banque finit par être posée.
         assertThat(seen).hasSize(bank.size());
     }
+
+    /**
+     * Story #113 : correction d'une tentative ENREGISTRÉE avec la banque actuelle : ordre de présentation, question
+     * renommée suivie, question retirée omise, réponse devenue invalide simplement fausse (jamais d'erreur).
+     */
+    @Test
+    void aRecordedAttemptIsCorrectedAgainWithTheCurrentBank() {
+        List<Question> bank = new java.util.ArrayList<>(BANK);
+        Question q6 = BANK.get(5);
+        bank.set(5, new Question("q6-renamed", q6.prompt(), q6.options(), q6.correctOptionId(),
+                q6.explanation(), q6.type(), q6.acceptedAnswers(), 1, List.of("q6")));
+        bank.remove(7); // q8 retirée depuis
+        ExamDefinition exam = new ExamDefinition("c", bank);
+        ExamAttempt attempt = new ExamAttempt("x", "u", "c", T0, 2, 4, 50, false, List.of("q6", "q8"),
+                List.of("q2", "q6", "q8", "q1"), List.of(new ExamAttempt.GivenAnswer("q2", "a"),
+                new ExamAttempt.GivenAnswer("q6", "b"), new ExamAttempt.GivenAnswer("q8", "a"),
+                new ExamAttempt.GivenAnswer("q1", "z")));
+        List<ExamResult.Correction> corrections = ExamService.replay(exam,
+                attempt.withCurrentIds(exam.currentIdsByFormerId()), Map.of(1, "Intro"),
+                ExamResult.LinkConfirmations.NONE);
+        assertThat(corrections).extracting(ExamResult.Correction::questionId)
+                .containsExactly("q2", "q6-renamed", "q1");
+        assertThat(corrections).extracting(ExamResult.Correction::correct).containsExactly(true, false, false);
+        assertThat(corrections.get(1).answer()).isEqualTo("b");
+        assertThat(corrections.get(1).section()).isEqualTo(new ExamResult.SectionLink(1, "Intro"));
+        assertThat(corrections.get(2).answer()).isEqualTo("z"); // option inconnue : fausse, sans erreur
+        assertThat(ExamService.givenAnswers(corrections)).extracting(ExamAttempt.GivenAnswer::questionId)
+                .containsExactly("q2", "q6-renamed", "q1");
+    }
 }

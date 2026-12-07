@@ -281,6 +281,14 @@ export function submitPlacement(answers, roadmapId) {
 }
 
 /**
+ * Story #113 : correction de la DERNIÈRE tentative, conservée côté serveur : {exam, answers, result, attemptedAt}
+ * (même forme que la correction gardée par l'onglet). 404 s'il n'y en a pas (aucune tentative, ou plus ancienne).
+ */
+export function getLatestExamCorrection(courseId) {
+  return request(`exams/${encodeURIComponent(courseId)}/attempts/latest`, { method: 'GET' })
+}
+
+/**
  * Historique des tentatives d'examen d'un cours : {attempts, passedAttempts, bestScorePercent, lastScorePercent,
  * averageScorePercent, lastAttemptAt, reviewLevel, nextReviewAt, reviewDue, recent[]}. 404 si pas d'examen.
  */

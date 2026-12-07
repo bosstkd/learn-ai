@@ -159,7 +159,7 @@ class ExamIntegrationTest {
     private void waitOutRetryDelay() {
         attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
                 a.attemptedAt().minus(ExamHistory.RETRY_DELAY), a.correct(), a.total(), a.scorePercent(),
-                a.passed(), a.missedQuestionIds(), a.questionIds())).toList());
+                a.passed(), a.missedQuestionIds(), a.questionIds(), a.answers())).toList());
     }
 
     /** Réponses justes aux premières questions de la banque, SANS charger l'examen (cours verrouillé). */
@@ -360,6 +360,54 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.corrections[3].explanation").isNotEmpty())
                 .andExpect(jsonPath("$.validation").doesNotExist());
         assertThat(progress.findByUserId(userId)).isEmpty();
+    }
+
+    /**
+     * Story #113 : la correction n'est plus gardée seulement par l'onglet : les réponses données sont enregistrées
+     * dans la tentative et GET /api/exams/{id}/attempts/latest la réaffiche (autre onglet, navigateur rouvert),
+     * identique à celle renvoyée à l'envoi, sans nouveau tirage.
+     */
+    @Test
+    void theLatestCorrectionIsServedFromTheRecordedAnswers() throws Exception {
+        mvc.perform(get("/api/exams/python-basics/attempts/latest").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("No exam correction to show."));
+        List<String> asked = load("python-basics");
+        Map<String, String> given = answersFor("python-basics", asked, 2);
+        com.fasterxml.jackson.databind.JsonNode graded = json.readTree(submit("python-basics", given)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        ExamAttempt recorded = attempts.findAll().get(0);
+        assertThat(recorded.answers()).extracting(ExamAttempt.GivenAnswer::questionId)
+                .containsExactlyElementsOf(asked);
+        long drawsBefore = draws.count();
+
+        com.fasterxml.jackson.databind.JsonNode latest = json.readTree(mvc.perform(
+                        get("/api/exams/python-basics/attempts/latest").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(draws.count()).isEqualTo(drawsBefore); // aucun nouveau tirage
+        List<String> shown = new ArrayList<>();
+        latest.at("/exam/questions").forEach(q -> shown.add(q.get("id").asText()));
+        assertThat(shown).containsExactlyElementsOf(asked);
+        assertThat(latest.at("/exam/questions/0/options").size()).isPositive();
+        assertThat(latest.at("/exam/courseTitle").asText()).isNotBlank();
+        assertThat(latest.at("/result/corrections")).isEqualTo(graded.get("corrections"));
+        assertThat(latest.at("/result/correct").asInt()).isEqualTo(2);
+        assertThat(latest.at("/result/passed").asBoolean()).isFalse();
+        assertThat(latest.at("/result/history/attempts").asInt()).isEqualTo(1);
+        assertThat(latest.at("/attemptedAt").isTextual()).isTrue();
+        for (String id : asked) {
+            String expected = given.get(id).strip();
+            assertThat(latest.at("/answers/" + id).asText()).isEqualTo(expected);
+        }
+
+        // Tentative antérieure à l'enregistrement des réponses : rien à réafficher.
+        attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
+                a.attemptedAt(), a.correct(), a.total(), a.scorePercent(), a.passed(), a.missedQuestionIds(),
+                a.questionIds())).toList());
+        mvc.perform(get("/api/exams/python-basics/attempts/latest").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/exams/python-basics/attempts/latest")).andExpect(status().isUnauthorized());
     }
 
     @org.springframework.beans.factory.annotation.Autowired

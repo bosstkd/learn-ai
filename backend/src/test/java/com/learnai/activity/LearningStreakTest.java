@@ -60,4 +60,12 @@ class LearningStreakTest {
         assertThat(streak.totalActiveDays()).isEqualTo(1);
         assertThat(streak.lastActiveDay()).isEqualTo(TODAY);
     }
+
+    /** Story #113 : le dernier jour reconstitué depuis des traces partielles est signalé (jamais dans le futur). */
+    @Test
+    void theLastRebuiltDayIsReported() {
+        assertThat(LearningStreak.of(List.of(daysAgo(3)), TODAY).rebuiltUntil()).isNull();
+        assertThat(LearningStreak.of(List.of(daysAgo(3)), TODAY, daysAgo(3)).rebuiltUntil()).isEqualTo(daysAgo(3));
+        assertThat(LearningStreak.of(List.of(), TODAY, TODAY.plusDays(1)).rebuiltUntil()).isNull();
+    }
 }

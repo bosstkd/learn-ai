@@ -387,6 +387,12 @@ export function anchorScrollY(blocks, anchor) {
 }
 
 /** Jour de semaine abrégé d'une date « AAAA-MM-JJ » (jour civil, sans fuseau) : « Mon » (texte brut si invalide). */
+/** Jour civil `AAAA-MM-JJ` (sans fuseau) en anglais : « 3 December 2026 » (story #113). */
+export function calendarDayLabel(day) {
+  const d = new Date(`${day}T12:00:00`)
+  return Number.isNaN(d.getTime()) ? String(day) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
 export function weekdayLabel(day) {
   const d = new Date(`${day}T12:00:00`)
   return Number.isNaN(d.getTime()) ? String(day) : d.toLocaleDateString('en-GB', { weekday: 'short' })

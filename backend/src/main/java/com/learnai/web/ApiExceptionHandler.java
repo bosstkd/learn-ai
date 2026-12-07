@@ -96,6 +96,11 @@ public class ApiExceptionHandler {
                 .body(new ApiError(e.getMessage(), Map.of("password", "Password change required.")));
     }
 
+    @ExceptionHandler(com.learnai.exam.ExamCorrectionNotFoundException.class)
+    public ResponseEntity<ApiError> handleExamCorrectionNotFound(com.learnai.exam.ExamCorrectionNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));
+    }
+
     @ExceptionHandler(ExamNotFoundException.class)
     public ResponseEntity<ApiError> handleExamNotFound(ExamNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage(), Map.of()));

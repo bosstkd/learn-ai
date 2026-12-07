@@ -68,6 +68,9 @@
               <span class="streak-label">{{ weekdayLabel(d.day) }}</span>
             </li>
           </ol>
+          <p v-if="streak.rebuiltUntil" class="hint" data-test="dashboard-streak-rebuilt">
+            {{ t('dashboard.streak.rebuilt', { date: calendarDayLabel(streak.rebuiltUntil) }) }}
+          </p>
         </section>
 
         <section v-if="typeof dashboard.flashcardsDue === 'number'" class="dashboard-tile" data-test="dashboard-flashcards">
@@ -89,7 +92,7 @@
 import { computed, onMounted, ref } from 'vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { weekdayLabel } from '../components/statuses'
+import { calendarDayLabel, weekdayLabel } from '../components/statuses'
 import { t, tn } from '../i18n'
 
 const store = useRoadmapStore()

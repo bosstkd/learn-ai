@@ -1,5 +1,6 @@
-// Mise en page MOBILE des autres pages (story #110) dans un VRAI navigateur : profil, examen (questions puis
-// correction), révision des flashcards, administration et gestion du contenu (story #30), à 375 px (téléphone) et 1280 px (ordinateur). Page
+// Mise en page MOBILE des autres pages (story #110) dans un VRAI navigateur : tableau de bord (page d'accueil, story
+// #113), profil, examen (questions puis correction), révision des flashcards, administration et gestion du contenu
+// (story #30), à 375 px (téléphone) et 1280 px (ordinateur). Page
 // complète (App + vue, API bouchonnée, textes longs réalistes) : aucun débordement horizontal du document, aucun
 // élément visible hors de l'écran (sauf à l'intérieur d'une zone qui défile horizontalement, comme un bloc de
 // code), aucun bouton dont le libellé est coupé, texte lisible. Même méthode que RoadmapLayout.browser.test.js.
@@ -13,7 +14,7 @@ import App from '../src/App.vue'
 import { createAppRouter } from '../src/router'
 import '../src/style.css'
 import {
-  jsonResponse, loginAs, sampleExamResult, sampleFlashcards, samplePlacements, sampleRoadmap, sampleRoadmaps,
+  jsonResponse, loginAs, sampleDashboard, sampleExamResult, sampleFlashcards, samplePlacements, sampleRoadmap, sampleRoadmaps,
   sampleShortAnswerQuestion, sampleTrueFalseQuestion
 } from '../tests/helpers'
 
@@ -108,9 +109,23 @@ function contentCourse() {
   }
 }
 
+// Tableau de bord (story #113) : titre de roadmap long, grands nombres, toutes les tuiles et tous les messages.
+function longDashboard() {
+  const dashboard = sampleDashboard({
+    roadmapTitle: 'AI Engineer Roadmap: from Python foundations to production-grade retrieval-augmented generation',
+    courses: { validatedCourses: 123, totalCourses: 456, percent: 26 },
+    exams: { attempts: 1234, passedAttempts: 987, coursesAttempted: 99, averageScorePercent: 73, averageBestScorePercent: 90 },
+    flashcardsDue: 1234,
+    examReviewsDue: 56
+  })
+  dashboard.streak = { ...dashboard.streak, current: 365, longest: 1000, activeToday: false, rebuiltUntil: '2026-11-28' }
+  return dashboard
+}
+
 /** Réponses de l'API selon l'URL (GET) ou la méthode (POST). */
 function api(url, options = {}) {
   const path = String(url)
+  if (path.includes('/api/dashboard')) return jsonResponse(200, longDashboard())
   if (path.includes('/admin/courses/preview')) {
     return jsonResponse(200, { sections: [{ order: 1, title: `Choosing an approximate nearest neighbour index for ${LONG_CODE}`, markdown: `Text with \`${LONG_CODE}\`.`, wordCount: 3, readingMinutes: 1, keyTakeaways: ['One.', 'Two.', 'Three.'] }], readingMinutes: 1, practiceMinutes: 0 })
   }
@@ -197,6 +212,29 @@ async function expectReadableLayout(root, name, width) {
 }
 
 describe.each(WIDTHS)('pages layout at %i px', (width) => {
+  it('dashboard (story #113)', async () => {
+    const root = await open('/dashboard', width)
+    await vi.waitFor(() => expect(root.querySelector('[data-test="dashboard-courses-count"]')).not.toBeNull(), { timeout: 10000 })
+    for (const tile of ['dashboard-courses', 'dashboard-streak', 'dashboard-flashcards', 'dashboard-streak-rebuilt', 'dashboard-exam-reviews', 'dashboard-start-flashcards']) {
+      const el = root.querySelector(`[data-test="${tile}"]`)
+      expect(el, tile).not.toBeNull()
+      expect(el.getBoundingClientRect().width, tile).toBeGreaterThan(0)
+    }
+    // Les 7 jours de la semaine sont visibles, dans l'ordre, sur une seule ligne et sans se recouvrir.
+    const days = [...root.querySelectorAll('[data-test^="streak-day-"]')].map((d) => d.getBoundingClientRect())
+    expect(days).toHaveLength(7)
+    for (let i = 1; i < days.length; i++) {
+      expect(days[i].left, `day ${i}`).toBeGreaterThanOrEqual(days[i - 1].right - 1)
+      expect(Math.abs(days[i].top - days[0].top), `day ${i} wrapped`).toBeLessThanOrEqual(1)
+    }
+    // Barre de progression proportionnelle au pourcentage.
+    const bar = root.querySelector('[data-test="dashboard-courses"] [role="progressbar"]')
+    expect(bar.getAttribute('aria-valuenow')).toBe('26')
+    const fill = bar.querySelector('.progress-bar-fill').getBoundingClientRect().width / bar.getBoundingClientRect().width
+    expect(fill).toBeCloseTo(0.26, 1)
+    await expectReadableLayout(root, 'dashboard', width)
+  })
+
   it('profile', async () => {
     const root = await open('/profile', width)
     await vi.waitFor(() => expect(root.querySelector('[data-test="placement-ai-engineer"]')).not.toBeNull(), { timeout: 10000 })

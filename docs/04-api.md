@@ -346,7 +346,7 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
 
 - `courses` : mêmes valeurs que `progress` de `GET /api/roadmap` (positionnement compris).
 - `exams` : agrégation MongoDB des tentatives (`exam_attempts`) de l'apprenant sur les cours de la roadmap ; `averageScorePercent` = moyenne arrondie des scores de toutes les tentatives, `averageBestScorePercent` = moyenne des meilleurs scores par cours ; `null` sans tentative.
-- `streak` : jours d'apprentissage (`learning_days`, toutes roadmaps) ; `current` = jours consécutifs jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été fait aujourd'hui (`activeToday` faux) ; `week` = les 7 derniers jours, aujourd'hui en dernier ; `lastActiveDay` `null` si aucun.
+- `streak` : jours d'apprentissage (`learning_days`, toutes roadmaps) ; `current` = jours consécutifs jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été fait aujourd'hui (`activeToday` faux) ; `week` = les 7 derniers jours, aujourd'hui en dernier ; `lastActiveDay` `null` si aucun ; `rebuiltUntil` = dernier jour reconstitué à partir de traces partielles (activité antérieure au journal des jours, ou action dont l'écriture a été perdue puis réparée au démarrage), `null` si aucun : jusqu'à ce jour, des jours actifs peuvent manquer.
 - `flashcardsDue` : cartes à réviser aujourd'hui (comme `GET /api/reviews/due`) ; `examReviewsDue` : examens de cours validés à repasser (révision espacée).
 
 ## Positionnement : paramètre roadmapId
@@ -723,6 +723,27 @@ Historique des tentatives de l'apprenant connecté sur l'examen du cours, statis
 - `reviewDue` : `true` si `nextReviewAt` est passée (le cours figure alors dans `reviews` de `GET /api/roadmap`).
 - `retryDelaySeconds` : délai imposé après un échec, tel qu'il est configuré (`EXAM_RETRY_DELAY`, 600 par défaut ; 0 = aucun) ; l'interface l'affiche (« If you do not pass, you can try again after 10 minutes. ») au lieu d'une valeur figée.
 - `retryAvailableAt` : si la dernière tentative est un échec plus récent que ce délai, date à partir de laquelle l'examen peut être repassé ; `null` sinon (nouvelle tentative possible tout de suite).
+
+## GET /api/exams/{courseId}/attempts/latest
+
+Correction de la DERNIÈRE tentative de l'apprenant connecté, reconstituée par le serveur à partir des réponses enregistrées avec la tentative : l'interface l'affiche quand on revient à sa correction (`?correction=1`) depuis un autre onglet ou après avoir rouvert le navigateur. Aucun tirage, rien n'est écrit. Cookie de session requis ; mêmes 403/404 que `GET /api/exams/{courseId}` pour le cours (verrouillé, inconnu, sans examen), mais sans exiger la lecture des sections.
+
+```json
+{
+  "exam": { "courseId": "python-basics", "courseTitle": "Python Basics", "passThresholdPercent": 80, "questions": [ { "id": "q1", "prompt": "…", "options": [ { "id": "a", "label": "…" } ], "type": "CHOICE" } ], "history": { "attempts": 2 }, "questionBankSize": 12 },
+  "answers": { "q1": "a", "s1": "a list" },
+  "result": { "courseId": "python-basics", "correct": 3, "total": 5, "scorePercent": 60, "passThresholdPercent": 80, "passed": false, "corrections": [ { "questionId": "q1", "answer": "a", "correctOptionId": "b", "correct": false, "explanation": "…", "section": { "order": 2, "title": "…", "confirmed": false } } ], "validation": null, "history": { "attempts": 2 } },
+  "attemptedAt": "2026-12-06T10:00:00Z"
+}
+```
+
+- Score, total et réussite : ceux enregistrés lors de la correction.
+- Questions, bonnes réponses, explications et sections : contenu ACTUEL de la banque (une question renommée depuis est suivie par ses `formerIds`, une question retirée depuis est omise ; une réponse devenue invalide est simplement marquée fausse). Questions dans l'ordre de présentation de la tentative, options dans l'ordre de la banque.
+- `validation` toujours `null` (les étapes débloquées ne sont annoncées qu'à l'envoi).
+
+| Code | Cas | Corps |
+|---|---|---|
+| 404 | Aucune tentative, ou dernière tentative antérieure à l'enregistrement des réponses | `{ "message": "No exam correction to show.", "errors": {} }` |
 
 ## GET /api/reviews/due
 

@@ -263,8 +263,11 @@ async function load({ afterConflict = false } = {}) {
   stopTicker()
   reset()
   restored.value = false
-  // Story #27 : retour depuis une section du cours => la correction conservée, sans nouveau tirage.
-  const saved = route.query.correction === '1' && !afterConflict ? readCorrection(auth.user?.id, courseId.value) : null
+  // Story #27 : retour depuis une section du cours => la correction conservée, sans nouveau tirage : celle de
+  // l'onglet (sans requête), sinon (story #113 : autre onglet, navigateur rouvert) celle enregistrée par le serveur.
+  const wanted = route.query.correction === '1' && !afterConflict
+  let saved = wanted ? readCorrection(auth.user?.id, courseId.value) : null
+  if (wanted && !saved) saved = await serverCorrection()
   if (saved) {
     exam.value = saved.exam
     Object.assign(answers, saved.answers)
@@ -287,6 +290,19 @@ async function load({ afterConflict = false } = {}) {
     }
   } finally {
     loading.value = false
+  }
+}
+
+// Correction de la dernière tentative enregistrée par le serveur ; null si aucune (404) ou en cas d'erreur : l'examen
+// est alors chargé normalement.
+async function serverCorrection() {
+  try {
+    const saved = await api.getLatestExamCorrection(courseId.value)
+    if (!saved?.exam?.questions || !Array.isArray(saved?.result?.corrections)) return null
+    saveCorrection(auth.user?.id, courseId.value, saved)
+    return { exam: saved.exam, answers: saved.answers ?? {}, result: saved.result }
+  } catch {
+    return null
   }
 }
 

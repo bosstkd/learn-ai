@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 /**
  * Tableau de bord (story #29) : assemble la progression de la roadmap ({@link RoadmapService#progressOf}, 2
  * lectures + structure en cache), l'agrégation des tentatives d'examen ({@link ExamStatistics}, 1 agrégation), les
- * jours d'apprentissage ({@link LearningActivity#activeDays}, 1 lecture indexée) réduits en série
+ * jours d'apprentissage ({@link LearningActivity#history}, 1 lecture indexée) réduits en série
  * ({@link LearningStreak#of}), les flashcards dues ({@link FlashcardRoadmapState}, 1 lecture) et les révisions
  * d'examen dues (1 lecture) ; ces deux dernières seulement si un cours est validé.
  */
@@ -58,7 +58,8 @@ public class DashboardService {
                 .flatMap(s -> s.courses().stream()).map(RoadmapResponse.CourseView::id).toList();
         List<String> validated = RoadmapService.validatedCourseIds(roadmap);
         LocalDate today = LocalDate.ofInstant(clock.instant(), zone.zone());
-        LearningStreak streak = LearningStreak.of(activity.activeDays(userId), today);
+        LearningActivity.History history = activity.history(userId);
+        LearningStreak streak = LearningStreak.of(history.days(), today, history.rebuiltUntil());
         int flashcardsDue = validated.isEmpty() ? 0 : flashcards.session(userId, validated, zone).cards().size();
         int examReviewsDue = validated.isEmpty() ? 0 : reviews.dueReviews(userId, validated).size();
         return new Dashboard(roadmap.id(), roadmap.title(), roadmap.progress(), exams.summary(userId, courseIds),

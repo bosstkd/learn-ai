@@ -12,7 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Examen de fin de cours (authentifié) : 404 cours ou examen inconnu, 403 cours verrouillé ou sections non lues.
  * Routes (story #22) : {@code GET /api/exams/{courseId}} (tirage), {@code POST /api/exams/{courseId}/attempts}
- * (correction), {@code GET /api/exams/{courseId}/attempts} (historique).
+ * (correction), {@code GET /api/exams/{courseId}/attempts} (historique), {@code GET /api/exams/{courseId}/attempts/latest}
+ * (correction de la dernière tentative, story #113).
  */
 @RestController
 public class ExamController {
@@ -33,6 +34,13 @@ public class ExamController {
     @GetMapping("/api/exams/{courseId}/attempts")
     public ExamHistory history(@AuthenticationPrincipal String userId, @PathVariable String courseId) {
         return examService.history(userId, courseId);
+    }
+
+    /** Correction de la dernière tentative (story #113) ; 404 {@code No exam correction to show.} s'il n'y en a pas. */
+    @GetMapping("/api/exams/{courseId}/attempts/latest")
+    public LatestExamCorrection latestCorrection(@AuthenticationPrincipal String userId,
+                                                 @PathVariable String courseId) {
+        return examService.latestCorrection(userId, courseId);
     }
 
     /**
