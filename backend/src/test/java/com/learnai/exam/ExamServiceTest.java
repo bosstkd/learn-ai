@@ -183,21 +183,48 @@ class ExamServiceTest {
     }
 
     @Test
-    void missedQuestionsComeFirstThenNeverAskedThenTheLeastRecentlyAsked() {
+    void theQuestionsOfTheLastAttemptComeLastThenMissedThenNeverAskedThenTheLeastRecentlyAsked() {
         List<ExamAttempt> history = List.of(
                 asked(0, List.of("q1", "q2", "q3", "q4"), List.of()),
                 asked(10, List.of("q5", "q6", "q7", "q8"), List.of("q6")));
         for (long seed = 0; seed < 20; seed++) {
+            // Story #42 : aucune question de la dernière tentative (même ratée) tant que la banque le permet.
             List<String> drawn = ids(ExamService.draw(BANK, history, 4, new java.util.Random(seed)));
-            assertThat(drawn.get(0)).isEqualTo("q6");
-            assertThat(drawn.subList(1, 4)).isSubsetOf("q1", "q2", "q3", "q4"); // les moins récentes
+            assertThat(drawn).containsExactlyInAnyOrder("q1", "q2", "q3", "q4");
         }
         List<ExamAttempt> partial = List.of(asked(0, List.of("q1", "q2", "q3", "q4"), List.of()));
         assertThat(ids(ExamService.draw(BANK, partial, 4, new java.util.Random(3))))
                 .containsExactlyInAnyOrder("q5", "q6", "q7", "q8"); // jamais posées
+        // Ratée deux tentatives plus tôt : reposée en premier, avant les jamais posées.
+        List<ExamAttempt> older = List.of(
+                asked(0, List.of("q1", "q2"), List.of("q2")),
+                asked(40, List.of("q3", "q4"), List.of()));
+        for (long seed = 0; seed < 20; seed++) {
+            List<String> drawn = ids(ExamService.draw(BANK, older, 4, new java.util.Random(seed)));
+            assertThat(drawn.get(0)).isEqualTo("q2");
+            assertThat(drawn).doesNotContain("q3", "q4", "q1");
+        }
+        // Banque trop petite : les questions de la dernière tentative reviennent, ratées d'abord.
+        List<ExamAttempt> small = List.of(asked(0, List.of("q1", "q2", "q3", "q4", "q5", "q6"), List.of("q5")));
+        for (long seed = 0; seed < 20; seed++) {
+            List<String> drawn = ids(ExamService.draw(BANK, small, 4, new java.util.Random(seed)));
+            assertThat(drawn.subList(0, 3)).containsExactlyInAnyOrder("q7", "q8", "q5");
+            assertThat(drawn.get(0)).isIn("q7", "q8");
+        }
     }
 
-    /** Story #100 : une question renommée depuis la dernière tentative garde sa priorité « ratée ». */
+    @Test
+    void theQuestionsAskedLastTimeAndTheQuestionsMissedWhenLastAskedAreKnown() {
+        List<ExamAttempt> history = List.of(
+                asked(0, List.of("q1", "q2"), List.of("q1", "q2")),
+                asked(10, List.of("q2", "q3"), List.of("q3")));
+        assertThat(ExamService.askedLastTime(history)).containsExactlyInAnyOrder("q2", "q3");
+        assertThat(ExamService.askedLastTime(List.of())).isEmpty();
+        // q2 ratée puis réussie : n'est plus « ratée » ; q1 n'a pas été reposée depuis son échec.
+        assertThat(ExamService.missedBefore(history)).containsExactlyInAnyOrder("q1", "q3");
+    }
+
+    /** Story #100 : une question renommée depuis une tentative garde son historique. */
     @Test
     void aQuestionRenamedSinceTheLastAttemptKeepsItsHistory() {
         List<Question> renamedBank = new java.util.ArrayList<>(BANK);
@@ -206,16 +233,16 @@ class ExamServiceTest {
                 q6.explanation(), q6.type(), q6.acceptedAnswers(), q6.section(), List.of("q6")));
         ExamDefinition renamed = new ExamDefinition("c", renamedBank);
         List<ExamAttempt> history = List.of(
-                asked(0, List.of("q1", "q2", "q3", "q4"), List.of()),
-                asked(10, List.of("q5", "q6", "q7", "q8"), List.of("q6")));
+                asked(0, List.of("q5", "q6", "q7", "q8"), List.of("q6")),
+                asked(10, List.of("q1", "q2", "q3", "q4"), List.of()));
         List<ExamAttempt> current = ExamService.withCurrentIds(history, renamed);
-        assertThat(current.get(1).questionIds()).containsExactly("q5", "q6-renamed", "q7", "q8");
-        assertThat(current.get(1).missedQuestionIds()).containsExactly("q6-renamed");
-        assertThat(ExamHistory.missedLastTime(current)).containsExactly("q6-renamed");
+        assertThat(current.get(0).questionIds()).containsExactly("q5", "q6-renamed", "q7", "q8");
+        assertThat(current.get(0).missedQuestionIds()).containsExactly("q6-renamed");
+        assertThat(ExamService.missedBefore(current)).containsExactly("q6-renamed");
         for (long seed = 0; seed < 20; seed++) {
             List<String> drawn = ids(ExamService.draw(renamedBank, current, 4, new java.util.Random(seed)));
-            assertThat(drawn.get(0)).isEqualTo("q6-renamed");
-            assertThat(drawn.subList(1, 4)).isSubsetOf("q1", "q2", "q3", "q4"); // pas « jamais posée »
+            assertThat(drawn.get(0)).isEqualTo("q6-renamed"); // ratée, pas « jamais posée »
+            assertThat(drawn).containsExactlyInAnyOrder("q5", "q6-renamed", "q7", "q8");
         }
         assertThat(ExamService.withCurrentIds(history, EXAM)).isSameAs(history); // aucun renommage
     }
@@ -225,8 +252,12 @@ class ExamServiceTest {
         ExamAttempt legacy = new ExamAttempt(null, "u", "c", T0, 3, 4, 75, true, List.of("q2"));
         assertThat(legacy.questionIds()).isNull();
         List<String> drawn = ids(ExamService.draw(BANK, List.of(legacy), 4, new java.util.Random(5)));
-        assertThat(drawn.get(0)).isEqualTo("q2");
-        assertThat(drawn).hasSize(4).doesNotHaveDuplicates();
+        assertThat(drawn).hasSize(4).doesNotHaveDuplicates().doesNotContain("q2");
+        ExamAttempt newer = asked(10, List.of("q5", "q6", "q7", "q8"), List.of());
+        for (long seed = 0; seed < 10; seed++) {
+            assertThat(ids(ExamService.draw(BANK, List.of(legacy, newer), 4, new java.util.Random(seed))).get(0))
+                    .isEqualTo("q2");
+        }
     }
 
     @Test
@@ -325,11 +356,18 @@ class ExamServiceTest {
                     new java.util.Random(seed + 100)));
             assertThat(second).doesNotContainAnyElementsOf(first);
         }
-        // Questions ratées toujours reposées, même avec la garantie de type.
+        // Story #42 : après un échec, la tentative suivante n'en reprend aucune question (banque de 10 = 2 passages).
         List<ExamAttempt> history = List.of(asked(0, List.of("q1", "q2", "q3", "q4", "s1"), List.of("q1", "q2")));
         for (long seed = 0; seed < 20; seed++) {
             assertThat(ids(ExamService.draw(bank, history, 5, new java.util.Random(seed))))
-                    .contains("q1", "q2", "s2");
+                    .containsExactlyInAnyOrder("q5", "q6", "q7", "q8", "s2");
+        }
+        // Et la suivante repose d'abord les questions ratées à l'avant-dernière.
+        List<ExamAttempt> twice = List.of(history.get(0),
+                asked(40, List.of("q5", "q6", "q7", "q8", "s2"), List.of("q5", "q6", "q7")));
+        for (long seed = 0; seed < 20; seed++) {
+            assertThat(ids(ExamService.draw(bank, twice, 5, new java.util.Random(seed))))
+                    .contains("q1", "q2", "s1").doesNotContain("s2");
         }
     }
 

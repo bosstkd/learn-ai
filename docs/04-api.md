@@ -681,14 +681,14 @@ L'examen n'est accessible qu'une fois **toutes les sections du cours lues** (voi
 
 Un cours déjà validé (par examen ou positionnement) reste accessible sans cette condition (révisions espacées). Un cours sans contenu rédigé n'a aucune section à lire.
 
-Seuil et délai : l'examen est réussi à partir de **80 %** de bonnes réponses (`passThresholdPercent`, soit 4 sur 5). Après un **échec**, l'examen ne peut être repassé qu'au bout du délai configuré (`EXAM_RETRY_DELAY`, **10 minutes** par défaut ; valeur renvoyée dans `history.retryDelaySeconds`) : pendant ce délai, ce `GET` (comme l'envoi) répond 429 avec l'en-tête `Retry-After` (secondes restantes, arrondi supérieur) et la fin du délai ; aucun tirage n'est fait. Après une réussite, aucun délai.
+Seuil et délai : l'examen est réussi à partir de **80 %** de bonnes réponses (`passThresholdPercent`, soit 4 sur 5). Après un **échec**, l'examen ne peut être repassé qu'au bout du délai configuré (`EXAM_RETRY_DELAY`, **30 minutes** par défaut ; valeur renvoyée dans `history.retryDelaySeconds`) : pendant ce délai, ce `GET` (comme l'envoi) répond 429 avec l'en-tête `Retry-After` (secondes restantes, arrondi supérieur) et la fin du délai ; aucun tirage n'est fait. Après une réussite, aucun délai.
 
 ```json
 { "message": "Please wait before retaking this exam: review the course in the meantime.", "errors": {},
-  "retryAvailableAt": "2026-12-03T14:10:00Z" }
+  "retryAvailableAt": "2026-12-03T14:30:00Z" }
 ```
 
-Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répondre par l'identifiant de l'option), `TRUE_FALSE` (affirmation à juger, `options` = `[{id: "true", label: "True"}, {id: "false", label: "False"}]` dans un ordre tiré au hasard, répondre `true` ou `false`) et `SHORT_ANSWER` (réponse tapée de quelques mots, `options` vide, `maxAnswerLength` = 200 caractères). Chaque appel TIRE 5 questions dans la banque de l'examen (12 questions par cours : 8 choix uniques, 2 vrai/faux, 2 réponses courtes), avec chaque type à proportion de sa part dans la banque et au moins une fois (1 réponse courte, 1 vrai/faux et 3 choix uniques) : d'abord celles ratées à la tentative précédente, puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
+Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répondre par l'identifiant de l'option), `TRUE_FALSE` (affirmation à juger, `options` = `[{id: "true", label: "True"}, {id: "false", label: "False"}]` dans un ordre tiré au hasard, répondre `true` ou `false`) et `SHORT_ANSWER` (réponse tapée de quelques mots, `options` vide, `maxAnswerLength` = 200 caractères). Chaque appel TIRE 5 questions dans la banque de l'examen (12 questions par cours : 8 choix uniques, 2 vrai/faux, 2 réponses courtes), avec chaque type à proportion de sa part dans la banque et au moins une fois (1 réponse courte, 1 vrai/faux et 3 choix uniques)  : une nouvelle tentative pose des questions **différentes** de la tentative précédente quand la banque le permet (les questions de la dernière tentative, même ratées, passent en dernier) ; parmi les autres, d'abord celles ratées la dernière fois qu'elles ont été posées (présentées en premier), puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Avec 12 questions et 5 par tentative, deux tentatives successives n'ont aucune question commune. Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
 
 ```json
 {
@@ -705,13 +705,15 @@ Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répo
   ],
   "history": { "attempts": 0, "passedAttempts": 0, "bestScorePercent": null, "lastScorePercent": null,
     "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
-    "reviewDue": false, "recent": [], "retryAvailableAt": null, "retryDelaySeconds": 600 },
-  "questionBankSize": 12
+    "reviewDue": false, "recent": [], "retryAvailableAt": null, "retryDelaySeconds": 1800 },
+  "questionBankSize": 12,
+  "repeatedQuestions": 0
 }
 ```
 
 - `history` : historique des tentatives de l'apprenant (voir `GET /api/exams/{courseId}/attempts`).
 - `questionBankSize` : nombre de questions de la banque dans laquelle `questions` a été tiré.
+- `repeatedQuestions` : nombre de questions tirées qui avaient déjà été posées à la dernière tentative (0 = toutes différentes, ou première tentative ; plus de 0 seulement si la banque est trop petite pour les éviter).
 
 ## POST /api/exams/{courseId}/attempts
 
@@ -764,7 +766,7 @@ Historique des tentatives de l'apprenant connecté sur l'examen du cours, statis
 - `recent` : les 10 dernières tentatives, de la plus récente à la plus ancienne.
 - `reviewLevel` (0 à 7) et `nextReviewAt` : répétition espacée. Une réussite faite à l'échéance (ou la première) fait monter d'un niveau et programme la révision suivante 1, 3, 7, 14, 30, 60 puis 120 jours plus tard ; repasser l'examen avant l'échéance ne change rien ; un échec après une réussite ramène au niveau 0 et programme une révision le lendemain. `nextReviewAt` est `null` tant que l'examen n'a jamais été réussi.
 - `reviewDue` : `true` si `nextReviewAt` est passée (le cours figure alors dans `reviews` de `GET /api/roadmap`).
-- `retryDelaySeconds` : délai imposé après un échec, tel qu'il est configuré (`EXAM_RETRY_DELAY`, 600 par défaut ; 0 = aucun) ; l'interface l'affiche (« If you do not pass, you can try again after 10 minutes. ») au lieu d'une valeur figée.
+- `retryDelaySeconds` : délai imposé après un échec, tel qu'il est configuré (`EXAM_RETRY_DELAY`, 1800 par défaut ; 0 = aucun) ; l'interface l'affiche (« If you do not pass, you can try again after 30 minutes. ») au lieu d'une valeur figée.
 - `retryAvailableAt` : si la dernière tentative est un échec plus récent que ce délai, date à partir de laquelle l'examen peut être repassé ; `null` sinon (nouvelle tentative possible tout de suite).
 
 ## GET /api/exams/{courseId}/attempts/latest

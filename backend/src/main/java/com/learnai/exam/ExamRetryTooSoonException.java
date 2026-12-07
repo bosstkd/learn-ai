@@ -6,7 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Examen redemandé (ou envoyé) moins de {@code app.exams.retry-delay} (10 minutes) après un échec (story #23) :
+ * Examen redemandé (ou envoyé) moins de {@code app.exams.retry-delay} (30 minutes par défaut) après un échec (story #23) :
  * 429 + {@code Retry-After} ; {@code retryAvailableAt} = date à partir de laquelle il peut être repassé.
  */
 public class ExamRetryTooSoonException extends CodedException {

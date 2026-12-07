@@ -383,7 +383,20 @@ describe('ExamView', () => {
 
     expect(wrapper.get('[data-test="exam-attempts"]').text()).toBe('2 attempts · best 100% · last 50%')
     expect(wrapper.get('[data-test="exam-next-review"]').text()).toBe('Next review: 3 December 2026')
-    expect(wrapper.find('[data-test="exam-missed-first"]').exists()).toBe(true)
+    // Story #42 : l'API a tiré d'autres questions que la dernière fois.
+    expect(wrapper.get('[data-test="exam-different-questions"]').text()).toContain('different questions from your last one')
+    expect(wrapper.find('[data-test="exam-repeated-questions"]').exists()).toBe(false)
+  })
+
+  it('says when the question bank is too small to avoid the questions of the last attempt', async () => {
+    const history = { attempts: 1, passedAttempts: 0, bestScorePercent: 40, lastScorePercent: 40, averageScorePercent: 40,
+      reviewLevel: 0, nextReviewAt: null, reviewDue: false,
+      recent: [{ attemptedAt: '2026-12-02T10:00:00Z', correct: 2, total: 5, scorePercent: 40, passed: false }] }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam({ history, repeatedQuestions: 2 })))
+    const { wrapper } = await openExam()
+    expect(wrapper.get('[data-test="exam-repeated-questions"]').text())
+      .toBe('2 questions from your last attempt come back: the question bank is too small to avoid them.')
+    expect(wrapper.find('[data-test="exam-different-questions"]').exists()).toBe(false)
   })
 
   it('shows no history before the first attempt, then the planned review after a pass', async () => {
@@ -395,7 +408,7 @@ describe('ExamView', () => {
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper } = await openExam()
     expect(wrapper.find('[data-test="exam-history"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="exam-missed-first"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="exam-different-questions"]').exists()).toBe(false)
 
     await answer(wrapper, { q1: 'a', q2: 'a' })
     expect(wrapper.get('[data-test="exam-attempts"]').text()).toBe('1 attempt · best 100% · last 100%')
@@ -462,7 +475,7 @@ describe('ExamView', () => {
 
   describe('after a failed attempt', () => {
     const NOW = new Date('2026-12-03T14:00:00Z')
-    const RETRY_AT = '2026-12-03T14:10:00Z'
+    const RETRY_AT = '2026-12-03T14:30:00Z' // story #42 : 30 min après l'échec
     const failedHistory = {
       attempts: 2, passedAttempts: 0, bestScorePercent: 60, lastScorePercent: 40, averageScorePercent: 50,
       reviewLevel: 0, nextReviewAt: null, reviewDue: false, retryAvailableAt: RETRY_AT,
@@ -479,7 +492,7 @@ describe('ExamView', () => {
 
     afterEach(() => vi.useRealTimers())
 
-    it('disables "Try again" until the ten-minute delay is over', async () => {
+    it('disables "Try again" until the thirty-minute delay is over', async () => {
       fetchMock
         .mockReturnValueOnce(jsonResponse(200, sampleExam()))
         .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false, { history: failedHistory })))
@@ -487,10 +500,10 @@ describe('ExamView', () => {
       const { wrapper } = await openExam()
       await answer(wrapper, { q1: 'a', q2: 'b' })
 
-      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toMatch(/^You can try again in 10 minutes \(at \d\d:\d\d\)/)
+      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toMatch(/^You can try again in 30 minutes \(at \d\d:\d\d\)/)
       expect(wrapper.get('[data-test="exam-retry"]').attributes('disabled')).toBeDefined()
 
-      vi.advanceTimersByTime(9 * 60 * 1000 + 30 * 1000)
+      vi.advanceTimersByTime(29 * 60 * 1000 + 30 * 1000)
       await flushPromises()
       expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toContain('in 1 minute (at')
 
@@ -505,7 +518,7 @@ describe('ExamView', () => {
 
     it('shows the waiting time and the attempt history when the exam is reopened too early (429)', async () => {
       fetchMock
-        .mockReturnValueOnce(jsonResponse(429, { message: 'Please wait before retaking this exam: review the course in the meantime.', errors: {}, retryAvailableAt: RETRY_AT }, { 'Retry-After': '600' }))
+        .mockReturnValueOnce(jsonResponse(429, { message: 'Please wait before retaking this exam: review the course in the meantime.', errors: {}, retryAvailableAt: RETRY_AT }, { 'Retry-After': '1800' }))
         .mockReturnValueOnce(jsonResponse(200, failedHistory))
         .mockReturnValueOnce(jsonResponse(200, sampleExam()))
       const { wrapper } = await openExam()
@@ -513,14 +526,14 @@ describe('ExamView', () => {
       expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics/attempts')
       expect(wrapper.find('[data-test="exam-error"]').exists()).toBe(false)
       expect(wrapper.get('[data-test="exam-cooldown"]').text()).toContain('Take a short break')
-      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toContain('in 10 minutes')
+      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toContain('in 30 minutes')
       expect(wrapper.find('[data-test="exam-start"]').exists()).toBe(false)
       expect(wrapper.get('[data-test="attempt-0"] [data-test="attempt-score"]').text()).toBe('40% (2/5)')
       expect(wrapper.get('[data-test="attempt-0"] [data-test="attempt-outcome"]').text()).toBe('not passed')
       expect(wrapper.get('[data-test="attempt-1"] [data-test="attempt-date"]').text()).toContain('2 December 2026')
       expect(wrapper.get('[data-test="attempt-1"] time').attributes('datetime')).toBe('2026-12-02T09:30:00Z')
 
-      vi.advanceTimersByTime(10 * 60 * 1000)
+      vi.advanceTimersByTime(30 * 60 * 1000)
       await flushPromises()
       expect(wrapper.get('[data-test="exam-cooldown-over"]').exists()).toBe(true)
       await wrapper.get('[data-test="exam-start"]').trigger('click')

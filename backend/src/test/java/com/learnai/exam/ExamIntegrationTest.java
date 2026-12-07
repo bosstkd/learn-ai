@@ -595,11 +595,11 @@ class ExamIntegrationTest {
     }
 
     @Test
-    void aFailedExamCanBeRetakenOnlyTenMinutesLater() throws Exception {
+    void aFailedExamCanBeRetakenOnlyThirtyMinutesLater() throws Exception {
         submit("python-basics", answers("python-basics", 2)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.passed").value(false))
                 .andExpect(jsonPath("$.history.retryAvailableAt").isNotEmpty())
-                .andExpect(jsonPath("$.history.retryDelaySeconds").value(600));
+                .andExpect(jsonPath("$.history.retryDelaySeconds").value(1800)); // story #42 : 30 min
         java.time.Instant failedAt = attempts.findAll().get(0).attemptedAt();
 
         String retryAfter = mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
@@ -608,7 +608,7 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.retryAvailableAt").value(failedAt.plus(ExamHistory.RETRY_DELAY).toString()))
                 .andExpect(jsonPath("$.errors").isEmpty())
                 .andReturn().getResponse().getHeader("Retry-After");
-        assertThat(Long.parseLong(retryAfter)).isBetween(500L, 600L);
+        assertThat(Long.parseLong(retryAfter)).isBetween(1700L, 1800L);
         assertThat(draws.findAll()).isEmpty(); // aucun tirage pendant le délai
         // L'historique reste consultable et annonce la fin du délai.
         mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
@@ -677,17 +677,34 @@ class ExamIntegrationTest {
         assertThat(attempts.findAll()).isEmpty();
     }
 
+    /** Story #42 : après un échec, la tentative suivante pose d'autres questions ; l'historique est conservé. */
     @Test
-    void questionsMissedLastTimeComeFirst() throws Exception {
+    void aRetakeAfterAFailureAsksDifferentQuestionsThenBringsBackTheMissedOnes() throws Exception {
         List<String> first = load("python-basics");
         submit("python-basics", answersFor("python-basics", first, 3)).andExpect(status().isOk()); // 4e, 5e ratées
         Set<String> missed = Set.of(first.get(3), first.get(4));
         waitOutRetryDelay();
         for (int i = 0; i < 5; i++) {
-            List<String> next = load("python-basics");
-            assertThat(next).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT);
-            assertThat(Set.copyOf(next.subList(0, 2))).isEqualTo(missed);
+            com.fasterxml.jackson.databind.JsonNode exam = json.readTree(mvc.perform(get("/api/exams/python-basics")
+                    .cookie(Sessions.cookie(token))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.repeatedQuestions").value(0))
+                    .andExpect(jsonPath("$.history.attempts").value(1))
+                    .andReturn().getResponse().getContentAsString());
+            List<String> next = new ArrayList<>();
+            exam.get("questions").forEach(q -> next.add(q.get("id").asText()));
+            assertThat(next).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT).doesNotContainAnyElementsOf(first);
         }
+        List<String> second = load("python-basics");
+        submit("python-basics", answersFor("python-basics", second, 2)).andExpect(status().isOk());
+        waitOutRetryDelay();
+        List<String> third = load("python-basics");
+        assertThat(Set.copyOf(third.subList(0, 2))).isEqualTo(missed); // ratées à l'avant-dernière, en premier
+        assertThat(third).doesNotContainAnyElementsOf(second);
+        mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attempts").value(2))
+                .andExpect(jsonPath("$.recent[0].scorePercent").value(40))
+                .andExpect(jsonPath("$.recent[1].scorePercent").value(60));
     }
 
     // --- Banque de questions : tirage conservé, envoi lié au tirage (story #88) ---

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -40,8 +41,9 @@ import org.springframework.stereotype.Service;
  * <p>
  * Banque de questions LUE EN BASE ({@link ExamBank}, collection {@code exam_questions}, écrite au démarrage depuis
  * les fichiers d'examen par {@link ExamBankSeeder}) ; chaque chargement TIRE {@link ExamDefinition#questionsPerAttempt()} questions
- * ({@link #draw}) : d'abord celles ratées à la dernière tentative, puis celles jamais posées à l'apprenant, puis
- * les moins récemment posées. Le tirage est conservé ({@link ExamDraw}, collection {@code exam_draws}) : l'envoi
+ * ({@link #draw}) : story #42, celles de la dernière tentative en dernier (questions différentes quand la banque le
+ * permet) ; avant elles, les ratées lors de leur dernier passage, puis les jamais posées, puis les moins récemment
+ * posées. Le tirage est conservé ({@link ExamDraw}, collection {@code exam_draws}) : l'envoi
  * doit répondre exactement à ces questions (sinon 409 {@link StaleExamException}), et il est oublié après la
  * correction.
  * <p>
@@ -51,7 +53,7 @@ import org.springframework.stereotype.Service;
  * options est mélangé à chaque chargement.
  * <p>
  * Délai après un échec (story #23) : tant que la dernière tentative est un échec datant de moins de
- * {@code app.exams.retry-delay} (env {@code EXAM_RETRY_DELAY}, défaut PT10M), le chargement ET l'envoi sont
+ * {@code app.exams.retry-delay} (env {@code EXAM_RETRY_DELAY}, défaut PT30M, story #42), le chargement ET l'envoi sont
  * refusés (429 {@link ExamRetryTooSoonException}, aucun tirage ni tentative enregistrés).
  */
 @Service
@@ -91,7 +93,7 @@ public class ExamService {
     public ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                        ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
                        CourseReadingService readings, CourseReviews reviews, Clock clock,
-                       @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay, LearningActivity activity,
+                       @Value("${app.exams.retry-delay:PT30M}") Duration retryDelay, LearningActivity activity,
                        ApplicationEventPublisher events) {
         this(bank, roadmapService, progressService, attempts, draws, schedules, readings, reviews, clock,
                 new Random(), retryDelay, activity, events);
@@ -133,13 +135,14 @@ public class ExamService {
         ExamHistory history = requireRetryAllowed(previous, now);
         // Story #100 : une question renommée depuis une tentative garde sa priorité (ratée, déjà posée).
         List<ExamAttempt> asked = withCurrentIds(previous, exam);
-        List<ExamResponse.QuestionView> questions = presentationOrder(
-                draw(exam.questions(), asked, exam.questionsPerAttempt(), random),
-                Set.copyOf(ExamHistory.missedLastTime(asked)), random);
+        List<ExamDefinition.Question> drawn = draw(exam.questions(), asked, exam.questionsPerAttempt(), random);
+        List<ExamResponse.QuestionView> questions = presentationOrder(drawn, missedBefore(asked), random);
         draws.save(new ExamDraw(ExamDraw.key(userId, courseId), userId, courseId,
                 questions.stream().map(ExamResponse.QuestionView::id).toList(), now));
+        Set<String> lastTime = askedLastTime(asked);
+        int repeated = (int) drawn.stream().filter(q -> lastTime.contains(q.id())).count();
         return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT, questions,
-                history, exam.questions().size());
+                history, exam.questions().size(), repeated);
     }
 
     /** Historique des tentatives ; 429 si la dernière est un échec trop récent (story #23). */
@@ -276,25 +279,26 @@ public class ExamService {
     }
 
     /**
-     * Tirage (fonction pure pour un générateur donné) de {@code count} questions de la banque : d'abord celles
-     * ratées à la dernière tentative (rappel actif), puis celles jamais posées, puis les moins récemment posées ;
-     * à priorité égale, au hasard. Ainsi les passages successifs parcourent toute la banque avant de reposer une
-     * question réussie. Une tentative antérieure à la banque ({@code questionIds} {@code null}) ne compte que
-     * pour ses questions ratées.
+     * Tirage (fonction pure pour un générateur donné) de {@code count} questions de la banque. Story #42 : une
+     * nouvelle tentative propose des questions DIFFÉRENTES quand la banque le permet : les questions posées à la
+     * dernière tentative passent en dernier. Parmi les autres : d'abord celles ratées la dernière fois qu'elles
+     * ont été posées (rappel actif, différé d'une tentative), puis celles jamais posées, puis les moins récemment
+     * posées ; à priorité égale, au hasard. Une question de la dernière tentative ne revient donc que si la banque
+     * (ou le quota de son type) ne permet pas de l'éviter, ratées d'abord. Une tentative antérieure à la banque
+     * ({@code questionIds} {@code null}) ne compte que pour ses questions ratées.
      */
     static List<ExamDefinition.Question> draw(List<ExamDefinition.Question> bank, List<ExamAttempt> previous,
                                               int count, RandomGenerator random) {
-        Set<String> missed = Set.copyOf(ExamHistory.missedLastTime(previous));
+        Set<String> lastAttempt = askedLastTime(previous);
         Map<String, Instant> lastAsked = new HashMap<>();
-        for (ExamAttempt a : previous) {
-            List<String> asked = a.questionIds() != null ? a.questionIds()
-                    : a.missedQuestionIds() != null ? a.missedQuestionIds() : List.of();
-            asked.forEach(id -> lastAsked.merge(id, a.attemptedAt(), (x, y) -> x.isAfter(y) ? x : y));
-        }
+        previous.forEach(a -> asked(a).forEach(id ->
+                lastAsked.merge(id, a.attemptedAt(), (x, y) -> x.isAfter(y) ? x : y)));
+        Set<String> missedWhenLastAsked = missedBefore(previous);
         List<ExamDefinition.Question> candidates = new ArrayList<>(bank);
         shuffle(candidates, random); // départage aléatoire, le tri suivant étant stable
         candidates.sort(Comparator
-                .comparing((ExamDefinition.Question q) -> !missed.contains(q.id()))
+                .comparing((ExamDefinition.Question q) -> lastAttempt.contains(q.id()))
+                .thenComparing(q -> !missedWhenLastAsked.contains(q.id()))
                 .thenComparing(q -> lastAsked.get(q.id()), Comparator.nullsFirst(Comparator.naturalOrder())));
         // Story #22 : chaque type de question de la banque (choix, réponse courte) figure dans le passage, à
         // proportion de sa part dans la banque (au moins 1, au plus ceil(count x part)) : la mieux classée de
@@ -327,14 +331,42 @@ public class ExamService {
         return candidates.stream().filter(chosen::contains).toList();
     }
 
+    /** Questions posées par une tentative (ses seules ratées pour une tentative antérieure à la banque). */
+    private static List<String> asked(ExamAttempt a) {
+        return a.questionIds() != null ? a.questionIds()
+                : a.missedQuestionIds() != null ? a.missedQuestionIds() : List.of();
+    }
+
+    /** Questions ratées la dernière fois qu'elles ont été posées (rappel actif ; présentées en premier). */
+    static Set<String> missedBefore(List<ExamAttempt> previous) {
+        Set<String> missed = new HashSet<>();
+        previous.stream().sorted(Comparator.comparing(ExamAttempt::attemptedAt)).forEach(a -> {
+            List<String> wrong = a.missedQuestionIds() != null ? a.missedQuestionIds() : List.of();
+            for (String id : asked(a)) {
+                if (wrong.contains(id)) {
+                    missed.add(id);
+                } else {
+                    missed.remove(id);
+                }
+            }
+        });
+        return missed;
+    }
+
+    /** Questions posées à la dernière tentative (vide sans tentative ; story #42). */
+    static Set<String> askedLastTime(List<ExamAttempt> previous) {
+        return previous.stream().max(Comparator.comparing(ExamAttempt::attemptedAt))
+                .map(a -> Set.copyOf(asked(a))).orElse(Set.of());
+    }
+
     /**
-     * Ordre de présentation (fonction pure pour un générateur donné) : questions ratées à la tentative précédente
-     * d'abord, puis les autres, chaque groupe mélangé ; options mélangées. Les réponses étant envoyées par
+     * Ordre de présentation (fonction pure pour un générateur donné) : questions ratées la dernière fois qu'elles
+     * ont été posées d'abord, puis les autres, chaque groupe mélangé ; options mélangées. Les réponses étant envoyées par
      * identifiant, l'ordre n'a aucun effet sur la correction (aucune option ne doit donc dépendre de sa position,
      * comme « all of the above » : vérifié par {@code ExamQualityTest}).
      */
     static List<ExamResponse.QuestionView> presentationOrder(List<ExamDefinition.Question> questions,
-                                                             Set<String> missedFirst, RandomGenerator random) {
+                                                             Set<String> missedFirst, RandomGenerator random) { // missedFirst : ratées lors de leur dernier passage
         List<ExamDefinition.Question> missed = new ArrayList<>();
         List<ExamDefinition.Question> others = new ArrayList<>();
         questions.forEach(q -> (missedFirst.contains(q.id()) ? missed : others).add(q));

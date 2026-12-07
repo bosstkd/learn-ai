@@ -20,7 +20,7 @@ import java.util.List;
  * <p>
  * Délai après un échec (story #23) : {@code retryAvailableAt} = date à partir de laquelle l'examen peut être
  * repassé si la DERNIÈRE tentative est un échec datant de moins que le délai ({@link #RETRY_DELAY} par défaut,
- * 10 minutes) ; {@code null} si une nouvelle tentative est possible tout de suite. {@code retryDelaySeconds} =
+ * 30 minutes, story #42) ; {@code null} si une nouvelle tentative est possible tout de suite. {@code retryDelaySeconds} =
  * ce délai tel qu'il est CONFIGURÉ ({@code EXAM_RETRY_DELAY}) : l'interface l'affiche au lieu d'une valeur figée.
  */
 public record ExamHistory(int attempts, int passedAttempts, Integer bestScorePercent, Integer lastScorePercent,
@@ -29,7 +29,7 @@ public record ExamHistory(int attempts, int passedAttempts, Integer bestScorePer
                           long retryDelaySeconds) {
 
     /** Délai par défaut entre un échec et la tentative suivante. */
-    public static final Duration RETRY_DELAY = Duration.ofMinutes(10);
+    public static final Duration RETRY_DELAY = Duration.ofMinutes(30);
 
     static final List<Duration> REVIEW_INTERVALS = List.of(Duration.ofDays(1), Duration.ofDays(3),
             Duration.ofDays(7), Duration.ofDays(14), Duration.ofDays(30), Duration.ofDays(60), Duration.ofDays(120));

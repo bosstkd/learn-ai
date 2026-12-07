@@ -57,9 +57,12 @@
           <span data-test="exam-attempts">{{ attemptsSummary(history) }}</span>
           <template v-if="nextReviewLabel(history)"> · <span data-test="exam-next-review">{{ nextReviewLabel(history) }}</span></template>
         </p>
-        <p v-if="!result && missedFirst" class="hint" data-test="exam-missed-first">
-          {{ t('exam.missedFirst') }}
-        </p>
+        <template v-if="!result && history?.attempts">
+          <p v-if="exam.repeatedQuestions > 0" class="hint" data-test="exam-repeated-questions">
+            {{ tn('exam.repeatedQuestions', exam.repeatedQuestions) }}
+          </p>
+          <p v-else class="hint" data-test="exam-different-questions">{{ t('exam.differentQuestions') }}</p>
+        </template>
         <ExamAttemptHistory :history="history" />
       </header>
 
@@ -225,11 +228,6 @@ const errorTitle = computed(() =>
   isNoExam(error.value) ? t('exam.noExam') : error.value?.message)
 // Historique des tentatives : celui de la correction (tentative comprise) sinon celui servi avec l'examen.
 const history = computed(() => result.value?.history ?? exam.value?.history ?? null)
-// Une tentative précédente a des erreurs : ces questions sont reposées en premier (ordre choisi par l'API).
-const missedFirst = computed(() => {
-  const last = exam.value?.history?.recent?.[0]
-  return Boolean(last && last.correct < last.total)
-})
 
 // Story #38 : question affichée (index dans exam.questions) avant l'envoi.
 const current = ref(0)
