@@ -73,6 +73,10 @@ jobs:
       - name: ESLint i18n (no-raw-text, no-missing-keys)
         working-directory: frontend
         run: npm run lint:i18n
+      # Story #120 : stylelint, aucune couleur ni taille en dur sur les écrans migrés vers la charte.
+      - name: Stylelint charte (couleurs et tailles en dur)
+        working-directory: frontend
+        run: npm run lint:style
       - name: Tests
         working-directory: frontend
         run: npm test
@@ -184,12 +188,22 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-      # Projets Playwright « desktop » (1280 px) et « mobile » (375 px) : performance, copie, sélecteur de langue.
+      # Projets Playwright « desktop » (1280 px) et « mobile » (375 px) : performance, copie, sélecteur de langue,
+      # écrans de la charte (axe-core, pseudo-langue, captures de référence : e2e/tests/charter.spec.mjs).
       - name: Test navigateur (pile Docker complète, client distant simulé, médiane, sélecteur de langue)
         env:
           E2E_STACK: docker
           E2E_BASE_URL: https://localhost
         run: bash scripts/e2e.sh
+      # Story #120 : captures des écrans de la charte (jointes quand le rendu de la CI diffère de la machine de
+      # référence, ou différences en cas d'échec) et traces Playwright.
+      - name: Captures et traces Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: e2e/test-results
+          if-no-files-found: ignore
       # scripts/e2e.sh affiche les journaux de la pile en cas d'échec puis l'arrête (down -v).
       - name: Arrêt
         if: always()

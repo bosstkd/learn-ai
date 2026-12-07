@@ -4,12 +4,12 @@
     <form :data-test="`recall-form-${question.id}`" @submit.prevent="submit">
       <fieldset class="exam-question" :disabled="busy || !!result || disabled">
         <legend :data-test="`recall-prompt-${question.id}`">
-          <span class="hint recall-question-number">{{ t('recall.questionLabel', { n: index + 1, total }) }}</span>{{ ' ' }}<InlineText :text="question.prompt" />
+          <span class="recall-question-number">{{ t('recall.questionLabel', { n: index + 1, total }) }}</span>{{ ' ' }}<InlineText :text="question.prompt" />
         </legend>
-        <p v-if="question.type === 'TRUE_FALSE'" class="hint" :data-test="`recall-true-false-${question.id}`">{{ t('recall.trueFalseHint') }}</p>
+        <p v-if="question.type === 'TRUE_FALSE'" class="recall-hint" :data-test="`recall-true-false-${question.id}`">{{ t('recall.trueFalseHint') }}</p>
         <template v-if="isShortAnswer">
           <label class="exam-short-answer">
-            <span class="hint">{{ t('recall.shortAnswerLabel') }}</span>
+            <span class="recall-hint">{{ t('recall.shortAnswerLabel') }}</span>
             <input
               v-model="answer"
               type="text"
@@ -30,17 +30,16 @@
           </label>
         </template>
       </fieldset>
-      <button
+      <UiButton
         v-if="!result && !disabled"
         type="submit"
-        class="nav-button"
         :data-test="`recall-submit-${question.id}`"
         :disabled="busy || !answer.trim()"
       >
         {{ busy ? t('recall.checking') : t('recall.submit') }}
-      </button>
+      </UiButton>
     </form>
-    <p v-if="error" class="error" role="alert" :data-test="`recall-error-${question.id}`">{{ error }}</p>
+    <p v-if="error" class="recall-error" role="alert" :data-test="`recall-error-${question.id}`">{{ error }}</p>
 
     <div
       v-if="result"
@@ -63,7 +62,7 @@
       <p v-if="result.explanation" class="exam-explanation" :data-test="`recall-explanation-${question.id}`">
         <span class="exam-explanation-label">{{ t('recall.why') }}</span>{{ ' ' }}<InlineText :text="result.explanation" />
       </p>
-      <p v-if="result.review?.scheduled" class="hint" :data-test="`recall-review-${question.id}`">{{ tn('recall.scheduled', result.review.intervalDays) }}</p>
+      <p v-if="result.review?.scheduled" class="recall-hint" :data-test="`recall-review-${question.id}`">{{ tn('recall.scheduled', result.review.intervalDays) }}</p>
     </div>
   </div>
 </template>
@@ -74,6 +73,7 @@
 import { computed, ref } from 'vue'
 import * as api from '../services/api'
 import InlineText from './InlineText.vue'
+import UiButton from './ui/UiButton.vue'
 import { t, tn } from '../i18n'
 import '../learningMessages'
 

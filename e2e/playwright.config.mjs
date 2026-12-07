@@ -10,6 +10,8 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: [['list']],
+  // Story #120 : captures de référence versionnées (captures.mjs), un fichier par écran, langue et projet.
+  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'https://localhost',
     ignoreHTTPSErrors: true, // certificat autosigné de la recette

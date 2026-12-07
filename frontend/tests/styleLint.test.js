@@ -1,0 +1,55 @@
+// Story #120 : règle de lint de style de la charte (stylelint.config.mjs, npm run lint:style) : les fichiers des
+// écrans migrés n'ont aucune couleur ni taille codée en dur ; la règle détecte bien les valeurs en dur (feuille, bloc
+// <style> d'un composant, attribut style="" d'un gabarit) ; la liste couvre tous les écrans refondus.
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { globSync } from 'node:fs'
+import { CHARTER_FILES } from '../stylelint.config.mjs'
+import { lintCharter } from '../scripts/lint-style.mjs'
+
+const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+describe('charter style lint (story #120)', () => {
+  it('finds no hard-coded colour or size in the migrated screens', async () => {
+    const { errors, files } = await lintCharter()
+    expect(errors).toEqual([])
+    expect(files).toBeGreaterThan(25)
+  }, 30_000)
+
+  it('covers every migrated screen, each entry matching at least one file', () => {
+    for (const pattern of CHARTER_FILES) expect(globSync(pattern, { cwd: FRONTEND }), pattern).not.toEqual([])
+    for (const screen of ['RegisterView', 'LoginView', 'VerifyEmailView', 'PlacementView', 'RoadmapView', 'CourseView', 'CourseTakeawaysView']) {
+      expect(CHARTER_FILES).toContain(`src/views/${screen}.vue`)
+    }
+    // la feuille des tokens est la seule source des valeurs : jamais contrôlée
+    expect(CHARTER_FILES.some((p) => p.includes('tokens.css'))).toBe(false)
+  })
+
+  it('the migrated screens style sheets are imported after the tokens, before the legacy rules', () => {
+    const style = readFileSync(join(FRONTEND, 'src', 'style.css'), 'utf8')
+    const imports = [...style.matchAll(/@import '([^']+)'/g)].map((m) => m[1])
+    expect(imports.slice(0, 3)).toEqual(['./styles/tokens.css', './styles/base.css', './styles/shared.css'])
+    for (const screen of ['access', 'placement', 'roadmap', 'course']) expect(imports).toContain(`./styles/screens/${screen}.css`)
+  })
+
+  it('reports hard-coded colours and sizes in a style sheet, a component style block and a style attribute', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'charter-lint-'))
+    try {
+      writeFileSync(join(dir, 'bad.css'), '.a { color: #ff0000; margin: 12px; }\n.b { background: rgb(0, 0, 0); font-size: 1.2rem; }\n.c { color: red; }\n')
+      writeFileSync(join(dir, 'Bad.vue'), '<template>\n  <p style="color: #123456">x</p>\n</template>\n\n<style>\n.d { padding: 3px; }\n</style>\n')
+      writeFileSync(join(dir, 'good.css'), '.e { color: var(--color-text); margin: var(--space-2) 0; width: 50%; transition: var(--transition-fast); }\n'
+        + '@media (max-width: 600px) { .e { padding: 0; } }\n')
+      const { errors } = await lintCharter(['bad.css', 'Bad.vue', 'good.css'], dir)
+      const where = errors.map((e) => e.split(' ')[0])
+      expect(where.filter((w) => w.startsWith('bad.css'))).toHaveLength(6)
+      expect(where.filter((w) => w.startsWith('Bad.vue'))).toHaveLength(2)
+      expect(where.filter((w) => w.startsWith('good.css'))).toEqual([])
+      expect(errors.join('\n')).toContain('tokens.css')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 30_000)
+})

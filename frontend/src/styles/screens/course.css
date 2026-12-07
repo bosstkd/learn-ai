@@ -1,0 +1,78 @@
+/* Lecture de cours, points clés et rappel de fin de section (story #120). Le bloc de code et son bouton « Copy »
+   restent stylés par components/CodeBlock.vue seul (stories #106/#107). */
+.course-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.course-title-row h1 { margin: var(--space-1) 0 var(--space-2); }
+.english-content-badge { max-width: 100%; }
+.course-summary-text { margin: 0 0 var(--space-3); color: var(--color-text-muted); }
+.course-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin: 0; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-primary-strong); }
+.course-facts a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-primary-strong); }
+.course-facts-detail { font-weight: var(--font-weight-regular); color: var(--color-text-muted); }
+.course-hint { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.course-notice {
+  margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm);
+  background: var(--color-info-soft); color: var(--color-info-strong); font-size: var(--font-size-sm);
+}
+.course-resumed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.course-resumed .restart-button { font-size: var(--font-size-sm); }
+
+/* Sommaire + section */
+.course-layout { display: grid; grid-template-columns: var(--layout-toc-width) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.course-toc ol { list-style: none; margin: 0; padding: 0; position: sticky; top: var(--space-4); }
+.toc-item {
+  display: flex; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: var(--touch-target);
+  text-align: left; background: transparent; color: var(--color-neutral-700); border: 0;
+  border-left: var(--border-width-focus) solid var(--color-neutral-200); border-radius: 0;
+  padding: var(--space-2) var(--space-2); font-size: var(--font-size-sm); cursor: pointer; overflow-wrap: anywhere;
+}
+.toc-item:hover { background: var(--color-neutral-100); }
+.toc-item--read { border-left-color: var(--color-success); }
+.toc-item--current { border-left-color: var(--color-primary-strong); background: var(--color-primary-soft); color: var(--color-primary-strong); font-weight: var(--font-weight-semibold); }
+.toc-time { color: var(--color-text-muted); font-size: var(--font-size-xs); white-space: nowrap; }
+.toc-item--current .toc-time { color: var(--color-primary-strong); }
+.course-section {
+  background: var(--color-surface); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5);
+  border: var(--border-width-thin) solid var(--color-neutral-200); box-shadow: var(--shadow-sm); min-width: 0;
+}
+.section-position { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.section-progress { height: var(--size-progress-thin); background: var(--color-neutral-200); border-radius: var(--radius-pill); margin: var(--space-2) 0 var(--space-4); overflow: hidden; }
+.section-progress-fill { height: 100%; background: var(--color-primary); transition: var(--transition-progress); }
+.course-end { margin: var(--space-5) 0 0; padding: var(--space-3) var(--space-4); background: var(--color-success-soft); color: var(--color-success-strong); border-radius: var(--radius-sm); }
+.course-end p { margin: 0 0 var(--space-2); }
+.course-end a { color: var(--color-success-strong); }
+.course-end .course-hint { color: var(--color-success-strong); }
+.exam-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--font-weight-semibold); }
+.course-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); }
+.recall-required { color: var(--color-warning-strong); font-weight: var(--font-weight-semibold); }
+
+/* Encadré « Key takeaways » de fin de section et page récapitulative (story #26) */
+.key-takeaways { margin: var(--space-5) 0 0; padding: var(--space-3) var(--space-4); background: var(--color-primary-soft); border-left: var(--border-width-thick) solid var(--color-primary-strong); border-radius: var(--radius-sm); }
+.key-takeaways-title { margin: 0 0 var(--space-2); font-size: var(--font-size-md); color: var(--color-primary-strong); }
+.key-takeaways .markdown ul { margin: 0; padding-left: var(--space-5); }
+.key-takeaways .markdown li + li { margin-top: var(--space-1); }
+.takeaways-section {
+  background: var(--color-surface); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5);
+  border: var(--border-width-thin) solid var(--color-neutral-200); box-shadow: var(--shadow-sm); margin-bottom: var(--space-4);
+}
+.takeaways-section-title { margin: 0; font-size: var(--font-size-lg); }
+.takeaways-section-title a { display: inline-flex; min-height: var(--touch-target); align-items: center; color: var(--color-primary-strong); }
+.takeaways-section .key-takeaways { margin-top: var(--space-3); }
+
+/* Mini-quiz de rappel de fin de section (story #56/#28) */
+.section-recall { margin: var(--space-5) 0 0; padding: var(--space-3) var(--space-4); background: var(--color-warning-soft); border-left: var(--border-width-thick) solid var(--color-warning); border-radius: var(--radius-sm); }
+.section-recall:focus { outline: var(--border-width-medium) solid var(--color-warning); outline-offset: var(--focus-outline-offset); }
+.section-recall-title { margin: 0 0 var(--space-1); font-size: var(--font-size-lg); }
+.section-recall form { margin-top: var(--space-2); }
+.recall-hint { color: var(--color-neutral-700); font-size: var(--font-size-sm); margin: var(--space-1) 0; }
+.recall-error { color: var(--color-error); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+.recall-question { margin-top: var(--space-3); padding-top: var(--space-2); border-top: var(--border-width-thin) solid var(--color-warning); }
+.recall-question-number { font-weight: var(--font-weight-semibold); color: var(--color-neutral-700); }
+.recall-summary { font-weight: var(--font-weight-semibold); margin: var(--space-3) 0 var(--space-1); }
+.recall-skip.ui-button { margin-top: var(--space-3); }
+
+@media (max-width: 720px) {
+  .course-layout { grid-template-columns: minmax(0, 1fr); }
+  .course-toc ol { position: static; }
+}
+@media (max-width: 600px) {
+  .course-section, .takeaways-section { padding: var(--space-3); }
+}

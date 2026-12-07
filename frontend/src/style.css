@@ -1,165 +1,24 @@
-/* Story #119 : charte visuelle (variables CSS) puis reset/typographie, avant les styles des écrans. */
+/* Story #119/#120 : charte visuelle (variables CSS), reset/typographie, styles communs et écrans MIGRÉS vers la
+   charte (src/styles/screens/ : accès, positionnement, roadmap, lecture de cours et points clés). Ces fichiers
+   n'utilisent que des variables de src/styles/tokens.css (npm run lint:style, stylelint.config.mjs). */
 @import './styles/tokens.css';
 @import './styles/base.css';
-/* Styles des écrans. Tokens (couleurs, typographie, espacements…) : src/styles/tokens.css ; reset : src/styles/base.css. */
-body { margin: 0; font-family: var(--font-family-base); background: var(--color-background); color: var(--color-text); }
-.topbar { background: var(--color-header); color: var(--color-text-inverse); padding: 0.75rem 1.5rem; font-weight: 700; }
-.content { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
-.card { background: #fff; border-radius: 8px; padding: 2rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); max-width: 420px; margin: 0 auto; }
-.field { display: flex; flex-direction: column; margin-bottom: 1rem; }
-.field label { font-weight: 600; margin-bottom: 0.25rem; }
-.field input { padding: 0.5rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 1rem; }
-.field input[aria-invalid='true'] { border-color: #dc2626; }
-.hint { font-size: 0.85rem; color: #64748b; margin-top: 0.25rem; }
-.error { font-size: 0.85rem; color: #dc2626; margin-top: 0.25rem; }
-.alert { background: #fee2e2; color: #991b1b; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
-button { background: #1e3a8a; color: #fff; border: 0; border-radius: 4px; padding: 0.6rem 1.2rem; font-size: 1rem; cursor: pointer; width: 100%; }
-button:disabled { opacity: 0.6; cursor: wait; }
-.topbar { display: flex; align-items: center; justify-content: space-between; }
-.topbar-nav { display: flex; align-items: center; gap: 1rem; font-weight: 400; }
-.link-button { width: auto; background: transparent; border: 1px solid #fff; padding: 0.3rem 0.8rem; font-size: 0.9rem; }
-.switch { margin-top: 1rem; text-align: center; font-size: 0.95rem; }
-.roadmap-description { color: #475569; }
-.overall-progress { background: #fff; border-radius: 8px; padding: 1rem 1.25rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); margin: 1.5rem 0; }
-.overall-progress-label { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
-.progress-bar { height: 0.75rem; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 0.35rem; }
-.progress-bar-fill { height: 100%; background: #16a34a; transition: width 0.3s ease; }
-.step-path { list-style: none; padding: 0; margin: 0; }
-.step { display: flex; gap: 1rem; position: relative; padding-bottom: 1.5rem; }
-.step:not(:last-child)::before { content: ''; position: absolute; left: 1.1rem; top: 2.4rem; bottom: 0; width: 2px; background: #cbd5e1; }
-.step-marker { flex: 0 0 2.25rem; height: 2.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; background: #e2e8f0; color: #475569; }
-.step--available .step-marker, .step--in-progress .step-marker { background: #1e3a8a; color: #fff; }
-.step--validated .step-marker { background: #16a34a; color: #fff; }
-.step-body { flex: 1; background: #fff; border-radius: 8px; padding: 1rem 1.25rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
-.step--locked .step-body { opacity: 0.7; }
-.step-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-.step-title { font-size: 1.15rem; margin: 0; }
-.step-description { margin: 0.5rem 0; color: #475569; }
-.step-progress { font-size: 0.85rem; color: #64748b; margin: 0 0 0.5rem; }
-.step-duration { margin: -0.25rem 0 0.5rem; }
-.course-list { list-style: none; padding: 0; margin: 0; }
-.course { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid #f1f5f9; }
-.course-text { display: flex; flex-direction: column; }
-.course-title { font-weight: 600; }
-.course-summary { font-size: 0.85rem; color: #64748b; }
-.course-meta { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; font-size: 0.85rem; color: #64748b; }
-.badge { border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.8rem; font-weight: 600; background: #e2e8f0; color: #475569; white-space: nowrap; }
-.badge--small { font-size: 0.75rem; }
-.badge--available { background: #dbeafe; color: #1e3a8a; }
-.badge--in-progress { background: #fef3c7; color: #92400e; }
-.badge--validated { background: #dcfce7; color: #166534; }
-.retry-button { width: auto; margin-left: 1rem; padding: 0.3rem 0.8rem; font-size: 0.9rem; }
-.step-body--clickable { cursor: pointer; }
-.prerequisites-toggle { margin: 0 0 0.5rem; padding: 0.3rem 0.7rem; border: 1px solid #94a3b8; border-radius: 6px; background: #f8fafc; color: #1e3a8a; font-size: 0.85rem; cursor: pointer; }
-.prerequisites { cursor: default; margin: 0 0 0.75rem; padding: 0.75rem 1rem; border-left: 3px solid #f59e0b; background: #fffbeb; border-radius: 4px; }
-.prerequisites-intro { margin: 0 0 0.4rem; font-weight: 600; }
-.prerequisite--empty .prerequisite-course { font-style: italic; }
-.step-empty { font-style: italic; }
-.step-requires { margin: 0.15rem 0 0.35rem; }
-.step-require--done { color: #15803d; }
-.prerequisites-list { margin: 0; padding-left: 1.2rem; }
-.prerequisites-list li { margin: 0.2rem 0; }
-.prerequisite-step { margin-left: 0.5rem; font-size: 0.8rem; color: #64748b; }
-.course-link { color: #1e3a8a; text-decoration: none; }
-.course-link:hover, .course-link:focus-visible { text-decoration: underline; }
-.back-link { display: inline-block; margin-bottom: 1rem; color: #1e3a8a; text-decoration: none; }
-.course-header { background: #fff; border-radius: 8px; padding: 1.25rem 1.5rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); margin-bottom: 1.5rem; }
-.course-header h1 { margin: 0.2rem 0 0.5rem; }
-/* Story #118 : titre du cours + badge « Contenu en anglais » (interface non anglaise) sur une ligne, repli si étroit */
-.course-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
-.course-title-row h1 { margin: 0.2rem 0 0.5rem; }
-.english-content-badge { background: #e0e7ff; color: #1e3a8a; white-space: nowrap; }
-.course-resumed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0 0 1rem; }
-.course-resumed .restart-button { width: auto; padding: 0.3rem 0.8rem; font-size: 0.9rem; background: #fff; color: #1d4ed8; border: 1px solid #1d4ed8; }
-.course-step { margin: 0; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
-.course-summary-text { margin: 0 0 0.75rem; color: #475569; }
-.course-facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; font-size: 0.9rem; font-weight: 600; color: #1e3a8a; }
-.course-layout { display: grid; grid-template-columns: 220px 1fr; gap: 1.5rem; align-items: start; }
-.course-toc ol { list-style: none; margin: 0; padding: 0; position: sticky; top: 1rem; }
-.toc-item { display: flex; justify-content: space-between; gap: 0.5rem; text-align: left; background: transparent; color: #334155; border-left: 3px solid #e2e8f0; border-radius: 0; padding: 0.45rem 0.6rem; font-size: 0.9rem; }
-.toc-item--read { border-left-color: #86efac; }
-.toc-item--current { border-left-color: #1e3a8a; background: #eef2ff; color: #1e3a8a; font-weight: 600; }
-.toc-time { color: #94a3b8; font-size: 0.8rem; white-space: nowrap; }
-.course-section { background: #fff; border-radius: 8px; padding: 1.25rem 1.75rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); min-width: 0; }
-.section-position { margin: 0; font-size: 0.85rem; color: #64748b; }
-.section-progress { height: 4px; background: #e2e8f0; border-radius: 999px; margin: 0.5rem 0 1rem; overflow: hidden; }
-.section-progress-fill { height: 100%; background: #1e3a8a; transition: width 0.3s ease; }
-.markdown { line-height: 1.65; }
-.markdown code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.markdown :not(pre) > code { background: #f1f5f9; padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.9em; }
-.markdown img { max-width: 100%; height: auto; display: block; margin: 1rem auto; }
-.markdown blockquote { margin: 1rem 0; padding: 0.6rem 1rem; border-left: 4px solid #f59e0b; background: #fffbeb; border-radius: 4px; }
-.markdown blockquote p { margin: 0; }
-.markdown table { border-collapse: collapse; margin: 1rem 0; }
-.markdown th, .markdown td { border: 1px solid #e2e8f0; padding: 0.4rem 0.7rem; text-align: left; }
-.markdown .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25rem 0; }
-.course-end { margin: 1.5rem 0 0; padding: 0.75rem 1rem; background: #dcfce7; color: #166534; border-radius: 4px; }
-.section-nav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
-.nav-button { width: auto; }
-.nav-button:disabled { cursor: not-allowed; opacity: 0.4; }
-.alert-title { margin: 0 0 0.4rem; font-weight: 600; }
-@media (max-width: 720px) {
-  .course-layout { grid-template-columns: 1fr; }
-  .course-toc ol { position: static; }
-}
-.topbar-link { color: #fff; text-decoration: none; }
-.topbar-link.router-link-active { text-decoration: underline; }
-.placement-banner { background: #eef2ff; border-left: 3px solid #1e3a8a; padding: 0.6rem 1rem; border-radius: 4px; }
-.reviews-due { margin: 1rem 0; }
-.resume { margin: 1rem 0; }
-.resume h2 { margin: 0 0 0.25rem; font-size: 1.1rem; }
-.resume p { margin: 0 0 0.5rem; }
-.continue-button { display: inline-block; background: #1e3a8a; color: #fff; border-radius: 6px; padding: 0.4rem 1rem; font-weight: 600; text-decoration: none; }
-.continue-button:hover, .continue-button:focus-visible { background: #1e40af; }
-.continue-button--small { padding: 0.15rem 0.6rem; font-size: 0.8rem; }
-.course-sections-read { font-size: 0.8rem; }
-.reviews-due h2 { margin: 0 0 0.25rem; font-size: 1.1rem; }
-.reviews-due ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
-.roadmap-picker { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
-.roadmap-picker select { padding: 0.3rem 0.5rem; }
-.placement-card { background: #fff; border-radius: 8px; padding: 1.25rem 1.5rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); margin-bottom: 1.5rem; }
-.placement-progress-label { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-weight: 600; }
-.placement-question { border: 0; padding: 0; margin: 1rem 0 0; }
-.placement-prompt { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.75rem; }
-.placement-option { display: flex; gap: 0.6rem; align-items: center; padding: 0.6rem 0.8rem; margin-bottom: 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; }
-.placement-option--selected { border-color: #1e3a8a; background: #eef2ff; }
-.placement-kicker { margin: 0; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
-.placement-level { margin: 0.2rem 0 0.5rem; color: #1e3a8a; }
-.placement-start { font-weight: 600; }
-.placement-domains { list-style: none; padding: 0; margin: 0.75rem 0; }
-.placement-domains li { display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0; }
-.placement-domain-label { min-width: 9rem; font-weight: 600; }
-.placement-subtitle { margin-bottom: 0.3rem; }
-.placement-course-list { margin-top: 0; }
-.placement-goal { margin-top: 1rem; }
-.placement-actions { display: flex; gap: 1rem; align-items: center; }
-.button-link { display: inline-block; background: #1e3a8a; color: #fff; text-decoration: none; border-radius: 4px; padding: 0.6rem 1.2rem; }
-.placement-skip { margin: 1rem 0 0; text-align: center; }
-.skip-button { width: auto; background: transparent; color: #475569; border: 0; padding: 0.2rem; text-decoration: underline; font-size: 0.9rem; }
-.secondary-button { width: auto; background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; }
-button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; margin-top: 0.5rem; }
-.notice { background: #dcfce7; color: #166534; padding: 0.75rem; border-radius: 4px; margin: 0.5rem 0; }
-.resend { margin: 1rem 0; }
+@import './styles/shared.css';
+@import './styles/screens/access.css';
+@import './styles/screens/placement.css';
+@import './styles/screens/roadmap.css';
+@import './styles/screens/course.css';
+/* Écrans PAS ENCORE refondus (examen, flashcards, tableau de bord, administration) : leurs règles propres suivent,
+   avec des valeurs encore codées en dur (hors règle de lint ; à migrer avec la refonte de ces écrans). */
 
 /* Examen de fin de cours */
 .exam-page { max-width: 760px; margin: 0 auto; }
-.exam-link { display: inline-block; margin-top: 0.5rem; font-weight: 600; }
-.exam-question { border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem 1rem; margin: 0 0 1rem; background: #fff; }
-.exam-question legend { font-weight: 600; padding: 0 0.25rem; }
-.exam-option { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.4rem; border-radius: 4px; cursor: pointer; }
-.exam-option input { width: auto; }
-.exam-option--correct { background: #dcfce7; }
-.exam-option--wrong { background: #fee2e2; }
 .exam-progress { margin: 0 0 0.5rem; }
 .exam-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
 .exam-nav-item { width: 2.2rem; height: 2.2rem; padding: 0; border-radius: 50%; background: #fff; color: #1e293b; border: 1px solid #cbd5e1; }
 .exam-nav-item--answered { background: #e0e7ff; border-color: #6366f1; }
 .exam-nav-item--current { outline: 2px solid #4f46e5; outline-offset: 2px; font-weight: 700; }
-.exam-short-answer { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.3rem 0.4rem; }
-.exam-answer--correct { background: #dcfce7; }
-.exam-answer--wrong { background: #fee2e2; }
 .exam-unread { margin: 0.5rem 0 0; }
-.exam-locked { margin-top: 0.5rem; }
 .exam-result { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
 .exam-result--passed { background: #dcfce7; color: #166534; }
 .exam-result--failed { background: #fef3c7; color: #92400e; }
@@ -167,12 +26,6 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
 .exam-status--validated { background: #166534; color: #fff; }
 .exam-status--not-validated { background: #92400e; color: #fff; }
 .exam-score { font-size: 1.35rem; }
-.exam-correction { margin-top: 0.6rem; padding: 0.5rem 0.75rem; border-left: 4px solid; border-radius: 4px; }
-.exam-correction p { margin: 0.2rem 0; }
-.exam-correction--correct { border-color: #16a34a; background: #f0fdf4; }
-.exam-correction--wrong { border-color: #dc2626; background: #fef2f2; }
-.exam-correction-status { font-weight: 700; }
-.exam-explanation-label { font-weight: 600; }
 .exam-attempt-history { margin: 0.5rem 0 1rem; }
 .exam-attempt-history__title { font-size: 1rem; margin: 0 0 0.25rem; }
 .exam-attempt-history__list { margin: 0; padding-left: 1.25rem; }
@@ -194,45 +47,6 @@ button.secondary { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; 
 .rating small { color: inherit; opacity: 0.9; }
 @media (max-width: 480px) { .rating-buttons { grid-template-columns: repeat(2, 1fr); } }
 
-/* Encadré « Key takeaways » de fin de section et page récapitulative (story #26). */
-.key-takeaways { margin: 1.5rem 0 0; padding: 0.75rem 1rem; background: #eff6ff; border-left: 4px solid #1e3a8a; border-radius: 4px; }
-.key-takeaways-title { margin: 0 0 0.4rem; font-size: 1rem; color: #1e3a8a; }
-.key-takeaways .markdown ul { margin: 0; padding-left: 1.25rem; }
-.key-takeaways .markdown li + li { margin-top: 0.25rem; }
-.takeaways-section { background: #fff; border-radius: 8px; padding: 1rem 1.5rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); margin-bottom: 1rem; }
-.takeaways-section-title { margin: 0; font-size: 1.1rem; }
-.takeaways-section .key-takeaways { margin-top: 0.75rem; }
-.section-recall { margin: 1.25rem 0 0; padding: 0.75rem 1rem; background: #fefce8; border-left: 4px solid #a16207; border-radius: 4px; }
-.section-recall:focus { outline: 2px solid #a16207; outline-offset: 2px; }
-.section-recall-title { margin: 0 0 0.25rem; font-size: 1.05rem; }
-.section-recall form { margin-top: 0.5rem; }
-.recall-required { color: #9a3412; }
-.recall-question { margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid #fde68a; }
-.recall-question-number { font-weight: 600; }
-.recall-summary { font-weight: 600; margin: 0.75rem 0 0.25rem; }
-.recall-skip { margin-top: 0.75rem; background: #fff; color: #713f12; border: 1px solid #a16207; }
-/* Roadmap lisible sur mobile (story #53, vérifié à 375 px par tests-browser/RoadmapLayout.browser.test.js) :
-   rien ne déborde, la barre du haut passe à la ligne, l'en-tête d'étape et les cours s'empilent. */
-.step-body { min-width: 0; overflow-wrap: anywhere; }
-.topbar { flex-wrap: wrap; gap: 0.5rem; }
-.topbar-nav { flex-wrap: wrap; min-width: 0; }
-.topbar-user { overflow-wrap: anywhere; min-width: 0; }
-@media (max-width: 600px) {
-  .topbar { padding: 0.6rem 1rem; }
-  .content { margin-top: 1rem; padding: 0 0.75rem; }
-  .step { gap: 0.6rem; }
-  .step-body { padding: 0.85rem 0.9rem; }
-  .step-header { flex-wrap: wrap; gap: 0.4rem; }
-  .course { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
-  .course-meta { flex-wrap: wrap; }
-}
-/* Autres pages lisibles sur mobile (story #110, vérifié à 375 px par tests-browser/PagesLayout.browser.test.js :
-   profil, examen, flashcards, administration) : un mot ou du code en ligne très long passe à la ligne au lieu
-   d'élargir la page ; un fieldset ne s'élargit plus à la largeur de son contenu (min-width par défaut). */
-.inline-text, .inline-text code, .exam-question, .exam-option, .flashcard, .card-front, .card-back, .content p,
-.content li, .content legend, .content label, .content td, .content dd { overflow-wrap: anywhere; }
-fieldset { min-width: 0; }
-
 /* Tableau de bord de progression (story #29). */
 .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-top: 1rem; }
 .dashboard-tile { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; min-width: 0; }
@@ -246,23 +60,3 @@ fieldset { min-width: 0; }
 /* Story #114 : avertissement de l'administration du contenu (fichier livré plus récent). Contraste >= 4,5:1. */
 .warning { color: #7a4100; }
 .badge.warning { background: #fff4e0; color: #7a4100; }
-
-/* Sélecteur de langue « FR | EN » (story #116) : en haut à droite de la barre, sur tous les écrans. Desktop : après
-   la navigation ; <= 600 px : sur la 1re ligne, à droite de la marque, la navigation passe dessous (jamais replié).
-   Cibles >= 44x44 px (tactile), contraste blanc sur #1e3a8a >= 4,5:1, focus visible. */
-.brand { order: 0; }
-.topbar-nav { order: 1; margin-left: auto; }
-.language-switcher { order: 2; display: flex; align-items: center; gap: 0.1rem; font-weight: 400; flex-shrink: 0; }
-.topbar > .brand:first-child + .language-switcher:last-child { margin-left: auto; }
-.language-option { width: auto; min-width: 44px; min-height: 44px; padding: 0 0.5rem; background: transparent; color: #fff;
-  border: 1px solid transparent; font-size: 0.95rem; letter-spacing: 0.03em; }
-.language-option--active { font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
-.language-option:focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
-.language-separator { opacity: 0.8; }
-.language-banner { max-width: 960px; margin: 0.75rem auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.inline-link { width: auto; background: transparent; color: inherit; border: 0; padding: 0; font-size: inherit; text-decoration: underline; min-height: 24px; }
-@media (max-width: 600px) {
-  .language-switcher { order: 1; margin-left: auto; }
-  .topbar-nav { order: 2; flex-basis: 100%; margin-left: 0; }
-  .language-banner { margin: 0.5rem 0.75rem 0; }
-}

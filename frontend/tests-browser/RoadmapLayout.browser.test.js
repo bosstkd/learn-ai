@@ -98,8 +98,8 @@ describe.each(WIDTHS)('roadmap layout at %i px', (width) => {
   it('shows the overall percentage with a bar of the matching width', async () => {
     const root = await openRoadmap(width)
     expect(root.querySelector('[data-test="progress-percent"]').textContent).toBe('22%')
-    const bar = root.querySelector('.progress-bar').getBoundingClientRect()
-    const fill = root.querySelector('.progress-bar-fill').getBoundingClientRect()
+    const bar = root.querySelector('[data-test="overall-progress"] [role="progressbar"]').getBoundingClientRect()
+    const fill = root.querySelector('[data-test="overall-progress"] .ui-progress-fill').getBoundingClientRect()
     expect(bar.width).toBeGreaterThan(0)
     expect(fill.width / bar.width).toBeCloseTo(0.22, 1)
   })

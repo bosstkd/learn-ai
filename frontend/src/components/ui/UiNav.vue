@@ -58,18 +58,18 @@ function linkClass(item) {
 }
 .ui-nav-text { min-width: 0; }
 a.ui-nav-link:hover, .ui-nav-link.is-hover { background: var(--color-primary-soft); color: var(--color-primary-strong); text-decoration: underline; }
-.ui-nav-link:focus-visible, .ui-nav-link.is-focus { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
-.ui-nav-link--current { font-weight: var(--font-weight-bold); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.35em; }
+.ui-nav-link:focus-visible, .ui-nav-link.is-focus { outline: var(--border-width-medium) solid transparent; box-shadow: var(--focus-ring); }
+.ui-nav-link--current { font-weight: var(--font-weight-bold); text-decoration: underline; text-decoration-thickness: var(--border-width-focus); text-underline-offset: calc(var(--text-underline-offset) * 1.75); }
 .ui-nav-link--disabled { color: var(--color-disabled-text); cursor: not-allowed; }
 .ui-nav-link--error { color: var(--color-error); }
 .ui-nav-error {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.25rem; height: 1.25rem;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--size-icon-sm); height: var(--size-icon-sm);
   border-radius: 50%; background: var(--color-error); color: var(--color-text-inverse); font-size: var(--font-size-xs); font-weight: var(--font-weight-bold);
 }
 .ui-nav--inverse .ui-nav-link, .ui-nav--inverse a.ui-nav-link:hover, .ui-nav--inverse .ui-nav-link.is-hover { color: var(--color-text-inverse); }
-.ui-nav--inverse a.ui-nav-link:hover, .ui-nav--inverse .ui-nav-link.is-hover { background: rgba(255, 255, 255, 0.16); }
+.ui-nav--inverse a.ui-nav-link:hover, .ui-nav--inverse .ui-nav-link.is-hover { background: var(--color-overlay-inverse); }
 .ui-nav--inverse .ui-nav-link:focus-visible, .ui-nav--inverse .ui-nav-link.is-focus { box-shadow: var(--focus-ring-inverse); }
-.ui-nav--inverse .ui-nav-link--disabled { color: #c7d2fe; }
-.ui-nav--inverse .ui-nav-link--error { color: #fecaca; }
-.ui-nav--inverse .ui-nav-error { background: #fecaca; color: var(--color-error-strong); }
+.ui-nav--inverse .ui-nav-link--disabled { color: var(--color-header-muted); }
+.ui-nav--inverse .ui-nav-link--error { color: var(--color-header-error); }
+.ui-nav--inverse .ui-nav-error { background: var(--color-header-error); color: var(--color-error-strong); }
 </style>

@@ -1,24 +1,31 @@
+<!-- Story #120 : écran d'accès sur la charte (carte, champs, alertes, boutons de src/components/ui/). -->
 <template>
-  <section class="card">
-    <h1>{{ t('verify.title') }}</h1>
-    <p v-if="state === 'pending'" data-test="verify-pending">{{ t('verify.pending') }}</p>
-    <template v-else>
-      <div v-if="error" class="alert" role="alert" data-test="verify-error">{{ error }}</div>
-      <!-- Code = jeton du lien, recopié dans l'email : utilisable même si l'adresse du lien est fausse
-           (APP_PUBLIC_URL d'un autre environnement). -->
-      <p>{{ t('verify.codeIntro') }}</p>
-      <form novalidate data-test="verify-code-form" @submit.prevent="submitCode">
-        <div class="field">
-          <label for="verify-code">{{ t('verify.code') }}</label>
-          <input id="verify-code" v-model="code" type="text" autocomplete="one-time-code" spellcheck="false" data-test="verify-code" />
-          <span v-if="codeError" class="error" data-test="verify-code-error">{{ codeError }}</span>
-        </div>
-        <button type="submit" :disabled="submitting" data-test="verify-code-submit">{{ t('verify.codeSubmit') }}</button>
-      </form>
-      <p>{{ t('verify.resendIntro') }}</p>
-      <ResendVerification />
-      <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('common.backToLogin') }}</RouterLink></p>
-    </template>
+  <section class="auth-page">
+    <UiCard class="auth-card">
+      <h1 class="auth-title">{{ t('verify.title') }}</h1>
+      <p v-if="state === 'pending'" role="status" data-test="verify-pending">{{ t('verify.pending') }}</p>
+      <template v-else>
+        <UiAlert v-if="error" tone="error"><span data-test="verify-error">{{ error }}</span></UiAlert>
+        <!-- Code = jeton du lien, recopié dans l'email : utilisable même si l'adresse du lien est fausse
+             (APP_PUBLIC_URL d'un autre environnement). -->
+        <p class="auth-intro">{{ t('verify.codeIntro') }}</p>
+        <form novalidate data-test="verify-code-form" @submit.prevent="submitCode">
+          <UiField
+            id="verify-code"
+            v-model="code"
+            :label="t('verify.code')"
+            autocomplete="one-time-code"
+            :spellcheck="false"
+            :error="codeError || ''"
+            test-id="verify-code"
+          />
+          <UiButton type="submit" block :disabled="submitting" data-test="verify-code-submit">{{ t('verify.codeSubmit') }}</UiButton>
+        </form>
+        <p class="auth-intro auth-section">{{ t('verify.resendIntro') }}</p>
+        <ResendVerification />
+        <p class="auth-switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('common.backToLogin') }}</RouterLink></p>
+      </template>
+    </UiCard>
   </section>
 </template>
 
@@ -26,6 +33,10 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ResendVerification from '../components/ResendVerification.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'

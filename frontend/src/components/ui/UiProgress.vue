@@ -8,7 +8,7 @@
   <div class="ui-progress" :class="[`ui-progress--${error ? 'error' : tone}`, { 'ui-progress--disabled': disabled }]">
     <div class="ui-progress-header">
       <span :id="labelId" class="ui-progress-label">{{ label }}</span>
-      <span v-if="showValue" class="ui-progress-value" aria-hidden="true">{{ percentText }}</span>
+      <span v-if="showValue" class="ui-progress-value" aria-hidden="true" :data-test="valueTest || undefined">{{ percentText }}</span>
     </div>
     <div
       class="ui-progress-track"
@@ -20,6 +20,7 @@
       :aria-valuetext="percentText"
       :aria-disabled="disabled ? 'true' : undefined"
       :aria-describedby="error && $slots.error ? `${labelId}-error` : undefined"
+      :data-test="trackTest || undefined"
     >
       <div class="ui-progress-fill" :style="{ width: `${percent}%` }"></div>
     </div>
@@ -38,7 +39,10 @@ const props = defineProps({
   tone: { type: String, default: 'primary', validator: (v) => ['primary', 'success', 'warning', 'error'].includes(v) },
   showValue: { type: Boolean, default: true },
   disabled: { type: Boolean, default: false },
-  error: { type: Boolean, default: false }
+  error: { type: Boolean, default: false },
+  /** Story #120 : data-test de la barre (role=progressbar) et de la valeur affichée. */
+  trackTest: { type: String, default: '' },
+  valueTest: { type: String, default: '' }
 })
 
 const labelId = `ui-progress-${useId()}`
@@ -53,8 +57,8 @@ const percentText = computed(() => formatPercent(percent.value))
 .ui-progress-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-1); }
 .ui-progress-label { min-width: 0; overflow-wrap: anywhere; font-weight: var(--font-weight-semibold); }
 .ui-progress-value { font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
-.ui-progress-track { height: 0.75rem; background: var(--color-neutral-200); border-radius: var(--radius-pill); overflow: hidden; border: 1px solid var(--color-neutral-500); }
-.ui-progress-fill { height: 100%; background: var(--color-primary); transition: width 0.3s ease; }
+.ui-progress-track { height: var(--size-progress-track); background: var(--color-neutral-200); border-radius: var(--radius-pill); overflow: hidden; border: var(--border-width-thin) solid var(--color-neutral-500); }
+.ui-progress-fill { height: 100%; background: var(--color-primary); transition: var(--transition-progress); }
 .ui-progress--success .ui-progress-fill { background: var(--color-success); }
 .ui-progress--warning .ui-progress-fill { background: var(--color-warning); }
 .ui-progress--error .ui-progress-fill { background: var(--color-error); }

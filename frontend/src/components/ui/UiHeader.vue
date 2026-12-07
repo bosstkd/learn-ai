@@ -31,8 +31,8 @@ defineProps({
 </script>
 
 <style>
-.ui-header { background: var(--color-header); color: var(--color-text-inverse); border-bottom: 4px solid transparent; }
-.ui-header--error { border-bottom-color: #fca5a5; }
+.ui-header { background: var(--color-header); color: var(--color-text-inverse); border-bottom: var(--border-width-thick) solid transparent; }
+.ui-header--error { border-bottom-color: var(--color-header-error-border); }
 .ui-header-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0;
   padding: var(--space-2) var(--space-5);
@@ -42,8 +42,8 @@ defineProps({
   color: var(--color-text-inverse); font-size: var(--font-size-lg); font-weight: var(--font-weight-bold);
   text-decoration: none; border-radius: var(--radius-sm); overflow-wrap: anywhere;
 }
-a.ui-header-brand:hover, .ui-header.is-hover a.ui-header-brand { color: var(--color-text-inverse); text-decoration: underline; text-underline-offset: 0.2em; }
-.ui-header-brand:focus-visible, .ui-header.is-focus a.ui-header-brand { outline: 2px solid transparent; box-shadow: var(--focus-ring-inverse); }
+a.ui-header-brand:hover, .ui-header.is-hover a.ui-header-brand { color: var(--color-text-inverse); text-decoration: underline; text-underline-offset: var(--text-underline-offset); }
+.ui-header-brand:focus-visible, .ui-header.is-focus a.ui-header-brand { outline: var(--border-width-medium) solid transparent; box-shadow: var(--focus-ring-inverse); }
 .ui-header-nav { flex: 1 1 auto; min-width: 0; }
 .ui-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; min-width: 0; }
 .ui-header-status { margin: 0; padding: var(--space-2) var(--space-5); background: var(--color-error-soft); color: var(--color-error-strong); font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }

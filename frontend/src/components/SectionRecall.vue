@@ -2,10 +2,10 @@
   <!-- Mini-quiz de rappel actif de fin de section (story #56/#28) : 2 à 3 questions, correction immédiate, hors score d'examen. -->
   <section v-if="quiz" ref="root" class="section-recall" data-test="section-recall" tabindex="-1" :aria-labelledby="headingId">
     <h3 :id="headingId" class="section-recall-title">{{ t('recall.title') }}</h3>
-    <p class="hint">{{ t('recall.intro') }}</p>
-    <p class="hint" data-test="recall-not-scored">{{ t('recall.notScored') }}</p>
-    <p class="hint" data-test="recall-progress">{{ t('recall.progress', { answered: answeredCount, total: questions.length }) }}</p>
-    <p v-if="notice" class="hint" role="status" data-test="recall-reloaded">{{ notice }}</p>
+    <p class="recall-hint">{{ t('recall.intro') }}</p>
+    <p class="recall-hint" data-test="recall-not-scored">{{ t('recall.notScored') }}</p>
+    <p class="recall-hint" data-test="recall-progress">{{ t('recall.progress', { answered: answeredCount, total: questions.length }) }}</p>
+    <p v-if="notice" class="recall-hint" role="status" data-test="recall-reloaded">{{ notice }}</p>
 
     <RecallQuizQuestion
       v-for="(q, i) in questions"
@@ -23,18 +23,18 @@
     <p v-if="allAnswered" class="recall-summary" role="status" data-test="recall-summary">
       {{ t('recall.summary', { correct: correctCount, total: questions.length }) }}
     </p>
-    <p v-if="skipped" class="hint" role="status" data-test="recall-skipped">{{ t('recall.skipped') }}</p>
-    <button
+    <p v-if="skipped" class="recall-hint" role="status" data-test="recall-skipped">{{ t('recall.skipped') }}</p>
+    <UiButton
       v-if="!allAnswered && !skipped"
-      type="button"
-      class="nav-button recall-skip"
+      variant="secondary"
+      class="recall-skip"
       data-test="recall-skip"
       :disabled="skipping"
       @click="skip"
     >
       {{ skipping ? t('recall.skipping') : t('recall.skip') }}
-    </button>
-    <p v-if="error" class="error" role="alert" data-test="recall-error">{{ error }}</p>
+    </UiButton>
+    <p v-if="error" class="recall-error" role="alert" data-test="recall-error">{{ error }}</p>
   </section>
 </template>
 
@@ -48,6 +48,7 @@
 // section => la page retient le passage à la section suivante.
 import { computed, nextTick, ref, watch } from 'vue'
 import * as api from '../services/api'
+import UiButton from './ui/UiButton.vue'
 import RecallQuizQuestion from './RecallQuizQuestion.vue'
 import { t } from '../i18n'
 import '../learningMessages'

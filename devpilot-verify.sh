@@ -63,6 +63,8 @@ npm ci --no-audit --no-fund
 npm run check:locales
 # story #118 : ESLint @intlify/vue-i18n (no-raw-text + no-missing-keys) sur les écrans
 npm run lint:i18n
+# story #120 : stylelint, aucune couleur ni taille en dur sur les écrans migrés vers la charte
+npm run lint:style
 npm test
 # build de PRODUCTION (sans STYLEGUIDE) : check:bundle vérifie aussi que la page /styleguide en est absente (story #119)
 BASE_HREF=/test/learn-ai/ npm run build

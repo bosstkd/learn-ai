@@ -1,0 +1,31 @@
+/* Questionnaire de positionnement et son résultat (story #120). */
+.placement-title { margin: 0 0 var(--space-4); }
+.placement-panel { margin-bottom: var(--space-5); }
+.placement-hint { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.placement-progress-label {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2);
+  margin-bottom: var(--space-3); font-weight: var(--font-weight-semibold);
+}
+.placement-question { border: 0; padding: 0; margin: var(--space-4) 0 0; }
+.placement-prompt { padding: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); margin-bottom: var(--space-3); }
+.placement-option {
+  display: flex; gap: var(--space-3); align-items: center; min-height: var(--touch-target); padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2); border: var(--border-width-thin) solid var(--color-border-strong); border-radius: var(--radius-md);
+  background: var(--color-surface); cursor: pointer; overflow-wrap: anywhere;
+}
+.placement-option:hover { border-color: var(--color-primary); }
+.placement-option:focus-within { box-shadow: var(--focus-ring); }
+.placement-option input { flex-shrink: 0; width: var(--size-dot); height: var(--size-dot); accent-color: var(--color-primary); }
+.placement-option--selected { border-color: var(--color-primary); border-width: var(--border-width-medium); background: var(--color-primary-soft); }
+.placement-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); }
+.placement-skip { margin: var(--space-4) 0 0; text-align: center; }
+.placement-kicker { margin: 0; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-transform: uppercase; letter-spacing: var(--letter-spacing-caps); color: var(--color-text-muted); }
+.placement-level { margin: var(--space-1) 0 var(--space-2); color: var(--color-primary-strong); }
+.placement-start { font-weight: var(--font-weight-semibold); }
+.placement-domains { list-style: none; padding: 0; margin: var(--space-3) 0; }
+.placement-domains li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-1) 0; }
+.placement-domain-label { min-width: var(--size-label-min); font-weight: var(--font-weight-semibold); }
+.placement-subtitle { margin-bottom: var(--space-1); }
+.placement-course-list { margin-top: 0; }
+.placement-goal { margin-top: var(--space-4); }
+.placement-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }

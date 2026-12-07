@@ -1,6 +1,7 @@
+<!-- Story #120 : roadmap sur la charte (cartes, badges d'état, barre de progression de src/components/ui/). -->
 <template>
   <section class="roadmap">
-    <h1 data-test="roadmap-heading">{{ heading }}</h1>
+    <h1 class="roadmap-heading" data-test="roadmap-heading">{{ heading }}</h1>
 
     <div v-if="store.roadmaps.length > 1" class="roadmap-picker">
       <label for="roadmap-select">{{ t('roadmap.picker') }}</label>
@@ -9,73 +10,65 @@
       </select>
     </div>
 
-    <p v-if="store.loading && !roadmap" data-test="loading">{{ t('roadmap.loading') }}</p>
+    <p v-if="store.loading && !roadmap" role="status" data-test="loading">{{ t('roadmap.loading') }}</p>
 
-    <div v-else-if="store.error" class="alert" role="alert" data-test="roadmap-error">
+    <UiAlert v-else-if="store.error" tone="error" data-test="roadmap-error">
       {{ store.error }}
-      <button type="button" class="retry-button" data-test="retry" @click="reload">{{ t('common.retry') }}</button>
-    </div>
+      <template #actions>
+        <UiButton variant="secondary" data-test="retry" @click="reload">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
 
     <template v-if="roadmap">
       <p class="roadmap-description" data-test="roadmap-description" lang="en">{{ roadmap.description }}</p>
 
-      <div class="overall-progress" data-test="overall-progress">
-        <div class="overall-progress-label">
-          <span>{{ t('roadmap.overallProgress') }}</span>
-          <strong data-test="progress-percent">{{ formatPercent(roadmap.progress.percent) }}</strong>
-        </div>
-        <div
-          class="progress-bar"
-          role="progressbar"
-          :aria-label="t('roadmap.overallProgress')"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          :aria-valuenow="roadmap.progress.percent"
-        >
-          <div class="progress-bar-fill" :style="{ width: `${roadmap.progress.percent}%` }"></div>
-        </div>
-        <span class="hint" data-test="progress-count">
+      <UiCard class="roadmap-progress" tone="success" data-test="overall-progress">
+        <UiProgress :label="t('roadmap.overallProgress')" :value="roadmap.progress.percent" tone="success" value-test="progress-percent" />
+        <p class="roadmap-hint" data-test="progress-count">
           {{ t('roadmap.progressCount', { validated: roadmap.progress.validatedCourses, total: roadmap.progress.totalCourses }) }}
-        </span>
-      </div>
+        </p>
+      </UiCard>
 
-      <p v-if="roadmap.placement" class="placement-banner" data-test="placement-summary">
-        {{ t('roadmap.startingLevel') }} <strong>{{ roadmap.placement.levelTitle }}</strong>.
-        <RouterLink v-if="isDefault" :to="{ name: 'profile' }" class="course-link">{{ t('roadmap.retakeFromProfile') }}</RouterLink>
-        <RouterLink v-else :to="placementRoute" class="course-link" data-test="placement-retake">{{ t('common.retakePlacement') }}</RouterLink>
-      </p>
-      <p v-else-if="roadmap.placementAvailable !== false && !roadmap.placementSkippedAt" class="placement-banner" data-test="placement-invite">
-        {{ t('roadmap.invite.before') }}
-        <RouterLink :to="placementRoute" class="course-link" data-test="placement-link">{{ t('roadmap.invite.link') }}</RouterLink>
-        {{ t('roadmap.invite.after') }}
-      </p>
+      <UiCard v-if="roadmap.placement" class="roadmap-banner" tone="primary">
+        <p data-test="placement-summary">
+          {{ t('roadmap.startingLevel') }} <strong>{{ roadmap.placement.levelTitle }}</strong>.
+          <RouterLink v-if="isDefault" :to="{ name: 'profile' }" class="course-link">{{ t('roadmap.retakeFromProfile') }}</RouterLink>
+          <RouterLink v-else :to="placementRoute" class="course-link" data-test="placement-retake">{{ t('common.retakePlacement') }}</RouterLink>
+        </p>
+      </UiCard>
+      <UiCard v-else-if="roadmap.placementAvailable !== false && !roadmap.placementSkippedAt" class="roadmap-banner" tone="primary">
+        <p data-test="placement-invite">
+          {{ t('roadmap.invite.before') }}
+          <RouterLink :to="placementRoute" class="course-link" data-test="placement-link">{{ t('roadmap.invite.link') }}</RouterLink>
+          {{ t('roadmap.invite.after') }}
+        </p>
+      </UiCard>
 
-      <section v-if="roadmap.resume" class="placement-banner resume" data-test="resume">
-        <h2>{{ t('roadmap.resume.title') }}</h2>
+      <UiCard v-if="roadmap.resume" class="roadmap-banner resume" tone="primary" :level="2" :title="t('roadmap.resume.title')" data-test="resume">
         <p>
           <strong data-test="resume-course" lang="en">{{ roadmap.resume.courseTitle }}</strong> ·
           <span data-test="resume-section">{{ resumeSection }}</span>
         </p>
-        <RouterLink :to="resumeRoute(roadmap.resume.courseId, roadmap.resume.section)" class="continue-button" data-test="continue">{{ t('roadmap.resume.continue') }}</RouterLink>
-      </section>
+        <template #footer>
+          <RouterLink :to="resumeRoute(roadmap.resume.courseId, roadmap.resume.section)" class="continue-button" data-test="continue">{{ t('roadmap.resume.continue') }}</RouterLink>
+        </template>
+      </UiCard>
 
-      <section v-if="showFlashcards" class="placement-banner flashcards-due" data-test="flashcards-due">
-        <h2>{{ t('roadmap.flashcards.title') }}</h2>
+      <UiCard v-if="showFlashcards" class="roadmap-banner flashcards-due" tone="primary" :level="2" :title="t('roadmap.flashcards.title')" data-test="flashcards-due">
         <p data-test="flashcards-count">{{ tn('roadmap.flashcards.due', roadmap.flashcardsDue) }}</p>
         <RouterLink v-if="roadmap.flashcardsDue > 0" :to="{ name: 'reviews' }" class="course-link" data-test="start-flashcards">{{ t('roadmap.flashcards.start') }}</RouterLink>
-        <p v-else class="hint" data-test="flashcards-none">{{ t('roadmap.flashcards.none') }}</p>
-      </section>
+        <p v-else class="roadmap-hint" data-test="flashcards-none">{{ t('roadmap.flashcards.none') }}</p>
+      </UiCard>
 
-      <section v-if="roadmap.reviews?.length" class="placement-banner reviews-due" data-test="reviews-due">
-        <h2>{{ t('roadmap.reviews.title') }}</h2>
-        <p class="hint">{{ t('roadmap.reviews.intro') }}</p>
+      <UiCard v-if="roadmap.reviews?.length" class="roadmap-banner reviews-due" tone="warning" :level="2" :title="t('roadmap.reviews.title')" data-test="reviews-due">
+        <p class="roadmap-hint">{{ t('roadmap.reviews.intro') }}</p>
         <ul>
           <li v-for="r in roadmap.reviews" :key="r.courseId" :data-test="`review-${r.courseId}`">
             <RouterLink :to="{ name: 'exam', params: { courseId: r.courseId } }" class="course-link">{{ r.courseTitle }}</RouterLink>
-            <span class="hint"> ({{ t('roadmap.reviews.detail', { score: formatPercent(r.lastScorePercent), date: formatDay(r.dueAt) }) }})</span>
+            <span class="roadmap-hint"> ({{ t('roadmap.reviews.detail', { score: formatPercent(r.lastScorePercent), date: formatDay(r.dueAt) }) }})</span>
           </li>
         </ul>
-      </section>
+      </UiCard>
 
       <ol class="step-path" data-test="steps">
         <RoadmapStep v-for="step in roadmap.steps" :key="step.id" :step="step" />
@@ -87,6 +80,10 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import UiProgress from '../components/ui/UiProgress.vue'
 import { formatDay, resumeRoute } from '../components/statuses'
 import { useRoadmapStore } from '../stores/roadmap'
 import { formatPercent, t, tn } from '../i18n'

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { loginAs, jsonResponse, mountAt, sampleRoadmap, sampleRoadmaps } from './helpers'
+import { loginAs, jsonResponse, mountAt, sampleRoadmap, sampleRoadmaps, settle } from './helpers'
 import { useRoadmapStore } from '../src/stores/roadmap'
 
 
@@ -81,13 +81,14 @@ describe('RoadmapView', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-test="progress-percent"]').text()).toBe('60%')
-    expect(wrapper.get('.progress-bar-fill').attributes('style')).toContain('width: 60%')
+    expect(wrapper.get('.ui-progress-fill').attributes('style')).toContain('width: 60%')
   })
 
   it('sends the learner back to the login page when the server rejects the session', async () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
     const { router, auth } = await openRoadmap()
+    await settle() // page de connexion chargée à la demande (story #120)
 
     expect(router.currentRoute.value.name).toBe('login')
     expect(auth.user).toBeNull()

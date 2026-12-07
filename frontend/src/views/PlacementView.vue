@@ -1,85 +1,80 @@
+<!-- Story #120 : questionnaire de positionnement sur la charte (cartes, barre de progression, boutons, alertes). -->
 <template>
   <section class="placement">
     <RouterLink :to="{ name: 'profile' }" class="back-link">← {{ t('placement.backToProfile') }}</RouterLink>
-    <h1>{{ t('placement.title') }}</h1>
+    <h1 class="placement-title">{{ t('placement.title') }}</h1>
 
-    <p v-if="loading" data-test="loading">{{ t('placement.loading') }}</p>
-    <div v-else-if="loadError" class="alert" role="alert" data-test="placement-error">
+    <p v-if="loading" role="status" data-test="loading">{{ t('placement.loading') }}</p>
+    <UiAlert v-else-if="loadError" tone="error" data-test="placement-error">
       {{ loadError }}
-      <button type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
-    </div>
+      <template #actions>
+        <UiButton variant="secondary" data-test="retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
 
-    <div v-else-if="result" class="placement-card">
+    <UiCard v-else-if="result" class="placement-panel" tone="success">
       <PlacementResult :result="result" />
-      <div class="placement-actions">
+      <template #footer>
         <RouterLink :to="{ name: 'roadmap' }" class="button-link" data-test="to-roadmap">{{ t('placement.toRoadmap') }}</RouterLink>
-        <button type="button" class="secondary-button" data-test="restart" @click="restart">{{ t('placement.restart') }}</button>
-      </div>
-    </div>
+        <UiButton variant="secondary" data-test="restart" @click="restart">{{ t('placement.restart') }}</UiButton>
+      </template>
+    </UiCard>
 
-    <div v-else-if="questionnaire && !started" class="placement-card" data-test="placement-intro">
+    <UiCard v-else-if="questionnaire && !started" class="placement-panel" tone="primary" data-test="placement-intro">
       <p>
         {{ t('placement.intro', { count: questionnaire.totalQuestions, minutes: questionnaire.estimatedMinutes }) }}
       </p>
-      <p class="hint" data-test="placement-rule">
+      <p class="placement-hint" data-test="placement-rule">
         {{ t('placement.rule', { threshold: formatPercent(questionnaire.masteryThresholdPercent) }) }}
       </p>
-      <div class="placement-actions">
-        <button type="button" data-test="start" @click="started = true">{{ t('placement.start') }}</button>
-        <button type="button" class="secondary-button" data-test="skip" :disabled="submitting || skipping" @click="skip">
+      <template #footer>
+        <UiButton data-test="start" @click="started = true">{{ t('placement.start') }}</UiButton>
+        <UiButton variant="secondary" data-test="skip" :disabled="submitting || skipping" @click="skip">
           {{ t('placement.skipFromIntro') }}
-        </button>
-      </div>
-    </div>
+        </UiButton>
+      </template>
+    </UiCard>
 
-    <form v-else-if="question" class="placement-card" novalidate @submit.prevent="next">
-      <div class="placement-progress-label">
-        <span data-test="question-position">{{ t('placement.position', { index: index + 1, total }) }}</span>
-        <span class="hint">{{ question.domainLabel }}</span>
-      </div>
-      <div
-        class="progress-bar"
-        role="progressbar"
-        :aria-label="t('placement.progress')"
-        aria-valuemin="0"
-        :aria-valuemax="total"
-        :aria-valuenow="answeredCount"
-        data-test="placement-progress"
-      >
-        <div class="progress-bar-fill" :style="{ width: `${percent}%` }"></div>
-      </div>
+    <UiCard v-else-if="question" class="placement-panel" tone="primary">
+      <form novalidate @submit.prevent="next">
+        <div class="placement-progress-label">
+          <span data-test="question-position">{{ t('placement.position', { index: index + 1, total }) }}</span>
+          <UiBadge tone="secondary" lang="en">{{ question.domainLabel }}</UiBadge>
+        </div>
+        <UiProgress :label="t('placement.progress')" :value="answeredCount" :max="total" track-test="placement-progress" />
 
-      <fieldset class="placement-question" :data-test="`question-${question.id}`">
-        <legend class="placement-prompt" data-test="question-prompt" lang="en">{{ question.prompt }}</legend>
-        <label v-for="o in question.options" :key="o.id" class="placement-option" :class="{ 'placement-option--selected': answers[question.id] === o.id }">
-          <input
-            type="radio"
-            :name="question.id"
-            :value="o.id"
-            :checked="answers[question.id] === o.id"
-            :data-test="`option-${o.id}`"
-            @change="choose(o.id)"
-          />
-          <span lang="en">{{ o.label }}</span>
-        </label>
-      </fieldset>
+        <fieldset class="placement-question" :data-test="`question-${question.id}`">
+          <legend class="placement-prompt" data-test="question-prompt" lang="en">{{ question.prompt }}</legend>
+          <label v-for="o in question.options" :key="o.id" class="placement-option" :class="{ 'placement-option--selected': answers[question.id] === o.id }">
+            <input
+              type="radio"
+              :name="question.id"
+              :value="o.id"
+              :checked="answers[question.id] === o.id"
+              :data-test="`option-${o.id}`"
+              @change="choose(o.id)"
+            />
+            <span lang="en">{{ o.label }}</span>
+          </label>
+        </fieldset>
 
-      <div v-if="submitError" class="alert" role="alert" data-test="submit-error">{{ submitError }}</div>
+        <UiAlert v-if="submitError" tone="error"><span data-test="submit-error">{{ submitError }}</span></UiAlert>
 
-      <div class="section-nav">
-        <button type="button" class="nav-button secondary-button" data-test="previous" :disabled="index === 0" @click="previous">
-          {{ t('common.previous') }}
-        </button>
-        <button type="submit" class="nav-button" data-test="next" :disabled="!answers[question.id] || submitting">
-          {{ isLast ? (submitting ? t('placement.computing') : t('placement.seeLevel')) : t('common.next') }}
-        </button>
-      </div>
-      <p class="placement-skip">
-        <button type="button" class="skip-button" data-test="skip" :disabled="submitting || skipping" @click="skip">
-          {{ t('placement.skip') }}
-        </button>
-      </p>
-    </form>
+        <div class="placement-nav">
+          <UiButton variant="secondary" data-test="previous" :disabled="index === 0" @click="previous">
+            {{ t('common.previous') }}
+          </UiButton>
+          <UiButton type="submit" data-test="next" :disabled="!answers[question.id] || submitting">
+            {{ isLast ? (submitting ? t('placement.computing') : t('placement.seeLevel')) : t('common.next') }}
+          </UiButton>
+        </div>
+        <p class="placement-skip">
+          <UiButton variant="ghost" data-test="skip" :disabled="submitting || skipping" @click="skip">
+            {{ t('placement.skip') }}
+          </UiButton>
+        </p>
+      </form>
+    </UiCard>
   </section>
 </template>
 
@@ -87,6 +82,11 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PlacementResult from '../components/PlacementResult.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiBadge from '../components/ui/UiBadge.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import UiProgress from '../components/ui/UiProgress.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { formatPercent, t } from '../i18n'
@@ -112,7 +112,6 @@ const total = computed(() => questions.value.length)
 const question = computed(() => questions.value[index.value])
 const isLast = computed(() => index.value === total.value - 1)
 const answeredCount = computed(() => questions.value.filter((q) => answers[q.id]).length)
-const percent = computed(() => (total.value ? Math.round((answeredCount.value * 100) / total.value) : 0))
 
 // Roadmap du questionnaire : ?roadmap=<id> (absent = roadmap par défaut).
 const roadmapId = computed(() => (typeof route.query.roadmap === 'string' && route.query.roadmap) || undefined)

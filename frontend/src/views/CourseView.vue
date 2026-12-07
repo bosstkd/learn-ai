@@ -1,3 +1,5 @@
+<!-- Story #120 : lecture de cours sur la charte (alertes, boutons de src/components/ui/, variables de tokens.css) ;
+  le bouton Copier des blocs de code (CodeBlock.vue) est inchangé. -->
 <template>
   <section class="course-page">
     <RouterLink :to="{ name: 'roadmap' }" class="back-link" data-test="back-to-roadmap">← {{ t('common.backToRoadmap') }}</RouterLink>
@@ -6,16 +8,17 @@
 
     <p v-if="loading" data-test="loading">{{ t('course.loading') }}</p>
 
-    <div v-else-if="error" class="alert" role="alert" data-test="course-error">
-      <p class="alert-title">{{ error.message }}</p>
+    <UiAlert v-else-if="error" tone="error" :title="error.message" data-test="course-error">
       <template v-if="error.status === 403">
         <p>{{ t('common.validateFirst') }}</p>
         <ul data-test="course-prerequisites">
-          <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}<span v-if="!isEmptyStepPrerequisite(p)" class="hint"> ({{ p.stepTitle }})</span></li>
+          <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}<span v-if="!isEmptyStepPrerequisite(p)"> ({{ p.stepTitle }})</span></li>
         </ul>
       </template>
-      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
-    </div>
+      <template v-if="error.status !== 403 && error.status !== 404" #actions>
+        <UiButton variant="secondary" data-test="retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
 
     <template v-else-if="course">
       <header class="course-header" data-test="course-header">
@@ -28,7 +31,7 @@
         <p class="course-facts">
           <!-- Durée = lecture + pratique (contenu) + examen : la même que dans la roadmap, détaillée ici. -->
           <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ {{ t('course.duration', { duration: formatDuration(course.durationMinutes) }) }}<span
-            v-if="breakdown" class="hint" data-test="course-duration-breakdown"> ({{ breakdown }})</span></span>
+            v-if="breakdown" class="course-facts-detail" data-test="course-duration-breakdown"> ({{ breakdown }})</span></span>
           <span v-if="sections.length" data-test="course-reading">
             {{ tn('course.sections', sections.length) }}
           </span>
@@ -37,19 +40,19 @@
       </header>
 
       <!-- Relecture éditoriale de la version actuelle : signalée tant qu'un expert humain ne l'a pas relue. -->
-      <p v-if="reviewNotice" class="hint course-review-notice" role="note" data-test="course-review-notice">{{ reviewNotice }}</p>
+      <p v-if="reviewNotice" class="course-notice course-review-notice" role="note" data-test="course-review-notice">{{ reviewNotice }}</p>
 
-      <p v-if="!sections.length" class="hint" data-test="course-empty">
+      <p v-if="!sections.length" class="course-notice" data-test="course-empty">
         {{ t('course.empty') }}
       </p>
 
       <!-- Position de lecture restaurée (story #55) : le cours rouvert sans ?section reprend à la dernière section. -->
-      <p v-if="resumed" class="hint course-resumed" role="status" data-test="course-resumed">
+      <p v-if="resumed" class="course-notice course-resumed" role="status" data-test="course-resumed">
         {{ t('course.resumed', { index: index + 1, total: sections.length }) }}
-        <button type="button" class="restart-button" data-test="restart-course" @click="goTo(0)">{{ t('course.restart') }}</button>
+        <UiButton variant="secondary" class="restart-button" data-test="restart-course" @click="goTo(0)">{{ t('course.restart') }}</UiButton>
       </p>
       <!-- Story #110 : la page revient aussi à l'endroit où la lecture s'était arrêtée DANS la section. -->
-      <p v-if="scrollRestored" class="hint" role="status" data-test="course-scroll-restored">{{ t('course.scrollRestored') }}</p>
+      <p v-if="scrollRestored" class="course-notice" role="status" data-test="course-scroll-restored">{{ t('course.scrollRestored') }}</p>
 
       <div v-if="sections.length" class="course-layout">
         <nav class="course-toc" :aria-label="t('course.toc')" data-test="course-toc">
@@ -96,20 +99,20 @@
             <RouterLink v-if="examOpen" :to="{ name: 'exam', params: { courseId: course.id } }" class="exam-link" data-test="take-exam">
               {{ course.status === 'VALIDATED' ? t('course.retakeExam') : t('course.takeExam') }} →
             </RouterLink>
-            <p v-else class="hint exam-locked" data-test="exam-locked">
+            <p v-else class="course-hint exam-locked" data-test="exam-locked">
               {{ t('course.examLocked', { read: readCount, total: sections.length }) }}
             </p>
           </div>
 
-          <div class="section-nav">
-            <button type="button" class="nav-button" data-test="previous-section" :disabled="index === 0" @click="goTo(index - 1)">
+          <div class="course-nav">
+            <UiButton variant="secondary" data-test="previous-section" :disabled="index === 0" @click="goTo(index - 1)">
               ← {{ t('common.previous') }}
-            </button>
-            <button type="button" class="nav-button" data-test="next-section" :disabled="isLast" @click="next">
+            </UiButton>
+            <UiButton data-test="next-section" :disabled="isLast" @click="next">
               {{ t('common.next') }} →
-            </button>
+            </UiButton>
           </div>
-          <p v-if="recallBlocked && recallPending" class="hint recall-required" role="alert" data-test="recall-required">{{ t('recall.required') }}</p>
+          <p v-if="recallBlocked && recallPending" class="course-hint recall-required" role="alert" data-test="recall-required">{{ t('recall.required') }}</p>
         </article>
       </div>
     </template>
@@ -123,6 +126,8 @@ import MarkdownContent from '../components/MarkdownContent.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import SectionRecall from '../components/SectionRecall.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways, readingAnchor, anchorScrollY } from '../components/statuses'

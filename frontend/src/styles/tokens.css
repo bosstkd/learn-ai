@@ -97,4 +97,56 @@
   /* Cible tactile minimale (WCAG 2.5.5) et transitions. */
   --touch-target: 44px;
   --transition-fast: 120ms ease-in-out;
+  --transition-progress: width 0.3s ease;
+
+  /* Bordures (story #120 : aucune épaisseur en dur dans les écrans migrés). */
+  --border-width-thin: 1px;
+  --border-width-medium: 2px;
+  --border-width-focus: 3px;
+  --border-width-thick: 4px;
+  --focus-outline-offset: 2px;
+  --text-underline-offset: 0.2em;
+  --letter-spacing-caps: 0.04em;
+
+  /* Surfaces translucides (survol d'un bouton d'icône, lien sur l'en-tête sombre). */
+  --color-overlay-hover: rgba(15, 23, 42, 0.1);
+  --color-overlay-inverse: rgba(255, 255, 255, 0.16);
+  /* Textes et liserés sur l'en-tête sombre (--color-header) : contraste >= 4,5:1. */
+  --color-header-muted: #c7d2fe;
+  --color-header-error: #fecaca;
+  --color-header-error-border: #fca5a5;
+
+  /* Mise en page (story #120) : largeurs et tailles des écrans de l'apprenant. */
+  --layout-content-max: 960px;
+  --layout-form-max: 420px;
+  --layout-reading-max: 760px;
+  --layout-toc-width: 220px;
+  --size-step-marker: 2.25rem;
+  --size-progress-track: 0.75rem;
+  --size-progress-thin: 4px;
+  --size-icon: 1.5rem;
+  --size-icon-sm: 1.25rem;
+  --size-dot: 1rem;
+  --size-label-min: 9rem;
+
+  /* Bloc de code et bouton « Copy » (stories #106/#107, composants/CodeBlock.vue). Contrastes sur
+     --color-code-background (>= 4,5:1, vérifiés en navigateur réel) : bouton --color-primary-strong (~9,9:1), bordure
+     --color-neutral-600 (~7:1), message --color-neutral-700 (~9,6:1), succès --color-success-hover (~6,8:1), échec
+     --color-error (~5,9:1). */
+  --color-code-background: #f6f8fa;
+  --color-code-copy-hover: #eff6ff;
+  /* Coloration syntaxique (thème highlight.js « github », couleurs trop claires remplacées : >= 4,5:1 sur le fond du
+     bloc, axe-core) : mots-clés, fonctions natives, commentaires, balises. */
+  --color-code-keyword: #b31d28;
+  --color-code-builtin: #953800;
+  --color-code-comment: #57606a;
+  --color-code-tag: #116329;
+  --radius-code: 6px;
+  --font-size-code: 0.9rem;
+  --font-size-code-copy: 0.8rem;
+  --code-block-band: 3.25rem;
+  --code-block-padding-bottom: 0.9rem;
+  --code-copy-status-reserve: 5rem;
+  --line-height-code-status: 1.2;
+  --line-height-reading: 1.65;
 }

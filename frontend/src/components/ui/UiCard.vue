@@ -34,7 +34,7 @@ defineProps({
 <style>
 .ui-card {
   position: relative; min-width: 0; padding: var(--space-4) var(--space-5); background: var(--color-surface);
-  border: 1px solid var(--color-neutral-200); border-left-width: 4px; border-radius: var(--radius-md);
+  border: var(--border-width-thin) solid var(--color-neutral-200); border-left-width: var(--border-width-thick); border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm); overflow-wrap: anywhere; transition: box-shadow var(--transition-fast);
 }
 .ui-card--primary { border-left-color: var(--color-primary); }
@@ -46,7 +46,7 @@ defineProps({
 .ui-card-body > :last-child { margin-bottom: 0; }
 .ui-card-footer { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .ui-card-error { margin: var(--space-2) 0 0; color: var(--color-error); font-weight: var(--font-weight-semibold); }
-.ui-card-link { color: var(--color-primary-strong); text-decoration: underline; text-underline-offset: 0.2em; }
+.ui-card-link { color: var(--color-primary-strong); text-decoration: underline; text-underline-offset: var(--text-underline-offset); }
 .ui-card-link::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-md); }
 .ui-card--link:hover, .ui-card--link.is-hover { box-shadow: var(--shadow-lg); }
 .ui-card-link:focus-visible { outline: none; }

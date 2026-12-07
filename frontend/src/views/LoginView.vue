@@ -1,46 +1,39 @@
+<!-- Story #120 : écran d'accès sur la charte (carte, champs, alertes, boutons de src/components/ui/). -->
 <template>
-  <section class="card">
-    <h1>{{ t('login.title') }}</h1>
-    <p>{{ t('login.intro') }}</p>
+  <section class="auth-page">
+    <UiCard class="auth-card">
+      <h1 class="auth-title">{{ t('login.title') }}</h1>
+      <p class="auth-intro">{{ t('login.intro') }}</p>
 
-    <div v-if="globalError" class="alert" role="alert" data-test="global-error">{{ globalError }}</div>
-    <ResendVerification v-if="unverifiedEmail" :email="unverifiedEmail" />
+      <UiAlert v-if="globalError" tone="error"><span data-test="global-error">{{ globalError }}</span></UiAlert>
+      <ResendVerification v-if="unverifiedEmail" :email="unverifiedEmail" />
 
-    <form novalidate @submit.prevent="submit">
-      <div class="field">
-        <label for="email">{{ t('common.email') }}</label>
-        <input
+      <form novalidate @submit.prevent="submit">
+        <UiField
           id="email"
           v-model="email"
+          :label="t('common.email')"
           type="email"
           autocomplete="username"
-          :aria-invalid="Boolean(errors.email)"
-          aria-describedby="email-error"
-          data-test="email"
+          :error="errors.email || ''"
+          test-id="email"
         />
-        <span v-if="errors.email" id="email-error" class="error" data-test="email-error">{{ errors.email }}</span>
-      </div>
-
-      <div class="field">
-        <label for="password">{{ t('common.password') }}</label>
-        <input
+        <UiField
           id="password"
           v-model="password"
+          :label="t('common.password')"
           type="password"
           autocomplete="current-password"
-          :aria-invalid="Boolean(errors.password)"
-          aria-describedby="password-error"
-          data-test="password"
+          :error="errors.password || ''"
+          test-id="password"
         />
-        <span v-if="errors.password" id="password-error" class="error" data-test="password-error">{{ errors.password }}</span>
-      </div>
-
-      <button type="submit" :disabled="submitting" data-test="submit">
-        {{ submitting ? t('login.submitting') : t('login.submit') }}
-      </button>
-    </form>
-    <p class="switch"><RouterLink :to="{ name: 'forgot-password', query: email.trim() ? { email: email.trim() } : {} }" data-test="to-forgot">{{ t('login.forgotPassword') }}</RouterLink></p>
-    <p class="switch">{{ t('login.newHere') }} <RouterLink :to="{ name: 'register' }" data-test="to-register">{{ t('login.toRegister') }}</RouterLink></p>
+        <UiButton type="submit" block :disabled="submitting" data-test="submit">
+          {{ submitting ? t('login.submitting') : t('login.submit') }}
+        </UiButton>
+      </form>
+      <p class="auth-switch"><RouterLink :to="{ name: 'forgot-password', query: email.trim() ? { email: email.trim() } : {} }" data-test="to-forgot">{{ t('login.forgotPassword') }}</RouterLink></p>
+      <p class="auth-switch">{{ t('login.newHere') }} <RouterLink :to="{ name: 'register' }" data-test="to-register">{{ t('login.toRegister') }}</RouterLink></p>
+    </UiCard>
   </section>
 </template>
 
@@ -48,6 +41,10 @@
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ResendVerification from '../components/ResendVerification.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { HOME, safeRedirect } from '../router'
 import { t } from '../i18n'

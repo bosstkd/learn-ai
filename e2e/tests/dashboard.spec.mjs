@@ -104,10 +104,11 @@ async function liveRegionInAccessibilityTree(cdp) {
 // rédigé, vraie API Clipboard (permissions accordées au contexte), puis relecture du presse-papiers.
 test('the Copy button of a course code example puts the raw code in the real clipboard',
   async ({ browser, request, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== DESKTOP, 'copie vérifiée sur le projet desktop (mise en page mobile : tests-browser)')
+    // Story #120 : aux DEUX tailles (projets desktop 1280 px et mobile 375 px tactile) sur les écrans refondus.
+    const { viewport, isMobile, hasTouch } = testInfo.project.use
     const email = REMOTE ? process.env.E2E_EMAIL : await registerAccount(request)
     const password = REMOTE ? process.env.E2E_PASSWORD : PASSWORD
-    const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true })
+    const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, viewport, isMobile, hasTouch })
     try {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL).origin })
       const page = await context.newPage()

@@ -44,7 +44,7 @@ const role = computed(() => (props.tone === 'error' || props.tone === 'warning' 
 <style>
 .ui-alert {
   display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; margin-bottom: var(--space-4);
-  padding: var(--space-3) var(--space-4); border: 1px solid; border-left-width: 4px; border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4); border: var(--border-width-thin) solid; border-left-width: var(--border-width-thick); border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
 }
 .ui-alert--info { background: var(--color-info-soft); color: var(--color-info-strong); border-color: var(--color-info-strong); }
@@ -52,8 +52,8 @@ const role = computed(() => (props.tone === 'error' || props.tone === 'warning' 
 .ui-alert--warning { background: var(--color-warning-soft); color: var(--color-warning-strong); border-color: var(--color-warning); }
 .ui-alert--error { background: var(--color-error-soft); color: var(--color-error-strong); border-color: var(--color-error); }
 .ui-alert-icon {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.5rem; height: 1.5rem;
-  margin-top: 0.1rem; border: 2px solid currentColor; border-radius: 50%; font-weight: var(--font-weight-bold);
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--size-icon); height: var(--size-icon);
+  margin-top: calc(var(--space-1) / 2); border: var(--border-width-medium) solid currentColor; border-radius: 50%; font-weight: var(--font-weight-bold);
   font-size: var(--font-size-sm); line-height: 1;
 }
 .ui-alert-content { flex: 1; min-width: 0; }
@@ -67,7 +67,7 @@ const role = computed(() => (props.tone === 'error' || props.tone === 'warning' 
   padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit;
   font-size: var(--font-size-xl); line-height: 1; cursor: pointer;
 }
-.ui-alert-dismiss:hover:not(:disabled), .ui-alert.is-hover .ui-alert-dismiss { background: rgba(15, 23, 42, 0.1); }
-.ui-alert-dismiss:focus-visible, .ui-alert.is-focus .ui-alert-dismiss { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
+.ui-alert-dismiss:hover:not(:disabled), .ui-alert.is-hover .ui-alert-dismiss { background: var(--color-overlay-hover); }
+.ui-alert-dismiss:focus-visible, .ui-alert.is-focus .ui-alert-dismiss { outline: var(--border-width-medium) solid transparent; box-shadow: var(--focus-ring); }
 .ui-alert-dismiss:disabled { cursor: not-allowed; opacity: 1; background: transparent; color: var(--color-disabled-text); }
 </style>

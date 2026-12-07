@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { jsonResponse, loginAs, mountAt, sampleDashboard } from './helpers'
+import { jsonResponse, loginAs, mountAt, sampleDashboard, settle } from './helpers'
 import { SELECTED_ROADMAP_KEY } from '../src/stores/roadmap'
 import { weekdayLabel } from '../src/components/statuses'
 
@@ -151,6 +151,7 @@ describe('DashboardView', () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
     const { router, wrapper } = await openDashboard()
+    await settle() // page de connexion chargée à la demande (story #120)
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBeUndefined()
     expect(wrapper.find('[data-test="dashboard-error"]').exists()).toBe(false)

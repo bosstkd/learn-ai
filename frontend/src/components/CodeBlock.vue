@@ -109,59 +109,67 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
-/* Seules règles du bloc de code et de son bouton dans tout le front (story #106/#107).
-   Contrastes sur le fond du bloc #f6f8fa (>= 4,5:1, vérifiés en navigateur réel) : texte du bouton #1e3a8a
-   (~9,9:1), bordure #475569 (~7:1), message #334155 (~9,6:1), succès #166534 (~6,8:1), échec #b91c1c (~5,9:1). */
-.code-block { position: relative; margin: 1rem 0; max-width: 100%; }
+/* Seules règles du bloc de code et de son bouton dans tout le front (story #106/#107). Valeurs : jetons de la charte
+   (src/styles/tokens.css, section « Bloc de code », story #120), géométrie et contrastes inchangés : fond du bloc
+   --color-code-background, bouton --color-primary-strong (~9,9:1), bordure --color-neutral-600 (~7:1), message
+   --color-neutral-700 (~9,6:1), succès --color-success-hover (~6,8:1), échec --color-error (~5,9:1). */
+.code-block { position: relative; margin: var(--space-4) 0; max-width: 100%; }
 .code-block-pre {
   margin: 0;
   /* bande haute réservée au bouton (44 px de haut) et au message : ils ne recouvrent jamais la première ligne */
-  padding: 3.25rem 1rem 0.9rem;
-  border-radius: 6px;
+  padding: var(--code-block-band) var(--space-4) var(--code-block-padding-bottom);
+  border-radius: var(--radius-code);
   overflow-x: auto;
-  background: #f6f8fa;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  background: var(--color-code-background);
+  font-size: var(--font-size-code);
+  line-height: var(--line-height-base);
 }
-.code-block-pre code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+.code-block-pre code { font-family: var(--font-family-mono); white-space: pre; }
 .code-block .code-copy {
   position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
+  top: var(--space-1);
+  right: var(--space-1);
   /* zone tactile d'au moins 44 x 44 px (WCAG 2.5.5) */
   width: auto;
-  min-width: 2.75rem;
-  height: 2.75rem;
+  min-width: var(--touch-target);
+  height: var(--touch-target);
   margin: 0;
-  padding: 0 0.75rem;
-  border: 1px solid #475569;
-  border-radius: 6px;
-  background: #fff;
-  color: #1e3a8a;
-  font-size: 0.8rem;
-  font-weight: 600;
+  padding: 0 var(--space-3);
+  border: var(--border-width-thin) solid var(--color-neutral-600);
+  border-radius: var(--radius-code);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-size: var(--font-size-code-copy);
+  font-weight: var(--font-weight-semibold);
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
 }
-.code-block .code-copy:hover { background: #eff6ff; }
-.code-block .code-copy:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.code-block .code-copy:hover { background: var(--color-code-copy-hover); }
+.code-block .code-copy:focus-visible { outline: var(--border-width-focus) solid var(--color-primary); outline-offset: var(--focus-outline-offset); }
 .code-block .code-copy-status {
   position: absolute;
-  top: 0.25rem;
-  left: 0.75rem;
-  right: 5rem;
-  height: 2.75rem;
+  top: var(--space-1);
+  left: var(--space-3);
+  right: var(--code-copy-status-reserve);
+  height: var(--touch-target);
   display: flex;
   align-items: center;
   justify-content: flex-end;
   overflow: hidden;
-  color: #334155;
-  font-size: 0.8rem;
-  line-height: 1.2;
+  color: var(--color-neutral-700);
+  font-size: var(--font-size-code-copy);
+  line-height: var(--line-height-code-status);
   text-align: right;
   pointer-events: none;
 }
-.code-block .code-copy-status[data-state="copied"] { color: #166534; font-weight: 600; }
-.code-block .code-copy-status[data-state="failed"] { color: #b91c1c; font-weight: 600; }
+/* Coloration : couleurs du thème github trop peu contrastées sur le fond du bloc (story #120, axe-core WCAG AA). */
+.code-block-pre .hljs-doctag, .code-block-pre .hljs-keyword, .code-block-pre .hljs-template-tag, .code-block-pre .hljs-template-variable,
+.code-block-pre .hljs-type, .code-block-pre .hljs-variable.language_ { color: var(--color-code-keyword); }
+.code-block-pre .hljs-built_in, .code-block-pre .hljs-symbol { color: var(--color-code-builtin); }
+.code-block-pre .hljs-comment, .code-block-pre .hljs-code, .code-block-pre .hljs-formula { color: var(--color-code-comment); }
+.code-block-pre .hljs-name, .code-block-pre .hljs-quote, .code-block-pre .hljs-selector-tag, .code-block-pre .hljs-selector-pseudo,
+.code-block-pre .hljs-addition { color: var(--color-code-tag); }
+.code-block .code-copy-status[data-state="copied"] { color: var(--color-success-hover); font-weight: var(--font-weight-semibold); }
+.code-block .code-copy-status[data-state="failed"] { color: var(--color-error); font-weight: var(--font-weight-semibold); }
 </style>

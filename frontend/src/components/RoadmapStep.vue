@@ -1,12 +1,13 @@
+<!-- Story #120 : module de la roadmap sur la charte (carte, badges d'état UiBadge, bouton des prérequis). -->
 <template>
   <li class="step" :class="`step--${cssStatus}`" :data-test="`step-${step.id}`" :data-status="step.status">
     <div class="step-marker" aria-hidden="true">{{ step.status === 'VALIDATED' ? '✓' : step.order }}</div>
     <article class="step-body" :class="{ 'step-body--clickable': locked }" @click="toggle">
       <header class="step-header">
         <h2 class="step-title" data-test="step-title">{{ t('step.title', { order: step.order, title: step.title }) }}</h2>
-        <span class="badge" :class="`badge--${cssStatus}`" data-test="step-status">{{ statusLabel(step.status) }}</span>
+        <UiBadge :tone="tone(step.status)" :class="`badge--${cssStatus}`" data-test="step-status">{{ statusLabel(step.status) }}</UiBadge>
       </header>
-      <p v-if="requires.length" class="step-requires hint" data-test="step-requires">
+      <p v-if="requires.length" class="step-requires step-hint" data-test="step-requires">
         {{ t('step.requires') }}
         <template v-for="(r, i) in requires" :key="r.stepId"><template v-if="i > 0">, </template><span
           class="step-require"
@@ -15,9 +16,9 @@
           :data-validated="String(r.validated)"
         >{{ r.validated ? '✓ ' : '' }}{{ r.title }}</span></template>
       </p>
-      <button
+      <UiButton
         v-if="locked"
-        type="button"
+        variant="secondary"
         class="prerequisites-toggle"
         data-test="prerequisites-toggle"
         :aria-expanded="String(showPrerequisites)"
@@ -25,7 +26,7 @@
         @click.stop="toggle"
       >
         {{ showPrerequisites ? t('step.hidePrerequisites') : t('step.whyLocked') }}
-      </button>
+      </UiButton>
       <div
         v-if="locked && showPrerequisites"
         :id="`prerequisites-${step.id}`"
@@ -48,16 +49,16 @@
             <span v-else class="prerequisite-step">{{ t('step.prerequisiteStep', { title: p.stepTitle }) }}</span>
           </li>
         </ul>
-        <p v-else class="hint" data-test="prerequisites-empty">{{ t('step.prerequisitesEmpty') }}</p>
+        <p v-else class="step-hint" data-test="prerequisites-empty">{{ t('step.prerequisitesEmpty') }}</p>
       </div>
       <p class="step-description" data-test="step-description" lang="en">{{ step.description }}</p>
       <p class="step-progress" data-test="step-progress">
         {{ t('step.progress', { validated: step.progress.validatedCourses, total: step.progress.totalCourses }) }}
       </p>
-      <p class="step-duration hint" data-test="step-duration">
+      <p class="step-duration step-hint" data-test="step-duration">
         {{ t('step.duration', { duration: formatDuration(duration.total) }) }}<template v-if="duration.remaining > 0 && duration.remaining < duration.total"> · {{ t('step.durationLeft', { duration: formatDuration(duration.remaining) }) }}</template>
       </p>
-      <p v-if="!step.courses?.length" class="step-empty hint" data-test="step-empty">
+      <p v-if="!step.courses?.length" class="step-empty step-hint" data-test="step-empty">
         {{ t('step.empty') }}
       </p>
       <ol class="course-list">
@@ -79,7 +80,7 @@
             ><span lang="en">{{ course.title }}</span></RouterLink>
             <span v-else class="course-title" data-test="course-title" lang="en">{{ course.title }}</span>
             <span class="course-summary" lang="en">{{ course.summary }}</span>
-            <span v-if="sectionsRead(course)" class="course-sections-read hint" :data-test="`sections-read-${course.id}`">{{ t('step.sectionsRead', sectionsRead(course)) }}</span>
+            <span v-if="sectionsRead(course)" class="course-sections-read step-hint" :data-test="`sections-read-${course.id}`">{{ t('step.sectionsRead', sectionsRead(course)) }}</span>
           </div>
           <span class="course-meta">
             <RouterLink
@@ -91,9 +92,9 @@
               @click.stop
             >{{ t('step.continue') }}</RouterLink>
             <span class="course-duration" data-test="course-duration" :title="durationTitle(course)">{{ formatDuration(course.durationMinutes) }}</span>
-            <span class="badge badge--small" :class="`badge--${css(course.status)}`" data-test="course-status">
+            <UiBadge :tone="tone(course.status)" :class="`badge--${css(course.status)}`" data-test="course-status">
               {{ courseBadge(course) }}
-            </span>
+            </UiBadge>
           </span>
         </li>
       </ol>
@@ -103,6 +104,8 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import UiBadge from './ui/UiBadge.vue'
+import UiButton from './ui/UiButton.vue'
 import {
   canContinueCourse, courseBadge, resumeRoute, sectionsRead, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   statusClass, statusLabel, stepDuration
@@ -128,6 +131,12 @@ watch(locked, (isLocked) => {
 })
 
 const css = statusClass
+
+/** Ton du badge d'état (charte) : verrouillé = neutre, disponible = primaire, en cours = alerte, validé = succès. */
+const TONES = { LOCKED: 'neutral', AVAILABLE: 'primary', IN_PROGRESS: 'warning', VALIDATED: 'success' }
+function tone(status) {
+  return TONES[status] ?? 'neutral'
+}
 
 // Infobulle de la durée d'un cours : total + détail (lecture, pratique, examen).
 function durationTitle(course) {

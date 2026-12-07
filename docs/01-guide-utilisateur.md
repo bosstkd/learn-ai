@@ -35,6 +35,8 @@ Dans l'environnement de test uniquement, la page **Style guide** (adresse de l'a
 
 Cette page n'existe pas dans la version de production.
 
+Les écrans d'inscription, de connexion, de confirmation de l'email, le questionnaire de positionnement, la roadmap, la lecture des cours et les points clés suivent cette charte : mêmes cartes, champs (libellé toujours visible, message d'erreur sous le champ), boutons, alertes, badges d'état des modules (Verrouillé en gris, Disponible en bleu, En cours en orange, Validé en vert) et barres de progression. Ils sont lisibles sur un téléphone (375 px de large) comme sur un ordinateur, sans défilement horizontal, au clavier comme au toucher.
+
 ## Créer un compte
 
 Créer un compte permet de sauvegarder sa progression dans la roadmap AI engineer.

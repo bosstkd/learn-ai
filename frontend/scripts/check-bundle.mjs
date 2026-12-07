@@ -91,6 +91,11 @@ if (process.env.STYLEGUIDE === 'true') {
 } else if (styleguideChunks.length || files.some((f) => f.endsWith('.js') && readFileSync(join(dir, f), 'utf8').includes('styleguide.intro'))) {
   errors.push('the /styleguide reference page is in a production build (build without STYLEGUIDE=true)')
 }
+// Story #120 : le crochet de pseudo-langue des tests Playwright (window.__learnaiPseudoLocale) suit la même règle.
+const pseudoHook = files.some((f) => f.endsWith('.js') && readFileSync(join(dir, f), 'utf8').includes('__learnaiPseudoLocale'))
+if (process.env.STYLEGUIDE === 'true' ? !pseudoHook : pseudoHook) {
+  errors.push(`pseudo-language test hook ${pseudoHook ? 'present in a production build' : 'missing from the STYLEGUIDE=true build'}`)
+}
 // Tous les langages de highlight.js sont disponibles (pas de liste fermée), chacun dans son morceau.
 for (const lang of ['python', 'sql', 'yaml', 'haskell', 'lua', 'elixir']) only(`${lang}-`, '.js')
 const katexCss = files.filter((f) => f.endsWith('.css') && readFileSync(join(dir, f), 'utf8').includes('KaTeX_AMS'))

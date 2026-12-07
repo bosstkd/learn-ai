@@ -36,7 +36,7 @@ const emit = defineEmits(['remove'])
 <style>
 .ui-badge {
   display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%;
-  padding: var(--space-1) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3); border: var(--border-width-thin) solid transparent; border-radius: var(--radius-pill);
   font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); line-height: var(--line-height-tight);
   vertical-align: middle;
 }
@@ -55,7 +55,7 @@ const emit = defineEmits(['remove'])
   padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit;
   font-size: var(--font-size-lg); line-height: 1; cursor: pointer;
 }
-.ui-badge-remove:hover:not(:disabled), .ui-badge.is-hover .ui-badge-remove { background: rgba(15, 23, 42, 0.1); }
-.ui-badge-remove:focus-visible, .ui-badge.is-focus .ui-badge-remove { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
+.ui-badge-remove:hover:not(:disabled), .ui-badge.is-hover .ui-badge-remove { background: var(--color-overlay-hover); }
+.ui-badge-remove:focus-visible, .ui-badge.is-focus .ui-badge-remove { outline: var(--border-width-medium) solid transparent; box-shadow: var(--focus-ring); }
 .ui-badge-remove:disabled { cursor: not-allowed; opacity: 1; background: transparent; color: var(--color-disabled-text); }
 </style>

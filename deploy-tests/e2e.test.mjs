@@ -62,7 +62,8 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     const login = read('frontend/src/views/LoginView.vue')
     for (const selector of ['email', 'password', 'submit']) {
       assert.match(spec, new RegExp(`data-test="${selector}"`))
-      assert.match(login, new RegExp(`data-test="${selector}"`))
+      // story #120 : champs de la charte (UiField test-id="…" => data-test sur le champ), bouton data-test direct
+      assert.match(login, new RegExp(`(data-test|test-id)="${selector}"`))
     }
     assert.match(read('frontend/src/components/RoadmapStep.vue'), /data-test="course-status"/)
     assert.match(spec, /data-test="dashboard-courses-count"/)

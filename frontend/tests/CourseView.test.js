@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRecall, sampleRecallResult, sampleRoadmap, sampleRoadmaps } from './helpers'
+import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRecall, sampleRecallResult, sampleRoadmap, sampleRoadmaps, settle } from './helpers'
 
 
 /**
@@ -482,6 +482,7 @@ describe('CourseView', () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
     const { router, auth } = await openCourse('/courses/python-basics?section=2')
+    await settle() // page de connexion chargée à la demande (story #120)
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/courses/python-basics?section=2')
     expect(auth.user).toBeNull()

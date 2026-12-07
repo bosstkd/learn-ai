@@ -1,21 +1,28 @@
+<!-- Story #120 : sur la charte (champ, alerte, bouton secondaire de src/components/ui/). -->
 <template>
   <form class="resend" novalidate data-test="resend-form" @submit.prevent="submit">
-    <div v-if="!email" class="field">
-      <label for="resend-email">{{ t('common.email') }}</label>
-      <input id="resend-email" v-model="typed" type="email" autocomplete="email" data-test="resend-email" />
-    </div>
-    <span v-if="error" class="error" role="alert" data-test="resend-error">{{ error }}</span>
-    <p v-if="done" class="notice" role="status" data-test="resend-done">
-      {{ done }}
-    </p>
-    <button type="submit" class="secondary" :disabled="sending" data-test="resend">
+    <UiField
+      v-if="!email"
+      id="resend-email"
+      v-model="typed"
+      :label="t('common.email')"
+      type="email"
+      autocomplete="email"
+      test-id="resend-email"
+    />
+    <p v-if="error" class="resend-error" role="alert" data-test="resend-error">{{ error }}</p>
+    <UiAlert v-if="done" tone="success"><span data-test="resend-done">{{ done }}</span></UiAlert>
+    <UiButton type="submit" variant="secondary" block :disabled="sending" data-test="resend">
       {{ sending ? t('resend.sending') : t('resend.submit') }}
-    </button>
+    </UiButton>
   </form>
 </template>
 
 <script setup>
 import { ref } from 'vue'
+import UiAlert from './ui/UiAlert.vue'
+import UiButton from './ui/UiButton.vue'
+import UiField from './ui/UiField.vue'
 import { resendVerification, successMessage } from '../services/api'
 import { t } from '../i18n'
 import { validateEmail } from '../validation'

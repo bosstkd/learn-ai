@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import LoginView from '../views/LoginView.vue'
-import RegisterView from '../views/RegisterView.vue'
+const LoginView = () => import('../views/LoginView.vue')
+// Story #120 : connexion et inscription chargées à la demande (bundle d'entrée < 100 kB avec les composants de la charte).
+const RegisterView = () => import('../views/RegisterView.vue')
 import RoadmapView from '../views/RoadmapView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
@@ -34,6 +35,14 @@ export const STYLEGUIDE_ENABLED = __LEARNAI_STYLEGUIDE__ === true
 const styleguideRoutes = STYLEGUIDE_ENABLED
   ? [{ path: '/styleguide', name: 'styleguide', component: () => import('../views/StyleguideView.vue') }]
   : []
+/**
+ * Story #120 : mêmes environnements de TEST : `window.__learnaiPseudoLocale()` passe l'écran AFFICHÉ en pseudo-langue
+ * allongée de 40 % (src/pseudoLocale.js, textes déjà chargés de l'écran), pour les tests Playwright de mise en page
+ * (e2e/tests/charter.spec.mjs). Absent des builds de production (constante fausse => code retiré).
+ */
+if (STYLEGUIDE_ENABLED && typeof window !== 'undefined') {
+  window.__learnaiPseudoLocale = () => import('../pseudoLocale').then((m) => m.enablePseudoLocale())
+}
 
 export const routes = [
   // Page d'accueil de l'apprenant connecté (story #29) : tableau de bord de progression.

@@ -125,7 +125,7 @@ describe('PlacementView', () => {
     await answer(wrapper, 'llm-apps')
     expect(wrapper.get('[data-test="question-position"]').text()).toBe('Question 2 of 4')
     expect(wrapper.get('[data-test="placement-progress"]').attributes('aria-valuenow')).toBe('1')
-    expect(wrapper.get('.progress-bar-fill').attributes('style')).toContain('width: 25%')
+    expect(wrapper.get('.ui-progress-fill').attributes('style')).toContain('width: 25%')
 
     await wrapper.get('[data-test="previous"]').trigger('click')
     expect(wrapper.get('[data-test="question-position"]').text()).toBe('Question 1 of 4')
