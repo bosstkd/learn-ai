@@ -13,7 +13,7 @@
     </nav>
   </header>
   <!-- Langue du compte appliquée à la connexion : message écrit dans la langue PRÉCÉDENTE (celle que lisait l'utilisateur). -->
-  <p v-if="locale.notice" class="language-banner notice" role="status" :lang="locale.notice.previous" data-test="language-account-applied">
+  <p v-if="locale.notice" class="language-banner language-banner--applied" role="status" :lang="locale.notice.previous" data-test="language-account-applied">
     {{ t('language.accountApplied', { name: languageName(locale.notice.locale) }, locale.notice.previous) }}
     <button type="button" class="inline-link" data-test="language-account-change" @click="locale.revertNotice()">{{ t('language.change', {}, locale.notice.previous) }}</button>
   </p>

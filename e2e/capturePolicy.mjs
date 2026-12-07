@@ -8,6 +8,9 @@
 // les joindre seulement. En mode strict (`E2E_SCREENSHOTS_STRICT=1`, CI), un rendu différent de celui du jeu (image
 // de la CI changée : autre Chromium, autres polices) fait ÉCHOUER le test avec la marche à suivre au lieu de passer
 // en silence.
+// Story #124 : en mode strict, une référence ABSENTE n'est plus réenregistrée en silence à chaque passage : elle est
+// enregistrée (artefact à relire puis committer) ET le test échoue avec la marche à suivre ('record-and-fail') ; seul
+// le réenregistrement demandé (E2E_UPDATE_SCREENSHOTS=1, lancement manuel « update_screenshots ») passe sans comparer.
 
 /** Jeu de références par défaut (dossiers historiques e2e/tests/__screenshots__/<groupe>/). */
 export const DEFAULT_SET = 'local'
@@ -33,14 +36,16 @@ export function sameRendering(a, b) {
 /**
  * Décision (pure) pour une capture :
  * - 'off' : captures désactivées ;
- * - 'record' : enregistrée (E2E_UPDATE_SCREENSHOTS=1, ou référence absente : amorçage d'un jeu) ;
+ * - 'record' : enregistrée (E2E_UPDATE_SCREENSHOTS=1, ou référence absente hors mode strict : amorçage d'un jeu) ;
+ * - 'record-and-fail' : référence absente en mode strict (CI) : enregistrée pour l'artefact, puis échec ;
  * - 'compare' : comparée à la référence (même rendu que le jeu) ;
  * - 'fail' : rendu différent du jeu en mode strict (CI) ;
  * - 'attach' : rendu différent hors mode strict : capture jointe au rapport, test poursuivi.
  */
 export function captureAction({ off = false, update = false, referenceExists, recorded, current, strict = false }) {
   if (off) return 'off'
-  if (update || !referenceExists) return 'record'
+  if (update) return 'record'
+  if (!referenceExists) return strict ? 'record-and-fail' : 'record'
   if (sameRendering(recorded, current)) return 'compare'
   return strict ? 'fail' : 'attach'
 }
@@ -51,4 +56,12 @@ export function renderingMismatchMessage(set, recorded, current) {
     `${JSON.stringify(current)}). L'environnement de rendu a changé (Chromium, polices) : réenregistrer ce jeu ` +
     `(E2E_UPDATE_SCREENSHOTS=1 E2E_SCREENSHOT_SET=${set}, en CI : lancement manuel du workflow avec ` +
     '« update_screenshots »), relire les captures puis les committer.'
+}
+
+/** Message d'échec du mode strict quand la référence manque (story #124) : le jeu enregistré est à committer. */
+export function missingReferenceMessage(set, file) {
+  return `Capture de référence absente du jeu « ${set} » : ${file}. Elle vient d'être enregistrée (artefact ` +
+    `e2e-screenshot-references-${set} en CI) : la relire puis la committer dans e2e/tests/__screenshots__/` +
+    `${set === DEFAULT_SET ? '' : `${set}/`} pour que les passages suivants la COMPARENT (sans quoi chaque passage la ` +
+    'réenregistrerait sans rien vérifier).'
 }

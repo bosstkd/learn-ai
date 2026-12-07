@@ -7,11 +7,12 @@
 // E2E_SCREENSHOTS=off : aucune capture.
 // Story #123 : un jeu de références PAR ENVIRONNEMENT (E2E_SCREENSHOT_SET : `local` par défaut, `ci` en CI, chacun
 // avec son rendering.json) et mode strict (E2E_SCREENSHOTS_STRICT=1, CI) : voir capturePolicy.mjs.
+// Story #124 : en mode strict, capture absente => enregistrée puis échec (jeu à committer), plus jamais en silence.
 import { expect } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { captureAction, referenceSegments, renderingMismatchMessage, screenshotSet } from './capturePolicy.mjs'
+import { captureAction, missingReferenceMessage, referenceSegments, renderingMismatchMessage, screenshotSet } from './capturePolicy.mjs'
 
 export const SCREENSHOTS = join(dirname(fileURLToPath(import.meta.url)), 'tests', '__screenshots__')
 export const MAX_DIFF_PIXEL_RATIO = 0.02
@@ -51,11 +52,12 @@ export async function captureScreen(page, testInfo, name, { group = 'charter', m
   const recorded = readRendering(renderingFile)
   const options = { mask, fullPage, animations: 'disabled', caret: 'hide' }
   const action = captureAction({ update: UPDATE, referenceExists: existsSync(file), recorded, current, strict: STRICT })
-  if (action === 'record') {
+  if (action === 'record' || action === 'record-and-fail') {
     mkdirSync(dirname(file), { recursive: true })
     await page.screenshot({ ...options, path: file })
     writeFileSync(renderingFile, `${JSON.stringify(current, null, 2)}\n`)
     testInfo.annotations.push({ type: 'capture-recorded', description: `${SCREENSHOT_SET}: ${file}` })
+    if (action === 'record-and-fail') throw new Error(missingReferenceMessage(SCREENSHOT_SET, [...segments, fileName].join('/')))
     return 'recorded'
   }
   if (action === 'compare') {

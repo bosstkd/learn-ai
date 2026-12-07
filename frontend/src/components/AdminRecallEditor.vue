@@ -17,9 +17,8 @@
           <li v-for="issue in bank.languageIssues" :key="issue">{{ issue }}</li>
         </ul>
       </UiAlert>
-      <label class="admin-form">{{ t('content.recall.json') }}
-        <textarea v-model="draft" class="admin-control" rows="16" spellcheck="false" data-test="recall-json"></textarea>
-      </label>
+      <UiField v-model="draft" class="admin-code-field" :label="t('content.recall.json')" multiline :rows="16" :spellcheck="false"
+               code test-id="recall-json" />
       <UiAlert v-if="saved" tone="success"><span data-test="recall-saved">{{ t('content.recall.saved') }}</span></UiAlert>
       <div class="admin-actions">
         <UiButton :disabled="busy" data-test="recall-save" @click="save">{{ t('content.save') }}</UiButton>
@@ -53,6 +52,7 @@ import { t, tn } from '../i18n'
 import '../adminMessages'
 import UiAlert from './ui/UiAlert.vue'
 import UiButton from './ui/UiButton.vue'
+import UiField from './ui/UiField.vue'
 
 const props = defineProps({
   courseId: { type: String, required: true }

@@ -4,16 +4,35 @@
   techniques. Une ligne (input, `type`) ou plusieurs (`multiline` => textarea). États : normal, survol, focus
   clavier (anneau), désactivé, erreur (`error` = message affiché sous le champ). Hauteur >= 44 px. `testId` : data-test
   du champ et de son message d'erreur ; événement blur (validation à la sortie du champ).
+  Story #124 : `options` [{value, label}] => liste déroulante (select) ; `spellcheck` transmis aussi à la zone de
+  texte ; `code` => police à chasse fixe (JSON, Markdown collés tels quels) : plus aucun champ natif dans les écrans.
 -->
 <template>
   <div class="ui-field" :class="{ 'ui-field--error': !!error, 'ui-field--disabled': disabled }">
     <label :for="fieldId" class="ui-field-label">
       {{ label }}<span v-if="required" class="ui-field-required">{{ ' ' + t('ui.required') }}</span>
     </label>
-    <textarea
-      v-if="multiline"
+    <select
+      v-if="options"
       :id="fieldId"
       class="ui-field-control"
+      :value="modelValue"
+      :name="name || undefined"
+      :disabled="disabled"
+      :required="required"
+      :aria-invalid="error ? 'true' : undefined"
+      :aria-describedby="describedBy"
+      :data-test="testId || undefined"
+      @change="emit('update:modelValue', $event.target.value); emit('change', $event)"
+      @blur="emit('blur', $event)"
+    >
+      <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+    </select>
+    <textarea
+      v-else-if="multiline"
+      :id="fieldId"
+      class="ui-field-control"
+      :class="{ 'ui-field-control--code': code }"
       :value="modelValue"
       :name="name || undefined"
       :rows="rows"
@@ -21,6 +40,7 @@
       :required="required"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="describedBy"
+      :spellcheck="spellcheck === null ? undefined : String(spellcheck)"
       :data-test="testId || undefined"
       @input="emit('update:modelValue', $event.target.value)"
       @blur="emit('blur', $event)"
@@ -29,6 +49,7 @@
       v-else
       :id="fieldId"
       class="ui-field-control"
+      :class="{ 'ui-field-control--code': code }"
       :type="type"
       :value="modelValue"
       :name="name || undefined"
@@ -67,10 +88,14 @@ const props = defineProps({
   rows: { type: Number, default: 4 },
   /** Correcteur orthographique du navigateur (null = défaut). */
   spellcheck: { type: Boolean, default: null },
+  /** Story #124 : liste déroulante [{value, label}] (null = champ de saisie). */
+  options: { type: Array, default: null },
+  /** Story #124 : police à chasse fixe (code, JSON, Markdown). */
+  code: { type: Boolean, default: false },
   /** Story #120 : data-test du champ (et `<testId>-error` du message d'erreur), pour les tests des écrans. */
   testId: { type: String, default: '' }
 })
-const emit = defineEmits(['update:modelValue', 'blur'])
+const emit = defineEmits(['update:modelValue', 'blur', 'change'])
 
 const generated = useId()
 const fieldId = computed(() => props.id || `ui-field-${generated}`)
@@ -89,6 +114,7 @@ const describedBy = computed(() => [props.hint && `${fieldId.value}-hint`, props
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 textarea.ui-field-control { resize: vertical; }
+.ui-field-control--code { font-family: var(--font-family-mono); font-size: var(--font-size-sm); }
 .ui-field-control:hover:not(:disabled), .ui-field.is-hover .ui-field-control { border-color: var(--color-neutral-800); }
 .ui-field-control:focus-visible, .ui-field.is-focus .ui-field-control { outline: var(--border-width-medium) solid transparent; border-color: var(--color-focus); box-shadow: var(--focus-ring); }
 .ui-field--error .ui-field-control, .ui-field--error .ui-field-control:hover { border-color: var(--color-error); border-width: var(--border-width-medium); }

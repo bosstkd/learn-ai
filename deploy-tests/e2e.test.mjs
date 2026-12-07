@@ -482,7 +482,7 @@ print(json.dumps(out))
 // Story #123 : captures de référence comparées EN CI : jeu de références propre à chaque environnement de rendu
 // (e2e/capturePolicy.mjs, sans dépendance), mode strict en CI, réenregistrement à la demande.
 describe('captures de référence par environnement (story #123)', async () => {
-  const { captureAction, referenceSegments, renderingMismatchMessage, screenshotSet, DEFAULT_SET } = await import('../e2e/capturePolicy.mjs')
+  const { captureAction, missingReferenceMessage, referenceSegments, renderingMismatchMessage, screenshotSet, DEFAULT_SET } = await import('../e2e/capturePolicy.mjs')
   const { parse } = await import('yaml')
   const local = { browser: '143.0.7499.4', fonts: [241.47, 269.72, 1] }
   const ci = { browser: '143.0.7499.4', fonts: [238.1, 270.5, 1] }
@@ -498,7 +498,12 @@ describe('captures de référence par environnement (story #123)', async () => {
 
   test('décision : comparée si le rendu est celui du jeu ; en CI (strict) un autre rendu fait échouer au lieu de joindre', () => {
     assert.equal(captureAction({ off: true, referenceExists: true, recorded: local, current: local }), 'off')
-    assert.equal(captureAction({ referenceExists: false, recorded: null, current: ci, strict: true }), 'record', 'amorçage du jeu')
+    assert.equal(captureAction({ referenceExists: false, recorded: null, current: ci }), 'record', 'amorçage du jeu (local)')
+    // story #124 : en CI (strict), référence absente => enregistrée pour l'artefact PUIS échec : plus de passage vert
+    // qui réenregistre le jeu sans rien comparer ; seul le réenregistrement demandé passe
+    assert.equal(captureAction({ referenceExists: false, recorded: null, current: ci, strict: true }), 'record-and-fail')
+    assert.equal(captureAction({ update: true, referenceExists: false, recorded: null, current: ci, strict: true }), 'record')
+    assert.match(missingReferenceMessage('ci', 'ci/charter/login-en-desktop.png'), /e2e-screenshot-references-ci[\s\S]*e2e\/tests\/__screenshots__\/ci\//)
     assert.equal(captureAction({ update: true, referenceExists: true, recorded: local, current: ci, strict: true }), 'record')
     assert.equal(captureAction({ referenceExists: true, recorded: ci, current: { ...ci }, strict: true }), 'compare')
     assert.equal(captureAction({ referenceExists: true, recorded: local, current: ci }), 'attach')
@@ -513,6 +518,7 @@ describe('captures de référence par environnement (story #123)', async () => {
     assert.match(captures, /E2E_SCREENSHOT_SET/)
     assert.match(captures, /E2E_SCREENSHOTS_STRICT === '1'/)
     assert.match(captures, /toHaveScreenshot\(\[\.\.\.segments, fileName\]/)
+    assert.match(captures, /action === 'record-and-fail'\) throw new Error\(missingReferenceMessage/, 'story #124 : capture absente en CI => échec')
     assert.match(read('e2e/playwright.config.mjs'), /snapshotPathTemplate: '\{testDir\}\/__screenshots__\/\{arg\}\{ext\}'/)
     assert.ok(JSON.parse(read('e2e/tests/__screenshots__/charter/rendering.json')).browser, 'jeu local présent')
   })

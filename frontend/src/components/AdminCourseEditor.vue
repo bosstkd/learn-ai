@@ -20,17 +20,12 @@
     </div>
     <form class="admin-form" @submit.prevent="save">
       <UiField v-if="isNew" v-model.trim="id" :label="t('content.course.id')" :hint="t('content.idHint')" required test-id="course-id" />
-      <label>{{ t('content.course.step') }}
-        <select v-model="stepId" class="admin-control" data-test="course-step">
-          <option v-for="s in steps" :key="s.id" :value="s.id">{{ s.title }}</option>
-        </select>
-      </label>
+      <UiField v-model="stepId" :label="t('content.course.step')" :options="steps.map((s) => ({ value: s.id, label: s.title }))"
+               test-id="course-step" />
       <UiField v-model="title" :label="t('content.course.title')" required test-id="course-title" />
       <UiField v-model="summary" :label="t('content.course.summary')" multiline :rows="2" test-id="course-summary" />
-      <label>{{ t('content.course.markdown') }}
-        <textarea v-model="markdown" class="admin-control" rows="18" spellcheck="false" data-test="course-markdown"></textarea>
-        <span class="muted">{{ t('content.course.markdownHint') }}</span>
-      </label>
+      <UiField v-model="markdown" :label="t('content.course.markdown')" :hint="t('content.course.markdownHint')" multiline
+               :rows="18" :spellcheck="false" code test-id="course-markdown" />
       <UiAlert v-if="error" tone="error"><span data-test="course-error">{{ error }}</span></UiAlert>
       <UiAlert v-if="savedMessage" tone="success"><span data-test="course-saved">{{ savedMessage }}</span></UiAlert>
       <div class="admin-actions">

@@ -6,9 +6,8 @@
       <p data-test="exam-valid" :data-valid="bank.valid">
         {{ bank.valid ? tn('content.exam.valid', bank.questions.length) : t('content.exam.invalid') }}
       </p>
-      <label class="admin-form">{{ t('content.exam.json') }}
-        <textarea v-model="draft" class="admin-control" rows="16" spellcheck="false" data-test="exam-json"></textarea>
-      </label>
+      <UiField v-model="draft" class="admin-code-field" :label="t('content.exam.json')" multiline :rows="16" :spellcheck="false"
+               code test-id="exam-json" />
       <UiAlert v-if="error" tone="error"><span data-test="exam-error">{{ error }}</span></UiAlert>
       <UiAlert v-if="saved" tone="success"><span data-test="exam-saved">{{ t('content.exam.saved') }}</span></UiAlert>
       <div class="admin-actions">
@@ -30,6 +29,7 @@ import { t, tn } from '../i18n'
 import '../adminMessages'
 import UiAlert from './ui/UiAlert.vue'
 import UiButton from './ui/UiButton.vue'
+import UiField from './ui/UiField.vue'
 
 const props = defineProps({
   courseId: { type: String, required: true },

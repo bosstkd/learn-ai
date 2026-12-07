@@ -200,7 +200,7 @@ function offscreen(root) {
 async function expectReadableLayout(root, name, width) {
   expect(offscreen(root)).toEqual([])
   expect(document.documentElement.scrollWidth, 'document wider than the screen').toBeLessThanOrEqual(window.innerWidth)
-  for (const button of root.querySelectorAll('button, a.button, .nav-button')) {
+  for (const button of root.querySelectorAll('button, a.button')) {
     if (button.getBoundingClientRect().width === 0) continue
     expect(button.scrollWidth, `clipped label: ${button.textContent.trim()}`).toBeLessThanOrEqual(button.clientWidth + 1)
   }

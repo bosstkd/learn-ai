@@ -132,6 +132,9 @@ describe('i18n', () => {
     expect(resolveLocale({ profile: null, stored: 'fr', browser: 'en' })).toBe('fr')
     expect(resolveLocale({ profile: 'de', stored: null, browser: 'fr' })).toBe('fr')
     expect(resolveLocale({})).toBe('en')
+    // story #124 : un choix non enregistré sur le compte est plus récent que le profil
+    expect(resolveLocale({ pending: 'fr', profile: 'en', stored: 'fr', browser: 'en' })).toBe('fr')
+    expect(resolveLocale({ pending: null, profile: 'en', stored: 'fr' })).toBe('en')
     expect(browserLocale('fr-CA')).toBe('fr')
     expect(browserLocale('FR')).toBe('fr')
     expect(browserLocale('en-GB')).toBe('en')

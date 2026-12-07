@@ -139,6 +139,31 @@ describe('UiField', () => {
     expect(pair.findAll('label').map((l) => l.attributes('for'))).toEqual([a, b])
   })
 
+  // Story #124 : les zones JSON/Markdown de l'administration passent par UiField : correcteur coupé, police de code.
+  it('passes spellcheck to a textarea and renders code fields in the monospace font', () => {
+    const w = mount(UiField, { props: { label: 'JSON', multiline: true, spellcheck: false, code: true, testId: 'json' } })
+    expect(w.get('textarea').attributes('spellcheck')).toBe('false')
+    expect(w.get('[data-test=json]').classes()).toContain('ui-field-control--code')
+    expect(mount(UiField, { props: { label: 'Note', multiline: true } }).get('textarea').attributes('spellcheck')).toBeUndefined()
+    expect(source('UiField')).toMatch(/\.ui-field-control--code \{ font-family: var\(--font-family-mono\)/)
+  })
+
+  // Story #124 : liste déroulante de la charte (libellé lié, v-model, événement change).
+  it('renders a labelled select from options, bound with v-model', async () => {
+    const w = mount(UiField, {
+      props: { label: 'Step', modelValue: 'b', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], testId: 'step',
+        'onUpdate:modelValue': (v) => w.setProps({ modelValue: v }) }
+    })
+    const select = w.get('select')
+    expect(select.element.value).toBe('b')
+    expect(w.get('label').attributes('for')).toBe(select.attributes('id'))
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['A', 'B'])
+    await select.setValue('a')
+    expect(w.emitted('update:modelValue').at(-1)).toEqual(['a'])
+    expect(w.emitted('change')).toHaveLength(1)
+    expect(w.find('input').exists()).toBe(false)
+  })
+
   it('styles hover, keyboard focus, error and disabled', () => {
     const css = source('UiField')
     for (const rule of [/\.ui-field-control:hover/, /\.ui-field-control:focus-visible/, /\.ui-field--error \.ui-field-control/, /\.ui-field-control:disabled/]) {

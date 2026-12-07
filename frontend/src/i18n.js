@@ -32,6 +32,11 @@ export const DEFAULT_LOCALE = 'en'
 export const SUPPORTED_LOCALES = ['fr', 'en']
 /** Choix local (visiteur ou utilisateur), gardé après fermeture du navigateur. */
 export const LOCALE_STORAGE_KEY = 'learnai.locale'
+/**
+ * Story #124 : choix d'un utilisateur connecté dont l'enregistrement sur le compte a ÉCHOUÉ ({userId, locale}) : il
+ * est plus récent que la langue du profil, il l'emporte donc au rechargement (puis l'enregistrement est retenté).
+ */
+export const PENDING_LOCALE_STORAGE_KEY = 'learnai.locale.pending'
 /** Session locale (src/stores/auth.js) : l'utilisateur mémorisé porte la langue de son profil. */
 const SESSION_STORAGE_KEY = 'learnai.session'
 
@@ -44,9 +49,38 @@ export function browserLocale(language = typeof navigator === 'undefined' ? '' :
   return typeof language === 'string' && language.toLowerCase().startsWith('fr') ? 'fr' : 'en'
 }
 
-/** Règle de priorité (pure) : langue du profil, puis choix local, puis langue du navigateur, puis anglais. */
-export function resolveLocale({ profile, stored, browser } = {}) {
-  return [profile, stored, browser].find(isSupportedLocale) ?? DEFAULT_LOCALE
+/**
+ * Règle de priorité (pure) : choix NON ENREGISTRÉ de l'utilisateur de la session (story #124), puis langue du
+ * profil, puis choix local, puis langue du navigateur, puis anglais.
+ */
+export function resolveLocale({ pending, profile, stored, browser } = {}) {
+  return [pending, profile, stored, browser].find(isSupportedLocale) ?? DEFAULT_LOCALE
+}
+
+/** Choix non enregistré de l'utilisateur `userId` (null s'il n'y en a pas, ou s'il est celui d'un autre compte). */
+export function pendingLocale(userId) {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_LOCALE_STORAGE_KEY) || 'null')
+    return userId && value?.userId === userId && isSupportedLocale(value.locale) ? value.locale : null
+  } catch {
+    return null
+  }
+}
+
+export function storePendingLocale(userId, locale) {
+  try {
+    localStorage.setItem(PENDING_LOCALE_STORAGE_KEY, JSON.stringify({ userId, locale }))
+  } catch {
+    // stockage indisponible : le choix vaut pour cette page seulement
+  }
+}
+
+export function clearPendingLocale() {
+  try {
+    localStorage.removeItem(PENDING_LOCALE_STORAGE_KEY)
+  } catch {
+    // rien à effacer
+  }
 }
 
 /** Choix local mémorisé (null si aucun ou illisible). */
@@ -67,19 +101,25 @@ export function storeLocale(locale) {
   }
 }
 
-/** Langue du profil de l'utilisateur de la session mémorisée (null sans session ou sans langue). */
-function sessionLocale() {
+/** Utilisateur de la session mémorisée (null sans session). */
+function sessionUser() {
   try {
-    const locale = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null')?.user?.locale
-    return isSupportedLocale(locale) ? locale : null
+    return JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null')?.user ?? null
   } catch {
     return null
   }
 }
 
+/** Story #124 : choix non enregistré de l'utilisateur de la session mémorisée (null sinon). */
+export function sessionPendingLocale() {
+  return pendingLocale(sessionUser()?.id)
+}
+
 /** Langue au chargement de la page (aucun appel réseau). */
 export function initialLocale() {
-  return resolveLocale({ profile: sessionLocale(), stored: storedLocale(), browser: browserLocale() })
+  const user = sessionUser()
+  const profile = isSupportedLocale(user?.locale) ? user.locale : null
+  return resolveLocale({ pending: pendingLocale(user?.id), profile, stored: storedLocale(), browser: browserLocale() })
 }
 
 const PARAMETER = /^\{\w+\}$/

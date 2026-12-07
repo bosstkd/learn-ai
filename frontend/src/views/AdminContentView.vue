@@ -5,11 +5,8 @@
     <p>{{ t('content.intro') }}</p>
     <UiAlert v-if="error" tone="error"><span data-test="content-error">{{ error }}</span></UiAlert>
 
-    <label v-if="structure && structure.roadmaps.length > 1" class="admin-field">{{ t('content.roadmap') }}
-      <select v-model="roadmapId" class="admin-control" data-test="content-roadmap" @change="load">
-        <option v-for="r in structure.roadmaps" :key="r.id" :value="r.id">{{ r.title }}</option>
-      </select>
-    </label>
+    <UiField v-if="structure && structure.roadmaps.length > 1" v-model="roadmapId" class="admin-field" :label="t('content.roadmap')"
+             :options="structure.roadmaps.map((r) => ({ value: r.id, label: r.title }))" test-id="content-roadmap" @change="load" />
 
     <section v-if="structure" class="admin-block" data-test="content-structure">
       <h2>{{ structure.roadmapTitle }}</h2>
@@ -59,6 +56,7 @@ import { adminErrorMessage } from '../components/adminContent'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiBadge from '../components/ui/UiBadge.vue'
 import UiButton from '../components/ui/UiButton.vue'
+import UiField from '../components/ui/UiField.vue'
 import { t } from '../i18n'
 
 const structure = ref(null)

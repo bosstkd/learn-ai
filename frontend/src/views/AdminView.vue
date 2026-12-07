@@ -83,9 +83,8 @@
         <p class="muted" data-test="question-state">
           {{ detail.editedInDatabase ? t('admin.editor.edited') : t('admin.editor.asInFile') }}
         </p>
-        <label class="admin-json">{{ t('admin.editor.json') }}
-          <textarea v-model="draft" class="admin-control" rows="16" spellcheck="false" data-test="question-json"></textarea>
-        </label>
+        <UiField v-model="draft" class="admin-code-field" :label="t('admin.editor.json')" multiline :rows="16" :spellcheck="false"
+                 code test-id="question-json" />
         <UiButton data-test="question-save" :disabled="busy" @click="save">{{ t('admin.editor.save') }}</UiButton>
         <UiAlert v-if="saved" tone="success"><span data-test="question-saved">{{ t('admin.editor.saved') }}</span></UiAlert>
         <UiAlert v-if="editorError" tone="error"><span data-test="question-error">{{ editorError }}</span></UiAlert>

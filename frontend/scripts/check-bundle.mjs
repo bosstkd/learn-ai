@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { LIMITS, budget, staticClosure } from './bundleBudget.mjs'
 
 // Story #115 : entrée ~75 kB gzip (outils de développement Vue retirés du build, API d'administration à part).
 // Story #116 : + vue-i18n (build runtime, ~14 kB gzip) et les textes français (~3 kB) => entrée ~93 kB, page de cours
@@ -13,8 +14,7 @@ import { gzipSync } from 'node:zlib'
 // à MARGIN_WARNING_KB est signalée (avertissement) : à surveiller quand l'entrée grossit.
 // Story #123 : cœur de highlight.js chargé à la demande (seulement si un bloc de code a un langage connu) => page de
 // cours ~62,8 kB (marge ~9 kB) ; une marge de la page de cours inférieure à MARGIN_WARNING_KB est signalée aussi.
-const LIMITS = { courseViewGzipKb: 72, entryGzipKb: 100 }
-const MARGIN_WARNING_KB = 3
+// Story #124 : limites, marge et calcul des morceaux de la page dans bundleBudget.mjs (pur, testé).
 const warnings = []
 // Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
 // Story #116 : catalogues JSON src/locales/<écran>/{en,fr}.json (importés par src/*Messages.js).
@@ -41,28 +41,9 @@ function only(prefix, ext) {
 const course = only('CourseView-', '.js')
 const katex = only('katex-', '.js')
 const entry = files.find((f) => /^index-.*\.js$/.test(f) && readFileSync(join(dir, f), 'utf8').includes('CourseView-'))
-/**
- * Morceaux chargés avec la page de cours : CourseView et ses imports STATIQUES (morceaux partagés avec d'autres pages
- * paresseuses, par exemple le rendu Markdown commun à la page récapitulative des points clés), hors morceau
- * d'entrée (déjà chargé) ; les imports dynamiques (KaTeX, langages) en sont exclus.
- */
-function staticClosure(start) {
-  const seen = new Set()
-  const pending = [start]
-  while (pending.length) {
-    const file = pending.pop()
-    if (seen.has(file)) continue
-    seen.add(file)
-    const code = readFileSync(join(dir, file), 'utf8')
-    for (const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*)["']\.\/([\w.-]+\.js)["']/g)) {
-      if (!/^index-/.test(m[1]) && files.includes(m[1])) pending.push(m[1])
-    }
-  }
-  return [...seen]
-}
 
 if (course) {
-  const loaded = staticClosure(course)
+  const loaded = staticClosure(course, files, (f) => readFileSync(join(dir, f), 'utf8'))
   const code = loaded.map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
   // Le code d'analyse du plugin @vscode/markdown-it-katex (quelques ko) y est, sans KaTeX, pour détecter les
   // formules (frontend/mathRules.mjs) ; la bibliothèque KaTeX elle-même (« KaTeX parse error ») ne doit pas y être.
@@ -75,10 +56,9 @@ if (course) {
     if (leaked.length) errors.push(`${course} embeds ${leaked.length} French text(s) of ${catalog}, e.g. "${leaked[0]}"`)
   }
   const size = loaded.reduce((sum, f) => sum + gzipKb(f), 0)
-  if (size > LIMITS.courseViewGzipKb) errors.push(`${course} is ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb})`)
-  else if (LIMITS.courseViewGzipKb - size < MARGIN_WARNING_KB) {
-    warnings.push(`${course}: margin ${(LIMITS.courseViewGzipKb - size).toFixed(1)} kB below ${MARGIN_WARNING_KB} kB, load the next addition on demand`)
-  }
+  const found = budget(course, size, LIMITS.courseViewGzipKb, 'load the next addition on demand')
+  if (found.error) errors.push(found.error)
+  if (found.warning) warnings.push(found.warning)
   console.log(`${loaded.join(' + ')}: ${loaded.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)} bytes, ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb}, margin ${(LIMITS.courseViewGzipKb - size).toFixed(1)} kB)`)
   const cores = files.filter((f) => f.endsWith('.js') && readFileSync(join(dir, f), 'utf8').includes('highlightAuto'))
   if (cores.length !== 1 || loaded.includes(cores[0])) errors.push(`expected the highlight.js core in one separate chunk, found ${cores.join(', ') || 'none'}`)
@@ -87,7 +67,9 @@ if (katex && !readFileSync(join(dir, katex), 'utf8').includes('KaTeX parse error
 if (!entry) errors.push('entry chunk not found')
 else {
   const size = gzipKb(entry)
-  if (size > LIMITS.entryGzipKb) errors.push(`${entry} is ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb})`)
+  const found = budget(entry, size, LIMITS.entryGzipKb, 'move code out of the entry')
+  if (found.error) errors.push(found.error)
+  if (found.warning) warnings.push(found.warning)
   const code = readFileSync(join(dir, entry), 'utf8')
   if (code.includes('KaTeX parse error')) errors.push(`${entry} embeds KaTeX`)
   // Story #114 : les textes des écrans chargés à la demande restent dans leurs catalogues (src/*Messages.js).
@@ -100,9 +82,6 @@ else {
   const adminPaths = [...new Set([...code.matchAll(/["'`]admin\/[\w/-]*/g)].map((m) => m[0].slice(1)))]
   if (adminPaths.length) errors.push(`${entry} embeds administration API calls: ${adminPaths.join(', ')}`)
   if (code.includes('__VUE_DEVTOOLS_KIT')) errors.push(`${entry} embeds @vue/devtools-kit (devtoolsApiStub.mjs alias)`)
-  if (LIMITS.entryGzipKb - size < MARGIN_WARNING_KB) {
-    warnings.push(`${entry}: margin ${(LIMITS.entryGzipKb - size).toFixed(1)} kB below ${MARGIN_WARNING_KB} kB, move code out of the entry`)
-  }
   // le catalogue français de l'entrée est un morceau séparé, importé dynamiquement
   const french = files.filter((f) => f.endsWith('.js') && lazyTexts('src/locales/fr.json').slice(0, 5)
     .every((text) => readFileSync(join(dir, f), 'utf8').includes(text)))
