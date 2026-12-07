@@ -396,3 +396,32 @@ export function calendarDayLabel(day) {
 export function weekdayLabel(day) {
   return formatCalendarDay(day, 'weekday')
 }
+
+// Story #40 : une session de révision de 20 cartes doit tenir en moins de 10 minutes. Budget par carte (recto lu,
+// carte retournée, note donnée) : 25 s => 20 cartes = 500 s, soit 9 min (arrondi supérieur) < 10 min.
+export const REVIEW_SECONDS_PER_CARD = 25
+export const REVIEW_SESSION_TARGET = { cards: 20, minutes: 10 }
+
+/** Durée estimée (minutes entières, arrondi supérieur, au moins 1) d'une séance de `count` cartes. */
+export function reviewEstimateMinutes(count) {
+  if (!count || count < 1) return 0
+  return Math.max(1, Math.ceil((count * REVIEW_SECONDS_PER_CARD) / 60))
+}
+
+/** Raccourci clavier de la séance de révision (pur) : 'flip', une note SM-2, ou null (touche ignorée). */
+export function reviewShortcut(event, revealed) {
+  if (!event || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return null
+  const tag = event.target?.tagName
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || event.target?.isContentEditable) return null
+  if (!revealed) return event.key === ' ' || event.key === 'Enter' ? 'flip' : null
+  return { 1: 'AGAIN', 2: 'HARD', 3: 'GOOD', 4: 'EASY' }[event.key] ?? null
+}
+
+/** Durée écoulée d'une séance : « 6 min 05 s » / « 42 s » (traduit). */
+export function elapsedLabel(ms) {
+  const total = Math.max(0, Math.round((ms ?? 0) / 1000))
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  if (minutes === 0) return t('reviews.elapsedSeconds', { seconds })
+  return t('reviews.elapsed', { minutes, seconds: String(seconds).padStart(2, '0') })
+}

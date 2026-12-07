@@ -3,10 +3,25 @@ import { flushPromises } from '@vue/test-utils'
 import { jsonResponse, loginAs, mountAt, sampleFlashcards, sampleRoadmap } from './helpers'
 import { SELECTED_ROADMAP_KEY } from '../src/stores/roadmap'
 
+// Story #40 : la vue écoute le clavier sur window => chaque montage est démonté après le test.
+const mountedWrappers = []
+
 async function openReviews() {
   const mounted = await mountAt('/reviews')
+  mountedWrappers.push(mounted.wrapper)
   await flushPromises()
   return mounted
+}
+
+async function press(key) {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  await flushPromises()
+}
+
+/** `count` cartes dues, toutes différentes (séance type de la story #40). */
+function manyCards(count) {
+  const [template] = sampleFlashcards().cards
+  return Array.from({ length: count }, (_, i) => ({ ...template, id: `python-basics:q${i + 1}`, front: `Question ${i + 1}?` }))
 }
 
 async function reveal(wrapper) {
@@ -23,7 +38,11 @@ describe('FlashcardReviewView', () => {
     vi.stubGlobal('fetch', fetchMock)
   })
 
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    mountedWrappers.splice(0).forEach((w) => w.unmount())
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   it('shows the front of the first due card, then its back and the rating buttons', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards()))
@@ -196,5 +215,77 @@ describe('FlashcardReviewView', () => {
     await wrapper.get('[data-test="retry"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-test="card-front"]').exists()).toBe(true)
+  })
+
+  // Story #40 : retournement de carte.
+  it('turns the card over: the front stays readable on the back with the answer, and a click on the front also turns it', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards()))
+    const { wrapper } = await openReviews()
+    const flipper = wrapper.get('[data-test="card-flip"]')
+    expect(flipper.attributes('data-flipped')).toBe('false')
+    expect(flipper.classes()).not.toContain('is-flipped')
+    expect(wrapper.find('[data-test="card-back-face"]').exists()).toBe(false)
+
+    await wrapper.get('.flashcard-face--front').trigger('click')
+    expect(flipper.attributes('data-flipped')).toBe('true')
+    expect(flipper.classes()).toContain('is-flipped')
+    expect(wrapper.get('.flashcard-face--front').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.get('[data-test="card-question"]').text()).toBe('What is the type of 3.0?')
+    expect(wrapper.get('[data-test="card-back"]').text()).toBe('float')
+    expect(wrapper.find('[data-test="show-answer"]').exists()).toBe(false)
+
+    // Carte suivante : de nouveau côté recto.
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { cardId: 'python-basics:types', rating: 'GOOD', repeatToday: false, card: null }))
+    await wrapper.get('[data-test="rate-good"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="card-flip"]').attributes('data-flipped')).toBe('false')
+  })
+
+  it('turns the card with Space or Enter and rates it with the keys 1 to 4', async () => {
+    fetchMock
+      .mockReturnValueOnce(jsonResponse(200, sampleFlashcards()))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: 'python-basics:types', rating: 'HARD', repeatToday: false, card: null }))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: 'python-basics:range', rating: 'EASY', repeatToday: false, card: null }))
+      .mockReturnValue(jsonResponse(200, sampleRoadmap({ flashcardsDue: 0 })))
+    const { wrapper } = await openReviews()
+    expect(wrapper.get('[data-test="reviews-shortcuts"]').text()).toContain('1 Again, 2 Hard, 3 Good, 4 Easy')
+
+    // Une note avant d'avoir retourné la carte est ignorée.
+    await press('3')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await press(' ')
+    expect(wrapper.get('[data-test="card-back"]').text()).toBe('float')
+    await press('2')
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ rating: 'HARD' })
+    expect(wrapper.get('[data-test="reviews-progress"]').text()).toContain('Card 2 of 2')
+
+    await press('Enter')
+    await press('4')
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ rating: 'EASY' })
+    expect(wrapper.get('[data-test="reviews-summary"]').text()).toBe('Well done: you reviewed 2 cards today.')
+  })
+
+  // Story #40 : une séance de 20 cartes tient en moins de 10 minutes (estimation affichée, durée mesurée).
+  it('estimates a 20-card session under 10 minutes and shows the measured session time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-07T09:00:00Z'))
+    const cards = manyCards(20)
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleFlashcards({ dueCount: 20, newCount: 0, cards })))
+    cards.forEach((c) => fetchMock.mockReturnValueOnce(jsonResponse(200, { cardId: c.id, rating: 'GOOD', repeatToday: false, card: null })))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ flashcardsDue: 0 })))
+    const { wrapper } = await openReviews()
+    expect(wrapper.get('[data-test="reviews-estimate"]').text()).toBe('20 cards to review: about 9 min.')
+
+    // Deux touches par carte ; 24 s par carte en moyenne.
+    for (let i = 0; i < 20; i += 1) {
+      expect(wrapper.get('[data-test="card-front"]').text()).toBe(`Question ${i + 1}?`)
+      vi.setSystemTime(Date.now() + 24_000)
+      await press(' ')
+      await press('3')
+    }
+    expect(fetchMock.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(20)
+    expect(wrapper.get('[data-test="reviews-summary"]').text()).toBe('Well done: you reviewed 20 cards today.')
+    expect(wrapper.get('[data-test="reviews-duration"]').text()).toBe('Session time: 8 min 00 s.')
+    expect(wrapper.find('[data-test="reviews-estimate"]').exists()).toBe(false)
   })
 })

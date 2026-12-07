@@ -271,6 +271,13 @@ describe.each(WIDTHS)('pages layout at %i px', (width) => {
     await expectReadableLayout(root, 'flashcards', width)
     root.querySelector('[data-test="show-answer"]').click()
     await vi.waitFor(() => expect(root.querySelector('[data-test="card-back"]')).not.toBeNull(), { timeout: 10000 })
+    // Story #40 : la carte tourne d'un demi-tour (rotation terminée), le verso est à l'endroit, le recto caché.
+    const inner = root.querySelector('[data-test="card-flip"]')
+    await vi.waitFor(() => expect(new DOMMatrix(getComputedStyle(inner).transform).m11).toBeCloseTo(-1, 3), { timeout: 3000 })
+    const back = root.querySelector('[data-test="card-back-face"]')
+    expect(back.getBoundingClientRect().width).toBeGreaterThan(0)
+    expect(getComputedStyle(back).backfaceVisibility).toBe('hidden')
+    expect(document.activeElement).toBe(back)
     await expectReadableLayout(root, 'flashcards-answer', width)
   })
 

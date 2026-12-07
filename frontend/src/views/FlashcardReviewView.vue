@@ -1,4 +1,5 @@
-<!-- Story #122 : révision des flashcards sur la charte (UiAlert, UiButton, UiBadge, UiCard ; styles/screens/flashcards.css). -->
+<!-- Story #122 : révision des flashcards sur la charte (UiAlert, UiButton, UiBadge, UiCard ; styles/screens/flashcards.css).
+     Story #40 : carte retournée, raccourcis clavier, durée estimée puis mesurée (20 cartes < 10 min). -->
 <template>
   <section class="flashcards">
     <h1 data-test="reviews-heading">{{ t('reviews.title') }}</h1>
@@ -18,27 +19,44 @@
       <p v-if="session.newLaterCount > 0" class="hint" data-test="reviews-new-later">
         {{ tn('reviews.newLater', session.newLaterCount, { limit: session.newPerDay }) }}
       </p>
+      <p v-if="estimateMinutes > 0" class="hint" data-test="reviews-estimate">
+        {{ tn('reviews.estimate', cards.length, { minutes: estimateMinutes }) }}
+      </p>
       <UiCard v-if="!current" tone="primary" class="reviews-done" data-test="reviews-done">
         <p v-if="reviewed > 0" data-test="reviews-summary">{{ tn('reviews.done', reviewed) }}</p>
-        <p v-else-if="session.validatedCourses === 0" data-test="reviews-no-deck">{{ t('reviews.noDeck') }}</p>
-        <p v-else data-test="reviews-empty">{{ t('reviews.empty') }}</p>
+        <p v-if="reviewed > 0 && elapsedMs !== null" class="hint" data-test="reviews-duration">
+          {{ t('reviews.duration', { time: elapsedLabel(elapsedMs) }) }}
+        </p>
+        <p v-if="reviewed === 0 && session.validatedCourses === 0" data-test="reviews-no-deck">{{ t('reviews.noDeck') }}</p>
+        <p v-else-if="reviewed === 0" data-test="reviews-empty">{{ t('reviews.empty') }}</p>
         <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
       </UiCard>
 
-      <UiCard v-else class="flashcard" :data-test="`card-${current.id}`">
+      <template v-else>
         <p class="hint" data-test="reviews-progress">
           {{ t('reviews.progress', { index: index + 1, total: cards.length }) }}
           <UiBadge v-if="current.isNew" tone="primary" data-test="card-new">{{ t('reviews.new') }}</UiBadge>
           <UiBadge v-if="current.repeat" tone="warning" data-test="card-repeat">{{ t('reviews.repeat') }}</UiBadge>
         </p>
-        <p class="hint" data-test="card-course" lang="en">{{ current.courseTitle }}</p>
-        <p class="flashcard-front" data-test="card-front"><InlineText :text="current.front" /></p>
+        <!-- Story #40 : carte retournée (rotation 3D, recto/verso superposés ; sans animation si mouvement réduit). -->
+        <div class="flashcard-scene" :data-test="`card-${current.id}`">
+          <div :class="['flashcard-inner', { 'is-flipped': revealed }]" data-test="card-flip" :data-flipped="String(revealed)">
+            <UiCard class="flashcard flashcard-face flashcard-face--front" :aria-hidden="revealed ? 'true' : undefined" @click="flip">
+              <p class="hint flashcard-side">{{ t('reviews.cardFront') }}</p>
+              <p class="hint" data-test="card-course" lang="en">{{ current.courseTitle }}</p>
+              <p class="flashcard-front" data-test="card-front"><InlineText :text="current.front" /></p>
+              <UiButton v-if="!revealed" block data-test="show-answer" @click.stop="flip">{{ t('reviews.showAnswer') }}</UiButton>
+            </UiCard>
+            <UiCard v-if="revealed" ref="backFace" class="flashcard flashcard-face flashcard-face--back" tabindex="-1" data-test="card-back-face">
+              <p class="hint flashcard-side">{{ t('reviews.cardBack') }}</p>
+              <p class="flashcard-question" data-test="card-question"><InlineText :text="current.front" /></p>
+              <p class="flashcard-back" data-test="card-back"><strong><InlineText :text="current.back" /></strong></p>
+              <p v-if="current.explanation" class="hint" data-test="card-explanation"><InlineText :text="current.explanation" /></p>
+            </UiCard>
+          </div>
+        </div>
 
-        <UiButton v-if="!revealed" block data-test="show-answer" @click="revealed = true">{{ t('reviews.showAnswer') }}</UiButton>
-
-        <template v-else>
-          <p class="flashcard-back" data-test="card-back"><strong><InlineText :text="current.back" /></strong></p>
-          <p v-if="current.explanation" class="hint" data-test="card-explanation"><InlineText :text="current.explanation" /></p>
+        <template v-if="revealed">
           <p class="hint">{{ t('reviews.rateHint') }}</p>
           <p class="hint" data-test="reviews-repeat-hint">{{ t('reviews.repeatHint') }}</p>
           <div class="rating-buttons" role="group" :aria-label="t('reviews.rateHint')">
@@ -56,13 +74,14 @@
           </div>
           <UiAlert v-if="rateError" tone="error"><span data-test="rate-error">{{ rateError }}</span></UiAlert>
         </template>
-      </UiCard>
+        <p class="hint" data-test="reviews-shortcuts">{{ t('reviews.shortcuts') }}</p>
+      </template>
     </template>
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import InlineText from '../components/InlineText.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiBadge from '../components/ui/UiBadge.vue'
@@ -72,7 +91,7 @@ import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t, tn } from '../i18n'
 import '../examMessages'
-import { timeZoneChangeLabel } from '../components/statuses'
+import { elapsedLabel, reviewEstimateMinutes, reviewShortcut, timeZoneChangeLabel } from '../components/statuses'
 
 // Auto-évaluation SM-2 : du plus faible (oubliée) au plus fort (sans effort).
 const RATINGS = [
@@ -91,11 +110,17 @@ const revealed = ref(false)
 const sending = ref(false)
 const rateError = ref(null)
 const reviewed = ref(0)
+const backFace = ref(null)
+// Durée de la séance : du premier recto affiché à la dernière note (Date.now, horloge simulable en test).
+const startedAt = ref(null)
+const elapsedMs = ref(null)
 
 const cards = computed(() => session.value?.cards ?? [])
 const current = computed(() => cards.value[index.value] ?? null)
 // Story #101 : nouveau fuseau de l'appareil en attente jusqu'au minuit suivant du fuseau actuel.
 const timeZoneChange = computed(() => timeZoneChangeLabel(session.value?.timeZone))
+// Estimation affichée au début de la séance seulement (cartes du jour, avant toute note).
+const estimateMinutes = computed(() => (reviewed.value === 0 && current.value ? reviewEstimateMinutes(cards.value.length) : 0))
 
 // 401 : traité par l'interception globale (installGuards) ; rien à afficher ici.
 async function load() {
@@ -105,6 +130,9 @@ async function load() {
     session.value = await api.getDueFlashcards(roadmapStore.roadmapId || undefined)
     index.value = 0
     revealed.value = false
+    reviewed.value = 0
+    elapsedMs.value = null
+    startedAt.value = Date.now()
   } catch (e) {
     if (e.status !== 401) error.value = e.message
   } finally {
@@ -117,12 +145,32 @@ function intervalLabel(days) {
   return days === 0 ? t('reviews.intervalToday') : tn('reviews.interval', days)
 }
 
+// Retourne la carte puis place le focus sur le verso (annoncé par les lecteurs d'écran).
+async function flip() {
+  if (!current.value || revealed.value) return
+  revealed.value = true
+  await nextTick()
+  backFace.value?.$el?.focus?.({ preventScroll: true })
+}
+
+function onKeydown(event) {
+  if (!current.value || sending.value) return
+  const action = reviewShortcut(event, revealed.value)
+  if (!action) return
+  event.preventDefault()
+  if (action === 'flip') flip()
+  else rate(action)
+}
+
 function next() {
   index.value += 1
   revealed.value = false
   rateError.value = null
   // Session terminée : le compteur du tableau de bord est rafraîchi.
-  if (!current.value && reviewed.value > 0) roadmapStore.load()
+  if (!current.value && reviewed.value > 0) {
+    if (startedAt.value !== null) elapsedMs.value = Date.now() - startedAt.value
+    roadmapStore.load()
+  }
 }
 
 async function rate(rating) {
@@ -144,5 +192,9 @@ async function rate(rating) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  load()
+})
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>

@@ -5,6 +5,7 @@ import {
   correctAnswer, givenAnswer, mistakesCount, sectionsToReview,
   durationBreakdown, inlineCodeParts,
   isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
+  REVIEW_SESSION_TARGET, elapsedLabel, reviewEstimateMinutes, reviewShortcut,
   STATUSES, courseBadge, formatDuration, isCourseOpenable, statusClass, statusLabel, stepDuration
 } from '../src/components/statuses'
 
@@ -271,5 +272,32 @@ describe('calendarDayLabel (story #113)', () => {
     const { calendarDayLabel } = await import('../src/components/statuses')
     expect(calendarDayLabel('2026-12-03')).toBe('3 December 2026')
     expect(calendarDayLabel('not a day')).toBe('not a day')
+  })
+})
+
+describe('daily review session (story #40)', () => {
+  it('keeps a 20-card session under 10 minutes', () => {
+    expect(reviewEstimateMinutes(REVIEW_SESSION_TARGET.cards)).toBeLessThan(REVIEW_SESSION_TARGET.minutes)
+    expect(reviewEstimateMinutes(20)).toBe(9)
+    expect(reviewEstimateMinutes(1)).toBe(1)
+    expect(reviewEstimateMinutes(0)).toBe(0)
+  })
+
+  it('maps the keyboard shortcuts, ignoring typing and modified keys', () => {
+    const key = (k, extra = {}) => ({ key: k, target: { tagName: 'BODY' }, ...extra })
+    expect(reviewShortcut(key(' '), false)).toBe('flip')
+    expect(reviewShortcut(key('Enter'), false)).toBe('flip')
+    expect(reviewShortcut(key('1'), false)).toBeNull()
+    expect(['1', '2', '3', '4'].map((k) => reviewShortcut(key(k), true))).toEqual(['AGAIN', 'HARD', 'GOOD', 'EASY'])
+    expect(reviewShortcut(key(' '), true)).toBeNull()
+    expect(reviewShortcut(key('3', { ctrlKey: true }), true)).toBeNull()
+    expect(reviewShortcut(key('3', { repeat: true }), true)).toBeNull()
+    expect(reviewShortcut(key('3', { target: { tagName: 'INPUT' } }), true)).toBeNull()
+  })
+
+  it('labels the session time', () => {
+    expect(elapsedLabel(42_000)).toBe('42 s')
+    expect(elapsedLabel(365_000)).toBe('6 min 05 s')
+    expect(elapsedLabel(null)).toBe('0 s')
   })
 })

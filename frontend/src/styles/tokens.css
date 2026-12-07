@@ -159,4 +159,7 @@
   --size-swatch: 3rem;
   --layout-state-min: 11rem;
   --layout-grid-min: 16rem;
+  /* Story #40 : profondeur du retournement de la flashcard et durée de la rotation. */
+  --flashcard-perspective: 1200px;
+  --transition-flip: 0.45s ease-in-out;
 }

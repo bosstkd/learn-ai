@@ -84,5 +84,13 @@
   "reviews.backToRoadmap": "Back to the roadmap",
   "reviews.newLater.one": "{count} more new card will join your reviews in the next days (at most {limit} new cards a day).",
   "reviews.newLater.other": "{count} more new cards will join your reviews in the next days (at most {limit} new cards a day).",
+  "reviews.estimate.one": "{count} card to review: about {minutes} min.",
+  "reviews.estimate.other": "{count} cards to review: about {minutes} min.",
+  "reviews.shortcuts": "Keyboard: Space or Enter turns the card, then 1 Again, 2 Hard, 3 Good, 4 Easy.",
+  "reviews.cardFront": "Question",
+  "reviews.cardBack": "Answer",
+  "reviews.duration": "Session time: {time}.",
+  "reviews.elapsed": "{minutes} min {seconds} s",
+  "reviews.elapsedSeconds": "{seconds} s",
   "exam.score": "{outcome} — {correct}/{total} ({score})"
 }

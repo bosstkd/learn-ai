@@ -84,5 +84,13 @@
   "reviews.backToRoadmap": "Retour au parcours",
   "reviews.newLater.one": "{count} nouvelle carte de plus rejoindra vos révisions dans les prochains jours (au plus {limit} nouvelles cartes par jour).",
   "reviews.newLater.other": "{count} nouvelles cartes de plus rejoindront vos révisions dans les prochains jours (au plus {limit} nouvelles cartes par jour).",
+  "reviews.estimate.one": "{count} carte à réviser : environ {minutes} min.",
+  "reviews.estimate.other": "{count} cartes à réviser : environ {minutes} min.",
+  "reviews.shortcuts": "Clavier : Espace ou Entrée retourne la carte, puis 1 À revoir, 2 Difficile, 3 Bien, 4 Facile.",
+  "reviews.cardFront": "Question",
+  "reviews.cardBack": "Réponse",
+  "reviews.duration": "Durée de la séance : {time}.",
+  "reviews.elapsed": "{minutes} min {seconds} s",
+  "reviews.elapsedSeconds": "{seconds} s",
   "exam.score": "{outcome} — {correct}/{total} ({score})"
 }
