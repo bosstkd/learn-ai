@@ -1,18 +1,19 @@
 package com.learnai.exam;
 
+import com.learnai.error.CodedException;
+import com.learnai.error.ErrorCode;
+import com.learnai.error.FieldErrors;
 import java.util.Map;
 
-/** Réponses incomplètes ou inconnues : 400, {@code errors} = {questionId: message}. */
-public class InvalidExamAnswersException extends RuntimeException {
+/** 400 : réponses d'examen incomplètes ou invalides ({@code errors} par question, codées). */
+public class InvalidExamAnswersException extends CodedException {
 
-    private final Map<String, String> errors;
-
-    public InvalidExamAnswersException(Map<String, String> errors) {
-        super("Invalid exam answers.");
-        this.errors = errors;
+    public InvalidExamAnswersException(FieldErrors errors) {
+        super(ErrorCode.EXAM_INVALID_ANSWERS, errors);
     }
 
+    /** Message anglais de chaque question en défaut. */
     public Map<String, String> getErrors() {
-        return errors;
+        return fieldErrors().messages();
     }
 }

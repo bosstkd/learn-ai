@@ -28,6 +28,8 @@ public class RecordingMailer implements VerificationMailer {
     private final List<Sent> operatorAlerts = new ArrayList<>();
     private final List<Sent> passwordResets = new ArrayList<>();
     private boolean failNext;
+    /** Story #117 : langue, fuseau et expiration du dernier email de chaque destinataire. */
+    private final java.util.Map<String, com.learnai.mail.EmailContext> contexts = new java.util.HashMap<>();
 
     @Override
     public synchronized void sendVerification(String to, String link) {
@@ -59,6 +61,29 @@ public class RecordingMailer implements VerificationMailer {
             throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
         }
         accountNotices.add(new Sent(to, signInLink));
+    }
+
+    @Override
+    public synchronized void sendVerification(String to, String link, com.learnai.mail.EmailContext context) {
+        sendVerification(to, link);
+        contexts.put(to, context);
+    }
+
+    @Override
+    public synchronized void sendPasswordReset(String to, String link, com.learnai.mail.EmailContext context) {
+        sendPasswordReset(to, link);
+        contexts.put(to, context);
+    }
+
+    @Override
+    public synchronized void sendAccountExists(String to, String appUrl, com.learnai.mail.EmailContext context) {
+        sendAccountExists(to, appUrl);
+        contexts.put(to, context);
+    }
+
+    /** Langue et fuseau du dernier email envoyé à {@code to} (story #117). */
+    public synchronized Optional<com.learnai.mail.EmailContext> lastContext(String to) {
+        return Optional.ofNullable(contexts.get(to));
     }
 
     @Override
@@ -94,6 +119,7 @@ public class RecordingMailer implements VerificationMailer {
         accountNotices.clear();
         operatorAlerts.clear();
         passwordResets.clear();
+        contexts.clear();
         failNext = false;
     }
 }

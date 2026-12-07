@@ -63,4 +63,48 @@ describe('check-locales (CI)', () => {
     expect(errors.some((e) => e.includes('learning') && e.includes('invalid JSON'))).toBe(true)
     expect(run(dir).status).toBe(1)
   })
+
+  // Story #117 : codes déclarés par le backend (export error-codes.json).
+  it('fails when a code declared by the backend has no French or English translation', () => {
+    const dir = copy()
+    edit(join(dir, 'fr.json'), (data) => delete data['errors.EXAM_NOT_FOUND'])
+    edit(join(dir, 'en.json'), (data) => delete data['errors.EXAM_NOT_FOUND'])
+    const errors = checkLocales(dir)
+    expect(errors).toContain('fr.json: no translation for the backend code errors.EXAM_NOT_FOUND')
+    expect(errors).toContain('en.json: no translation for the backend code errors.EXAM_NOT_FOUND')
+    expect(run(dir).status).toBe(1)
+  })
+
+  it('fails when the backend declares a new code that nobody translated', () => {
+    const dir = copy()
+    edit(join(dir, 'error-codes.json'), (data) => {
+      data.errors.push({ code: 'EXAM_SOMETHING_NEW', message: 'New.', params: [] })
+      data.successes.push({ code: 'AUTH_DONE', message: 'Done.', params: [] })
+    })
+    expect(checkLocales(dir)).toEqual([
+      'fr.json: no translation for the backend code errors.EXAM_SOMETHING_NEW',
+      'fr.json: no translation for the backend code success.AUTH_DONE',
+      'en.json: no translation for the backend code errors.EXAM_SOMETHING_NEW',
+      'en.json: no translation for the backend code success.AUTH_DONE'
+    ])
+  })
+
+  it('fails on a translation of an undeclared code or with an unknown parameter', () => {
+    const dir = copy()
+    edit(join(dir, 'en.json'), (data) => { data['errors.NOT_A_CODE'] = 'x'; data['errors.EXAM_NOT_FOUND'] = 'No {exam}' })
+    edit(join(dir, 'fr.json'), (data) => { data['errors.NOT_A_CODE'] = 'x' })
+    expect(checkLocales(dir)).toEqual([
+      'fr.json: "errors.NOT_A_CODE" translates a code the backend does not declare',
+      'en.json: "errors.EXAM_NOT_FOUND" uses unknown parameter(s) exam',
+      'en.json: "errors.NOT_A_CODE" translates a code the backend does not declare'
+    ])
+  })
+
+  it('the admin codes may live in the admin catalog only', () => {
+    const shipped = JSON.parse(readFileSync(join(LOCALES_DIR, 'admin', 'fr.json'), 'utf8'))
+    expect(shipped['errors.CONTENT_NO_EXAM']).toBeTruthy()
+    const entry = JSON.parse(readFileSync(join(LOCALES_DIR, 'fr.json'), 'utf8'))
+    expect(entry['errors.CONTENT_NO_EXAM']).toBeUndefined()
+    expect(entry['errors.generic']).toBe('Une erreur est survenue. Réessayez.')
+  })
 })

@@ -2,7 +2,7 @@ package com.learnai.auth;
 
 import com.learnai.mail.EmailKind;
 import com.learnai.mail.MailQueue;
-import com.learnai.mail.OutgoingEmail;
+import com.learnai.user.LearnerTimeZones;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +38,7 @@ public class EmailVerificationService {
     private final Duration tokenTtl;
     private final Duration resendCooldown;
     private final PublicAddress publicAddress;
+    private LearnerTimeZones timeZones;
 
     /** Adresse des liens fixe (tests unitaires) ; refusée si elle n'est pas absolue. */
     public EmailVerificationService(UserRepository users, MailQueue mail, Clock clock, Duration tokenTtl,
@@ -61,6 +62,12 @@ public class EmailVerificationService {
         this.publicAddress = publicAddress;
     }
 
+    /** Story #117 : fuseau des dates écrites dans les emails (absent = UTC). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTimeZones(LearnerTimeZones timeZones) {
+        this.timeZones = timeZones;
+    }
+
     /** Hôte de boucle locale ({@code localhost}, {@code 127.x}, {@code [::1]}) : lien inutilisable ailleurs. */
     static boolean isLocalOnly(String url) {
         return PublicAddress.isLocalOnly(url);
@@ -77,7 +84,7 @@ public class EmailVerificationService {
         Instant expiresAt = now.plus(tokenTtl);
         user.requireVerification(hash(token), now, expiresAt);
         users.save(user);
-        return mail.enqueue(new OutgoingEmail(EmailKind.VERIFICATION, user.getEmail(), link(token), expiresAt));
+        return mail.enqueue(AccountEmails.of(EmailKind.VERIFICATION, user, link(token), expiresAt, timeZones));
     }
 
     /**
@@ -116,8 +123,8 @@ public class EmailVerificationService {
         }
         user.markAccountNoticeSent(now);
         users.save(user);
-        return mail.enqueue(new OutgoingEmail(EmailKind.ACCOUNT_EXISTS, user.getEmail(), baseUrl(),
-                now.plus(tokenTtl)));
+        return mail.enqueue(AccountEmails.of(EmailKind.ACCOUNT_EXISTS, user, baseUrl(), now.plus(tokenTtl),
+                timeZones));
     }
 
     private boolean recent(Instant sentAt, Instant now) {

@@ -1,5 +1,6 @@
 package com.learnai.exam;
 
+import com.learnai.error.ErrorCode;
 import java.util.List;
 
 /** Corps des requêtes d'administration de la banque d'examen (story #102). */
@@ -38,7 +39,7 @@ public final class ExamAdminRequests {
                 parsed = type == null || type.isBlank() ? ExamDefinition.QuestionType.CHOICE
                         : ExamDefinition.QuestionType.valueOf(type.trim().toUpperCase(java.util.Locale.ROOT));
             } catch (IllegalArgumentException e) {
-                throw new InvalidExamQuestionException("type", "Unknown question type.");
+                throw new InvalidExamQuestionException("type", ErrorCode.EXAM_UNKNOWN_QUESTION_TYPE);
             }
             return new ExamDefinition.Question(questionId, prompt, options, correctOptionId, explanation, parsed,
                     acceptedAnswers, section, formerIds);

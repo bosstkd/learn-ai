@@ -1,5 +1,6 @@
 package com.learnai.exam;
 
+import com.learnai.error.ErrorCode;
 import com.learnai.course.CourseNotFoundException;
 import com.learnai.course.CourseReadingService;
 import com.learnai.course.EnglishText;
@@ -33,9 +34,9 @@ import org.springframework.stereotype.Service;
 public class RecallBankAdmin {
 
     /** Message d'erreur 400. */
-    public static final String INVALID = "Invalid recall questions.";
+    public static final String INVALID = ErrorCode.RECALL_INVALID_QUESTIONS.message();
     /** 409 : aucun fichier livré pour ce cours. */
-    public static final String NO_FILE = "There is no delivered recall file for this course.";
+    public static final String NO_FILE = ErrorCode.RECALL_NO_FILE.message();
 
     private final RecallBankRepository banks;
     private final RecallBankRevisionRepository revisions;
@@ -131,30 +132,30 @@ public class RecallBankAdmin {
         Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         examAdmin.requireEditableWithoutReview(courseId);
         if (update == null || update.questions() == null) {
-            throw ContentAdminException.invalid(INVALID, "questions", "The questions are required.");
+            throw ContentAdminException.invalid(ErrorCode.RECALL_INVALID_QUESTIONS, "questions", ErrorCode.EXAM_QUESTIONS_REQUIRED);
         }
         RecallBankEntry current = banks.findById(courseId).orElse(null);
         String shown = fingerprintOf(current);
         if (!shown.equals(update.fingerprint())) {
-            throw new StaleExamEditException(StaleExamEditException.RECALL);
+            throw new StaleExamEditException(ErrorCode.EXAM_STALE_RECALL);
         }
         List<ExamDefinition.Question> proposed = new ArrayList<>();
         for (AdminQuestion body : update.questions()) {
             if (body == null) {
-                throw ContentAdminException.invalid(INVALID, "questions", "Empty question.");
+                throw ContentAdminException.invalid(ErrorCode.RECALL_INVALID_QUESTIONS, "questions", ErrorCode.EXAM_EMPTY_QUESTION);
             }
             try {
                 proposed.add(body.toQuestion(body.id() == null ? null : body.id().trim()));
             } catch (InvalidExamQuestionException e) {
-                throw ContentAdminException.invalid(INVALID, "questions", "Unknown question type.");
+                throw ContentAdminException.invalid(ErrorCode.RECALL_INVALID_QUESTIONS, "questions", ErrorCode.EXAM_UNKNOWN_QUESTION_TYPE);
             }
         }
         validate(courseId, proposed, reading.sectionTitles(courseId),
                 exams.find(courseId).orElse(null));
         List<String> issues = englishIssues(courseId, proposed);
         if (course.isPublished() && !issues.isEmpty()) {
-            throw ContentAdminException.invalid(INVALID, "questions",
-                    ExamBankAdmin.ENGLISH_REQUIRED + String.join("; ", issues));
+            throw ContentAdminException.invalid(ErrorCode.RECALL_INVALID_QUESTIONS, "questions",
+                    ErrorCode.CONTENT_ENGLISH_REQUIRED, Map.of("detail", String.join("; ", issues)));
         }
         Instant now = clock.instant();
         RecallBankEntry base = current != null ? current
@@ -179,7 +180,7 @@ public class RecallBankAdmin {
             try {
                 mongo.insert(edited);
             } catch (DuplicateKeyException e) {
-                throw new StaleExamEditException(StaleExamEditException.RECALL);
+                throw new StaleExamEditException(ErrorCode.EXAM_STALE_RECALL);
             }
             return;
         }
@@ -187,7 +188,7 @@ public class RecallBankAdmin {
                 .and("fingerprint").is(current.fingerprint()).and("updatedAt").is(current.updatedAt()));
         RecallBankEntry replaced = mongo.findAndReplace(query, edited, FindAndReplaceOptions.none());
         if (replaced == null) {
-            throw new StaleExamEditException(StaleExamEditException.RECALL);
+            throw new StaleExamEditException(ErrorCode.EXAM_STALE_RECALL);
         }
     }
 
@@ -207,13 +208,13 @@ public class RecallBankAdmin {
         } catch (IllegalArgumentException e) {
             String message = e.getMessage() == null ? "" : e.getMessage();
             String prefix = "recall/" + courseId + ".json: ";
-            throw ContentAdminException.invalid(INVALID, "questions",
+            throw ContentAdminException.rejected(ErrorCode.RECALL_INVALID_QUESTIONS, "questions",
                     message.startsWith(prefix) ? message.substring(prefix.length()) : message);
         }
         for (ExamDefinition.Question q : proposed) {
             if (!sections.containsKey(q.section())) {
-                throw ContentAdminException.invalid(INVALID, "questions",
-                        "question " + q.id() + ": section " + q.section() + " does not exist in the course");
+                throw ContentAdminException.invalid(ErrorCode.RECALL_INVALID_QUESTIONS, "questions",
+                        ErrorCode.RECALL_SECTION_MISSING, Map.of("questionId", q.id(), "section", q.section()));
             }
         }
     }
@@ -226,7 +227,7 @@ public class RecallBankAdmin {
     public RecallBankView revert(String courseId, String by) {
         courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         if (!files.has(courseId)) {
-            throw new ContentAdminException(409, NO_FILE);
+            throw new ContentAdminException(409, ErrorCode.RECALL_NO_FILE);
         }
         examAdmin.requireEditableWithoutReview(courseId);
         seeder.revertToFile(courseId, by);

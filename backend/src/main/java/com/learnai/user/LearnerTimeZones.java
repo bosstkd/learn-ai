@@ -245,6 +245,18 @@ public class LearnerTimeZones {
         return zone != null && ZoneId.getAvailableZoneIds().contains(zone);
     }
 
+    /** État du fuseau lu sur le compte (pur). */
+    public static State stateOf(User user) {
+        return user == null ? State.NONE
+                : new State(user.getTimeZone(), user.getTimeZoneSince(), user.getPendingTimeZone(),
+                        user.getPendingTimeZoneAt());
+    }
+
+    /** Fuseau effectif du compte déjà lu (aucune lecture ; story #117 : dates des emails). */
+    public ZoneId zoneOfAccount(User user) {
+        return effective(stateOf(user), clock.instant(), defaultZone).zone();
+    }
+
     private State read(String userId) {
         Query query = Query.query(Criteria.where("_id").is(userId));
         query.fields().include(FIELD, SINCE, PENDING, PENDING_AT);

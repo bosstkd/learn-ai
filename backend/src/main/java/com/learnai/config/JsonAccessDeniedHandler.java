@@ -1,11 +1,11 @@
 package com.learnai.config;
 
+import com.learnai.error.ErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.web.ApiError;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -17,7 +17,7 @@ import org.springframework.security.web.csrf.CsrfException;
  */
 public class JsonAccessDeniedHandler implements AccessDeniedHandler {
 
-    public static final String CSRF_MESSAGE = "Invalid or missing CSRF token.";
+    public static final String CSRF_MESSAGE = ErrorCode.CSRF_TOKEN_INVALID.message();
     public static final String CSRF_REJECTED_HEADER = "X-CSRF-Rejected";
 
     private final ObjectMapper objectMapper;
@@ -36,6 +36,6 @@ public class JsonAccessDeniedHandler implements AccessDeniedHandler {
             response.setHeader(CSRF_REJECTED_HEADER, "true");
         }
         objectMapper.writeValue(response.getOutputStream(),
-                new ApiError(csrf ? CSRF_MESSAGE : "Access denied.", Map.of()));
+                ApiError.of(csrf ? ErrorCode.CSRF_TOKEN_INVALID : ErrorCode.ACCESS_DENIED));
     }
 }

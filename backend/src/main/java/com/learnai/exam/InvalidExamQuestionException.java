@@ -1,18 +1,23 @@
 package com.learnai.exam;
 
+import com.learnai.error.CodedException;
+import com.learnai.error.ErrorCode;
+import com.learnai.error.FieldErrors;
 import java.util.Map;
 
 /** Question proposée par un administrateur incohérente (règles des fichiers d'examen) : 400, détail par champ. */
-public class InvalidExamQuestionException extends RuntimeException {
+public class InvalidExamQuestionException extends CodedException {
 
-    private final Map<String, String> errors;
-
-    public InvalidExamQuestionException(String field, String message) {
-        super("Invalid exam question.");
-        this.errors = Map.of(field, message);
+    public InvalidExamQuestionException(String field, ErrorCode detail) {
+        this(field, detail, Map.of());
     }
 
+    public InvalidExamQuestionException(String field, ErrorCode detail, Map<String, ?> params) {
+        super(ErrorCode.EXAM_INVALID_QUESTION, FieldErrors.of(field, detail, params));
+    }
+
+    /** Message anglais par champ. */
     public Map<String, String> getErrors() {
-        return errors;
+        return fieldErrors().messages();
     }
 }

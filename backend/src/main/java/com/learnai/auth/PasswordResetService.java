@@ -2,7 +2,7 @@ package com.learnai.auth;
 
 import com.learnai.mail.EmailKind;
 import com.learnai.mail.MailQueue;
-import com.learnai.mail.OutgoingEmail;
+import com.learnai.user.LearnerTimeZones;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.time.Clock;
@@ -35,6 +35,13 @@ public class PasswordResetService {
     private final Clock clock;
     private final Duration tokenTtl;
     private final Duration cooldown;
+    private LearnerTimeZones timeZones;
+
+    /** Story #117 : fuseau des dates écrites dans les emails (absent = UTC). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTimeZones(LearnerTimeZones timeZones) {
+        this.timeZones = timeZones;
+    }
 
     public PasswordResetService(UserRepository users, MongoTemplate mongo, MailQueue mail,
                                 EmailVerificationService verification, Clock clock,
@@ -75,7 +82,7 @@ public class PasswordResetService {
         Instant expiresAt = now.plus(tokenTtl);
         user.requirePasswordReset(EmailVerificationService.hash(token), now, expiresAt);
         users.save(user);
-        mail.enqueue(new OutgoingEmail(EmailKind.PASSWORD_RESET, user.getEmail(), link(token), expiresAt));
+        mail.enqueue(AccountEmails.of(EmailKind.PASSWORD_RESET, user, link(token), expiresAt, timeZones));
     }
 
     /**

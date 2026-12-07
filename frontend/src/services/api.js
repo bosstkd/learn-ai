@@ -1,17 +1,22 @@
 // Client HTTP de l'API. Les chemins sont relatifs au préfixe de l'application (BASE_HREF).
 // Authentification : le JWT est dans un cookie HttpOnly posé par le backend, envoyé automatiquement
 // par le navigateur (même origine) ; il n'est jamais lisible ni stocké par le JavaScript.
-import { t } from '../i18n'
+import { codeText, currentLocale, t } from '../i18n'
 
 export class ApiError extends Error {
   /**
    * fieldErrors : erreurs par champ ({champ: message}) ;
    * missingPrerequisites : 403 « cours verrouillé », [{stepId, stepTitle, courseId, courseTitle}] (sinon []) ;
    * unreadSections : 403 « examen avant la fin de la lecture », [{order, title}] (sinon []) ;
-   * retryAvailableAt : 429 « examen repassé trop tôt après un échec », date ISO de fin du délai (sinon null).
+   * retryAvailableAt : 429 « examen repassé trop tôt après un échec », date ISO de fin du délai (sinon null) ;
+   * code : code stable renvoyé par l'API (story #117, ex. EXAM_NOT_FOUND ; null sans réponse du serveur) ;
+   * serverMessage : message anglais de secours du serveur (journalisation ; jamais affiché s'il y a un code).
    */
-  constructor(status, message, fieldErrors = {}, missingPrerequisites = [], unreadSections = [], retryAvailableAt = null) {
+  constructor(status, message, fieldErrors = {}, missingPrerequisites = [], unreadSections = [], retryAvailableAt = null,
+    code = null, serverMessage = null) {
     super(message)
+    this.code = code
+    this.serverMessage = serverMessage
     this.retryAvailableAt = retryAvailableAt
     this.status = status
     this.fieldErrors = fieldErrors
@@ -88,6 +93,35 @@ async function send(path, options, csrfToken) {
   }
 }
 
+/**
+ * Story #117 (intercepteur) : message d'erreur affiché = traduction de `errors.<code>` dans la langue active ;
+ * code inconnu => message générique traduit (jamais le texte anglais brut) ; réponse SANS code (intermédiaire,
+ * réponse non JSON) => message éventuel du serveur, sinon api.unexpected.
+ */
+export function errorMessage(data) {
+  if (!data?.code) return data?.message || t('api.unexpected')
+  return codeText('errors', data.code, data.params) ?? t('errors.generic')
+}
+
+/** Erreurs par champ traduites d'après `fieldCodes`/`fieldParams` (même règle que errorMessage). */
+export function fieldErrorMessages(data) {
+  const errors = data?.errors && typeof data.errors === 'object' ? data.errors : {}
+  const codes = data?.fieldCodes && typeof data.fieldCodes === 'object' ? data.fieldCodes : {}
+  const params = data?.fieldParams && typeof data.fieldParams === 'object' ? data.fieldParams : {}
+  const translated = {}
+  for (const [field, message] of Object.entries(errors)) {
+    translated[field] = codes[field]
+      ? codeText('errors', codes[field], params[field]) ?? t('errors.generic')
+      : message
+  }
+  return translated
+}
+
+/** Message de succès traduit (`success.<code>`), null sans code connu : l'appelant garde son propre texte. */
+export function successMessage(data) {
+  return codeText('success', data?.code)
+}
+
 /** Requête JSON vers l'API (CSRF, session glissante, 401, ApiError) ; exportée pour les modules chargés à la demande. */
 export async function request(path, options = {}) {
   const unsafe = !SAFE_METHODS.includes((options.method || 'GET').toUpperCase())
@@ -105,11 +139,13 @@ export async function request(path, options = {}) {
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      data?.message || t('api.unexpected'),
-      data?.errors || {},
+      errorMessage(data),
+      fieldErrorMessages(data),
       Array.isArray(data?.missingPrerequisites) ? data.missingPrerequisites : [],
       Array.isArray(data?.unreadSections) ? data.unreadSections : [],
-      typeof data?.retryAvailableAt === 'string' ? data.retryAvailableAt : null
+      typeof data?.retryAvailableAt === 'string' ? data.retryAvailableAt : null,
+      typeof data?.code === 'string' ? data.code : null,
+      typeof data?.message === 'string' ? data.message : null
     )
   }
   return data
@@ -120,7 +156,12 @@ export async function request(path, options = {}) {
  * Renvoie {email, verificationRequired, verificationEmailSent}.
  */
 export function register(email, password, proof = null) {
-  return request('auth/register', { method: 'POST', body: JSON.stringify({ email, password, proof }) })
+  // Story #117 : langue de l'interface et fuseau du navigateur => langue et dates de l'email de confirmation.
+  return request('auth/register', {
+    method: 'POST',
+    headers: timeZoneHeaders(),
+    body: JSON.stringify({ email, password, proof, locale: currentLocale() })
+  })
 }
 
 /** Défi de preuve de travail à résoudre avant l'inscription : {challenge, difficulty, expiresAt} (0 = désactivé). */

@@ -152,3 +152,21 @@ export function t(key, params = {}, locale) {
 export function tn(key, count, params = {}) {
   return t(`${key}.${count === 1 ? 'one' : 'other'}`, { ...params, count })
 }
+
+/** Forme d'un code renvoyé par l'API (story #117) : AUTH_INVALID_CREDENTIALS, EXAM_ATTEMPT_LOCKED… */
+const API_CODE = /^[A-Z][A-Z0-9_]*$/
+
+/**
+ * Story #117 : texte traduit d'un code renvoyé par l'API, dans la langue active : clé `errors.<CODE>` (namespace
+ * 'errors') ou `success.<CODE>` (namespace 'success'), paramètres nommés de la réponse. null si le code est absent,
+ * mal formé ou inconnu des catalogues chargés (l'appelant affiche alors le message générique traduit, jamais le
+ * texte anglais du serveur). Codes de l'administration : catalogue admin, chargé par les écrans d'administration.
+ */
+export function codeText(namespace, code, params = {}) {
+  if (typeof code !== 'string' || !API_CODE.test(code)) return null
+  const key = `${namespace}.${code}`
+  // catalogues PLATS : te() de vue-i18n suit un chemin imbriqué, la présence se lit directement dans le catalogue
+  const known = (lang) => Object.prototype.hasOwnProperty.call(composer.getLocaleMessage(lang), key)
+  if (!known(composer.locale.value) && !known(DEFAULT_LOCALE)) return null
+  return composer.t(key, params && typeof params === 'object' ? params : {})
+}

@@ -1,5 +1,6 @@
 package com.learnai.exam;
 
+import com.learnai.error.ErrorCode;
 import com.learnai.course.CourseReadingService;
 import com.learnai.course.CourseReviews;
 import java.time.Clock;
@@ -165,7 +166,7 @@ public class ExpertReviewService {
                 .filter(i -> i.kind().equals(kind) && i.questionId().equals(questionId))
                 .findFirst().orElseThrow(ExpertItemNotFoundException::new);
         if (!item.sha256().equals(sha256)) {
-            throw new StaleExamEditException(StaleExamEditException.ITEM);
+            throw new StaleExamEditException(ErrorCode.EXAM_STALE_REVIEW_ITEM);
         }
         String id = ExpertItemConfirmation.idOf(kind, courseId, questionId);
         if (!confirmed) {

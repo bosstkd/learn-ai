@@ -165,8 +165,10 @@ import '../examMessages'
 import ExamChoiceQuestion from '../components/ExamChoiceQuestion.vue'
 import ExamShortAnswerQuestion from '../components/ExamShortAnswerQuestion.vue'
 
-// Message du serveur pour un cours sans examen (comparé, jamais affiché tel quel).
+// Cours sans examen : code de l'API (story #117) ; ancien serveur sans code : son message (comparé, jamais affiché).
+const EXAM_NOT_FOUND_CODE = 'EXAM_NOT_FOUND'
 const EXAM_NOT_FOUND = 'Exam not found.'
+const isNoExam = (e) => e?.status === 404 && (e.code === EXAM_NOT_FOUND_CODE || (!e.code && e.message === EXAM_NOT_FOUND))
 
 const route = useRoute()
 const router = useRouter()
@@ -213,7 +215,7 @@ onUnmounted(stopTicker)
 const retryBlocked = computed(() => retryWaitMs(result.value?.history?.retryAvailableAt, now.value) > 0)
 
 const errorTitle = computed(() =>
-  error.value?.status === 404 && error.value.message === EXAM_NOT_FOUND ? t('exam.noExam') : error.value?.message)
+  isNoExam(error.value) ? t('exam.noExam') : error.value?.message)
 // Historique des tentatives : celui de la correction (tentative comprise) sinon celui servi avec l'examen.
 const history = computed(() => result.value?.history ?? exam.value?.history ?? null)
 // Une tentative précédente a des erreurs : ces questions sont reposées en premier (ordre choisi par l'API).

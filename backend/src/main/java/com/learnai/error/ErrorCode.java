@@ -1,0 +1,212 @@
+package com.learnai.error;
+
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Codes STABLES des messages d'erreur de l'API (story #117) : chaque réponse d'erreur porte {@code code} (nom de la
+ * constante) ; le front affiche la traduction {@code errors.<CODE>} de la langue active (repli générique si le code
+ * lui est inconnu) ; {@code message} (anglais, ci-dessous) reste présent en secours. Paramètres nommés {@code {nom}}
+ * (mêmes noms dans les traductions du front, vérifiés par {@code check-locales}).
+ * <p>
+ * Codes « globaux » (champ {@code code}) et codes de CHAMP ({@code fieldCodes}) partagent cette énumération.
+ * Tout code ajouté exige sa traduction dans {@code frontend/src/locales/{fr,en}.json} : la liste est exportée dans
+ * {@code frontend/src/locales/error-codes.json} par {@code ErrorCodeExportTest} puis contrôlée par
+ * {@code npm run check:locales} (CI). Ne jamais renommer un code : le changer = le retirer et en créer un autre.
+ */
+public enum ErrorCode {
+
+    // --- Génériques
+    VALIDATION_FAILED("Invalid request data."),
+    MALFORMED_REQUEST("Malformed request body."),
+    AUTHENTICATION_REQUIRED("Authentication required."),
+    ACCESS_DENIED("Access denied."),
+    CSRF_TOKEN_INVALID("Invalid or missing CSRF token."),
+    SERVICE_STARTING("The service is starting, please retry in a few seconds."),
+    CONCURRENT_UPDATE("Concurrent update, please retry."),
+    UNKNOWN_QUESTION("Unknown question."),
+    // Champs : validation des requêtes (annotations Jakarta)
+    FIELD_REQUIRED("This field is required."),
+    FIELD_INVALID_EMAIL("Please enter a valid email address."),
+    FIELD_INVALID("Invalid value."),
+    FIELD_PASSWORD_POLICY("Password must contain at least 12 characters, including a letter and a digit."),
+
+    // --- Comptes et sessions
+    AUTH_INVALID_REGISTRATION("Invalid registration data."),
+    AUTH_INVALID_PASSWORD("Invalid password."),
+    AUTH_PASSWORD_TOO_LONG("Password is too long."),
+    AUTH_PASSWORD_UNCHANGED("The new password must be different from the current one."),
+    AUTH_INVALID_CREDENTIALS("Invalid email or password."),
+    AUTH_ACCOUNT_LOCKED("Too many failed login attempts. Your account is locked, try again in {minutes} minutes."),
+    AUTH_NETWORK_LOCKED("Too many failed login attempts from your network, try again in {minutes} minutes."),
+    AUTH_ACCOUNT_LOCKED_DISTRIBUTED("Too many failed login attempts on this account, try again in {minutes} minutes."
+            + " You can still log in from a device you have already used."),
+    AUTH_REGISTRATION_RATE_LIMITED("Too many sign-up or email requests from your network. Please try again in "
+            + "{minutes} minutes."),
+    AUTH_SIGNUPS_PAUSED("New sign-ups are temporarily paused. Please try again later."),
+    AUTH_EMAIL_NOT_VERIFIED("Please confirm your email address before signing in. Check your inbox for the "
+            + "verification link."),
+    AUTH_EMAIL_NOT_VERIFIED_FIELD("Email address not verified."),
+    AUTH_PASSWORD_CHANGE_REQUIRED("Your password no longer meets our security rules. Please choose a new one to "
+            + "continue."),
+    AUTH_PASSWORD_CHANGE_REQUIRED_FIELD("Password change required."),
+    AUTH_VERIFICATION_TOKEN_INVALID("This verification link is invalid or has expired."),
+    AUTH_RESET_TOKEN_INVALID("This password reset link is invalid or has expired."),
+    AUTH_REGISTRATION_PROOF_INVALID("The sign-up check failed or expired. Please try again."),
+    AUTH_PUBLIC_ADDRESS_INVALID("Invalid public address."),
+    AUTH_PUBLIC_ADDRESS_FORMAT("Enter an absolute http(s):// address without query string."),
+    TIME_ZONE_INVALID("Invalid time zone."),
+    TIME_ZONE_FORMAT("Use an IANA time zone such as Europe/London."),
+    ADMIN_NO_ACCOUNT("No account with this email."),
+    ADMIN_NOT_ADMIN("This account is not an administrator."),
+    ADMIN_OWNER("This administrator is set by ADMIN_EMAILS and cannot be removed here."),
+    ADMIN_SELF("You cannot remove your own administrator role."),
+
+    // --- Parcours, cours
+    ROADMAP_NOT_FOUND("Roadmap not found."),
+    COURSE_NOT_FOUND("Course not found."),
+    COURSE_LOCKED("This course is locked. Validate its prerequisite modules first."),
+    COURSE_NOT_READ("Read every section of the course before taking the exam."),
+    SECTION_NOT_FOUND("Section not found."),
+
+    // --- Examens
+    EXAM_NOT_FOUND("Exam not found."),
+    EXAM_CORRECTION_NOT_FOUND("No exam correction to show."),
+    EXAM_STALE("This exam is no longer current, please reload it."),
+    EXAM_ATTEMPT_LOCKED("Please wait before retaking this exam: review the course in the meantime."),
+    EXAM_INVALID_ANSWERS("Invalid exam answers."),
+    EXAM_CHOOSE_OPTION("Please choose one of the options."),
+    EXAM_SHORT_ANSWER_REQUIRED("Please type a short answer."),
+    EXAM_SHORT_ANSWER_TOO_LONG("Your answer is too long ({max} characters at most)."),
+    EXAM_QUESTION_NOT_FOUND("Exam question not found."),
+    EXAM_MERGE_CONFLICT_NOT_FOUND("Merge conflict not found."),
+    EXAM_REVIEW_ITEM_NOT_FOUND("Review item not found."),
+    EXAM_INVALID_QUESTION("Invalid exam question."),
+    EXAM_FINGERPRINT_REQUIRED("The fingerprint of the item is required."),
+    EXAM_UNKNOWN_QUESTION_TYPE("Unknown question type."),
+    EXAM_ONLY_CONFLICT_FIELDS("Only fields in conflict can be restored."),
+    EXAM_QUESTION_REQUIRED("The question is required."),
+    EXAM_QUESTION_ID_FIXED("The question id cannot be changed here."),
+    EXAM_QUESTIONS_REQUIRED("The questions are required."),
+    EXAM_EMPTY_QUESTION("Empty question."),
+    /** Texte d'un validateur de contenu (anglais), repris tel quel dans {@code detail}. */
+    EXAM_QUESTION_REJECTED("{detail}"),
+    EXAM_STALE_QUESTION("This question changed meanwhile, please reload it."),
+    EXAM_STALE_REVIEW_ITEM("This review item changed meanwhile, please reload it."),
+    EXAM_STALE_RECALL("These recall questions changed meanwhile, please reload them."),
+    EXAM_STALE_BANK("This exam changed meanwhile, please reload it."),
+    EXAM_STALE_CONFLICT("This merge conflict is no longer current, please reload it."),
+
+    // --- Positionnement
+    PLACEMENT_NOT_FOUND("No placement result yet."),
+    PLACEMENT_QUESTIONNAIRE_NOT_FOUND("No placement questionnaire for this roadmap."),
+    PLACEMENT_INVALID_ANSWERS("Invalid placement answers."),
+    PLACEMENT_ANSWER_REQUIRED("Please answer this question."),
+    PLACEMENT_UNKNOWN_OPTION("Unknown answer option."),
+
+    // --- Flashcards
+    FLASHCARD_NOT_FOUND("Flashcard not found."),
+    FLASHCARD_NOT_IN_DECK("Validate this course to add its flashcards to your deck."),
+    FLASHCARD_NOT_DUE("This flashcard is not due yet."),
+    FLASHCARD_INVALID_RATING("Invalid rating."),
+    FLASHCARD_RATING_CHOICES("Choose AGAIN, HARD, GOOD or EASY."),
+
+    // --- Rappel de fin de section
+    RECALL_QUESTION_NOT_FOUND("No recall question for this section."),
+    RECALL_STALE("This recall question is no longer current, please reload it."),
+    RECALL_INVALID_ANSWER("Invalid recall answer."),
+    RECALL_ANSWER_REQUIRED("Please give an answer."),
+    RECALL_SKIP_LIST_REQUIRED("List the questions you skip."),
+    RECALL_INVALID_QUESTIONS("Invalid recall questions."),
+    RECALL_NO_FILE("There is no delivered recall file for this course."),
+    RECALL_SECTION_MISSING("question {questionId}: section {section} does not exist in the course"),
+
+    // --- Administration du contenu
+    CONTENT_INVALID_COURSE("Invalid course."),
+    CONTENT_INVALID_STEP("Invalid step."),
+    CONTENT_INVALID_FLASHCARD("Invalid flashcard."),
+    CONTENT_INVALID_REVIEW("Invalid review."),
+    CONTENT_STEP_NOT_FOUND("Step not found."),
+    CONTENT_FLASHCARD_NOT_FOUND("Flashcard not found."),
+    CONTENT_NO_EXAM("A course cannot be published without an exam."),
+    CONTENT_NO_CONTENT("A course cannot be published without content."),
+    CONTENT_PUBLISHED_KEEPS_EXAM("A published course must keep its exam: unpublish it first."),
+    CONTENT_DELETE_PUBLISHED("Unpublish the course before deleting it."),
+    CONTENT_DELETE_FROM_FILES("This course comes from the seed files: unpublish it instead."),
+    CONTENT_STEP_FROM_FILES("This step comes from the seed files and cannot be deleted."),
+    CONTENT_STEP_HAS_COURSES("Move or delete the courses of this step first."),
+    CONTENT_STEP_REQUIRED("Other steps require this step: change their prerequisites first."),
+    CONTENT_REVERT_CREATED_ONLINE("This was created online: there is no delivered file to go back to."),
+    CONTENT_REVERT_NOT_IN_FILES("This is no longer in the delivered files."),
+    CONTENT_REVIEW_FROM_FILES("This course uses its delivered file: its review is recorded with "
+            + "scripts/course-review.py."),
+    CONTENT_REVIEW_STALE("The course changed since it was displayed: reload it and review it again."),
+    CONTENT_NOT_ENGLISH("A course cannot be published until its texts pass the English check."),
+    CONTENT_NOT_REVIEWED("A human review of the current version is required before publishing "
+            + "(CONTENT_REQUIRE_HUMAN_REVIEW)."),
+    CONTENT_PUBLISHED_NEEDS_REVIEW("Unpublish the course before changing it: every change of a published course "
+            + "must be reviewed again (CONTENT_REQUIRE_HUMAN_REVIEW)."),
+    CONTENT_ENGLISH_REQUIRED("A published course only accepts correct English: {detail}"),
+    CONTENT_REVIEW_INCOMPLETE("Check every point before recording the review: {points}."),
+    CONTENT_ID_REQUIRED("The id is required."),
+    CONTENT_ID_FORMAT("Use 2 to 63 lowercase letters, digits and hyphens."),
+    CONTENT_ID_USED("This id is already used."),
+    CONTENT_MARKDOWN_REQUIRED("The course content is required."),
+    CONTENT_TITLE_REQUIRED("The title is required."),
+    CONTENT_TITLE_LENGTH("Enter a title of 1 to {max} characters."),
+    CONTENT_TEXT_TOO_LONG("At most {max} characters."),
+    CONTENT_STEP_SAME_ROADMAP("Choose a step of the same roadmap."),
+    CONTENT_STEP_UNKNOWN("Choose an existing step."),
+    CONTENT_ROADMAP_UNKNOWN("Unknown roadmap."),
+    CONTENT_PREREQUISITE_ONCE("Each prerequisite only once."),
+    /** Texte d'un validateur de contenu (Markdown, graphe de prérequis…), repris tel quel dans {@code detail}. */
+    CONTENT_REJECTED("{detail}"),
+    CONTENT_COURSE_REQUIRED("The course is required."),
+    CONTENT_CARD_ID_FORMAT("Use lowercase letters, digits and hyphens."),
+    CONTENT_CARD_ID_USED("This id is already used in this course."),
+    CONTENT_FRONT_REQUIRED("The front is required."),
+    CONTENT_FRONT_LENGTH("Enter a front of 1 to {max} characters."),
+    CONTENT_BACK_LENGTH("Enter a back of 1 to {max} characters."),
+    CONTENT_FRONT_DUPLICATE("Another card of this course has the same front.");
+
+    private static final Pattern PARAM = Pattern.compile("\\{([a-zA-Z]+)}");
+
+    private final String message;
+
+    ErrorCode(String message) {
+        this.message = message;
+    }
+
+    /** Modèle anglais (paramètres {@code {nom}} non remplacés). */
+    public String message() {
+        return message;
+    }
+
+    /** Noms des paramètres du modèle, dans l'ordre. */
+    public Set<String> parameters() {
+        Set<String> names = new LinkedHashSet<>();
+        Matcher m = PARAM.matcher(message);
+        while (m.find()) {
+            names.add(m.group(1));
+        }
+        return names;
+    }
+
+    /** Message anglais, paramètres remplacés (paramètre absent = laissé tel quel). Pur. */
+    public String format(Map<String, ?> params) {
+        if (params == null || params.isEmpty()) {
+            return message;
+        }
+        Matcher m = PARAM.matcher(message);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            Object value = params.get(m.group(1));
+            m.appendReplacement(out, Matcher.quoteReplacement(value == null ? m.group() : String.valueOf(value)));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+}

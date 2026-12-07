@@ -1,5 +1,6 @@
 package com.learnai.exam;
 
+import com.learnai.error.ErrorCode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -107,12 +108,12 @@ public class ExamAdminService {
         ExamMergeConflict conflict = conflicts.findById(key).orElseThrow(ExamMergeConflictNotFoundException::new);
         ExamQuestion current = questions.findById(key)
                 .filter(q -> q.fingerprint().equals(conflict.mergedFingerprint()))
-                .orElseThrow(() -> new StaleExamEditException(StaleExamEditException.CONFLICT));
+                .orElseThrow(() -> new StaleExamEditException(ErrorCode.EXAM_STALE_CONFLICT));
         ExamQuestion database = revisions.findById(conflict.databaseRevisionId()).map(ExamQuestionRevision::content)
-                .orElseThrow(() -> new StaleExamEditException(StaleExamEditException.CONFLICT));
+                .orElseThrow(() -> new StaleExamEditException(ErrorCode.EXAM_STALE_CONFLICT));
         Set<String> keep = new HashSet<>(keepDatabase == null ? List.of() : keepDatabase);
         if (!conflict.fields().containsAll(keep)) {
-            throw new InvalidExamQuestionException("keepDatabase", "Only fields in conflict can be restored.");
+            throw new InvalidExamQuestionException("keepDatabase", ErrorCode.EXAM_ONLY_CONFLICT_FIELDS);
         }
         if (!keep.isEmpty()) {
             write(current, ExamQuestionMerge.withFields(current, database, keep));
@@ -154,14 +155,14 @@ public class ExamAdminService {
         ExamQuestion current = questions.findById(ExamQuestion.idOf(courseId, questionId))
                 .orElseThrow(ExamQuestionNotFoundException::new);
         if (update == null || update.question() == null) {
-            throw new InvalidExamQuestionException("question", "The question is required.");
+            throw new InvalidExamQuestionException("question", ErrorCode.EXAM_QUESTION_REQUIRED);
         }
         if (!current.fingerprint().equals(update.fingerprint())) {
-            throw new StaleExamEditException(StaleExamEditException.QUESTION);
+            throw new StaleExamEditException(ErrorCode.EXAM_STALE_QUESTION);
         }
         ExamAdminRequests.AdminQuestion body = update.question();
         if (body.id() != null && !body.id().equals(questionId)) {
-            throw new InvalidExamQuestionException("id", "The question id cannot be changed here.");
+            throw new InvalidExamQuestionException("id", ErrorCode.EXAM_QUESTION_ID_FIXED);
         }
         ExamDefinition.Question proposed = body.toQuestion(questionId);
         ExamQuestion edited = new ExamQuestion(current.id(), courseId, questionId, current.position(),
@@ -184,7 +185,8 @@ public class ExamAdminService {
         try {
             new ExamDefinition(current.courseId(), bank).validate(current.courseId());
         } catch (IllegalArgumentException e) {
-            throw new InvalidExamQuestionException("question", e.getMessage());
+            throw new InvalidExamQuestionException("question", ErrorCode.EXAM_QUESTION_REJECTED,
+                    java.util.Map.of("detail", String.valueOf(e.getMessage())));
         }
         bankAdmin.requireEnglishIfPublished(current.courseId(), bank, "question");
         // Journal d'abord : ni la version remplacée ni la nouvelle ne peuvent se perdre.

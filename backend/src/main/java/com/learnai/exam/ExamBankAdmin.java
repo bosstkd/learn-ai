@@ -1,5 +1,6 @@
 package com.learnai.exam;
 
+import com.learnai.error.ErrorCode;
 import com.learnai.course.CourseNotFoundException;
 import com.learnai.roadmap.ContentAdminException;
 import com.learnai.roadmap.Course;
@@ -84,23 +85,24 @@ public class ExamBankAdmin {
         Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         requireEditableWithoutReview(course);
         if (update == null || update.questions() == null) {
-            throw new InvalidExamQuestionException("questions", "The questions are required.");
+            throw new InvalidExamQuestionException("questions", ErrorCode.EXAM_QUESTIONS_REQUIRED);
         }
         List<ExamQuestion> current = questions.findByCourseIdOrderByPositionAsc(courseId);
         if (!fingerprintOf(current).equals(update.fingerprint())) {
-            throw new StaleExamEditException(StaleExamEditException.BANK);
+            throw new StaleExamEditException(ErrorCode.EXAM_STALE_BANK);
         }
         List<ExamDefinition.Question> proposed = new ArrayList<>();
         for (ExamAdminRequests.AdminQuestion body : update.questions()) {
             if (body == null) {
-                throw new InvalidExamQuestionException("questions", "Empty question.");
+                throw new InvalidExamQuestionException("questions", ErrorCode.EXAM_EMPTY_QUESTION);
             }
             proposed.add(body.toQuestion(body.id() == null ? null : body.id().trim()));
         }
         try {
             new ExamDefinition(courseId, proposed).validate(courseId);
         } catch (IllegalArgumentException e) {
-            throw new InvalidExamQuestionException("questions", e.getMessage());
+            throw new InvalidExamQuestionException("questions", ErrorCode.EXAM_QUESTION_REJECTED,
+                    Map.of("detail", String.valueOf(e.getMessage())));
         }
         requireEnglishIfPublished(courseId, proposed, "questions");
         Map<String, ExamQuestion> existing = current.stream()
@@ -151,7 +153,7 @@ public class ExamBankAdmin {
     private void requireEditableWithoutReview(Course course) {
         if (onlineReviews.required() && course.isPublished() && contents.findById(course.getId())
                 .map(com.learnai.course.CourseContent::isEditedOnline).orElse(false)) {
-            throw new ContentAdminException(409, ContentAdminException.PUBLISHED_NEEDS_REVIEW);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_PUBLISHED_NEEDS_REVIEW);
         }
     }
 
@@ -195,12 +197,11 @@ public class ExamBankAdmin {
         }
         List<String> issues = com.learnai.course.EnglishText.issues(courseId, "exam", englishTextOf(bank), false);
         if (!issues.isEmpty()) {
-            throw new InvalidExamQuestionException(field, ENGLISH_REQUIRED + String.join("; ", issues));
+            throw new InvalidExamQuestionException(field, ErrorCode.CONTENT_ENGLISH_REQUIRED,
+                    Map.of("detail", String.join("; ", issues)));
         }
     }
 
-    /** Début du message d'un examen de cours publié refusé pour sa langue. */
-    public static final String ENGLISH_REQUIRED = "A published course only accepts correct English: ";
 
     /** Documents voulus (pur) : position = rang ; une question conservée garde son empreinte de fichier. */
     static List<ExamQuestion> plan(String courseId, List<ExamDefinition.Question> proposed,
@@ -225,7 +226,7 @@ public class ExamBankAdmin {
     public void delete(String courseId) {
         Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         if (course.isPublished()) {
-            throw new ContentAdminException(409, ContentAdminException.PUBLISHED_KEEPS_EXAM);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_PUBLISHED_KEEPS_EXAM);
         }
         deleteBank(courseId);
     }

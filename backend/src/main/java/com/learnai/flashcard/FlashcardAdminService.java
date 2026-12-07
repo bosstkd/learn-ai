@@ -1,12 +1,13 @@
 package com.learnai.flashcard;
 
+import com.learnai.error.FieldErrors;
+import com.learnai.error.ErrorCode;
 import com.learnai.course.CourseNotFoundException;
 import com.learnai.roadmap.ContentAdminException;
 import com.learnai.roadmap.CourseRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -84,21 +85,21 @@ public class FlashcardAdminService {
 
     public CardView create(CardRequest request) {
         if (request == null || blank(request.courseId())) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_FLASHCARD, "courseId",
-                    "The course is required.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_FLASHCARD, "courseId",
+                    ErrorCode.CONTENT_COURSE_REQUIRED);
         }
         String courseId = request.courseId().trim();
         requireCourse(courseId);
         String cardId = blank(request.id()) ? UUID.randomUUID().toString().substring(0, 8)
                 : request.id().trim().toLowerCase(Locale.ROOT);
         if (!AuthoredFlashcards.CARD_ID.matcher(cardId).matches()) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_FLASHCARD, "id",
-                    "Use lowercase letters, digits and hyphens.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_FLASHCARD, "id",
+                    ErrorCode.CONTENT_CARD_ID_FORMAT);
         }
         if (mongo.exists(Query.query(Criteria.where("_id").is(OnlineFlashcard.idOf(courseId, cardId))),
                 OnlineFlashcard.class)) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_FLASHCARD, "id",
-                    "This id is already used in this course.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_FLASHCARD, "id",
+                    ErrorCode.CONTENT_CARD_ID_USED);
         }
         validate(courseId, null, request);
         Instant now = clock.instant();
@@ -112,8 +113,8 @@ public class FlashcardAdminService {
     public CardView update(String courseId, String cardId, CardRequest request) {
         OnlineFlashcard current = find(courseId, cardId);
         if (request == null) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_FLASHCARD, "front",
-                    "The front is required.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_FLASHCARD, "front",
+                    ErrorCode.CONTENT_FRONT_REQUIRED);
         }
         validate(courseId, cardId, request);
         OnlineFlashcard card = new OnlineFlashcard(current.id(), courseId, cardId, request.front().trim(),
@@ -137,28 +138,28 @@ public class FlashcardAdminService {
     private OnlineFlashcard find(String courseId, String cardId) {
         OnlineFlashcard card = mongo.findById(OnlineFlashcard.idOf(courseId, cardId), OnlineFlashcard.class);
         if (card == null) {
-            throw new ContentAdminException(404, ContentAdminException.FLASHCARD_NOT_FOUND);
+            throw new ContentAdminException(404, ErrorCode.CONTENT_FLASHCARD_NOT_FOUND);
         }
         return card;
     }
 
     private void validate(String courseId, String cardId, CardRequest request) {
-        Map<String, String> errors = new LinkedHashMap<>();
+        FieldErrors errors = new FieldErrors();
         if (!text(request.front())) {
-            errors.put("front", "Enter a front of 1 to " + AuthoredFlashcards.MAX_TEXT_LENGTH + " characters.");
+            errors.put("front", ErrorCode.CONTENT_FRONT_LENGTH, Map.of("max", AuthoredFlashcards.MAX_TEXT_LENGTH));
         }
         if (!text(request.back())) {
-            errors.put("back", "Enter a back of 1 to " + AuthoredFlashcards.MAX_TEXT_LENGTH + " characters.");
+            errors.put("back", ErrorCode.CONTENT_BACK_LENGTH, Map.of("max", AuthoredFlashcards.MAX_TEXT_LENGTH));
         }
         if (request.explanation() != null && request.explanation().length() > AuthoredFlashcards.MAX_TEXT_LENGTH) {
-            errors.put("explanation", "At most " + AuthoredFlashcards.MAX_TEXT_LENGTH + " characters.");
+            errors.put("explanation", ErrorCode.CONTENT_TEXT_TOO_LONG, Map.of("max", AuthoredFlashcards.MAX_TEXT_LENGTH));
         }
-        if (!errors.containsKey("front")) {
+        if (!errors.has("front")) {
             String front = request.front().trim();
             boolean duplicate = onlineCards(courseId).stream()
                     .anyMatch(c -> !c.cardId().equals(cardId) && c.front().trim().equalsIgnoreCase(front));
             if (duplicate) {
-                errors.put("front", "Another card of this course has the same front.");
+                errors.put("front", ErrorCode.CONTENT_FRONT_DUPLICATE);
             }
         }
         if (errors.isEmpty() && courses.findById(courseId).map(com.learnai.roadmap.Course::isPublished).orElse(false)) {
@@ -166,16 +167,14 @@ public class FlashcardAdminService {
             List<String> issues = com.learnai.course.EnglishText.issues(courseId, "flashcard",
                     textOf(request.front(), request.back(), request.explanation()), true);
             if (!issues.isEmpty()) {
-                errors.put("front", ENGLISH_REQUIRED + String.join("; ", issues));
+                errors.put("front", ErrorCode.CONTENT_ENGLISH_REQUIRED, Map.of("detail", String.join("; ", issues)));
             }
         }
         if (!errors.isEmpty()) {
-            throw new ContentAdminException(400, ContentAdminException.INVALID_FLASHCARD, errors);
+            throw new ContentAdminException(400, ErrorCode.CONTENT_INVALID_FLASHCARD, errors);
         }
     }
 
-    /** Début du message d'une carte de cours publié refusée pour sa langue. */
-    static final String ENGLISH_REQUIRED = "A published course only accepts correct English: ";
 
     /**
      * Story #115 : problèmes de langue des cartes saisies en ligne du cours ({@link com.learnai.course.EnglishText},

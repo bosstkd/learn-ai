@@ -1,5 +1,7 @@
 package com.learnai.exam;
 
+import com.learnai.error.FieldErrors;
+import com.learnai.error.ErrorCode;
 import com.learnai.activity.LearningActivity;
 import com.learnai.activity.ActivityKind;
 import com.learnai.course.CourseReadingService;
@@ -360,18 +362,17 @@ public class ExamService {
         }
     }
 
-    /** Réponse inutilisable (message renvoyé dans {@code errors}) ou {@code null}. */
-    private static String answerProblem(ExamDefinition.Question q, String answer) {
+    /** Réponse inutilisable (code renvoyé dans {@code errors}/{@code fieldCodes}) ou {@code null}. */
+    private static ErrorCode answerProblem(ExamDefinition.Question q, String answer) {
         if (!q.isShortAnswer()) {
             return answer == null || q.options().stream().noneMatch(o -> o.id().equals(answer))
-                    ? "Please choose one of the options." : null;
+                    ? ErrorCode.EXAM_CHOOSE_OPTION : null;
         }
         if (answer == null || answer.isBlank()) {
-            return "Please type a short answer.";
+            return ErrorCode.EXAM_SHORT_ANSWER_REQUIRED;
         }
         return answer.strip().length() > ExamDefinition.MAX_SHORT_ANSWER_LENGTH
-                ? "Your answer is too long (" + ExamDefinition.MAX_SHORT_ANSWER_LENGTH + " characters at most)."
-                : null;
+                ? ErrorCode.EXAM_SHORT_ANSWER_TOO_LONG : null;
     }
 
     /**
@@ -419,15 +420,16 @@ public class ExamService {
                 || given.keySet().stream().anyMatch(id -> bank.containsKey(id) && !drawn.contains(id))) {
             throw new StaleExamException();
         }
-        Map<String, String> errors = new LinkedHashMap<>();
+        FieldErrors errors = new FieldErrors();
         List<ExamResult.Correction> corrections = new ArrayList<>();
         int correct = 0;
         for (String id : drawn) {
             ExamDefinition.Question q = bank.get(id);
             String answer = given.get(q.id());
-            String problem = answerProblem(q, answer);
+            ErrorCode problem = answerProblem(q, answer);
             if (problem != null) {
-                errors.put(q.id(), problem);
+                errors.put(q.id(), problem, problem == ErrorCode.EXAM_SHORT_ANSWER_TOO_LONG
+                        ? Map.of("max", ExamDefinition.MAX_SHORT_ANSWER_LENGTH) : Map.of());
                 continue;
             }
             boolean ok = q.accepts(answer);
@@ -441,7 +443,7 @@ public class ExamService {
         }
         for (String id : given.keySet()) {
             if (!bank.containsKey(id)) {
-                errors.put(id, "Unknown question.");
+                errors.put(id, ErrorCode.UNKNOWN_QUESTION);
             }
         }
         if (!errors.isEmpty()) {

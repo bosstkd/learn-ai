@@ -20,6 +20,7 @@ public class SmtpVerificationMailer implements VerificationMailer {
     private final String fromName;
     private final Duration verificationValidity;
     private final Duration passwordResetValidity;
+    private final EmailTemplates templates;
 
     public SmtpVerificationMailer(JavaMailSender sender, String from, String fromName) {
         this(sender, from, fromName, VerificationEmail.DEFAULT_VALIDITY, PasswordResetEmail.DEFAULT_VALIDITY);
@@ -27,6 +28,14 @@ public class SmtpVerificationMailer implements VerificationMailer {
 
     public SmtpVerificationMailer(JavaMailSender sender, String from, String fromName,
                                   Duration verificationValidity, Duration passwordResetValidity) {
+        this(sender, from, fromName, verificationValidity, passwordResetValidity, EmailTemplates.standalone());
+    }
+
+    /** Story #117 : textes lus par le {@code MessageSource} de l'application ({@link EmailTemplates}). */
+    public SmtpVerificationMailer(JavaMailSender sender, String from, String fromName,
+                                  Duration verificationValidity, Duration passwordResetValidity,
+                                  EmailTemplates templates) {
+        this.templates = templates;
         this.sender = sender;
         this.from = from;
         this.fromName = fromName;
@@ -39,17 +48,36 @@ public class SmtpVerificationMailer implements VerificationMailer {
 
     @Override
     public void sendVerification(String to, String link) {
-        send(to, VerificationEmail.SUBJECT, VerificationEmail.body(link, verificationValidity));
+        sendVerification(to, link, EmailContext.ENGLISH);
+    }
+
+    @Override
+    public void sendVerification(String to, String link, EmailContext context) {
+        send(to, templates.verification(link, verificationValidity, context));
     }
 
     @Override
     public void sendAccountExists(String to, String appUrl) {
-        send(to, AccountExistsEmail.SUBJECT, AccountExistsEmail.body(appUrl));
+        sendAccountExists(to, appUrl, EmailContext.ENGLISH);
+    }
+
+    @Override
+    public void sendAccountExists(String to, String appUrl, EmailContext context) {
+        send(to, templates.accountExists(appUrl, context));
     }
 
     @Override
     public void sendPasswordReset(String to, String link) {
-        send(to, PasswordResetEmail.SUBJECT, PasswordResetEmail.body(link, passwordResetValidity));
+        sendPasswordReset(to, link, EmailContext.ENGLISH);
+    }
+
+    @Override
+    public void sendPasswordReset(String to, String link, EmailContext context) {
+        send(to, templates.passwordReset(link, passwordResetValidity, context));
+    }
+
+    private void send(String to, EmailTemplates.RenderedEmail email) {
+        send(to, email.subject(), email.body());
     }
 
     @Override

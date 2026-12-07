@@ -1,5 +1,7 @@
 package com.learnai.placement;
 
+import com.learnai.error.FieldErrors;
+import com.learnai.error.ErrorCode;
 import com.learnai.placement.PlacementAssessment.DomainAssessment;
 import com.learnai.placement.PlacementDefinition.Domain;
 import com.learnai.placement.PlacementDefinition.GoalOption;
@@ -47,7 +49,7 @@ public final class PlacementRules {
      */
     public static PlacementAssessment evaluate(PlacementDefinition definition, Map<String, String> answers,
                                                Map<String, List<String>> coursesByStep) {
-        Map<String, String> errors = validate(definition, answers);
+        FieldErrors errors = validateCoded(definition, answers);
         if (!errors.isEmpty()) {
             throw new InvalidPlacementAnswersException(errors);
         }
@@ -101,6 +103,11 @@ public final class PlacementRules {
 
     /** Erreurs par question (vide si les réponses sont complètes et valides). */
     static Map<String, String> validate(PlacementDefinition definition, Map<String, String> answers) {
+        return validateCoded(definition, answers).messages();
+    }
+
+    /** Erreurs par question, codées (story #117). */
+    static FieldErrors validateCoded(PlacementDefinition definition, Map<String, String> answers) {
         Map<String, List<String>> optionsByQuestion = new LinkedHashMap<>();
         optionsByQuestion.put(definition.goalQuestion().id(),
                 definition.goalQuestion().options().stream().map(GoalOption::id).toList());
@@ -110,18 +117,18 @@ public final class PlacementRules {
             }
         }
         Map<String, String> safeAnswers = Optional.ofNullable(answers).orElse(Map.of());
-        Map<String, String> errors = new LinkedHashMap<>();
+        FieldErrors errors = new FieldErrors();
         optionsByQuestion.forEach((question, options) -> {
             String answer = safeAnswers.get(question);
             if (answer == null || answer.isBlank()) {
-                errors.put(question, "Please answer this question.");
+                errors.put(question, ErrorCode.PLACEMENT_ANSWER_REQUIRED);
             } else if (!options.contains(answer)) {
-                errors.put(question, "Unknown answer option.");
+                errors.put(question, ErrorCode.PLACEMENT_UNKNOWN_OPTION);
             }
         });
         safeAnswers.keySet().stream()
                 .filter(q -> !optionsByQuestion.containsKey(q))
-                .forEach(q -> errors.put(q, "Unknown question."));
+                .forEach(q -> errors.put(q, ErrorCode.UNKNOWN_QUESTION));
         return errors;
     }
 }

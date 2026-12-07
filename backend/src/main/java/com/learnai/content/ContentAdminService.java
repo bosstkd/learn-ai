@@ -13,6 +13,8 @@ import com.learnai.exam.ExamBankAdmin;
 import com.learnai.exam.ExamBankSeeder;
 import com.learnai.flashcard.FlashcardAdminService;
 import com.learnai.flashcard.FlashcardSeeder;
+import com.learnai.error.ErrorCode;
+import com.learnai.error.FieldErrors;
 import com.learnai.roadmap.ContentAdminException;
 import com.learnai.roadmap.Course;
 import com.learnai.roadmap.CourseRepository;
@@ -31,7 +33,6 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,7 +60,6 @@ import org.springframework.stereotype.Service;
 public class ContentAdminService {
 
     /** Début du message d'une modification de cours publié refusée pour sa langue (story #115). */
-    static final String ENGLISH_REQUIRED = "A published course only accepts correct English: ";
 
     /** Identifiant de cours ou d'étape : slug. */
     static final Pattern SLUG = Pattern.compile("[a-z0-9][a-z0-9-]{1,62}");
@@ -177,21 +177,21 @@ public class ContentAdminService {
     /** Crée un cours NON publié, à la fin de son étape. */
     public ContentAdmin.CourseDetail create(ContentAdmin.CourseRequest request) {
         if (request == null) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_COURSE, "id", "The id is required.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_COURSE, "id", ErrorCode.CONTENT_ID_REQUIRED);
         }
-        Map<String, String> errors = new LinkedHashMap<>();
+        FieldErrors errors = new FieldErrors();
         String id = request.id() == null ? "" : request.id().trim();
         if (!SLUG.matcher(id).matches()) {
-            errors.put("id", "Use 2 to 63 lowercase letters, digits and hyphens.");
+            errors.put("id", ErrorCode.CONTENT_ID_FORMAT);
         } else if (courses.existsById(id) || steps.existsById(id) || contents.existsById(id)) {
-            errors.put("id", "This id is already used.");
+            errors.put("id", ErrorCode.CONTENT_ID_USED);
         }
         Step step = validateMeta(request, errors);
         String markdown = request.markdown();
         if (markdown == null || markdown.isBlank()) {
-            errors.putIfAbsent("markdown", "The course content is required.");
+            errors.putIfAbsent("markdown", ErrorCode.CONTENT_MARKDOWN_REQUIRED);
         }
-        failIfAny(ContentAdminException.INVALID_COURSE, errors);
+        failIfAny(ErrorCode.CONTENT_INVALID_COURSE, errors);
         CourseContent content = content(id, markdown);
         Course course = Course.online(id, step.getRoadmapId(), step.getId(), nextOrder(step),
                 request.title().trim(), summaryOf(request), false, true);
@@ -205,14 +205,14 @@ public class ContentAdminService {
     public ContentAdmin.CourseDetail update(String courseId, ContentAdmin.CourseRequest request) {
         Course current = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         if (request == null) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_COURSE, "title", "The title is required.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_COURSE, "title", ErrorCode.CONTENT_TITLE_REQUIRED);
         }
-        Map<String, String> errors = new LinkedHashMap<>();
+        FieldErrors errors = new FieldErrors();
         Step step = validateMeta(request, errors);
         if (step != null && !step.getRoadmapId().equals(current.getRoadmapId())) {
-            errors.put("stepId", "Choose a step of the same roadmap.");
+            errors.put("stepId", ErrorCode.CONTENT_STEP_SAME_ROADMAP);
         }
-        failIfAny(ContentAdminException.INVALID_COURSE, errors);
+        failIfAny(ErrorCode.CONTENT_INVALID_COURSE, errors);
         CourseContent content = null;
         if (request.markdown() != null) {
             CourseContent stored = contents.findById(courseId).orElse(null);
@@ -221,23 +221,23 @@ public class ContentAdminService {
             }
         }
         if (content != null && current.isPublished() && onlineReviews.required()) {
-            throw new ContentAdminException(409, ContentAdminException.PUBLISHED_NEEDS_REVIEW,
-                    Map.of("markdown", ContentAdminException.PUBLISHED_NEEDS_REVIEW));
+            throw new ContentAdminException(409, ErrorCode.CONTENT_PUBLISHED_NEEDS_REVIEW,
+                    FieldErrors.of("markdown", ErrorCode.CONTENT_PUBLISHED_NEEDS_REVIEW));
         }
         if (current.isPublished()) {
             // Story #115 : un cours publié est lu aussitôt : ses textes passent le contrôle d'anglais des fichiers.
-            Map<String, String> language = new LinkedHashMap<>();
+            FieldErrors language = new FieldErrors();
             List<String> meta = EnglishText.issues(courseId, "title and summary",
                     request.title().trim() + ". " + summaryOf(request), true);
             if (!meta.isEmpty()) {
-                language.put("title", ENGLISH_REQUIRED + String.join("; ", meta));
+                language.put("title", ErrorCode.CONTENT_ENGLISH_REQUIRED, Map.of("detail", String.join("; ", meta)));
             }
             List<String> body = content == null ? List.of()
                     : EnglishText.issues(courseId, "course", content.source(), false);
             if (!body.isEmpty()) {
-                language.put("markdown", ENGLISH_REQUIRED + String.join("; ", body));
+                language.put("markdown", ErrorCode.CONTENT_ENGLISH_REQUIRED, Map.of("detail", String.join("; ", body)));
             }
-            failIfAny(ContentAdminException.INVALID_COURSE, language);
+            failIfAny(ErrorCode.CONTENT_INVALID_COURSE, language);
         }
         int order = step.getId().equals(current.getStepId()) ? current.getOrder() : nextOrder(step);
         Course course = Course.online(courseId, current.getRoadmapId(), step.getId(), order, request.title().trim(),
@@ -257,12 +257,13 @@ public class ContentAdminService {
      */
     public ContentAdmin.CourseDetail publish(String courseId) {
         Course current = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
-        List<String> blockers = blockers(courseId);
+        List<ErrorCode> blockers = blockers(courseId);
         if (!blockers.isEmpty()) {
-            String field = blockers.get(0).equals(ContentAdminException.NO_EXAM) ? "exam"
-                    : blockers.get(0).equals(ContentAdminException.NOT_REVIEWED) ? "review"
-                    : blockers.get(0).equals(ContentAdminException.NOT_ENGLISH) ? "language" : "markdown";
-            throw new ContentAdminException(409, blockers.get(0), Map.of(field, blockers.get(0)));
+            ErrorCode first = blockers.get(0);
+            String field = first == ErrorCode.CONTENT_NO_EXAM ? "exam"
+                    : first == ErrorCode.CONTENT_NOT_REVIEWED ? "review"
+                    : first == ErrorCode.CONTENT_NOT_ENGLISH ? "language" : "markdown";
+            throw new ContentAdminException(409, first, FieldErrors.of(field, first));
         }
         return setPublished(current, true);
     }
@@ -276,10 +277,10 @@ public class ContentAdminService {
     public void delete(String courseId) {
         Course current = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         if (current.isPublished()) {
-            throw new ContentAdminException(409, ContentAdminException.DELETE_PUBLISHED);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_DELETE_PUBLISHED);
         }
         if (!current.isCreatedOnline()) {
-            throw new ContentAdminException(409, ContentAdminException.DELETE_FROM_FILES);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_DELETE_FROM_FILES);
         }
         courses.deleteById(courseId);
         contents.deleteById(courseId);
@@ -301,28 +302,28 @@ public class ContentAdminService {
     }
 
     /** Raisons qui empêchent la publication (vide = publiable). */
-    List<String> blockers(String courseId) {
+    List<ErrorCode> blockers(String courseId) {
         Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         CourseContent content = contents.findById(courseId).orElse(null);
         return blockers(course, content, languageIssues(course, content));
     }
 
-    private List<String> blockers(Course course, CourseContent content, List<String> languageIssues) {
+    private List<ErrorCode> blockers(Course course, CourseContent content, List<String> languageIssues) {
         String courseId = course.getId();
-        List<String> blockers = new ArrayList<>();
+        List<ErrorCode> blockers = new ArrayList<>();
         boolean hasContent = content != null && !content.getSections().isEmpty();
         if (!hasContent) {
-            blockers.add(ContentAdminException.NO_CONTENT);
+            blockers.add(ErrorCode.CONTENT_NO_CONTENT);
         }
         if (!exams.hasExam(courseId)) {
-            blockers.add(ContentAdminException.NO_EXAM);
+            blockers.add(ErrorCode.CONTENT_NO_EXAM);
         }
         if (!languageIssues.isEmpty()) {
-            blockers.add(ContentAdminException.NOT_ENGLISH);
+            blockers.add(ErrorCode.CONTENT_NOT_ENGLISH);
         }
         if (onlineReviews.required() && content != null && content.isEditedOnline()
                 && onlineReviews.current(content).isEmpty()) {
-            blockers.add(ContentAdminException.NOT_REVIEWED);
+            blockers.add(ErrorCode.CONTENT_NOT_REVIEWED);
         }
         return blockers;
     }
@@ -338,7 +339,7 @@ public class ContentAdminService {
                 course.getOrder(), course.getTitle(), course.getSummary(), course.isPublished(),
                 course.isCreatedOnline(), course.isEditedOnline(), content == null ? "" : content.source(),
                 content != null && !content.getSections().isEmpty(), hasExam,
-                blockers(course, content, languageIssues), pending,
+                blockers(course, content, languageIssues).stream().map(ErrorCode::message).toList(), pending,
                 !course.isCreatedOnline() && (course.isEditedOnline() || contentOnline),
                 content == null ? null : OnlineCourseReviews.fingerprint(content), reviewOf(course, content),
                 onlineReviews.required(), languageIssues);
@@ -367,16 +368,16 @@ public class ContentAdminService {
         Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         CourseContent content = contents.findById(courseId).orElse(null);
         if (content == null || !content.isEditedOnline()) {
-            throw new ContentAdminException(409, ContentAdminException.REVIEW_FROM_FILES);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_REVIEW_FROM_FILES);
         }
         if (request == null || !OnlineCourseReviews.fingerprint(content).equals(request.contentSha256())) {
-            throw new ContentAdminException(409, ContentAdminException.REVIEW_STALE);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_REVIEW_STALE);
         }
         List<String> checked = request.checked() == null ? List.of() : request.checked();
         List<String> missing = OnlineCourseReviews.CHECKLIST.stream().filter(p -> !checked.contains(p)).toList();
         if (!missing.isEmpty()) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_REVIEW, "checked",
-                    "Check every point before recording the review: " + String.join(", ", missing) + ".");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_REVIEW, "checked",
+                    ErrorCode.CONTENT_REVIEW_INCOMPLETE, Map.of("points", String.join(", ", missing)));
         }
         onlineReviews.record(content, reviewer, OnlineCourseReviews.CHECKLIST);
         return detail(course);
@@ -406,7 +407,7 @@ public class ContentAdminService {
     public ContentAdmin.CourseDetail revert(String courseId) {
         Course current = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         if (current.isCreatedOnline()) {
-            throw new ContentAdminException(409, ContentAdminException.REVERT_CREATED_ONLINE);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_REVERT_CREATED_ONLINE);
         }
         RoadmapDefinition definition = definitionWith(d -> d.steps().stream()
                 .anyMatch(s -> s.courses().stream().anyMatch(c -> c.id().equals(courseId))));
@@ -433,9 +434,9 @@ public class ContentAdminService {
      */
     public ContentAdmin.StepItem revertStep(String stepId) {
         Step current = steps.findById(stepId)
-                .orElseThrow(() -> new ContentAdminException(404, ContentAdminException.STEP_NOT_FOUND));
+                .orElseThrow(() -> new ContentAdminException(404, ErrorCode.CONTENT_STEP_NOT_FOUND));
         if (current.isCreatedOnline()) {
-            throw new ContentAdminException(409, ContentAdminException.REVERT_CREATED_ONLINE);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_REVERT_CREATED_ONLINE);
         }
         RoadmapDefinition definition = definitionWith(d -> d.steps().stream().anyMatch(s -> s.id().equals(stepId)));
         steps.save(current.revertedToFile());
@@ -446,22 +447,22 @@ public class ContentAdminService {
     private RoadmapDefinition definitionWith(java.util.function.Predicate<RoadmapDefinition> containing) {
         try {
             return roadmapSeeder.readAll().stream().filter(containing).findFirst()
-                    .orElseThrow(() -> new ContentAdminException(409, ContentAdminException.REVERT_NOT_IN_FILES));
+                    .orElseThrow(() -> new ContentAdminException(409, ErrorCode.CONTENT_REVERT_NOT_IN_FILES));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private Step validateMeta(ContentAdmin.CourseRequest request, Map<String, String> errors) {
+    private Step validateMeta(ContentAdmin.CourseRequest request, FieldErrors errors) {
         if (request.title() == null || request.title().isBlank() || request.title().trim().length() > MAX_TITLE_LENGTH) {
-            errors.put("title", "Enter a title of 1 to " + MAX_TITLE_LENGTH + " characters.");
+            errors.put("title", ErrorCode.CONTENT_TITLE_LENGTH, Map.of("max", MAX_TITLE_LENGTH));
         }
         if (request.summary() != null && request.summary().length() > MAX_TEXT_LENGTH) {
-            errors.put("summary", "At most " + MAX_TEXT_LENGTH + " characters.");
+            errors.put("summary", ErrorCode.CONTENT_TEXT_TOO_LONG, Map.of("max", MAX_TEXT_LENGTH));
         }
         Step step = request.stepId() == null ? null : steps.findById(request.stepId()).orElse(null);
         if (step == null) {
-            errors.put("stepId", "Choose an existing step.");
+            errors.put("stepId", ErrorCode.CONTENT_STEP_UNKNOWN);
         }
         return step;
     }
@@ -474,13 +475,13 @@ public class ContentAdminService {
 
     private static List<CourseSection> split(String courseId, String markdown) {
         if (markdown == null || markdown.isBlank()) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_COURSE, "markdown",
-                    "The course content is required.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_COURSE, "markdown",
+                    ErrorCode.CONTENT_MARKDOWN_REQUIRED);
         }
         try {
             return CourseMarkdown.split(courseId, markdown);
         } catch (IllegalArgumentException e) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_COURSE, "markdown", e.getMessage());
+            throw ContentAdminException.rejected(ErrorCode.CONTENT_INVALID_COURSE, "markdown", e.getMessage());
         }
     }
 
@@ -498,22 +499,22 @@ public class ContentAdminService {
     /** Crée une étape à la fin de la roadmap (masquée des apprenants tant qu'elle n'a aucun cours publié). */
     public ContentAdmin.StepItem createStep(ContentAdmin.StepRequest request) {
         if (request == null) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_STEP, "id", "The id is required.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_STEP, "id", ErrorCode.CONTENT_ID_REQUIRED);
         }
-        Map<String, String> errors = new LinkedHashMap<>();
+        FieldErrors errors = new FieldErrors();
         String id = request.id() == null ? "" : request.id().trim();
         if (!SLUG.matcher(id).matches()) {
-            errors.put("id", "Use 2 to 63 lowercase letters, digits and hyphens.");
+            errors.put("id", ErrorCode.CONTENT_ID_FORMAT);
         } else if (steps.existsById(id) || courses.existsById(id)) {
-            errors.put("id", "This id is already used.");
+            errors.put("id", ErrorCode.CONTENT_ID_USED);
         }
         String roadmapId = request.roadmapId() == null || request.roadmapId().isBlank()
                 ? RoadmapService.DEFAULT_ROADMAP_ID : request.roadmapId();
         if (!roadmaps.existsById(roadmapId)) {
-            errors.put("roadmapId", "Unknown roadmap.");
+            errors.put("roadmapId", ErrorCode.CONTENT_ROADMAP_UNKNOWN);
         }
         validateStepText(request, errors);
-        failIfAny(ContentAdminException.INVALID_STEP, errors);
+        failIfAny(ErrorCode.CONTENT_INVALID_STEP, errors);
         List<Step> existing = steps.findByRoadmapIdOrderByOrderAsc(roadmapId);
         int order = existing.stream().mapToInt(Step::getOrder).max().orElse(0) + 1;
         Step step = Step.online(id, roadmapId, order, request.title().trim(), descriptionOf(request),
@@ -529,13 +530,13 @@ public class ContentAdminService {
     /** Modifie titre, description et prérequis d'une étape. */
     public ContentAdmin.StepItem updateStep(String stepId, ContentAdmin.StepRequest request) {
         Step current = steps.findById(stepId)
-                .orElseThrow(() -> new ContentAdminException(404, ContentAdminException.STEP_NOT_FOUND));
+                .orElseThrow(() -> new ContentAdminException(404, ErrorCode.CONTENT_STEP_NOT_FOUND));
         if (request == null) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_STEP, "title", "The title is required.");
+            throw ContentAdminException.invalid(ErrorCode.CONTENT_INVALID_STEP, "title", ErrorCode.CONTENT_TITLE_REQUIRED);
         }
-        Map<String, String> errors = new LinkedHashMap<>();
+        FieldErrors errors = new FieldErrors();
         validateStepText(request, errors);
-        failIfAny(ContentAdminException.INVALID_STEP, errors);
+        failIfAny(ErrorCode.CONTENT_INVALID_STEP, errors);
         Step step = Step.online(stepId, current.getRoadmapId(), current.getOrder(), request.title().trim(),
                 descriptionOf(request), request.prerequisites(), current.isCreatedOnline())
                 .keepingFileVersions(current);
@@ -550,18 +551,18 @@ public class ContentAdminService {
     /** Supprime une étape créée en ligne, sans cours, qu'aucune étape ne requiert explicitement. */
     public void deleteStep(String stepId) {
         Step current = steps.findById(stepId)
-                .orElseThrow(() -> new ContentAdminException(404, ContentAdminException.STEP_NOT_FOUND));
+                .orElseThrow(() -> new ContentAdminException(404, ErrorCode.CONTENT_STEP_NOT_FOUND));
         if (!current.isCreatedOnline()) {
-            throw new ContentAdminException(409, ContentAdminException.STEP_FROM_FILES);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_STEP_FROM_FILES);
         }
         if (courses.findByRoadmapIdOrderByOrderAsc(current.getRoadmapId()).stream()
                 .anyMatch(c -> stepId.equals(c.getStepId()))) {
-            throw new ContentAdminException(409, ContentAdminException.STEP_HAS_COURSES);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_STEP_HAS_COURSES);
         }
         List<Step> others = steps.findByRoadmapIdOrderByOrderAsc(current.getRoadmapId()).stream()
                 .filter(s -> !s.getId().equals(stepId)).toList();
         if (others.stream().anyMatch(s -> s.getPrerequisites() != null && s.getPrerequisites().contains(stepId))) {
-            throw new ContentAdminException(409, ContentAdminException.STEP_REQUIRED);
+            throw new ContentAdminException(409, ErrorCode.CONTENT_STEP_REQUIRED);
         }
         steps.deleteById(stepId);
         catalog.evict();
@@ -573,16 +574,16 @@ public class ContentAdminService {
                 s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline());
     }
 
-    private static void validateStepText(ContentAdmin.StepRequest request, Map<String, String> errors) {
+    private static void validateStepText(ContentAdmin.StepRequest request, FieldErrors errors) {
         if (request.title() == null || request.title().isBlank() || request.title().trim().length() > MAX_TITLE_LENGTH) {
-            errors.put("title", "Enter a title of 1 to " + MAX_TITLE_LENGTH + " characters.");
+            errors.put("title", ErrorCode.CONTENT_TITLE_LENGTH, Map.of("max", MAX_TITLE_LENGTH));
         }
         if (request.description() != null && request.description().length() > MAX_TEXT_LENGTH) {
-            errors.put("description", "At most " + MAX_TEXT_LENGTH + " characters.");
+            errors.put("description", ErrorCode.CONTENT_TEXT_TOO_LONG, Map.of("max", MAX_TEXT_LENGTH));
         }
         if (request.prerequisites() != null && new HashSet<>(request.prerequisites()).size()
                 != request.prerequisites().size()) {
-            errors.put("prerequisites", "Each prerequisite only once.");
+            errors.put("prerequisites", ErrorCode.CONTENT_PREREQUISITE_ONCE);
         }
     }
 
@@ -590,7 +591,7 @@ public class ContentAdminService {
         try {
             PrerequisiteGraph.of(all);
         } catch (IllegalArgumentException e) {
-            throw ContentAdminException.invalid(ContentAdminException.INVALID_STEP, "prerequisites", e.getMessage());
+            throw ContentAdminException.rejected(ErrorCode.CONTENT_INVALID_STEP, "prerequisites", e.getMessage());
         }
     }
 
@@ -598,9 +599,9 @@ public class ContentAdminService {
         return request.description() == null ? "" : request.description().trim();
     }
 
-    private static void failIfAny(String message, Map<String, String> errors) {
+    private static void failIfAny(ErrorCode code, FieldErrors errors) {
         if (!errors.isEmpty()) {
-            throw new ContentAdminException(400, message, errors);
+            throw new ContentAdminException(400, code, errors);
         }
     }
 }

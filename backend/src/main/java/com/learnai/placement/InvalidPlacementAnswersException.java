@@ -1,19 +1,19 @@
 package com.learnai.placement;
 
-import java.util.LinkedHashMap;
+import com.learnai.error.CodedException;
+import com.learnai.error.ErrorCode;
+import com.learnai.error.FieldErrors;
 import java.util.Map;
 
-/** Réponses incomplètes ou invalides (400) ; {@code errors} : identifiant de question -> message. */
-public class InvalidPlacementAnswersException extends RuntimeException {
+/** 400 : réponses du questionnaire incomplètes ou invalides ({@code errors} par question, codées). */
+public class InvalidPlacementAnswersException extends CodedException {
 
-    private final transient Map<String, String> errors;
-
-    public InvalidPlacementAnswersException(Map<String, String> errors) {
-        super("Invalid placement answers.");
-        this.errors = new LinkedHashMap<>(errors);
+    public InvalidPlacementAnswersException(FieldErrors errors) {
+        super(ErrorCode.PLACEMENT_INVALID_ANSWERS, errors);
     }
 
+    /** Message anglais de chaque question en défaut. */
     public Map<String, String> getErrors() {
-        return errors;
+        return fieldErrors().messages();
     }
 }

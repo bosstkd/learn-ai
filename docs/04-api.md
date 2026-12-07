@@ -3,10 +3,24 @@
 Base : `/api`. Format JSON. Les erreurs suivent toujours le format :
 
 ```json
-{ "message": "Message global", "errors": { "champ": "Message du champ" } }
+{
+  "code": "EXAM_INVALID_ANSWERS",
+  "message": "Invalid exam answers.",
+  "errors": { "q1": "Your answer is too long (200 characters at most)." },
+  "fieldCodes": { "q1": "EXAM_SHORT_ANSWER_TOO_LONG" },
+  "fieldParams": { "q1": { "max": 200 } }
+}
 ```
 
-`errors` est toujours présent (vide si l'erreur ne concerne aucun champ). Seul le 403 « cours verrouillé » ajoute un champ métier dédié, `missingPrerequisites` (voir `GET /api/courses/{courseId}`) ; il est absent des autres réponses d'erreur.
+- `code` : code STABLE de l'erreur, toujours présent (énumération `ErrorCode` du backend : `AUTH_INVALID_CREDENTIALS`, `EXAM_ATTEMPT_LOCKED`, `COURSE_NOT_FOUND`…). Un code n'est jamais renommé. L'interface affiche la traduction `errors.<code>` de la langue active ; un code qu'elle ne connaît pas donne le message générique traduit (« Une erreur est survenue. Réessayez. »).
+- `message` : texte anglais de secours (inchangé par rapport aux versions précédentes de l'API).
+- `params` : paramètres nommés du message (par exemple `{ "minutes": 15 }` pour un blocage), absent s'il n'y en a pas.
+- `errors` : messages anglais par champ, toujours présent (vide si l'erreur ne concerne aucun champ) ; `fieldCodes` et `fieldParams` donnent le code et les paramètres de chacun (absents s'ils sont vides). Validation des requêtes : `FIELD_REQUIRED`, `FIELD_INVALID_EMAIL`, `FIELD_PASSWORD_POLICY`, `FIELD_INVALID`.
+- Champs métier : `missingPrerequisites` (403 « cours verrouillé », voir `GET /api/courses/{courseId}`), `unreadSections` (403 « sections non lues »), `retryAvailableAt` (429 « examen repassé trop tôt ») ; absents des autres réponses.
+
+La liste des codes (erreurs et succès) est exportée dans `frontend/src/locales/error-codes.json` (code, message anglais, paramètres) par le test backend `ErrorCodeExportTest` ; la CI (`npm run check:locales`) échoue si un code n'a pas sa traduction dans `fr.json` et `en.json`.
+
+Les messages de SUCCÈS renvoyés par l'API suivent le même principe : corps `{ "code": "AUTH_PASSWORD_RESET_REQUESTED", "message": "…" }` (énumération `SuccessCode`, traduction `success.<code>`).
 
 ## Jeton CSRF (requêtes POST, PUT, PATCH, DELETE)
 
@@ -16,7 +30,7 @@ Sans en-tête, ou avec une valeur différente du cookie :
 
 | Code | Corps |
 |---|---|
-| 403 | `{ "message": "Invalid or missing CSRF token.", "errors": {} }`, en-tête `X-CSRF-Rejected: true` |
+| 403 | `{ "code": "CSRF_TOKEN_INVALID", "message": "Invalid or missing CSRF token.", "errors": {} }`, en-tête `X-CSRF-Rejected: true` |
 
 Ce contrôle passe avant l'authentification : un POST sans jeton reçoit 403 même sans session. L'interface redemande alors un jeton et rejoue la requête une fois.
 
@@ -30,7 +44,7 @@ Accès public. Renvoie le jeton CSRF de la session courante (ou anonyme) et pose
 
 ## Démarrage du serveur
 
-Tant que le backend exécute ses tâches de démarrage (migrations de données, chargement de la roadmap, des cours et du questionnaire), toute route `/api/**`, santé comprise, répond `503` avec l'en-tête `Retry-After: 5` et le corps `{ "message": "The service is starting, please retry in a few seconds.", "errors": {} }`. Les requêtes ne sont jamais exécutées sur des données pas encore migrées.
+Tant que le backend exécute ses tâches de démarrage (migrations de données, chargement de la roadmap, des cours et du questionnaire), toute route `/api/**`, santé comprise, répond `503` avec l'en-tête `Retry-After: 5` et le corps `{ "code": "SERVICE_STARTING", "message": "The service is starting, please retry in a few seconds.", "errors": {} }`. Les requêtes ne sont jamais exécutées sur des données pas encore migrées.
 
 ## GET /api/auth/register-challenge
 
@@ -49,14 +63,17 @@ Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email con
 Corps de la requête :
 
 ```json
-{ "email": "ada@example.com", "password": "secret1234", "proof": { "challenge": "q3V...8c", "nonce": "48213" } }
+{ "email": "ada@example.com", "password": "secret1234", "proof": { "challenge": "q3V...8c", "nonce": "48213" }, "locale": "fr" }
 ```
+
+En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur, ignoré s'il est invalide).
 
 | Champ | Contraintes |
 |---|---|
 | `email` | Obligatoire, format email, 254 caractères maximum. Normalisé (espaces retirés, minuscules). |
 | `password` | Obligatoire, 12 à 72 caractères (72 octets maximum), au moins une lettre et un chiffre. |
 | `proof` | Obligatoire si la preuve de travail est active : défi reçu de `GET /api/auth/register-challenge` et `nonce` trouvé. |
+| `locale` | Facultatif, `fr` ou `en` (sinon 400 `errors.locale`) : langue de l'interface au moment de l'inscription, enregistrée sur le NOUVEAU compte (langue des emails). Avec `X-Time-Zone`, elle fixe la langue et les dates de l'email de confirmation ; un compte existant n'est jamais modifié. |
 
 Réponses :
 
@@ -97,7 +114,7 @@ Envoie un nouveau lien de vérification (le précédent devient invalide). Accè
 
 | Code | Cas | Corps |
 |---|---|---|
-| 202 | Toujours (compte inconnu, déjà confirmé, ou dernier envoi datant de moins d'une minute : aucun envoi, sans que la réponse le révèle) ; l'email est mis en file d'envoi | vide |
+| 202 | Toujours (compte inconnu, déjà confirmé, ou dernier envoi datant de moins d'une minute : aucun envoi, sans que la réponse le révèle) ; l'email est mis en file d'envoi | `{ "code": "AUTH_VERIFICATION_RESENT", "message": "…" }` |
 | 400 | Email absent ou invalide | `ApiError`, `errors.email` |
 | 429 | Limite de l'adresse IP atteinte (même compteur que l'inscription : 10 par heure), que le compte existe ou non | Comme l'inscription, en-tête `Retry-After` |
 
@@ -159,7 +176,7 @@ Mot de passe oublié : envoie un lien de réinitialisation `<APP_PUBLIC_URL>rese
 
 | Code | Cas | Corps |
 |---|---|---|
-| 202 | Toujours : compte confirmé (lien mis en file d'envoi, au plus un par minute), compte non confirmé (nouveau lien de CONFIRMATION à la place, même délai) ou adresse inconnue (rien), sans que la réponse le révèle | vide |
+| 202 | Toujours : compte confirmé (lien mis en file d'envoi, au plus un par minute), compte non confirmé (nouveau lien de CONFIRMATION à la place, même délai) ou adresse inconnue (rien), sans que la réponse le révèle | `{ "code": "AUTH_PASSWORD_RESET_REQUESTED", "message": "…" }` |
 | 400 | Email absent ou invalide | `ApiError`, `errors.email` |
 | 429 | Limite par adresse IP atteinte (compteur commun avec l'inscription) | `ApiError` + `Retry-After` |
 

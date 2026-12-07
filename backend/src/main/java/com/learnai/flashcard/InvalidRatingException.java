@@ -1,11 +1,14 @@
 package com.learnai.flashcard;
 
-/** 400 : auto-évaluation absente ou inconnue ({@code errors.rating}). */
-public class InvalidRatingException extends RuntimeException {
+import com.learnai.error.CodedException;
+import com.learnai.error.ErrorCode;
 
-    public static final String FIELD_MESSAGE = "Choose AGAIN, HARD, GOOD or EASY.";
+/** 400 : auto-évaluation absente ou inconnue ({@code errors.rating}). */
+public class InvalidRatingException extends CodedException {
+
+    public static final String FIELD_MESSAGE = ErrorCode.FLASHCARD_RATING_CHOICES.message();
 
     public InvalidRatingException() {
-        super("Invalid rating.");
+        super(ErrorCode.FLASHCARD_INVALID_RATING);
     }
 }

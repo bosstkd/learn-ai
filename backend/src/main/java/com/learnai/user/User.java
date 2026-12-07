@@ -224,6 +224,21 @@ public class User {
         this.verificationExpiresAt = null;
     }
 
+    /**
+     * Story #117 : préférences déclarées À L'INSCRIPTION, avant la première écriture du compte (langue {@code fr|en}
+     * de l'interface, fuseau IANA du navigateur) : la langue du premier email (confirmation) est celle de
+     * l'apprenant. Valeurs invalides ignorées. Ensuite, seules {@link UserLocales#update} et {@link LearnerTimeZones}
+     * les modifient.
+     */
+    public void declareInitialPreferences(String locale, java.time.ZoneId zone) {
+        if (UserLocales.isSupported(locale)) {
+            this.locale = locale;
+        }
+        if (zone != null) {
+            this.timeZone = zone.getId();
+        }
+    }
+
     public String getLocale() {
         return locale;
     }

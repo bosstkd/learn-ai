@@ -1,12 +1,15 @@
 package com.learnai.auth;
 
+import com.learnai.error.CodedException;
+import com.learnai.error.ErrorCode;
+import com.learnai.error.FieldErrors;
 import java.time.Duration;
 
 /**
  * Trop d'échecs de connexion : l'email est bloqué temporairement pour l'adresse IP du client
  * ({@link Scope#ACCOUNT}), ou l'adresse IP elle-même est bloquée, tous comptes confondus ({@link Scope#NETWORK}).
  */
-public class AccountLockedException extends RuntimeException {
+public class AccountLockedException extends CodedException {
 
     public enum Scope {
         /** Email bloqué pour cette adresse IP (ou cet appareil de confiance). */
@@ -25,7 +28,8 @@ public class AccountLockedException extends RuntimeException {
     }
 
     public AccountLockedException(Duration retryAfter, Scope scope) {
-        super(message(retryAfter, scope));
+        super(codeOf(scope), java.util.Map.of("minutes", minutes(retryAfter)), FieldErrors.none(),
+                message(retryAfter, scope));
         this.retryAfter = retryAfter;
         this.scope = scope;
     }
@@ -42,8 +46,21 @@ public class AccountLockedException extends RuntimeException {
         return message(retryAfter, Scope.ACCOUNT);
     }
 
+    static long minutes(Duration retryAfter) {
+        return Math.max(1, (retryAfter.getSeconds() + 59) / 60);
+    }
+
+    static ErrorCode codeOf(Scope scope) {
+        return switch (scope) {
+            case NETWORK -> ErrorCode.AUTH_NETWORK_LOCKED;
+            case DISTRIBUTED -> ErrorCode.AUTH_ACCOUNT_LOCKED_DISTRIBUTED;
+            case ACCOUNT -> ErrorCode.AUTH_ACCOUNT_LOCKED;
+        };
+    }
+
+    /** Message anglais exact (pluriel) ; le code et {@code minutes} servent à la traduction. */
     static String message(Duration retryAfter, Scope scope) {
-        long minutes = Math.max(1, (retryAfter.getSeconds() + 59) / 60);
+        long minutes = minutes(retryAfter);
         String delay = "try again in " + minutes + (minutes == 1 ? " minute." : " minutes.");
         return switch (scope) {
             case NETWORK -> "Too many failed login attempts from your network, " + delay;

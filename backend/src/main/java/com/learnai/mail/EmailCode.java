@@ -37,14 +37,4 @@ public final class EmailCode {
         }
         return Optional.empty();
     }
-
-    /** Paragraphe ajouté sous le lien (vide sans jeton). */
-    static String paragraph(String link, String page) {
-        return of(link).map(code -> """
-
-                Link not working? Open learn AI, go to %s and paste this code:
-
-                %s
-                """.formatted(page, code)).orElse("");
-    }
 }

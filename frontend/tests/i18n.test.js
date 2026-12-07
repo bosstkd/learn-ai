@@ -92,6 +92,11 @@ function usedKeys() {
       }
     }
   }
+  // Story #117 : `errors.<CODE>` / `success.<CODE>` sont lus d'après le code renvoyé par l'API (codeText) : utilisés
+  // si le backend déclare le code (export error-codes.json, contrôlé par scripts/check-locales.mjs).
+  const codes = JSON.parse(readFileSync(join(SRC, 'locales', 'error-codes.json'), 'utf8'))
+  for (const { code } of codes.errors) keys.add(`errors.${code}`)
+  for (const { code } of codes.successes) keys.add(`success.${code}`)
   return { keys, dynamic }
 }
 

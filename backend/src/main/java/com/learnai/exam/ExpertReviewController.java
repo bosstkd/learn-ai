@@ -1,5 +1,6 @@
 package com.learnai.exam;
 
+import com.learnai.error.ErrorCode;
 import com.learnai.user.UserRepository;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,7 +41,7 @@ public class ExpertReviewController {
                                             @PathVariable String courseId, @PathVariable String questionId,
                                             @RequestBody ItemConfirmation body) {
         if (body == null || body.sha256() == null || body.sha256().isBlank()) {
-            throw new InvalidExamQuestionException("sha256", "The fingerprint of the item is required.");
+            throw new InvalidExamQuestionException("sha256", ErrorCode.EXAM_FINGERPRINT_REQUIRED);
         }
         return reviews.confirm(kind, courseId, questionId, body.sha256(), !Boolean.FALSE.equals(body.confirmed()),
                 emailOf(userId));

@@ -42,6 +42,12 @@ public class OutboxEmail {
     @Indexed(name = "ttl_email_outbox", expireAfter = "0s")
     private Instant expiresAt;
 
+    /** Story #117 : langue du destinataire ({@code fr}|{@code en}, absente = anglais). */
+    private String locale;
+
+    /** Story #117 : fuseau du destinataire (dates de l'email ; absent = UTC). */
+    private String timeZone;
+
     protected OutboxEmail() {
     }
 
@@ -53,6 +59,13 @@ public class OutboxEmail {
         this.createdAt = now;
         this.nextAttemptAt = now;
         this.expiresAt = email.expiresAt();
+        this.locale = email.locale();
+        this.timeZone = email.timeZone();
+    }
+
+    /** Langue, fuseau et date d'expiration du texte (email mis en file avant la story #117 : anglais, UTC). */
+    public EmailContext context() {
+        return EmailContext.of(locale, timeZone, expiresAt);
     }
 
     static String key(EmailKind kind, String to) {
