@@ -599,16 +599,34 @@ describe('CourseView', () => {
       expect(router.currentRoute.value.query.section).toBeUndefined()
       expect(wrapper.get('[data-test="recall-required"]').text()).toBe('Answer or skip the quick quiz before moving on to the next section.')
 
+      // Story #43 : réponse de mémoire : le quiz commencé masque la section et bloque la navigation.
+      expect(wrapper.find('[data-test="markdown"]').exists()).toBe(true)
+      await wrapper.get('[data-test="recall-start"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-test="markdown"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="key-takeaways"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="course-takeaways-link"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="section-hidden"]').text()).toContain('Section hidden')
+      expect(wrapper.get('[data-test="navigation-locked"]').text()).toBe('Finish or skip the quick quiz to move to another section.')
+      expect(wrapper.get('[data-test="next-section"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-test="toc-2"]').attributes('disabled')).toBeDefined()
+      await wrapper.get('[data-test="toc-2"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.section).toBeUndefined()
+
       await wrapper.get('[data-test="recall-option-why-a"]').setValue(true)
       await wrapper.get('[data-test="recall-form-why"]').trigger('submit')
       await flushPromises()
       expect(wrapper.get('[data-test="recall-expected-why"]').text()).toContain('Its libraries')
-      expect(wrapper.find('[data-test="recall-required"]').exists()).toBe(true) // une question reste
+      expect(wrapper.find('[data-test="markdown"]').exists()).toBe(false) // une question reste
 
       await wrapper.get('[data-test="recall-option-braces-true"]').setValue(true)
       await wrapper.get('[data-test="recall-form-braces"]').trigger('submit')
       await flushPromises()
       expect(wrapper.find('[data-test="recall-required"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="navigation-locked"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="section-hidden"]').exists()).toBe(false)
+      await vi.waitFor(() => expect(wrapper.find('[data-test="markdown"]').exists()).toBe(true))
 
       await wrapper.get('[data-test="next-section"]').trigger('click')
       await flushPromises()

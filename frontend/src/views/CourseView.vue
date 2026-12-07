@@ -35,7 +35,7 @@
           <span v-if="sections.length" data-test="course-reading">
             {{ tn('course.sections', sections.length) }}
           </span>
-          <RouterLink v-if="hasTakeaways" :to="takeawaysRoute" data-test="course-takeaways-link">{{ t('course.allTakeaways') }}</RouterLink>
+          <RouterLink v-if="hasTakeaways && !recallClosedBook" :to="takeawaysRoute" data-test="course-takeaways-link">{{ t('course.allTakeaways') }}</RouterLink>
         </p>
       </header>
 
@@ -63,6 +63,7 @@
                 class="toc-item"
                 :class="{ 'toc-item--current': i === index, 'toc-item--read': readSet.has(s.order) }"
                 :aria-current="i === index ? 'step' : undefined"
+                :disabled="recallClosedBook && i !== index"
                 :data-test="`toc-${s.order}`"
                 @click="goTo(i)"
               >
@@ -80,8 +81,12 @@
             <div class="section-progress-fill" :style="{ width: `${((index + 1) * 100) / sections.length}%` }"></div>
           </div>
           <h2 :id="`section-title-${current.order}`" data-test="section-title" lang="en">{{ current.title }}</h2>
-          <MarkdownContent :source="current.markdown" @rendered="restoreScroll" />
-          <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
+          <!-- Story #43 : quiz de rappel commencé => section masquée (réponse de mémoire) jusqu'à la dernière réponse. -->
+          <p v-if="recallClosedBook" class="course-notice" role="status" data-test="section-hidden">{{ t('course.sectionHidden') }}</p>
+          <template v-else>
+            <MarkdownContent :source="current.markdown" @rendered="restoreScroll" />
+            <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
+          </template>
           <!-- Mini-quiz de rappel (story #56/#28), après les points clés et avant de passer à la section suivante. -->
           <SectionRecall
             ref="recallEl"
@@ -89,9 +94,10 @@
             :course-id="course.id"
             :section="current.order"
             @update:pending="recallPending = $event"
+            @update:closed-book="recallClosedBook = $event"
           />
 
-          <div v-if="isLast" class="course-end" data-test="course-end">
+          <div v-if="isLast && !recallClosedBook" class="course-end" data-test="course-end">
             <p>{{ t('course.end') }}</p>
             <!-- Story #41 : résumé de la leçon, affiché avant l'accès à l'examen. -->
             <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-end" intro />
@@ -107,14 +113,15 @@
           </div>
 
           <div class="course-nav">
-            <UiButton variant="secondary" data-test="previous-section" :disabled="index === 0" @click="goTo(index - 1)">
+            <UiButton variant="secondary" data-test="previous-section" :disabled="index === 0 || recallClosedBook" @click="goTo(index - 1)">
               ← {{ t('common.previous') }}
             </UiButton>
-            <UiButton data-test="next-section" :disabled="isLast" @click="next">
+            <UiButton data-test="next-section" :disabled="isLast || recallClosedBook" @click="next">
               {{ t('common.next') }} →
             </UiButton>
           </div>
-          <p v-if="recallBlocked && recallPending" class="course-hint recall-required" role="alert" data-test="recall-required">{{ t('recall.required') }}</p>
+          <p v-if="recallClosedBook" class="course-hint" role="note" data-test="navigation-locked">{{ t('course.navigationLocked') }}</p>
+          <p v-else-if="recallBlocked && recallPending" class="course-hint recall-required" role="alert" data-test="recall-required">{{ t('recall.required') }}</p>
         </article>
       </div>
     </template>
@@ -152,6 +159,8 @@ const recallEl = ref(null)
 // lieu de changer de section (le sommaire reste libre).
 const recallPending = ref(false)
 const recallBlocked = ref(false)
+// Story #43 : quiz de rappel commencé et pas fini => section masquée, navigation entre sections bloquée.
+const recallClosedBook = ref(false)
 
 const sections = computed(() => course.value?.sections ?? [])
 // Sections lues (numéros) : l'examen n'est accessible (côté serveur aussi) qu'une fois toutes les sections lues.
@@ -190,6 +199,7 @@ const isLast = computed(() => index.value === sections.value.length - 1)
 async function goTo(i) {
   if (i < 0 || i >= sections.value.length) return
   if (i === index.value && requestedIndex.value !== null) return
+  if (recallClosedBook.value) return // réponse de mémoire en cours : pas de retour à la lecture
   recallBlocked.value = false
   pendingRestore.value = null
   scrollRestored.value = false

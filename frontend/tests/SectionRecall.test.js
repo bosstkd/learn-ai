@@ -15,9 +15,15 @@ describe('SectionRecall', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  async function mountRecall(props = {}) {
+  // Story #43 : les questions n'apparaissent qu'après « Start the quiz » ; démarré par défaut.
+  async function mountRecall(props = {}, { start = true } = {}) {
     const wrapper = mount(SectionRecall, { props: { courseId: 'python-basics', section: 1, ...props } })
     await flushPromises()
+    const button = wrapper.find('[data-test="recall-start"]')
+    if (start && button.exists()) {
+      await button.trigger('click')
+      await flushPromises()
+    }
     return wrapper
   }
 
@@ -85,6 +91,50 @@ describe('SectionRecall', () => {
     expect(wrapper.get('[data-test="recall-summary"]').text()).toBe('You got 1 of 2 right.')
     expect(wrapper.find('[data-test="recall-skip"]').exists()).toBe(false)
     expect(wrapper.emitted('update:pending').at(-1)).toEqual([false])
+  })
+
+  it('asks from memory: questions appear only once started, and the section stays hidden until the last answer', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRecallResult(true)))
+      .mockReturnValueOnce(jsonResponse(200, tfResult(false)))
+    const wrapper = await mountRecall({}, { start: false })
+
+    expect(wrapper.get('[data-test="recall-closed-book"]').text()).toBe('The section will be hidden while you answer, so that you answer from memory.')
+    expect(wrapper.find('[data-test="recall-question-why"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="recall-skip"]').exists()).toBe(true)
+    expect(wrapper.emitted('update:closedBook').at(-1)).toEqual([false])
+    expect(wrapper.emitted('update:pending').at(-1)).toEqual([true])
+
+    await wrapper.get('[data-test="recall-start"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="recall-start"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="recall-question-why"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="recall-section-hidden"]').text()).toBe('The section is hidden until you have answered every question.')
+    expect(wrapper.emitted('update:closedBook').at(-1)).toEqual([true])
+
+    await wrapper.get('[data-test="recall-option-why-b"]').setValue(true)
+    await wrapper.get('[data-test="recall-form-why"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.emitted('update:closedBook').at(-1)).toEqual([true]) // une question reste
+
+    await wrapper.get('[data-test="recall-option-braces-true"]').setValue(true)
+    await wrapper.get('[data-test="recall-form-braces"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.emitted('update:closedBook').at(-1)).toEqual([false])
+    expect(wrapper.find('[data-test="recall-section-hidden"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="recall-status-braces"]').text()).toBe('Not quite.')
+    // le retour est immédiat et le quiz ne compte pas dans l'examen
+    expect(wrapper.get('[data-test="recall-not-scored"]').exists()).toBe(true)
+  })
+
+  it('reveals the section again when a started quiz is skipped', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
+      .mockReturnValueOnce(jsonResponse(200, { courseId: 'python-basics', section: 1, skippedQuestionIds: ['why', 'braces'], skippedAt: '2026-12-06T10:00:00Z' }))
+    const wrapper = await mountRecall()
+    expect(wrapper.emitted('update:closedBook').at(-1)).toEqual([true])
+    await wrapper.get('[data-test="recall-skip"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('update:closedBook').at(-1)).toEqual([false])
   })
 
   it('lets the learner skip the quiz and records the unanswered questions', async () => {

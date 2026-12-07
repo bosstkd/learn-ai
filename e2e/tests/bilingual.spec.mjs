@@ -143,6 +143,9 @@ for (const lang of ['fr', 'en']) {
       const recall = page.locator('[data-test="section-recall"]')
       await expect(recall).toBeVisible()
       await expect(recall.locator('h2, h3').first()).toHaveText(tr('recall.title'))
+      // Story #43 : questions affichées au démarrage du quiz, section masquée pendant la réponse.
+      await recall.locator('[data-test="recall-start"]').click()
+      await expect(page.locator('[data-test="section-hidden"]')).toBeVisible()
       const recallForm = recall.locator('form[data-test^="recall-form-"]').first()
       await recallForm.locator('input[type="radio"]').first().check()
       await recallForm.locator('[data-test^="recall-submit-"]').click()

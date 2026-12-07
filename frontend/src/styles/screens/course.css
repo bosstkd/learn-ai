@@ -74,6 +74,7 @@
 .recall-question-number { font-weight: var(--font-weight-semibold); color: var(--color-neutral-700); }
 .recall-summary { font-weight: var(--font-weight-semibold); margin: var(--space-3) 0 var(--space-1); }
 .recall-skip.ui-button { margin-top: var(--space-3); }
+.recall-start.ui-button { margin-top: var(--space-3); margin-right: var(--space-3); }
 
 @media (max-width: 720px) {
   .course-layout { grid-template-columns: minmax(0, 1fr); }
