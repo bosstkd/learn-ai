@@ -1,5 +1,12 @@
 # Model Serving
 
+### Lesson summary
+
+- Choose online, batch or streaming serving according to latency needs.
+- Expose the model behind an API that validates its inputs.
+- Package the model and its dependencies in a container for repeatable deployments.
+- Roll out new versions gradually, with canary or shadow releases.
+
 ## Serving patterns
 
 A trained model is only useful when other systems can get predictions from it. **Model serving** is the

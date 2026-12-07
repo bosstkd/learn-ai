@@ -1,5 +1,12 @@
 # Sequences and Attention
 
+### Lesson summary
+
+- Recurrent networks read a sequence step by step but struggle with long-range dependencies.
+- Attention lets every token weigh every other token through queries, keys and values.
+- The Transformer stacks attention and feed-forward layers with residual connections.
+- Transformers won because they train in parallel and scale with data and compute.
+
 ## Sequential data and recurrent networks
 
 Many kinds of data are **sequences**: words in a sentence, notes in a melody, sensor readings over time.

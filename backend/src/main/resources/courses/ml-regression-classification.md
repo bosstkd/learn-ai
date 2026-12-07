@@ -1,5 +1,12 @@
 # Regression and Classification
 
+### Lesson summary
+
+- Linear regression predicts a number by fitting a weighted sum of the features.
+- Logistic regression turns a weighted sum into a probability for classification.
+- Decision trees split the data with simple questions and are easy to explain.
+- Ensembles such as random forests and gradient boosting combine many trees for better accuracy.
+
 ## Linear regression
 
 **Linear regression** is the simplest supervised model and the foundation of many others. It

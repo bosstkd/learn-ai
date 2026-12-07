@@ -81,6 +81,32 @@
             <span v-else class="course-title" data-test="course-title" lang="en">{{ course.title }}</span>
             <span class="course-summary" lang="en">{{ course.summary }}</span>
             <span v-if="sectionsRead(course)" class="course-sections-read step-hint" :data-test="`sections-read-${course.id}`">{{ t('step.sectionsRead', sectionsRead(course)) }}</span>
+            <!-- Story #41 : le résumé de la leçon reste consultable depuis la fiche du module (chargé au clic). -->
+            <div
+              v-if="isCourseOpenable(course) && summaries[course.id]?.open"
+              :id="`course-summary-${course.id}`"
+              class="course-lesson-summary"
+              role="region"
+              :aria-label="t('lessonSummary.title')"
+              :data-test="`course-summary-${course.id}`"
+              @click.stop
+            >
+              <p v-if="summaries[course.id].loading" class="step-hint">{{ t('lessonSummary.loading') }}</p>
+              <p v-else-if="summaries[course.id].error" class="step-hint" :data-test="`course-summary-error-${course.id}`">{{ t('lessonSummary.error') }}</p>
+              <template v-else>
+                <LessonSummary
+                  v-if="summaries[course.id].points.length"
+                  :points="summaries[course.id].points"
+                  :heading-id="`lesson-summary-${course.id}`"
+                />
+                <p v-else class="step-hint" :data-test="`course-summary-empty-${course.id}`">{{ t('lessonSummary.empty') }}</p>
+                <RouterLink
+                  :to="{ name: 'course-takeaways', params: { courseId: course.id } }"
+                  class="course-link"
+                  :data-test="`course-summary-takeaways-${course.id}`"
+                >{{ t('lessonSummary.allTakeaways') }} →</RouterLink>
+              </template>
+            </div>
           </div>
           <span class="course-meta">
             <RouterLink
@@ -91,6 +117,16 @@
               :aria-label="t('step.continueLabel', { title: course.title, section: course.lastSection })"
               @click.stop
             >{{ t('step.continue') }}</RouterLink>
+            <UiButton
+              v-if="isCourseOpenable(course)"
+              variant="ghost"
+              class="course-summary-toggle"
+              :data-test="`course-summary-toggle-${course.id}`"
+              :aria-expanded="String(Boolean(summaries[course.id]?.open))"
+              :aria-controls="`course-summary-${course.id}`"
+              :aria-label="summaries[course.id]?.open ? t('lessonSummary.hide') : t('lessonSummary.showLabel', { title: course.title })"
+              @click.stop="toggleSummary(course.id)"
+            >{{ summaries[course.id]?.open ? t('lessonSummary.hide') : t('lessonSummary.show') }}</UiButton>
             <span class="course-duration" data-test="course-duration" :title="durationTitle(course)">{{ formatDuration(course.durationMinutes) }}</span>
             <UiBadge :tone="tone(course.status)" :class="`badge--${css(course.status)}`" data-test="course-status">
               {{ courseBadge(course) }}
@@ -103,14 +139,19 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiButton from './ui/UiButton.vue'
+import * as api from '../services/api'
 import {
   canContinueCourse, courseBadge, resumeRoute, sectionsRead, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   statusClass, statusLabel, stepDuration
 } from './statuses'
 import { t } from '../i18n'
+import '../learningMessages'
+
+// Le rendu Markdown du résumé n'est chargé qu'à la première ouverture (page de la roadmap plus légère).
+const LessonSummary = defineAsyncComponent(() => import('./LessonSummary.vue'))
 
 const props = defineProps({ step: { type: Object, required: true } })
 
@@ -131,6 +172,34 @@ watch(locked, (isLocked) => {
 })
 
 const css = statusClass
+
+/**
+ * Story #41 : résumé de la leçon de chaque cours, chargé à la première ouverture
+ * (GET /api/courses/:id/takeaways, sans le Markdown des sections) puis gardé ; une erreur est retentée au clic suivant.
+ */
+const summaries = reactive({})
+async function toggleSummary(courseId) {
+  const current = summaries[courseId]
+  if (current?.open) {
+    current.open = false
+    return
+  }
+  if (current && !current.error && !current.loading) {
+    current.open = true
+    return
+  }
+  const state = reactive({ open: true, loading: true, error: false, points: [] })
+  summaries[courseId] = state
+  try {
+    const recap = await api.getCourseTakeaways(courseId)
+    state.points = recap.lessonSummary ?? []
+  } catch {
+    // 401 : l'interception globale (installGuards) s'en charge ; sinon message dans le panneau.
+    state.error = true
+  } finally {
+    state.loading = false
+  }
+}
 
 /** Ton du badge d'état (charte) : verrouillé = neutre, disponible = primaire, en cours = alerte, validé = succès. */
 const TONES = { LOCKED: 'neutral', AVAILABLE: 'primary', IN_PROGRESS: 'warning', VALIDATED: 'success' }

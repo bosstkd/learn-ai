@@ -529,7 +529,11 @@ Exemple de réponse 200 :
   "review": { "kind": "AI_ASSISTED", "reviewedAt": "2026-12-03" },
   "lastSection": 1,
   "lastSectionScroll": 35,
-  "lastSectionAnchor": { "block": 4, "key": "3fa2c91b", "offset": 30 }
+  "lastSectionAnchor": { "block": 4, "key": "3fa2c91b", "offset": 30 },
+  "lessonSummary": [
+    "Python is the glue of AI engineering: readable code on top of fast native libraries.",
+    "..."
+  ]
 }
 ```
 
@@ -537,6 +541,7 @@ Exemple de réponse 200 :
 
 - `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté, déclarée ou déduite du code : voir `GET /api/roadmap`), `examMinutes` (1 minute par question posée à un passage de l'examen, soit 5, 0 sans examen).
 - `readSections` : numéros (`order`) des sections déjà lues par l'apprenant ; l'examen s'ouvre quand toutes le sont.
+- `lessonSummary` : résumé de la leçon, 3 à 5 points essentiels du cours entier en anglais (Markdown en ligne), lus dans le bloc `### Lesson summary` du fichier ; l'interface les affiche à la fin du cours, avant le lien vers l'examen. Liste vide si le cours n'a pas de contenu.
 - `lastSection` : position de lecture de l'apprenant = dernière section ouverte (enregistrée par `PUT /api/progress/{courseId}`) ; `null` si le cours n'a jamais été ouvert ou si cette section n'existe plus. L'interface rouvre le cours à cette section lorsque l'adresse ne précise pas `?section=`.
 - `lastSectionScroll` : défilement enregistré dans cette section (pourcentage 0 à 100) ; `null` = haut de la section, ou pas de position. Repli de `lastSectionAnchor`.
 - `lastSectionAnchor` : ancre de lecture dans cette section, ou `null` : `block` = index (à partir de 0) du bloc du contenu (paragraphe, titre, liste, bloc de code…) en haut de la fenêtre, `key` = empreinte de son texte (8 hexadécimaux, `null` si inconnue), `offset` = partie de ce bloc déjà passée (0 à 100 % de SA hauteur). L'interface ramène la page au même endroit du même bloc, quelle que soit la largeur de l'écran ; si le contenu a changé, le bloc est retrouvé par son empreinte (le plus proche de l'index), sinon par son index, sinon le pourcentage `lastSectionScroll` sert.
@@ -557,10 +562,12 @@ Récapitulatif d'un cours : titre et points clés de chaque section, sans le Mar
   "sections": [
     { "order": 1, "title": "Why Python for AI engineering", "keyTakeaways": ["Python is the interface; fast native code does the maths.", "..."] }
   ],
-  "readSections": [1, 2]
+  "readSections": [1, 2],
+  "lessonSummary": ["Python is the glue of AI engineering: readable code on top of fast native libraries.", "..."]
 }
 ```
 
+- `lessonSummary` : résumé de la leçon (3 à 5 points), affiché en tête de la page récapitulative et dans la fiche du module de la roadmap (bouton **Summary**, chargé au clic).
 - `sections` : toutes les sections du cours, dans l'ordre (`keyTakeaways` vide pour une section sans encadré) ; `readSections` : sections lues (l'examen s'ouvre quand toutes le sont, ou si le cours est validé).
 
 ## GET /api/courses/{courseId}/sections/{n}/recall
@@ -864,7 +871,7 @@ Mêmes restrictions (rôle administrateur). Erreurs : 400 `Invalid course.` / `I
 | Route | Effet |
 |---|---|
 | `GET /api/admin/courses?roadmapId=` | Structure COMPLÈTE de la roadmap (défaut si absent) : `{roadmapId, roadmapTitle, roadmaps[{id,title}], steps[{id, order, title, description, prerequisites, createdOnline, editedOnline, hiddenFromLearners, courses[{id, order, title, summary, published, createdOnline, editedOnline, hasExam}]}]}` |
-| `POST /api/admin/courses/preview` | Corps `{markdown, courseId?}` : découpage tel que vu par les apprenants, sans écriture : `{sections[{order, title, markdown, wordCount, readingMinutes, keyTakeaways}], readingMinutes, practiceMinutes, languageIssues[]}` (`languageIssues` : contrôle d'anglais `EnglishText`, exceptions du cours `courseId`) ; 400 `errors.markdown` (aucune section `## `, section vide ou de plus de 800 mots, points clés absents ou hors 3 à 5…) |
+| `POST /api/admin/courses/preview` | Corps `{markdown, courseId?}` : découpage tel que vu par les apprenants, sans écriture : `{sections[{order, title, markdown, wordCount, readingMinutes, keyTakeaways}], readingMinutes, practiceMinutes, languageIssues[], lessonSummary[]}` (`languageIssues` : contrôle d'anglais `EnglishText`, exceptions du cours `courseId`) ; 400 `errors.markdown` (aucune section `## `, section vide ou de plus de 800 mots, points clés absents ou hors 3 à 5, résumé de leçon `### Lesson summary` absent, mal placé ou hors 3 à 5 points…) |
 | `GET /api/admin/courses/{id}` | Cours à éditer : `{id, roadmapId, stepId, order, title, summary, published, createdOnline, editedOnline, markdown (source), hasContent, hasExam, publicationBlockers[], fileUpdatePending, revertible, contentSha256, review {source FILES\|ONLINE, kind HUMAN\|AI_ASSISTED\|NOT_REVIEWED, reviewer, reviewedAt}, reviewRequired, languageIssues[]}` (`languageIssues` : problèmes du contrôle d'anglais des fichiers livrés, préfixés par la partie : `title and summary: `, `course: `, `exam: `, `flashcard <id>: `) |
 | `POST /api/admin/courses` | Corps `{id, stepId, title, summary, markdown}` : crée le cours NON publié à la fin de l'étape (201, même corps que ci-dessus) ; `id` = slug (2 à 63 caractères `a-z0-9-`) inutilisé |
 | `PUT /api/admin/courses/{id}` | Corps `{stepId, title, summary, markdown?}` : modifie le cours (publié ou non ; étape de la même roadmap ; `markdown` absent = contenu inchangé) ; avec `CONTENT_REQUIRE_HUMAN_REVIEW=true`, changer le contenu d'un cours publié => 409 `Unpublish the course before changing it: …` (même règle pour `PUT /api/admin/exams/courses/{courseId}`, `PUT /api/admin/exams/questions/{c}/{q}` et `POST /api/admin/exams/conflicts/{c}/{q}` d'un cours publié géré en ligne) ; cours publié : 400 `errors.title`/`errors.markdown` `A published course only accepts correct English: …` si le texte ne passe pas le contrôle d'anglais (même règle, `errors.questions`/`errors.question`/`errors.front`, pour l'examen et les flashcards saisies en ligne d'un cours publié) |

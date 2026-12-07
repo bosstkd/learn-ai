@@ -93,6 +93,8 @@
 
           <div v-if="isLast" class="course-end" data-test="course-end">
             <p>{{ t('course.end') }}</p>
+            <!-- Story #41 : résumé de la leçon, affiché avant l'accès à l'examen. -->
+            <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-end" intro />
             <p v-if="hasTakeaways">
               <RouterLink :to="takeawaysRoute" data-test="review-takeaways">{{ t('course.reviewTakeaways') }} →</RouterLink>
             </p>
@@ -124,6 +126,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
+import LessonSummary from '../components/LessonSummary.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import SectionRecall from '../components/SectionRecall.vue'
 import UiAlert from '../components/ui/UiAlert.vue'

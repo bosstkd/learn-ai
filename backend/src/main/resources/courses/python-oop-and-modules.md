@@ -1,5 +1,11 @@
 # Modules, Packages and OOP
 
+### Lesson summary
+
+- Modules and packages split code into importable files and folders.
+- A virtual environment isolates the dependencies of each project, installed with pip.
+- Classes bundle data and behaviour; `__init__` sets up each new object.
+
 ## Modules and packages
 
 As a project grows, you split it into **modules**: each `.py` file is a module. A folder of modules with an

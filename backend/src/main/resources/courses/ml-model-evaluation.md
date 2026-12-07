@@ -1,5 +1,12 @@
 # Model Evaluation
 
+### Lesson summary
+
+- Evaluation estimates how well a model generalises to data it has never seen.
+- Keep separate training, validation and test sets, and touch the test set only once.
+- Cross-validation gives a more reliable estimate when data is scarce.
+- Choose the metric that matches the cost of each error, not just accuracy.
+
 ## Why evaluation matters
 
 A model that scores perfectly on the data it was trained on can still fail completely on new data.

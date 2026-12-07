@@ -1,5 +1,12 @@
 # Machine Learning Fundamentals
 
+### Lesson summary
+
+- Machine learning learns patterns from examples instead of handwritten rules.
+- Supervised learning uses labelled examples; unsupervised learning finds structure without labels.
+- Overfitting memorises noise, underfitting misses the pattern: the bias-variance trade-off.
+- More data, regularisation and simpler or richer models are the main levers against both.
+
 ## What is machine learning?
 
 In traditional programming, a developer writes explicit rules: "if the email contains these words,

@@ -98,6 +98,8 @@ export function sampleCourse(overrides = {}) {
     duration: { readingMinutes: 6, practiceMinutes: 2, examMinutes: 4 },
     // Sections déjà lues (story #22) : la première, pour que l'ouverture n'envoie pas de lecture.
     readSections: [1],
+    // Résumé de la leçon (story #41) : 3 à 5 points essentiels du cours entier.
+    lessonSummary: ['Python is the **glue** of AI engineering.', 'Types belong to values.', 'Functions start with `def`.'],
     sections: [
       section(1, 'Why Python', 'Python is **the** language.\n\n```python\nprint("hi")\n```\n',
         ['Python is the **glue** of AI.', 'Run code with `python file.py`.', 'Indentation is syntax.']),
@@ -112,9 +114,9 @@ export function sampleCourse(overrides = {}) {
 
 /** Récapitulatif tel que renvoyé par GET /api/courses/:id/takeaways (story #94 : sans le Markdown des sections). */
 export function sampleCourseTakeaways(overrides = {}) {
-  const { id, stepId, stepTitle, order, title, status, readSections, sections } = sampleCourse()
+  const { id, stepId, stepTitle, order, title, status, readSections, sections, lessonSummary } = sampleCourse()
   return {
-    id, stepId, stepTitle, order, title, status, readSections,
+    id, stepId, stepTitle, order, title, status, readSections, lessonSummary,
     sections: sections.map((s) => ({ order: s.order, title: s.title, keyTakeaways: s.keyTakeaways })),
     ...overrides
   }

@@ -30,6 +30,12 @@ public class CourseContent {
      */
     private String markdown;
 
+    /**
+     * Story #41 : résumé de la leçon ({@link CourseMarkdown#lessonSummary}, 3 à 5 points) ; {@code null} dans un
+     * document écrit avant la story (liste vide à la lecture).
+     */
+    private List<String> lessonSummary;
+
     /** Story #30 : contenu modifié en ligne : le chargement des fichiers ne le remplace ni ne le supprime plus. */
     private boolean editedOnline;
 
@@ -42,9 +48,13 @@ public class CourseContent {
     protected CourseContent() {
     }
 
-    /** Contenu d'un cours à partir de son Markdown source (découpé et validé par {@link CourseMarkdown#split}). */
+    /**
+     * Contenu d'un cours à partir de son Markdown source (découpé et validé par {@link CourseMarkdown#split} ; résumé
+     * de leçon OBLIGATOIRE, {@link CourseMarkdown#lessonSummary}, story #41).
+     */
     public static CourseContent of(String id, String markdown, boolean editedOnline) {
         CourseContent content = new CourseContent(id, CourseMarkdown.split(id, markdown));
+        content.lessonSummary = CourseMarkdown.lessonSummary(id, markdown);
         content.markdown = markdown;
         content.editedOnline = editedOnline;
         return content;
@@ -93,6 +103,11 @@ public class CourseContent {
             return markdown;
         }
         StringBuilder md = new StringBuilder();
+        if (!getLessonSummary().isEmpty()) {
+            md.append("### ").append(CourseMarkdown.LESSON_SUMMARY_HEADING).append("\n\n");
+            getLessonSummary().forEach(p -> md.append("- ").append(p).append('\n'));
+            md.append('\n');
+        }
         for (CourseSection section : getSections()) {
             md.append("## ").append(section.title()).append("\n\n").append(section.markdown().strip()).append("\n\n");
             if (!section.keyTakeaways().isEmpty()) {
@@ -102,6 +117,11 @@ public class CourseContent {
             }
         }
         return md.toString();
+    }
+
+    /** Résumé de la leçon (story #41) ; vide pour un document antérieur. */
+    public List<String> getLessonSummary() {
+        return lessonSummary == null ? List.of() : lessonSummary;
     }
 
     public boolean isEditedOnline() {

@@ -30,10 +30,20 @@ public final class ContentAdmin {
 
     /**
      * Aperçu du Markdown : sections telles que les verront les apprenants, durées de lecture et de pratique ;
-     * story #115 : {@code languageIssues} = problèmes relevés par le contrôle d'anglais (EnglishText).
+     * story #115 : {@code languageIssues} = problèmes relevés par le contrôle d'anglais (EnglishText) ; story #41 :
+     * {@code lessonSummary} = résumé de la leçon (3 à 5 points).
      */
     public record Preview(List<CourseSection> sections, int readingMinutes, int practiceMinutes,
-                          List<String> languageIssues) {
+                          List<String> languageIssues, List<String> lessonSummary) {
+
+        public Preview {
+            lessonSummary = lessonSummary == null ? List.of() : List.copyOf(lessonSummary);
+        }
+
+        public Preview(List<CourseSection> sections, int readingMinutes, int practiceMinutes,
+                       List<String> languageIssues) {
+            this(sections, readingMinutes, practiceMinutes, languageIssues, null);
+        }
     }
 
     public record RoadmapRef(String id, String title) {

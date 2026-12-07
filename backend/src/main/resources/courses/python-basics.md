@@ -1,5 +1,12 @@
 # Python Basics
 
+### Lesson summary
+
+- Python is the glue of AI engineering: readable code on top of fast native libraries.
+- Variables are names attached to values; the type belongs to the value, and type hints document intent.
+- `if`/`elif`/`else`, `for` and `while` control the flow, and indentation defines each block.
+- Functions package reusable logic with parameters, default values and a `return` value.
+
 ## Why Python for AI engineering
 
 Python is the working language of AI engineering. Almost every library you will use on this roadmap —

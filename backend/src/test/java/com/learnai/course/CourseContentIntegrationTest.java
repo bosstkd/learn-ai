@@ -100,7 +100,11 @@ class CourseContentIntegrationTest {
                 .andExpect(jsonPath("$.sections[0].keyTakeaways.length()").value(Matchers.both(
                         Matchers.greaterThanOrEqualTo(3)).and(Matchers.lessThanOrEqualTo(5))))
                 .andExpect(jsonPath("$.sections[0].keyTakeaways[0]").value(Matchers.not(Matchers.emptyString())))
-                .andExpect(jsonPath("$.sections[0].markdown").value(Matchers.not(Matchers.containsString("Key takeaways"))));
+                .andExpect(jsonPath("$.sections[0].markdown").value(Matchers.not(Matchers.containsString("Key takeaways"))))
+                // Story #41 : résumé de la leçon, hors des sections.
+                .andExpect(jsonPath("$.lessonSummary.length()").value(4))
+                .andExpect(jsonPath("$.lessonSummary[0]").value(Matchers.startsWith("Python is the glue")))
+                .andExpect(jsonPath("$.sections[0].markdown").value(Matchers.not(Matchers.containsString("Lesson summary"))));
     }
 
     /** Story #94 : le récapitulatif ne renvoie que les titres et points clés, sans le Markdown des sections. */
@@ -122,6 +126,9 @@ class CourseContentIntegrationTest {
                         Matchers.contains(sections.get(0).keyTakeaways().toArray())))
                 .andExpect(jsonPath("$.sections[0].markdown").doesNotExist())
                 .andExpect(jsonPath("$.sections[0].wordCount").doesNotExist())
+                // Story #41 : le résumé de la leçon, consultable depuis la fiche du module.
+                .andExpect(jsonPath("$.lessonSummary", Matchers.contains(contentRepository.findById("python-basics")
+                        .orElseThrow().getLessonSummary().toArray())))
                 .andReturn();
         // Nettement plus léger que le cours complet.
         assertThat(recap.getResponse().getContentAsString().length())
@@ -199,6 +206,10 @@ class CourseContentIntegrationTest {
                     .as("%s is in English", file.getKey()).isEmpty();
         }
         for (CourseContent content : contentRepository.findAll()) {
+            // Story #41 : chaque leçon livrée a un résumé de 3 à 5 points.
+            assertThat(content.getLessonSummary()).as("lesson summary of %s", content.getId())
+                    .hasSizeBetween(CourseMarkdown.MIN_SUMMARY_POINTS, CourseMarkdown.MAX_SUMMARY_POINTS)
+                    .allSatisfy(point -> assertThat(point).isNotBlank());
             assertThat(content.getSections()).isNotEmpty().allSatisfy(s -> {
                 assertThat(s.wordCount()).isBetween(1, CourseMarkdown.MAX_SECTION_WORDS);
                 assertThat(s.readingMinutes()).isBetween(1, 5);
@@ -258,7 +269,8 @@ class CourseContentIntegrationTest {
     void seedingIsIdempotentAndRemovesDeletedContent() throws Exception {
         Map<String, String> defaults = seeder.readDefault();
         try {
-            seeder.load(Map.of("python-basics", "## Only\nShort text.\n### Key takeaways\n- One.\n- Two.\n- Three.\n"));
+            seeder.load(Map.of("python-basics", "### Lesson summary\n- A.\n- B.\n- C.\n"
+                    + "## Only\nShort text.\n### Key takeaways\n- One.\n- Two.\n- Three.\n"));
             assertThat(contentRepository.findAll()).extracting(CourseContent::getId).containsExactly("python-basics");
             mvc.perform(get("/api/courses/python-basics").cookie(Sessions.cookie(token)))
                     .andExpect(jsonPath("$.sections.length()").value(1))

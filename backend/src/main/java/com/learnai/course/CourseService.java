@@ -55,6 +55,7 @@ public class CourseService {
         });
         return response.withReadSections(readingService.readSections(userId, courseId))
                 .withReview(reviewOf(courseId, content[0]))
+                .withLessonSummary(content[0] == null ? List.of() : content[0].getLessonSummary())
                 .withPosition(positions.position(userId, courseId));
     }
 
@@ -68,7 +69,7 @@ public class CourseService {
 
     /**
      * Récapitulatif du cours (story #94) : même contrôle d'accès que {@link #courseFor} (404/403), puis seulement
-     * les titres et points clés des sections, lus par projection (le Markdown n'est pas chargé).
+     * les titres et points clés des sections et le résumé de la leçon (story #41), lus par projection (le Markdown n'est pas chargé).
      *
      * @throws CourseNotFoundException cours inconnu
      * @throws CourseLockedException   cours verrouillé
@@ -76,16 +77,19 @@ public class CourseService {
     public CourseTakeaways takeawaysFor(String userId, String courseId) {
         AccessibleCourse access = requireAccessible(roadmapService.roadmapForCourse(userId, courseId), courseId);
         CourseView course = access.course();
+        Document content = takeawaysOf(course.id());
         return new CourseTakeaways(course.id(), access.step().id(), access.step().title(), course.order(),
-                course.title(), course.status(), takeawaysOf(course.id()),
-                readingService.readSections(userId, courseId));
+                course.title(), course.status(),
+                content == null ? List.of() : takeaways(content.getList("sections", Document.class, List.of())),
+                readingService.readSections(userId, courseId),
+                content == null ? List.of() : content.getList("lessonSummary", String.class, List.of()));
     }
 
-    private List<CourseTakeaways.SectionTakeaways> takeawaysOf(String courseId) {
+    /** Projection du contenu : titres et points clés des sections + résumé de leçon (story #41), sans Markdown. */
+    private Document takeawaysOf(String courseId) {
         Query query = Query.query(Criteria.where("_id").is(courseId));
-        query.fields().include("sections.order", "sections.title", "sections.keyTakeaways");
-        Document content = mongo.findOne(query, Document.class, mongo.getCollectionName(CourseContent.class));
-        return content == null ? List.of() : takeaways(content.getList("sections", Document.class, List.of()));
+        query.fields().include("sections.order", "sections.title", "sections.keyTakeaways", "lessonSummary");
+        return mongo.findOne(query, Document.class, mongo.getCollectionName(CourseContent.class));
     }
 
     /** Sections (documents projetés) -> points clés, dans l'ordre des numéros (fonction pure). */

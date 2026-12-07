@@ -1,5 +1,11 @@
 # NumPy and pandas
 
+### Lesson summary
+
+- NumPy arrays store numbers of one type and compute on whole arrays without Python loops.
+- Broadcasting stretches compatible shapes, and aggregations such as `mean` work along an axis.
+- pandas DataFrames are labelled tables for loading, filtering, grouping and cleaning data.
+
 ## NumPy arrays
 
 NumPy provides the **ndarray**: a grid of numbers of a single type, stored contiguously in memory. Operations

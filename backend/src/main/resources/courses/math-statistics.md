@@ -1,5 +1,12 @@
 # Statistics
 
+### Lesson summary
+
+- Descriptive statistics summarise data with its centre and its spread.
+- A sample gives estimates of the population, with an error that shrinks as the sample grows.
+- A confidence interval gives a range of plausible values for an unknown quantity.
+- A hypothesis test asks whether an observed effect could plausibly be due to chance.
+
 ## Descriptive statistics
 
 Probability starts from a known model and predicts data. **Statistics** goes the other way: it starts

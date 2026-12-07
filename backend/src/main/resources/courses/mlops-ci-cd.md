@@ -1,5 +1,12 @@
 # CI/CD for ML
 
+### Lesson summary
+
+- ML systems change through code, data and models, so all three need automation.
+- Test the code, validate the data and check model behaviour in the pipeline.
+- Automate training and deployment so that every release is repeatable.
+- Quality gates block a model that does not beat the current one.
+
 ## Why ML needs CI/CD
 
 **Continuous integration (CI)** automatically builds and tests every change pushed to a repository.

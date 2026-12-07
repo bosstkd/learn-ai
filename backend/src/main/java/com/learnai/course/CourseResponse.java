@@ -18,18 +18,30 @@ import java.util.List;
  * hauteur ; null = haut, ou pas de position) : repli de {@code lastSectionAnchor} (story #112 : bloc du contenu en
  * haut de la fenêtre + décalage dans ce bloc, {@link ReadingAnchor} ; null = aucune), que l'interface restaure en
  * priorité (indépendant de la largeur d'écran ; bloc retrouvé par son empreinte si le contenu a changé).
+ * {@code lessonSummary} (story #41) : résumé de la leçon (3 à 5 points essentiels), affiché à la fin du cours avant
+ * l'accès à l'examen ; vide si le contenu n'est pas rédigé.
  */
 public record CourseResponse(String id, String stepId, String stepTitle, int order, String title, String summary,
                              int durationMinutes, Status status, List<CourseSection> sections,
                              CourseDuration duration, List<Integer> readSections, CourseReviews.Review review,
-                             Integer lastSection, Integer lastSectionScroll, ReadingAnchor lastSectionAnchor) {
+                             Integer lastSection, Integer lastSectionScroll, ReadingAnchor lastSectionAnchor,
+                             List<String> lessonSummary) {
 
     public CourseResponse {
+        lessonSummary = lessonSummary == null ? List.of() : List.copyOf(lessonSummary);
         lastSectionScroll = lastSection == null ? null : lastSectionScroll;
         lastSectionAnchor = lastSection == null ? null : lastSectionAnchor;
         duration = duration == null ? CourseDuration.content(durationMinutes, 0) : duration;
         readSections = readSections == null ? List.of() : List.copyOf(readSections);
         review = review == null ? CourseReviews.Review.NONE : review;
+    }
+
+    public CourseResponse(String id, String stepId, String stepTitle, int order, String title, String summary,
+                          int durationMinutes, Status status, List<CourseSection> sections,
+                          CourseDuration duration, List<Integer> readSections, CourseReviews.Review review,
+                          Integer lastSection, Integer lastSectionScroll, ReadingAnchor lastSectionAnchor) {
+        this(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections, duration, readSections,
+                review, lastSection, lastSectionScroll, lastSectionAnchor, null);
     }
 
     public CourseResponse(String id, String stepId, String stepTitle, int order, String title, String summary,
@@ -70,12 +82,18 @@ public record CourseResponse(String id, String stepId, String stepTitle, int ord
 
     public CourseResponse withReadSections(List<Integer> read) {
         return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
-                duration, read, review, lastSection, lastSectionScroll, lastSectionAnchor);
+                duration, read, review, lastSection, lastSectionScroll, lastSectionAnchor, lessonSummary);
     }
 
     public CourseResponse withReview(CourseReviews.Review value) {
         return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
-                duration, readSections, value, lastSection, lastSectionScroll, lastSectionAnchor);
+                duration, readSections, value, lastSection, lastSectionScroll, lastSectionAnchor, lessonSummary);
+    }
+
+    /** Résumé de la leçon (story #41). */
+    public CourseResponse withLessonSummary(List<String> points) {
+        return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
+                duration, readSections, review, lastSection, lastSectionScroll, lastSectionAnchor, points);
     }
 
     /** Position de lecture : retenue seulement si la section existe encore dans le cours. */
@@ -98,7 +116,7 @@ public record CourseResponse(String id, String stepId, String stepTitle, int ord
     public CourseResponse withPosition(Integer section, Integer scrollPercent, ReadingAnchor anchor) {
         Integer kept = section != null && sections.stream().anyMatch(s -> s.order() == section) ? section : null;
         return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
-                duration, readSections, review, kept, kept == null ? null : scrollPercent, anchor);
+                duration, readSections, review, kept, kept == null ? null : scrollPercent, anchor, lessonSummary);
     }
 
     public CourseResponse(String id, String stepId, String stepTitle, int order, String title, String summary,

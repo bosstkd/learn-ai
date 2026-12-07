@@ -49,6 +49,12 @@
 .key-takeaways-title { margin: 0 0 var(--space-2); font-size: var(--font-size-md); color: var(--color-primary-strong); }
 .key-takeaways .markdown ul { margin: 0; padding-left: var(--space-5); }
 .key-takeaways .markdown li + li { margin-top: var(--space-1); }
+/* Résumé de la leçon (story #41) : fin du cours, récapitulatif, fiche du module */
+.lesson-summary { margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); background: var(--color-surface); border: var(--border-width-thin) solid var(--color-border); border-left: var(--border-width-thick) solid var(--color-primary-strong); border-radius: var(--radius-sm); }
+.lesson-summary-title { margin: 0 0 var(--space-2); font-size: var(--font-size-md); color: var(--color-primary-strong); }
+.lesson-summary-intro { margin: 0 0 var(--space-2); color: var(--color-text-muted); }
+.lesson-summary .markdown ul { margin: 0; padding-left: var(--space-5); }
+.lesson-summary .markdown li + li { margin-top: var(--space-1); }
 .takeaways-section {
   background: var(--color-surface); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5);
   border: var(--border-width-thin) solid var(--color-neutral-200); box-shadow: var(--shadow-sm); margin-bottom: var(--space-4);

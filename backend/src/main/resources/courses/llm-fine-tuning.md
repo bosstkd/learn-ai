@@ -1,5 +1,12 @@
 # Fine-Tuning
 
+### Lesson summary
+
+- Fine-tuning adapts a pre-trained model to a task; try prompting and RAG first.
+- Quality, consistent training examples matter more than their quantity.
+- Parameter-efficient methods such as LoRA train small adapters instead of every weight.
+- Evaluate the tuned model against the base model before deploying it.
+
 ## What fine-tuning is, and when to use it
 
 **Fine-tuning** means continuing the training of a pre-trained model on your own, smaller dataset so

@@ -76,3 +76,7 @@
   .course { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
   .course-meta { flex-wrap: wrap; }
 }
+
+/* Story #41 : résumé de la leçon dans la fiche du module */
+.course-lesson-summary { margin-top: var(--space-2); }
+.course-lesson-summary .lesson-summary { margin: 0 0 var(--space-2); }

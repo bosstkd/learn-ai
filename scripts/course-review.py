@@ -94,6 +94,10 @@ QUESTION_CHECKS = [
 # Story #94 : chaque point clé (encadré « ### Key takeaways » de chaque section) est relu un par un.
 TAKEAWAY_CHECK = "Exact, consistent with the section, and worth remembering on its own"
 TAKEAWAYS_HEADING = "### Key takeaways"
+# Story #41 : résumé de la leçon (3 à 5 points) dans le préambule du cours, relu point par point dans la fiche.
+SUMMARY_HEADING = "### Lesson summary"
+SUMMARY_CHECK = ("essential idea of the whole lesson, correct, consistent with the sections and with the exam, "
+                 "in British English")
 # Story #98 : flashcards rédigées (backend/src/main/resources/flashcards/<courseId>.json), relues une par une.
 FLASHCARD_CHECK = "Correct, answerable from the course, the back answers the front exactly, in British English"
 # Story #110 : banque de RAPPEL de fin de section (recall/<courseId>.json), séparée de l'examen, relue avec le cours.
@@ -237,6 +241,31 @@ def key_takeaways(path):
             elif line[:1].isspace() and points:
                 points[-1] += " " + line.strip()
     return sections
+
+
+def lesson_summary(path):
+    """Points du résumé de leçon (story #41), comme CourseMarkdown.lessonSummary : liste qui suit
+    « ### Lesson summary » dans le préambule (avant la première section « ## »), ligne indentée = suite du point."""
+    points, fence, inside = [], False, False
+    if not path.exists():
+        return points
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```") or line.startswith("~~~"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        if line.startswith("## "):
+            break
+        if line.strip() == SUMMARY_HEADING:
+            inside = True
+        elif inside and line.strip():
+            item = re.match(r"^(?:[-*+]|\d+[.)])\s+(.*)$", line)
+            if item:
+                points.append(item.group(1).strip())
+            elif line[:1].isspace() and points:
+                points[-1] += " " + line.strip()
+    return points
 
 
 CHECKBOX = re.compile(r"^- \[( |x|X)\] ")
@@ -791,6 +820,11 @@ class Register:
             "",
         ]
         lines += [f"- [ ] {item}: {CHECK_HELP[item]}" for item in CHECKLIST]
+        summary = lesson_summary(self.courses / f"{course_id}.md")
+        lines += ["", "## Lesson summary", "",
+                  f"{len(summary)} points summarise the whole lesson (shown at its end, before the exam, and in the "
+                  f"module of the roadmap). Check each one: {SUMMARY_CHECK}.", ""]
+        lines += [f"- [ ] {point}" for point in summary] or ["- (no lesson summary)"]
         takeaways = key_takeaways(self.courses / f"{course_id}.md")
         count = sum(len(points) for _, points in takeaways)
         lines += ["", "## Key takeaways", "",

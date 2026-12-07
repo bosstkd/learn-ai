@@ -208,11 +208,21 @@ describe('CourseView', () => {
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(true)
     expect(wrapper.get('[data-test="take-exam"]').text()).toContain('Take the exam')
     expect(wrapper.get('[data-test="take-exam"]').attributes('href')).toBe('/courses/python-basics/exam')
+    // Story #41 : résumé de la leçon à la fin du cours, AVANT le lien vers l'examen.
+    const summary = wrapper.get('[data-test="course-end"] [data-test="lesson-summary"]')
+    await vi.waitFor(() => expect(summary.findAll('li')).toHaveLength(3))
+    expect(summary.get('h3').text()).toBe('Lesson summary')
+    expect(summary.get('li strong').text()).toBe('glue')
+    expect(summary.get('[data-test="lesson-summary-intro"]').exists()).toBe(true)
+    const end = wrapper.get('[data-test="course-end"]').element
+    expect(end.querySelector('[data-test="lesson-summary"]')
+      .compareDocumentPosition(end.querySelector('[data-test="take-exam"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     await wrapper.get('[data-test="previous-section"]').trigger('click')
     await flushPromises()
     expect(title()).toBe('Variables')
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="lesson-summary"]').exists()).toBe(false)
   })
 
   it('records every section change as the last opened section and marks it read', async () => {

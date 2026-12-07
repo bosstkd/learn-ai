@@ -74,6 +74,14 @@ class ContentAdminIntegrationTest {
     private static final String COURSE = "online-course";
 
     static final String MARKDOWN = """
+            # Vector databases
+
+            ### Lesson summary
+
+            - A vector database stores embeddings.
+            - It returns the nearest vectors to a query.
+            - An index trades accuracy for speed.
+
             ## What a vector database stores
 
             A vector database stores embeddings and finds the nearest ones to a query vector.
@@ -240,6 +248,12 @@ class ContentAdminIntegrationTest {
         assertThat(preview.at("/sections/0/title").asText()).isEqualTo("What a vector database stores");
         assertThat(preview.at("/sections/1/keyTakeaways")).hasSize(3);
         assertThat(preview.at("/sections/0/markdown").asText()).doesNotContain("Key takeaways");
+        assertThat(preview.at("/lessonSummary/0").asText()).isEqualTo("A vector database stores embeddings.");
+        // Story #41 : le résumé de leçon (3 à 5 points) est obligatoire.
+        mvc.perform(withJson(post("/api/admin/courses/preview"), Map.of("markdown",
+                        MARKDOWN.substring(MARKDOWN.indexOf("## What")))).cookie(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.markdown").value(org.hamcrest.Matchers.containsString("Lesson summary")));
         mvc.perform(withJson(post("/api/admin/courses/preview"), Map.of("markdown", "No section here.")).cookie(admin))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.markdown").exists());
         assertThat(courses.existsById("preview")).isFalse();
@@ -356,7 +370,7 @@ class ContentAdminIntegrationTest {
         assertThat(detail.get("published").asBoolean()).isTrue();
         assertThat(detail.get("markdown").asText()).startsWith(contents.findById("python-basics").orElseThrow().source());
         assertThat(detail.get("hasExam").asBoolean()).isTrue();
-        String markdown = detail.get("markdown").asText().replaceFirst("## ([^\\n]+)", "## $1 (edited)");
+        String markdown = detail.get("markdown").asText().replaceFirst("(?m)^## ([^\\n]+)", "## $1 (edited)");
         mvc.perform(withJson(put("/api/admin/courses/python-basics"), Map.of("stepId", detail.get("stepId").asText(),
                         "title", "Python basics (edited)", "summary", detail.get("summary").asText(),
                         "markdown", markdown)).cookie(admin))
@@ -452,7 +466,7 @@ class ContentAdminIntegrationTest {
         String fileTitle = before.get("title").asText();
         mvc.perform(withJson(put("/api/admin/courses/python-basics"), Map.of("stepId", "python",
                         "title", "Python basics (edited)", "summary", before.get("summary").asText(),
-                        "markdown", before.get("markdown").asText().replaceFirst("## ([^\\n]+)", "## $1 (edited)")))
+                        "markdown", before.get("markdown").asText().replaceFirst("(?m)^## ([^\\n]+)", "## $1 (edited)")))
                         .cookie(admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.revertible").value(true))
                 .andExpect(jsonPath("$.fileUpdatePending").value(false));
@@ -818,7 +832,7 @@ class ContentAdminIntegrationTest {
         JsonNode before = detail(course);
         mvc.perform(withJson(put("/api/admin/courses/" + course), Map.of("stepId", "python",
                 "title", before.get("title").asText(), "summary", before.get("summary").asText(),
-                "markdown", before.get("markdown").asText().replaceFirst("## ([^\\n]+)", "## $1 (edited)")))
+                "markdown", before.get("markdown").asText().replaceFirst("(?m)^## ([^\\n]+)", "## $1 (edited)")))
                 .cookie(admin)).andExpect(status().isOk());
 
         mvc.perform(post("/api/admin/courses/" + course + "/revert").cookie(admin)).andExpect(status().isOk());
@@ -845,7 +859,7 @@ class ContentAdminIntegrationTest {
         JsonNode before = detail("python-basics");
         mvc.perform(withJson(put("/api/admin/courses/python-basics"), Map.of("stepId", "python",
                 "title", "Python basics (edited)", "summary", before.get("summary").asText(),
-                "markdown", before.get("markdown").asText().replaceFirst("## ([^\\n]+)", "## $1 (edited)")))
+                "markdown", before.get("markdown").asText().replaceFirst("(?m)^## ([^\\n]+)", "## $1 (edited)")))
                 .cookie(admin)).andExpect(status().isOk());
         mvc.perform(withJson(put("/api/admin/steps/python"), Map.of("title", "Python (edited)",
                 "description", "Edited.")).cookie(admin)).andExpect(status().isOk());

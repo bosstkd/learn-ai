@@ -53,5 +53,14 @@
   "takeaways.heading": "Points clés : {course}",
   "takeaways.intro": "L'essentiel de chaque section sur une seule page. Essayez de vous remémorer chaque section avant de lire ses points, puis rouvrez la section si un point vous surprend.",
   "takeaways.empty": "Le contenu de ce cours est en cours de rédaction : pas encore de points clés.",
-  "takeaways.sectionTitle": "{index}. {title}"
+  "takeaways.sectionTitle": "{index}. {title}",
+  "lessonSummary.title": "Résumé de la leçon",
+  "lessonSummary.intro": "Les idées essentielles de cette leçon. Relisez-les une dernière fois avant l'examen.",
+  "lessonSummary.show": "Résumé",
+  "lessonSummary.hide": "Masquer le résumé",
+  "lessonSummary.showLabel": "Afficher le résumé de la leçon {title}",
+  "lessonSummary.loading": "Chargement du résumé…",
+  "lessonSummary.error": "Le résumé n'a pas pu être chargé.",
+  "lessonSummary.empty": "Cette leçon n'a pas encore de résumé.",
+  "lessonSummary.allTakeaways": "Tous les points clés"
 }

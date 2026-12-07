@@ -62,6 +62,7 @@
           <li v-for="issue in preview.languageIssues" :key="issue">{{ issue }}</li>
         </ul>
       </UiAlert>
+      <LessonSummary :points="preview.lessonSummary ?? []" heading-id="preview-lesson-summary" />
       <article v-for="section in preview.sections" :key="section.order" class="course-section"
                :data-test="`course-preview-section-${section.order}`">
         <h2>{{ section.title }}</h2>
@@ -87,6 +88,7 @@ import {
 import AdminCourseReview from './AdminCourseReview.vue'
 import MarkdownContent from './MarkdownContent.vue'
 import KeyTakeaways from './KeyTakeaways.vue'
+import LessonSummary from './LessonSummary.vue'
 import AdminExamEditor from './AdminExamEditor.vue'
 import AdminFlashcards from './AdminFlashcards.vue'
 import AdminRecallEditor from './AdminRecallEditor.vue'

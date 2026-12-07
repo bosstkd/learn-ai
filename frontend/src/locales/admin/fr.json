@@ -113,7 +113,7 @@
   "content.course.title": "Titre",
   "content.course.summary": "Résumé",
   "content.course.markdown": "Contenu (Markdown, en anglais)",
-  "content.course.markdownHint": "Chaque section commence par « ## Titre » et se termine par « ### Key takeaways » suivi de 3 à 5 points.",
+  "content.course.markdownHint": "Le texte commence par « ### Lesson summary » suivi de 3 à 5 points (avant la première section). Chaque section commence par « ## Titre » et se termine par « ### Key takeaways » suivi de 3 à 5 points.",
   "content.course.preview": "Aperçu",
   "content.course.previewTitle": "Aperçu, tel que le verront les apprenants",
   "content.course.previewDuration": "Lecture : {reading} min, pratique : {practice} min.",

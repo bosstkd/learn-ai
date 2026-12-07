@@ -113,7 +113,7 @@
   "content.course.title": "Title",
   "content.course.summary": "Summary",
   "content.course.markdown": "Content (Markdown, in English)",
-  "content.course.markdownHint": "Each section starts with \"## Title\" and ends with \"### Key takeaways\" followed by 3 to 5 points.",
+  "content.course.markdownHint": "The file starts with \"### Lesson summary\" followed by 3 to 5 points (before the first section). Each section starts with \"## Title\" and ends with \"### Key takeaways\" followed by 3 to 5 points.",
   "content.course.preview": "Preview",
   "content.course.previewTitle": "Preview, as learners will see it",
   "content.course.previewDuration": "Reading: {reading} min, practice: {practice} min.",

@@ -53,5 +53,14 @@
   "takeaways.heading": "Key takeaways: {course}",
   "takeaways.intro": "The essentials of each section on one page. Try to recall each section before reading its points, then open the section again if a point surprises you.",
   "takeaways.empty": "The content of this course is being written: no key takeaways yet.",
-  "takeaways.sectionTitle": "{index}. {title}"
+  "takeaways.sectionTitle": "{index}. {title}",
+  "lessonSummary.title": "Lesson summary",
+  "lessonSummary.intro": "The essential ideas of this lesson. Read them once more before the exam.",
+  "lessonSummary.show": "Summary",
+  "lessonSummary.hide": "Hide the summary",
+  "lessonSummary.showLabel": "Show the lesson summary of {title}",
+  "lessonSummary.loading": "Loading the summary…",
+  "lessonSummary.error": "The summary could not be loaded.",
+  "lessonSummary.empty": "This lesson has no summary yet.",
+  "lessonSummary.allTakeaways": "All key takeaways"
 }

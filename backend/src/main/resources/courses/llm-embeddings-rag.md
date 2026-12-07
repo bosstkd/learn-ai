@@ -1,5 +1,12 @@
 # Embeddings and RAG
 
+### Lesson summary
+
+- Embeddings turn text into vectors that are close when meanings are close.
+- Vector search finds the nearest embeddings to a query.
+- Retrieval-augmented generation adds retrieved passages to the prompt to ground the answer.
+- Chunking, retrieval quality and evaluation decide whether RAG works in practice.
+
 ## Embeddings: meaning as vectors
 
 An **embedding** is a dense vector of numbers that represents the meaning of a piece of content (a

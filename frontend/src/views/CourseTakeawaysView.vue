@@ -27,6 +27,9 @@
         <p class="course-hint">{{ t('takeaways.intro') }}</p>
       </header>
 
+      <!-- Story #41 : résumé de la leçon en tête du récapitulatif. -->
+      <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-recap" />
+
       <p v-if="!sections.length" class="course-notice" data-test="takeaways-empty">{{ t('takeaways.empty') }}</p>
 
       <template v-else>
@@ -58,6 +61,7 @@ import { useRoute } from 'vue-router'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
+import LessonSummary from '../components/LessonSummary.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import * as api from '../services/api'
 import { prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'

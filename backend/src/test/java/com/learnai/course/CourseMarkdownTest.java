@@ -322,4 +322,58 @@ class CourseMarkdownTest {
         assertThatThrownBy(() -> CourseMarkdown.split("c", "## Intro\nText." + KT + "\n## Key takeaways\n- a\n- b\n- c\n"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Section 'Key takeaways'");
     }
+
+    // ------------------------------------------------------------ résumé de leçon (story #41)
+
+    static final String SUMMARY = "# Course\n\n### Lesson summary\n\n- First idea.\n- Second idea.\n- Third idea.\n\n";
+
+    @Test
+    void theLessonSummaryIsReadFromThePreamble() {
+        String md = "# Course\n\nIntro.\n\n### Lesson summary\n\n- First `idea`.\n1. Second idea\n   continued.\n"
+                + "- Third idea.\n- Fourth idea.\n- Fifth idea.\n\n## Part\nText." + KT;
+
+        assertThat(CourseMarkdown.lessonSummary("c", md)).containsExactly("First `idea`.",
+                "Second idea continued.", "Third idea.", "Fourth idea.", "Fifth idea.");
+        // Le résumé n'appartient à aucune section.
+        assertThat(CourseMarkdown.split("c", md)).singleElement()
+                .satisfies(s -> assertThat(s.markdown()).doesNotContain("Lesson summary", "First"));
+    }
+
+    @Test
+    void aLessonSummaryOfThreeToFivePointsIsRequired() {
+        String section = "## Part\nText." + KT;
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c", "# Course\n\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must start with a '### Lesson summary'");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "# Course\n### Lesson summary\n- One.\n- Two.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has 2 lesson summary points");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "### Lesson summary\n- 1.\n- 2.\n- 3.\n- 4.\n- 5.\n- 6.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has 6 lesson summary points");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "### Lesson summary\n- One.\n- Two.\nSome prose.\n- Three.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("only a list may follow");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "### Lesson summary\n- One.\n- Two.\n- one.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("repeats");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                SUMMARY + "### Lesson summary\n- A.\n- B.\n- C.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("two '### Lesson summary'");
+        // Placé dans une section : refusé (il doit précéder la première section).
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "## Part\nText.\n### Lesson summary\n- One.\n- Two.\n- Three.\n" + KT))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("before the first '## ' section");
+        // Un titre dans un bloc de code n'est pas le résumé.
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "```\n### Lesson summary\n- One.\n- Two.\n- Three.\n```\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must start with");
+    }
+
+    @Test
+    void theContentKeepsItsLessonSummaryAndRebuildsItsSource() {
+        CourseContent content = CourseContent.of("c", SUMMARY + "## Part\nText." + KT, false);
+        assertThat(content.getLessonSummary()).containsExactly("First idea.", "Second idea.", "Third idea.");
+        assertThatThrownBy(() -> CourseContent.of("c", "## Part\nText." + KT, false))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Lesson summary");
+    }
 }

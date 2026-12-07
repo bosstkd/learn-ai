@@ -443,7 +443,8 @@ describe('scripts/course-review.py', () => {
     const out = join(dir, 'sheets')
     // Story #94 : points clés de chaque section (bloc de code ignoré, ligne indentée = suite du point).
     writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
-      '# Intro', '', '## One', '', 'Text.', '', '```python', '## not a section', '```', '',
+      '# Intro', '', '### Lesson summary', '', '- Big idea one.', '- Big idea', '  two.', '- Big idea three.', '',
+      '## One', '', 'Text.', '', '```python', '## not a section', '```', '',
       '### Key takeaways', '', '- First point.', '- Second point', '  continued.', '1. Third point.', '',
       '## Two', '', 'More text.', ''
     ].join('\n'))
@@ -472,6 +473,10 @@ describe('scripts/course-review.py', () => {
     assert.match(text, /- \[ \] The statement is unambiguously true or false/)
     assert.match(text, /record intro --kind human --reviewer/)
     assert.match(text, /^## Key takeaways$/m)
+    // Story #41 : résumé de la leçon, une case par point.
+    assert.match(text, /^## Lesson summary$/m)
+    assert.match(text, /3 points summarise the whole lesson/)
+    assert.match(text, /- \[ \] Big idea one\.\n- \[ \] Big idea two\.\n- \[ \] Big idea three\./)
     assert.match(text, /3 key takeaways close the sections of this course/)
     assert.match(text, /### Section 1\. One\n\n- \[ \] First point\.\n- \[ \] Second point continued\.\n- \[ \] Third point\./)
     assert.match(text, /### Section 2\. Two\n\n- \(no key takeaways\)/)

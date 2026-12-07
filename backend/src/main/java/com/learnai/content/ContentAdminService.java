@@ -148,7 +148,8 @@ public class ContentAdminService {
         List<CourseSection> sections = split("preview", markdown);
         return new ContentAdmin.Preview(sections, CourseMarkdown.totalMinutes(sections),
                 CourseMarkdown.practiceMinutes(sections),
-                EnglishText.issues(courseId == null ? "" : courseId, "course", markdown, false));
+                EnglishText.issues(courseId == null ? "" : courseId, "course", markdown, false),
+                CourseMarkdown.lessonSummary("preview", markdown));
     }
 
     /** Aperçu sans cours (exceptions de langue d'aucun cours). */
@@ -479,7 +480,9 @@ public class ContentAdminService {
                     ErrorCode.CONTENT_MARKDOWN_REQUIRED);
         }
         try {
-            return CourseMarkdown.split(courseId, markdown);
+            List<CourseSection> sections = CourseMarkdown.split(courseId, markdown);
+            CourseMarkdown.lessonSummary(courseId, markdown); // story #41 : résumé de leçon obligatoire
+            return sections;
         } catch (IllegalArgumentException e) {
             throw ContentAdminException.rejected(ErrorCode.CONTENT_INVALID_COURSE, "markdown", e.getMessage());
         }

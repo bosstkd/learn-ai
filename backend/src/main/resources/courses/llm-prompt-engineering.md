@@ -1,5 +1,12 @@
 # Prompt Engineering
 
+### Lesson summary
+
+- Clear, specific instructions with context and constraints give better answers.
+- A few well-chosen examples show the model the expected format and style.
+- Ask for structured outputs such as JSON and validate them in code.
+- Iterate with test cases, and treat user input as untrusted to resist prompt injection.
+
 ## Clear instructions
 
 **Prompt engineering** is the practice of designing the input of an LLM so that it reliably produces
