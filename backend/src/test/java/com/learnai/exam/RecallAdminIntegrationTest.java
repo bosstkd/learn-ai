@@ -156,6 +156,14 @@ class RecallAdminIntegrationTest {
                 .andExpect(jsonPath("$.errors.questions")
                         .value(org.hamcrest.Matchers.containsString("repeats an exam question")));
 
+        // Story #112 : une reformulation proche (mêmes termes, autre ordre) est refusée elle aussi.
+        ArrayNode paraphrasesExam = questions.deepCopy();
+        ExamDefinition.Question examQuestion = exams.find(COURSE).orElseThrow().questions().get(0);
+        ((ObjectNode) paraphrasesExam.get(0)).put("prompt", "Reworded: " + examQuestion.prompt().toUpperCase());
+        save(view.get("fingerprint").asText(), paraphrasesExam).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.questions")
+                        .value(org.hamcrest.Matchers.containsString("paraphrases exam question " + examQuestion.id())));
+
         JsonNode saved = json.readTree(save(view.get("fingerprint").asText(), questions)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(saved.get("editedOnline").asBoolean()).isTrue();

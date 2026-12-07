@@ -12,9 +12,14 @@ public interface LearnerCoursePositions {
 
     /**
      * Position : section ({@link CourseSection#order()}) et défilement dans la section ({@code scrollPercent}
-     * 0..100 de sa hauteur, null = haut de la section).
+     * 0..100 de sa hauteur, null = haut de la section) ; story #112 : ancre de lecture ({@link ReadingAnchor},
+     * null = aucune, l'interface se rabat alors sur le pourcentage).
      */
-    record Position(int section, Integer scrollPercent) {
+    record Position(int section, Integer scrollPercent, ReadingAnchor anchor) {
+
+        public Position(int section, Integer scrollPercent) {
+            this(section, scrollPercent, null);
+        }
     }
 
     /** Dernière position enregistrée, vide si l'apprenant n'a rien ouvert. */

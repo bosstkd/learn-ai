@@ -2,6 +2,7 @@ package com.learnai.flashcard;
 
 import com.learnai.activity.LearningActivity;
 import com.learnai.activity.ActivityKind;
+import com.learnai.exam.ExamAnswered;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
@@ -17,6 +18,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,6 +29,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class FlashcardService {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FlashcardService.class);
 
     private final FlashcardRepository cards;
     private final ReviewStateRepository states;
@@ -167,6 +171,30 @@ public class FlashcardService {
      * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
      */
     public RecallScheduling recordRecall(String userId, String cardId, boolean correct, String timeZone) {
+        return recordAnswer(userId, cardId, correct, timeZone);
+    }
+
+    /**
+     * Story #112 : les questions posées par une tentative d'examen programment leurs flashcards
+     * ({@link Flashcard#idOf}) comme une réponse de rappel ({@link #recordRecall} : juste = GOOD, fausse = AGAIN, sans
+     * contrôle de paquet ni de plafond). Ainsi un cours validé n'apporte plus en NOUVELLES cartes que les questions
+     * de sa banque jamais posées (au lieu de la banque entière) : le plafond quotidien
+     * ({@code FLASHCARDS_NEW_PER_DAY}) n'est plus atteint par un seul cours. Jamais bloquant pour l'examen : une
+     * erreur est journalisée (WARN).
+     */
+    @EventListener
+    public void onExamAnswered(ExamAnswered event) {
+        event.answers().forEach((questionId, correct) -> {
+            try {
+                recordAnswer(event.userId(), Flashcard.idOf(event.courseId(), questionId), correct, event.timeZone());
+            } catch (RuntimeException e) {
+                log.warn("Exam answer not scheduled as a flashcard review ({}:{}): {}", event.courseId(), questionId,
+                        e.toString());
+            }
+        });
+    }
+
+    private RecallScheduling recordAnswer(String userId, String cardId, boolean correct, String timeZone) {
         LearnerTimeZones.parse(timeZone);
         Flashcard card = cards.findById(cardId).filter(Flashcard::active).orElse(null);
         if (card == null) {

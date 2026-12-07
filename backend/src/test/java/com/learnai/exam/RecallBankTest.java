@@ -37,6 +37,17 @@ class RecallBankTest {
     }
 
     @Test
+    void aParaphraseOfAnExamQuestionIsRefusedLikeACopy() {
+        // Story #112 : mêmes termes dans un autre ordre.
+        assertThatThrownBy(() -> validate(choice("s1-a", "The exam is asking what?", 1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("paraphrases exam question e1").hasMessageContaining("same wording");
+        // Autres mots, même réponse que la question d'examen (option juste « Alpha »).
+        assertThatThrownBy(() -> validate(new Question("s1-a", "Which thing does the exam ask about?", OPTIONS, "a",
+                "Because.").withSection(1))).hasMessageContaining("paraphrases exam question e1");
+    }
+
+    @Test
     void invalidFilesAreRefused() {
         assertThatThrownBy(() -> RecallBank.validate(new RecallFile("x", List.of(choice("s1", "Q?", 1))), "c", EXAM))
                 .hasMessageContaining("courseId must match");

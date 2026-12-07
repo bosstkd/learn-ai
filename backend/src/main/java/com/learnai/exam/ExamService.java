@@ -9,6 +9,7 @@ import com.learnai.progress.CourseValidation;
 import com.learnai.progress.ProgressService;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
+import com.learnai.user.LearnerTimeZones;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,6 +26,7 @@ import java.util.random.RandomGenerator;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
@@ -81,21 +83,24 @@ public class ExamService {
     private final RandomGenerator random;
     private final Duration retryDelay;
     private final LearningActivity activity;
+    private final ApplicationEventPublisher events;
 
     @Autowired
     public ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                        ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
                        CourseReadingService readings, CourseReviews reviews, Clock clock,
-                       @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay, LearningActivity activity) {
+                       @Value("${app.exams.retry-delay:PT10M}") Duration retryDelay, LearningActivity activity,
+                       ApplicationEventPublisher events) {
         this(bank, roadmapService, progressService, attempts, draws, schedules, readings, reviews, clock,
-                new Random(), retryDelay, activity);
+                new Random(), retryDelay, activity, events);
     }
 
     ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
                 ExamAttemptRepository attempts, ExamDrawRepository draws, ExamReviewSchedules schedules,
                 CourseReadingService readings, CourseReviews reviews, Clock clock, RandomGenerator random,
-                Duration retryDelay, LearningActivity activity) {
+                Duration retryDelay, LearningActivity activity, ApplicationEventPublisher events) {
         this.activity = activity;
+        this.events = events == null ? event -> { } : events;
         if (retryDelay == null || retryDelay.isNegative()) {
             throw new IllegalArgumentException("app.exams.retry-delay must be zero or positive");
         }
@@ -152,6 +157,16 @@ public class ExamService {
     }
 
     public ExamResult submit(String userId, String courseId, Map<String, String> answers) {
+        return submit(userId, courseId, answers, null);
+    }
+
+    /**
+     * Comme {@link #submit(String, String, Map)} ; story #112 : {@code timeZone} (en-tête {@code X-Time-Zone},
+     * null = inconnu, invalide => 400 avant toute écriture) sert à programmer les flashcards des questions posées
+     * ({@link ExamAnswered}).
+     */
+    public ExamResult submit(String userId, String courseId, Map<String, String> answers, String timeZone) {
+        LearnerTimeZones.parse(timeZone);
         RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
         CourseService.requireAccessible(roadmap.current(), courseId);
         ExamDefinition exam = bank.find(courseId).orElseThrow(ExamNotFoundException::new);
@@ -172,6 +187,10 @@ public class ExamService {
                         .filter(c -> !c.correct()).map(ExamResult.Correction::questionId).toList(),
                 List.copyOf(drawn.questionIds())));
         draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
+        // Story #112 : les questions posées programment leurs flashcards (révision, pas nouvelle carte).
+        Map<String, Boolean> answered = new LinkedHashMap<>();
+        graded.corrections().forEach(c -> answered.put(c.questionId(), c.correct()));
+        events.publishEvent(new ExamAnswered(userId, courseId, answered, timeZone));
         activity.record(userId, ActivityKind.EXAM_ATTEMPT); // story #29 : jour d'apprentissage
         ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 now, retryDelay);

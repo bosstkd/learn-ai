@@ -335,6 +335,57 @@ export function sectionScrollY(sectionTop, height, viewport, percent) {
   return Math.round(sectionTop + (range * Math.max(0, Math.min(100, percent))) / 100)
 }
 
+/**
+ * Empreinte (story #112) du texte d'un bloc du contenu : FNV-1a 32 bits du texte aux espaces normalisés, en
+ * 8 hexadécimaux. Permet de retrouver le bloc d'une ancre de lecture quand le contenu a changé.
+ */
+export function blockKey(text) {
+  const normalized = String(text ?? '').replace(/\s+/g, ' ').trim()
+  let hash = 0x811c9dc5
+  for (let i = 0; i < normalized.length; i++) {
+    hash ^= normalized.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
+/**
+ * Ancre de lecture (story #112) : premier bloc du contenu (`blocks` = [{top, height, text}], top relatif au haut
+ * de la fenêtre, dans l'ordre du document) encore visible en haut de la fenêtre, et partie de CE bloc déjà passée
+ * (0..100 % de sa hauteur). Contrairement au pourcentage de la section, elle ne dépend ni de la largeur d'écran
+ * (le même paragraphe reste en haut) ni des ajouts ailleurs dans la section. `{ block, blockKey, blockOffset }`,
+ * ou null si aucun bloc n'est passé (haut de la section visible).
+ */
+export function readingAnchor(blocks) {
+  const list = blocks ?? []
+  const i = list.findIndex((b) => b.top + b.height > 0)
+  if (i < 0 || (i === 0 && list[0].top >= 0)) return null
+  const b = list[i]
+  const blockOffset = b.top < 0 && b.height > 0 ? Math.max(0, Math.min(100, Math.round((-b.top * 100) / b.height))) : 0
+  return { block: i, blockKey: blockKey(b.text), blockOffset }
+}
+
+/**
+ * Position verticale de la page (window.scrollY) d'une ancre de lecture (story #112) : `blocks` = [{top (haut
+ * dans le document), height, text}]. Bloc retrouvé par son empreinte (le plus proche de l'index enregistré si
+ * plusieurs), sinon par son index s'il existe encore (empreinte absente ou texte modifié) ; null si introuvable
+ * (l'appelant se rabat sur le pourcentage).
+ */
+export function anchorScrollY(blocks, anchor) {
+  const list = blocks ?? []
+  if (!anchor || !Number.isInteger(anchor.block)) return null
+  let found = -1
+  if (anchor.blockKey) {
+    list.forEach((b, i) => {
+      if (blockKey(b.text) === anchor.blockKey && (found < 0 || Math.abs(i - anchor.block) < Math.abs(found - anchor.block))) found = i
+    })
+  }
+  if (found < 0 && anchor.block < list.length) found = anchor.block
+  if (found < 0) return null
+  const b = list[found]
+  return Math.round(b.top + (b.height * Math.max(0, Math.min(100, anchor.blockOffset ?? 0))) / 100)
+}
+
 /** Jour de semaine abrégé d'une date « AAAA-MM-JJ » (jour civil, sans fuseau) : « Mon » (texte brut si invalide). */
 export function weekdayLabel(day) {
   const d = new Date(`${day}T12:00:00`)

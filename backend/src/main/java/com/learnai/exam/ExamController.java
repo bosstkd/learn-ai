@@ -1,10 +1,12 @@
 package com.learnai.exam;
 
+import com.learnai.user.LearnerTimeZones;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -33,10 +35,14 @@ public class ExamController {
         return examService.history(userId, courseId);
     }
 
-    /** Corrige les réponses ; si l'examen est réussi, le cours est validé (modules débloqués renvoyés). */
+    /**
+     * Corrige les réponses ; si l'examen est réussi, le cours est validé (modules débloqués renvoyés). Story #112 :
+     * les flashcards des questions posées sont programmées dans le fuseau {@code X-Time-Zone} (400 s'il est invalide).
+     */
     @PostMapping("/api/exams/{courseId}/attempts")
     public ExamResult submit(@AuthenticationPrincipal String userId, @PathVariable String courseId,
-                             @RequestBody ExamRequest request) {
-        return examService.submit(userId, courseId, request.answers());
+                             @RequestBody ExamRequest request,
+                             @RequestHeader(value = LearnerTimeZones.HEADER, required = false) String timeZone) {
+        return examService.submit(userId, courseId, request.answers(), timeZone);
     }
 }

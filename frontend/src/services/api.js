@@ -201,9 +201,15 @@ export function startCourse(courseId) {
  * marquée lue ; le cours devient commencé s'il était disponible. Renvoie
  * {courseId, status, started, lastSection, readSections, totalSections, allSectionsRead}.
  */
-export function saveCourseProgress(courseId, section, scroll = null) {
+export function saveCourseProgress(courseId, section, scroll = null, anchor = null) {
   // Story #110 : `scroll` = défilement dans la section (0..100), absent = haut de la section.
+  // Story #112 : `anchor` = {block, blockKey, blockOffset} (bloc en haut de la fenêtre), restauré en priorité.
   const body = Number.isInteger(scroll) ? { section, scroll } : { section }
+  if (anchor && Number.isInteger(anchor.block)) {
+    body.block = anchor.block
+    if (anchor.blockKey) body.blockKey = anchor.blockKey
+    body.blockOffset = anchor.blockOffset ?? 0
+  }
   return request(`progress/${encodeURIComponent(courseId)}`, { method: 'PUT', body: JSON.stringify(body) })
 }
 
@@ -235,10 +241,10 @@ export function getExam(courseId) {
  * scorePercent, passed, corrections, validation, history} (corrections : {questionId, answer, correctOptionId,
  * expectedAnswer, correct, explanation} ; validation = {stepValidated, unlockedSteps} si l'examen est réussi, sinon
  * null ; history = tentatives, cette tentative comprise, et prochaine révision espacée). Chaque envoi corrigé est
- * conservé.
+ * conservé. Story #112 : le fuseau du navigateur programme les flashcards des questions posées.
  */
 export function submitExam(courseId, answers) {
-  return request(`exams/${encodeURIComponent(courseId)}/attempts`, { method: 'POST', body: JSON.stringify({ answers }) })
+  return request(`exams/${encodeURIComponent(courseId)}/attempts`, { method: 'POST', body: JSON.stringify({ answers }), headers: timeZoneHeaders() })
 }
 
 /** Questions du positionnement (sans les bonnes réponses) ; roadmapId omis = roadmap par défaut (idem pour les fonctions placement suivantes). */

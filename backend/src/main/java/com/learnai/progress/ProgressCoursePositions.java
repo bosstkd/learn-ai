@@ -5,7 +5,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * Position de lecture lue dans {@code course_progress} ({@code lastSection}, {@code lastSectionScroll} ; 1 requête
+ * Position de lecture lue dans {@code course_progress} ({@code lastSection}, {@code lastSectionScroll}, ancre {@code lastSectionBlock*} ; 1 requête
  * par apprenant et cours).
  */
 @Component
@@ -21,6 +21,6 @@ public class ProgressCoursePositions implements LearnerCoursePositions {
     public Optional<Position> position(String userId, String courseId) {
         return progress.findByUserIdAndCourseId(userId, courseId)
                 .filter(p -> p.getLastSection() != null)
-                .map(p -> new Position(p.getLastSection(), p.getLastSectionScroll()));
+                .map(p -> new Position(p.getLastSection(), p.getLastSectionScroll(), p.lastSectionAnchor()));
     }
 }

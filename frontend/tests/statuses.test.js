@@ -166,6 +166,58 @@ describe('exam corrections (story #39)', () => {
   })
 })
 
+describe('reading anchor inside a section (story #112)', () => {
+  it('fingerprints the text of a block, whatever its white space', async () => {
+    const { blockKey } = await import('../src/components/statuses')
+    expect(blockKey('Hello   world\n')).toBe(blockKey('Hello world'))
+    expect(blockKey('Hello world')).toMatch(/^[0-9a-f]{8}$/)
+    expect(blockKey('Hello world')).not.toBe(blockKey('Hello world!'))
+  })
+
+  it('anchors the position to the block at the top of the window and the part of it already read', async () => {
+    const { readingAnchor, blockKey } = await import('../src/components/statuses')
+    const blocks = [
+      { top: -900, height: 300, text: 'A' },
+      { top: -600, height: 400, text: 'B' },
+      { top: -200, height: 800, text: 'C' },
+      { top: 600, height: 100, text: 'D' },
+    ]
+    expect(readingAnchor(blocks)).toEqual({ block: 2, blockKey: blockKey('C'), blockOffset: 25 })
+    // Haut du contenu visible : pas d'ancre (haut de la section).
+    expect(readingAnchor([{ top: 10, height: 100, text: 'A' }])).toBeNull()
+    expect(readingAnchor([])).toBeNull()
+    // Bloc qui commence exactement en haut de la fenêtre : décalage 0.
+    expect(readingAnchor([{ top: -100, height: 100, text: 'A' }, { top: 0, height: 50, text: 'B' }])).toEqual({ block: 1, blockKey: blockKey('B'), blockOffset: 0 })
+  })
+
+  it('brings the same paragraph back to the top whatever the width of the screen', async () => {
+    const { readingAnchor, anchorScrollY } = await import('../src/components/statuses')
+    // Écran large : paragraphe « C » (3e bloc) lu au quart.
+    const wide = [{ top: 0, height: 300, text: 'A' }, { top: 300, height: 200, text: 'B' }, { top: 500, height: 400, text: 'C' }, { top: 900, height: 2000, text: 'D' }]
+    const anchor = readingAnchor(wide.map((b) => ({ ...b, top: b.top - 600 })))
+    expect(anchor.block).toBe(2)
+    expect(anchor.blockOffset).toBe(25)
+    // Écran étroit : les blocs sont plus hauts ; la page revient au quart du MÊME paragraphe.
+    const narrow = [{ top: 0, height: 700, text: 'A' }, { top: 700, height: 500, text: 'B' }, { top: 1200, height: 1000, text: 'C' }, { top: 2200, height: 5000, text: 'D' }]
+    expect(anchorScrollY(narrow, anchor)).toBe(1200 + 250)
+  })
+
+  it('finds the anchored block again when the content around it changed, else falls back', async () => {
+    const { readingAnchor, anchorScrollY } = await import('../src/components/statuses')
+    const before = [{ top: -500, height: 400, text: 'Intro' }, { top: -100, height: 200, text: 'Key paragraph' }]
+    const anchor = readingAnchor(before)
+    expect(anchor.block).toBe(1)
+    // Deux paragraphes ajoutés avant : le bloc est retrouvé par son empreinte, pas par son index.
+    const after = [{ top: 0, height: 100, text: 'New 1' }, { top: 100, height: 100, text: 'New 2' }, { top: 200, height: 400, text: 'Intro' }, { top: 600, height: 200, text: 'Key paragraph' }]
+    expect(anchorScrollY(after, anchor)).toBe(600 + 100)
+    // Paragraphe réécrit : repli sur l'index s'il existe encore, sinon null (pourcentage de la section).
+    const rewritten = [{ top: 0, height: 400, text: 'Intro' }, { top: 400, height: 300, text: 'Rewritten' }]
+    expect(anchorScrollY(rewritten, anchor)).toBe(400 + 150)
+    expect(anchorScrollY([{ top: 0, height: 10, text: 'Only' }], anchor)).toBeNull()
+    expect(anchorScrollY(after, null)).toBeNull()
+  })
+})
+
 describe('scroll position inside a section (story #110)', () => {
   it('measures how far the section is scrolled, as a whole percentage', async () => {
     const { sectionScrollPercent } = await import('../src/components/statuses')

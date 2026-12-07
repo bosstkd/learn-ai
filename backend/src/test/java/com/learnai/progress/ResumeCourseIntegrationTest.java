@@ -308,4 +308,48 @@ class ResumeCourseIntegrationTest {
         course(COURSE).andExpect(jsonPath("$.lastSection").doesNotExist())
                 .andExpect(jsonPath("$.lastSectionScroll").doesNotExist());
     }
+
+    // --- Story #112 : ancre de lecture (bloc + empreinte + décalage dans le bloc) ---
+
+    @Test
+    void theReadingAnchorIsSavedRestoredAndForgottenWithItsSection() throws Exception {
+        open(COURSE, "{\"section\":2,\"scroll\":45,\"block\":7,\"blockKey\":\"00ff12ab\",\"blockOffset\":30}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastSectionAnchor.block").value(7))
+                .andExpect(jsonPath("$.lastSectionAnchor.key").value("00ff12ab"))
+                .andExpect(jsonPath("$.lastSectionAnchor.offset").value(30));
+        course(COURSE).andExpect(jsonPath("$.lastSectionScroll").value(45))
+                .andExpect(jsonPath("$.lastSectionAnchor.block").value(7))
+                .andExpect(jsonPath("$.lastSectionAnchor.key").value("00ff12ab"))
+                .andExpect(jsonPath("$.lastSectionAnchor.offset").value(30));
+        assertThat(progress.findByUserId(userId)).singleElement().satisfies(p -> {
+            assertThat(p.getLastSectionBlock()).isEqualTo(7);
+            assertThat(p.getLastSectionBlockKey()).isEqualTo("00ff12ab");
+            assertThat(p.getLastSectionBlockOffset()).isEqualTo(30);
+        });
+        // Ancre sans empreinte ni décalage : haut du bloc ; l'ancienne empreinte est oubliée.
+        open(COURSE, "{\"section\":2,\"block\":3}").andExpect(status().isOk());
+        course(COURSE).andExpect(jsonPath("$.lastSectionAnchor.block").value(3))
+                .andExpect(jsonPath("$.lastSectionAnchor.key").doesNotExist())
+                .andExpect(jsonPath("$.lastSectionAnchor.offset").value(0));
+        // Section ouverte sans ancre : ancre effacée.
+        open(COURSE, 3).andExpect(status().isOk()).andExpect(jsonPath("$.lastSectionAnchor").doesNotExist());
+        course(COURSE).andExpect(jsonPath("$.lastSectionAnchor").doesNotExist());
+        // Section disparue : ancre perdue avec elle.
+        open(COURSE, "{\"section\":2,\"block\":5}").andExpect(status().isOk());
+        mongo.updateFirst(Query.query(Criteria.where("userId").is(userId)),
+                new Update().set("lastSection", 9), "course_progress");
+        course(COURSE).andExpect(jsonPath("$.lastSectionAnchor").doesNotExist());
+    }
+
+    @Test
+    void anInvalidReadingAnchorIsRejectedWithoutWriting() throws Exception {
+        open(COURSE, "{\"section\":1,\"block\":-1}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.block").exists());
+        open(COURSE, "{\"section\":1,\"block\":2,\"blockOffset\":101}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.blockOffset").value("Block offset must be between 0 and 100."));
+        open(COURSE, "{\"section\":1,\"block\":2,\"blockKey\":\"<script>\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.blockKey").value("Block key must be 8 hexadecimal digits."));
+        assertThat(progress.findByUserId(userId)).isEmpty();
+    }
 }

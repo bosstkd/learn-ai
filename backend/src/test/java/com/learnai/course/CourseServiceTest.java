@@ -63,6 +63,14 @@ class CourseServiceTest {
         assertThat(course.withPosition(first, 40).lastSectionScroll()).isEqualTo(40);
         assertThat(course.withPosition(999, 40).lastSectionScroll()).isNull();
         assertThat(course.withLastSection(first).lastSectionScroll()).isNull();
+        // Story #112 : l'ancre de lecture suit aussi la section.
+        ReadingAnchor anchor = new ReadingAnchor(4, "0a1b2c3d", 30);
+        assertThat(course.withPosition(first, 40, anchor).lastSectionAnchor()).isEqualTo(anchor);
+        assertThat(course.withPosition(999, 40, anchor).lastSectionAnchor()).isNull();
+        assertThat(course.withPosition(java.util.Optional.of(new LearnerCoursePositions.Position(first, 40, anchor)))
+                .lastSectionAnchor()).isEqualTo(anchor);
+        assertThat(ReadingAnchor.of(null, "0a1b2c3d", 30)).isNull();
+        assertThat(ReadingAnchor.of(2, null, null)).isEqualTo(new ReadingAnchor(2, null, 0));
     }
 
     @Test

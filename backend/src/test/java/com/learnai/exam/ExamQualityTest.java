@@ -426,6 +426,20 @@ class ExamQualityTest {
         });
     }
 
+    /** Story #112 : pas de reformulation proche d'une autre question du même examen (pas seulement l'identité). */
+    @Test
+    void noQuestionParaphrasesAnotherQuestionOfItsExam() {
+        exams.values().forEach(exam -> {
+            List<ExamDefinition.Question> qs = exam.questions();
+            for (int i = 0; i < qs.size(); i++) {
+                for (int j = i + 1; j < qs.size(); j++) {
+                    assertThat(PromptSimilarity.paraphrase(qs.get(i), qs.get(j)))
+                            .as(exam.courseId() + ": " + qs.get(i).id() + " / " + qs.get(j).id()).isEmpty();
+                }
+            }
+        });
+    }
+
     @Test
     void duplicateOptionLabelsAreRejectedAtStartup() {
         ExamDefinition.Question q = new ExamDefinition.Question("q", "P?", List.of(

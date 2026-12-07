@@ -99,6 +99,12 @@ public class RecallBank {
             require(prompts.add(prompt), where + "duplicate prompt of question " + q.id());
             require(!examPrompts.contains(prompt),
                     where + "question " + q.id() + " repeats an exam question: the recall bank must stay separate");
+            // Story #112 : une reformulation proche d'une question d'examen est refusée comme une copie exacte.
+            for (Question e : exam.questions()) {
+                java.util.Optional<String> reason = PromptSimilarity.paraphrase(q, e);
+                require(reason.isEmpty(), where + "question " + q.id() + " paraphrases exam question " + e.id()
+                        + " (" + reason.orElse("") + "): the recall bank must stay separate");
+            }
         }
     }
 

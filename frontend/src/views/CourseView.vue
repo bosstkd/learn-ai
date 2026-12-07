@@ -121,7 +121,7 @@ import KeyTakeaways from '../components/KeyTakeaways.vue'
 import SectionRecall from '../components/SectionRecall.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways } from '../components/statuses'
+import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways, readingAnchor, anchorScrollY } from '../components/statuses'
 import { t, tn } from '../i18n'
 import '../learningMessages'
 
@@ -202,9 +202,11 @@ async function load() {
     course.value = await api.getCourse(route.params.courseId)
     readSet.value = new Set(course.value.readSections ?? [])
     // Story #110 : défilement enregistré dans la dernière section, restauré si le cours rouvre CETTE section.
-    const scroll = course.value.lastSectionScroll
-    pendingRestore.value = requestedIndex.value === null && Number.isInteger(scroll) && scroll > 0 && current.value?.order === course.value.lastSection
-      ? { order: course.value.lastSection, percent: scroll }
+    // Story #112 : l'ancre de lecture (bloc + décalage) est restaurée en priorité, le pourcentage sert de repli.
+    const scroll = Number.isInteger(course.value.lastSectionScroll) ? course.value.lastSectionScroll : 0
+    const anchor = toAnchor(course.value.lastSectionAnchor)
+    pendingRestore.value = requestedIndex.value === null && (scroll > 0 || anchor) && current.value?.order === course.value.lastSection
+      ? { order: course.value.lastSection, percent: scroll, anchor }
       : null
     // Un cours avec des sections est commencé par l'enregistrement de la section affichée (saveSection).
     if (course.value.status === 'AVAILABLE' && !sections.value.length) markStarted(course.value.id)
@@ -231,9 +233,9 @@ async function markStarted(courseId) {
 // Chaque section affichée est enregistrée (story #25) : dernière section ouverte (bouton « Continue » de la
 // roadmap) et section lue. Un cours disponible devient alors commencé : la roadmap est rechargée. Un échec
 // n'empêche pas la lecture (nouvel envoi au prochain changement de section ; 401 : géré par le client API).
-async function saveSection(courseId, order, scroll = null) {
+async function saveSection(courseId, order, scroll = null, anchor = null) {
   try {
-    const result = await api.saveCourseProgress(courseId, order, scroll)
+    const result = await api.saveCourseProgress(courseId, order, scroll, anchor)
     if (course.value?.id !== courseId) return
     readSet.value = Array.isArray(result?.readSections)
       ? new Set(result.readSections)
@@ -252,9 +254,9 @@ watch(() => [course.value?.id, current.value?.order], ([courseId, order], previo
   clearTimeout(scrollTimer)
   scrollTimer = null
   // Section rouverte à son défilement enregistré : il est conservé (sinon la section s'ouvre en haut).
-  const restore = pendingRestore.value?.order === order ? pendingRestore.value.percent : null
-  lastSentScroll = restore ?? 0
-  saveSection(courseId, order, restore)
+  const restore = pendingRestore.value?.order === order ? pendingRestore.value : null
+  lastSentScroll = positionKey(restore?.percent ?? 0, restore?.anchor ?? null)
+  saveSection(courseId, order, restore ? restore.percent : null, restore?.anchor ?? null)
 })
 
 // --- Story #110 : défilement DANS la section, enregistré et restauré ---
@@ -263,7 +265,16 @@ const scrollRestored = ref(false)
 // Délai sans défilement avant d'enregistrer la position (une requête par pause de lecture, pas par pixel).
 const SCROLL_SAVE_DELAY_MS = 1000
 let scrollTimer = null
-let lastSentScroll = 0
+let lastSentScroll = positionKey(0, null)
+
+// Ancre reçue du serveur ({block, key, offset}) -> forme de l'interface ({block, blockKey, blockOffset}).
+function toAnchor(a) {
+  return a && Number.isInteger(a.block) ? { block: a.block, blockKey: a.key ?? null, blockOffset: a.offset ?? 0 } : null
+}
+
+function positionKey(percent, anchor) {
+  return JSON.stringify([percent, anchor ? [anchor.block, anchor.blockKey, anchor.blockOffset] : null])
+}
 
 function currentScrollPercent() {
   const el = sectionEl.value
@@ -271,14 +282,31 @@ function currentScrollPercent() {
   return sectionScrollPercent(el.getBoundingClientRect(), window.innerHeight)
 }
 
+// Blocs du contenu rendu de la section (enfants directs du Markdown) : paragraphes, titres, listes, code…
+function contentBlocks() {
+  const root = sectionEl.value?.querySelector?.('[data-test="markdown"]')
+  return root ? [...root.children] : []
+}
+
+// Story #112 : bloc en haut de la fenêtre + partie de ce bloc déjà lue.
+function currentAnchor() {
+  return readingAnchor(contentBlocks().map((b) => {
+    const r = b.getBoundingClientRect()
+    return { top: r.top, height: r.height, text: b.textContent }
+  }))
+}
+
 function saveScroll() {
   scrollTimer = null
   const percent = currentScrollPercent()
   const courseId = course.value?.id
   const order = current.value?.order
-  if (percent === null || !courseId || order === undefined || percent === lastSentScroll) return
-  lastSentScroll = percent
-  saveSection(courseId, order, percent)
+  if (percent === null || !courseId || order === undefined) return
+  const anchor = currentAnchor()
+  const key = positionKey(percent, anchor)
+  if (key === lastSentScroll) return
+  lastSentScroll = key
+  saveSection(courseId, order, percent, anchor)
 }
 
 function onScroll() {
@@ -293,8 +321,14 @@ function restoreScroll() {
   const el = sectionEl.value
   if (!restore || restore.order !== current.value?.order || !el?.getBoundingClientRect) return
   pendingRestore.value = null
+  const scrollY = window.scrollY || 0
+  // Story #112 : l'ancre (même bloc, même partie du bloc) prime ; bloc introuvable => pourcentage de la section.
+  const byAnchor = anchorScrollY(contentBlocks().map((b) => {
+    const r = b.getBoundingClientRect()
+    return { top: r.top + scrollY, height: r.height, text: b.textContent }
+  }), restore.anchor)
   const rect = el.getBoundingClientRect()
-  const y = sectionScrollY(rect.top + (window.scrollY || 0), rect.height, window.innerHeight, restore.percent)
+  const y = byAnchor ?? sectionScrollY(rect.top + scrollY, rect.height, window.innerHeight, restore.percent)
   window.scrollTo?.({ top: y, behavior: 'auto' })
   scrollRestored.value = true
 }

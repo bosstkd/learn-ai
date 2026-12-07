@@ -61,6 +61,8 @@ describe('ExamView', () => {
     expect(url).toBe('/api/exams/python-basics/attempts')
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({ answers: { q1: 'a', q2: 'a' } })
+    // Story #112 : le fuseau du navigateur programme les flashcards des questions posées.
+    expect(options.headers['X-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
     expect(wrapper.get('[data-test="exam-score"]').text()).toContain('Passed — 2/2 (100%)')
     expect(wrapper.get('[data-test="unlocked-steps"]').text()).toBe('Unlocked: Mathematics')
     expect(wrapper.get('[data-test="correction-q1"]').text()).toContain('Because q1.')

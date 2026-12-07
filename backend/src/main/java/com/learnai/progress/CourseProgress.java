@@ -42,6 +42,13 @@ public class CourseProgress {
     /** Story #110 : défilement dans la dernière section (pourcentage 0..100), null = haut de la section. */
     private Integer lastSectionScroll;
 
+    /** Story #112 : ancre de lecture dans la dernière section (bloc, empreinte, décalage), null = aucune. */
+    private Integer lastSectionBlock;
+
+    private String lastSectionBlockKey;
+
+    private Integer lastSectionBlockOffset;
+
     protected CourseProgress() {
     }
 
@@ -82,5 +89,22 @@ public class CourseProgress {
 
     public Integer getLastSectionScroll() {
         return lastSectionScroll;
+    }
+
+    public Integer getLastSectionBlock() {
+        return lastSectionBlock;
+    }
+
+    public String getLastSectionBlockKey() {
+        return lastSectionBlockKey;
+    }
+
+    public Integer getLastSectionBlockOffset() {
+        return lastSectionBlockOffset;
+    }
+
+    /** Ancre de lecture enregistrée (story #112), null si aucune. */
+    public com.learnai.course.ReadingAnchor lastSectionAnchor() {
+        return com.learnai.course.ReadingAnchor.of(lastSectionBlock, lastSectionBlockKey, lastSectionBlockOffset);
     }
 }

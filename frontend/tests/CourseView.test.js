@@ -307,6 +307,39 @@ describe('CourseView', () => {
     }
   })
 
+  it('restores the reading anchor (same block, same part of it) before the section percentage (story #112)', async () => {
+    loginAs()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    const { blockKey } = await import('../src/components/statuses')
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1, 2], lastSection: 2, lastSectionScroll: 50,
+      lastSectionAnchor: { block: 0, key: null, offset: 40 } }))
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    // Tout élément : haut à 200 px, 3000 px de haut ; le 1er bloc du contenu est donc à 200 px.
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 200, height: 3000 })
+    const { wrapper } = await openCourse()
+    // Ancre : 1er bloc lu à 40 % => 200 + 1200 (et non 200 + 1000 du pourcentage de la section).
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 200 + 1200, behavior: 'auto' }))
+    const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    // La réouverture conserve la position enregistrée, ancre comprise.
+    expect(bodies()).toEqual([{ section: 2, scroll: 50, block: 0, blockOffset: 40 }])
+    // Défilement : l'ancre envoyée nomme le bloc en haut de la fenêtre et son empreinte.
+    rect.mockReturnValue({ top: -300, height: 1000 })
+    vi.useFakeTimers()
+    try {
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(1000)
+    } finally {
+      vi.useRealTimers()
+    }
+    const firstBlock = wrapper.get('[data-test="markdown"]').element.children[0]
+    // (Filtré sur la section 2 : un composant d'un test précédent encore monté écoute aussi le défilement.)
+    expect(bodies().filter((b) => b.section === 2)[1]).toEqual({ section: 2, scroll: 0, block: 0, blockKey: blockKey(firstBlock.textContent), blockOffset: 30 })
+    wrapper.unmount()
+    rect.mockRestore()
+    innerHeight.mockRestore()
+  })
+
   it('opens another section at its top, without restoring the scroll of the saved one (story #110)', async () => {
     loginAs()
     const scrollTo = vi.fn()

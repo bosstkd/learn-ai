@@ -716,4 +716,74 @@ class ExamIntegrationTest {
         assertThat(schedule.reviewLevel()).isEqualTo(2);
         assertThat(schedule.attempts()).isEqualTo(2);
     }
+
+    // --- Story #112 : les questions posées par l'examen programment leurs flashcards (pas de nouvelles cartes) ---
+
+    @Autowired
+    private com.learnai.flashcard.ReviewStateRepository reviewStates;
+
+    @Autowired
+    private com.learnai.flashcard.FlashcardRepository flashcards;
+
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongo;
+
+    private void clearReviewStates() {
+        reviewStates.deleteAll();
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(),
+                com.learnai.flashcard.FlashcardStateBackups.COLLECTION);
+    }
+
+    @Test
+    void theQuestionsAskedByAnExamScheduleTheirFlashcardsInsteadOfStayingNew() throws Exception {
+        clearReviewStates();
+        String course = "python-basics";
+        List<String> asked = load(course);
+        mvc.perform(post("/api/exams/" + course + "/attempts").cookie(Sessions.cookie(token))
+                        .header(com.learnai.user.LearnerTimeZones.HEADER, "Europe/Paris")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("answers", answersFor(course, asked, 4)))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passed").value(true));
+
+        // Une révision par question posée : juste = GOOD, fausse = AGAIN ; aucune ne consomme le plafond du jour.
+        Map<String, com.learnai.flashcard.ReviewState> byCard = new java.util.HashMap<>();
+        reviewStates.findByUserIdAndCourseIdIn(userId, List.of(course)).forEach(st -> byCard.put(st.cardId(), st));
+        assertThat(byCard.keySet()).containsExactlyInAnyOrderElementsOf(
+                asked.stream().map(q -> com.learnai.flashcard.Flashcard.idOf(course, q)).toList());
+        for (int i = 0; i < asked.size(); i++) {
+            com.learnai.flashcard.ReviewState st = byCard.get(com.learnai.flashcard.Flashcard.idOf(course, asked.get(i)));
+            assertThat(st.lastRating()).isEqualTo(i < 4 ? com.learnai.flashcard.Rating.GOOD
+                    : com.learnai.flashcard.Rating.AGAIN);
+            assertThat(st.introducedAt()).isNull();
+        }
+
+        // Le cours validé n'apporte en nouvelles cartes que celles jamais travaillées : banque - questions posées.
+        int cardsOfCourse = flashcards.findByCourseIdInAndRetiredAtIsNull(List.of(course)).size();
+        MvcResult due = mvc.perform(get("/api/reviews/due").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn();
+        com.fasterxml.jackson.databind.JsonNode deck = json.readTree(due.getResponse().getContentAsString());
+        int newCards = deck.get("newCount").asInt() + deck.get("newLaterCount").asInt();
+        assertThat(newCards).isEqualTo(cardsOfCourse - ExamDefinition.QUESTIONS_PER_ATTEMPT);
+        assertThat(newCards).isLessThan(deck.get("newPerDay").asInt());
+        deck.get("cards").forEach(c -> {
+            if (c.get("isNew").asBoolean()) {
+                assertThat(asked.stream().map(q -> com.learnai.flashcard.Flashcard.idOf(course, q)))
+                        .doesNotContain(c.get("id").asText());
+            }
+        });
+        clearReviewStates();
+    }
+
+    @Test
+    void anInvalidTimeZoneIsRejectedBeforeTheExamIsGraded() throws Exception {
+        clearReviewStates();
+        List<String> asked = load("python-basics");
+        mvc.perform(post("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token))
+                        .header(com.learnai.user.LearnerTimeZones.HEADER, "Mars/Olympus")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("answers", answersFor("python-basics", asked, 5)))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.timeZone").exists());
+        assertThat(attempts.findAll()).isEmpty();
+        assertThat(reviewStates.findByUserIdAndCourseIdIn(userId, List.of("python-basics"))).isEmpty();
+    }
 }

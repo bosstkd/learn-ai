@@ -8,6 +8,7 @@ import com.learnai.course.CourseLockedException;
 import com.learnai.course.CourseReadingProgress;
 import com.learnai.course.CourseReadingService;
 import com.learnai.course.CourseService;
+import com.learnai.course.ReadingAnchor;
 import com.learnai.progress.CourseValidation.UnlockedStep;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapResponse.StepView;
@@ -184,22 +185,32 @@ public class ProgressService {
      * {@code scroll} 0..100, null = haut de la section, alors effacé).
      */
     public CourseResume recordSection(String userId, String courseId, int section, Integer scroll) {
+        return recordSection(userId, courseId, section, scroll, null);
+    }
+
+    /**
+     * Comme {@link #recordSection(String, String, int, Integer)}, avec l'ancre de lecture (story #112 : bloc en haut
+     * de la fenêtre ; null = effacée).
+     */
+    public CourseResume recordSection(String userId, String courseId, int section, Integer scroll,
+                                      ReadingAnchor anchor) {
         RoadmapResponse roadmap = roadmapService.roadmapForCourse(userId, courseId);
         Status status = CourseService.requireAccessible(roadmap, courseId).course().status();
         CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section);
         CourseProgress previous;
         try {
-            previous = upsertLastSection(userId, courseId, section, scroll);
+            previous = upsertLastSection(userId, courseId, section, scroll, anchor);
         } catch (DuplicateKeyException e) {
-            previous = upsertLastSection(userId, courseId, section, scroll); // insertion concurrente
+            previous = upsertLastSection(userId, courseId, section, scroll, anchor); // insertion concurrente
         }
         activity.record(userId, ActivityKind.SECTION_READ); // story #29 : jour d'apprentissage
         boolean started = previous == null && status == Status.AVAILABLE;
         return new CourseResume(courseId, started ? Status.IN_PROGRESS : status, started, section,
-                reading.readSections(), reading.totalSections(), reading.allSectionsRead(), scroll);
+                reading.readSections(), reading.totalSections(), reading.allSectionsRead(), scroll, anchor);
     }
 
-    private CourseProgress upsertLastSection(String userId, String courseId, int section, Integer scroll) {
+    private CourseProgress upsertLastSection(String userId, String courseId, int section, Integer scroll,
+                                             ReadingAnchor anchor) {
         Instant now = clock.instant();
         Query query = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId));
         Update update = new Update()
@@ -213,6 +224,16 @@ public class ProgressService {
             update.unset("lastSectionScroll");
         } else {
             update.set("lastSectionScroll", scroll);
+        }
+        if (anchor == null) {
+            update.unset("lastSectionBlock").unset("lastSectionBlockKey").unset("lastSectionBlockOffset");
+        } else {
+            update.set("lastSectionBlock", anchor.block()).set("lastSectionBlockOffset", anchor.offset());
+            if (anchor.key() == null) {
+                update.unset("lastSectionBlockKey");
+            } else {
+                update.set("lastSectionBlockKey", anchor.key());
+            }
         }
         return mongo.findAndModify(query, update, FindAndModifyOptions.options().upsert(true).returnNew(false),
                 CourseProgress.class);
