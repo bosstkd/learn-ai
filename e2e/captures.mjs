@@ -5,15 +5,21 @@
 //   sinon (autre système, autres polices : la CI) la capture du passage est jointe au rapport et le test continue
 //   (annotation « capture-not-compared ») : une police différente déplacerait tout le texte sans être une régression.
 // E2E_SCREENSHOTS=off : aucune capture.
+// Story #123 : un jeu de références PAR ENVIRONNEMENT (E2E_SCREENSHOT_SET : `local` par défaut, `ci` en CI, chacun
+// avec son rendering.json) et mode strict (E2E_SCREENSHOTS_STRICT=1, CI) : voir capturePolicy.mjs.
 import { expect } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { captureAction, referenceSegments, renderingMismatchMessage, screenshotSet } from './capturePolicy.mjs'
 
 export const SCREENSHOTS = join(dirname(fileURLToPath(import.meta.url)), 'tests', '__screenshots__')
 export const MAX_DIFF_PIXEL_RATIO = 0.02
 const UPDATE = process.env.E2E_UPDATE_SCREENSHOTS === '1'
 const OFF = process.env.E2E_SCREENSHOTS === 'off'
+const STRICT = process.env.E2E_SCREENSHOTS_STRICT === '1'
+/** Jeu de références de cet environnement (story #123). */
+export const SCREENSHOT_SET = screenshotSet(process.env.E2E_SCREENSHOT_SET)
 
 /** Empreinte du rendu : version du navigateur, largeur mesurée de textes dans les polices de la charte, densité. */
 export async function renderingFingerprint(page) {
@@ -36,24 +42,28 @@ function readRendering(file) {
 /** Capture de référence `name` (groupe `group`) du projet courant ; voir l'en-tête pour la politique. */
 export async function captureScreen(page, testInfo, name, { group = 'charter', mask = [], fullPage = true } = {}) {
   if (OFF) return 'off'
-  const dir = join(SCREENSHOTS, group)
-  const file = join(dir, `${name}-${testInfo.project.name}.png`)
+  const segments = referenceSegments(SCREENSHOT_SET, group)
+  const dir = join(SCREENSHOTS, ...segments)
+  const fileName = `${name}-${testInfo.project.name}.png`
+  const file = join(dir, fileName)
   const renderingFile = join(dir, 'rendering.json')
   const current = await renderingFingerprint(page)
+  const recorded = readRendering(renderingFile)
   const options = { mask, fullPage, animations: 'disabled', caret: 'hide' }
-  if (UPDATE || !existsSync(file)) {
+  const action = captureAction({ update: UPDATE, referenceExists: existsSync(file), recorded, current, strict: STRICT })
+  if (action === 'record') {
     mkdirSync(dirname(file), { recursive: true })
     await page.screenshot({ ...options, path: file })
     writeFileSync(renderingFile, `${JSON.stringify(current, null, 2)}\n`)
-    testInfo.annotations.push({ type: 'capture-recorded', description: file })
+    testInfo.annotations.push({ type: 'capture-recorded', description: `${SCREENSHOT_SET}: ${file}` })
     return 'recorded'
   }
-  const recorded = readRendering(renderingFile)
-  if (recorded && JSON.stringify(recorded) === JSON.stringify(current)) {
-    await expect(page).toHaveScreenshot([group, `${name}-${testInfo.project.name}.png`], { ...options, maxDiffPixelRatio: MAX_DIFF_PIXEL_RATIO })
+  if (action === 'compare') {
+    await expect(page).toHaveScreenshot([...segments, fileName], { ...options, maxDiffPixelRatio: MAX_DIFF_PIXEL_RATIO })
     return 'compared'
   }
-  await testInfo.attach(`${name}-${testInfo.project.name}.png`, { body: await page.screenshot(options), contentType: 'image/png' })
-  testInfo.annotations.push({ type: 'capture-not-compared', description: `${name} : rendu différent de la machine de référence` })
+  await testInfo.attach(fileName, { body: await page.screenshot(options), contentType: 'image/png' })
+  if (action === 'fail') throw new Error(renderingMismatchMessage(SCREENSHOT_SET, recorded, current))
+  testInfo.annotations.push({ type: 'capture-not-compared', description: `${name} : rendu différent du jeu ${SCREENSHOT_SET}` })
   return 'attached'
 }

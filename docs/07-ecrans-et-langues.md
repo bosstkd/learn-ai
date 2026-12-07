@@ -45,7 +45,7 @@ Il n'existe pas d'écran « glossaire » : ce terme du backlog ne correspond à 
 
 ## Pseudo-langue allongée
 
-Pour vérifier qu'un texte plus long que l'anglais tient dans l'interface, la page de référence `/styleguide?lang=pseudo` (ou son bouton « Pseudo-language (+40%) ») passe toute l'interface chargée en pseudo-langue `en-XA` : chaque texte anglais est accentué, encadré « ⟦ ⟧ » et allongé d'au moins 40 % par des mots de remplissage (`frontend/src/pseudoLocale.js`). Elle n'existe que dans les environnements de test et cesse en quittant la page.
+Pour vérifier qu'un texte plus long que l'anglais tient dans l'interface, la page de référence `/styleguide?lang=pseudo` (ou son bouton « Pseudo-language (+40%) ») passe toute l'interface chargée en pseudo-langue `en-XA` : chaque texte anglais est accentué, encadré « ⟦ ⟧ » et allongé d'au moins 40 % par des mots de remplissage (`frontend/src/pseudoLocale.js`). Les écrans ouverts ensuite (chargés à la demande) sont eux aussi en pseudo-langue : leurs textes anglais sont transformés à leur arrivée. Elle n'existe que dans les environnements de test et cesse en quittant la page.
 
 ## Contrôles automatiques
 

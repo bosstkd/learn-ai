@@ -5,7 +5,7 @@
 // Activable EN TEST seulement : utilisée par la page de référence /styleguide (route absente des builds de
 // production, voir src/router/index.js) via ?lang=pseudo ou son bouton « Pseudo-language ». Ce module n'est jamais
 // importé par le bundle d'entrée.
-import { catalog, i18n, setLocale, setLocaleMessages } from './i18n'
+import { deriveLocale, i18n, setLocale } from './i18n'
 
 /** Code de la pseudo-langue (convention : en-XA = anglais allongé et accentué). */
 export const PSEUDO_LOCALE = 'en-XA'
@@ -39,9 +39,12 @@ export function pseudoCatalog(messages) {
   return Object.fromEntries(Object.entries(messages).map(([key, text]) => [key, pseudoText(text)]))
 }
 
-/** Active la pseudo-langue : textes anglais chargés à cet instant (entrée + écrans déjà importés), transformés. */
+/**
+ * Active la pseudo-langue : textes anglais chargés (entrée + écrans déjà importés), transformés ; story #123 : langue
+ * DÉRIVÉE (i18n.js deriveLocale), les textes d'un écran importé ensuite sont transformés à leur arrivée.
+ */
 export function enablePseudoLocale() {
-  setLocaleMessages(PSEUDO_LOCALE, pseudoCatalog(catalog('en')))
+  deriveLocale(PSEUDO_LOCALE, pseudoCatalog)
   i18n.global.locale.value = PSEUDO_LOCALE
   if (typeof document !== 'undefined') document.documentElement.lang = PSEUDO_LOCALE
   return PSEUDO_LOCALE

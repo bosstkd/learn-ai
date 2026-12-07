@@ -1,6 +1,6 @@
 // Story #119 : pseudo-langue allongée (src/pseudoLocale.js), activable en test par la page /styleguide.
 import { afterEach, describe, expect, it } from 'vitest'
-import { catalog, currentLocale, setLocale, t } from '../src/i18n'
+import { catalog, currentLocale, registerMessages, setLocale, t } from '../src/i18n'
 import { PSEUDO_EXPANSION, PSEUDO_LOCALE, disablePseudoLocale, enablePseudoLocale, isPseudoLocale, pseudoCatalog, pseudoText } from '../src/pseudoLocale'
 
 describe('pseudo-language', () => {
@@ -37,5 +37,24 @@ describe('pseudo-language', () => {
     expect(disablePseudoLocale('fr')).toBe('fr')
     expect(isPseudoLocale()).toBe(false)
     expect(t('nav.logout')).toBe(catalog('fr')['nav.logout'])
+  })
+  // Story #123 : un écran dont les textes arrivent APRÈS l'activation (import paresseux) est lui aussi en pseudo-langue
+  it('also transforms the texts of a screen loaded after it was enabled', async () => {
+    enablePseudoLocale()
+    registerMessages('pseudo-later', { 'pseudoLater.title': 'Opened afterwards {name}' }, { fr: () => Promise.resolve({ 'pseudoLater.title': 'Ouvert après {name}' }) })
+    expect(t('pseudoLater.title', { name: 'Ada' })).toBe(pseudoText('Opened afterwards {name}').replace('{name}', 'Ada'))
+    expect(catalog(PSEUDO_LOCALE)['pseudoLater.title']).toBe(pseudoText('Opened afterwards {name}'))
+    // un vrai écran paresseux, importé après coup (module neuf)
+    const { vi } = await import('vitest')
+    vi.resetModules()
+    const i18n = await import('../src/i18n')
+    const pseudo = await import('../src/pseudoLocale')
+    pseudo.enablePseudoLocale()
+    expect(i18n.catalog(pseudo.PSEUDO_LOCALE)['exam.kicker']).toBeUndefined()
+    await import('../src/examMessages')
+    const english = i18n.catalog('en')['exam.kicker']
+    expect(english).toBeTruthy()
+    expect(i18n.t('exam.kicker')).toBe(pseudoText(english))
+    pseudo.disablePseudoLocale('en')
   })
 })

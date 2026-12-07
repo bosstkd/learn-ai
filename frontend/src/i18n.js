@@ -165,11 +165,32 @@ const screens = new Map()
 /** Chargements en cours (clé `langue:partie`). */
 const inflight = new Map()
 
+/**
+ * Story #123 : langues DÉRIVÉES de l'anglais (pseudo-langue de test) : langue -> transformation (pure) d'un catalogue
+ * plat. Tout texte anglais ajouté ENSUITE (écran paresseux importé après l'activation) y est transformé aussi : un
+ * écran ouvert après coup n'affiche plus ses textes anglais.
+ */
+const derivedLocales = new Map()
+
 /** Ajoute des textes à une langue (`part` = partie de catalogue désormais chargée). */
 export function addMessages(lang, messages, part) {
   texts[lang] = { ...(texts[lang] ?? {}), ...messages }
   composer.mergeLocaleMessage(lang, messageFunctions(messages))
   if (part) (loadedParts[lang] ??= new Set()).add(part)
+  if (lang === DEFAULT_LOCALE) {
+    for (const [derived, transform] of derivedLocales) addMessages(derived, transform(messages), part)
+  }
+}
+
+/**
+ * Langue dérivée de l'anglais (story #123) : catalogue = `transform(textes anglais chargés)`, puis tenu à jour à
+ * chaque ajout de textes anglais (addMessages). Renvoie `lang`.
+ */
+export function deriveLocale(lang, transform) {
+  derivedLocales.set(lang, transform)
+  setLocaleMessages(lang, transform(catalog(DEFAULT_LOCALE)))
+  loadedParts[lang] = new Set(loadedParts[DEFAULT_LOCALE])
+  return lang
 }
 
 /** Remplace tout le catalogue d'une langue (pseudo-langue de test, src/pseudoLocale.js). */

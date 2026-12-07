@@ -11,6 +11,8 @@ import { gzipSync } from 'node:zlib'
 // Story #122 : catalogue français chargé à la demande (entrée et écrans), vue-i18n 11 (+4 kB par rapport à la v9),
 // page roadmap paresseuse => entrée ~94,2 kB, page de cours ~71,1 kB (UiBadge, partagé avec la roadmap, compté). Limites inchangées, mais une marge de l'entrée inférieure
 // à MARGIN_WARNING_KB est signalée (avertissement) : à surveiller quand l'entrée grossit.
+// Story #123 : cœur de highlight.js chargé à la demande (seulement si un bloc de code a un langage connu) => page de
+// cours ~62,8 kB (marge ~9 kB) ; une marge de la page de cours inférieure à MARGIN_WARNING_KB est signalée aussi.
 const LIMITS = { courseViewGzipKb: 72, entryGzipKb: 100 }
 const MARGIN_WARNING_KB = 3
 const warnings = []
@@ -67,13 +69,19 @@ if (course) {
   if (code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
   if (!code.includes('math_inline')) errors.push(`${course} does not contain the formula detection rules`)
   if (code.includes('nonlocal')) errors.push(`${course} embeds the Python highlighting language`)
+  if (code.includes('highlightAuto')) errors.push(`${course} embeds the highlight.js core (load it on demand, src/markdown.js)`)
   for (const catalog of FRENCH_CATALOGS) {
     const leaked = lazyTexts(catalog).filter((text) => code.includes(text))
     if (leaked.length) errors.push(`${course} embeds ${leaked.length} French text(s) of ${catalog}, e.g. "${leaked[0]}"`)
   }
   const size = loaded.reduce((sum, f) => sum + gzipKb(f), 0)
   if (size > LIMITS.courseViewGzipKb) errors.push(`${course} is ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb})`)
-  console.log(`${loaded.join(' + ')}: ${loaded.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)} bytes, ${size.toFixed(1)} kB gzip`)
+  else if (LIMITS.courseViewGzipKb - size < MARGIN_WARNING_KB) {
+    warnings.push(`${course}: margin ${(LIMITS.courseViewGzipKb - size).toFixed(1)} kB below ${MARGIN_WARNING_KB} kB, load the next addition on demand`)
+  }
+  console.log(`${loaded.join(' + ')}: ${loaded.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)} bytes, ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb}, margin ${(LIMITS.courseViewGzipKb - size).toFixed(1)} kB)`)
+  const cores = files.filter((f) => f.endsWith('.js') && readFileSync(join(dir, f), 'utf8').includes('highlightAuto'))
+  if (cores.length !== 1 || loaded.includes(cores[0])) errors.push(`expected the highlight.js core in one separate chunk, found ${cores.join(', ') || 'none'}`)
 }
 if (katex && !readFileSync(join(dir, katex), 'utf8').includes('KaTeX parse error')) errors.push(`${katex} does not contain KaTeX`)
 if (!entry) errors.push('entry chunk not found')

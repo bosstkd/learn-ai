@@ -478,3 +478,55 @@ print(json.dumps(out))
     }
   })
 })
+
+// Story #123 : captures de référence comparées EN CI : jeu de références propre à chaque environnement de rendu
+// (e2e/capturePolicy.mjs, sans dépendance), mode strict en CI, réenregistrement à la demande.
+describe('captures de référence par environnement (story #123)', async () => {
+  const { captureAction, referenceSegments, renderingMismatchMessage, screenshotSet, DEFAULT_SET } = await import('../e2e/capturePolicy.mjs')
+  const { parse } = await import('yaml')
+  const local = { browser: '143.0.7499.4', fonts: [241.47, 269.72, 1] }
+  const ci = { browser: '143.0.7499.4', fonts: [238.1, 270.5, 1] }
+
+  test('chaque jeu a son dossier : local = dossiers historiques, ci = __screenshots__/ci/<groupe>', () => {
+    assert.equal(screenshotSet(undefined), DEFAULT_SET)
+    assert.equal(screenshotSet(' '), 'local')
+    assert.equal(screenshotSet('ci'), 'ci')
+    assert.throws(() => screenshotSet('../x'), /E2E_SCREENSHOT_SET invalide/)
+    assert.deepEqual(referenceSegments('local', 'charter'), ['charter'])
+    assert.deepEqual(referenceSegments('ci', 'charter'), ['ci', 'charter'])
+  })
+
+  test('décision : comparée si le rendu est celui du jeu ; en CI (strict) un autre rendu fait échouer au lieu de joindre', () => {
+    assert.equal(captureAction({ off: true, referenceExists: true, recorded: local, current: local }), 'off')
+    assert.equal(captureAction({ referenceExists: false, recorded: null, current: ci, strict: true }), 'record', 'amorçage du jeu')
+    assert.equal(captureAction({ update: true, referenceExists: true, recorded: local, current: ci, strict: true }), 'record')
+    assert.equal(captureAction({ referenceExists: true, recorded: ci, current: { ...ci }, strict: true }), 'compare')
+    assert.equal(captureAction({ referenceExists: true, recorded: local, current: ci }), 'attach')
+    assert.equal(captureAction({ referenceExists: true, recorded: local, current: ci, strict: true }), 'fail')
+    assert.equal(captureAction({ referenceExists: true, recorded: null, current: ci, strict: true }), 'fail', 'empreinte absente')
+    assert.match(renderingMismatchMessage('ci', local, ci), /E2E_UPDATE_SCREENSHOTS=1 E2E_SCREENSHOT_SET=ci/)
+  })
+
+  test('les captures de la charte passent par cette politique, avec un rendering.json par jeu', () => {
+    const captures = read('e2e/captures.mjs')
+    assert.match(captures, /from '\.\/capturePolicy\.mjs'/)
+    assert.match(captures, /E2E_SCREENSHOT_SET/)
+    assert.match(captures, /E2E_SCREENSHOTS_STRICT === '1'/)
+    assert.match(captures, /toHaveScreenshot\(\[\.\.\.segments, fileName\]/)
+    assert.match(read('e2e/playwright.config.mjs'), /snapshotPathTemplate: '\{testDir\}\/__screenshots__\/\{arg\}\{ext\}'/)
+    assert.ok(JSON.parse(read('e2e/tests/__screenshots__/charter/rendering.json')).browser, 'jeu local présent')
+  })
+
+  test('CI : jeu « ci », mode strict, système figé, réenregistrement manuel et artefact du jeu', () => {
+    const workflow = parse(read('.github/workflows/ci.yml'))
+    const job = workflow.jobs.e2e
+    assert.equal(job['runs-on'], 'ubuntu-24.04', 'polices du système figées')
+    assert.equal(job.env.E2E_SCREENSHOT_SET, 'ci')
+    assert.equal(job.env.E2E_SCREENSHOTS_STRICT, '1')
+    assert.match(job.env.E2E_UPDATE_SCREENSHOTS, /inputs\.update_screenshots == 'true' && '1' \|\| '0'/)
+    assert.equal(workflow.on.workflow_dispatch.inputs.update_screenshots.type, 'boolean')
+    const upload = job.steps.find((s) => s.with?.name === 'e2e-screenshot-references-ci')
+    assert.equal(upload.with.path, 'e2e/tests/__screenshots__/ci')
+    assert.equal(upload.if, 'always()')
+  })
+})

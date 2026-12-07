@@ -26,11 +26,17 @@ describe('lazy loading of KaTeX and highlighting languages', () => {
   it('loads nothing for plain prose, then only what a section uses', async () => {
     vi.resetModules()
     const fresh = await import('../src/markdown')
-    expect(fresh.loadedFeatures()).toEqual({ math: false, languages: [] })
+    expect(fresh.loadedFeatures()).toEqual({ math: false, highlighter: false, languages: [] })
+
+    // story #123 : ni le cœur de highlight.js pour de la prose, ni pour un bloc sans langage connu
+    await fresh.prepareMarkdown('Only prose.\n\n    indented block\n\n```cobol\nX\n```')
+    expect(fresh.loadedFeatures()).toEqual({ math: false, highlighter: false, languages: [] })
+    expect(fresh.renderMarkdown('```bash\necho 1\n```')).toContain('<code class="language-bash">echo 1')
 
     const html = await fresh.prepareMarkdown('Plain text with `$HOME` in code.\n\n```bash\necho $PATH\n```')
     expect(html).not.toContain('katex')
-    expect(fresh.loadedFeatures()).toEqual({ math: false, languages: ['bash'] })
+    expect(html).toContain('hljs-built_in')
+    expect(fresh.loadedFeatures()).toEqual({ math: false, highlighter: true, languages: ['bash'] })
 
     await fresh.prepareMarkdown('Formula $x^2$')
     expect(fresh.loadedFeatures().math).toBe(true)

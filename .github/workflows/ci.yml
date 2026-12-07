@@ -6,6 +6,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Story #123 : lancement manuel ; « update_screenshots » réenregistre le jeu de captures de référence de la CI
+  # (e2e/tests/__screenshots__/ci/, artefact e2e-screenshot-references-ci, à relire puis committer).
+  workflow_dispatch:
+    inputs:
+      update_screenshots:
+        description: Réenregistrer les captures de référence de la CI
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -172,10 +180,17 @@ jobs:
   e2e:
     name: Navigateur de bout en bout (Playwright)
     needs: [backend, frontend, deployment]
-    runs-on: ubuntu-latest
+    # Story #123 : système FIGÉ (polices installées par « playwright install --with-deps ») : le rendu reste celui du
+    # jeu de captures de référence de la CI ; un changement d'image fait échouer la comparaison (mode strict).
+    runs-on: ubuntu-24.04
     env:
       MONGO_IMAGE: mongo:7
       COMPOSE_FILES: -f docker-compose.yml -f e2e/docker-compose.e2e.yml
+      # Story #123 : captures comparées au jeu de références PROPRE à la CI (e2e/tests/__screenshots__/ci/) ; jeu
+      # absent => enregistré (artefact) ; rendu différent du jeu => échec avec la marche à suivre.
+      E2E_SCREENSHOT_SET: ci
+      E2E_SCREENSHOTS_STRICT: "1"
+      E2E_UPDATE_SCREENSHOTS: ${{ github.event.inputs.update_screenshots == 'true' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -195,14 +210,22 @@ jobs:
           E2E_STACK: docker
           E2E_BASE_URL: https://localhost
         run: bash scripts/e2e.sh
-      # Story #120 : captures des écrans de la charte (jointes quand le rendu de la CI diffère de la machine de
-      # référence, ou différences en cas d'échec) et traces Playwright.
+      # Story #120/#123 : différences des captures en cas d'échec et traces Playwright.
       - name: Captures et traces Playwright
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results
           path: e2e/test-results
+          if-no-files-found: ignore
+      # Story #123 : jeu de captures de référence de la CI (enregistré s'il manquait ou sur demande) : à committer
+      # dans e2e/tests/__screenshots__/ci/ après relecture pour que les passages suivants le comparent.
+      - name: Captures de référence de la CI
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshot-references-ci
+          path: e2e/tests/__screenshots__/ci
           if-no-files-found: ignore
       # scripts/e2e.sh affiche les journaux de la pile en cas d'échec puis l'arrête (down -v).
       - name: Arrêt

@@ -38,7 +38,7 @@ const styleguideRoutes = STYLEGUIDE_ENABLED
   : []
 /**
  * Story #120 : mêmes environnements de TEST : `window.__learnaiPseudoLocale()` passe l'écran AFFICHÉ en pseudo-langue
- * allongée de 40 % (src/pseudoLocale.js, textes déjà chargés de l'écran), pour les tests Playwright de mise en page
+ * allongée de 40 % (src/pseudoLocale.js, textes de l'écran, et story #123 ceux des écrans ouverts ensuite), pour les tests Playwright de mise en page
  * (e2e/tests/charter.spec.mjs). Absent des builds de production (constante fausse => code retiré).
  */
 if (STYLEGUIDE_ENABLED && typeof window !== 'undefined') {
