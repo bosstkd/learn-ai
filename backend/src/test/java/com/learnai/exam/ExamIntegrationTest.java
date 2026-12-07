@@ -389,7 +389,12 @@ class ExamIntegrationTest {
         List<String> shown = new ArrayList<>();
         latest.at("/exam/questions").forEach(q -> shown.add(q.get("id").asText()));
         assertThat(shown).containsExactlyElementsOf(asked);
-        assertThat(latest.at("/exam/questions/0/options").size()).isPositive();
+        // options servies pour les questions à choix (l'ordre est tiré au hasard : la 1re peut être à réponse courte)
+        List<Integer> optionCounts = new ArrayList<>();
+        latest.at("/exam/questions").forEach(q -> {
+            if (!"SHORT_ANSWER".equals(q.path("type").asText())) optionCounts.add(q.path("options").size());
+        });
+        assertThat(optionCounts).isNotEmpty().allSatisfy(n -> assertThat(n).isPositive());
         assertThat(latest.at("/exam/courseTitle").asText()).isNotBlank();
         assertThat(latest.at("/result/corrections")).isEqualTo(graded.get("corrections"));
         assertThat(latest.at("/result/correct").asInt()).isEqualTo(2);

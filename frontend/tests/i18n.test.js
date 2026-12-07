@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse } from 'vue/compiler-sfc'
-import { DEFAULT_LOCALE, messages, setLocale, t, tn } from '../src/i18n'
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, browserLocale, catalog, missingKeys, resolveLocale, setLocale, t, tn } from '../src/i18n'
 // Catalogue des écrans d'administration (chargé à la demande) : ajouté comme dans l'application.
 import '../src/adminMessages'
 import { learningMessages } from '../src/learningMessages'
@@ -11,8 +11,10 @@ import { accountMessages } from '../src/accountMessages'
 import { examMessages } from '../src/examMessages'
 import { adminMessages } from '../src/adminMessages'
 
-// Lettres accentuées ou ligaturées : absentes d'une interface en anglais.
+// Lettres accentuées ou ligaturées : absentes du catalogue anglais et des gabarits.
 const NON_ENGLISH = /[À-ÖØ-öø-ÿŒœ]/
+// Noms des langues écrits dans leur propre langue (sélecteur) : identiques dans tous les catalogues.
+const ENDONYMS = ['language.name.fr', 'language.name.en']
 
 const SRC = join(__dirname, '../src')
 
@@ -103,13 +105,38 @@ describe('i18n', () => {
 
   it('fails loudly on a missing key and ignores an unknown locale', () => {
     expect(() => t('nope')).toThrow('Missing translation: nope')
+    // le gestionnaire « missing » l'a aussi noté : tests/setup.js ferait échouer ce test s'il n'était pas attendu
+    expect(missingKeys.splice(0)).toEqual(['en:nope'])
     expect(setLocale('xx')).toBe('en')
   })
 
+  it('switches to French without reloading and sets the lang attribute of the page', () => {
+    expect(setLocale('fr')).toBe('fr')
+    expect(document.documentElement.lang).toBe('fr')
+    expect(t('validation.passwordTooLong', { max: 72 })).toBe('Le mot de passe ne doit pas dépasser 72 caractères.')
+    expect(tn('course.sections', 2)).toBe('2 sections')
+    // texte demandé dans une autre langue que la langue active (message affiché dans la langue précédente)
+    expect(t('language.accountApplied', { name: 'English' }, 'en')).toBe('Your account language was applied: English.')
+    setLocale('en')
+    expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('resolves the language: profile, then local choice, then browser, then English', () => {
+    expect(resolveLocale({ profile: 'en', stored: 'fr', browser: 'fr' })).toBe('en')
+    expect(resolveLocale({ profile: null, stored: 'fr', browser: 'en' })).toBe('fr')
+    expect(resolveLocale({ profile: 'de', stored: null, browser: 'fr' })).toBe('fr')
+    expect(resolveLocale({})).toBe('en')
+    expect(browserLocale('fr-CA')).toBe('fr')
+    expect(browserLocale('FR')).toBe('fr')
+    expect(browserLocale('en-GB')).toBe('en')
+    expect(browserLocale('de-DE')).toBe('en')
+    expect(browserLocale(undefined)).toBe('en')
+  })
+
   it('every catalog has the same keys as the English one', () => {
-    const reference = Object.keys(messages[DEFAULT_LOCALE]).sort()
-    for (const [locale, catalog] of Object.entries(messages)) {
-      expect(Object.keys(catalog).sort(), locale).toEqual(reference)
+    const reference = Object.keys(catalog(DEFAULT_LOCALE)).sort()
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(Object.keys(catalog(locale)).sort(), locale).toEqual(reference)
     }
   })
 
@@ -120,7 +147,7 @@ describe('i18n', () => {
   })
 
   it('the English catalog is written in English only', () => {
-    for (const [key, text] of Object.entries(messages.en)) {
+    for (const [key, text] of Object.entries(catalog('en')).filter(([k]) => !ENDONYMS.includes(k))) {
       expect(NON_ENGLISH.test(text), key).toBe(false)
     }
   })
@@ -167,9 +194,9 @@ describe('i18n', () => {
   it('every key used by the code exists in the English catalog, and every catalog key is used', () => {
     const { keys, dynamic } = usedKeys()
     expect(dynamic, 'keys must be literal').toEqual([])
-    const catalog = Object.keys(messages[DEFAULT_LOCALE])
-    expect([...keys].filter((k) => !catalog.includes(k)).sort(), 'missing keys').toEqual([])
-    expect(catalog.filter((k) => !keys.has(k)).sort(), 'unused keys').toEqual([])
+    const known = Object.keys(catalog(DEFAULT_LOCALE))
+    expect([...keys].filter((k) => !known.includes(k)).sort(), 'missing keys').toEqual([])
+    expect(known.filter((k) => !keys.has(k)).sort(), 'unused keys').toEqual([])
   })
 
   // Story #114 : le bundle d'entrée est proche de sa limite ; les textes des écrans chargés à la demande vivent dans
@@ -214,8 +241,8 @@ describe('i18n', () => {
       const offenders = []
       for (const file of sourceFiles(SRC, ['.js', '.vue']).filter((f) => !/(i18n|Messages)\.js$/.test(f))) {
         const source = readFileSync(file, 'utf8')
-        for (const [name, catalog] of Object.entries(LAZY_CATALOGS)) {
-          const keys = new Set(Object.keys(catalog.en).map((k) => k.replace(/\.(one|other)$/, '')))
+        for (const [name, lazy] of Object.entries(LAZY_CATALOGS)) {
+          const keys = new Set(Object.keys(lazy.en).map((k) => k.replace(/\.(one|other)$/, '')))
           const used = [...source.matchAll(/(?<![\w.$])tn?\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]).filter((k) => keys.has(k))
           const allowed = RUNTIME_ONLY_USERS[rel(file)] ?? []
           const unexplained = used.filter((k) => !allowed.some((prefix) => k.startsWith(prefix)))

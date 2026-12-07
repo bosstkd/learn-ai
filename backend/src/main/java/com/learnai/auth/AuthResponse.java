@@ -8,11 +8,19 @@ import java.time.Instant;
  */
 public record AuthResponse(UserView user, Instant expiresAt) {
 
-    /** {@code admin} (story #102) : compte administrateur ({@code ADMIN_EMAILS}), affiche l'écran « Admin ». */
-    public record UserView(String id, String email, boolean admin) {
+    /**
+     * {@code admin} (story #102) : compte administrateur ({@code ADMIN_EMAILS}), affiche l'écran « Admin ».
+     * {@code locale} (story #116) : langue de l'interface enregistrée sur le compte ({@code fr}|{@code en}), toujours
+     * présente dans le JSON ({@code null} = jamais choisie) ; le front l'applique à la connexion.
+     */
+    public record UserView(String id, String email, boolean admin, String locale) {
 
         public UserView(String id, String email) {
-            this(id, email, false);
+            this(id, email, false, null);
+        }
+
+        public UserView(String id, String email, boolean admin) {
+            this(id, email, admin, null);
         }
     }
 

@@ -371,3 +371,16 @@ export function skipSectionRecall(courseId, section, questionIds) {
     method: 'POST', body: JSON.stringify({ questionIds })
   })
 }
+
+/**
+ * Langue de l'interface du compte connecté (story #116) : PATCH /api/me/locale {locale: 'fr'|'en'} => {locale}.
+ * 400 errors{locale} si la langue n'est pas prise en charge.
+ */
+export function saveLocale(locale) {
+  return request('me/locale', { method: 'PATCH', body: JSON.stringify({ locale }) })
+}
+
+/** Utilisateur connecté : {id, email, admin, locale} (locale null tant qu'aucune langue n'est enregistrée). */
+export function getMe() {
+  return request('me')
+}

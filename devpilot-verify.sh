@@ -59,6 +59,7 @@ fi
 echo "== Frontend : installation, tests (Vitest) et build (Vite) =="
 cd "$ROOT/frontend"
 npm ci --no-audit --no-fund
+npm run check:locales
 npm test
 BASE_HREF=/test/learn-ai/ npm run build
 npm run check:bundle

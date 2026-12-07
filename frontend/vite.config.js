@@ -14,11 +14,26 @@ function normalizeBase(value) {
 
 const apiProxy = { '/api': process.env.API_PROXY_TARGET || 'http://localhost:8080' }
 
+// Story #116 : build « runtime » de vue-i18n (sans compilateur de messages ni `new Function`) ; src/i18n.js fournit
+// un compilateur minimal (`{nom}`). Partout (dev, tests, build) pour un comportement identique.
+const VUE_I18N_RUNTIME = fileURLToPath(new URL('./node_modules/vue-i18n/dist/vue-i18n.runtime.esm-bundler.js', import.meta.url))
+
 export default defineConfig(({ command }) => ({
   // Story #115 : en build, @vue/devtools-api (importé par Pinia, inutilisé en production) -> module vide.
-  resolve: command === 'build'
-    ? { alias: { '@vue/devtools-api': fileURLToPath(new URL('./devtoolsApiStub.mjs', import.meta.url)) } }
-    : {},
+  resolve: {
+    alias: {
+      'vue-i18n': VUE_I18N_RUNTIME,
+      ...(command === 'build' ? { '@vue/devtools-api': fileURLToPath(new URL('./devtoolsApiStub.mjs', import.meta.url)) } : {})
+    }
+  },
+  // Options de compilation de vue-i18n : API de composition seule, pas d'outils de développement en production.
+  define: {
+    __VUE_I18N_FULL_INSTALL__: false,
+    __VUE_I18N_LEGACY_API__: false,
+    __INTLIFY_PROD_DEVTOOLS__: false,
+    __INTLIFY_JIT_COMPILATION__: false,
+    __INTLIFY_DROP_MESSAGE_COMPILER__: true
+  },
   base: normalizeBase(process.env.BASE_HREF),
   plugins: [vue(), highlightLanguages(), mathRules()],
   build: {
@@ -42,6 +57,8 @@ export default defineConfig(({ command }) => ({
     environment: 'jsdom',
     include: ['tests/**/*.test.js'],
     // Cookie CSRF déjà posé (comme après la première réponse de l'API) : pas d'appel GET /api/auth/csrf imprévu.
-    setupFiles: ['tests/setup.js']
+    setupFiles: ['tests/setup.js'],
+    // avertissement unique de vue-i18n sur le compilateur de messages personnalisé (voulu, src/i18n.js)
+    onConsoleLog: (log) => !log.includes('Custom Message Compiler')
   }
 }))

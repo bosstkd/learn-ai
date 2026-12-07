@@ -22,23 +22,23 @@ export function expiresIn(seconds = 24 * 3600) {
 }
 
 /** Réponse de POST /api/auth/login ou /register (le JWT est dans le cookie HttpOnly, pas dans le corps). */
-export function authResponse(user = { id: 'u1', email: 'ada@example.com' }, seconds = 7 * 24 * 3600) {
+export function authResponse(user = { id: 'u1', email: 'ada@example.com', locale: 'en' }, seconds = 7 * 24 * 3600) {
   return { user, expiresAt: expiresIn(seconds) }
 }
 
 /** Session locale déjà ouverte (ce que garde le front : utilisateur + expiration). */
-export function loginAs(user = { id: 'u1', email: 'ada@example.com' }, seconds = 24 * 3600) {
+export function loginAs(user = { id: 'u1', email: 'ada@example.com', locale: 'en' }, seconds = 24 * 3600) {
   localStorage.setItem('learnai.session', JSON.stringify({ user, expiresAt: expiresIn(seconds) }))
 }
 
 /** Nouvelle instance Pinia (relit le localStorage) + routeur en mémoire, puis monte l'App. */
-export async function mountAt(path) {
+export async function mountAt(path, options = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createAppRouter(createMemoryHistory(), pinia)
   router.push(path)
   await router.isReady()
-  const wrapper = mount(App, { global: { plugins: [pinia, router] } })
+  const wrapper = mount(App, { global: { plugins: [pinia, router] }, ...options })
   return { wrapper, router, auth: useAuthStore(pinia) }
 }
 

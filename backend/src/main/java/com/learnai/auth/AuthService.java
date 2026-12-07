@@ -243,7 +243,8 @@ public class AuthService {
     }
 
     private AuthResponse.UserView view(User user) {
-        return new AuthResponse.UserView(user.getId(), user.getEmail(), admins.isAdmin(user.getEmail()));
+        return new AuthResponse.UserView(user.getId(), user.getEmail(), admins.isAdmin(user.getEmail()),
+                com.learnai.user.UserLocales.isSupported(user.getLocale()) ? user.getLocale() : null);
     }
 
     static String normalizeEmail(String email) {

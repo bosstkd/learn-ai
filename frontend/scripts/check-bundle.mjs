@@ -6,13 +6,15 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 // Story #115 : entrée ~75 kB gzip (outils de développement Vue retirés du build, API d'administration à part).
-const LIMITS = { courseViewGzipKb: 70, entryGzipKb: 90 }
+// Story #116 : + vue-i18n (build runtime, ~14 kB gzip) et les textes français (~3 kB) => entrée ~93 kB, page de cours
+// ~70,6 kB (catalogue français du cours) : limites relevées à 100 / 72.
+const LIMITS = { courseViewGzipKb: 72, entryGzipKb: 100 }
 // Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
-const LAZY_CATALOGS = ['src/adminMessages.js', 'src/learningMessages.js', 'src/examMessages.js', 'src/accountMessages.js']
+// Story #116 : catalogues JSON src/locales/<écran>/{en,fr}.json (importés par src/*Messages.js).
+const LAZY_CATALOGS = ['admin', 'learning', 'exam', 'account'].flatMap((d) => ['en', 'fr'].map((l) => `src/locales/${d}/${l}.json`))
 /** Textes assez longs pour être caractéristiques (les plus courts, « Save »…, existent aussi ailleurs). */
 function lazyTexts(file) {
-  const source = readFileSync(file, 'utf8')
-  return [...source.matchAll(/^\s+'[\w.]+': '((?:\\.|[^'\\])*)',?$/gm)].map((m) => m[1].replace(/\\'/g, "'"))
+  return Object.values(JSON.parse(readFileSync(file, 'utf8')))
     .filter((text) => text.length >= 25 && !text.includes('{'))
 }
 const dir = join(process.argv[2] || 'dist', 'assets')

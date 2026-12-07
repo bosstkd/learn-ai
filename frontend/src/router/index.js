@@ -5,6 +5,8 @@ import RoadmapView from '../views/RoadmapView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
+import { useLocaleStore } from '../stores/locale'
+import { LOCALE_STORAGE_KEY } from '../i18n'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
@@ -77,6 +79,11 @@ function syncSessionAcrossTabs(router, pinia) {
   if (typeof window === 'undefined') return
   if (storageListener) window.removeEventListener('storage', storageListener)
   storageListener = (event) => {
+    // Langue choisie dans un autre onglet (story #116) : appliquée ici aussi, sans rechargement.
+    if (event.key === LOCALE_STORAGE_KEY) {
+      useLocaleStore(pinia).syncFromStorage(event.newValue)
+      return
+    }
     if (event.key !== STORAGE_KEY && event.key !== null) return // null : localStorage.clear()
     const change = useAuthStore(pinia).syncFromStorage()
     const current = router.currentRoute.value

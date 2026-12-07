@@ -8,15 +8,9 @@
 // - E2E_WARMUP mesure(s) d'échauffement écartée(s) (JIT, caches du backend), puis E2E_RUNS mesures : c'est la
 //   MÉDIANE qui doit rester sous 2 s (une mesure isolée ralentie par un runner chargé ne fait pas échouer).
 import { test, expect } from '@playwright/test'
-import { execSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { median } from '../stats.mjs'
+import { PASSWORD, registerAccount } from '../support.mjs'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
-const LOGS_CMD = process.env.E2E_LOGS_CMD
-  ?? 'docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml logs --no-color backend'
 const MODULES = 100
 const MAX_MS = 2000
 const RUNS = Number(process.env.E2E_RUNS ?? 5)
@@ -27,52 +21,12 @@ const NETWORK = {
   downloadKbps: Number(process.env.E2E_DOWNLOAD_KBPS ?? 10_000),
   uploadKbps: Number(process.env.E2E_UPLOAD_KBPS ?? 5_000)
 }
-const PASSWORD = 'e2e-password-' + Date.now()
 // Recette de livraison (E2E_STACK=remote, scripts/e2e.sh) : application DÉJÀ déployée (E2E_BASE_URL), compte actif
 // existant fourni par l'opérateur (E2E_EMAIL/E2E_PASSWORD, jamais écrits dans le dépôt) ; seul le test de copie
 // tourne (pas de journal du backend pour lire un lien de vérification, pas de roadmap de 100 modules).
 const REMOTE = process.env.E2E_STACK === 'remote'
-
-/** Preuve de travail d'inscription (comme le navigateur) : SHA-256(challenge:nonce) avec `difficulty` bits à zéro. */
-function solve(challenge, difficulty) {
-  for (let nonce = 0; ; nonce++) {
-    const hash = createHash('sha256').update(`${challenge}:${nonce}`).digest()
-    let bits = 0
-    for (const byte of hash) {
-      if (byte === 0) { bits += 8; continue }
-      bits += Math.clz32(byte) - 24
-      break
-    }
-    if (bits >= difficulty) return String(nonce)
-  }
-}
-
-/** Jeton du lien de vérification écrit dans le journal du backend (MAIL_HOST vide). */
-function verificationToken(email) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const logs = execSync(LOGS_CMD, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    const line = logs.split('\n').reverse().find((l) => l.includes(email) && l.includes('token='))
-    const token = line && /token=([A-Za-z0-9_-]+)/.exec(line)?.[1]
-    if (token) return token
-    execSync('sleep 0.5')
-  }
-  throw new Error(`verification link for ${email} not found in the backend logs`)
-}
-
-/** Compte actif créé par l'API (inscription avec preuve de travail puis vérification de l'email). */
-async function registerAccount(request) {
-  const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`
-  // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
-  const csrf = await (await request.get('api/auth/csrf')).json()
-  const headers = { [csrf.headerName]: csrf.token }
-  const { challenge, difficulty } = await (await request.get('api/auth/register-challenge')).json()
-  const proof = { challenge, nonce: solve(challenge, difficulty) }
-  const register = await request.post('api/auth/register', { data: { email, password: PASSWORD, proof }, headers })
-  expect(register.status()).toBe(201)
-  const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) }, headers })
-  expect(verify.ok()).toBeTruthy()
-  return email
-}
+/** Projet Playwright 1280 px (playwright.config.mjs) ; le projet « mobile » (375 px) couvre le sélecteur de langue. */
+const DESKTOP = 'desktop'
 
 /** Une mesure : nouveau contexte (cache vide), réseau distant simulé, connexion puis 100 modules affichés. */
 async function measure(browser, baseURL, email) {
@@ -106,8 +60,9 @@ async function measure(browser, baseURL, email) {
 }
 
 test('login then dashboard with 100 modules in under 2 seconds for a remote client (median, real MongoDB)',
-  async ({ browser, request, baseURL }) => {
+  async ({ browser, request, baseURL }, testInfo) => {
     test.skip(REMOTE, 'mesure sur la pile de test uniquement (roadmap de 100 modules)')
+    test.skip(testInfo.project.name !== DESKTOP, 'mesure faite une fois, sur le projet desktop')
     test.setTimeout(60_000 + (RUNS + WARMUP) * 20_000)
     const email = await registerAccount(request)
 
@@ -148,7 +103,8 @@ async function liveRegionInAccessibilityTree(cdp) {
 // Copie d'un exemple de code dans un VRAI navigateur (Chromium) : vrai clic sur le bouton « Copy » d'un cours
 // rédigé, vraie API Clipboard (permissions accordées au contexte), puis relecture du presse-papiers.
 test('the Copy button of a course code example puts the raw code in the real clipboard',
-  async ({ browser, request, baseURL }) => {
+  async ({ browser, request, baseURL }, testInfo) => {
+    test.skip(testInfo.project.name !== DESKTOP, 'copie vérifiée sur le projet desktop (mise en page mobile : tests-browser)')
     const email = REMOTE ? process.env.E2E_EMAIL : await registerAccount(request)
     const password = REMOTE ? process.env.E2E_PASSWORD : PASSWORD
     const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true })

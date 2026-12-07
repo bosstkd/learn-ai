@@ -239,3 +239,23 @@ fieldset { min-width: 0; }
 /* Story #114 : avertissement de l'administration du contenu (fichier livré plus récent). Contraste >= 4,5:1. */
 .warning { color: #7a4100; }
 .badge.warning { background: #fff4e0; color: #7a4100; }
+
+/* Sélecteur de langue « FR | EN » (story #116) : en haut à droite de la barre, sur tous les écrans. Desktop : après
+   la navigation ; <= 600 px : sur la 1re ligne, à droite de la marque, la navigation passe dessous (jamais replié).
+   Cibles >= 44x44 px (tactile), contraste blanc sur #1e3a8a >= 4,5:1, focus visible. */
+.brand { order: 0; }
+.topbar-nav { order: 1; margin-left: auto; }
+.language-switcher { order: 2; display: flex; align-items: center; gap: 0.1rem; font-weight: 400; flex-shrink: 0; }
+.topbar > .brand:first-child + .language-switcher:last-child { margin-left: auto; }
+.language-option { width: auto; min-width: 44px; min-height: 44px; padding: 0 0.5rem; background: transparent; color: #fff;
+  border: 1px solid transparent; font-size: 0.95rem; letter-spacing: 0.03em; }
+.language-option--active { font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
+.language-option:focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
+.language-separator { opacity: 0.8; }
+.language-banner { max-width: 960px; margin: 0.75rem auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.inline-link { width: auto; background: transparent; color: inherit; border: 0; padding: 0; font-size: inherit; text-decoration: underline; min-height: 24px; }
+@media (max-width: 600px) {
+  .language-switcher { order: 1; margin-left: auto; }
+  .topbar-nav { order: 2; flex-basis: 100%; margin-left: 0; }
+  .language-banner { margin: 0.5rem 0.75rem 0; }
+}

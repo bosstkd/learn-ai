@@ -91,6 +91,13 @@ public class User {
      */
     private Boolean acceptanceAccount;
 
+    /**
+     * Langue de l'INTERFACE choisie par l'apprenant (story #116) : {@code fr} ou {@code en} ({@link UserLocales}),
+     * {@code null} = jamais choisie (le navigateur décide, puis le choix local est enregistré à la connexion).
+     * Écrite seulement par {@link UserLocales#update} (mise à jour ciblée). Le contenu pédagogique reste en anglais.
+     */
+    private String locale;
+
     protected User() {
     }
 
@@ -215,6 +222,10 @@ public class User {
         this.verificationTokenHash = null;
         this.verificationSentAt = null;
         this.verificationExpiresAt = null;
+    }
+
+    public String getLocale() {
+        return locale;
     }
 
     public boolean isAcceptanceAccount() {

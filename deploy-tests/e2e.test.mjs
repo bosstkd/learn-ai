@@ -50,9 +50,11 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     const spec = read('e2e/tests/dashboard.spec.mjs')
     assert.match(spec, /const MODULES = 100/)
     assert.match(spec, /const MAX_MS = 2000/)
-    // Inscription réelle : preuve de travail résolue comme dans le navigateur.
-    assert.match(spec, /api\/auth\/register-challenge/)
-    assert.match(spec, /proof/)
+    // Inscription réelle : preuve de travail résolue comme dans le navigateur (outils communs e2e/support.mjs).
+    const support = read('e2e/support.mjs')
+    assert.match(spec, /from '\.\.\/support\.mjs'/)
+    assert.match(support, /api\/auth\/register-challenge/)
+    assert.match(support, /proof/)
     const login = read('frontend/src/views/LoginView.vue')
     for (const selector of ['email', 'password', 'submit']) {
       assert.match(spec, new RegExp(`data-test="${selector}"`))

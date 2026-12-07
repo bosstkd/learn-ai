@@ -1,6 +1,6 @@
 # Guide utilisateur
 
-L'interface de Learn AI est en anglais. Ce guide reprend les libellés tels qu'ils apparaissent à l'écran.
+L'interface de Learn AI est bilingue (français ou anglais, au choix) ; le contenu pédagogique (cours, examens, flashcards) reste en anglais. Ce guide reprend les libellés de l'interface en anglais, tels qu'ils apparaissent quand l'anglais est choisi.
 
 ## Accéder à l'application
 
@@ -11,6 +11,19 @@ L'application s'ouvre dans un navigateur web récent, à l'adresse communiquée 
 3. Installez-le comme autorité de confiance (Windows : double-clic, « Installer le certificat », magasin « Autorités de certification racines de confiance » ; macOS : Trousseau, « Toujours approuver » ; Firefox : Paramètres, Certificats, Autorités, Importer).
 
 Ce fichier ne permet de certifier que l'adresse de recette, aucun autre site. Sans l'installer, vous pouvez aussi accepter l'avertissement, uniquement sur l'adresse de recette indiquée par l'équipe.
+
+## Choisir la langue de l'interface
+
+En haut à droite de chaque écran, y compris les écrans de connexion et d'inscription et sur téléphone, le sélecteur **FR | EN** indique la langue active (en gras et soulignée).
+
+1. À votre première visite, l'interface s'affiche en français si votre navigateur est réglé en français, sinon en anglais.
+2. Cliquez sur **FR** ou **EN** (ou atteignez-les avec la touche Tab puis appuyez sur Entrée ou Espace) : l'interface change aussitôt de langue, sans recharger la page. Vous gardez votre place dans la leçon et les réponses déjà saisies dans un examen. Un lecteur d'écran annonce « Langue : Français » ou « Language: English ».
+3. Sans compte, votre choix est mémorisé dans ce navigateur et retrouvé à votre prochaine visite, même après l'avoir fermé.
+4. Connecté, votre choix est aussi enregistré sur votre compte : vous le retrouvez en vous connectant depuis un autre navigateur ou un autre appareil.
+5. À la connexion : si vous avez choisi une langue sur l'écran de connexion, elle devient celle de votre compte. Sinon, la langue de votre compte s'applique ; si elle diffère de celle que vous aviez à l'écran, un message l'indique dans la langue que vous lisiez (par exemple « Langue de votre compte appliquée : English. Changer ») : **Changer** revient à la langue précédente et l'enregistre sur votre compte. Un compte sans langue enregistrée prend celle de l'écran.
+6. Si l'enregistrement sur le compte échoue (serveur indisponible), la langue choisie reste appliquée dans ce navigateur et le message « Langue non enregistrée sur votre compte. Réessayer » s'affiche : **Réessayer** relance l'enregistrement.
+
+Les cours, examens, points clés et flashcards restent en anglais quelle que soit la langue choisie : c'est la langue de travail d'un AI engineer.
 
 ## Créer un compte
 

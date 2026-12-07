@@ -137,7 +137,7 @@ describe('LoginView', () => {
 
   it('returns to the originally requested page after login, ignoring external redirects', async () => {
     fetchMock
-      .mockReturnValueOnce(jsonResponse(200, authResponse({ id: 'u1', email: 'a@b.co' })))
+      .mockReturnValueOnce(jsonResponse(200, authResponse({ id: 'u1', email: 'a@b.co', locale: 'en' })))
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     let { wrapper, router } = await mountAt('/login?redirect=//evil.example.com')
     await fill(wrapper, 'a@b.co', 'secret123456')

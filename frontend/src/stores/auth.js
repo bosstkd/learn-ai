@@ -5,6 +5,7 @@ import { defineStore } from 'pinia'
 import * as api from '../services/api'
 import { solveChallenge } from '../proofOfWork'
 import { clearAllCorrections } from '../examCorrections'
+import { useLocaleStore } from './locale'
 
 export const STORAGE_KEY = 'learnai.session'
 
@@ -40,13 +41,26 @@ export const useAuthStore = defineStore('auth', {
       this.expiresAt = expiresAt
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, expiresAt }))
     },
+    /**
+     * Session ouverte par le serveur ({user, expiresAt}) : mémorisée, puis langue du compte résolue (story #116,
+     * src/stores/locale.js signedIn ; l'éventuel enregistrement de la langue n'est pas attendu).
+     */
+    openSession(data) {
+      this.startSession(data)
+      useLocaleStore().signedIn(data.user)
+    },
+    /** Champs de l'utilisateur modifiés (ex. langue enregistrée sur le compte), session inchangée. */
+    updateUser(patch) {
+      if (!this.user) return
+      this.startSession({ user: { ...this.user, ...patch }, expiresAt: this.expiresAt })
+    },
     /** Session prolongée par le backend (activité => 7 jours de plus). Ignoré si déconnecté entre-temps. */
     extendSession(expiresAt) {
       if (!this.user || parseTime(expiresAt) === null) return
       this.startSession({ user: this.user, expiresAt })
     },
     async login(email, password) {
-      this.startSession(await api.login(email, password))
+      this.openSession(await api.login(email, password))
     },
     /**
      * Crée le compte sans ouvrir de session (email à confirmer) ; renvoie la réponse du serveur.
@@ -59,15 +73,15 @@ export const useAuthStore = defineStore('auth', {
     },
     /** Mot de passe changé (identifiants actuels requis) : la session est ouverte. */
     async changePassword(email, currentPassword, newPassword) {
-      this.startSession(await api.changePassword(email, currentPassword, newPassword))
+      this.openSession(await api.changePassword(email, currentPassword, newPassword))
     },
     /** Mot de passe oublié : lien reçu par email + nouveau mot de passe => session ouverte (autres sessions fermées). */
     async resetPassword(token, newPassword) {
-      this.startSession(await api.resetPassword(token, newPassword))
+      this.openSession(await api.resetPassword(token, newPassword))
     },
     /** Lien de vérification cliqué : l'email est confirmé et la session ouverte. */
     async verifyEmail(token) {
-      this.startSession(await api.verifyEmail(token))
+      this.openSession(await api.verifyEmail(token))
     },
     /** Déconnexion : révocation côté serveur (cookie effacé), puis oubli local même si le serveur est injoignable. */
     async logout() {
@@ -117,6 +131,7 @@ export const useAuthStore = defineStore('auth', {
       this.expiresAt = null
       localStorage.removeItem(STORAGE_KEY)
       clearAllCorrections()
+      useLocaleStore().signedOut()
     }
   }
 })

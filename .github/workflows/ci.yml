@@ -65,6 +65,10 @@ jobs:
       - name: Installation
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+      # Story #116 : fr.json et en.json (racine et chaque écran) ont exactement les mêmes clés, aucune valeur vide.
+      - name: Catalogues de traduction fr/en
+        working-directory: frontend
+        run: npm run check:locales
       - name: Tests
         working-directory: frontend
         run: npm test
@@ -176,7 +180,8 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Test navigateur (pile Docker complète, client distant simulé, médiane)
+      # Projets Playwright « desktop » (1280 px) et « mobile » (375 px) : performance, copie, sélecteur de langue.
+      - name: Test navigateur (pile Docker complète, client distant simulé, médiane, sélecteur de langue)
         env:
           E2E_STACK: docker
           E2E_BASE_URL: https://localhost

@@ -56,7 +56,7 @@ describe('Legacy password change', () => {
 
   it('changes the password, opens the session and follows the redirect', async () => {
     fetchMock
-      .mockReturnValueOnce(jsonResponse(200, authResponse({ id: 'u1', email: 'old@example.com' })))
+      .mockReturnValueOnce(jsonResponse(200, authResponse({ id: 'u1', email: 'old@example.com', locale: 'en' })))
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router, auth } = await mountAt('/change-password?email=old@example.com')
 

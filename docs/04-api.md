@@ -115,7 +115,7 @@ L'email est normalisé (espaces retirés, minuscules) avant comparaison.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session |
+| 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com", "admin": false, "locale": "fr" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session (`locale` : langue de l'interface enregistrée sur le compte, `null` si jamais choisie) |
 | 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
 | 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
 | 403 | Identifiants valides mais email non confirmé | `{ "message": "Please confirm your email address before signing in. Check your inbox for the verification link.", "errors": { "email": "Email address not verified." } }`, aucun cookie |
@@ -222,8 +222,27 @@ Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Session valide | `{ "id": "...", "email": "ada@example.com" }` |
+| 200 | Session valide | `{ "id": "...", "email": "ada@example.com", "admin": false, "locale": "fr" }` |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
+
+## GET /api/me
+
+Même réponse que `GET /api/auth/me` : utilisateur de la session, avec `locale` (langue de l'interface enregistrée sur le compte : `fr`, `en`, ou `null` si jamais choisie). Cookie de session requis (401 sinon).
+
+## PATCH /api/me/locale
+
+Enregistre la langue de l'interface sur le compte (champ `User.locale`) : elle est renvoyée à la connexion (`user.locale`) et appliquée sur tout autre navigateur. Cookie de session et jeton CSRF requis. Le contenu pédagogique reste en anglais.
+
+```json
+{ "locale": "fr" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Langue enregistrée | `{ "locale": "fr" }` |
+| 400 | Langue absente ou autre que `fr`/`en` (casse comprise) | `{ "message": "Invalid request data.", "errors": { "locale": "Choose fr or en." } }` |
+| 401 | Session absente, invalide ou compte supprimé | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Jeton CSRF absent ou faux | `{ "message": "Invalid or missing CSRF token.", "errors": {} }` |
 
 ## GET /api/roadmap
 
