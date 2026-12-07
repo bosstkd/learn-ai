@@ -12,15 +12,20 @@
 // clé n'est inutilisée et qu'aucun gabarit ne contient de texte en dur ; scripts/check-locales.mjs (CI) que
 // fr.json et en.json de chaque dossier ont exactement les mêmes clés, sans valeur vide.
 //
-// Build « runtime » de vue-i18n (alias dans vite.config.js) + compilateur de messages minimal ci-dessous : ni
-// compilateur complet dans le bundle, ni `new Function` (CSP) ; la syntaxe se limite à `{nom}` (aucun caractère
-// spécial : `@` et `|` sont du texte).
+// Story #122 : vue-i18n 11 (build « runtime », alias dans vite.config.js), SANS compilateur de messages : chaque texte
+// des catalogues JSON est transformé au chargement en FONCTION DE MESSAGE (fonctionnalité stable de vue-i18n,
+// `messageFunction` ci-dessous) ; ni compilateur dans le bundle, ni `new Function` (CSP), ni option expérimentale
+// `messageCompiler`. La syntaxe se limite à `{nom}` (aucun caractère spécial : `@` et `|` sont du texte).
+// Story #122 : seul le catalogue ANGLAIS (langue de repli) est dans le bundle d'entrée et dans les écrans ; celui
+// de la langue inactive (français) est un morceau séparé chargé à la demande (`loadLocale`), au démarrage si c'est la
+// langue initiale (main.js attend ce chargement avant de monter l'application) ou au changement de langue. Les
+// catalogues des écrans paresseux (src/*Messages.js, `registerMessages`) suivent la même règle : la garde
+// `beforeResolve` du routeur attend `messagesReady()` avant d'afficher l'écran.
 // Les textes sont RÉACTIFS : t() lit la langue active (ref), un gabarit qui l'appelle est redessiné au changement
 // de langue, sans rechargement ni perte d'état. Une chaîne calculée une fois dans un setup ne l'est pas.
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import en from './locales/en.json'
-import fr from './locales/fr.json'
 
 export const DEFAULT_LOCALE = 'en'
 /** Langues de l'interface, dans l'ordre du sélecteur « FR | EN ». */
@@ -77,14 +82,25 @@ export function initialLocale() {
   return resolveLocale({ profile: sessionLocale(), stored: storedLocale(), browser: browserLocale() })
 }
 
-/** Compilateur de messages : `{nom}` remplacé par le paramètre (laissé tel quel s'il manque). */
-function compile(message) {
+const PARAMETER = /^\{\w+\}$/
+
+/**
+ * Fonction de message vue-i18n d'un texte (pure) : `{nom}` remplacé par le paramètre `nom` (laissé tel quel s'il
+ * manque), tout le reste recopié à l'identique.
+ */
+export function messageFunction(message) {
   const parts = String(message).split(/(\{\w+\})/)
+  if (parts.length === 1) return () => parts[0]
   return (ctx) => parts.map((part) => {
-    if (!/^\{\w+\}$/.test(part)) return part
+    if (!PARAMETER.test(part)) return part
     const value = ctx.named(part.slice(1, -1))
     return value === undefined ? part : String(value)
   }).join('')
+}
+
+/** Catalogue plat de textes -> catalogue de fonctions de message (pure). */
+function messageFunctions(messages) {
+  return Object.fromEntries(Object.entries(messages).map(([key, text]) => [key, messageFunction(text)]))
 }
 
 /** Vrai sous Vitest : une clé manquante fait ÉCHOUER le test au lieu d'afficher la clé. */
@@ -116,11 +132,10 @@ export const i18n = createI18n({
   globalInjection: false,
   locale: initialLocale(),
   fallbackLocale: DEFAULT_LOCALE,
-  messages: { en, fr },
+  messages: { en: messageFunctions(en) },
   // formats rangés sous la locale Intl (en-GB, fr-FR) : vue-i18n crée le formateur Intl avec cette locale
   datetimeFormats: Object.fromEntries(Object.values(INTL_LOCALES).map((l) => [l, DATETIME_FORMATS])),
   numberFormats: Object.fromEntries(Object.values(INTL_LOCALES).map((l) => [l, NUMBER_FORMATS])),
-  messageCompiler: compile,
   missingWarn: false,
   fallbackWarn: false,
   warnHtmlMessage: false,
@@ -139,23 +154,106 @@ function applyDocumentLang(locale) {
 }
 applyDocumentLang(composer.locale.value)
 
-/** Ajoute à une langue les textes d'un écran chargé à la demande (src/*Messages.js) : hors du bundle d'entrée. */
-export function addMessages(lang, catalog) {
-  composer.mergeLocaleMessage(lang, catalog)
+/** Textes BRUTS chargés, par langue (catalogue(lang)) : vue-i18n, lui, reçoit des fonctions de message. */
+const texts = { [DEFAULT_LOCALE]: { ...en } }
+/** Parties de catalogue chargées par langue : 'entry' (src/locales/<lang>.json) et chaque écran enregistré. */
+const loadedParts = { [DEFAULT_LOCALE]: new Set(['entry']) }
+/** Catalogues des langues autres que l'anglais, chargés à la demande (un morceau par langue). */
+const ENTRY_LOADERS = { fr: () => import('./locales/fr.json') }
+/** Écrans paresseux enregistrés : nom -> {langue: chargeur}. */
+const screens = new Map()
+/** Chargements en cours (clé `langue:partie`). */
+const inflight = new Map()
+
+/** Ajoute des textes à une langue (`part` = partie de catalogue désormais chargée). */
+export function addMessages(lang, messages, part) {
+  texts[lang] = { ...(texts[lang] ?? {}), ...messages }
+  composer.mergeLocaleMessage(lang, messageFunctions(messages))
+  if (part) (loadedParts[lang] ??= new Set()).add(part)
 }
 
-/** Catalogue (clés plates) d'une langue, tel que chargé à cet instant. */
+/** Remplace tout le catalogue d'une langue (pseudo-langue de test, src/pseudoLocale.js). */
+export function setLocaleMessages(lang, messages) {
+  texts[lang] = { ...messages }
+  composer.setLocaleMessage(lang, messageFunctions(messages))
+}
+
+function loaderOf(lang, part) {
+  return part === 'entry' ? ENTRY_LOADERS[lang] : screens.get(part)?.[lang]
+}
+
+function loadPart(lang, part) {
+  const loader = loaderOf(lang, part)
+  if (!loader || loadedParts[lang]?.has(part)) return Promise.resolve()
+  const key = `${lang}:${part}`
+  if (!inflight.has(key)) {
+    inflight.set(key, Promise.resolve()
+      .then(loader)
+      .then((module) => addMessages(lang, module.default ?? module, part))
+      .catch((error) => {
+        // réseau coupé, morceau introuvable après un déploiement… : textes anglais (repli), nouvel essai plus tard
+        console.warn(`[i18n] ${key} catalog could not be loaded`, error)
+      })
+      .finally(() => inflight.delete(key)))
+  }
+  return inflight.get(key)
+}
+
+/** Vrai si tous les catalogues connus de cette langue (entrée + écrans enregistrés) sont chargés. */
+export function isLocaleLoaded(lang) {
+  return ['entry', ...screens.keys()].every((part) => !loaderOf(lang, part) || loadedParts[lang]?.has(part))
+}
+
+/**
+ * Charge les catalogues de `lang` (entrée + écrans déjà enregistrés) ; promesse résolue une fois chargés (ou en
+ * échec : textes anglais). Anglais ou langue inconnue : rien à charger.
+ */
+export function loadLocale(lang) {
+  if (!isSupportedLocale(lang)) return Promise.resolve()
+  return Promise.all(['entry', ...screens.keys()].map((part) => loadPart(lang, part))).then(() => undefined)
+}
+
+/**
+ * Catalogue d'un écran chargé à la demande (src/*Messages.js) : anglais (`en`) fourni tout de suite, autres langues
+ * par `loaders` ({fr: () => import(...)}), chargées seulement si la langue active n'est pas l'anglais (sinon au
+ * prochain loadLocale).
+ */
+export function registerMessages(part, english, loaders = {}) {
+  addMessages(DEFAULT_LOCALE, english, part)
+  screens.set(part, loaders)
+  const active = composer.locale.value
+  if (active !== DEFAULT_LOCALE) loadPart(active, part)
+}
+
+/** Promesse résolue quand plus aucun catalogue n'est en cours de chargement (garde beforeResolve du routeur). */
+export function messagesReady() {
+  return Promise.all([...inflight.values()]).then(() => undefined)
+}
+
+/** Catalogue (clés plates, textes bruts) d'une langue, tel que chargé à cet instant. */
 export function catalog(lang) {
-  return composer.getLocaleMessage(lang)
+  return texts[lang] ?? {}
 }
 
-/** Change la langue active (sans rechargement) et l'attribut lang de <html> ; une langue inconnue est ignorée. */
+/**
+ * Change la langue active (sans rechargement) et l'attribut lang de <html> ; une langue inconnue est ignorée.
+ * Synchrone : si le catalogue n'est pas encore chargé, les textes passent par l'anglais jusqu'à son arrivée
+ * (utiliser changeLocale pour attendre le chargement).
+ */
 export function setLocale(next) {
   if (isSupportedLocale(next)) {
+    if (!isLocaleLoaded(next)) loadLocale(next)
     composer.locale.value = next
     applyDocumentLang(next)
   }
   return composer.locale.value
+}
+
+/** Charge le catalogue de `next` PUIS l'active (aucun texte anglais affiché entre-temps). */
+export async function changeLocale(next) {
+  if (!isSupportedLocale(next)) return composer.locale.value
+  await loadLocale(next)
+  return setLocale(next)
 }
 
 /** Langue active (réactive : lue dans un gabarit ou un computed, elle est suivie). */
@@ -289,7 +387,7 @@ export function codeText(namespace, code, params = {}) {
   if (typeof code !== 'string' || !API_CODE.test(code)) return null
   const key = `${namespace}.${code}`
   // catalogues PLATS : te() de vue-i18n suit un chemin imbriqué, la présence se lit directement dans le catalogue
-  const known = (lang) => Object.prototype.hasOwnProperty.call(composer.getLocaleMessage(lang), key)
+  const known = (lang) => Object.prototype.hasOwnProperty.call(catalog(lang), key)
   if (!known(composer.locale.value) && !known(DEFAULT_LOCALE)) return null
   return composer.t(key, params && typeof params === 'object' ? params : {})
 }

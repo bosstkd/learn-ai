@@ -2,26 +2,21 @@
   <section class="admin-panel" data-test="step-form">
     <h2>{{ step.isNew ? t('content.step.newTitle') : t('content.step.editTitle', { title: step.title }) }}</h2>
     <div v-if="!step.isNew && (step.fileUpdatePending || step.revertible)" class="admin-block" data-test="step-files">
-      <p v-if="step.fileUpdatePending" class="warning" data-test="step-file-update">{{ t('content.step.fileUpdate') }}</p>
+      <UiAlert v-if="step.fileUpdatePending" tone="warning"><span data-test="step-file-update">{{ t('content.step.fileUpdate') }}</span></UiAlert>
       <template v-if="step.revertible">
-        <button v-if="!confirmRevert" type="button" :disabled="busy" data-test="step-revert"
-                @click="confirmRevert = true">{{ t('content.step.revert') }}</button>
-        <span v-else>
+        <UiButton v-if="!confirmRevert" variant="secondary" :disabled="busy" data-test="step-revert"
+                  @click="confirmRevert = true">{{ t('content.step.revert') }}</UiButton>
+        <span v-else class="admin-confirm">
           {{ t('content.step.revertConfirm') }}
-          <button type="button" :disabled="busy" data-test="step-revert-confirm" @click="revert">{{ t('content.course.revertYes') }}</button>
-          <button type="button" class="link-button" data-test="step-revert-cancel" @click="confirmRevert = false">{{ t('content.cancel') }}</button>
+          <UiButton variant="danger" :disabled="busy" data-test="step-revert-confirm" @click="revert">{{ t('content.course.revertYes') }}</UiButton>
+          <UiButton variant="ghost" data-test="step-revert-cancel" @click="confirmRevert = false">{{ t('content.cancel') }}</UiButton>
         </span>
       </template>
     </div>
     <form class="admin-form" @submit.prevent="save">
-      <label v-if="step.isNew">{{ t('content.step.id') }}
-        <input v-model.trim="id" required data-test="step-id">
-        <span class="muted">{{ t('content.idHint') }}</span>
-      </label>
-      <label>{{ t('content.step.title') }} <input v-model="title" required data-test="step-title"></label>
-      <label>{{ t('content.step.description') }}
-        <textarea v-model="description" rows="3" data-test="step-description"></textarea>
-      </label>
+      <UiField v-if="step.isNew" v-model.trim="id" :label="t('content.step.id')" :hint="t('content.idHint')" required test-id="step-id" />
+      <UiField v-model="title" :label="t('content.step.title')" required test-id="step-title" />
+      <UiField v-model="description" :label="t('content.step.description')" multiline :rows="3" test-id="step-description" />
       <fieldset>
         <legend>{{ t('content.step.prerequisites') }}</legend>
         <label class="inline">
@@ -36,12 +31,12 @@
           </label>
         </template>
       </fieldset>
-      <p v-if="error" class="error" role="alert" data-test="step-error">{{ error }}</p>
+      <UiAlert v-if="error" tone="error"><span data-test="step-error">{{ error }}</span></UiAlert>
       <div class="admin-actions">
-        <button type="submit" :disabled="busy" data-test="step-save">{{ t('content.save') }}</button>
-        <button v-if="!step.isNew && step.createdOnline" type="button" :disabled="busy" data-test="step-delete"
-                @click="remove">{{ t('content.step.delete') }}</button>
-        <button type="button" class="link-button" data-test="step-cancel" @click="emit('cancel')">{{ t('content.cancel') }}</button>
+        <UiButton type="submit" :disabled="busy" data-test="step-save">{{ t('content.save') }}</UiButton>
+        <UiButton v-if="!step.isNew && step.createdOnline" variant="danger" :disabled="busy" data-test="step-delete"
+                  @click="remove">{{ t('content.step.delete') }}</UiButton>
+        <UiButton variant="ghost" data-test="step-cancel" @click="emit('cancel')">{{ t('content.cancel') }}</UiButton>
       </div>
     </form>
   </section>
@@ -53,6 +48,9 @@ import { createAdminStep, deleteAdminStep, revertAdminStep, updateAdminStep } fr
 import { adminErrorMessage } from './adminContent'
 import { t } from '../i18n'
 import '../adminMessages'
+import UiAlert from './ui/UiAlert.vue'
+import UiButton from './ui/UiButton.vue'
+import UiField from './ui/UiField.vue'
 
 const props = defineProps({
   step: { type: Object, required: true },

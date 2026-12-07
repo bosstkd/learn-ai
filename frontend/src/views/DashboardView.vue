@@ -1,13 +1,16 @@
+<!-- Story #122 : tableau de bord sur la charte (UiCard, UiAlert, UiButton ; styles/screens/dashboard.css). -->
 <template>
   <section class="dashboard">
     <h1 data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
 
     <p v-if="loading && !dashboard" data-test="dashboard-loading">{{ t('dashboard.loading') }}</p>
 
-    <div v-else-if="error" class="alert" role="alert" data-test="dashboard-error">
+    <UiAlert v-else-if="error" tone="error" data-test="dashboard-error">
       {{ error }}
-      <button type="button" class="retry-button" data-test="dashboard-retry" @click="load">{{ t('common.retry') }}</button>
-    </div>
+      <template #actions>
+        <UiButton variant="secondary" data-test="dashboard-retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
 
     <template v-if="dashboard">
       <p class="hint" data-test="dashboard-roadmap">
@@ -16,8 +19,7 @@
       </p>
 
       <div class="dashboard-grid">
-        <section v-if="courses" class="dashboard-tile" data-test="dashboard-courses">
-          <h2>{{ t('dashboard.courses.title') }}</h2>
+        <UiCard v-if="courses" :title="t('dashboard.courses.title')" :level="2" class="dashboard-tile" data-test="dashboard-courses">
           <p class="dashboard-figure" data-test="dashboard-courses-count">
             {{ t('dashboard.courses.count', { validated: courses.validatedCourses, total: courses.totalCourses }) }}
           </p>
@@ -32,10 +34,9 @@
             <div class="progress-bar-fill" :style="{ width: `${courses.percent}%` }"></div>
           </div>
           <span class="hint" data-test="dashboard-courses-percent">{{ t('dashboard.courses.percent', { percent: formatPercent(courses.percent) }) }}</span>
-        </section>
+        </UiCard>
 
-        <section v-if="exams" class="dashboard-tile" data-test="dashboard-exams">
-          <h2>{{ t('dashboard.exams.title') }}</h2>
+        <UiCard v-if="exams" :title="t('dashboard.exams.title')" :level="2" class="dashboard-tile" data-test="dashboard-exams">
           <template v-if="exams.attempts > 0">
             <p class="dashboard-figure" data-test="dashboard-average-score">{{ formatPercent(exams.averageScorePercent) }}</p>
             <p class="hint" data-test="dashboard-exam-attempts">
@@ -46,10 +47,9 @@
             </p>
           </template>
           <p v-else class="hint" data-test="dashboard-no-exam">{{ t('dashboard.exams.none') }}</p>
-        </section>
+        </UiCard>
 
-        <section v-if="streak" class="dashboard-tile" data-test="dashboard-streak">
-          <h2>{{ t('dashboard.streak.title') }}</h2>
+        <UiCard v-if="streak" :title="t('dashboard.streak.title')" :level="2" class="dashboard-tile" data-test="dashboard-streak">
           <p class="dashboard-figure" data-test="dashboard-streak-current">{{ tn('dashboard.streak.days', streak.current) }}</p>
           <p class="hint" data-test="dashboard-streak-hint">{{ streakHint }}</p>
           <p class="hint" data-test="dashboard-streak-longest">
@@ -71,10 +71,9 @@
           <p v-if="streak.rebuiltUntil" class="hint" data-test="dashboard-streak-rebuilt">
             {{ t('dashboard.streak.rebuilt', { date: calendarDayLabel(streak.rebuiltUntil) }) }}
           </p>
-        </section>
+        </UiCard>
 
-        <section v-if="typeof dashboard.flashcardsDue === 'number'" class="dashboard-tile" data-test="dashboard-flashcards">
-          <h2>{{ t('dashboard.flashcards.title') }}</h2>
+        <UiCard v-if="typeof dashboard.flashcardsDue === 'number'" :title="t('dashboard.flashcards.title')" :level="2" class="dashboard-tile" data-test="dashboard-flashcards">
           <p class="dashboard-figure" data-test="dashboard-flashcards-due">{{ tn('dashboard.flashcards.due', dashboard.flashcardsDue) }}</p>
           <RouterLink v-if="dashboard.flashcardsDue > 0" :to="{ name: 'reviews' }" class="continue-button" data-test="dashboard-start-flashcards">
             {{ t('dashboard.flashcards.start') }}
@@ -82,7 +81,7 @@
           <p v-if="dashboard.examReviewsDue > 0" class="hint" data-test="dashboard-exam-reviews">
             {{ tn('dashboard.examReviews', dashboard.examReviewsDue) }}
           </p>
-        </section>
+        </UiCard>
       </div>
     </template>
   </section>
@@ -91,6 +90,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import * as api from '../services/api'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
 import { useRoadmapStore } from '../stores/roadmap'
 import { useAuthStore } from '../stores/auth'
 import { calendarDayLabel, weekdayLabel } from '../components/statuses'

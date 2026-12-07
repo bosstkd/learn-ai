@@ -15,8 +15,8 @@ function normalizeBase(value) {
 
 const apiProxy = { '/api': process.env.API_PROXY_TARGET || 'http://localhost:8080' }
 
-// Story #116 : build « runtime » de vue-i18n (sans compilateur de messages ni `new Function`) ; src/i18n.js fournit
-// un compilateur minimal (`{nom}`). Partout (dev, tests, build) pour un comportement identique.
+// Story #116/#122 : build « runtime » de vue-i18n 11 (sans compilateur de messages ni `new Function`) ; src/i18n.js
+// transforme chaque texte en fonction de message (`{nom}`). Partout (dev, tests, build) pour un comportement identique.
 const VUE_I18N_RUNTIME = fileURLToPath(new URL('./node_modules/vue-i18n/dist/vue-i18n.runtime.esm-bundler.js', import.meta.url))
 
 export default defineConfig(({ command }) => ({
@@ -61,7 +61,5 @@ export default defineConfig(({ command }) => ({
     include: ['tests/**/*.test.js'],
     // Cookie CSRF déjà posé (comme après la première réponse de l'API) : pas d'appel GET /api/auth/csrf imprévu.
     setupFiles: ['tests/setup.js'],
-    // avertissement unique de vue-i18n sur le compilateur de messages personnalisé (voulu, src/i18n.js)
-    onConsoleLog: (log) => !log.includes('Custom Message Compiler')
   }
 }))

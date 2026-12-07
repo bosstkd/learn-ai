@@ -17,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.expression.WebExpressionAuthorizationManager;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 @Configuration
@@ -35,7 +36,14 @@ public class SecurityConfig {
                 // poser l'en-tête, et un cookie écrit par un sous-domaine ne porte pas la signature de la session.
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokens)
-                        .csrfTokenRequestHandler(csrfRequestHandler()))
+                        .csrfTokenRequestHandler(csrfRequestHandler())
+                        // Story #122 : PAS de CsrfAuthenticationStrategy. Sans session serveur (STATELESS), Spring
+                        // la rejouait à CHAQUE requête authentifiée (GET compris) : cookie XSRF-TOKEN effacé puis
+                        // réécrit avec un nouveau jeton ; une écriture partie en parallèle (juste après la
+                        // connexion : tableau de bord + langue du compte) envoyait alors l'en-tête lu avant ce
+                        // remplacement et le nouveau cookie => 403 puis nouvelle tentative. Le jeton n'est renouvelé
+                        // qu'à l'ouverture et à la fermeture de session (AuthController : rotate).
+                        .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

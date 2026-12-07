@@ -2,63 +2,58 @@
   <section class="admin-panel" data-test="course-editor">
     <h2>{{ isNew ? t('content.course.newTitle') : t('content.course.editTitle', { title: savedTitle }) }}</h2>
     <p v-if="!isNew" data-test="course-status">
-      <span class="badge">{{ published ? t('content.published') : t('content.draft') }}</span>
+      <UiBadge :tone="published ? 'success' : 'neutral'">{{ published ? t('content.published') : t('content.draft') }}</UiBadge>
       {{ published ? t('content.course.visible') : t('content.course.invisible') }}
     </p>
     <div v-if="!isNew && (fileUpdatePending || revertible)" class="admin-block" data-test="course-files">
-      <p v-if="fileUpdatePending" class="warning" data-test="course-file-update">{{ t('content.course.fileUpdate') }}</p>
+      <UiAlert v-if="fileUpdatePending" tone="warning"><span data-test="course-file-update">{{ t('content.course.fileUpdate') }}</span></UiAlert>
       <p v-else class="muted" data-test="course-managed-online">{{ t('content.course.managedOnline') }}</p>
       <template v-if="revertible">
-        <button v-if="!confirmRevert" type="button" :disabled="busy" data-test="course-revert"
-                @click="confirmRevert = true">{{ t('content.course.revert') }}</button>
-        <span v-else>
+        <UiButton v-if="!confirmRevert" variant="secondary" :disabled="busy" data-test="course-revert"
+                  @click="confirmRevert = true">{{ t('content.course.revert') }}</UiButton>
+        <span v-else class="admin-confirm">
           {{ t('content.course.revertConfirm') }}
-          <button type="button" :disabled="busy" data-test="course-revert-confirm" @click="revert">{{ t('content.course.revertYes') }}</button>
-          <button type="button" class="link-button" data-test="course-revert-cancel" @click="confirmRevert = false">{{ t('content.cancel') }}</button>
+          <UiButton variant="danger" :disabled="busy" data-test="course-revert-confirm" @click="revert">{{ t('content.course.revertYes') }}</UiButton>
+          <UiButton variant="ghost" data-test="course-revert-cancel" @click="confirmRevert = false">{{ t('content.cancel') }}</UiButton>
         </span>
       </template>
     </div>
     <form class="admin-form" @submit.prevent="save">
-      <label v-if="isNew">{{ t('content.course.id') }}
-        <input v-model.trim="id" required data-test="course-id">
-        <span class="muted">{{ t('content.idHint') }}</span>
-      </label>
+      <UiField v-if="isNew" v-model.trim="id" :label="t('content.course.id')" :hint="t('content.idHint')" required test-id="course-id" />
       <label>{{ t('content.course.step') }}
-        <select v-model="stepId" data-test="course-step">
+        <select v-model="stepId" class="admin-control" data-test="course-step">
           <option v-for="s in steps" :key="s.id" :value="s.id">{{ s.title }}</option>
         </select>
       </label>
-      <label>{{ t('content.course.title') }} <input v-model="title" required data-test="course-title"></label>
-      <label>{{ t('content.course.summary') }}
-        <textarea v-model="summary" rows="2" data-test="course-summary"></textarea>
-      </label>
+      <UiField v-model="title" :label="t('content.course.title')" required test-id="course-title" />
+      <UiField v-model="summary" :label="t('content.course.summary')" multiline :rows="2" test-id="course-summary" />
       <label>{{ t('content.course.markdown') }}
-        <textarea v-model="markdown" rows="18" spellcheck="false" data-test="course-markdown"></textarea>
+        <textarea v-model="markdown" class="admin-control" rows="18" spellcheck="false" data-test="course-markdown"></textarea>
         <span class="muted">{{ t('content.course.markdownHint') }}</span>
       </label>
-      <p v-if="error" class="error" role="alert" data-test="course-error">{{ error }}</p>
-      <p v-if="savedMessage" data-test="course-saved">{{ savedMessage }}</p>
+      <UiAlert v-if="error" tone="error"><span data-test="course-error">{{ error }}</span></UiAlert>
+      <UiAlert v-if="savedMessage" tone="success"><span data-test="course-saved">{{ savedMessage }}</span></UiAlert>
       <div class="admin-actions">
-        <button type="button" :disabled="busy" data-test="course-preview" @click="showPreview">{{ t('content.course.preview') }}</button>
-        <button type="submit" :disabled="busy" data-test="course-save">{{ t('content.save') }}</button>
+        <UiButton variant="secondary" :disabled="busy" data-test="course-preview" @click="showPreview">{{ t('content.course.preview') }}</UiButton>
+        <UiButton type="submit" :disabled="busy" data-test="course-save">{{ t('content.save') }}</UiButton>
         <template v-if="!isNew">
-          <button v-if="!published" type="button" :disabled="busy || blockers.length > 0" data-test="course-publish"
-                  @click="setPublished(true)">{{ t('content.course.publish') }}</button>
-          <button v-else type="button" :disabled="busy" data-test="course-unpublish"
-                  @click="setPublished(false)">{{ t('content.course.unpublish') }}</button>
-          <button v-if="createdOnline && !published" type="button" :disabled="busy" data-test="course-delete"
-                  @click="remove">{{ t('content.course.delete') }}</button>
+          <UiButton v-if="!published" variant="secondary" :disabled="busy || blockers.length > 0" data-test="course-publish"
+                    @click="setPublished(true)">{{ t('content.course.publish') }}</UiButton>
+          <UiButton v-else variant="secondary" :disabled="busy" data-test="course-unpublish"
+                    @click="setPublished(false)">{{ t('content.course.unpublish') }}</UiButton>
+          <UiButton v-if="createdOnline && !published" variant="danger" :disabled="busy" data-test="course-delete"
+                    @click="remove">{{ t('content.course.delete') }}</UiButton>
         </template>
       </div>
       <ul v-if="!isNew && !published && blockers.length" class="admin-list" data-test="course-blockers">
         <li v-for="b in blockers" :key="b">{{ b }}</li>
       </ul>
-      <div v-if="!isNew && languageIssues.length" class="admin-block warning" data-test="course-language-issues">
+      <UiAlert v-if="!isNew && languageIssues.length" tone="warning" data-test="course-language-issues">
         <p>{{ t('content.course.languageIssues') }}</p>
         <ul class="admin-list">
           <li v-for="issue in languageIssues" :key="issue">{{ issue }}</li>
         </ul>
-      </div>
+      </UiAlert>
     </form>
 
     <section v-if="preview" class="admin-preview" data-test="course-preview-panel" :aria-label="t('content.course.previewTitle')">
@@ -66,12 +61,12 @@
       <p class="muted" data-test="course-preview-duration">
         {{ t('content.course.previewDuration', { reading: preview.readingMinutes, practice: preview.practiceMinutes }) }}
       </p>
-      <div v-if="preview.languageIssues?.length" class="warning" data-test="course-preview-language">
+      <UiAlert v-if="preview.languageIssues?.length" tone="warning" data-test="course-preview-language">
         <p>{{ t('content.course.previewLanguage') }}</p>
         <ul class="admin-list">
           <li v-for="issue in preview.languageIssues" :key="issue">{{ issue }}</li>
         </ul>
-      </div>
+      </UiAlert>
       <article v-for="section in preview.sections" :key="section.order" class="course-section"
                :data-test="`course-preview-section-${section.order}`">
         <h2>{{ section.title }}</h2>
@@ -100,6 +95,10 @@ import KeyTakeaways from './KeyTakeaways.vue'
 import AdminExamEditor from './AdminExamEditor.vue'
 import AdminFlashcards from './AdminFlashcards.vue'
 import AdminRecallEditor from './AdminRecallEditor.vue'
+import UiAlert from './ui/UiAlert.vue'
+import UiBadge from './ui/UiBadge.vue'
+import UiButton from './ui/UiButton.vue'
+import UiField from './ui/UiField.vue'
 import { adminErrorMessage } from './adminContent'
 import { t } from '../i18n'
 import '../adminMessages'

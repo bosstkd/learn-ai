@@ -1,0 +1,31 @@
+/* Examen de fin de cours (story #122 : sur la charte ; questions et corrections communes dans shared.css). */
+.exam-page { max-width: var(--layout-reading-max); margin: 0 auto; }
+.exam-progress { margin: 0 0 var(--space-2); }
+.exam-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.exam-nav .exam-nav-item { padding: 0; border-radius: var(--radius-pill); border-color: var(--color-border-strong); color: var(--color-text); }
+.exam-nav .exam-nav-item--answered { background: var(--color-primary-soft); border-color: var(--color-primary); color: var(--color-primary-strong); }
+.exam-nav .exam-nav-item--current { outline: var(--border-width-medium) solid var(--color-primary-strong); outline-offset: var(--focus-outline-offset); font-weight: var(--font-weight-bold); }
+.exam-unread { margin: var(--space-2) 0 0; }
+.exam-submit { margin-top: var(--space-4); }
+.exam-result { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); border-left: var(--border-width-thick) solid; margin-bottom: var(--space-4); }
+.exam-result--passed { background: var(--color-success-soft); color: var(--color-success-strong); border-color: var(--color-success); }
+.exam-result--failed { background: var(--color-warning-soft); color: var(--color-warning-strong); border-color: var(--color-warning); }
+.exam-result .course-link { color: inherit; }
+.exam-result .hint { color: inherit; }
+.exam-status {
+  display: inline-block; margin: 0 0 var(--space-2); padding: calc(var(--space-1) / 2) var(--space-3); border-radius: var(--radius-pill);
+  font-weight: var(--font-weight-bold); font-size: var(--font-size-sm); text-transform: uppercase; letter-spacing: var(--letter-spacing-caps);
+  color: var(--color-text-inverse);
+}
+.exam-status--validated { background: var(--color-success-hover); }
+.exam-status--not-validated { background: var(--color-warning-strong); }
+.exam-score { font-size: var(--font-size-xl); }
+.exam-cooldown .ui-alert-message p { margin: 0 0 var(--space-2); }
+
+/* Historique des tentatives (composants/ExamAttemptHistory.vue) */
+.exam-attempt-history { margin: var(--space-2) 0 var(--space-4); }
+.exam-attempt-history__title { font-size: var(--font-size-md); margin: 0 0 var(--space-1); }
+.exam-attempt-history__list { margin: 0; padding-left: var(--space-5); }
+.exam-attempt-history__list li { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.exam-attempt--passed span:first-of-type { color: var(--color-success-strong); }
+.exam-attempt--failed span:first-of-type { color: var(--color-warning-strong); }

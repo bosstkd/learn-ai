@@ -2,29 +2,27 @@
   <section class="admin-block" data-test="admin-roles">
     <h2>{{ t('admin.roles.title') }}</h2>
     <p class="muted">{{ t('admin.roles.intro') }}</p>
-    <button v-if="!loaded" type="button" data-test="admin-roles-load" :disabled="busy" @click="load">
+    <UiButton v-if="!loaded" variant="secondary" data-test="admin-roles-load" :disabled="busy" @click="load">
       {{ t('admin.roles.show') }}
-    </button>
+    </UiButton>
     <template v-else>
       <ul class="admin-list" data-test="admin-roles-list">
         <li v-for="admin in admins" :key="admin.email" :data-test="`admin-role-${admin.email}`">
           <span>{{ admin.email }}</span>
-          <span v-if="admin.owner" class="muted" data-test="admin-role-owner">{{ t('admin.roles.owner') }}</span>
+          <UiBadge v-if="admin.owner" tone="primary" data-test="admin-role-owner">{{ t('admin.roles.owner') }}</UiBadge>
           <template v-else>
             <span class="muted">{{ t('admin.roles.grantedBy', { email: admin.grantedBy || '?', date: formatDateTime(admin.grantedAt) }) }}</span>
-            <button type="button" class="link-button" data-test="admin-role-remove" :disabled="busy"
-                    @click="remove(admin)">{{ t('admin.roles.remove') }}</button>
+            <UiButton variant="danger" data-test="admin-role-remove" :disabled="busy"
+                      @click="remove(admin)">{{ t('admin.roles.remove') }}</UiButton>
           </template>
         </li>
       </ul>
       <form class="admin-load" data-test="admin-grant-form" @submit.prevent="grant">
-        <label>{{ t('admin.roles.email') }}
-          <input v-model.trim="email" type="email" required data-test="admin-grant-email">
-        </label>
-        <button type="submit" data-test="admin-grant-submit" :disabled="busy">{{ t('admin.roles.grant') }}</button>
+        <UiField v-model.trim="email" type="email" :label="t('admin.roles.email')" required test-id="admin-grant-email" />
+        <UiButton type="submit" data-test="admin-grant-submit" :disabled="busy">{{ t('admin.roles.grant') }}</UiButton>
       </form>
     </template>
-    <p v-if="error" class="error" role="alert" data-test="admin-roles-error">{{ error }}</p>
+    <UiAlert v-if="error" tone="error"><span data-test="admin-roles-error">{{ error }}</span></UiAlert>
   </section>
 </template>
 
@@ -35,6 +33,10 @@ import { ApiError } from '../services/api'
 import { getAdmins, grantAdmin, revokeAdmin } from '../services/adminApi'
 import { formatDateTime } from './statuses'
 import { t } from '../i18n'
+import UiAlert from './ui/UiAlert.vue'
+import UiBadge from './ui/UiBadge.vue'
+import UiButton from './ui/UiButton.vue'
+import UiField from './ui/UiField.vue'
 
 const admins = ref([])
 const loaded = ref(false)

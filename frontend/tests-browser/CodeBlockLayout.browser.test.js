@@ -10,7 +10,7 @@ import CodeBlock from '../src/components/CodeBlock.vue'
 import MarkdownContent from '../src/components/MarkdownContent.vue'
 import KeyTakeaways from '../src/components/KeyTakeaways.vue'
 import ExamCorrection from '../src/components/ExamCorrection.vue'
-import { setLocale } from '../src/i18n'
+import { changeLocale, setLocale } from '../src/i18n'
 
 const ONE_LINE = 'print("Hello, world!")\n'
 const TWENTY_LINES = Array.from({ length: 20 }, (_, i) => `total = total + ${i}  # line ${i + 1}`).join('\n') + '\n'
@@ -333,7 +333,7 @@ describe.each(CASES)('translated copy button (%s) at %i px', (lang, width) => {
 
   it('has a translated text and accessible name, at the same place in every block, above the first line', async () => {
     await page.viewport(width, 900)
-    setLocale(lang)
+    await changeLocale(lang) // story #122 : catalogue français chargé à la demande, comme dans l'application
     const blocks = mountBlocks()
     const reference = offsets(blocks.oneLine)
     for (const block of Object.values(blocks)) {
@@ -357,7 +357,7 @@ describe.each(CASES)('translated copy button (%s) at %i px', (lang, width) => {
 
   it('copies and announces the translated success message', async () => {
     await page.viewport(width, 900)
-    setLocale(lang)
+    await changeLocale(lang) // story #122 : catalogue français chargé à la demande, comme dans l'application
     const { oneLine: block } = mountBlocks()
     const status = block.querySelector('[data-test="code-copy-status"]')
     await userEvent.click(block.querySelector('[data-test="code-copy"]'))
@@ -368,7 +368,7 @@ describe.each(CASES)('translated copy button (%s) at %i px', (lang, width) => {
 
   it('shows the whole translated failure message inside the top band', async () => {
     await page.viewport(width, 900)
-    setLocale(lang)
+    await changeLocale(lang) // story #122 : catalogue français chargé à la demande, comme dans l'application
     const clipboard = navigator.clipboard
     const original = clipboard.writeText
     clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'))

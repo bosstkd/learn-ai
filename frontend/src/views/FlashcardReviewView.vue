@@ -1,3 +1,4 @@
+<!-- Story #122 : révision des flashcards sur la charte (UiAlert, UiButton, UiBadge, UiCard ; styles/screens/flashcards.css). -->
 <template>
   <section class="flashcards">
     <h1 data-test="reviews-heading">{{ t('reviews.title') }}</h1>
@@ -5,33 +6,35 @@
 
     <p v-if="loading" data-test="reviews-loading">{{ t('reviews.loading') }}</p>
 
-    <div v-else-if="error" class="alert" role="alert" data-test="reviews-error">
+    <UiAlert v-else-if="error" tone="error" data-test="reviews-error">
       {{ error }}
-      <button type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
-    </div>
+      <template #actions>
+        <UiButton variant="secondary" data-test="retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
 
     <template v-else-if="session">
       <p v-if="timeZoneChange" class="hint" role="status" data-test="reviews-time-zone-pending">{{ timeZoneChange }}</p>
       <p v-if="session.newLaterCount > 0" class="hint" data-test="reviews-new-later">
         {{ tn('reviews.newLater', session.newLaterCount, { limit: session.newPerDay }) }}
       </p>
-      <div v-if="!current" class="placement-banner" data-test="reviews-done">
+      <UiCard v-if="!current" tone="primary" class="reviews-done" data-test="reviews-done">
         <p v-if="reviewed > 0" data-test="reviews-summary">{{ tn('reviews.done', reviewed) }}</p>
         <p v-else-if="session.validatedCourses === 0" data-test="reviews-no-deck">{{ t('reviews.noDeck') }}</p>
         <p v-else data-test="reviews-empty">{{ t('reviews.empty') }}</p>
         <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
-      </div>
+      </UiCard>
 
-      <article v-else class="flashcard" :data-test="`card-${current.id}`">
+      <UiCard v-else class="flashcard" :data-test="`card-${current.id}`">
         <p class="hint" data-test="reviews-progress">
           {{ t('reviews.progress', { index: index + 1, total: cards.length }) }}
-          <span v-if="current.isNew" class="badge" data-test="card-new">{{ t('reviews.new') }}</span>
-          <span v-if="current.repeat" class="badge" data-test="card-repeat">{{ t('reviews.repeat') }}</span>
+          <UiBadge v-if="current.isNew" tone="primary" data-test="card-new">{{ t('reviews.new') }}</UiBadge>
+          <UiBadge v-if="current.repeat" tone="warning" data-test="card-repeat">{{ t('reviews.repeat') }}</UiBadge>
         </p>
         <p class="hint" data-test="card-course" lang="en">{{ current.courseTitle }}</p>
         <p class="flashcard-front" data-test="card-front"><InlineText :text="current.front" /></p>
 
-        <button v-if="!revealed" type="button" data-test="show-answer" @click="revealed = true">{{ t('reviews.showAnswer') }}</button>
+        <UiButton v-if="!revealed" block data-test="show-answer" @click="revealed = true">{{ t('reviews.showAnswer') }}</UiButton>
 
         <template v-else>
           <p class="flashcard-back" data-test="card-back"><strong><InlineText :text="current.back" /></strong></p>
@@ -39,22 +42,21 @@
           <p class="hint">{{ t('reviews.rateHint') }}</p>
           <p class="hint" data-test="reviews-repeat-hint">{{ t('reviews.repeatHint') }}</p>
           <div class="rating-buttons" role="group" :aria-label="t('reviews.rateHint')">
-            <button
+            <UiButton
               v-for="r in RATINGS"
               :key="r.value"
-              type="button"
               :class="['rating', r.className]"
               :data-test="`rate-${r.key}`"
               :disabled="sending"
               @click="rate(r.value)"
             >
               <span>{{ r.label }}</span>
-              <small class="hint" :data-test="`interval-${r.key}`">{{ intervalLabel(current.nextIntervals?.[r.value] ?? 1) }}</small>
-            </button>
+              <small class="rating-interval" :data-test="`interval-${r.key}`">{{ intervalLabel(current.nextIntervals?.[r.value] ?? 1) }}</small>
+            </UiButton>
           </div>
-          <p v-if="rateError" class="alert" role="alert" data-test="rate-error">{{ rateError }}</p>
+          <UiAlert v-if="rateError" tone="error"><span data-test="rate-error">{{ rateError }}</span></UiAlert>
         </template>
-      </article>
+      </UiCard>
     </template>
   </section>
 </template>
@@ -62,6 +64,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import InlineText from '../components/InlineText.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiBadge from '../components/ui/UiBadge.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t, tn } from '../i18n'

@@ -24,7 +24,7 @@ Les messages de SUCCÈS renvoyés par l'API suivent le même principe : corps `{
 
 ## Jeton CSRF (requêtes POST, PUT, PATCH, DELETE)
 
-Toute requête qui modifie l'état, y compris les routes publiques (`register`, `login`, `logout`…), doit porter l'en-tête `X-XSRF-TOKEN` égal à la valeur du cookie `XSRF-TOKEN` (protection « double submit » : un autre site ne peut ni lire ce cookie ni poser cet en-tête). Le jeton est **signé et lié à la session** (`aléa.HMAC(clé serveur, identifiant de session|aléa)`, ou liaison « anonyme » sans session) : un cookie `XSRF-TOKEN` posé par un autre domaine (sous-domaine compromis) ou le jeton d'une autre session est refusé. Chaque ouverture de session (`login`, `verify-email`, `change-password`) pose un nouveau cookie `XSRF-TOKEN` lié à la nouvelle session ; après une déconnexion, la première requête qui modifie l'état est refusée (403 avec `X-CSRF-Rejected: true` et un nouveau cookie) et doit être rejouée avec le nouveau jeton. Le cookie est posé par la première réponse de l'API qui n'en reçoit pas (n'importe quelle requête, par exemple `GET /api/auth/csrf`) ; il est lisible par JavaScript, `SameSite=Strict`, même chemin (`SESSION_COOKIE_PATH`) et même attribut `Secure` que le cookie de session. Les requêtes GET n'en ont pas besoin.
+Toute requête qui modifie l'état, y compris les routes publiques (`register`, `login`, `logout`…), doit porter l'en-tête `X-XSRF-TOKEN` égal à la valeur du cookie `XSRF-TOKEN` (protection « double submit » : un autre site ne peut ni lire ce cookie ni poser cet en-tête). Le jeton est **signé et lié à la session** (`aléa.HMAC(clé serveur, identifiant de session|aléa)`, ou liaison « anonyme » sans session) : un cookie `XSRF-TOKEN` posé par un autre domaine (sous-domaine compromis) ou le jeton d'une autre session est refusé. Chaque ouverture de session (`login`, `verify-email`, `change-password`, `reset-password`) pose un nouveau cookie `XSRF-TOKEN` lié à la nouvelle session, et chaque déconnexion (`logout`, `logout-all`) un cookie anonyme : la requête suivante n'est pas refusée. Le jeton ne change QUE dans ces cas (pas à chaque requête) : des requêtes parallèles utilisent toutes le même. Un jeton qui ne correspond pas à la session (cookie effacé, session expirée, autre domaine) est refusé (403 avec `X-CSRF-Rejected: true` et un nouveau cookie) : la requête doit être rejouée avec le nouveau jeton. Le cookie est posé par la première réponse de l'API qui n'en reçoit pas (n'importe quelle requête, par exemple `GET /api/auth/csrf`) ; il est lisible par JavaScript, `SameSite=Strict`, même chemin (`SESSION_COOKIE_PATH`) et même attribut `Secure` que le cookie de session. Les requêtes GET n'en ont pas besoin.
 
 Sans en-tête, ou avec une valeur différente du cookie :
 
@@ -196,7 +196,7 @@ Choisit un nouveau mot de passe depuis le lien reçu, ferme toutes les sessions 
 
 ## POST /api/auth/logout
 
-Ferme la session courante. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
+Ferme la session courante. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`) et un nouveau cookie `XSRF-TOKEN` anonyme est posé (valable pour la connexion suivante). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
 
 | Code | Cas | Corps |
 |---|---|---|
@@ -204,7 +204,7 @@ Ferme la session courante. Accès public, sans corps. Si le cookie de session es
 
 ## POST /api/auth/logout-all
 
-Déconnexion de tous les appareils (par exemple après la perte d'un appareil ou le vol d'un jeton). Authentifié (cookie de session), sans corps. Toutes les sessions de l'apprenant ouvertes jusqu'à maintenant, y compris la session courante et tout jeton copié ou renouvelé, sont refusées ensuite (401) ; le cookie est effacé. Une nouvelle connexion ouvre une session valide. Les sessions des autres utilisateurs ne sont pas touchées.
+Déconnexion de tous les appareils (par exemple après la perte d'un appareil ou le vol d'un jeton). Authentifié (cookie de session), sans corps. Toutes les sessions de l'apprenant ouvertes jusqu'à maintenant, y compris la session courante et tout jeton copié ou renouvelé, sont refusées ensuite (401) ; le cookie est effacé et un cookie `XSRF-TOKEN` anonyme posé. Une nouvelle connexion ouvre une session valide. Les sessions des autres utilisateurs ne sont pas touchées.
 
 | Code | Cas | Corps |
 |---|---|---|
@@ -244,7 +244,7 @@ Cookie de session requis.
 
 ## GET /api/me
 
-Même réponse que `GET /api/auth/me` : utilisateur de la session, avec `locale` (langue de l'interface enregistrée sur le compte : `fr`, `en`, ou `null` si jamais choisie) et `timeZone` (fuseau IANA du compte, `null` si inconnu : l'interface affiche alors les dates dans le fuseau du navigateur). Cookie de session requis (401 sinon).
+Même réponse que `GET /api/auth/me` : utilisateur de la session (l'interface l'appelle à chaque chargement de page pour appliquer une langue changée depuis un autre appareil), avec `locale` (langue de l'interface enregistrée sur le compte : `fr`, `en`, ou `null` si jamais choisie) et `timeZone` (fuseau IANA du compte, `null` si inconnu : l'interface affiche alors les dates dans le fuseau du navigateur). Cookie de session requis (401 sinon).
 
 ## PATCH /api/me/locale
 

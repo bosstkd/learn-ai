@@ -84,7 +84,9 @@ class LogoutIntegrationTest {
                 .andExpect(status().isNoContent()).andReturn();
         assertThat(logout.getResponse().getHeader("Set-Cookie"))
                 .startsWith(SessionCookies.NAME + "=;").contains("Max-Age=0").contains("HttpOnly");
-        assertThat(logout.getResponse().getHeaders("Set-Cookie")).hasSize(1);
+        // Story #122 : + nouveau jeton CSRF anonyme (la connexion suivante n'est plus refusée une fois).
+        assertThat(logout.getResponse().getHeaders("Set-Cookie")).hasSize(2)
+                .anySatisfy(cookie -> assertThat(cookie).startsWith("XSRF-TOKEN=").doesNotContain("Max-Age=0"));
 
         // Le jeton, même rejoué (copie, cache, retour arrière), ne donne plus accès à rien.
         for (String path : new String[] {"/api/auth/me", "/api/roadmap", "/api/placement/questionnaire"}) {
@@ -132,7 +134,8 @@ class LogoutIntegrationTest {
 
         MvcResult result = mvc.perform(post("/api/auth/logout-all").cookie(Sessions.cookie(laptop)))
                 .andExpect(status().isNoContent()).andReturn();
-        assertThat(result.getResponse().getHeaders("Set-Cookie")).hasSize(1);
+        assertThat(result.getResponse().getHeaders("Set-Cookie")).hasSize(2)
+                .anySatisfy(cookie -> assertThat(cookie).startsWith("XSRF-TOKEN="));
         assertThat(result.getResponse().getHeader("Set-Cookie")).startsWith(SessionCookies.NAME + "=;")
                 .contains("Max-Age=0");
 

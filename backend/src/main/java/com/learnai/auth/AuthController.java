@@ -140,6 +140,9 @@ public class AuthController {
     public ResponseEntity<Void> logout(HttpServletRequest http, HttpServletResponse response) {
         sessionService.revoke(cookies.read(http));
         cookies.clear(http, response);
+        // Story #122 : jeton CSRF anonyme posé avec la fin de session ; sinon le cookie restait lié à la session
+        // fermée et la connexion suivante était refusée une fois (403 X-CSRF-Rejected) puis rejouée.
+        csrfTokens.rotate(null, http, response);
         return ResponseEntity.noContent().build();
     }
 
@@ -152,6 +155,7 @@ public class AuthController {
                                           HttpServletResponse response) {
         sessionService.revokeAll(userId);
         cookies.clear(http, response);
+        csrfTokens.rotate(null, http, response);
         return ResponseEntity.noContent().build();
     }
 

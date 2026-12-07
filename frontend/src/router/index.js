@@ -2,12 +2,13 @@ import { createRouter, createWebHistory } from 'vue-router'
 const LoginView = () => import('../views/LoginView.vue')
 // Story #120 : connexion et inscription chargées à la demande (bundle d'entrée < 100 kB avec les composants de la charte).
 const RegisterView = () => import('../views/RegisterView.vue')
-import RoadmapView from '../views/RoadmapView.vue'
+// Story #122 : page roadmap détaillée chargée à la demande (l'accueil est le tableau de bord) : marge du bundle d'entrée.
+const RoadmapView = () => import('../views/RoadmapView.vue')
 import DashboardView from '../views/DashboardView.vue'
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { useLocaleStore } from '../stores/locale'
-import { LOCALE_STORAGE_KEY } from '../i18n'
+import { LOCALE_STORAGE_KEY, messagesReady } from '../i18n'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
@@ -151,6 +152,9 @@ export function installGuards(router, pinia) {
     if (to.meta.requiresAdmin && !auth.user?.admin) return { name: 'roadmap' }
     return true
   })
+  // Story #122 : composants de la page résolus (leurs catalogues src/*Messages.js enregistrés) : en français, la
+  // page attend l'arrivée de ses textes (morceau séparé) au lieu de s'afficher un instant en anglais.
+  router.beforeResolve(() => messagesReady())
   return router
 }
 

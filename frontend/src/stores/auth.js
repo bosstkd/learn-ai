@@ -57,6 +57,27 @@ export const useAuthStore = defineStore('auth', {
       if (!this.user) return
       this.startSession({ user: { ...this.user, ...patch }, expiresAt: this.expiresAt })
     },
+    /**
+     * Story #122 : profil relu au chargement de la page (GET /api/me), au lieu de se fier seulement à l'utilisateur
+     * mémorisé dans le navigateur : langue (et fuseau, rôle admin) changés depuis un autre appareil appliqués.
+     * Sans session : rien. Erreur réseau : session mémorisée gardée ; 401 : fin de session (interception globale).
+     * Renvoie l'utilisateur relu, ou null.
+     */
+    async refreshProfile() {
+      if (!this.isAuthenticated) return null
+      const id = this.user.id
+      let user
+      try {
+        user = await api.getMe()
+      } catch {
+        return null
+      }
+      // session fermée ou changée pendant l'appel : la réponse ne la concerne plus
+      if (!user || !this.user || this.user.id !== id || user.id !== id) return null
+      this.updateUser(user)
+      await useLocaleStore().profileRefreshed(user.locale)
+      return user
+    },
     /** Session prolongée par le backend (activité => 7 jours de plus). Ignoré si déconnecté entre-temps. */
     extendSession(expiresAt) {
       if (!this.user || parseTime(expiresAt) === null) return

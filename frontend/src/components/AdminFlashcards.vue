@@ -7,25 +7,23 @@
       <li v-for="card in deck.cards" :key="card.flashcardId" :data-test="`card-${card.id}`">
         <span>{{ card.front }}</span>
         <span class="muted">{{ card.back }}</span>
-        <span class="badge">{{ sourceLabel(card.source) }}</span>
+        <UiBadge>{{ sourceLabel(card.source) }}</UiBadge>
         <template v-if="card.editable">
-          <button type="button" class="link-button" :data-test="`card-edit-${card.id}`" @click="edit(card)">{{ t('content.edit') }}</button>
-          <button type="button" class="link-button" :data-test="`card-delete-${card.id}`" :disabled="busy"
-                  @click="remove(card)">{{ t('content.cards.delete') }}</button>
+          <UiButton variant="ghost" :data-test="`card-edit-${card.id}`" @click="edit(card)">{{ t('content.edit') }}</UiButton>
+          <UiButton variant="danger" :data-test="`card-delete-${card.id}`" :disabled="busy"
+                    @click="remove(card)">{{ t('content.cards.delete') }}</UiButton>
         </template>
       </li>
     </ul>
     <form class="admin-form" data-test="card-form" @submit.prevent="save">
       <h4>{{ editing ? t('content.cards.editTitle') : t('content.cards.newTitle') }}</h4>
-      <label>{{ t('content.cards.front') }} <textarea v-model="front" rows="2" required data-test="card-front"></textarea></label>
-      <label>{{ t('content.cards.back') }} <textarea v-model="back" rows="2" required data-test="card-back"></textarea></label>
-      <label>{{ t('content.cards.explanation') }}
-        <textarea v-model="explanation" rows="2" data-test="card-explanation"></textarea>
-      </label>
-      <p v-if="error" class="error" role="alert" data-test="card-error">{{ error }}</p>
+      <UiField v-model="front" :label="t('content.cards.front')" multiline :rows="2" required test-id="card-front" />
+      <UiField v-model="back" :label="t('content.cards.back')" multiline :rows="2" required test-id="card-back" />
+      <UiField v-model="explanation" :label="t('content.cards.explanation')" multiline :rows="2" test-id="card-explanation" />
+      <UiAlert v-if="error" tone="error"><span data-test="card-error">{{ error }}</span></UiAlert>
       <div class="admin-actions">
-        <button type="submit" :disabled="busy" data-test="card-save">{{ t('content.save') }}</button>
-        <button v-if="editing" type="button" class="link-button" data-test="card-cancel" @click="reset">{{ t('content.cancel') }}</button>
+        <UiButton type="submit" :disabled="busy" data-test="card-save">{{ t('content.save') }}</UiButton>
+        <UiButton v-if="editing" variant="ghost" data-test="card-cancel" @click="reset">{{ t('content.cancel') }}</UiButton>
       </div>
     </form>
   </section>
@@ -37,6 +35,10 @@ import { createAdminFlashcard, deleteAdminFlashcard, getAdminFlashcards, updateA
 import { adminErrorMessage } from './adminContent'
 import { t } from '../i18n'
 import '../adminMessages'
+import UiAlert from './ui/UiAlert.vue'
+import UiBadge from './ui/UiBadge.vue'
+import UiButton from './ui/UiButton.vue'
+import UiField from './ui/UiField.vue'
 
 const props = defineProps({ courseId: { type: String, required: true } })
 // Story #115 : une carte écrite change le contrôle d'anglais du cours (éditeur de cours rafraîchi).

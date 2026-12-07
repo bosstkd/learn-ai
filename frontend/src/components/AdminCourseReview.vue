@@ -3,7 +3,7 @@
     <h3>{{ t('content.review.title') }}</h3>
     <template v-if="review.source === 'ONLINE'">
       <p data-test="course-review-state">
-        <span class="badge">{{ review.kind === 'HUMAN' ? t('content.review.reviewed') : t('content.review.notReviewed') }}</span>
+        <UiBadge :tone="review.kind === 'HUMAN' ? 'success' : 'warning'">{{ review.kind === 'HUMAN' ? t('content.review.reviewed') : t('content.review.notReviewed') }}</UiBadge>
         <template v-if="review.kind === 'HUMAN'">
           {{ t('content.review.by', { reviewer: review.reviewer, date: formatDateTime(review.reviewedAt) }) }}
         </template>
@@ -11,7 +11,7 @@
       </p>
       <p v-if="reviewRequired" class="muted" data-test="course-review-required">{{ t('content.review.required') }}</p>
       <p class="muted" data-test="course-review-hint">{{ t('content.review.languageHint', { command }) }}</p>
-      <button type="button" :disabled="busy" data-test="course-export" @click="download">{{ t('content.review.export') }}</button>
+      <UiButton variant="secondary" :disabled="busy" data-test="course-export" @click="download">{{ t('content.review.export') }}</UiButton>
       <form class="admin-form" data-test="course-review-form" @submit.prevent="submit">
         <fieldset>
           <legend>{{ t('content.review.checklist') }}</legend>
@@ -20,15 +20,15 @@
             {{ point.label }}
           </label>
         </fieldset>
-        <button type="submit" :disabled="busy || checked.length < POINTS.length" data-test="course-review-submit">
+        <UiButton type="submit" :disabled="busy || checked.length < POINTS.length" data-test="course-review-submit">
           {{ t('content.review.record') }}
-        </button>
+        </UiButton>
       </form>
     </template>
     <p v-else data-test="course-review-state">
-      <span class="badge">{{ fileKindLabel }}</span> {{ t('content.review.fromFiles') }}
+      <UiBadge>{{ fileKindLabel }}</UiBadge> {{ t('content.review.fromFiles') }}
     </p>
-    <p v-if="error" class="error" role="alert" data-test="course-review-error">{{ error }}</p>
+    <UiAlert v-if="error" tone="error"><span data-test="course-review-error">{{ error }}</span></UiAlert>
   </section>
 </template>
 
@@ -39,6 +39,9 @@ import { adminErrorMessage } from './adminContent'
 import { formatDateTime } from './statuses'
 import { t } from '../i18n'
 import '../adminMessages'
+import UiAlert from './ui/UiAlert.vue'
+import UiBadge from './ui/UiBadge.vue'
+import UiButton from './ui/UiButton.vue'
 
 // Story #114 : relecture des cours gérés en ligne (hors registre livré) : six points, comme scripts/course-review.py ;
 // l'anglais se vérifie avec LanguageTool sur l'export du cours (scripts/online-content-check.py).

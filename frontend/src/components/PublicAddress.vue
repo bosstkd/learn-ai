@@ -2,26 +2,28 @@
   <section class="admin-block" data-test="public-address">
     <h2>{{ t('admin.publicUrl.title') }}</h2>
     <p class="muted">{{ t('admin.publicUrl.intro') }}</p>
-    <button v-if="!view" type="button" data-test="public-address-load" :disabled="busy" @click="load">
+    <UiButton v-if="!view" variant="secondary" data-test="public-address-load" :disabled="busy" @click="load">
       {{ t('admin.publicUrl.show') }}
-    </button>
+    </UiButton>
     <template v-else>
       <p data-test="public-address-effective">{{ t('admin.publicUrl.effective', { url: view.effective }) }}</p>
-      <p v-if="view.effectiveLocalOnly" class="error" data-test="public-address-local-only">
-        {{ t('admin.publicUrl.localOnly') }}
-      </p>
+      <UiAlert v-if="view.effectiveLocalOnly" tone="error">
+        <span data-test="public-address-local-only">{{ t('admin.publicUrl.localOnly') }}</span>
+      </UiAlert>
       <p class="muted" data-test="public-address-configured">{{ t('admin.publicUrl.configured', { url: view.configured }) }}</p>
       <p v-if="view.stored" class="muted" data-test="public-address-stored">
         {{ t('admin.publicUrl.stored', { email: view.stored.setBy || '?', date: formatDateTime(view.stored.setAt) }) }}
       </p>
       <p data-test="public-address-current">{{ t('admin.publicUrl.current', { url: current }) }}</p>
-      <button v-if="current !== view.effective" type="button" data-test="public-address-use-current" :disabled="busy"
-              @click="useCurrent">{{ t('admin.publicUrl.useCurrent') }}</button>
-      <button v-if="view.stored" type="button" class="link-button" data-test="public-address-reset" :disabled="busy"
-              @click="reset">{{ t('admin.publicUrl.reset') }}</button>
-      <p v-if="saved" class="muted" role="status" data-test="public-address-saved">{{ t('admin.publicUrl.saved') }}</p>
+      <div class="admin-actions">
+        <UiButton v-if="current !== view.effective" data-test="public-address-use-current" :disabled="busy"
+                  @click="useCurrent">{{ t('admin.publicUrl.useCurrent') }}</UiButton>
+        <UiButton v-if="view.stored" variant="ghost" data-test="public-address-reset" :disabled="busy"
+                  @click="reset">{{ t('admin.publicUrl.reset') }}</UiButton>
+      </div>
+      <UiAlert v-if="saved" tone="success"><span data-test="public-address-saved">{{ t('admin.publicUrl.saved') }}</span></UiAlert>
     </template>
-    <p v-if="error" class="error" role="alert" data-test="public-address-error">{{ error }}</p>
+    <UiAlert v-if="error" tone="error"><span data-test="public-address-error">{{ error }}</span></UiAlert>
   </section>
 </template>
 
@@ -32,6 +34,8 @@ import { ApiError } from '../services/api'
 import { currentPublicUrl, getPublicUrl, resetPublicUrl, savePublicUrl } from '../services/adminApi'
 import { formatDateTime } from './statuses'
 import { t } from '../i18n'
+import UiAlert from './ui/UiAlert.vue'
+import UiButton from './ui/UiButton.vue'
 
 const view = ref(null)
 const busy = ref(false)

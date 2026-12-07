@@ -9,7 +9,7 @@
 //   locale ; profil vide => il prend la langue locale.
 // Changer de langue ne recharge rien : les textes sont réactifs (src/i18n.js), l'état des pages est conservé.
 import { defineStore } from 'pinia'
-import { currentLocale, isSupportedLocale, setLocale, storeLocale } from '../i18n'
+import { changeLocale, currentLocale, isLocaleLoaded, isSupportedLocale, setLocale, storeLocale } from '../i18n'
 import * as api from '../services/api'
 import { useAuthStore } from './auth'
 
@@ -25,17 +25,25 @@ export const useLocaleStore = defineStore('locale', {
     saving: false
   }),
   actions: {
-    /** Applique une langue à l'interface et la mémorise localement (sans appel réseau). */
-    apply(locale) {
+    /**
+     * Applique une langue à l'interface et la mémorise localement (sans appel à l'API). Story #122 : le catalogue de
+     * la langue est chargé d'abord s'il ne l'est pas encore (morceau séparé) ; le choix le plus récent l'emporte.
+     */
+    async apply(locale) {
       if (!isSupportedLocale(locale)) return
-      this.locale = setLocale(locale)
+      this.locale = locale
       storeLocale(locale)
+      if (isLocaleLoaded(locale)) return setLocale(locale) // déjà chargé : changement immédiat
+      const applied = await changeLocale(locale)
+      if (this.locale !== locale) changeLocale(this.locale) // choix plus récent pendant le chargement
+      return applied
     },
     /** Choix de l'utilisateur dans le sélecteur. */
     async choose(locale) {
       if (!isSupportedLocale(locale) || locale === this.locale) return
-      this.apply(locale)
+      const applying = this.apply(locale)
       this.notice = null
+      await applying
       if (useAuthStore().isAuthenticated) {
         await this.save()
       } else {
@@ -74,9 +82,20 @@ export const useLocaleStore = defineStore('locale', {
       }
       if (profile !== this.locale) {
         const previous = this.locale
-        this.apply(profile)
         this.notice = { locale: profile, previous }
+        await this.apply(profile)
       }
+    },
+    /**
+     * Story #122 : langue du profil relue au chargement de la page (auth.refreshProfile) : appliquée si elle diffère
+     * de la langue affichée (changée depuis un autre appareil), sans nouvel enregistrement ni message. Profil sans
+     * langue, ou choix en cours d'enregistrement : rien.
+     */
+    async profileRefreshed(profile) {
+      if (!isSupportedLocale(profile) || profile === this.locale || this.saving) return
+      this.notice = null
+      this.saveFailed = false
+      await this.apply(profile)
     },
     /** Lien « Changer » du message : revient à la langue précédente (et l'enregistre sur le compte). */
     async revertNotice() {
@@ -85,10 +104,12 @@ export const useLocaleStore = defineStore('locale', {
       if (previous) await this.choose(previous)
     },
     /** Langue changée dans un autre onglet (événement storage) : appliquée ici, sans nouvel enregistrement. */
-    syncFromStorage(locale) {
+    async syncFromStorage(locale) {
       if (isSupportedLocale(locale) && locale !== this.locale) {
-        this.locale = setLocale(locale)
+        this.locale = locale
         this.notice = null
+        if (isLocaleLoaded(locale)) setLocale(locale)
+        else await changeLocale(locale)
       }
     },
     /** Fin de session : messages liés au compte effacés, la langue locale reste. */

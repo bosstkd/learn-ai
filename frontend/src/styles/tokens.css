@@ -149,4 +149,14 @@
   --code-copy-status-reserve: 5rem;
   --line-height-code-status: 1.2;
   --line-height-reading: 1.65;
+
+  /* Story #122 : écrans apprenant (examen, flashcards, tableau de bord, profil). Survol du ton « alerte » : texte
+     blanc >= 4,5:1 (~7:1). Largeur minimale d'une tuile du tableau de bord. */
+  --color-warning-hover: #92400e;
+  --layout-tile-min: 14rem;
+
+  /* Story #122 : page de référence /styleguide (dernier écran passé sous la règle de lint de la charte). */
+  --size-swatch: 3rem;
+  --layout-state-min: 11rem;
+  --layout-grid-min: 16rem;
 }

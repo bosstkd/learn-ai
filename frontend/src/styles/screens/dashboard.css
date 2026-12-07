@@ -1,0 +1,8 @@
+/* Tableau de bord de progression (story #122 : tuiles = UiCard). */
+.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--layout-tile-min), 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
+.dashboard-tile .ui-card-title { font-size: var(--font-size-md); margin: 0 0 var(--space-2); color: var(--color-neutral-700); }
+.dashboard-figure { font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-1); color: var(--color-primary-strong); }
+.streak-week { display: flex; gap: var(--space-1); list-style: none; padding: 0; margin: var(--space-2) 0 0; flex-wrap: wrap; }
+.streak-day { display: flex; flex-direction: column; align-items: center; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.streak-dot { width: var(--size-dot); height: var(--size-dot); border-radius: 50%; background: var(--color-neutral-200); border: var(--border-width-thin) solid var(--color-border-strong); }
+.streak-day.active .streak-dot { background: var(--color-success); border-color: var(--color-success-hover); }

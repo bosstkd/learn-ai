@@ -3,8 +3,8 @@
     <h2>{{ t('admin.review.title') }}</h2>
     <p class="muted">{{ t('admin.review.intro') }}</p>
     <form class="admin-load" data-test="expert-review-form" @submit.prevent="load">
-      <label>{{ t('admin.review.course') }} <input v-model.trim="courseId" data-test="expert-review-course"></label>
-      <button type="submit" data-test="expert-review-load" :disabled="busy">{{ t('admin.review.load') }}</button>
+      <UiField v-model.trim="courseId" :label="t('admin.review.course')" test-id="expert-review-course" />
+      <UiButton type="submit" data-test="expert-review-load" :disabled="busy">{{ t('admin.review.load') }}</UiButton>
     </form>
     <template v-if="report">
       <p data-test="expert-review-summary">
@@ -49,11 +49,11 @@
           {{ t('admin.review.confirmedBy', { reviewer: item.confirmation.reviewer, date: formatDateTime(item.confirmation.confirmedAt) }) }}
         </p>
       </article>
-      <button type="button" data-test="expert-review-download" :disabled="busy || !report.confirmedOnline"
-              @click="download">{{ t('admin.review.download') }}</button>
+      <UiButton variant="secondary" data-test="expert-review-download" :disabled="busy || !report.confirmedOnline"
+                @click="download">{{ t('admin.review.download') }}</UiButton>
       <p class="muted" data-test="expert-review-hint">{{ t('admin.review.confirmHint', { command: confirmCommand }) }}</p>
     </template>
-    <p v-if="error" class="error" role="alert" data-test="expert-review-error">{{ error }}</p>
+    <UiAlert v-if="error" tone="error"><span data-test="expert-review-error">{{ error }}</span></UiAlert>
   </section>
 </template>
 
@@ -64,6 +64,9 @@ import { ApiError } from '../services/api'
 import { confirmExpertReviewItem, getExpertReviewItems, getExpertReviewSheet } from '../services/adminApi'
 import { formatDateTime } from './statuses'
 import { t } from '../i18n'
+import UiAlert from './ui/UiAlert.vue'
+import UiButton from './ui/UiButton.vue'
+import UiField from './ui/UiField.vue'
 
 const confirmCommand = 'python3 scripts/course-review.py confirm --sheet expert-confirmations.md --reviewer "<your name>"'
 

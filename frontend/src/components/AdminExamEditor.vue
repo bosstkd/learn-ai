@@ -7,18 +7,18 @@
         {{ bank.valid ? tn('content.exam.valid', bank.questions.length) : t('content.exam.invalid') }}
       </p>
       <label class="admin-form">{{ t('content.exam.json') }}
-        <textarea v-model="draft" rows="16" spellcheck="false" data-test="exam-json"></textarea>
+        <textarea v-model="draft" class="admin-control" rows="16" spellcheck="false" data-test="exam-json"></textarea>
       </label>
-      <p v-if="error" class="error" role="alert" data-test="exam-error">{{ error }}</p>
-      <p v-if="saved" data-test="exam-saved">{{ t('content.exam.saved') }}</p>
+      <UiAlert v-if="error" tone="error"><span data-test="exam-error">{{ error }}</span></UiAlert>
+      <UiAlert v-if="saved" tone="success"><span data-test="exam-saved">{{ t('content.exam.saved') }}</span></UiAlert>
       <div class="admin-actions">
-        <button type="button" :disabled="busy" data-test="exam-template" @click="useTemplate">{{ t('content.exam.template') }}</button>
-        <button type="button" :disabled="busy" data-test="exam-save" @click="save">{{ t('content.save') }}</button>
-        <button v-if="!published && bank.questions.length" type="button" :disabled="busy" data-test="exam-delete"
-                @click="remove">{{ t('content.exam.delete') }}</button>
+        <UiButton variant="secondary" :disabled="busy" data-test="exam-template" @click="useTemplate">{{ t('content.exam.template') }}</UiButton>
+        <UiButton :disabled="busy" data-test="exam-save" @click="save">{{ t('content.save') }}</UiButton>
+        <UiButton v-if="!published && bank.questions.length" variant="danger" :disabled="busy" data-test="exam-delete"
+                  @click="remove">{{ t('content.exam.delete') }}</UiButton>
       </div>
     </template>
-    <p v-else-if="error" class="error" role="alert" data-test="exam-error">{{ error }}</p>
+    <UiAlert v-else-if="error" tone="error"><span data-test="exam-error">{{ error }}</span></UiAlert>
   </section>
 </template>
 
@@ -28,6 +28,8 @@ import { deleteAdminExam, getAdminExam, saveAdminExam } from '../services/adminC
 import { adminErrorMessage, examTemplate } from './adminContent'
 import { t, tn } from '../i18n'
 import '../adminMessages'
+import UiAlert from './ui/UiAlert.vue'
+import UiButton from './ui/UiButton.vue'
 
 const props = defineProps({
   courseId: { type: String, required: true },

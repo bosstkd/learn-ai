@@ -16,23 +16,42 @@ describe('charter style lint (story #120)', () => {
   it('finds no hard-coded colour or size in the migrated screens', async () => {
     const { errors, files } = await lintCharter()
     expect(errors).toEqual([])
-    expect(files).toBeGreaterThan(25)
+    expect(files).toBeGreaterThan(55)
   }, 30_000)
 
-  it('covers every migrated screen, each entry matching at least one file', () => {
+  it('covers every screen (story #122), each entry matching at least one file', () => {
     for (const pattern of CHARTER_FILES) expect(globSync(pattern, { cwd: FRONTEND }), pattern).not.toEqual([])
-    for (const screen of ['RegisterView', 'LoginView', 'VerifyEmailView', 'PlacementView', 'RoadmapView', 'CourseView', 'CourseTakeawaysView']) {
-      expect(CHARTER_FILES).toContain(`src/views/${screen}.vue`)
+    const covered = new Set(CHARTER_FILES.flatMap((pattern) => globSync(pattern, { cwd: FRONTEND })))
+    const all = [...globSync('src/**/*.vue', { cwd: FRONTEND }), ...globSync('src/**/*.css', { cwd: FRONTEND })]
+    // la feuille des tokens est la seule source des valeurs : jamais contrôlée ; tout le reste l'est
+    expect(all.filter((file) => !covered.has(file)).sort()).toEqual(['src/styles/tokens.css'])
+    for (const screen of ['ExamView', 'DashboardView', 'FlashcardReviewView', 'ProfileView', 'AdminView', 'AdminContentView']) {
+      expect(covered.has(`src/views/${screen}.vue`), screen).toBe(true)
     }
-    // la feuille des tokens est la seule source des valeurs : jamais contrôlée
-    expect(CHARTER_FILES.some((p) => p.includes('tokens.css'))).toBe(false)
+  })
+
+  // Story #122 : les écrans utilisent les boutons de la charte (UiButton) ; seuls restent natifs des boutons au rôle
+  // particulier, stylés par variables : copie d'un bloc de code, sélecteur de langue, liens d'action de la barre du
+  // haut et du bandeau de langue, sommaire de la page de cours.
+  it('every button of the screens is a UiButton, apart from a few listed special buttons', () => {
+    const NATIVE_BUTTONS = { 'src/components/CodeBlock.vue': 1, 'src/components/LanguageSwitcher.vue': 1, 'src/App.vue': 3, 'src/views/CourseView.vue': 1 }
+    const found = {}
+    for (const file of globSync('src/{views,components}/*.vue', { cwd: FRONTEND }).concat('src/App.vue')) {
+      const count = (readFileSync(join(FRONTEND, file), 'utf8').match(/<button\b/g) ?? []).length
+      if (count) found[file] = count
+    }
+    expect(found).toEqual(NATIVE_BUTTONS)
   })
 
   it('the migrated screens style sheets are imported after the tokens, before the legacy rules', () => {
     const style = readFileSync(join(FRONTEND, 'src', 'style.css'), 'utf8')
     const imports = [...style.matchAll(/@import '([^']+)'/g)].map((m) => m[1])
     expect(imports.slice(0, 3)).toEqual(['./styles/tokens.css', './styles/base.css', './styles/shared.css'])
-    for (const screen of ['access', 'placement', 'roadmap', 'course']) expect(imports).toContain(`./styles/screens/${screen}.css`)
+    for (const screen of ['access', 'placement', 'roadmap', 'course', 'exam', 'flashcards', 'dashboard', 'account', 'admin']) {
+      expect(imports).toContain(`./styles/screens/${screen}.css`)
+    }
+    // story #122 : plus aucune règle « en dur » d'écran non migré dans style.css (seulement des @import)
+    expect(style.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@import '[^']+';/g, '').trim()).toBe('')
   })
 
   it('reports hard-coded colours and sizes in a style sheet, a component style block and a style attribute', async () => {

@@ -1,6 +1,7 @@
-/* Story #119/#120 : charte visuelle (variables CSS), reset/typographie, styles communs et écrans MIGRÉS vers la
-   charte (src/styles/screens/ : accès, positionnement, roadmap, lecture de cours et points clés). Ces fichiers
-   n'utilisent que des variables de src/styles/tokens.css (npm run lint:style, stylelint.config.mjs). */
+/* Story #119/#120/#122 : charte visuelle (variables CSS), reset/typographie, styles communs et feuilles de TOUS les
+   écrans (src/styles/screens/ : accès, positionnement, roadmap, lecture de cours et points clés, examen, flashcards,
+   tableau de bord, profil, administration). Aucune règle en dur : ces fichiers n'utilisent que des variables de
+   src/styles/tokens.css (npm run lint:style, stylelint.config.mjs, qui contrôle aussi ce fichier). */
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/shared.css';
@@ -8,55 +9,8 @@
 @import './styles/screens/placement.css';
 @import './styles/screens/roadmap.css';
 @import './styles/screens/course.css';
-/* Écrans PAS ENCORE refondus (examen, flashcards, tableau de bord, administration) : leurs règles propres suivent,
-   avec des valeurs encore codées en dur (hors règle de lint ; à migrer avec la refonte de ces écrans). */
-
-/* Examen de fin de cours */
-.exam-page { max-width: 760px; margin: 0 auto; }
-.exam-progress { margin: 0 0 0.5rem; }
-.exam-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
-.exam-nav-item { width: 2.2rem; height: 2.2rem; padding: 0; border-radius: 50%; background: #fff; color: #1e293b; border: 1px solid #cbd5e1; }
-.exam-nav-item--answered { background: #e0e7ff; border-color: #6366f1; }
-.exam-nav-item--current { outline: 2px solid #4f46e5; outline-offset: 2px; font-weight: 700; }
-.exam-unread { margin: 0.5rem 0 0; }
-.exam-result { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
-.exam-result--passed { background: #dcfce7; color: #166534; }
-.exam-result--failed { background: #fef3c7; color: #92400e; }
-.exam-status { display: inline-block; margin: 0 0 0.5rem; padding: 0.15rem 0.6rem; border-radius: 999px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
-.exam-status--validated { background: #166534; color: #fff; }
-.exam-status--not-validated { background: #92400e; color: #fff; }
-.exam-score { font-size: 1.35rem; }
-.exam-attempt-history { margin: 0.5rem 0 1rem; }
-.exam-attempt-history__title { font-size: 1rem; margin: 0 0 0.25rem; }
-.exam-attempt-history__list { margin: 0; padding-left: 1.25rem; }
-.exam-attempt-history__list li { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.exam-attempt--passed span:first-of-type { color: #166534; }
-.exam-attempt--failed span:first-of-type { color: #92400e; }
-.exam-cooldown { padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem; background: #fef3c7; color: #92400e; }
-
-/* Révision des flashcards (répétition espacée) */
-.flashcard { border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem 1.25rem; margin-top: 1rem; background: #fff; }
-.flashcard-front { font-size: 1.2rem; font-weight: 600; }
-.flashcard-back { font-size: 1.1rem; border-top: 1px dashed #cbd5e1; padding-top: 0.75rem; }
-.rating-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
-.rating { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
-.rating--again { background: #b91c1c; }
-.rating--hard { background: #b45309; }
-.rating--good { background: #15803d; }
-.rating--easy { background: #1d4ed8; }
-.rating small { color: inherit; opacity: 0.9; }
-@media (max-width: 480px) { .rating-buttons { grid-template-columns: repeat(2, 1fr); } }
-
-/* Tableau de bord de progression (story #29). */
-.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-top: 1rem; }
-.dashboard-tile { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; min-width: 0; }
-.dashboard-tile h2 { font-size: 1rem; margin: 0 0 0.5rem; color: #334155; }
-.dashboard-figure { font-size: 1.75rem; font-weight: 700; margin: 0 0 0.35rem; color: #1e3a8a; }
-.streak-week { display: flex; gap: 0.35rem; list-style: none; padding: 0; margin: 0.5rem 0 0; flex-wrap: wrap; }
-.streak-day { display: flex; flex-direction: column; align-items: center; font-size: 0.75rem; color: #475569; }
-.streak-dot { width: 1rem; height: 1rem; border-radius: 50%; background: #e2e8f0; border: 1px solid #94a3b8; }
-.streak-day.active .streak-dot { background: #16a34a; border-color: #15803d; }
-
-/* Story #114 : avertissement de l'administration du contenu (fichier livré plus récent). Contraste >= 4,5:1. */
-.warning { color: #7a4100; }
-.badge.warning { background: #fff4e0; color: #7a4100; }
+@import './styles/screens/exam.css';
+@import './styles/screens/flashcards.css';
+@import './styles/screens/dashboard.css';
+@import './styles/screens/account.css';
+@import './styles/screens/admin.css';

@@ -51,6 +51,7 @@ Pour vérifier qu'un texte plus long que l'anglais tient dans l'interface, la pa
 
 - ESLint `@intlify/vue-i18n/no-raw-text` et `no-missing-keys` (`npm run lint:i18n`, CI et `devpilot-verify.sh`) : aucun texte d'interface en dur, aucune clé absente des catalogues.
 - `tests/i18n.test.js` (clés inutilisées, catalogues paresseux), `scripts/check-locales.mjs` (mêmes clés en français et en anglais).
+- Textes français chargés à la demande (morceaux séparés, `src/i18n.js` `loadLocale`) : `tests/localeLoading.test.js` ; `npm run check:bundle` refuse tout texte français dans le bundle d'entrée et la page de cours.
 - `tests/formats.test.js` : pluriels 0/1/2, dates dans le fuseau du profil, pourcentages.
 - Test de bout en bout `e2e/tests/bilingual.spec.mjs` : chaque écran ci-dessus (hors administration et profil) parcouru en français puis en anglais, à 1280 et 375 px, sans clé brute affichée, avec `lang="en"` sur tout contenu pédagogique en français.
 - Test de bout en bout `e2e/tests/charter.spec.mjs` : écrans refondus sur la charte (inscription, connexion, vérification, positionnement, roadmap, cours, points clés) sans violation axe-core en anglais et en français à 1280 et 375 px ; en pseudo-langue (crochet `window.__learnaiPseudoLocale()` des builds de test), aucun défilement horizontal à 375 px ; captures de référence de chaque écran dans les deux langues et aux deux tailles.
