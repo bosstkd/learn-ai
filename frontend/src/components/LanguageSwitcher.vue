@@ -14,7 +14,7 @@
         :class="{ 'language-option--active': code === active }"
         :lang="code"
         :aria-pressed="code === active ? 'true' : 'false'"
-        :aria-label="names()[code]"
+        :aria-label="optionLabel(code)"
         :data-test="`language-${code}`"
         @click="locale.choose(code)"
       >{{ shortNames()[code] }}</button>
@@ -33,6 +33,14 @@ const active = computed(() => locale.locale)
 /** Noms des langues dans leur propre langue (identiques dans tous les catalogues). */
 function names() {
   return { fr: t('language.name.fr'), en: t('language.name.en') }
+}
+
+/**
+ * Nom accessible d'un bouton : abréviation VISIBLE puis nom complet (« FR (Français) ») : le nom annoncé contient le
+ * texte affiché (WCAG 2.5.3, règle axe-core label-content-name-mismatch, story #119) : la commande vocale « FR » marche.
+ */
+function optionLabel(code) {
+  return t('language.option', { short: shortNames()[code], name: names()[code] })
 }
 
 function shortNames() {

@@ -17,6 +17,11 @@ services:
     configs:
       - source: perf-roadmap
         target: /config/perf-roadmap.json
+  web:
+    build:
+      args:
+        # Page de référence de la charte (story #119) : testée par e2e/tests/styleguide.spec.mjs (axe-core, pseudo-langue).
+        STYLEGUIDE: "true"
 
 configs:
   perf-roadmap:

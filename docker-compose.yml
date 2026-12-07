@@ -123,6 +123,8 @@ services:
       context: ./frontend
       args:
         BASE_HREF: ${BASE_HREF:-/}
+        # Page de référence de la charte /styleguide : absente de la recette/production (story #119).
+        STYLEGUIDE: ${STYLEGUIDE:-false}
     image: learn-ai-web:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:

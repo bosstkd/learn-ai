@@ -26,6 +26,15 @@ const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
 const AdminView = () => import('../views/AdminView.vue')
 const AdminContentView = () => import('../views/AdminContentView.vue')
 
+/**
+ * Story #119 : page de référence de la charte (/styleguide), environnements de TEST seulement (constante de
+ * compilation, vite.config.js : dev, Vitest, build avec STYLEGUIDE=true). En production, route et morceau absents.
+ */
+export const STYLEGUIDE_ENABLED = __LEARNAI_STYLEGUIDE__ === true
+const styleguideRoutes = STYLEGUIDE_ENABLED
+  ? [{ path: '/styleguide', name: 'styleguide', component: () => import('../views/StyleguideView.vue') }]
+  : []
+
 export const routes = [
   // Page d'accueil de l'apprenant connecté (story #29) : tableau de bord de progression.
   { path: '/', redirect: { name: 'dashboard' } },
@@ -52,6 +61,8 @@ export const routes = [
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
   // Gestion du contenu pédagogique (story #30) : étapes, cours (éditeur Markdown + aperçu), examens, flashcards.
   { path: '/admin/content', name: 'admin-content', component: AdminContentView, meta: { requiresAuth: true, requiresAdmin: true } },
+  // Story #119 : charte et composants de base, sans connexion (tests seulement, voir STYLEGUIDE_ENABLED).
+  ...styleguideRoutes,
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 

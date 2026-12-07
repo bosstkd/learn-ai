@@ -25,6 +25,7 @@ Les écrans de l'apprenant sont tous traduits (français et anglais). Les routes
 | `/profile` | `profile` | Profil (`ProfileView`) | connecté | `profile.*` |
 | `/admin` | `admin` | Administration des examens (`AdminView`) | administrateur | `admin.*` |
 | `/admin/content` | `admin-content` | Gestion du contenu (`AdminContentView`) | administrateur | `content.*` |
+| `/styleguide` | `styleguide` | Page de référence de la charte : tokens et composants de base (`StyleguideView`) ; builds de test seulement (`STYLEGUIDE=true`) | libre | `styleguide.*`, `ui.*` |
 | toute autre adresse | — | redirige vers `/` | — | — |
 
 Il n'existe pas d'écran « glossaire » : ce terme du backlog ne correspond à aucune route. Les textes partagés (navigation, boutons Précédent/Suivant, durées, badge « Contenu en anglais ») sont sous `common.*`, `nav.*`, `duration.*`.
@@ -42,10 +43,15 @@ Il n'existe pas d'écran « glossaire » : ce terme du backlog ne correspond à 
 - Pourcentages : « 75 % » en français, « 75% » en anglais ; nombres avec le séparateur de milliers de la langue.
 - Pluriels : règles CLDR de chaque langue (`Intl.PluralRules`) : en français 0 et 1 sont au singulier (« 0 carte à réviser aujourd'hui », « 1 carte… », « 2 cartes… »), en anglais seul 1 l'est.
 
+## Pseudo-langue allongée
+
+Pour vérifier qu'un texte plus long que l'anglais tient dans l'interface, la page de référence `/styleguide?lang=pseudo` (ou son bouton « Pseudo-language (+40%) ») passe toute l'interface chargée en pseudo-langue `en-XA` : chaque texte anglais est accentué, encadré « ⟦ ⟧ » et allongé d'au moins 40 % par des mots de remplissage (`frontend/src/pseudoLocale.js`). Elle n'existe que dans les environnements de test et cesse en quittant la page.
+
 ## Contrôles automatiques
 
 - ESLint `@intlify/vue-i18n/no-raw-text` et `no-missing-keys` (`npm run lint:i18n`, CI et `devpilot-verify.sh`) : aucun texte d'interface en dur, aucune clé absente des catalogues.
 - `tests/i18n.test.js` (clés inutilisées, catalogues paresseux), `scripts/check-locales.mjs` (mêmes clés en français et en anglais).
 - `tests/formats.test.js` : pluriels 0/1/2, dates dans le fuseau du profil, pourcentages.
 - Test de bout en bout `e2e/tests/bilingual.spec.mjs` : chaque écran ci-dessus (hors administration et profil) parcouru en français puis en anglais, à 1280 et 375 px, sans clé brute affichée, avec `lang="en"` sur tout contenu pédagogique en français.
+- Test de bout en bout `e2e/tests/styleguide.spec.mjs` : page de référence en anglais et en français sans violation axe-core (WCAG AA, contraste compris), puis en pseudo-langue sans troncature, chevauchement ni défilement horizontal, à 1280 et 375 px.
 - Test navigateur réel `tests-browser/CodeBlockLayout.browser.test.js` : bouton Copier traduit, même position et fonctionnement dans les deux langues, à 1280 et 375 px.

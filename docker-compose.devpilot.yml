@@ -128,6 +128,8 @@ services:
       context: ./frontend
       args:
         BASE_HREF: ${BASE_HREF:-/test/learn-ai/}
+        # Environnement de test : page de référence de la charte /test/learn-ai/styleguide (story #119).
+        STYLEGUIDE: ${STYLEGUIDE:-true}
     restart: unless-stopped
     environment:
       # HTTP sur 8080 : le TLS est assuré par le proxy amont de l'environnement de test.

@@ -188,7 +188,7 @@ case "$STACK" in
     log "build du backend et de l'interface"
     # réacteur racine : bibliothèque prose-markdown (dépendance d'exécution) + backend ; tests non compilés (comme l'image)
     (cd "$ROOT" && "$MVN" -B -q -pl backend -am -Dmaven.test.skip=true package)
-    (cd "$ROOT/frontend" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && BASE_HREF=/ npm run build >/dev/null)
+    (cd "$ROOT/frontend" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && BASE_HREF=/ STYLEGUIDE=true npm run build >/dev/null)
     if [ -n "${LEARNAI_TEST_MONGO:-}" ]; then
       bash "$ROOT/scripts/e2e.sh" --local-stack
     else

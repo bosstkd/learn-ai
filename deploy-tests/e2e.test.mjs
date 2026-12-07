@@ -34,7 +34,9 @@ describe('test navigateur de bout en bout (e2e/)', () => {
   test('la surcharge compose charge cette roadmap et écrit le lien de vérification dans le journal', () => {
     const { config } = loadCompose(join(ROOT, 'e2e/docker-compose.e2e.yml'))
     const backend = config.services.backend
-    assert.deepEqual(Object.keys(config.services), ['backend'])
+    assert.deepEqual(Object.keys(config.services), ['backend', 'web'])
+    // story #119 : image web construite AVEC la page de référence /styleguide (e2e/tests/styleguide.spec.mjs)
+    assert.deepEqual(config.services.web, { build: { args: { STYLEGUIDE: 'true' } } })
     assert.equal(backend.privileged, undefined)
     assert.equal(backend.network_mode, undefined)
     const env = environmentOf(backend)
@@ -252,6 +254,8 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.match(script, /REGISTER_MAX_ATTEMPTS=1000 REGISTER_POW_ADDRESS_MAX_EXTRA_BITS=0/)
     assert.match(script, /API_PROXY_TARGET="http:\/\/127\.0\.0\.1:\$API_PORT"/)
     assert.match(script, /vite\.js preview/)
+    assert.match(script, /BASE_HREF=\/ STYLEGUIDE=true npm run build/, 'pile locale : page /styleguide incluse (story #119)')
+    assert.ok(JSON.parse(read('e2e/package.json')).devDependencies['@axe-core/playwright'], 'axe-core pour Playwright (story #119)')
     assert.match(script, /scripts\/e2e-browser-libs\.py/)
     assert.match(read('frontend/vite.config.js'), /preview: \{ proxy: apiProxy \}/)
     assert.match(read('frontend/vite.config.js'), /process\.env\.API_PROXY_TARGET/)

@@ -10,6 +10,7 @@ import { learningMessages } from '../src/learningMessages'
 import { accountMessages } from '../src/accountMessages'
 import { examMessages } from '../src/examMessages'
 import { adminMessages } from '../src/adminMessages'
+import { styleguideMessages } from '../src/styleguideMessages'
 
 // Lettres accentuées ou ligaturées : absentes du catalogue anglais et des gabarits.
 const NON_ENGLISH = /[À-ÖØ-öø-ÿŒœ]/
@@ -207,7 +208,7 @@ describe('i18n', () => {
   // Story #114 : le bundle d'entrée est proche de sa limite ; les textes des écrans chargés à la demande vivent dans
   // des catalogues séparés (adminMessages, learningMessages, examMessages, accountMessages), jamais importés par le code d'entrée.
   describe('texts of lazy screens stay out of the entry bundle', () => {
-    const LAZY_CATALOGS = { adminMessages, learningMessages, examMessages, accountMessages }
+    const LAZY_CATALOGS = { adminMessages, learningMessages, examMessages, accountMessages, styleguideMessages }
     // Fonctions pures partagées appelées SEULEMENT par des écrans paresseux (ExamView, FlashcardReviewView), qui
     // importent eux-mêmes le catalogue avant tout appel : le fichier est dans l'entrée, les textes non.
     const RUNTIME_ONLY_USERS = { 'components/statuses.js': ['exam.', 'reviews.'] }

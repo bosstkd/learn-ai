@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib'
 const LIMITS = { courseViewGzipKb: 72, entryGzipKb: 100 }
 // Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
 // Story #116 : catalogues JSON src/locales/<écran>/{en,fr}.json (importés par src/*Messages.js).
-const LAZY_CATALOGS = ['admin', 'learning', 'exam', 'account'].flatMap((d) => ['en', 'fr'].map((l) => `src/locales/${d}/${l}.json`))
+const LAZY_CATALOGS = ['admin', 'learning', 'exam', 'account', 'styleguide'].flatMap((d) => ['en', 'fr'].map((l) => `src/locales/${d}/${l}.json`))
 /** Textes assez longs pour être caractéristiques (les plus courts, « Save »…, existent aussi ailleurs). */
 function lazyTexts(file) {
   return Object.values(JSON.parse(readFileSync(file, 'utf8')))
@@ -82,6 +82,14 @@ else {
   if (adminPaths.length) errors.push(`${entry} embeds administration API calls: ${adminPaths.join(', ')}`)
   if (code.includes('__VUE_DEVTOOLS_KIT')) errors.push(`${entry} embeds @vue/devtools-kit (devtoolsApiStub.mjs alias)`)
   console.log(`${entry}: ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb}, margin ${(LIMITS.entryGzipKb - size).toFixed(1)} kB)`)
+}
+// Story #119 : la page de référence /styleguide n'existe que dans un build de test (STYLEGUIDE=true, même variable
+// que le build vérifié) ; jamais dans un build de production.
+const styleguideChunks = files.filter((f) => /^StyleguideView-[\w-]{8}\.js$/.test(f))
+if (process.env.STYLEGUIDE === 'true') {
+  if (styleguideChunks.length !== 1) errors.push(`expected one StyleguideView-*.js chunk (STYLEGUIDE=true), found ${styleguideChunks.length}`)
+} else if (styleguideChunks.length || files.some((f) => f.endsWith('.js') && readFileSync(join(dir, f), 'utf8').includes('styleguide.intro'))) {
+  errors.push('the /styleguide reference page is in a production build (build without STYLEGUIDE=true)')
 }
 // Tous les langages de highlight.js sont disponibles (pas de liste fermée), chacun dans son morceau.
 for (const lang of ['python', 'sql', 'yaml', 'haskell', 'lua', 'elixir']) only(`${lang}-`, '.js')

@@ -10,6 +10,7 @@
   "language.name.en": "English",
   "language.short.fr": "FR",
   "language.short.en": "EN",
+  "language.option": "{short} ({name})",
   "language.accountApplied": "Your account language was applied: {name}.",
   "language.change": "Change",
   "language.saveFailed": "Language not saved to your account.",
@@ -236,5 +237,9 @@
   "success.AUTH_PASSWORD_RESET_REQUESTED": "If an account uses this address, a link to choose a new password is on its way.",
   "common.dateAtTime": "{date}, {time}",
   "common.englishContent": "English content",
-  "common.englishContentHint": "Courses, key takeaways, exam questions and flashcards are written in English."
+  "common.englishContentHint": "Courses, key takeaways, exam questions and flashcards are written in English.",
+  "ui.required": "(required)",
+  "ui.alert.dismiss": "Dismiss this message",
+  "ui.badge.remove": "Remove",
+  "ui.nav.error": "(needs attention)"
 }

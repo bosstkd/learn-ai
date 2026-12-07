@@ -10,6 +10,7 @@
   "language.name.en": "English",
   "language.short.fr": "FR",
   "language.short.en": "EN",
+  "language.option": "{short} ({name})",
   "language.accountApplied": "Langue de votre compte appliquée : {name}.",
   "language.change": "Changer",
   "language.saveFailed": "Langue non enregistrée sur votre compte.",
@@ -236,5 +237,9 @@
   "success.AUTH_PASSWORD_RESET_REQUESTED": "Si un compte utilise cette adresse, un lien pour choisir un nouveau mot de passe est en route.",
   "common.dateAtTime": "{date} à {time}",
   "common.englishContent": "Contenu en anglais",
-  "common.englishContentHint": "Les cours, points clés, questions d'examen et cartes de révision sont rédigés en anglais."
+  "common.englishContentHint": "Les cours, points clés, questions d'examen et cartes de révision sont rédigés en anglais.",
+  "ui.required": "(obligatoire)",
+  "ui.alert.dismiss": "Fermer ce message",
+  "ui.badge.remove": "Retirer",
+  "ui.nav.error": "(à vérifier)"
 }

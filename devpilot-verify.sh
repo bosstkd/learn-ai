@@ -12,7 +12,8 @@
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
 #                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py).
 # E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
-#                  moins de 2 s (médiane, client distant simulé), SANS Docker (vrai MongoDB 4.4 local, backend,
+#                  moins de 2 s (médiane, client distant simulé), parcours bilingue, page de référence /styleguide
+#                  (axe-core WCAG AA, pseudo-langue +40 %, focus, cibles 44 px ; story #119), SANS Docker (vrai MongoDB 4.4 local, backend,
 #                  vite preview) ; télécharge une fois Chromium, mongod et (Debian/Ubuntu, sans sudo) les bibliothèques
 #                  de Chromium. Exécuté dès que la machine le permet (« scripts/e2e.sh --supported » : Linux x86_64
 #                  Debian/Ubuntu ou macOS), sinon sauté avec la raison. E2E=1 : exigé (échec si impossible) ;
@@ -63,6 +64,7 @@ npm run check:locales
 # story #118 : ESLint @intlify/vue-i18n (no-raw-text + no-missing-keys) sur les écrans
 npm run lint:i18n
 npm test
+# build de PRODUCTION (sans STYLEGUIDE) : check:bundle vérifie aussi que la page /styleguide en est absente (story #119)
 BASE_HREF=/test/learn-ai/ npm run build
 npm run check:bundle
 

@@ -29,7 +29,7 @@ describe('check-locales (CI)', () => {
     expect(checkLocales(LOCALES_DIR)).toEqual([])
     const result = run(LOCALES_DIR)
     expect(result.status).toBe(0)
-    expect(result.stdout).toMatch(/5 catalog pair\(s\)/)
+    expect(result.stdout).toMatch(/6 catalog pair\(s\)/)
   })
 
   it('fails when a key is deliberately removed from fr.json', () => {

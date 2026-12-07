@@ -42,7 +42,8 @@ describe('LanguageSwitcher', () => {
     const fr = wrapper.get('[data-test="language-fr"]')
     expect(fr.element.tagName).toBe('BUTTON') // Tab, Entrée et Espace : bouton natif
     expect(fr.attributes('aria-pressed')).toBe('false')
-    expect(fr.attributes('aria-label')).toBe('Français')
+    // story #119 : le nom accessible contient le texte visible (WCAG 2.5.3)
+    expect(fr.attributes('aria-label')).toBe('FR (Français)')
     expect(wrapper.get('[data-test="language-en"]').attributes('aria-pressed')).toBe('true')
   })
 

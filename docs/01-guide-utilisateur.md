@@ -17,13 +17,23 @@ Ce fichier ne permet de certifier que l'adresse de recette, aucun autre site. Sa
 En haut à droite de chaque écran, y compris les écrans de connexion et d'inscription et sur téléphone, le sélecteur **FR | EN** indique la langue active (en gras et soulignée).
 
 1. À votre première visite, l'interface s'affiche en français si votre navigateur est réglé en français, sinon en anglais.
-2. Cliquez sur **FR** ou **EN** (ou atteignez-les avec la touche Tab puis appuyez sur Entrée ou Espace) : l'interface change aussitôt de langue, sans recharger la page. Vous gardez votre place dans la leçon et les réponses déjà saisies dans un examen. Un lecteur d'écran annonce « Langue : Français » ou « Language: English ».
+2. Cliquez sur **FR** ou **EN** (ou atteignez-les avec la touche Tab puis appuyez sur Entrée ou Espace) : l'interface change aussitôt de langue, sans recharger la page. Vous gardez votre place dans la leçon et les réponses déjà saisies dans un examen. Un lecteur d'écran annonce « Langue : Français » ou « Language: English », puis chaque bouton par son abréviation suivie du nom de la langue (« FR (Français) »).
 3. Sans compte, votre choix est mémorisé dans ce navigateur et retrouvé à votre prochaine visite, même après l'avoir fermé.
 4. Connecté, votre choix est aussi enregistré sur votre compte : vous le retrouvez en vous connectant depuis un autre navigateur ou un autre appareil.
 5. À la connexion : si vous avez choisi une langue sur l'écran de connexion, elle devient celle de votre compte. Sinon, la langue de votre compte s'applique ; si elle diffère de celle que vous aviez à l'écran, un message l'indique dans la langue que vous lisiez (par exemple « Langue de votre compte appliquée : English. Changer ») : **Changer** revient à la langue précédente et l'enregistre sur votre compte. Un compte sans langue enregistrée prend celle de l'écran.
 6. Si l'enregistrement sur le compte échoue (serveur indisponible), la langue choisie reste appliquée dans ce navigateur et le message « Langue non enregistrée sur votre compte. Réessayer » s'affiche : **Réessayer** relance l'enregistrement.
 
 Les cours, examens, points clés et flashcards restent en anglais quelle que soit la langue choisie : c'est la langue de travail d'un AI engineer. En français, un badge **Contenu en anglais** s'affiche à côté du titre du cours (page du cours, points clés, examen) ; les consignes (nombre de questions, seuil de réussite, boutons) sont en français, les questions en anglais. Les dates s'affichent selon votre langue (« 3 décembre 2026 » / « 3 December 2026 ») et dans le fuseau horaire de votre compte (celui de votre navigateur lors de votre première visite du tableau de bord), les pourcentages au format de la langue (« 75 % » / « 75% »). Le bouton **Copier** des exemples de code est lui aussi traduit (« Copié ! » quand la copie a réussi). Les messages de l'application (erreurs et confirmations, par exemple « E-mail ou mot de passe incorrect. ») s'affichent dans la langue choisie ; un message que l'interface ne sait pas traduire est remplacé par « Une erreur est survenue. Réessayez. ».
+
+## Consulter la charte graphique (environnement de test)
+
+Dans l'environnement de test uniquement, la page **Style guide** (adresse de l'application suivie de `styleguide`, par exemple `…/test/learn-ai/styleguide`) présente, sans connexion, l'apparence de référence de l'application : couleurs, tailles de texte, espacements, et chaque élément de base (bouton, carte, champ, badge, barre de progression, alerte, en-tête, navigation) dans tous ses états (normal, survolé, sélectionné au clavier, désactivé, en erreur).
+
+1. En haut de la page, choisissez **Français** ou **English** pour voir les textes dans cette langue.
+2. **Pseudo-language (+40%)** allonge tous les textes d'au moins 40 % (lettres accentuées, mots « ẋẋẋẋẋ ») : utile pour vérifier qu'un libellé plus long passe à la ligne sans être coupé. En quittant la page, l'interface reprend votre langue.
+3. Le sommaire mène directement à chaque partie.
+
+Cette page n'existe pas dans la version de production.
 
 ## Créer un compte
 

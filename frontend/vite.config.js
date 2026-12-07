@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import highlightLanguages from './highlightLanguages.mjs'
 import mathRules from './mathRules.mjs'
+import { styleguideEnabled } from './styleguideFlag.mjs'
 
 // BASE_HREF : préfixe d'URL sous lequel l'interface est servie (ex. /test/learn-ai/). Défaut « / ».
 function normalizeBase(value) {
@@ -32,7 +33,9 @@ export default defineConfig(({ command }) => ({
     __VUE_I18N_LEGACY_API__: false,
     __INTLIFY_PROD_DEVTOOLS__: false,
     __INTLIFY_JIT_COMPILATION__: false,
-    __INTLIFY_DROP_MESSAGE_COMPILER__: true
+    __INTLIFY_DROP_MESSAGE_COMPILER__: true,
+    // Story #119 : /styleguide seulement en dev, sous Vitest et dans un build STYLEGUIDE=true (styleguideFlag.mjs).
+    __LEARNAI_STYLEGUIDE__: JSON.stringify(styleguideEnabled(command))
   },
   base: normalizeBase(process.env.BASE_HREF),
   plugins: [vue(), highlightLanguages(), mathRules()],

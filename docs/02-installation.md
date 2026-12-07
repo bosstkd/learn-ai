@@ -123,6 +123,7 @@ Secret JWT en production : l'image Docker du backend définit `JWT_SECRET_REQUIR
 | Argument / variable | Défaut | Description |
 |---|---|---|
 | `BASE_HREF` | `/` | Préfixe d'URL sous lequel l'interface est servie (ex. `/test/learn-ai/`) |
+| `STYLEGUIDE` | `false` | `true` : inclut la page de référence de la charte `/styleguide` (environnement de test uniquement) ; toujours présente avec `npm run dev` |
 
 ### Docker Compose
 
@@ -152,6 +153,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `TRUSTED_PROXIES` | vide (recette), `10.0.0.0/8 172.16.0.0/12 192.168.0.0/16` (test) | Transmis au conteneur web (adresse cliente réelle derrière un proxy amont) |
 | `MONGO_IMAGE` | `mongo:4.4` (choisie automatiquement par `scripts/deploy.sh`) | Image MongoDB. 4.4 n'est plus maintenue mais ne requiert pas l'instruction CPU AVX ; **cible : `mongo:7`** sur un processeur compatible (voir « Passer à MongoDB 7 »). |
 | `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
+| `STYLEGUIDE` | `false` (recette), `true` (test) | Transmis au build de l'interface : page de référence de la charte `/styleguide` (dans l'environnement de test : `/test/learn-ai/styleguide`) |
 | `MONGODB_DATABASE` | `learnai` | Recette uniquement : nom de la base |
 | `HTTP_PORT` | `80` | Recette uniquement : port publié en HTTP (redirige vers HTTPS) |
 | `HTTPS_PORT` | `443` | Recette uniquement : port publié en HTTPS (utilisé aussi dans la redirection) |

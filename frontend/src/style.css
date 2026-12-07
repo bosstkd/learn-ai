@@ -1,6 +1,9 @@
-* { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, sans-serif; background: #f5f7fb; color: #1f2937; }
-.topbar { background: #1e3a8a; color: #fff; padding: 0.75rem 1.5rem; font-weight: 700; }
+/* Story #119 : charte visuelle (variables CSS) puis reset/typographie, avant les styles des écrans. */
+@import './styles/tokens.css';
+@import './styles/base.css';
+/* Styles des écrans. Tokens (couleurs, typographie, espacements…) : src/styles/tokens.css ; reset : src/styles/base.css. */
+body { margin: 0; font-family: var(--font-family-base); background: var(--color-background); color: var(--color-text); }
+.topbar { background: var(--color-header); color: var(--color-text-inverse); padding: 0.75rem 1.5rem; font-weight: 700; }
 .content { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
 .card { background: #fff; border-radius: 8px; padding: 2rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); max-width: 420px; margin: 0 auto; }
 .field { display: flex; flex-direction: column; margin-bottom: 1rem; }

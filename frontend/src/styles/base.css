@@ -1,0 +1,34 @@
+/*
+  Styles de base (story #119) : reset léger et typographie, d'après src/styles/tokens.css. Chargé avant style.css
+  (styles des écrans existants, qui peuvent encore préciser ces règles en attendant la refonte).
+*/
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-base);
+  background: var(--color-background);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { line-height: var(--line-height-tight); color: var(--color-neutral-900); }
+h1 { font-size: var(--font-size-2xl); }
+h2 { font-size: var(--font-size-xl); }
+h3 { font-size: var(--font-size-lg); }
+img, svg, video { max-width: 100%; height: auto; }
+input, button, textarea, select { font: inherit; }
+code, kbd, pre, samp { font-family: var(--font-family-mono); }
+a { color: var(--color-primary); }
+a:hover { color: var(--color-primary-hover); }
+/* Focus clavier toujours visible (les composants peuvent le préciser, jamais le retirer). */
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* Texte réservé aux aides techniques. */
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
