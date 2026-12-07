@@ -50,7 +50,7 @@
         </ul>
         <p v-else class="hint" data-test="prerequisites-empty">{{ t('step.prerequisitesEmpty') }}</p>
       </div>
-      <p class="step-description" data-test="step-description">{{ step.description }}</p>
+      <p class="step-description" data-test="step-description" lang="en">{{ step.description }}</p>
       <p class="step-progress" data-test="step-progress">
         {{ t('step.progress', { validated: step.progress.validatedCourses, total: step.progress.totalCourses }) }}
       </p>
@@ -76,9 +76,9 @@
               class="course-title course-link"
               data-test="course-title"
               @click.stop
-            >{{ course.title }}</RouterLink>
-            <span v-else class="course-title" data-test="course-title">{{ course.title }}</span>
-            <span class="course-summary">{{ course.summary }}</span>
+            ><span lang="en">{{ course.title }}</span></RouterLink>
+            <span v-else class="course-title" data-test="course-title" lang="en">{{ course.title }}</span>
+            <span class="course-summary" lang="en">{{ course.summary }}</span>
             <span v-if="sectionsRead(course)" class="course-sections-read hint" :data-test="`sections-read-${course.id}`">{{ t('step.sectionsRead', sectionsRead(course)) }}</span>
           </div>
           <span class="course-meta">

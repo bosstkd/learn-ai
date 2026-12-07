@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { setLocale } from '../src/i18n'
 import { jsonResponse, loginAs, mountAt, sampleExam, sampleExamResult, sampleRoadmap, sampleShortAnswerQuestion, sampleTrueFalseQuestion } from './helpers'
 
 async function openExam(path = '/courses/python-basics/exam') {
@@ -28,6 +29,20 @@ describe('ExamView', () => {
   })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it('story #118: in French, the instructions (count, pass mark, buttons) are French and the questions stay English', async () => {
+    setLocale('fr')
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+    const { wrapper } = await openExam()
+
+    expect(wrapper.text()).toMatch(/2 questions · au moins 80\s%/)
+    expect(wrapper.get('[data-test="english-content-badge"]').text()).toBe('Contenu en anglais')
+    expect(wrapper.get('[data-test="exam-heading"]').attributes('lang')).toBe('en')
+    const prompt = wrapper.get('[data-test="question-q1"] legend .inline-text')
+    expect(prompt.text()).toBe('First?')
+    expect(prompt.attributes('lang')).toBe('en')
+    expect(wrapper.text()).toContain('Question 1 sur 2')
+  })
 
   it('shows the questions of the course exam', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))

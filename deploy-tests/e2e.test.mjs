@@ -40,6 +40,8 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     const env = environmentOf(backend)
     assert.equal(env.ROADMAP_SEED_FILE, 'file:/config/perf-roadmap.json')
     assert.equal(env.MAIL_HOST, '', 'pas de SMTP : lien écrit dans le journal')
+    assert.equal(env.REGISTER_MAX_ATTEMPTS, '1000', 'les scénarios créent de nombreux comptes depuis la même adresse')
+    assert.equal(env.REGISTER_POW_ADDRESS_MAX_EXTRA_BITS, '0')
     assert.deepEqual(backend.configs, [{ source: 'perf-roadmap', target: '/config/perf-roadmap.json' }])
     assert.equal(join(ROOT, config.configs['perf-roadmap'].file), TARGET)
     assert.match(read('backend/src/main/java/com/learnai/mail/LoggingVerificationMailer.java'),
@@ -247,6 +249,7 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.equal(join(ROOT, 'e2e/.generated/perf-roadmap.json'), TARGET)
     assert.match(script, /ROADMAP_SEED_FILE="file:\$ROOT\/e2e\/\.generated\/perf-roadmap\.json"/)
     assert.match(script, /MAIL_HOST=""/)
+    assert.match(script, /REGISTER_MAX_ATTEMPTS=1000 REGISTER_POW_ADDRESS_MAX_EXTRA_BITS=0/)
     assert.match(script, /API_PROXY_TARGET="http:\/\/127\.0\.0\.1:\$API_PORT"/)
     assert.match(script, /vite\.js preview/)
     assert.match(script, /scripts\/e2e-browser-libs\.py/)

@@ -116,4 +116,25 @@ class UserLocaleIntegrationTest {
         assertThat(after.isEmailVerified()).isTrue();
         assertThat(after.getCreatedAt()).isEqualTo(before.getCreatedAt());
     }
+
+    @Test
+    void theAccountTimeZoneIsReturnedOnceDeclaredSoTheInterfaceShowsDatesInIt() throws Exception {
+        mvc.perform(get("/api/me").cookie(session)).andExpect(jsonPath("$.timeZone").isEmpty());
+        // story #118 : premier fuseau déclaré (tableau de bord, en-tête X-Time-Zone) => fuseau du profil
+        mvc.perform(get("/api/dashboard").cookie(session).header("X-Time-Zone", "Europe/Paris"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/me").cookie(session)).andExpect(jsonPath("$.timeZone").value("Europe/Paris"));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"polyglot@example.com\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.timeZone").value("Europe/Paris"));
+    }
+
+    @Test
+    void anInvalidStoredTimeZoneIsNeverSentToTheInterface() {
+        assertThat(AuthService.validZone("Europe/Paris")).isEqualTo("Europe/Paris");
+        assertThat(AuthService.validZone("Mars/Olympus")).isNull();
+        assertThat(AuthService.validZone(" ")).isNull();
+        assertThat(AuthService.validZone(null)).isNull();
+    }
 }

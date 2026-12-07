@@ -1,7 +1,7 @@
 // Chargé avant chaque fichier de test (vite.config.js) : cookie CSRF présent, comme dans le navigateur après
 // la première réponse de l'API. Les tests du jeton CSRF eux-mêmes l'effacent (tests/csrf.test.js).
 import { afterEach } from 'vitest'
-import { LOCALE_STORAGE_KEY, missingKeys, setLocale } from '../src/i18n'
+import { LOCALE_STORAGE_KEY, missingKeys, setLocale, setProfileTimeZone } from '../src/i18n'
 
 document.cookie = 'XSRF-TOKEN=test-csrf-token; path=/'
 
@@ -11,6 +11,8 @@ afterEach(() => {
   const missing = missingKeys.splice(0)
   // langue remise à l'anglais entre deux tests (la langue active est globale au module i18n)
   setLocale('en')
+  // story #118 : fuseau du profil oublié entre deux tests (dates dans le fuseau de la machine, comme avant)
+  setProfileTimeZone(null)
   localStorage.removeItem(LOCALE_STORAGE_KEY)
   if (missing.length) throw new Error(`Missing translation(s): ${missing.join(', ')}`)
 })

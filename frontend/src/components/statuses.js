@@ -1,6 +1,6 @@
 // Calcul d'affichage des statuts et durées de la roadmap (fonctions pures, testées dans statuses.test.js).
 // Les libellés viennent du catalogue i18n (src/i18n.js).
-import { t, tn } from '../i18n'
+import { formatCalendarDay, formatDate, formatPercent, t, tn } from '../i18n'
 
 /** Statuts renvoyés par l'API, dans l'ordre du parcours d'un module. */
 export const STATUSES = ['LOCKED', 'AVAILABLE', 'IN_PROGRESS', 'VALIDATED']
@@ -106,17 +106,19 @@ export function durationBreakdown(duration) {
     .join(' · ')
 }
 
-/** Date courte en anglais (« 3 December 2026 ») ; valeur illisible renvoyée telle quelle. */
+/**
+ * Date d'un instant dans la langue active et le fuseau du profil (story #118, formats Intl de vue-i18n) :
+ * « 3 December 2026 » / « 3 décembre 2026 » ; valeur illisible renvoyée telle quelle.
+ */
 export function formatDay(iso) {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  return formatDate(iso, 'day')
 }
 
-/** Date et heure courtes d'une tentative : « 2 December 2026, 14:05 » (texte brut si la date est invalide). */
+/** Date et heure d'une tentative : « 2 December 2026, 14:05 » / « 2 décembre 2026 à 14:05 » (brut si invalide). */
 export function formatDateTime(iso) {
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return String(iso)
-  return `${formatDay(iso)}, ${formatTime(iso)}`
+  if (iso === null || iso === undefined || Number.isNaN(d.getTime())) return String(iso)
+  return t('common.dateAtTime', { date: formatDay(iso), time: formatTime(iso) })
 }
 
 /**
@@ -132,10 +134,9 @@ export function timeZoneChangeLabel(timeZone) {
   })
 }
 
-/** Heure locale « 14:05 » (texte brut si la date est invalide). */
+/** Heure « 14:05 » dans le fuseau du profil (texte brut si la date est invalide). */
 export function formatTime(iso) {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  return formatDate(iso, 'time')
 }
 
 /**
@@ -188,8 +189,8 @@ export function attemptsSummary(history) {
   if (!history?.attempts) return null
   return t('exam.attemptsSummary', {
     attempts: tn('exam.attempts', history.attempts),
-    best: history.bestScorePercent,
-    last: history.lastScorePercent
+    best: formatPercent(history.bestScorePercent),
+    last: formatPercent(history.lastScorePercent)
   })
 }
 
@@ -386,14 +387,12 @@ export function anchorScrollY(blocks, anchor) {
   return Math.round(b.top + (b.height * Math.max(0, Math.min(100, anchor.blockOffset ?? 0))) / 100)
 }
 
-/** Jour de semaine abrégé d'une date « AAAA-MM-JJ » (jour civil, sans fuseau) : « Mon » (texte brut si invalide). */
-/** Jour civil `AAAA-MM-JJ` (sans fuseau) en anglais : « 3 December 2026 » (story #113). */
+/** Jour civil `AAAA-MM-JJ` (sans fuseau) dans la langue active : « 3 December 2026 » (story #113/#118). */
 export function calendarDayLabel(day) {
-  const d = new Date(`${day}T12:00:00`)
-  return Number.isNaN(d.getTime()) ? String(day) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  return formatCalendarDay(day, 'day')
 }
 
+/** Jour de semaine abrégé d'une date « AAAA-MM-JJ » (jour civil, sans fuseau) : « Mon » / « lun. » (brut si invalide). */
 export function weekdayLabel(day) {
-  const d = new Date(`${day}T12:00:00`)
-  return Number.isNaN(d.getTime()) ? String(day) : d.toLocaleDateString('en-GB', { weekday: 'short' })
+  return formatCalendarDay(day, 'weekday')
 }

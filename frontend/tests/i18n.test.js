@@ -148,7 +148,7 @@ describe('i18n', () => {
   it('picks the singular or plural form with tn', () => {
     expect(tn('course.sections', 1)).toBe('1 section')
     expect(tn('course.sections', 4)).toBe('4 sections')
-    expect(tn('exam.intro', 3, { threshold: 75 })).toMatch(/^3 questions · answer at least 75% correctly/)
+    expect(tn('exam.intro', 3, { threshold: '75%' })).toMatch(/^3 questions · answer at least 75% correctly/)
   })
 
   it('the English catalog is written in English only', () => {

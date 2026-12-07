@@ -28,7 +28,7 @@
           <span v-if="current.isNew" class="badge" data-test="card-new">{{ t('reviews.new') }}</span>
           <span v-if="current.repeat" class="badge" data-test="card-repeat">{{ t('reviews.repeat') }}</span>
         </p>
-        <p class="hint" data-test="card-course">{{ current.courseTitle }}</p>
+        <p class="hint" data-test="card-course" lang="en">{{ current.courseTitle }}</p>
         <p class="flashcard-front" data-test="card-front"><InlineText :text="current.front" /></p>
 
         <button v-if="!revealed" type="button" data-test="show-answer" @click="revealed = true">{{ t('reviews.showAnswer') }}</button>

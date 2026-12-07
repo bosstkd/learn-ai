@@ -22,7 +22,7 @@
         {{ t('placement.intro', { count: questionnaire.totalQuestions, minutes: questionnaire.estimatedMinutes }) }}
       </p>
       <p class="hint" data-test="placement-rule">
-        {{ t('placement.rule', { threshold: questionnaire.masteryThresholdPercent }) }}
+        {{ t('placement.rule', { threshold: formatPercent(questionnaire.masteryThresholdPercent) }) }}
       </p>
       <div class="placement-actions">
         <button type="button" data-test="start" @click="started = true">{{ t('placement.start') }}</button>
@@ -50,7 +50,7 @@
       </div>
 
       <fieldset class="placement-question" :data-test="`question-${question.id}`">
-        <legend class="placement-prompt" data-test="question-prompt">{{ question.prompt }}</legend>
+        <legend class="placement-prompt" data-test="question-prompt" lang="en">{{ question.prompt }}</legend>
         <label v-for="o in question.options" :key="o.id" class="placement-option" :class="{ 'placement-option--selected': answers[question.id] === o.id }">
           <input
             type="radio"
@@ -60,7 +60,7 @@
             :data-test="`option-${o.id}`"
             @change="choose(o.id)"
           />
-          {{ o.label }}
+          <span lang="en">{{ o.label }}</span>
         </label>
       </fieldset>
 
@@ -89,7 +89,7 @@ import { useRoute, useRouter } from 'vue-router'
 import PlacementResult from '../components/PlacementResult.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { t } from '../i18n'
+import { formatPercent, t } from '../i18n'
 import '../accountMessages'
 
 const roadmap = useRoadmapStore()

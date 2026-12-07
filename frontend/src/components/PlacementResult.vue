@@ -1,8 +1,8 @@
 <template>
   <div class="placement-result" data-test="placement-result">
     <p class="placement-kicker">{{ t('placementResult.kicker') }}</p>
-    <h2 class="placement-level" data-test="placement-level">{{ result.level.title }}</h2>
-    <p data-test="placement-level-description">{{ result.level.description }}</p>
+    <h2 class="placement-level" data-test="placement-level" lang="en">{{ result.level.title }}</h2>
+    <p data-test="placement-level-description" lang="en">{{ result.level.description }}</p>
 
     <p v-if="result.startingPoint" class="placement-start" data-test="placement-start">
       {{ t('placementResult.startWith') }}
@@ -14,23 +14,23 @@
     <p v-else class="placement-start" data-test="placement-start">{{ t('placementResult.allValidated') }}</p>
 
     <p v-if="result.masteryThresholdPercent" class="hint" data-test="placement-threshold">
-      {{ t('placementResult.threshold', { threshold: result.masteryThresholdPercent }) }}
+      {{ t('placementResult.threshold', { threshold: formatPercent(result.masteryThresholdPercent) }) }}
     </p>
     <ul class="placement-domains" data-test="placement-domains">
       <li v-for="d in result.domains" :key="d.id" :data-test="`domain-${d.id}`">
-        <span class="placement-domain-label">{{ d.label }}</span>
+        <span class="placement-domain-label" lang="en">{{ d.label }}</span>
         <span class="badge badge--small" :class="`badge--${masteryCss(d.mastery)}`" data-test="domain-mastery">
           {{ masteryLabel(d.mastery) }}
         </span>
         <span class="hint" data-test="domain-score">
-          {{ t('placementResult.score', { score: d.scorePercent, correct: d.correctAnswers, total: d.knowledgeQuestions }) }}
+          {{ t('placementResult.score', { score: formatPercent(d.scorePercent), correct: d.correctAnswers, total: d.knowledgeQuestions }) }}
         </span>
       </li>
     </ul>
 
     <div v-if="result.placementValidatedCourses.length" data-test="placement-courses">
       <p class="placement-subtitle">
-        {{ t('placementResult.courses', { count: result.placementValidatedCourses.length }) }}
+        {{ tn('placementResult.courses', result.placementValidatedCourses.length) }}
       </p>
       <ul class="placement-course-list">
         <li v-for="c in result.placementValidatedCourses" :key="c.id">{{ c.title }}</li>
@@ -45,7 +45,7 @@
 </template>
 
 <script setup>
-import { t } from '../i18n'
+import { formatPercent, t, tn } from '../i18n'
 import '../accountMessages'
 
 defineProps({ result: { type: Object, required: true } })

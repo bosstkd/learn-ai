@@ -60,6 +60,8 @@ echo "== Frontend : installation, tests (Vitest) et build (Vite) =="
 cd "$ROOT/frontend"
 npm ci --no-audit --no-fund
 npm run check:locales
+# story #118 : ESLint @intlify/vue-i18n (no-raw-text + no-missing-keys) sur les écrans
+npm run lint:i18n
 npm test
 BASE_HREF=/test/learn-ai/ npm run build
 npm run check:bundle

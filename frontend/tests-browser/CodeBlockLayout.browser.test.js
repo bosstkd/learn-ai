@@ -10,6 +10,7 @@ import CodeBlock from '../src/components/CodeBlock.vue'
 import MarkdownContent from '../src/components/MarkdownContent.vue'
 import KeyTakeaways from '../src/components/KeyTakeaways.vue'
 import ExamCorrection from '../src/components/ExamCorrection.vue'
+import { setLocale } from '../src/i18n'
 
 const ONE_LINE = 'print("Hello, world!")\n'
 const TWENTY_LINES = Array.from({ length: 20 }, (_, i) => `total = total + ${i}  # line ${i + 1}`).join('\n') + '\n'
@@ -20,6 +21,7 @@ const CAPTURES = import.meta.env.VITE_CAPTURES || ''
 
 let wrappers = []
 afterEach(() => {
+  setLocale('en')
   wrappers.forEach((w) => w.unmount())
   wrappers = []
   document.body.innerHTML = ''
@@ -315,5 +317,76 @@ describe.each(WIDTHS)('real screens at %i px', (width) => {
     await settle(() => wrapper.findAll('[data-test="code-copy"]').length === 1)
     checkBlocks(wrapper.element)
     await capture('exam-correction')
+  })
+})
+
+// Story #118 : bouton Copier traduit (texte, aria-label, messages de succès et d'échec), vérifié dans les DEUX langues
+// à 1280 et 375 px : même place (coin haut-droit), zone tactile 44 x 44, jamais sur la première ligne, message entier.
+const LANGUAGES = {
+  en: { button: 'Copy', label: 'Copy code', copied: 'Copied!', failed: 'Copy failed, select the code manually' },
+  fr: { button: 'Copier', label: 'Copier le code', copied: 'Copié !', failed: 'Copie impossible, sélectionnez le code' }
+}
+const CASES = Object.keys(LANGUAGES).flatMap((lang) => WIDTHS.map((width) => [lang, width]))
+
+describe.each(CASES)('translated copy button (%s) at %i px', (lang, width) => {
+  const texts = LANGUAGES[lang]
+
+  it('has a translated text and accessible name, at the same place in every block, above the first line', async () => {
+    await page.viewport(width, 900)
+    setLocale(lang)
+    const blocks = mountBlocks()
+    const reference = offsets(blocks.oneLine)
+    for (const block of Object.values(blocks)) {
+      const button = block.querySelector('[data-test="code-copy"]')
+      expect(button.textContent).toBe(texts.button)
+      expect(button.getAttribute('aria-label')).toBe(texts.label)
+      const box = button.getBoundingClientRect()
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.right).toBeLessThanOrEqual(window.innerWidth)
+      expect(box.bottom).toBeLessThanOrEqual(firstLineRect(block).top)
+      const { top, right } = offsets(block)
+      expect(Math.abs(top - reference.top)).toBeLessThanOrEqual(1)
+      expect(Math.abs(right - reference.right)).toBeLessThanOrEqual(1)
+      // le texte du bouton n'est pas coupé et ne passe pas sous la zone du message
+      expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth)
+      expect(intersects(box, block.querySelector('[data-test="code-copy-status"]').getBoundingClientRect())).toBe(false)
+    }
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+  })
+
+  it('copies and announces the translated success message', async () => {
+    await page.viewport(width, 900)
+    setLocale(lang)
+    const { oneLine: block } = mountBlocks()
+    const status = block.querySelector('[data-test="code-copy-status"]')
+    await userEvent.click(block.querySelector('[data-test="code-copy"]'))
+    await expect.poll(() => status.textContent).toBe(texts.copied)
+    expect(await navigator.clipboard.readText()).toBe(ONE_LINE)
+    if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/copy-${lang}-${width}.png` })
+  })
+
+  it('shows the whole translated failure message inside the top band', async () => {
+    await page.viewport(width, 900)
+    setLocale(lang)
+    const clipboard = navigator.clipboard
+    const original = clipboard.writeText
+    clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'))
+    const execCommand = document.execCommand
+    document.execCommand = () => false
+    try {
+      const { oneLine: block } = mountBlocks()
+      const button = block.querySelector('[data-test="code-copy"]')
+      const status = block.querySelector('[data-test="code-copy-status"]')
+      await userEvent.click(button)
+      await expect.poll(() => status.textContent).toBe(texts.failed)
+      expect(status.scrollWidth).toBeLessThanOrEqual(status.clientWidth)
+      expect(status.scrollHeight).toBeLessThanOrEqual(status.clientHeight)
+      expect(intersects(status.getBoundingClientRect(), button.getBoundingClientRect())).toBe(false)
+      expect(status.getBoundingClientRect().bottom).toBeLessThanOrEqual(firstLineRect(block).top)
+    } finally {
+      clipboard.writeText = original
+      document.execCommand = execCommand
+    }
   })
 })

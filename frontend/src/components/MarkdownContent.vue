@@ -1,7 +1,7 @@
 <template>
   <!-- HTML produit par renderMarkdown : le HTML brut du Markdown y est échappé. Chaque bloc de code est un
        emplacement (data-code-block) où est monté le composant unique CodeBlock (bouton « Copy » compris). -->
-  <div ref="root" class="markdown" data-test="markdown" :aria-busy="pending ? 'true' : undefined" v-html="html"></div>
+  <div ref="root" class="markdown" data-test="markdown" lang="en" :aria-busy="pending ? 'true' : undefined" v-html="html"></div>
 </template>
 
 <script setup>

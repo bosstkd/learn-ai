@@ -19,9 +19,12 @@
 
     <template v-else-if="course">
       <header class="course-header" data-test="course-header">
-        <p class="course-step">{{ course.stepTitle }}</p>
-        <h1 data-test="course-heading">{{ course.title }}</h1>
-        <p class="course-summary-text">{{ course.summary }}</p>
+        <p class="course-step" lang="en">{{ course.stepTitle }}</p>
+        <div class="course-title-row">
+          <h1 data-test="course-heading" lang="en">{{ course.title }}</h1>
+          <EnglishContentBadge />
+        </div>
+        <p class="course-summary-text" lang="en">{{ course.summary }}</p>
         <p class="course-facts">
           <!-- Durée = lecture + pratique (contenu) + examen : la même que dans la roadmap, détaillée ici. -->
           <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ {{ t('course.duration', { duration: formatDuration(course.durationMinutes) }) }}<span
@@ -60,7 +63,7 @@
                 :data-test="`toc-${s.order}`"
                 @click="goTo(i)"
               >
-                <span class="toc-title">{{ s.title }}</span>
+                <span class="toc-title" lang="en">{{ s.title }}</span>
                 <span class="toc-time">{{ t('duration.minutes', { minutes: s.readingMinutes }) }}<span
                   v-if="readSet.has(s.order)" class="toc-read" :data-test="`toc-read-${s.order}`"> · {{ t('course.sectionRead') }}</span></span>
               </button>
@@ -73,7 +76,7 @@
           <div class="section-progress" aria-hidden="true">
             <div class="section-progress-fill" :style="{ width: `${((index + 1) * 100) / sections.length}%` }"></div>
           </div>
-          <h2 :id="`section-title-${current.order}`" data-test="section-title">{{ current.title }}</h2>
+          <h2 :id="`section-title-${current.order}`" data-test="section-title" lang="en">{{ current.title }}</h2>
           <MarkdownContent :source="current.markdown" @rendered="restoreScroll" />
           <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
           <!-- Mini-quiz de rappel (story #56/#28), après les points clés et avant de passer à la section suivante. -->
@@ -118,6 +121,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
+import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import SectionRecall from '../components/SectionRecall.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'

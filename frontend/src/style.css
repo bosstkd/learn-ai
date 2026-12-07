@@ -62,6 +62,10 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .back-link { display: inline-block; margin-bottom: 1rem; color: #1e3a8a; text-decoration: none; }
 .course-header { background: #fff; border-radius: 8px; padding: 1.25rem 1.5rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); margin-bottom: 1.5rem; }
 .course-header h1 { margin: 0.2rem 0 0.5rem; }
+/* Story #118 : titre du cours + badge « Contenu en anglais » (interface non anglaise) sur une ligne, repli si étroit */
+.course-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.course-title-row h1 { margin: 0.2rem 0 0.5rem; }
+.english-content-badge { background: #e0e7ff; color: #1e3a8a; white-space: nowrap; }
 .course-resumed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0 0 1rem; }
 .course-resumed .restart-button { width: auto; padding: 0.3rem 0.8rem; font-size: 0.9rem; background: #fff; color: #1d4ed8; border: 1px solid #1d4ed8; }
 .course-step { margin: 0; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }

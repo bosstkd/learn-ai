@@ -6,6 +6,7 @@ import * as api from '../services/api'
 import { solveChallenge } from '../proofOfWork'
 import { clearAllCorrections } from '../examCorrections'
 import { useLocaleStore } from './locale'
+import { setProfileTimeZone } from '../i18n'
 
 export const STORAGE_KEY = 'learnai.session'
 
@@ -39,6 +40,8 @@ export const useAuthStore = defineStore('auth', {
     startSession({ user, expiresAt }) {
       this.user = user
       this.expiresAt = expiresAt
+      // story #118 : dates affichées dans le fuseau du profil (sinon celui du navigateur)
+      setProfileTimeZone(user?.timeZone)
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, expiresAt }))
     },
     /**
@@ -118,10 +121,12 @@ export const useAuthStore = defineStore('auth', {
         if (!before) return 'unchanged'
         this.user = null
         this.expiresAt = null
+        setProfileTimeZone(null)
         return 'ended'
       }
       this.user = saved.user
       this.expiresAt = saved.expiresAt
+      setProfileTimeZone(saved.user?.timeZone)
       if (!before) return 'started'
       return before.id !== saved.user.id ? 'switched' : 'renewed'
     },
@@ -130,6 +135,7 @@ export const useAuthStore = defineStore('auth', {
       this.user = null
       this.expiresAt = null
       localStorage.removeItem(STORAGE_KEY)
+      setProfileTimeZone(null)
       clearAllCorrections()
       useLocaleStore().signedOut()
     }

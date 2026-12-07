@@ -18,8 +18,11 @@
 
     <template v-else-if="course">
       <header class="course-header" data-test="takeaways-header">
-        <p class="course-step">{{ course.stepTitle }}</p>
-        <h1 data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
+        <p class="course-step" lang="en">{{ course.stepTitle }}</p>
+        <div class="course-title-row">
+          <h1 data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
+          <EnglishContentBadge />
+        </div>
         <p class="hint">{{ t('takeaways.intro') }}</p>
       </header>
 
@@ -52,6 +55,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
+import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import * as api from '../services/api'
 import { prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'
 import { t } from '../i18n'

@@ -255,7 +255,18 @@ public class AuthService {
 
     private AuthResponse.UserView view(User user) {
         return new AuthResponse.UserView(user.getId(), user.getEmail(), admins.isAdmin(user.getEmail()),
-                com.learnai.user.UserLocales.isSupported(user.getLocale()) ? user.getLocale() : null);
+                com.learnai.user.UserLocales.isSupported(user.getLocale()) ? user.getLocale() : null,
+                validZone(user.getTimeZone()));
+    }
+
+    /** Fuseau IANA du compte s'il est valide (story #118), sinon {@code null}. */
+    static String validZone(String zone) {
+        if (zone == null || zone.isBlank()) return null;
+        try {
+            return java.time.ZoneId.of(zone).getId();
+        } catch (java.time.DateTimeException e) {
+            return null;
+        }
     }
 
     static String normalizeEmail(String email) {

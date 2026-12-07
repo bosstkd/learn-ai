@@ -69,6 +69,10 @@ jobs:
       - name: Catalogues de traduction fr/en
         working-directory: frontend
         run: npm run check:locales
+      # Story #118 : aucun texte d'interface en dur, aucune clé absente (ESLint @intlify/vue-i18n no-raw-text + no-missing-keys).
+      - name: ESLint i18n (no-raw-text, no-missing-keys)
+        working-directory: frontend
+        run: npm run lint:i18n
       - name: Tests
         working-directory: frontend
         run: npm test

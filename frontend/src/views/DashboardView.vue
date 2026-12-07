@@ -31,18 +31,18 @@
           >
             <div class="progress-bar-fill" :style="{ width: `${courses.percent}%` }"></div>
           </div>
-          <span class="hint" data-test="dashboard-courses-percent">{{ t('dashboard.courses.percent', { percent: courses.percent }) }}</span>
+          <span class="hint" data-test="dashboard-courses-percent">{{ t('dashboard.courses.percent', { percent: formatPercent(courses.percent) }) }}</span>
         </section>
 
         <section v-if="exams" class="dashboard-tile" data-test="dashboard-exams">
           <h2>{{ t('dashboard.exams.title') }}</h2>
           <template v-if="exams.attempts > 0">
-            <p class="dashboard-figure" data-test="dashboard-average-score">{{ exams.averageScorePercent }}%</p>
+            <p class="dashboard-figure" data-test="dashboard-average-score">{{ formatPercent(exams.averageScorePercent) }}</p>
             <p class="hint" data-test="dashboard-exam-attempts">
-              {{ tn('dashboard.exams.attempts', exams.attempts, { passed: exams.passedAttempts }) }}
+              {{ tn('dashboard.exams.attempts', exams.attempts, { passed: tn('dashboard.exams.passed', exams.passedAttempts) }) }}
             </p>
             <p v-if="exams.averageBestScorePercent !== null && exams.averageBestScorePercent !== undefined" class="hint" data-test="dashboard-best-score">
-              {{ t('dashboard.exams.best', { score: exams.averageBestScorePercent }) }}
+              {{ t('dashboard.exams.best', { score: formatPercent(exams.averageBestScorePercent) }) }}
             </p>
           </template>
           <p v-else class="hint" data-test="dashboard-no-exam">{{ t('dashboard.exams.none') }}</p>
@@ -92,10 +92,12 @@
 import { computed, onMounted, ref } from 'vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
+import { useAuthStore } from '../stores/auth'
 import { calendarDayLabel, weekdayLabel } from '../components/statuses'
-import { t, tn } from '../i18n'
+import { formatPercent, t, tn } from '../i18n'
 
 const store = useRoadmapStore()
+const auth = useAuthStore()
 const dashboard = ref(null)
 const loading = ref(false)
 const error = ref(null)
@@ -117,6 +119,8 @@ async function load() {
   error.value = null
   try {
     dashboard.value = await api.getDashboard(store.selectedId || undefined)
+    // story #118 : fuseau retenu sur le compte (1re déclaration) => fuseau d'affichage des dates
+    if (dashboard.value?.timeZone && dashboard.value.timeZone !== auth.user?.timeZone) auth.updateUser({ timeZone: dashboard.value.timeZone })
   } catch (e) {
     if (e.status === 404 && store.selectedId) {
       store.select(null)

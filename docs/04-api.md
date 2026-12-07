@@ -132,7 +132,7 @@ L'email est normalisé (espaces retirés, minuscules) avant comparaison.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com", "admin": false, "locale": "fr" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session (`locale` : langue de l'interface enregistrée sur le compte, `null` si jamais choisie) |
+| 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com", "admin": false, "locale": "fr", "timeZone": "Europe/Paris" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session (`timeZone` : fuseau IANA enregistré sur le compte, `null` si inconnu ; l'interface y affiche les dates ; `locale` : langue de l'interface enregistrée sur le compte, `null` si jamais choisie) |
 | 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
 | 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
 | 403 | Identifiants valides mais email non confirmé | `{ "message": "Please confirm your email address before signing in. Check your inbox for the verification link.", "errors": { "email": "Email address not verified." } }`, aucun cookie |
@@ -244,7 +244,7 @@ Cookie de session requis.
 
 ## GET /api/me
 
-Même réponse que `GET /api/auth/me` : utilisateur de la session, avec `locale` (langue de l'interface enregistrée sur le compte : `fr`, `en`, ou `null` si jamais choisie). Cookie de session requis (401 sinon).
+Même réponse que `GET /api/auth/me` : utilisateur de la session, avec `locale` (langue de l'interface enregistrée sur le compte : `fr`, `en`, ou `null` si jamais choisie) et `timeZone` (fuseau IANA du compte, `null` si inconnu : l'interface affiche alors les dates dans le fuseau du navigateur). Cookie de session requis (401 sinon).
 
 ## PATCH /api/me/locale
 

@@ -17,12 +17,12 @@
     </div>
 
     <template v-if="roadmap">
-      <p class="roadmap-description" data-test="roadmap-description">{{ roadmap.description }}</p>
+      <p class="roadmap-description" data-test="roadmap-description" lang="en">{{ roadmap.description }}</p>
 
       <div class="overall-progress" data-test="overall-progress">
         <div class="overall-progress-label">
           <span>{{ t('roadmap.overallProgress') }}</span>
-          <strong data-test="progress-percent">{{ roadmap.progress.percent }}%</strong>
+          <strong data-test="progress-percent">{{ formatPercent(roadmap.progress.percent) }}</strong>
         </div>
         <div
           class="progress-bar"
@@ -53,7 +53,7 @@
       <section v-if="roadmap.resume" class="placement-banner resume" data-test="resume">
         <h2>{{ t('roadmap.resume.title') }}</h2>
         <p>
-          <strong data-test="resume-course">{{ roadmap.resume.courseTitle }}</strong> ·
+          <strong data-test="resume-course" lang="en">{{ roadmap.resume.courseTitle }}</strong> ·
           <span data-test="resume-section">{{ resumeSection }}</span>
         </p>
         <RouterLink :to="resumeRoute(roadmap.resume.courseId, roadmap.resume.section)" class="continue-button" data-test="continue">{{ t('roadmap.resume.continue') }}</RouterLink>
@@ -72,7 +72,7 @@
         <ul>
           <li v-for="r in roadmap.reviews" :key="r.courseId" :data-test="`review-${r.courseId}`">
             <RouterLink :to="{ name: 'exam', params: { courseId: r.courseId } }" class="course-link">{{ r.courseTitle }}</RouterLink>
-            <span class="hint"> ({{ t('roadmap.reviews.detail', { score: r.lastScorePercent, date: formatDay(r.dueAt) }) }})</span>
+            <span class="hint"> ({{ t('roadmap.reviews.detail', { score: formatPercent(r.lastScorePercent), date: formatDay(r.dueAt) }) }})</span>
           </li>
         </ul>
       </section>
@@ -89,7 +89,7 @@ import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
 import { formatDay, resumeRoute } from '../components/statuses'
 import { useRoadmapStore } from '../stores/roadmap'
-import { t, tn } from '../i18n'
+import { formatPercent, t, tn } from '../i18n'
 
 const store = useRoadmapStore()
 const roadmap = computed(() => store.roadmap)

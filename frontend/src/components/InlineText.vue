@@ -1,5 +1,5 @@
 <template>
-  <span class="inline-text"><template v-for="(part, i) in parts" :key="i"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template></span>
+  <span class="inline-text" lang="en"><template v-for="(part, i) in parts" :key="i"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template></span>
 </template>
 
 <script setup>

@@ -58,7 +58,8 @@ prepare_browser() {
 
 run_spec() { # run_spec url commande-journaux
   log "scénario Playwright contre $1"
-  (cd "$ROOT/e2e" && E2E_BASE_URL="$1" E2E_LOGS_CMD="$2" "$NPX" playwright test)
+  # E2E_GREP (facultatif) : ne rejoue que les scénarios dont le titre correspond (mise au point locale)
+  (cd "$ROOT/e2e" && E2E_BASE_URL="$1" E2E_LOGS_CMD="$2" "$NPX" playwright test ${E2E_GREP:+--grep "$E2E_GREP"})
 }
 
 # Recette de livraison : seul le test de copie, avec le compte E2E_EMAIL/E2E_PASSWORD (environnement, jamais en
@@ -103,6 +104,7 @@ local_stack() {
   log "backend $jar sur 127.0.0.1:$API_PORT (MongoDB $LEARNAI_TEST_MONGO, compte de recette $ACCEPTANCE_ACCOUNT_EMAIL)"
   MONGODB_HOST="${LEARNAI_TEST_MONGO%:*}" MONGODB_PORT="${LEARNAI_TEST_MONGO##*:}" MONGODB_DATABASE=learnai-e2e \
     SERVER_PORT="$API_PORT" SERVER_ADDRESS=127.0.0.1 MAIL_HOST="" \
+    REGISTER_MAX_ATTEMPTS=1000 REGISTER_POW_ADDRESS_MAX_EXTRA_BITS=0 REGISTER_POW_MAX_EXTRA_BITS=0 \
     ROADMAP_SEED_FILE="file:$ROOT/e2e/.generated/perf-roadmap.json" \
     java -jar "$jar" >"$work/backend.log" 2>&1 &
   BACKEND_PID=$!

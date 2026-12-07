@@ -40,9 +40,12 @@
     <template v-else-if="exam">
       <header class="course-header">
         <p class="course-step">{{ t('exam.kicker') }}</p>
-        <h1 data-test="exam-heading">{{ exam.courseTitle }}</h1>
+        <div class="course-title-row">
+          <h1 data-test="exam-heading" lang="en">{{ exam.courseTitle }}</h1>
+          <EnglishContentBadge />
+        </div>
         <p class="hint">
-          {{ tn('exam.intro', exam.questions.length, { threshold: exam.passThresholdPercent }) }}
+          {{ tn('exam.intro', exam.questions.length, { threshold: formatPercent(exam.passThresholdPercent) }) }}
         </p>
         <p v-if="!result && retryRuleLabel(history)" class="hint" data-test="exam-retry-rule">{{ retryRuleLabel(history) }}</p>
         <p v-if="exam.questionBankSize > exam.questions.length" class="hint" data-test="exam-bank">
@@ -66,9 +69,9 @@
           {{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
         </p>
         <p class="alert-title exam-score" data-test="exam-score">
-          {{ result.passed ? t('exam.passed') : t('exam.notPassed') }} — {{ result.correct }}/{{ result.total }} ({{ result.scorePercent }}%)
+          {{ t('exam.score', { outcome: result.passed ? t('exam.passed') : t('exam.notPassed'), correct: result.correct, total: result.total, score: formatPercent(result.scorePercent) }) }}
         </p>
-        <p class="hint" data-test="exam-threshold">{{ t('exam.threshold', { threshold: result.passThresholdPercent }) }}</p>
+        <p class="hint" data-test="exam-threshold">{{ t('exam.threshold', { threshold: formatPercent(result.passThresholdPercent) }) }}</p>
         <p data-test="exam-mistakes">
           {{ mistakes ? tn('exam.mistakes', mistakes) : t('exam.noMistakes') }}
         </p>
@@ -160,7 +163,8 @@ import {
   prerequisiteLabel, retryRuleLabel, retryWaitLabel, retryWaitMs, sectionsToReview
 } from '../components/statuses'
 import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
-import { t, tn } from '../i18n'
+import EnglishContentBadge from '../components/EnglishContentBadge.vue'
+import { formatPercent, t, tn } from '../i18n'
 import '../examMessages'
 import ExamChoiceQuestion from '../components/ExamChoiceQuestion.vue'
 import ExamShortAnswerQuestion from '../components/ExamShortAnswerQuestion.vue'
