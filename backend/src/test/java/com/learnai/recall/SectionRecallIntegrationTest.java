@@ -95,6 +95,9 @@ class SectionRecallIntegrationTest {
     @Autowired
     private CourseReadingService readings;
 
+    @Autowired
+    private ClosedBookSessions closedBookSessions;
+
     private String userId;
     private String token;
 
@@ -434,8 +437,64 @@ class SectionRecallIntegrationTest {
         // Un onglet vu il y a plus d'une heure ne compte plus.
         display(1, OTHER_VIEW).andExpect(status().isOk());
         mongo.updateMulti(new Query(), new org.springframework.data.mongodb.core.query.Update()
-                .set("displayedAt", Instant.now().minus(ClosedBookSessions.MAX_AGE).minusSeconds(60)), SectionView.class);
+                .set("displayedAt", Instant.now().minus(ClosedBookSessions.MAX_AGE).minusSeconds(60))
+                .set("seenAt", Instant.now().minus(ClosedBookSessions.MAX_AGE).minusSeconds(60)), SectionView.class);
         start(1).andExpect(jsonPath("$.closedBook").value(true));
+    }
+
+    /**
+     * Story #138 : un onglet fermé SANS signal de départ (pas de DELETE view) cesse de compter dès qu'il n'a plus
+     * donné signe de vie depuis {@link ClosedBookSessions#VIEW_LIVENESS}, au lieu d'une heure ; un onglet encore
+     * ouvert envoie un battement ({@code PUT view}) qui le garde « ouvert », sans exposer le rappel en cours.
+     */
+    @Test
+    void aTabClosedWithoutLeavingStopsCountingAfterAFewMissedHeartbeats() throws Exception {
+        display(1, OTHER_VIEW).andExpect(status().isOk());
+        start(1).andExpect(jsonPath("$.openElsewhere").value(true));
+
+        // Dernier signe de vie il y a plus de VIEW_LIVENESS (onglet tué) : « livre fermé » possible.
+        ageViews(ClosedBookSessions.VIEW_LIVENESS.plusSeconds(1));
+        start(1).andExpect(jsonPath("$.closedBook").value(true)).andExpect(jsonPath("$.openElsewhere").value(false));
+
+        // Onglet toujours ouvert : son battement le compte de nouveau, et n'expose pas le rappel démarré ici.
+        heartbeat(OTHER_VIEW, "{\"section\":1}").andExpect(status().isNoContent());
+        assertThat(closedBookSessions.closedBook(userId, COURSE, 1)).isTrue();
+        start(1).andExpect(jsonPath("$.openElsewhere").value(true));
+
+        // Vu il y a un peu moins de VIEW_LIVENESS : compte encore.
+        ageViews(ClosedBookSessions.VIEW_LIVENESS.minusSeconds(30));
+        start(1).andExpect(jsonPath("$.openElsewhere").value(true));
+
+        // Battement d'un onglet passé du cache de navigation (vue supprimée au départ) : la vue est recréée.
+        mongo.remove(new Query(), SectionView.class);
+        heartbeat(OTHER_VIEW, "{\"section\":2}").andExpect(status().isNoContent());
+        SectionView recreated = mongo.findById(SectionView.key(userId, COURSE, OTHER_VIEW), SectionView.class);
+        assertThat(recreated).isNotNull();
+        assertThat(recreated.section()).isEqualTo(2);
+        assertThat(recreated.viewId()).isEqualTo(OTHER_VIEW);
+        start(1).andExpect(jsonPath("$.openElsewhere").value(false));
+        start(2).andExpect(jsonPath("$.openElsewhere").value(true));
+
+        // Section invalide => 400 ; sans identifiant d'onglet valide => rien.
+        heartbeat(OTHER_VIEW, "{\"section\":0}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.section").exists());
+        heartbeat(OTHER_VIEW, "{}").andExpect(status().isBadRequest());
+        mongo.remove(new Query(), SectionView.class);
+        heartbeat("bad id!", "{\"section\":1}").andExpect(status().isNoContent());
+        assertThat(mongo.count(new Query(), SectionView.class)).isZero();
+    }
+
+    private void ageViews(java.time.Duration age) {
+        Instant then = Instant.now().minus(age);
+        mongo.updateMulti(new Query(), new org.springframework.data.mongodb.core.query.Update()
+                .set("displayedAt", then).set("seenAt", then), SectionView.class);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions heartbeat(String view, String body) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/courses/" + COURSE + "/view").cookie(Sessions.cookie(token))
+                .header(CourseViews.HEADER, view).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     @Test

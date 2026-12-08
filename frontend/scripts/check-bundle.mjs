@@ -4,7 +4,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, staticClosure, staticViewImports } from './bundleBudget.mjs'
+import { createRequire } from 'node:module'
+import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, entitiesTableMarker, staticClosure, staticViewImports } from './bundleBudget.mjs'
 
 // Story #115 : entrée ~75 kB gzip (outils de développement Vue retirés du build, API d'administration à part).
 // Story #116 : + vue-i18n (build runtime, ~14 kB gzip) et les textes français (~3 kB) => entrée ~93 kB, page de cours
@@ -15,6 +16,7 @@ import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, staticCl
 // Story #123 : cœur de highlight.js chargé à la demande (seulement si un bloc de code a un langage connu) => page de
 // cours ~62,8 kB (marge ~9 kB) ; une marge de la page de cours inférieure à MARGIN_WARNING_KB est signalée aussi.
 // Story #124 : limites, marge et calcul des morceaux de la page dans bundleBudget.mjs (pur, testé).
+// Story #138 : table des entités HTML de markdown-it remplacée par le décodeur du navigateur => page de cours ~53 kB.
 const warnings = []
 // Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
 // Story #116 : catalogues JSON src/locales/<écran>/{en,fr}.json (importés par src/*Messages.js).
@@ -50,6 +52,13 @@ if (course) {
   if (code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
   if (!code.includes('math_inline')) errors.push(`${course} does not contain the formula detection rules`)
   if (code.includes('nonlocal')) errors.push(`${course} embeds the Python highlighting language`)
+  // Story #138 : la table des entités HTML (~13 kB gzip) est remplacée par le décodeur du navigateur.
+  const tableFile = join(createRequire(import.meta.url).resolve('markdown-it').replace(/[\\/]dist[\\/].*$|[\\/]index\.c?js$/, ''),
+    'node_modules', 'entities', 'dist', 'generated', 'decode-data-html.js')
+  let marker = null
+  try { marker = entitiesTableMarker(readFileSync(tableFile, 'utf8')) } catch { marker = null }
+  if (!marker) errors.push(`HTML entities table not found in ${tableFile} (update scripts/check-bundle.mjs)`)
+  else if (code.includes(marker)) errors.push(`${course} embeds the HTML entities table (markdown-it must use src/domEntities.js)`)
   if (code.includes('highlightAuto')) errors.push(`${course} embeds the highlight.js core (load it on demand, src/markdown.js)`)
   for (const catalog of FRENCH_CATALOGS) {
     const leaked = lazyTexts(catalog).filter((text) => code.includes(text))

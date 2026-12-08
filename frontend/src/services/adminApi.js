@@ -118,3 +118,16 @@ export function getRecallEdits() {
 export function getReviewTiming() {
   return request('admin/review-timing', { method: 'GET' })
 }
+
+/**
+ * Story #138 : seuils du calibrage revus par un administrateur ({minSessions, minLearners, maxSecondsPerCard}),
+ * appliqués tout de suite ; renvoie le nouveau calibrage (+ `configuredThresholds`, `thresholdsReview`).
+ */
+export function saveReviewTimingThresholds(thresholds) {
+  return request('admin/review-timing/thresholds', { method: 'PUT', body: JSON.stringify(thresholds) })
+}
+
+/** Story #138 : retour aux seuils de la configuration (variables d'environnement). */
+export function resetReviewTimingThresholds() {
+  return request('admin/review-timing/thresholds', { method: 'DELETE' })
+}

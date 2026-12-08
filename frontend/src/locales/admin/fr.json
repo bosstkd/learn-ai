@@ -284,8 +284,17 @@
   "admin.reviewTiming.hypothesis": "Hypothèse par défaut : pas encore assez de séances mesurées.",
   "admin.reviewTiming.sample": "{sessions} séances de {learners} apprenants, {cards} cartes notées, depuis le {date} ; {ignored} séances écartées (non prouvées ou abandonnées).",
   "admin.reviewTiming.median": "Médiane : {median} s par carte. 90e centile : {p90} s par carte.",
-  "admin.reviewTiming.thresholds": "Règles appliquées : au moins {sessions} séances prouvées de {learners} apprenants ; les séances de plus de {max} s par carte sont écartées (REVIEW_TIMING_MIN_SESSIONS, REVIEW_TIMING_MIN_LEARNERS, REVIEW_TIMING_MAX_SECONDS_PER_CARD).",
+  "admin.reviewTiming.thresholds": "Règles appliquées : au moins {sessions} séances prouvées de {learners} apprenants ; les séances au-delà de {max} s par carte sont ignorées.",
   "admin.reviewTiming.suggestedMax": "Plafond suggéré par les mesures (barrière haute des valeurs aberrantes, Q3 + 3 x IQR) : {suggested} s par carte. À comparer au plafond configuré avant de le modifier.",
   "admin.reviewTiming.target": "Séances d'au moins {cards} cartes terminées en moins de {minutes} minutes : {within} sur {total} ({percent}).",
-  "admin.reviewTiming.noTarget": "Aucune séance mesurée d'au moins {cards} cartes pour l'instant."
+  "admin.reviewTiming.noTarget": "Aucune séance mesurée d'au moins {cards} cartes pour l'instant.",
+  "admin.reviewTiming.reviewed": "Règles revues par {by} le {date}, d'après {sessions} séances de {learners} apprenants.",
+  "admin.reviewTiming.notReviewed": "Ces règles sont les valeurs par défaut de la configuration et personne ne les a encore revues : comparez-les aux mesures ci-dessus, puis enregistrez-les (telles quelles ou ajustées).",
+  "admin.reviewTiming.minSessions": "Séances prouvées minimum",
+  "admin.reviewTiming.minLearners": "Apprenants minimum",
+  "admin.reviewTiming.maxSecondsPerCard": "Plafond par carte (secondes)",
+  "admin.reviewTiming.useSuggested": "Reprendre le plafond suggéré",
+  "admin.reviewTiming.save": "Appliquer ces règles",
+  "admin.reviewTiming.reset": "Revenir aux règles de la configuration ({sessions} séances, {learners} apprenants, {max} s)",
+  "admin.reviewTiming.saved": "Règles appliquées : le temps prévu affiché aux apprenants en tient compte dès maintenant."
 }

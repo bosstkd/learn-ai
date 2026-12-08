@@ -615,14 +615,18 @@ Corps : `{ "questionId": "s1-ecosystem", "answer": "b" }` (identifiant d'option,
 
 ## POST /api/courses/{courseId}/sections/{n}/recall/start
 
-L'apprenant démarre le rappel « livre fermé » de la section (l'interface masque alors la section). Corps vide. En-tête `X-View-Id` : identifiant de l'onglet (8 à 64 caractères `A-Z a-z 0-9 _ -`, gardé par l'interface dans `sessionStorage`). Enregistre le démarrage (collection `section_recall_closed_book`, `_id` = `userId|courseId|section`, remplacé à chaque démarrage, supprimé automatiquement après 2 heures) ; toute section affichée ensuite (`PUT /api/progress/{courseId}` avec cette section, quel que soit l'onglet) ou tout envoi du contenu du cours (`GET /api/courses/{courseId}` ou `/takeaways`) le marque « exposé ». Mêmes 401/403/404 que `GET .../recall` ; cookie de session et jeton CSRF requis.
+L'apprenant démarre le rappel « livre fermé » de la section (l'interface masque alors la section). Corps vide. En-tête `X-View-Id` : identifiant de l'onglet (8 à 64 caractères `A-Z a-z 0-9 _ -`, propre à chaque page chargée : l'interface ne reprend celui gardé dans `sessionStorage` qu'au rechargement de la page, un onglet dupliqué reçoit donc le sien). Enregistre le démarrage (collection `section_recall_closed_book`, `_id` = `userId|courseId|section`, remplacé à chaque démarrage, supprimé automatiquement après 2 heures) ; toute section affichée ensuite (`PUT /api/progress/{courseId}` avec cette section, quel que soit l'onglet) ou tout envoi du contenu du cours (`GET /api/courses/{courseId}` ou `/takeaways`) le marque « exposé ». Mêmes 401/403/404 que `GET .../recall` ; cookie de session et jeton CSRF requis.
 
 ```json
 { "courseId": "python-basics", "section": 1, "startedAt": "2026-12-08T10:00:00Z", "closedBook": true, "openElsewhere": false }
 ```
 
-- `openElsewhere` : un AUTRE onglet (autre `X-View-Id`) affiche cette section depuis moins d'une heure : les réponses ne compteront pas « livre fermé » (`closedBook: false`).
+- `openElsewhere` : un AUTRE onglet (autre `X-View-Id`) affiche cette section et a donné signe de vie (section affichée ou battement `PUT .../view`) depuis moins de 3 minutes : les réponses ne compteront pas « livre fermé » (`closedBook: false`).
 - `closedBook` : faux si `openElsewhere`, ou si l'en-tête `X-View-Id` est absent ou invalide (onglet inconnu).
+
+## PUT /api/courses/{courseId}/view
+
+Battement de l'onglet identifié par l'en-tête `X-View-Id`, qui affiche toujours la section donnée : corps `{ "section": 2 }` (entier de 1 à 10000). L'interface l'envoie toutes les 60 secondes tant que la page du cours est ouverte (et aussitôt quand la page revient du cache de navigation). Sans battement depuis 3 minutes (`ClosedBookSessions.VIEW_LIVENESS`), un onglet fermé sans signal de départ ne compte plus comme « ouvert ailleurs ». N'expose aucun rappel en cours. 204 (en-tête absent ou invalide : rien n'est fait) ; 400 `errors.section` si la section manque ou est hors bornes. Cookie de session et jeton CSRF requis.
 
 ## DELETE /api/courses/{courseId}/view
 
@@ -889,11 +893,21 @@ Administrateurs seulement (403 sinon). Durées mesurées des séances de la fen�
 }
 ```
 
-- `thresholds` : seuils appliqués (`REVIEW_TIMING_MIN_SESSIONS`, `REVIEW_TIMING_MIN_LEARNERS`, `REVIEW_TIMING_MAX_SECONDS_PER_CARD`).
+- `thresholds` : seuils appliqués : ceux revus en ligne par un administrateur s'il y en a, sinon ceux de la configuration (`REVIEW_TIMING_MIN_SESSIONS`, `REVIEW_TIMING_MIN_LEARNERS`, `REVIEW_TIMING_MAX_SECONDS_PER_CARD`).
+- `configuredThresholds` : seuils de la configuration (même s'ils sont remplacés).
+- `thresholdsReview` : null tant que personne n'a revu les seuils ; sinon `{reviewedBy, reviewedAt, sessionsAtReview, learnersAtReview, suggestedMaxAtReview}` (qui, quand, et ce que montraient alors les mesures).
 - `suggestedMaxSecondsPerCard` : plafond par carte suggéré par les mesures (barrière haute Q3 + 3 x IQR des séances prouvées, y compris celles écartées par le plafond actuel) ; null tant qu'il y a moins de `minSessions` séances prouvées.
 
 - `targetSessions` : séances d'au moins 20 cartes ; `targetSessionsWithinTarget` : celles terminées en moins de 10 minutes (objectif « 20 cartes en moins de 10 minutes » vérifié sur de vrais apprenants).
 - `ignoredSessions` : séances écartées (aucune révision enregistrée pendant la séance, ou plus de `maxSecondsPerCard` s par carte : onglet abandonné).
+
+## PUT /api/admin/review-timing/thresholds
+
+Administrateurs seulement (403 sinon). Un administrateur confronte les seuils aux mesures et les fixe : corps `{ "minSessions": 6, "minLearners": 3, "maxSecondsPerCard": 120 }` (entiers ; 1 à 100000, 1 à 100000, 1 à 3600). Enregistrés dans `app_settings` (`_id` `review-timing-thresholds`) avec l'auteur, la date et les mesures du moment, prioritaires sur la configuration, appliqués aussitôt sur l'instance qui reçoit la requête (les autres au plus tard après `REVIEW_TIMING_CACHE_TTL`). Réponse : le calibrage recalculé (même format que `GET`). 400 avec `errors`/`fieldCodes` par champ si une valeur manque ou sort des bornes.
+
+## DELETE /api/admin/review-timing/thresholds
+
+Administrateurs seulement. Retire la révision en ligne : retour aux seuils de la configuration. Réponse : le calibrage recalculé.
 
 ## POST /api/reviews/{cardId}
 

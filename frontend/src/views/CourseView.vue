@@ -378,13 +378,31 @@ function onPageHide() {
   leaveView()
 }
 
+// Story #138 : battement de l'onglet (section toujours affichée) : sans lui, un onglet fermé sans signal de départ
+// (pagehide perdu) compterait comme « ouvert » ; le serveur l'oublie après quelques battements manqués.
+let heartbeatTimer = null
+function heartbeat() {
+  const courseId = course.value?.id
+  const order = current.value?.order
+  if (courseId && Number.isInteger(order)) api.keepCourseView(courseId, order).catch(() => {})
+}
+
+// Page revenue du cache de navigation : la vue a été oubliée au départ (pagehide), elle est redéclarée.
+function onPageShow(event) {
+  if (event.persisted) heartbeat()
+}
+
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageShow)
+  heartbeatTimer = setInterval(heartbeat, api.VIEW_HEARTBEAT_MS)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('pageshow', onPageShow)
+  clearInterval(heartbeatTimer)
   flushScroll() // quitter la page enregistre la dernière position
   leaveView()
 })

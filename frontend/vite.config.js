@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import highlightLanguages from './highlightLanguages.mjs'
 import mathRules from './mathRules.mjs'
+import { markdownItEntities } from './domEntities.mjs'
 import { styleguideEnabled } from './styleguideFlag.mjs'
 
 // BASE_HREF : préfixe d'URL sous lequel l'interface est servie (ex. /test/learn-ai/). Défaut « / ».
@@ -38,7 +39,7 @@ export default defineConfig(({ command }) => ({
     __LEARNAI_STYLEGUIDE__: JSON.stringify(styleguideEnabled(command))
   },
   base: normalizeBase(process.env.BASE_HREF),
-  plugins: [vue(), highlightLanguages(), mathRules()],
+  plugins: [vue(), highlightLanguages(), mathRules(), markdownItEntities()],
   build: {
     rollupOptions: {
       output: {

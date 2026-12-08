@@ -56,7 +56,34 @@ public final class ReviewTiming {
     public record Calibration(int secondsPerCard, boolean measured, int sessions, int learners, int cards,
                               Double medianSecondsPerCard, Double p90SecondsPerCard, int targetSessions,
                               int targetSessionsWithinTarget, int ignoredSessions, Instant since,
-                              Thresholds thresholds, Double suggestedMaxSecondsPerCard) {
+                              Thresholds thresholds, Double suggestedMaxSecondsPerCard,
+                              Thresholds configuredThresholds, ThresholdsReview thresholdsReview) {
+
+        /** Constructeur sans révision (story #126) : seuils de la configuration, jamais revus en ligne. */
+        public Calibration(int secondsPerCard, boolean measured, int sessions, int learners, int cards,
+                           Double medianSecondsPerCard, Double p90SecondsPerCard, int targetSessions,
+                           int targetSessionsWithinTarget, int ignoredSessions, Instant since,
+                           Thresholds thresholds, Double suggestedMaxSecondsPerCard) {
+            this(secondsPerCard, measured, sessions, learners, cards, medianSecondsPerCard, p90SecondsPerCard,
+                    targetSessions, targetSessionsWithinTarget, ignoredSessions, since, thresholds,
+                    suggestedMaxSecondsPerCard, thresholds, null);
+        }
+
+        /** Story #138 : même calibrage, avec les seuils de la configuration et la révision en ligne appliquée. */
+        public Calibration withReview(Thresholds configured, ThresholdsReview review) {
+            return new Calibration(secondsPerCard, measured, sessions, learners, cards, medianSecondsPerCard,
+                    p90SecondsPerCard, targetSessions, targetSessionsWithinTarget, ignoredSessions, since, thresholds,
+                    suggestedMaxSecondsPerCard, configured, review);
+        }
+    }
+
+    /**
+     * Story #138 : révision des seuils par un administrateur ({@code PUT /api/admin/review-timing/thresholds}) :
+     * qui, quand, et ce que les mesures montraient alors (séances retenues, apprenants, plafond suggéré) pour juger
+     * si elle doit être refaite. null dans {@link Calibration} = seuils de la configuration, jamais revus.
+     */
+    public record ThresholdsReview(String reviewedBy, Instant reviewedAt, int sessionsAtReview, int learnersAtReview,
+                                   Double suggestedMaxAtReview) {
     }
 
     public static Calibration of(List<ReviewSession> all, Instant since) {

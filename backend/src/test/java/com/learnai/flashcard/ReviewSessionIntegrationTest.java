@@ -81,6 +81,8 @@ class ReviewSessionIntegrationTest {
         mongo.remove(new Query(), NewCardQuota.Counter.class);
         mongo.remove(new Query(), ReviewSession.class);
         mongo.remove(new Query(), ReviewSessionStart.class);
+        mongo.remove(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id")
+                .is(ReviewTimingThresholdsSetting.ID)), ReviewTimingThresholdsSetting.class);
         sessions.clearCache();
         MvcResult registered = Accounts.register(mvc, mailer, "timing@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
@@ -204,5 +206,80 @@ class ReviewSessionIntegrationTest {
                 .andExpect(jsonPath("$.thresholds.minLearners").value(ReviewTiming.MIN_LEARNERS))
                 .andExpect(jsonPath("$.thresholds.maxSecondsPerCard").value(ReviewTiming.MAX_SECONDS_PER_CARD))
                 .andExpect(jsonPath("$.suggestedMaxSecondsPerCard").value(14.0));
+    }
+
+    /**
+     * Story #138 : les seuils (20 séances, 5 apprenants, 300 s par carte) ne restent pas figés : un administrateur
+     * les confronte aux mesures et les fixe en ligne ; la révision est appliquée tout de suite (budget montré aux
+     * apprenants compris), tracée (qui, quand, mesures du moment), et peut être retirée.
+     */
+    @Test
+    void anAdministratorReviewsTheThresholdsAgainstTheMeasures() throws Exception {
+        Instant now = Instant.now();
+        for (int i = 0; i < 6; i++) { // 6 séances de 3 apprenants : trop peu pour les seuils par défaut
+            mongo.insert(new ReviewSession(null, "learner" + (i % 3), null, 20, 20 * 12_000L, 20,
+                    now.minusSeconds(3600), now.minusSeconds(3000)));
+        }
+        mongo.insert(new ReviewSession(null, "slow", null, 20, 20 * 200_000L, 20, now.minusSeconds(3600),
+                now.minusSeconds(3000))); // 200 s par carte : sous le plafond configuré (300 s)
+        Cookie owner = Sessions.cookie(Sessions.token(Accounts.register(mvc, mailer, "owner@example.com",
+                "secret123456")));
+        mvc.perform(get("/api/admin/review-timing").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.measured").value(false))
+                .andExpect(jsonPath("$.thresholdsReview").doesNotExist())
+                .andExpect(jsonPath("$.configuredThresholds.minSessions").value(ReviewTiming.MIN_SESSIONS));
+
+        String revised = "{\"minSessions\":6,\"minLearners\":3,\"maxSecondsPerCard\":120}";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/admin/review-timing/thresholds").cookie(learner)
+                        .contentType(MediaType.APPLICATION_JSON).content(revised))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/admin/review-timing/thresholds").cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(revised))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.measured").value(true))
+                .andExpect(jsonPath("$.sessions").value(6))
+                .andExpect(jsonPath("$.ignoredSessions").value(1))
+                .andExpect(jsonPath("$.secondsPerCard").value(12))
+                .andExpect(jsonPath("$.thresholds.maxSecondsPerCard").value(120))
+                .andExpect(jsonPath("$.configuredThresholds.maxSecondsPerCard").value(ReviewTiming.MAX_SECONDS_PER_CARD))
+                .andExpect(jsonPath("$.thresholdsReview.reviewedBy").value("owner@example.com"))
+                .andExpect(jsonPath("$.thresholdsReview.reviewedAt").exists())
+                .andExpect(jsonPath("$.thresholdsReview.sessionsAtReview").value(6))
+                .andExpect(jsonPath("$.thresholdsReview.learnersAtReview").value(3));
+        // Appliqué aux apprenants sans attendre le cache.
+        mvc.perform(get("/api/reviews/due").cookie(learner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.secondsPerCard").value(12))
+                .andExpect(jsonPath("$.secondsPerCardMeasured").value(true));
+        // Relu depuis la base par une autre instance (cache vide).
+        sessions.clearCache();
+        assertThat(sessions.calibration().thresholds()).isEqualTo(new ReviewTiming.Thresholds(6, 3, 120));
+        assertThat(sessions.configuredThresholds()).isEqualTo(ReviewTiming.Thresholds.DEFAULT);
+
+        // Valeurs refusées, champ par champ ; rien de changé.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/admin/review-timing/thresholds").cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"minSessions\":0,\"minLearners\":3,\"maxSecondsPerCard\":4000}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.minSessions").exists())
+                .andExpect(jsonPath("$.errors.maxSecondsPerCard").exists())
+                .andExpect(jsonPath("$.fieldCodes.minSessions").exists());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/admin/review-timing/thresholds").cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.minLearners").exists());
+        assertThat(sessions.calibration().thresholds().maxSecondsPerCard()).isEqualTo(120);
+
+        // Retour à la configuration.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/admin/review-timing/thresholds").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.measured").value(false))
+                .andExpect(jsonPath("$.thresholdsReview").doesNotExist())
+                .andExpect(jsonPath("$.thresholds.minSessions").value(ReviewTiming.MIN_SESSIONS));
+        assertThat(mongo.findById(ReviewTimingThresholdsSetting.ID, ReviewTimingThresholdsSetting.class)).isNull();
     }
 }

@@ -103,25 +103,77 @@ public class ReviewSessions {
                 start.lastRatingAt()));
     }
 
-    /** Seuils du calibrage appliqués. */
+    /** Seuils du calibrage appliqués : revus en ligne (story #138) s'il y en a, sinon ceux de la configuration. */
     public ReviewTiming.Thresholds thresholds() {
+        ReviewTimingThresholdsSetting online = onlineThresholds();
+        return online == null ? thresholds : online.thresholds();
+    }
+
+    /** Seuils de la configuration (variables d'environnement), même si une révision en ligne les remplace. */
+    public ReviewTiming.Thresholds configuredThresholds() {
         return thresholds;
     }
 
-    /** Calibrage actuel (mis en cache). */
+    private ReviewTimingThresholdsSetting onlineThresholds() {
+        ReviewTimingThresholdsSetting online = mongo.findById(ReviewTimingThresholdsSetting.ID,
+                ReviewTimingThresholdsSetting.class);
+        if (online == null) {
+            return null;
+        }
+        try {
+            online.thresholds();
+            return online;
+        } catch (IllegalArgumentException e) {
+            return null; // valeurs invalides (écriture directe en base) => configuration
+        }
+    }
+
+    /**
+     * Calibrage actuel (mis en cache {@code REVIEW_TIMING_CACHE_TTL} ; une révision faite sur une autre instance
+     * s'applique au plus tard à l'expiration du cache).
+     */
     public ReviewTiming.Calibration calibration() {
         Instant now = clock.instant();
         ReviewTiming.Calibration current = cached;
         if (current != null && cachedAt != null && now.isBefore(cachedAt.plus(cacheTtl))) {
             return current;
         }
-        Instant since = now.minus(window);
-        List<ReviewSession> sessions = mongo.find(Query.query(Criteria.where("endedAt").gte(since))
-                .with(Sort.by(Sort.Direction.DESC, "endedAt")).limit(MAX_SESSIONS_READ), ReviewSession.class);
-        current = ReviewTiming.of(sessions, since, thresholds);
+        ReviewTimingThresholdsSetting online = onlineThresholds();
+        current = measure(now, online == null ? thresholds : online.thresholds())
+                .withReview(thresholds, online == null ? null : online.review());
         cached = current;
         cachedAt = now;
         return current;
+    }
+
+    private ReviewTiming.Calibration measure(Instant now, ReviewTiming.Thresholds applied) {
+        Instant since = now.minus(window);
+        List<ReviewSession> sessions = mongo.find(Query.query(Criteria.where("endedAt").gte(since))
+                .with(Sort.by(Sort.Direction.DESC, "endedAt")).limit(MAX_SESSIONS_READ), ReviewSession.class);
+        return ReviewTiming.of(sessions, since, applied);
+    }
+
+    /**
+     * Story #138 : un administrateur ({@code reviewedBy}) confronte les seuils aux mesures et les fixe : enregistrés
+     * avec ce que les mesures montraient au moment de la révision (calculées avec les NOUVEAUX seuils), appliqués
+     * tout de suite sur cette instance. Renvoie le nouveau calibrage.
+     */
+    public ReviewTiming.Calibration reviewThresholds(ReviewTiming.Thresholds revised, String reviewedBy) {
+        Instant now = clock.instant();
+        ReviewTiming.Calibration measured = measure(now, revised);
+        mongo.save(new ReviewTimingThresholdsSetting(ReviewTimingThresholdsSetting.ID, revised.minSessions(),
+                revised.minLearners(), revised.maxSecondsPerCard(), reviewedBy, now, measured.sessions(),
+                measured.learners(), measured.suggestedMaxSecondsPerCard()));
+        clearCache();
+        return calibration();
+    }
+
+    /** Story #138 : révision en ligne retirée => seuils de la configuration. */
+    public ReviewTiming.Calibration resetThresholds() {
+        mongo.remove(Query.query(Criteria.where("_id").is(ReviewTimingThresholdsSetting.ID)),
+                ReviewTimingThresholdsSetting.class);
+        clearCache();
+        return calibration();
     }
 
     /** Oublie le calibrage en mémoire (tests). */

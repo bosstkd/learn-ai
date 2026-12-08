@@ -111,7 +111,7 @@
 | `REVIEW_TIMING_CACHE_TTL` | `PT10M` | Durée pendant laquelle chaque instance réutilise le calibrage calculé (`PT0S` = recalculé à chaque appel) |
 | `REVIEW_TIMING_MIN_SESSIONS` | `20` | Séances prouvées nécessaires avant de remplacer l'hypothèse de 25 s par carte par la médiane mesurée (>= 1) |
 | `REVIEW_TIMING_MIN_LEARNERS` | `5` | Apprenants distincts nécessaires parmi ces séances (>= 1) |
-| `REVIEW_TIMING_MAX_SECONDS_PER_CARD` | `300` | Séances plus lentes (secondes par carte) écartées du calibrage (>= 1) ; l'écran d'administration affiche le plafond suggéré par les mesures pour revoir cette valeur |
+| `REVIEW_TIMING_MAX_SECONDS_PER_CARD` | `300` | Séances plus lentes (secondes par carte) écartées du calibrage (>= 1) ; l'écran d'administration affiche le plafond suggéré par les mesures pour revoir cette valeur. Ces trois seuils sont des valeurs par défaut : un administrateur peut les remplacer en ligne (écran « Flashcard session times »), ce qui prime sur ces variables jusqu'à ce qu'il revienne à la configuration |
 | `REVIEW_SESSION_MAX_DURATION` | `PT4H` | Durée au-delà de laquelle une séance de révision ouverte par le serveur n'est plus enregistrable |
 | `PLACEMENT_KEY_SWEEP_INTERVAL` | `PT1M` | Intervalle auquel chaque instance renomme les positionnements écrits sous l'ancienne clé (pendant un déploiement progressif, par une instance d'une version antérieure). |
 | `TIME_ZONE_CACHE_TTL` | `PT5M` | Durée (ISO-8601) pendant laquelle chaque instance réutilise le fuseau d'un apprenant pour dater ses jours d'apprentissage (pas de lecture à chaque action) ; `PT0S` = lecture à chaque action |

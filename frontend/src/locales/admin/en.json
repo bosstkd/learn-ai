@@ -284,8 +284,17 @@
   "admin.reviewTiming.hypothesis": "Default hypothesis: not enough measured sessions yet.",
   "admin.reviewTiming.sample": "{sessions} sessions by {learners} learners, {cards} cards rated, since {date}; {ignored} sessions ignored (not proven or abandoned).",
   "admin.reviewTiming.median": "Median: {median} s per card. 90th percentile: {p90} s per card.",
-  "admin.reviewTiming.thresholds": "Rules applied: at least {sessions} proven sessions from {learners} learners; sessions slower than {max} s per card are ignored (REVIEW_TIMING_MIN_SESSIONS, REVIEW_TIMING_MIN_LEARNERS, REVIEW_TIMING_MAX_SECONDS_PER_CARD).",
+  "admin.reviewTiming.thresholds": "Rules applied: at least {sessions} proven sessions from {learners} learners; sessions slower than {max} s per card are ignored.",
   "admin.reviewTiming.suggestedMax": "Ceiling suggested by the measures (upper outlier fence, Q3 + 3 x IQR): {suggested} s per card. Compare it with the configured ceiling before changing it.",
   "admin.reviewTiming.target": "Sessions of at least {cards} cards finished in under {minutes} minutes: {within} of {total} ({percent}).",
-  "admin.reviewTiming.noTarget": "No measured session of at least {cards} cards yet."
+  "admin.reviewTiming.noTarget": "No measured session of at least {cards} cards yet.",
+  "admin.reviewTiming.reviewed": "Rules reviewed by {by} on {date}, against {sessions} sessions from {learners} learners.",
+  "admin.reviewTiming.notReviewed": "These rules are the configured defaults and nobody has reviewed them yet: compare them with the measures above, then save them (unchanged or adjusted).",
+  "admin.reviewTiming.minSessions": "Minimum proven sessions",
+  "admin.reviewTiming.minLearners": "Minimum learners",
+  "admin.reviewTiming.maxSecondsPerCard": "Ceiling per card (seconds)",
+  "admin.reviewTiming.useSuggested": "Use the suggested ceiling",
+  "admin.reviewTiming.save": "Apply these rules",
+  "admin.reviewTiming.reset": "Back to the configured rules ({sessions} sessions, {learners} learners, {max} s)",
+  "admin.reviewTiming.saved": "Rules applied: the time budget shown to learners uses them now."
 }

@@ -128,6 +128,11 @@ public class SectionRecallService {
     }
 
     /** Story #126 : l'onglet {@code viewId} quitte le cours (aucun contrôle d'accès : supprime seulement sa trace). */
+    /** Story #138 : battement de l'onglet (voir {@link ClosedBookSessions#heartbeat}). */
+    public void heartbeat(String userId, String courseId, String viewId, int section) {
+        closedBook.heartbeat(userId, courseId, viewId, section);
+    }
+
     public void leave(String userId, String courseId, String viewId) {
         closedBook.leave(userId, courseId, viewId);
     }

@@ -2,6 +2,7 @@ package com.learnai.recall;
 
 import com.learnai.course.CourseViews;
 import com.learnai.user.LearnerTimeZones;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -9,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
@@ -51,6 +53,22 @@ public class SectionRecallController {
         String view = CourseViews.normalize(viewId);
         if (view != null) {
             service.leave(userId, courseId, view);
+        }
+    }
+
+    /**
+     * Story #138 : battement de l'onglet ({@code X-View-Id}) qui affiche toujours la section {@code section}, envoyé
+     * toutes les minutes : un onglet fermé sans signal de départ cesse de compter après
+     * {@link ClosedBookSessions#VIEW_LIVENESS} (204 ; sans en-tête valide, rien n'est fait ; 400 section invalide).
+     */
+    @PutMapping("/api/courses/{courseId}/view")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void heartbeat(@AuthenticationPrincipal String userId, @PathVariable String courseId,
+                          @RequestHeader(value = CourseViews.HEADER, required = false) String viewId,
+                          @Valid @RequestBody ViewHeartbeat request) {
+        String view = CourseViews.normalize(viewId);
+        if (view != null) {
+            service.heartbeat(userId, courseId, view, request.section());
         }
     }
 

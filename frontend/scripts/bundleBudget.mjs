@@ -54,3 +54,13 @@ export function staticClosure(start, files, read) {
   }
   return [...seen]
 }
+
+/**
+ * Story #138 : début (64 caractères) de la table de décodage des entités HTML du paquet « entities » (source du
+ * fichier generated/decode-data-html.js) ; null si introuvable. markdown-it utilise src/domEntities.js à la place
+ * (frontend/domEntities.mjs) : ce marqueur ne doit plus apparaître dans la page de cours (~13 kB gzip gagnés).
+ */
+export function entitiesTableMarker(generatedSource) {
+  const m = /decodeTrieDict\(\s*"((?:[^"\\]|\\.){64})/.exec(generatedSource ?? '')
+  return m ? m[1] : null
+}

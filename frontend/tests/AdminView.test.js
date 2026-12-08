@@ -259,7 +259,7 @@ describe('AdminView', () => {
     expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/review-timing')
     // Story #126 : seuils configurés et plafond suggéré par les mesures.
     expect(wrapper.get('[data-test="review-timing-thresholds"]').text())
-      .toContain('at least 20 proven sessions from 5 learners; sessions slower than 300 s per card are ignored')
+      .toContain('at least 20 proven sessions from 5 learners; sessions slower than 300 s per card are ignored.')
     expect(wrapper.get('[data-test="review-timing-suggested-max"]').text()).toContain('86.5 s per card')
     expect(wrapper.get('[data-test="review-timing-budget"]').text()).toBe('Time budget per card shown to learners: 18 s.')
     expect(wrapper.get('[data-test="review-timing-source"]').text()).toBe('Measured on real sessions.')
@@ -288,6 +288,66 @@ describe('AdminView', () => {
     await again.wrapper.get('[data-test="review-timing-load"]').trigger('click')
     await flushPromises()
     expect(again.wrapper.find('[data-test="review-timing-error"]').exists()).toBe(true)
+  })
+
+  // --- Story #138 : seuils du calibrage confrontés aux mesures et revus en ligne ---
+
+  it('lets an administrator review the calibration rules against the measures, then go back to the configuration', async () => {
+    const configured = { minSessions: 20, minLearners: 5, maxSecondsPerCard: 300 }
+    const measures = {
+      secondsPerCard: 25, measured: false, sessions: 6, learners: 3, cards: 120, medianSecondsPerCard: 12,
+      p90SecondsPerCard: 20, targetSessions: 6, targetSessionsWithinTarget: 6, ignoredSessions: 1,
+      since: '2026-11-08T10:00:00Z', thresholds: configured, suggestedMaxSecondsPerCard: 86.5,
+      configuredThresholds: configured, thresholdsReview: null
+    }
+    const { wrapper } = await mountAdmin([])
+    fetchMock.mockReturnValueOnce(jsonResponse(200, measures))
+    await wrapper.get('[data-test="review-timing-load"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="review-timing-not-reviewed"]').text()).toContain('nobody has reviewed them yet')
+    expect(wrapper.find('[data-test="review-timing-reset"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="review-timing-min-sessions"]').element.value).toBe('20')
+    expect(wrapper.get('[data-test="review-timing-max-seconds"]').element.value).toBe('300')
+
+    await wrapper.get('[data-test="review-timing-min-sessions"]').setValue('6')
+    await wrapper.get('[data-test="review-timing-min-learners"]').setValue('3')
+    await wrapper.get('[data-test="review-timing-use-suggested"]').trigger('click')
+    expect(wrapper.get('[data-test="review-timing-max-seconds"]').element.value).toBe('87')
+    const revised = { minSessions: 6, minLearners: 3, maxSecondsPerCard: 87 }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, {
+      ...measures, measured: true, secondsPerCard: 12, thresholds: revised,
+      thresholdsReview: { reviewedBy: 'owner@example.com', reviewedAt: '2026-12-08T10:00:00Z', sessionsAtReview: 6, learnersAtReview: 3, suggestedMaxAtReview: 86.5 }
+    }))
+    await wrapper.get('[data-test="review-timing-form"]').trigger('submit')
+    await flushPromises()
+    const [url, options] = fetchMock.mock.calls[3]
+    expect(url).toBe('/api/admin/review-timing/thresholds')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual(revised)
+    expect(wrapper.get('[data-test="review-timing-saved"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="review-timing-reviewed"]').text())
+      .toContain('Rules reviewed by owner@example.com')
+    expect(wrapper.get('[data-test="review-timing-reviewed"]').text()).toContain('6 sessions from 3 learners')
+    expect(wrapper.find('[data-test="review-timing-not-reviewed"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="review-timing-budget"]').text()).toBe('Time budget per card shown to learners: 12 s.')
+    expect(wrapper.get('[data-test="review-timing-reset"]').text()).toContain('20 sessions, 5 learners, 300 s')
+
+    // Valeur refusée : message du champ.
+    fetchMock.mockReturnValueOnce(jsonResponse(400, {
+      code: 'FIELD_INVALID', message: 'Invalid request.', errors: { minSessions: 'Minimum sessions must be at least 1.' }
+    }))
+    await wrapper.get('[data-test="review-timing-min-sessions"]').setValue('0')
+    await wrapper.get('[data-test="review-timing-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="review-timing-min-sessions-error"]').text()).toContain('at least 1')
+    expect(wrapper.find('[data-test="review-timing-error"]').exists()).toBe(true)
+
+    fetchMock.mockReturnValueOnce(jsonResponse(200, measures))
+    await wrapper.get('[data-test="review-timing-reset"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[5][1].method).toBe('DELETE')
+    expect(wrapper.get('[data-test="review-timing-not-reviewed"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="review-timing-min-sessions"]').element.value).toBe('20')
   })
 
   // --- Story #103 : relecture experte en ligne ---

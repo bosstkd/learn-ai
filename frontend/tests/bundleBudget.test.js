@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ENTRY_BASE_COMPONENTS, baseComponentsMissingBeforeStyles, LAZY_PAGES, LIMITS, MARGIN_WARNING_KB, budget, staticClosure, staticViewImports } from '../scripts/bundleBudget.mjs'
+import { ENTRY_BASE_COMPONENTS, baseComponentsMissingBeforeStyles, LAZY_PAGES, LIMITS, MARGIN_WARNING_KB, budget, entitiesTableMarker, staticClosure, staticViewImports } from '../scripts/bundleBudget.mjs'
 
 describe('bundle budget (story #124)', () => {
   it('warns when the course page margin is small (71.1 kB of 72), not only for the entry', () => {
@@ -52,5 +52,19 @@ describe('bundle budget (story #124)', () => {
     expect(baseComponentsMissingBeforeStyles(main)).toEqual([])
     expect(baseComponentsMissingBeforeStyles("import './style.css'\nimport './components/ui/UiCard.vue'"))
       .toEqual(ENTRY_BASE_COMPONENTS)
+  })
+})
+
+describe('HTML entities table out of the course page (story #138)', () => {
+  it('finds the start of the packed table in the generated entities file', () => {
+    const source = 'export const htmlDecodeTree = /* #__PURE__ */ decodeTrieDict("' + 'ab'.repeat(40) + '");'
+    expect(entitiesTableMarker(source)).toBe('ab'.repeat(32))
+    expect(entitiesTableMarker('nothing here')).toBeNull()
+    expect(entitiesTableMarker(undefined)).toBeNull()
+  })
+
+  it('is checked by check:bundle', () => {
+    const script = readFileSync(join(__dirname, '../scripts/check-bundle.mjs'), 'utf8')
+    expect(script).toMatch(/embeds the HTML entities table/)
   })
 })

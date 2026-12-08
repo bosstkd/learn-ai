@@ -257,28 +257,68 @@ export function saveCourseProgress(courseId, section, scroll = null, anchor = nu
 }
 
 /**
- * Story #126 : identifiant de l'ONGLET (sessionStorage, gardé au rechargement), envoyé avec les sections affichées
- * et le démarrage d'un rappel « livre fermé » : le serveur sait si la section est ouverte dans un AUTRE onglet.
+ * Story #126 : identifiant de l'ONGLET, envoyé avec les sections affichées et le démarrage d'un rappel « livre
+ * fermé » : le serveur sait si la section est ouverte dans un AUTRE onglet.
+ * Story #138 : identifiant propre à CHAQUE document. Un onglet DUPLIQUÉ reçoit une copie du sessionStorage de
+ * l'original : l'identifiant mémorisé n'est donc repris QUE pour un rechargement de la page (même onglet), sinon un
+ * nouvel identifiant est tiré (et mémorisé pour le prochain rechargement).
  */
 export const VIEW_ID_HEADER = 'X-View-Id'
 const VIEW_ID_STORAGE_KEY = 'learnai.viewId'
+const VIEW_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/
+let documentViewId = null
 
-export function viewId() {
+function newViewId() {
+  return globalThis.crypto?.randomUUID?.() ?? `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+}
+
+/** Type de chargement du document (`navigate`, `reload`, `back_forward`…), null si inconnu. */
+export function navigationType() {
   try {
-    let id = sessionStorage.getItem(VIEW_ID_STORAGE_KEY)
-    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id ?? '')) {
-      id = globalThis.crypto?.randomUUID?.() ?? `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
-      sessionStorage.setItem(VIEW_ID_STORAGE_KEY, id)
-    }
-    return id
+    return globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type ?? null
   } catch {
     return null
   }
 }
 
+/** Identifiant à utiliser (pur) : le mémorisé seulement s'il est valide ET que la page a été rechargée. */
+export function chooseViewId(stored, navigation, fresh) {
+  return navigation === 'reload' && VIEW_ID_PATTERN.test(stored ?? '') ? stored : fresh
+}
+
+export function viewId() {
+  if (documentViewId) return documentViewId
+  let stored = null
+  try {
+    stored = sessionStorage.getItem(VIEW_ID_STORAGE_KEY)
+  } catch {
+    stored = null
+  }
+  documentViewId = chooseViewId(stored, navigationType(), newViewId())
+  try {
+    sessionStorage.setItem(VIEW_ID_STORAGE_KEY, documentViewId)
+  } catch {
+    // sans sessionStorage : identifiant gardé pour ce document seulement
+  }
+  return documentViewId
+}
+
 function viewHeaders() {
   const id = viewId()
   return id ? { [VIEW_ID_HEADER]: id } : {}
+}
+
+/**
+ * Story #138 : battement de l'onglet qui affiche toujours la section `section` du cours, toutes les
+ * `VIEW_HEARTBEAT_MS` : un onglet fermé sans signal de départ cesse de compter après 3 minutes (serveur). Échec à
+ * ignorer par l'appelant.
+ */
+export const VIEW_HEARTBEAT_MS = 60_000
+
+export function keepCourseView(courseId, section) {
+  return request(`courses/${encodeURIComponent(courseId)}/view`, {
+    method: 'PUT', body: JSON.stringify({ section }), headers: viewHeaders()
+  })
 }
 
 /**

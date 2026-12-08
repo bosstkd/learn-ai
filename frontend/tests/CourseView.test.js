@@ -88,6 +88,44 @@ describe('CourseView', () => {
     expect(leaves()).toHaveLength(afterPageHide + 1)
   })
 
+  // Story #138 : un onglet fermé sans signal de départ ne doit pas compter « ouvert » une heure : tant que la page
+  // est ouverte, elle envoie un battement (section affichée) toutes les minutes ; plus rien après le départ.
+  it('sends a heartbeat for the shown section every minute while the course is open, and stops after leaving', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      loginAs()
+      serveCourse(fetchMock)
+      const { wrapper } = await openCourse('/courses/python-basics?section=2')
+      const beats = () => fetchMock.mock.calls.filter(([url, options]) => url === '/api/courses/python-basics/view'
+        && options.method === 'PUT')
+      expect(beats()).toHaveLength(0)
+      const tab = fetchMock.mock.calls.find(([url]) => url.startsWith('/api/progress/'))[1].headers['X-View-Id']
+
+      vi.advanceTimersByTime(60_000)
+      await flushPromises()
+      expect(beats()).toHaveLength(1)
+      expect(JSON.parse(beats()[0][1].body)).toEqual({ section: 2 })
+      expect(beats()[0][1].headers['X-View-Id']).toBe(tab)
+
+      // Page revenue du cache de navigation : redéclarée tout de suite ; un simple pageshow ne compte pas.
+      // (des pages montées par d'autres tests du fichier écoutent aussi pageshow : on compte au moins un envoi)
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
+      await flushPromises()
+      expect(beats()).toHaveLength(1)
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+      await flushPromises()
+      expect(beats().length).toBeGreaterThanOrEqual(2)
+
+      const beforeLeaving = beats().length
+      wrapper.unmount()
+      vi.advanceTimersByTime(180_000)
+      await flushPromises()
+      expect(beats()).toHaveLength(beforeLeaving)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('offers a way back to the exam correction when opened from it (story #27)', async () => {
     loginAs()
     serveCourse(fetchMock)

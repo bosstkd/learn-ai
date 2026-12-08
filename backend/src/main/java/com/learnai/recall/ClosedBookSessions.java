@@ -30,6 +30,13 @@ public class ClosedBookSessions {
 
     /** Au-delà, un rappel démarré n'est plus « en cours » (onglet oublié) ; même durée pour un onglet affiché. */
     public static final Duration MAX_AGE = Duration.ofHours(1);
+    /**
+     * Story #138 : un onglet qui n'a donné aucun signe de vie (section affichée, battement) depuis cette durée est
+     * considéré fermé, même sans signal de départ (onglet tué, plantage, réseau coupé à la fermeture). Le front
+     * envoie un battement toutes les {@code VIEW_HEARTBEAT_MS} = 60 s (cadence encore tenue par un onglet en
+     * arrière-plan, que les navigateurs limitent à un réveil par minute) : 3 battements manqués.
+     */
+    public static final Duration VIEW_LIVENESS = Duration.ofMinutes(3);
 
     private final MongoTemplate mongo;
     private final Clock clock;
@@ -46,7 +53,7 @@ public class ClosedBookSessions {
 
     /**
      * Démarre le rappel depuis l'onglet {@code viewId}. Déjà exposé (exposedAt = démarrage) si l'onglet est inconnu
-     * ou si un autre onglet affiche cette section depuis moins de {@link #MAX_AGE}.
+     * ou si un autre onglet affiche cette section et a donné signe de vie depuis moins de {@link #VIEW_LIVENESS}.
      */
     public Started start(String userId, String courseId, int section, String viewId) {
         Instant now = clock.instant();
@@ -62,9 +69,11 @@ public class ClosedBookSessions {
     }
 
     private boolean openElsewhere(String userId, String courseId, int section, String viewId, Instant now) {
+        Instant alive = now.minus(VIEW_LIVENESS);
         return mongo.exists(Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId)
                 .and("section").is(section).and("viewId").ne(viewId)
-                .and("displayedAt").gte(now.minus(MAX_AGE))), SectionView.class);
+                .orOperator(Criteria.where("seenAt").gte(alive),
+                        Criteria.where("seenAt").is(null).and("displayedAt").gte(alive))), SectionView.class);
     }
 
     public boolean closedBook(String userId, String courseId, int section) {
@@ -94,6 +103,21 @@ public class ClosedBookSessions {
         mongo.updateMulti(Query.query(Criteria.where("userId").is(event.userId()).and("courseId").is(event.courseId())
                         .and("exposedAt").is(null).and("startedAt").lte(event.at())),
                 new Update().set("exposedAt", event.at()), ClosedBookSession.class);
+    }
+
+    /**
+     * Story #138 : battement de l'onglet {@code viewId} qui affiche toujours la section {@code section} : signe de vie
+     * ({@code seenAt}), sans exposer de rappel (ce n'est pas un nouvel affichage). Recrée la vue si elle a disparu
+     * (page revenue du cache de navigation après un départ). Ne vaut que pour cet utilisateur.
+     */
+    public void heartbeat(String userId, String courseId, String viewId, int section) {
+        Instant now = clock.instant();
+        String key = SectionView.key(userId, courseId, viewId);
+        mongo.upsert(Query.query(Criteria.where("_id").is(key)), new Update()
+                        .setOnInsert("userId", userId).setOnInsert("courseId", courseId).setOnInsert("viewId", viewId)
+                        .setOnInsert("displayedAt", now)
+                        .set("section", section).set("seenAt", now).set("expiresAt", now.plus(MAX_AGE)),
+                SectionView.class);
     }
 
     /** Story #126 : l'onglet quitte le cours (fermé, autre page) : il n'affiche plus de section. */
