@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Historique et statistiques des tentatives d'un apprenant sur l'examen d'un cours, avec la prochaine révision
@@ -98,10 +99,13 @@ public record ExamHistory(int attempts, int passedAttempts, Integer bestScorePer
         return now.isBefore(available) ? available : null;
     }
 
-    /** Questions ratées à la dernière tentative (vide s'il n'y en a pas). */
-    static List<String> missedLastTime(List<ExamAttempt> attempts) {
+    /**
+     * Questions ratées à la dernière tentative (vide s'il n'y en a pas) ; story #125 : reposées en premier par
+     * {@link ExamService#draw} (rappel actif immédiat).
+     */
+    static Set<String> missedLastTime(List<ExamAttempt> attempts) {
         return attempts.stream().max(Comparator.comparing(ExamAttempt::attemptedAt))
-                .map(a -> a.missedQuestionIds() == null ? List.<String>of() : a.missedQuestionIds())
-                .orElse(List.of());
+                .map(a -> a.missedQuestionIds() == null ? Set.<String>of() : Set.copyOf(a.missedQuestionIds()))
+                .orElse(Set.of());
     }
 }

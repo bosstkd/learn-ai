@@ -16,6 +16,8 @@
   "exam.differentQuestions": "Cette tentative pose d'autres questions que la précédente. Les questions ratées auparavant viennent en premier ; l'ordre des questions et des réponses change à chaque tentative.",
   "exam.repeatedQuestions.one": "{count} question de votre dernière tentative revient : la banque de questions est trop petite pour l'éviter.",
   "exam.repeatedQuestions.other": "{count} questions de votre dernière tentative reviennent : la banque de questions est trop petite pour les éviter.",
+  "exam.recalledQuestions.one": "{count} question ratée la dernière fois revient en premier : répondez de mémoire pour l'ancrer.",
+  "exam.recalledQuestions.other": "{count} questions ratées la dernière fois reviennent en premier : répondez de mémoire pour les ancrer.",
   "exam.retryRule": "Si vous échouez, vous pourrez réessayer après {delay}.",
   "exam.tryAgainHint": "Relisez les explications ci-dessous, relisez le cours, puis réessayez.",
   "exam.readFirst": "Lisez toutes les sections du cours avant de passer l'examen. Reste à lire :",

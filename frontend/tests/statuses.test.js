@@ -281,6 +281,10 @@ describe('daily review session (story #40)', () => {
     expect(reviewEstimateMinutes(20)).toBe(9)
     expect(reviewEstimateMinutes(1)).toBe(1)
     expect(reviewEstimateMinutes(0)).toBe(0)
+    // Story #125 : budget calibré par le serveur ; invalide => 25 s par défaut.
+    expect(reviewEstimateMinutes(20, 12)).toBe(4)
+    expect(reviewEstimateMinutes(20, 0)).toBe(9)
+    expect(reviewEstimateMinutes(20, undefined)).toBe(9)
   })
 
   it('maps the keyboard shortcuts, ignoring typing and modified keys', () => {

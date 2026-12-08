@@ -58,10 +58,13 @@
           <template v-if="nextReviewLabel(history)"> · <span data-test="exam-next-review">{{ nextReviewLabel(history) }}</span></template>
         </p>
         <template v-if="!result && history?.attempts">
+          <p v-if="exam.recalledQuestions > 0" class="hint" data-test="exam-recalled-questions">
+            {{ tn('exam.recalledQuestions', exam.recalledQuestions) }}
+          </p>
           <p v-if="exam.repeatedQuestions > 0" class="hint" data-test="exam-repeated-questions">
             {{ tn('exam.repeatedQuestions', exam.repeatedQuestions) }}
           </p>
-          <p v-else class="hint" data-test="exam-different-questions">{{ t('exam.differentQuestions') }}</p>
+          <p v-else-if="!(exam.recalledQuestions > 0)" class="hint" data-test="exam-different-questions">{{ t('exam.differentQuestions') }}</p>
         </template>
         <ExamAttemptHistory :history="history" />
       </header>

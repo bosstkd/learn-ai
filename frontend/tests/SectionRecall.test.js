@@ -7,10 +7,15 @@ import { jsonResponse, sampleRecall, sampleRecallResult } from './helpers'
 // réponses enregistrées (POST), quiz qu'on peut passer (choix enregistré : POST .../skip).
 describe('SectionRecall', () => {
   let fetchMock
+  let startMock
 
   beforeEach(() => {
     fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
+    // Story #125 : le démarrage « livre fermé » (POST .../recall/start) a son propre faux serveur.
+    startMock = vi.fn(() => jsonResponse(200, { courseId: 'python-basics', section: 1, startedAt: '2026-12-08T10:00:00Z' }))
+    vi.stubGlobal('fetch', vi.fn((url, options) => (String(url).endsWith('/recall/start')
+      ? startMock(url, options)
+      : fetchMock(url, options))))
   })
 
   afterEach(() => vi.unstubAllGlobals())
@@ -50,6 +55,39 @@ describe('SectionRecall', () => {
     expect(wrapper.find('[data-test="recall-feedback-why"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="recall-skip"]').exists()).toBe(true)
     expect(wrapper.emitted('update:pending').at(-1)).toEqual([true])
+  })
+
+  it('tells the server when the closed-book quiz starts, and flags a correct answer given with the section visible (story #125)', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
+      .mockReturnValueOnce(jsonResponse(200, sampleRecallResult(true, { closedBook: false, review: { scheduled: false } })))
+      .mockReturnValueOnce(jsonResponse(200, tfResult(true)))
+    const wrapper = await mountRecall({}, { start: false })
+    expect(startMock).not.toHaveBeenCalled()
+    await wrapper.get('[data-test="recall-start"]').trigger('click')
+    await flushPromises()
+    expect(startMock).toHaveBeenCalledTimes(1)
+    expect(startMock.mock.calls[0][0]).toBe('/api/courses/python-basics/sections/1/recall/start')
+    expect(startMock.mock.calls[0][1].method).toBe('POST')
+
+    await wrapper.get('[data-test="recall-option-why-b"]').setValue(true)
+    await wrapper.get('[data-test="recall-form-why"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="recall-open-book-why"]').text()).toContain('does not count as recalled from memory')
+    expect(wrapper.find('[data-test="recall-review-why"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="recall-option-braces-false"]').setValue(true)
+    await wrapper.get('[data-test="recall-form-braces"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[data-test="recall-open-book-braces"]').exists()).toBe(false)
+  })
+
+  it('keeps the quiz usable when the closed-book start cannot be saved', async () => {
+    startMock.mockReturnValueOnce(jsonResponse(503, { message: 'Down', errors: {} }))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
+    const wrapper = await mountRecall()
+    expect(startMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-test="recall-form-why"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="recall-error"]').exists()).toBe(false)
   })
 
   it('corrects each answer immediately, then summarises the quiz', async () => {

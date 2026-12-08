@@ -4,6 +4,12 @@ import App from './App.vue'
 import { createAppRouter } from './router'
 import { useAuthStore } from './stores/auth'
 import { currentLocale, i18n, loadLocale } from './i18n'
+// Story #125 : le tableau de bord est chargé à la demande ; les composants de base qu'il importait (UiAlert, UiButton,
+// UiCard) restent dans l'entrée pour que leur CSS précède les feuilles d'écran de style.css : sinon, chargé plus
+// tard avec une page, il écraserait leurs règles de même spécificité (ex. marges de .auth-card).
+import './components/ui/UiAlert.vue'
+import './components/ui/UiButton.vue'
+import './components/ui/UiCard.vue'
 import './style.css'
 
 const pinia = createPinia()

@@ -269,5 +269,15 @@
   "errors.CONTENT_FRONT_REQUIRED": "Le recto est obligatoire.",
   "errors.CONTENT_FRONT_LENGTH": "Saisissez un recto de 1 à {max} caractères.",
   "errors.CONTENT_BACK_LENGTH": "Saisissez un verso de 1 à {max} caractères.",
-  "errors.CONTENT_FRONT_DUPLICATE": "Une autre carte de ce cours a le même recto."
+  "errors.CONTENT_FRONT_DUPLICATE": "Une autre carte de ce cours a le même recto.",
+  "admin.reviewTiming.title": "Durée des séances de révision",
+  "admin.reviewTiming.intro": "Les séances de révision sont chronométrées dans le navigateur de l'apprenant et enregistrées sur le serveur. Dès que les mesures sont assez nombreuses, le temps prévu par carte affiché aux apprenants est leur médiane.",
+  "admin.reviewTiming.show": "Afficher les durées mesurées",
+  "admin.reviewTiming.budget": "Temps prévu par carte affiché aux apprenants : {seconds} s.",
+  "admin.reviewTiming.measured": "Mesuré sur de vraies séances.",
+  "admin.reviewTiming.hypothesis": "Hypothèse par défaut : pas encore assez de séances mesurées.",
+  "admin.reviewTiming.sample": "{sessions} séances de {learners} apprenants, {cards} cartes notées, depuis le {date} ; {ignored} séances écartées (non prouvées ou abandonnées).",
+  "admin.reviewTiming.median": "Médiane : {median} s par carte. 90e centile : {p90} s par carte.",
+  "admin.reviewTiming.target": "Séances d'au moins {cards} cartes terminées en moins de {minutes} minutes : {within} sur {total} ({percent}).",
+  "admin.reviewTiming.noTarget": "Aucune séance mesurée d'au moins {cards} cartes pour l'instant."
 }

@@ -220,6 +220,11 @@ app:
     # les états de révision qu'elle ne connaît pas) : intervalle de la vérification qui recharge les cartes et
     # rétablit les états depuis leur copie de secours (flashcard_review_state_backups) dès que des cartes ont disparu.
     repair-interval: ${FLASHCARDS_REPAIR_INTERVAL:PT5M}
+    # Story #125 : durée des séances de révision mesurée dans le navigateur et ENREGISTRÉE
+    # (flashcard_review_sessions) : séances prises en compte pour calibrer le budget par carte (fenêtre glissante),
+    # et durée pendant laquelle chaque instance réutilise le calibrage calculé.
+    timing-window: ${REVIEW_TIMING_WINDOW:P30D}
+    timing-cache-ttl: ${REVIEW_TIMING_CACHE_TTL:PT10M}
   time-zones:
     # Story #113 : journal des jours d'apprentissage : le fuseau de l'apprenant lu en base est réutilisé pendant
     # ce délai par chaque instance (pas de lecture supplémentaire à chaque action ; PT0S = lecture à chaque fois).

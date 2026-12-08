@@ -4,7 +4,8 @@ const LoginView = () => import('../views/LoginView.vue')
 const RegisterView = () => import('../views/RegisterView.vue')
 // Story #122 : page roadmap détaillée chargée à la demande (l'accueil est le tableau de bord) : marge du bundle d'entrée.
 const RoadmapView = () => import('../views/RoadmapView.vue')
-import DashboardView from '../views/DashboardView.vue'
+// Story #125 : tableau de bord (page d'accueil) chargé à la demande aussi : marge du bundle d'entrée.
+const DashboardView = () => import('../views/DashboardView.vue')
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { useLocaleStore } from '../stores/locale'

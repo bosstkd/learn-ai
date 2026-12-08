@@ -107,6 +107,8 @@
 | `FLASHCARD_PATTERN` | `classpath*:flashcards/*.json` | Flashcards rédigées en plus de celles tirées des examens (un fichier facultatif `<courseId>.json` par cours, voir `05-redaction-des-cours.md`) ; fichier invalide => démarrage refusé. |
 | `RECALL_PATTERN` | `classpath*:recall/*.json` | Banque de rappel de fin de section, séparée de l'examen (un fichier `<courseId>.json` par cours, voir `05-redaction-des-cours.md`) ; chaque question devient aussi une flashcard ; fichier invalide ou question reprenant un énoncé de l'examen => démarrage refusé. |
 | `FLASHCARDS_REPAIR_INTERVAL` | `PT5M` | Intervalle auquel chaque instance vérifie (un comptage) qu'aucune flashcard n'a disparu ; si oui (instance d'une version antérieure redémarrée pendant un déploiement progressif), elle recrée les cartes et rétablit les états de révision depuis leur copie de secours |
+| `REVIEW_TIMING_WINDOW` | `P30D` | Fenêtre des séances de révision enregistrées prises en compte pour calibrer le temps prévu par carte |
+| `REVIEW_TIMING_CACHE_TTL` | `PT10M` | Durée pendant laquelle chaque instance réutilise le calibrage calculé (`PT0S` = recalculé à chaque appel) |
 | `PLACEMENT_KEY_SWEEP_INTERVAL` | `PT1M` | Intervalle auquel chaque instance renomme les positionnements écrits sous l'ancienne clé (pendant un déploiement progressif, par une instance d'une version antérieure). |
 | `TIME_ZONE_CACHE_TTL` | `PT5M` | Durée (ISO-8601) pendant laquelle chaque instance réutilise le fuseau d'un apprenant pour dater ses jours d'apprentissage (pas de lecture à chaque action) ; `PT0S` = lecture à chaque action |
 | `LEARNING_DAYS_RETRY_INTERVAL` | `PT1M` | Intervalle de réécriture des jours d'apprentissage dont l'écriture a échoué (gardés en mémoire) |

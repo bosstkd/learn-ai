@@ -425,14 +425,20 @@ export function weekdayLabel(day) {
 }
 
 // Story #40 : une session de révision de 20 cartes doit tenir en moins de 10 minutes. Budget par carte (recto lu,
-// carte retournée, note donnée) : 25 s => 20 cartes = 500 s, soit 9 min (arrondi supérieur) < 10 min.
+// carte retournée, note donnée) PAR DÉFAUT : 25 s => 20 cartes = 500 s, soit 9 min (arrondi supérieur) < 10 min.
+// Story #125 : hypothèse de repli seulement ; l'API renvoie le budget calibré sur les séances enregistrées
+// (`secondsPerCard` de GET /api/reviews/due).
 export const REVIEW_SECONDS_PER_CARD = 25
 export const REVIEW_SESSION_TARGET = { cards: 20, minutes: 10 }
 
-/** Durée estimée (minutes entières, arrondi supérieur, au moins 1) d'une séance de `count` cartes. */
-export function reviewEstimateMinutes(count) {
+/**
+ * Durée estimée (minutes entières, arrondi supérieur, au moins 1) d'une séance de `count` cartes, au budget
+ * `secondsPerCard` (calibré par le serveur ; absent ou invalide => REVIEW_SECONDS_PER_CARD).
+ */
+export function reviewEstimateMinutes(count, secondsPerCard) {
   if (!count || count < 1) return 0
-  return Math.max(1, Math.ceil((count * REVIEW_SECONDS_PER_CARD) / 60))
+  const budget = Number.isFinite(secondsPerCard) && secondsPerCard > 0 ? secondsPerCard : REVIEW_SECONDS_PER_CARD
+  return Math.max(1, Math.ceil((count * budget) / 60))
 }
 
 /** Raccourci clavier de la séance de révision (pur) : 'flip', une note SM-2, ou null (touche ignorée). */

@@ -140,9 +140,14 @@ public class ExamService {
         draws.save(new ExamDraw(ExamDraw.key(userId, courseId), userId, courseId,
                 questions.stream().map(ExamResponse.QuestionView::id).toList(), now));
         Set<String> lastTime = askedLastTime(asked);
-        int repeated = (int) drawn.stream().filter(q -> lastTime.contains(q.id())).count();
+        Set<String> missedLast = ExamHistory.missedLastTime(asked);
+        // Story #125 : questions ratées à la dernière tentative reposées tout de suite (rappel actif) ; les
+        // autres questions de la dernière tentative ne reviennent que si la banque ne permet pas de les éviter.
+        int recalled = (int) drawn.stream().filter(q -> missedLast.contains(q.id())).count();
+        int repeated = (int) drawn.stream()
+                .filter(q -> lastTime.contains(q.id()) && !missedLast.contains(q.id())).count();
         return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT, questions,
-                history, exam.questions().size(), repeated);
+                history, exam.questions().size(), repeated, recalled);
     }
 
     /** Historique des tentatives ; 429 si la dernière est un échec trop récent (story #23). */
@@ -279,13 +284,15 @@ public class ExamService {
     }
 
     /**
-     * Tirage (fonction pure pour un générateur donné) de {@code count} questions de la banque. Story #42 : une
-     * nouvelle tentative propose des questions DIFFÉRENTES quand la banque le permet : les questions posées à la
-     * dernière tentative passent en dernier. Parmi les autres : d'abord celles ratées la dernière fois qu'elles
-     * ont été posées (rappel actif, différé d'une tentative), puis celles jamais posées, puis les moins récemment
-     * posées ; à priorité égale, au hasard. Une question de la dernière tentative ne revient donc que si la banque
-     * (ou le quota de son type) ne permet pas de l'éviter, ratées d'abord. Une tentative antérieure à la banque
-     * ({@code questionIds} {@code null}) ne compte que pour ses questions ratées.
+     * Tirage (fonction pure pour un générateur donné) de {@code count} questions de la banque. Story #125 : RAPPEL
+     * ACTIF IMMÉDIAT : les questions ratées à la dernière tentative sont reposées en premier, au plus
+     * {@link #immediateRecalls(int)} (la moitié du passage, arrondie à l'inférieur) pour que la majorité des
+     * questions reste DIFFÉRENTE (story #42) ; une ratée non reposée faute de place l'est au passage suivant (elle
+     * reste « ratée lors de son dernier passage »). Puis les questions absentes de la dernière tentative : d'abord
+     * celles ratées la dernière fois qu'elles ont été posées, puis celles jamais posées, puis les moins récemment
+     * posées ; à priorité égale, au hasard. Les autres questions de la dernière tentative passent en dernier (elles
+     * ne reviennent que si la banque ou le quota de leur type ne permet pas de les éviter, ratées d'abord). Une
+     * tentative antérieure à la banque ({@code questionIds} {@code null}) ne compte que pour ses questions ratées.
      */
     static List<ExamDefinition.Question> draw(List<ExamDefinition.Question> bank, List<ExamAttempt> previous,
                                               int count, RandomGenerator random) {
@@ -294,10 +301,15 @@ public class ExamService {
         previous.forEach(a -> asked(a).forEach(id ->
                 lastAsked.merge(id, a.attemptedAt(), (x, y) -> x.isAfter(y) ? x : y)));
         Set<String> missedWhenLastAsked = missedBefore(previous);
+        Set<String> missedLastTime = ExamHistory.missedLastTime(previous);
         List<ExamDefinition.Question> candidates = new ArrayList<>(bank);
         shuffle(candidates, random); // départage aléatoire, le tri suivant étant stable
+        Set<String> recallNow = new HashSet<>();
+        candidates.stream().filter(q -> missedLastTime.contains(q.id())).limit(immediateRecalls(count))
+                .forEach(q -> recallNow.add(q.id()));
         candidates.sort(Comparator
-                .comparing((ExamDefinition.Question q) -> lastAttempt.contains(q.id()))
+                .comparing((ExamDefinition.Question q) -> recallNow.contains(q.id()) ? 0
+                        : lastAttempt.contains(q.id()) ? 2 : 1)
                 .thenComparing(q -> !missedWhenLastAsked.contains(q.id()))
                 .thenComparing(q -> lastAsked.get(q.id()), Comparator.nullsFirst(Comparator.naturalOrder())));
         // Story #22 : chaque type de question de la banque (choix, réponse courte) figure dans le passage, à
@@ -329,6 +341,11 @@ public class ExamService {
             }
         }
         return candidates.stream().filter(chosen::contains).toList();
+    }
+
+    /** Nombre maximal de questions ratées à la dernière tentative reposées tout de suite (story #125). */
+    static int immediateRecalls(int count) {
+        return count / 2;
     }
 
     /** Questions posées par une tentative (ses seules ratées pour une tentative antérieure à la banque). */

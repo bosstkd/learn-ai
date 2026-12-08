@@ -211,6 +211,8 @@ export function sampleFlashcards(overrides = {}) {
     dueCount: 2,
     newCount: 1,
     validatedCourses: 2,
+    secondsPerCard: 25,
+    secondsPerCardMeasured: false,
     newLaterCount: 0,
     newPerDay: 20,
     cards: [

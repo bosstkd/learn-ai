@@ -16,6 +16,8 @@
   "exam.differentQuestions": "This attempt asks different questions from your last one. Questions you missed earlier come first; the order of questions and answers changes at every attempt.",
   "exam.repeatedQuestions.one": "{count} question from your last attempt comes back: the question bank is too small to avoid it.",
   "exam.repeatedQuestions.other": "{count} questions from your last attempt come back: the question bank is too small to avoid them.",
+  "exam.recalledQuestions.one": "{count} question you missed last time comes back first: answer it from memory to fix it.",
+  "exam.recalledQuestions.other": "{count} questions you missed last time come back first: answer them from memory to fix them.",
   "exam.retryRule": "If you do not pass, you can try again after {delay}.",
   "exam.tryAgainHint": "Review the explanations below, reread the course, then try again.",
   "exam.readFirst": "Read every section of the course before taking the exam. Still to read:",

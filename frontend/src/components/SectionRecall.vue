@@ -96,6 +96,9 @@ watch(closedBook, (value) => emit('update:closedBook', value), { immediate: true
 /** Démarre le quiz : la section est masquée (événement `update:closedBook`) jusqu'à la dernière réponse. */
 async function start() {
   started.value = true
+  // Story #125 : le serveur enregistre le démarrage et vérifie à chaque réponse que la section n'a pas été
+  // réaffichée (autre onglet). Un échec n'empêche pas le quiz (réponses comptées « livre ouvert »).
+  api.startSectionRecall(props.courseId, props.section).catch(() => {})
   await focus()
 }
 

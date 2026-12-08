@@ -101,3 +101,12 @@ export function confirmExpertReviewItem(item, confirmed) {
 export function getExpertReviewSheet() {
   return request('admin/reviews/sheet', { method: 'GET' })
 }
+
+/**
+ * Story #125 : durées des séances de révision enregistrées et budget par carte calibré : {secondsPerCard, measured,
+ * sessions, learners, cards, medianSecondsPerCard|null, p90SecondsPerCard|null, targetSessions,
+ * targetSessionsWithinTarget, ignoredSessions, since}.
+ */
+export function getReviewTiming() {
+  return request('admin/review-timing', { method: 'GET' })
+}

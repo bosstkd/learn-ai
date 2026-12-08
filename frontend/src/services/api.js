@@ -380,6 +380,16 @@ function timeZoneHeaders() {
  * carte à remettre dans la file, repeat: true). 409 si la carte n'est plus due (déjà révisée ailleurs), 403 si son cours n'est
  * pas validé.
  */
+/**
+ * Story #125 : durée d'une séance de révision terminée, mesurée dans le navigateur et enregistrée côté serveur
+ * (calibrage du budget par carte) : {reviewedCards, verifiedCards, durationMs, secondsPerCard}.
+ */
+export function recordReviewSession(reviewedCards, durationMs, roadmapId) {
+  const body = { reviewedCards, durationMs: Math.round(durationMs) }
+  if (roadmapId) body.roadmapId = roadmapId
+  return request('reviews/sessions', { method: 'POST', body: JSON.stringify(body) })
+}
+
 export function reviewFlashcard(cardId, rating) {
   return request(`reviews/${encodeURIComponent(cardId)}`, {
     method: 'POST', body: JSON.stringify({ rating }), headers: timeZoneHeaders()
@@ -403,6 +413,16 @@ export function getSectionRecall(courseId, section) {
 export function answerSectionRecall(courseId, section, questionId, answer) {
   return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall`, {
     method: 'POST', body: JSON.stringify({ questionId, answer }), headers: timeZoneHeaders()
+  })
+}
+
+/**
+ * Story #125 : démarre le rappel « livre fermé » de la section ({courseId, section, startedAt}). Le serveur ne compte
+ * une réponse « livre fermé » que si la section n'est pas réaffichée ensuite (même dans un autre onglet).
+ */
+export function startSectionRecall(courseId, section) {
+  return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall/start`, {
+    method: 'POST'
   })
 }
 

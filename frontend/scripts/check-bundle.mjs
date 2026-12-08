@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { LIMITS, budget, staticClosure } from './bundleBudget.mjs'
+import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, staticClosure, staticViewImports } from './bundleBudget.mjs'
 
 // Story #115 : entrée ~75 kB gzip (outils de développement Vue retirés du build, API d'administration à part).
 // Story #116 : + vue-i18n (build runtime, ~14 kB gzip) et les textes français (~3 kB) => entrée ~93 kB, page de cours
@@ -88,6 +88,17 @@ else {
   if (french.length !== 1) errors.push(`expected one chunk with the French entry catalog, found ${french.length}`)
   console.log(`${entry}: ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb}, margin ${(LIMITS.entryGzipKb - size).toFixed(1)} kB)`)
 }
+// Story #125 : chaque page dans son propre morceau (le tableau de bord n'est plus dans l'entrée).
+for (const page of LAZY_PAGES) only(`${page}-`, '.js')
+const eager = staticViewImports(readFileSync(new URL('../src/router/index.js', import.meta.url), 'utf8'))
+const lateBase = baseComponentsMissingBeforeStyles(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'))
+if (lateBase.length) errors.push(`base components whose CSS must precede the screen styles in the entry: ${lateBase.join(', ')}`)
+const entryCss = files.find((f) => /^index-.*\.css$/.test(f))
+const css = entryCss ? readFileSync(join(dir, entryCss), 'utf8') : ''
+if (!(css.indexOf('.ui-card{') >= 0 && css.indexOf('.ui-card{') < css.indexOf('.auth-card{'))) {
+  errors.push('entry CSS: .ui-card must come before the screen styles (.auth-card)')
+}
+if (eager.length) errors.push(`pages imported statically by the router (load them on demand): ${eager.join(', ')}`)
 // Story #119 : la page de référence /styleguide n'existe que dans un build de test (STYLEGUIDE=true, même variable
 // que le build vérifié) ; jamais dans un build de production.
 const styleguideChunks = files.filter((f) => /^StyleguideView-[\w-]{8}\.js$/.test(f))

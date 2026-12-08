@@ -106,6 +106,7 @@ class SectionRecallIntegrationTest {
         skips.deleteAll();
         mongo.remove(new Query(), FlashcardStateBackups.COLLECTION);
         mongo.remove(new Query(), NewCardQuota.Counter.class);
+        mongo.remove(new Query(), ClosedBookSession.class);
         MvcResult registered = Accounts.register(mvc, mailer, "recall@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
         token = Sessions.token(registered);
@@ -131,6 +132,17 @@ class SectionRecallIntegrationTest {
         body.put("answer", answer);
         return mvc.perform(post(URL + section + "/recall").cookie(Sessions.cookie(token))
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    /** Story #125 : démarre le rappel « livre fermé » (comme le bouton de l'interface). */
+    private ResultActions start(int section) throws Exception {
+        return mvc.perform(post(URL + section + "/recall/start").cookie(Sessions.cookie(token)));
+    }
+
+    private ResultActions display(int section) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/progress/" + COURSE).cookie(Sessions.cookie(token))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"section\":" + section + "}"));
     }
 
     private ResultActions skip(int section, java.util.List<String> questionIds) throws Exception {
@@ -260,6 +272,7 @@ class SectionRecallIntegrationTest {
         assertThat(next.at("/question/type").asText()).isEqualTo("TRUE_FALSE");
         assertThat(next.get("answeredBefore").asBoolean()).isTrue();
 
+        start(1).andExpect(status().isOk());
         answer(1, tf.id(), tf.correctOptionId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.correct").value(true))
                 .andExpect(jsonPath("$.expectedLabel").value(label(tf)))
@@ -272,8 +285,10 @@ class SectionRecallIntegrationTest {
     void aCorrectAnswerFeedsTheFlashcardOnceTheCourseIsValidated() throws Exception {
         Question q = first(1);
         String card = Flashcard.recallIdOf(COURSE, q.id());
+        start(1).andExpect(status().isOk());
         answer(1, q.id(), q.correctOptionId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.correct").value(true))
+                .andExpect(jsonPath("$.closedBook").value(true))
                 .andExpect(jsonPath("$.review.intervalDays").value(1));
         ReviewState state = states.findById(ReviewState.key(userId, card)).orElseThrow();
         assertThat(state.repetitions()).isEqualTo(1);
@@ -292,6 +307,64 @@ class SectionRecallIntegrationTest {
         due.get("cards").forEach(c -> ids.add(c.get("id").asText()));
         assertThat(ids).doesNotContain(card)
                 .as("the other recall cards of the course are in the deck").contains(Flashcard.recallIdOf(COURSE, second(1).id()));
+    }
+
+    /**
+     * Story #125 : le serveur vérifie le « livre fermé » : rappel démarré et section non réaffichée depuis (même
+     * dans un autre onglet). Une réponse juste « livre ouvert » est corrigée et enregistrée mais n'avance pas la
+     * flashcard ; une erreur est toujours reportée.
+     */
+    @Test
+    void aCorrectAnswerOnlyCountsAsRecalledWhenTheSectionStayedHidden() throws Exception {
+        Question q = first(1);
+        String card = Flashcard.recallIdOf(COURSE, q.id());
+        display(1).andExpect(status().isOk()); // lue AVANT le rappel : sans effet
+        // Jamais démarré : livre ouvert.
+        answer(1, q.id(), q.correctOptionId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.correct").value(true))
+                .andExpect(jsonPath("$.closedBook").value(false))
+                .andExpect(jsonPath("$.review.scheduled").value(false));
+        assertThat(states.findById(ReviewState.key(userId, card))).isEmpty();
+
+        // Démarré puis la section est réaffichée (autre onglet) : livre ouvert.
+        start(1).andExpect(status().isOk()).andExpect(jsonPath("$.section").value(1))
+                .andExpect(jsonPath("$.startedAt").isNotEmpty());
+        display(2).andExpect(status().isOk()); // une AUTRE section ne compte pas
+        assertThat(mongo.findById(ClosedBookSession.key(userId, COURSE, 1), ClosedBookSession.class).exposedAt())
+                .isNull();
+        display(1).andExpect(status().isOk());
+        answer(1, q.id(), q.correctOptionId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedBook").value(false))
+                .andExpect(jsonPath("$.review.scheduled").value(false));
+        assertThat(states.findById(ReviewState.key(userId, card))).isEmpty();
+        // Une erreur « livre ouvert » reste reportée.
+        answer(1, q.id(), wrongOption(q)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedBook").value(false))
+                .andExpect(jsonPath("$.review.rating").value("AGAIN"));
+
+        // Redémarré, section restée masquée : livre fermé, la carte avance.
+        states.deleteAll();
+        start(1).andExpect(status().isOk());
+        answer(1, q.id(), q.correctOptionId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedBook").value(true))
+                .andExpect(jsonPath("$.review.rating").value("GOOD"));
+        assertThat(answers.findByUserIdAndCourseIdAndSection(userId, COURSE, 1))
+                .extracting(SectionRecallAnswer::closedBook).containsExactly(false, false, false, true);
+        // Section inconnue : 404, rien démarré.
+        start(99).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theClosedBookRuleIsPure() {
+        Instant t = Instant.parse("2026-12-01T10:00:00Z");
+        ClosedBookSession hidden = new ClosedBookSession("k", "u", "c", 1, t, null, t.plusSeconds(7200));
+        java.time.Duration hour = java.time.Duration.ofHours(1);
+        assertThat(ClosedBookSession.closedBookAt(hidden, t.plusSeconds(60), hour)).isTrue();
+        assertThat(ClosedBookSession.closedBookAt(hidden, t.minusSeconds(1), hour)).isFalse();
+        assertThat(ClosedBookSession.closedBookAt(hidden, t.plusSeconds(3601), hour)).isFalse();
+        assertThat(ClosedBookSession.closedBookAt(null, t, hour)).isFalse();
+        ClosedBookSession exposed = new ClosedBookSession("k", "u", "c", 1, t, t.plusSeconds(5), t.plusSeconds(7200));
+        assertThat(ClosedBookSession.closedBookAt(exposed, t.plusSeconds(60), hour)).isFalse();
     }
 
     @Test

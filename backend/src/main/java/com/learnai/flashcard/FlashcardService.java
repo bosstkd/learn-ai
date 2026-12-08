@@ -238,6 +238,11 @@ public class FlashcardService {
     public record RecallScheduling(String cardId, boolean scheduled, Rating rating, Integer intervalDays,
                                    Instant dueAt) {
 
+        /** Rien programmé, état inconnu (story #125 : réponse « livre ouvert »). */
+        public static RecallScheduling notScheduled(String cardId) {
+            return notScheduled(cardId, null);
+        }
+
         static RecallScheduling notScheduled(String cardId, ReviewState state) {
             return new RecallScheduling(cardId, false, null, state == null ? null : state.intervalDays(),
                     state == null ? null : state.dueAt());

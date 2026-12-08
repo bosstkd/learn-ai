@@ -609,8 +609,17 @@ Corps : `{ "questionId": "s1-ecosystem", "answer": "b" }` (identifiant d'option,
 }
 ```
 
-- `review.scheduled` : faux si rien n'a été reprogrammé (carte pas encore due et réponse juste, carte absente, révision simultanée) ; `intervalDays`/`dueAt` donnent alors l'échéance existante (ou null).
+- `closedBook` : la réponse a été donnée « livre fermé » d'après le SERVEUR : le rappel a été démarré (`POST .../recall/start`) et la section n'a pas été réaffichée depuis (`PUT /api/progress/{courseId}` sur cette section, y compris depuis un autre onglet), depuis moins d'une heure. Une bonne réponse « livre ouvert » (`closedBook: false`) est corrigée et enregistrée mais ne fait PAS avancer la flashcard (`review.scheduled` faux, `intervalDays`/`dueAt` null) ; une mauvaise réponse est toujours reportée (`AGAIN`). Chaque réponse enregistrée garde ce booléen.
+- `review.scheduled` : faux si rien n'a été reprogrammé (carte pas encore due et réponse juste, carte absente, révision simultanée, réponse juste « livre ouvert ») ; `intervalDays`/`dueAt` donnent alors l'échéance existante (ou null).
 - Erreurs : 400 `Invalid recall answer.` avec `errors.answer` (réponse vide, option inconnue, texte de plus de 200 caractères) ou `errors.questionId` (absent) ; 409 `This recall question is no longer current, please reload it.` (question qui n'est pas/plus rattachée à cette section) ; 400 `Invalid time zone.` ; mêmes 401/403/404 que `GET`. Rien n'est enregistré en cas d'erreur.
+
+## POST /api/courses/{courseId}/sections/{n}/recall/start
+
+L'apprenant démarre le rappel « livre fermé » de la section (l'interface masque alors la section). Corps vide. Enregistre le démarrage (collection `section_recall_closed_book`, `_id` = `userId|courseId|section`, remplacé à chaque démarrage, supprimé automatiquement après 2 heures) ; toute section affichée ensuite (`PUT /api/progress/{courseId}` avec cette section, quel que soit l'onglet) le marque « exposé ». Mêmes 401/403/404 que `GET .../recall` ; cookie de session et jeton CSRF requis.
+
+```json
+{ "courseId": "python-basics", "section": 1, "startedAt": "2026-12-08T10:00:00Z" }
+```
 
 ## POST /api/courses/{courseId}/sections/{n}/recall/skip
 
@@ -713,13 +722,15 @@ Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répo
     "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
     "reviewDue": false, "recent": [], "retryAvailableAt": null, "retryDelaySeconds": 1800 },
   "questionBankSize": 12,
-  "repeatedQuestions": 0
+  "repeatedQuestions": 0,
+  "recalledQuestions": 2
 }
 ```
 
 - `history` : historique des tentatives de l'apprenant (voir `GET /api/exams/{courseId}/attempts`).
 - `questionBankSize` : nombre de questions de la banque dans laquelle `questions` a été tiré.
-- `repeatedQuestions` : nombre de questions tirées qui avaient déjà été posées à la dernière tentative (0 = toutes différentes, ou première tentative ; plus de 0 seulement si la banque est trop petite pour les éviter).
+- `recalledQuestions` : questions RATÉES à la dernière tentative et reposées tout de suite (rappel actif), présentées en premier ; au plus la moitié du passage (2 sur 5), le reste étant des questions différentes. Une ratée non reposée faute de place l'est à la tentative suivante.
+- `repeatedQuestions` : nombre de questions RÉUSSIES à la dernière tentative et tirées de nouveau (0 = toutes différentes, ou première tentative ; plus de 0 seulement si la banque est trop petite pour les éviter).
 
 ## POST /api/exams/{courseId}/attempts
 
@@ -841,6 +852,33 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-t
 - `timeZone` : `zone` = fuseau qui définit le « jour » de révision ; `pendingZone`/`pendingFrom` = fuseau déclaré par l'appareil (`X-Time-Zone`) qui ne s'appliquera qu'à `pendingFrom` (minuit suivant de `zone`), déjà enregistré ou qui le sera à la prochaine révision ; `null` sans changement en attente. Aucune écriture.
 - Plafond journalier : au plus `newPerDay` nouvelles cartes par jour et par apprenant (`FLASHCARDS_NEW_PER_DAY`, 20 par défaut, toutes roadmaps confondues ; une carte compte le jour de sa première révision). Les cartes déjà révisées et dues sont toujours toutes renvoyées ; les nouvelles cartes au-delà du plafond ne sont pas renvoyées et sont comptées dans `newLaterCount` (présentées les jours suivants, dans l'ordre du parcours). Les cartes des questions déjà posées à l'examen ou au rappel de fin de section ne sont pas nouvelles (déjà programmées) : un cours validé n'apporte en nouvelles cartes que les questions de son examen jamais posées (7 sur 12 après une réussite du premier coup), ses cartes rédigées et les questions de rappel passées sans réponse, soit bien moins que le plafond. `dueCount`, `newCount` et `flashcardsDue` (roadmap) tiennent compte du plafond.
 - Cartes : une par question de la banque d'examen du cours (`id` = `courseId:questionId`), puis les cartes rédigées du cours s'il en existe (`id` = `courseId:card-<id>`).
+
+- `secondsPerCard` / `secondsPerCardMeasured` : budget de temps par carte utilisé pour estimer la durée de la séance. Tant que les séances enregistrées (`POST /api/reviews/sessions`) sont trop peu nombreuses (moins de 20 séances prouvées de 5 apprenants, sur `REVIEW_TIMING_WINDOW`), c'est l'hypothèse de 25 s (`secondsPerCardMeasured: false`) ; ensuite la médiane mesurée, arrondie à la seconde supérieure.
+
+## POST /api/reviews/sessions
+
+Enregistre la durée d'une séance de révision TERMINÉE, mesurée dans le navigateur (du premier recto affiché à la dernière note). Corps : `{ "roadmapId": "ai-engineer", "reviewedCards": 20, "durationMs": 480000 }` (`roadmapId` facultatif ; `reviewedCards` 1 à 1000 = notes données, répétitions du jour comprises ; `durationMs` 1 s à 4 h). Le serveur compte les cartes de l'apprenant dont une révision a été enregistrée pendant la séance (`verifiedCards`, au plus `reviewedCards`) : une séance sans révision enregistrée est gardée mais ignorée par le calibrage. Collection `flashcard_review_sessions`. Cookie de session et jeton CSRF requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 201 | Séance enregistrée | `{ "reviewedCards": 20, "verifiedCards": 20, "durationMs": 480000, "secondsPerCard": 25 }` (`secondsPerCard` = budget actuel) |
+| 400 | Valeur absente ou hors bornes | `{ "code": "VALIDATION_FAILED", "errors": { "durationMs": "Duration must be between 1 second and 4 hours." } }` |
+| 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+
+## GET /api/admin/review-timing
+
+Administrateurs seulement (403 sinon). Durées mesurées des séances de la fenêtre `REVIEW_TIMING_WINDOW` (30 jours par défaut, au plus les 5000 plus récentes) et budget par carte calibré (gardé `REVIEW_TIMING_CACHE_TTL` par instance) :
+
+```json
+{
+  "secondsPerCard": 18, "measured": true, "sessions": 21, "learners": 5, "cards": 410,
+  "medianSecondsPerCard": 17.5, "p90SecondsPerCard": 31.0,
+  "targetSessions": 20, "targetSessionsWithinTarget": 15, "ignoredSessions": 2, "since": "2026-11-08T10:00:00Z"
+}
+```
+
+- `targetSessions` : séances d'au moins 20 cartes ; `targetSessionsWithinTarget` : celles terminées en moins de 10 minutes (objectif « 20 cartes en moins de 10 minutes » vérifié sur de vrais apprenants).
+- `ignoredSessions` : séances écartées (aucune révision enregistrée pendant la séance, ou plus de 300 s par carte : onglet abandonné).
 
 ## POST /api/reviews/{cardId}
 

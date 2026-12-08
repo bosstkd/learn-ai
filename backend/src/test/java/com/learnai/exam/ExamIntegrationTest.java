@@ -677,9 +677,12 @@ class ExamIntegrationTest {
         assertThat(attempts.findAll()).isEmpty();
     }
 
-    /** Story #42 : après un échec, la tentative suivante pose d'autres questions ; l'historique est conservé. */
+    /**
+     * Story #42/#125 : après un échec, la tentative suivante repose TOUT DE SUITE les questions ratées (rappel
+     * actif, au plus la moitié du passage) puis des questions différentes ; l'historique est conservé.
+     */
     @Test
-    void aRetakeAfterAFailureAsksDifferentQuestionsThenBringsBackTheMissedOnes() throws Exception {
+    void aRetakeAfterAFailureBringsBackTheMissedQuestionsFirstThenDifferentOnes() throws Exception {
         List<String> first = load("python-basics");
         submit("python-basics", answersFor("python-basics", first, 3)).andExpect(status().isOk()); // 4e, 5e ratées
         Set<String> missed = Set.of(first.get(3), first.get(4));
@@ -688,22 +691,24 @@ class ExamIntegrationTest {
             com.fasterxml.jackson.databind.JsonNode exam = json.readTree(mvc.perform(get("/api/exams/python-basics")
                     .cookie(Sessions.cookie(token))).andExpect(status().isOk())
                     .andExpect(jsonPath("$.repeatedQuestions").value(0))
+                    .andExpect(jsonPath("$.recalledQuestions").value(2))
                     .andExpect(jsonPath("$.history.attempts").value(1))
                     .andReturn().getResponse().getContentAsString());
             List<String> next = new ArrayList<>();
             exam.get("questions").forEach(q -> next.add(q.get("id").asText()));
-            assertThat(next).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT).doesNotContainAnyElementsOf(first);
+            assertThat(next).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT);
+            assertThat(Set.copyOf(next.subList(0, 2))).isEqualTo(missed); // ratées reposées en premier
+            assertThat(next.subList(2, next.size())).doesNotContainAnyElementsOf(first);
         }
         List<String> second = load("python-basics");
-        submit("python-basics", answersFor("python-basics", second, 2)).andExpect(status().isOk());
+        submit("python-basics", answersFor("python-basics", second, 5)).andExpect(status().isOk());
         waitOutRetryDelay();
-        List<String> third = load("python-basics");
-        assertThat(Set.copyOf(third.subList(0, 2))).isEqualTo(missed); // ratées à l'avant-dernière, en premier
-        assertThat(third).doesNotContainAnyElementsOf(second);
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.recalledQuestions").value(0)); // tout réussi : rien à reposer
         mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.attempts").value(2))
-                .andExpect(jsonPath("$.recent[0].scorePercent").value(40))
+                .andExpect(jsonPath("$.recent[0].scorePercent").value(100))
                 .andExpect(jsonPath("$.recent[1].scorePercent").value(60));
     }
 

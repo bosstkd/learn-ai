@@ -120,7 +120,10 @@ const current = computed(() => cards.value[index.value] ?? null)
 // Story #101 : nouveau fuseau de l'appareil en attente jusqu'au minuit suivant du fuseau actuel.
 const timeZoneChange = computed(() => timeZoneChangeLabel(session.value?.timeZone))
 // Estimation affichée au début de la séance seulement (cartes du jour, avant toute note).
-const estimateMinutes = computed(() => (reviewed.value === 0 && current.value ? reviewEstimateMinutes(cards.value.length) : 0))
+// Story #125 : budget par carte calibré par le serveur sur les séances enregistrées (25 s par défaut).
+const estimateMinutes = computed(() => (reviewed.value === 0 && current.value
+  ? reviewEstimateMinutes(cards.value.length, session.value?.secondsPerCard)
+  : 0))
 
 // 401 : traité par l'interception globale (installGuards) ; rien à afficher ici.
 async function load() {
@@ -168,9 +171,19 @@ function next() {
   rateError.value = null
   // Session terminée : le compteur du tableau de bord est rafraîchi.
   if (!current.value && reviewed.value > 0) {
-    if (startedAt.value !== null) elapsedMs.value = Date.now() - startedAt.value
+    if (startedAt.value !== null) {
+      elapsedMs.value = Date.now() - startedAt.value
+      recordSession(reviewed.value, elapsedMs.value)
+    }
     roadmapStore.load()
   }
+}
+
+// Story #125 : durée de la séance enregistrée côté serveur (calibrage du budget par carte) ; un échec est sans effet
+// sur l'écran (mesure perdue). Séance de moins d'une seconde : non envoyée (refusée par l'API).
+function recordSession(count, durationMs) {
+  if (durationMs < 1000) return
+  api.recordReviewSession(count, durationMs, roadmapStore.roadmapId || undefined).catch(() => {})
 }
 
 async function rate(rating) {

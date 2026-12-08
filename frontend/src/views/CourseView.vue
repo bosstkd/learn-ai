@@ -320,6 +320,8 @@ function currentAnchor() {
 
 function saveScroll() {
   scrollTimer = null
+  // Story #125 : pendant le rappel « livre fermé », aucun envoi (le serveur y verrait la section réaffichée).
+  if (recallClosedBook.value) return
   const percent = currentScrollPercent()
   const courseId = course.value?.id
   const order = current.value?.order

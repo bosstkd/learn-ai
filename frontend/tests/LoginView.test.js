@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { authResponse, jsonResponse, loginAs, mountAt, sampleRoadmap, sampleDashboard } from './helpers'
+import { authResponse, jsonResponse, loginAs, mountAt, sampleRoadmap, sampleDashboard, settle } from './helpers'
 
 async function fill(wrapper, email, password) {
   await wrapper.get('[data-test="email"]').setValue(email)
   await wrapper.get('[data-test="password"]').setValue(password)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
+  await settle() // story #125 : tableau de bord (accueil) chargé à la demande
 }
 
 describe('LoginView', () => {

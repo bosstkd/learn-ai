@@ -5,6 +5,29 @@
 //   commun à la roadmap paresseuse), hors morceau d'entrée (déjà chargé) et hors imports dynamiques (KaTeX, langages).
 
 export const LIMITS = { courseViewGzipKb: 72, entryGzipKb: 100 }
+
+// Story #125 : TOUTES les pages sont chargées à la demande, y compris le tableau de bord (page d'accueil) : le
+// bundle d'entrée ne contient que la coque (App, routeur, stores, i18n, composants de base).
+export const LAZY_PAGES = ['DashboardView', 'RoadmapView', 'LoginView', 'RegisterView', 'CourseView', 'ExamView',
+  'FlashcardReviewView', 'ProfileView']
+
+// Composants de base dont le CSS doit rester dans l'entrée, AVANT les feuilles d'écran (src/style.css) : chargé plus
+// tard avec une page, il écraserait les règles d'écran de même spécificité (ex. marges de .auth-card).
+export const ENTRY_BASE_COMPONENTS = ['UiAlert', 'UiButton', 'UiCard']
+
+/** Composants de ENTRY_BASE_COMPONENTS non importés par main.js avant './style.css' (pur ; doit être vide). */
+export function baseComponentsMissingBeforeStyles(mainSource) {
+  const styles = mainSource.indexOf("import './style.css'")
+  return ENTRY_BASE_COMPONENTS.filter((name) => {
+    const at = mainSource.indexOf(`import './components/ui/${name}.vue'`)
+    return at < 0 || styles < 0 || at > styles
+  })
+}
+
+/** Pages importées STATIQUEMENT par le routeur (pur : source de src/router/index.js) ; doit être vide. */
+export function staticViewImports(routerSource) {
+  return [...routerSource.matchAll(/^\s*import\s+(\w+)\s+from\s+["']\.\.\/views\/[\w/]+\.vue["']/gm)].map((m) => m[1])
+}
 export const MARGIN_WARNING_KB = 3
 
 /** Constat (pur) sur le poids `sizeKb` d'un morceau limité à `limitKb` : {error} | {warning} | {}. */

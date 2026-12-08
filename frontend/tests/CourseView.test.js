@@ -635,6 +635,33 @@ describe('CourseView', () => {
       expect(wrapper.find('[data-test="recall-summary"]').exists()).toBe(false)
     })
 
+    it('starts the closed-book quiz on the server and saves no scroll position while the section is hidden (story #125)', async () => {
+      loginAs()
+      serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer())
+      const { wrapper } = await openCourse()
+      await flushPromises()
+      await wrapper.get('[data-test="recall-start"]').trigger('click')
+      await flushPromises()
+      const start = fetchMock.mock.calls.find(([url]) => url === '/api/courses/python-basics/sections/1/recall/start')
+      expect(start?.[1].method).toBe('POST')
+      // Défilement de CETTE page (50 % de la section) ; d'autres pages montées par les tests précédents envoient 0.
+      const scrolled = () => fetchMock.mock.calls
+        .filter(([url, o]) => url.startsWith('/api/progress/') && JSON.parse(o.body).scroll === 50)
+      vi.useFakeTimers()
+      const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+      try {
+        wrapper.get('[data-test="course-section"]').element.getBoundingClientRect = () => ({ top: -750, height: 2500 })
+        window.dispatchEvent(new Event('scroll'))
+        await vi.advanceTimersByTimeAsync(1000)
+        wrapper.unmount()
+        // Le serveur verrait sinon la section « réaffichée » et compterait les réponses « livre ouvert ».
+        expect(scrolled()).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+        innerHeight.mockRestore()
+      }
+    })
+
     it('lets the learner skip the quiz, records it, then move on', async () => {
       loginAs()
       serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer())

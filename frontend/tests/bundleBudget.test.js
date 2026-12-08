@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { LIMITS, MARGIN_WARNING_KB, budget, staticClosure } from '../scripts/bundleBudget.mjs'
+import { ENTRY_BASE_COMPONENTS, baseComponentsMissingBeforeStyles, LAZY_PAGES, LIMITS, MARGIN_WARNING_KB, budget, staticClosure, staticViewImports } from '../scripts/bundleBudget.mjs'
 
 describe('bundle budget (story #124)', () => {
   it('warns when the course page margin is small (71.1 kB of 72), not only for the entry', () => {
@@ -34,5 +34,23 @@ describe('bundle budget (story #124)', () => {
     expect(script).toMatch(/budget\(course, size, LIMITS\.courseViewGzipKb/)
     expect(script).toMatch(/budget\(entry, size, LIMITS\.entryGzipKb/)
     expect(script).toMatch(/staticClosure\(course, files/)
+  })
+
+  // Story #125 : le tableau de bord (accueil) n'est plus dans le bundle d'entrée.
+  it('finds the pages imported statically by the router, and the real router imports none', () => {
+    expect(staticViewImports("import DashboardView from '../views/DashboardView.vue'\nconst X = () => import('../views/X.vue')"))
+      .toEqual(['DashboardView'])
+    const router = readFileSync(join(__dirname, '../src/router/index.js'), 'utf8')
+    expect(staticViewImports(router)).toEqual([])
+    expect(LAZY_PAGES).toContain('DashboardView')
+    for (const page of LAZY_PAGES) expect(router).toMatch(new RegExp(`import\\(['"]\\.\\./views/${page}\\.vue['"]\\)`))
+  })
+
+  // Story #125 : CSS des composants de base avant les feuilles d'écran, même si aucune page n'est dans l'entrée.
+  it('keeps the base components imported before the screen styles in main.js', () => {
+    const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8')
+    expect(baseComponentsMissingBeforeStyles(main)).toEqual([])
+    expect(baseComponentsMissingBeforeStyles("import './style.css'\nimport './components/ui/UiCard.vue'"))
+      .toEqual(ENTRY_BASE_COMPONENTS)
   })
 })

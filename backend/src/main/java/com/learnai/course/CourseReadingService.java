@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -31,19 +32,22 @@ public class CourseReadingService {
     private final CourseReadingRepository readings;
     private final MongoTemplate mongo;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public CourseReadingService(CourseContentRepository contents,
-                                CourseReadingRepository readings, MongoTemplate mongo, Clock clock) {
+                                CourseReadingRepository readings, MongoTemplate mongo, Clock clock,
+                                ApplicationEventPublisher events) {
         this.contents = contents;
         this.readings = readings;
         this.mongo = mongo;
         this.clock = clock;
+        this.events = events;
     }
 
     /**
      * Marque la section {@code order} comme lue, pour un appelant qui a déjà vérifié l'accès au cours (pas de
      * lecture de la roadmap : 1 lecture du contenu + 1 écriture). {@code readSections} de la réponse = sections
-     * lues qui existent encore dans le cours.
+     * lues qui existent encore dans le cours. Publie {@link SectionDisplayed} (story #125).
      *
      * @throws SectionNotFoundException le cours n'a pas cette section
      */
@@ -58,6 +62,9 @@ public class CourseReadingService {
         } catch (DuplicateKeyException e) {
             saved = addRead(userId, courseId, order); // upsert concurrent : le document existe désormais
         }
+        // Story #125 : section affichée (dans n'importe quel onglet) => un rappel « livre fermé » en cours sur
+        // cette section ne l'est plus.
+        events.publishEvent(new SectionDisplayed(userId, courseId, order, clock.instant()));
         return progress(courseId, sections, saved.readSections());
     }
 

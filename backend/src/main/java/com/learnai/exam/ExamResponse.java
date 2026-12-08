@@ -9,11 +9,20 @@ import java.util.List;
  * {@code history} : tentatives précédentes, statistiques et prochaine révision. {@code questionBankSize} : taille
  * de la banque dans laquelle {@code questions} a été tiré (story #88). {@code maxAnswerLength} : {@code null} pour
  * un choix (absent du JSON). {@code repeatedQuestions} (story #42) : nombre de questions tirées qui avaient déjà
- * été posées à la dernière tentative (0 = toutes différentes ; > 0 seulement si la banque ne permet pas mieux).
+ * été posées à la dernière tentative ET réussies (0 = toutes différentes ; > 0 seulement si la banque ne permet pas
+ * mieux). {@code recalledQuestions} (story #125) : questions ratées à la dernière tentative reposées tout de suite
+ * (rappel actif).
  */
 public record ExamResponse(String courseId, String courseTitle, int passThresholdPercent,
                            List<QuestionView> questions, ExamHistory history, int questionBankSize,
-                           int repeatedQuestions) {
+                           int repeatedQuestions, int recalledQuestions) {
+
+    /** Sans question ratée reposée. */
+    public ExamResponse(String courseId, String courseTitle, int passThresholdPercent,
+                        List<QuestionView> questions, ExamHistory history, int questionBankSize,
+                        int repeatedQuestions) {
+        this(courseId, courseTitle, passThresholdPercent, questions, history, questionBankSize, repeatedQuestions, 0);
+    }
 
     /** Sans questions reposées (correction rejouée, tests). */
     public ExamResponse(String courseId, String courseTitle, int passThresholdPercent,

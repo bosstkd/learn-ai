@@ -399,6 +399,18 @@ describe('ExamView', () => {
     expect(wrapper.find('[data-test="exam-different-questions"]').exists()).toBe(false)
   })
 
+  it('says that the questions missed last time come back first (story #125)', async () => {
+    const history = { attempts: 1, passedAttempts: 0, bestScorePercent: 60, lastScorePercent: 60, averageScorePercent: 60,
+      reviewLevel: 0, nextReviewAt: null, reviewDue: false,
+      recent: [{ attemptedAt: '2026-12-02T10:00:00Z', correct: 3, total: 5, scorePercent: 60, passed: false }] }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam({ history, repeatedQuestions: 0, recalledQuestions: 2 })))
+    const { wrapper } = await openExam()
+    expect(wrapper.get('[data-test="exam-recalled-questions"]').text())
+      .toBe('2 questions you missed last time come back first: answer them from memory to fix them.')
+    expect(wrapper.find('[data-test="exam-different-questions"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="exam-repeated-questions"]').exists()).toBe(false)
+  })
+
   it('shows no history before the first attempt, then the planned review after a pass', async () => {
     const planned = { attempts: 1, passedAttempts: 1, bestScorePercent: 100, lastScorePercent: 100,
       reviewLevel: 1, nextReviewAt: '2026-12-03T10:00:00Z', reviewDue: false, recent: [] }

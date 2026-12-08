@@ -1,5 +1,6 @@
 package com.learnai.recall;
 
+import com.learnai.user.LearnerTimeZones;
 import com.learnai.activity.LearningActivity;
 import com.learnai.activity.ActivityKind;
 import com.learnai.course.CourseReadingService;
@@ -67,19 +68,22 @@ public class SectionRecallService {
     private final RandomGenerator random;
 
     private final LearningActivity activity;
+    private final ClosedBookSessions closedBook;
 
     @Autowired
     public SectionRecallService(RoadmapService roadmaps, CourseReadingService readings, RecallBank bank,
                                 SectionRecallAnswerRepository answers, SectionRecallSkipRepository skips,
-                                FlashcardService flashcards, Clock clock, LearningActivity activity) {
-        this(roadmaps, readings, bank, answers, skips, flashcards, clock, new Random(), activity);
+                                FlashcardService flashcards, Clock clock, LearningActivity activity,
+                                ClosedBookSessions closedBook) {
+        this(roadmaps, readings, bank, answers, skips, flashcards, clock, new Random(), activity, closedBook);
     }
 
     SectionRecallService(RoadmapService roadmaps, CourseReadingService readings, RecallBank bank,
                          SectionRecallAnswerRepository answers, SectionRecallSkipRepository skips,
                          FlashcardService flashcards, Clock clock, RandomGenerator random,
-                         LearningActivity activity) {
+                         LearningActivity activity, ClosedBookSessions closedBook) {
         this.activity = activity;
+        this.closedBook = closedBook;
         this.roadmaps = roadmaps;
         this.readings = readings;
         this.bank = bank;
@@ -102,6 +106,16 @@ public class SectionRecallService {
                 .map(q -> ExamResponse.QuestionView.of(q, shuffled(q.options(), random))).toList();
         boolean skippedBefore = skips.existsByUserIdAndCourseIdAndSection(userId, courseId, order);
         return new RecallQuiz(courseId, order, title, views, !previous.isEmpty(), skippedBefore, candidates.size(), false);
+    }
+
+    /**
+     * Story #125 : l'apprenant démarre le rappel « livre fermé » (section masquée dans l'interface). Mêmes 403/404
+     * que le quiz. Les réponses suivantes ne comptent « livre fermé » que si la section n'est pas réaffichée.
+     */
+    public ClosedBookStart start(String userId, String courseId, int order) {
+        requireSection(userId, courseId, order);
+        ClosedBookSession session = closedBook.start(userId, courseId, order);
+        return new ClosedBookStart(courseId, order, session.startedAt());
     }
 
     /**
@@ -174,13 +188,19 @@ public class SectionRecallService {
                 .findFirst().orElseThrow(StaleRecallQuestionException::new);
         String given = validAnswer(q, request.answer());
         boolean correct = q.accepts(given);
+        LearnerTimeZones.parse(timeZone);
+        boolean hidden = closedBook.closedBook(userId, courseId, order);
         Instant now = clock.instant();
-        answers.save(new SectionRecallAnswer(null, userId, courseId, order, q.id(), given, correct, now));
-        FlashcardService.RecallScheduling review = flashcards.recordRecall(userId,
-                Flashcard.recallIdOf(courseId, q.id()), correct, timeZone);
+        answers.save(new SectionRecallAnswer(null, userId, courseId, order, q.id(), given, correct, now, hidden));
+        // Story #125 : une bonne réponse « livre ouvert » (section visible ou relue ailleurs) ne prouve pas le
+        // rappel : la carte n'avance pas ; une erreur reste reportée (AGAIN).
+        String cardId = Flashcard.recallIdOf(courseId, q.id());
+        FlashcardService.RecallScheduling review = correct && !hidden
+                ? FlashcardService.RecallScheduling.notScheduled(cardId)
+                : flashcards.recordRecall(userId, cardId, correct, timeZone);
         activity.record(userId, ActivityKind.RECALL_ANSWER); // story #29 : jour d'apprentissage
         return new RecallResult(courseId, order, q.id(), given, correct, q.expectedAnswer(), expectedLabel(q),
-                q.explanation(), review);
+                q.explanation(), review, hidden);
     }
 
     /** Contrôle d'accès au cours puis existence de la section ; renvoie son titre. */

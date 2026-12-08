@@ -28,6 +28,13 @@ public class SectionRecallController {
         return service.quiz(userId, courseId, order);
     }
 
+    /** Story #125 : rappel « livre fermé » démarré (section masquée) ; vérifié par le serveur à chaque réponse. */
+    @PostMapping("/api/courses/{courseId}/sections/{order}/recall/start")
+    public ClosedBookStart start(@AuthenticationPrincipal String userId, @PathVariable String courseId,
+                                 @PathVariable int order) {
+        return service.start(userId, courseId, order);
+    }
+
     /** Story #28 : l'apprenant passe le mini-quiz ; le choix est enregistré. */
     @PostMapping("/api/courses/{courseId}/sections/{order}/recall/skip")
     public RecallSkip skip(@AuthenticationPrincipal String userId, @PathVariable String courseId,

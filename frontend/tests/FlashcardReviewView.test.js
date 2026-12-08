@@ -283,9 +283,28 @@ describe('FlashcardReviewView', () => {
       await press(' ')
       await press('3')
     }
-    expect(fetchMock.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(20)
+    const posts = fetchMock.mock.calls.filter(([, o]) => o?.method === 'POST')
+    expect(posts.filter(([url]) => url.startsWith('/api/reviews/') && !url.endsWith('/sessions'))).toHaveLength(20)
     expect(wrapper.get('[data-test="reviews-summary"]').text()).toBe('Well done: you reviewed 20 cards today.')
     expect(wrapper.get('[data-test="reviews-duration"]').text()).toBe('Session time: 8 min 00 s.')
     expect(wrapper.find('[data-test="reviews-estimate"]').exists()).toBe(false)
+    // Story #125 : la durée mesurée est enregistrée côté serveur (une fois, à la fin de la séance).
+    const sessions = posts.filter(([url]) => url === '/api/reviews/sessions')
+    expect(sessions).toHaveLength(1)
+    expect(JSON.parse(sessions[0][1].body)).toEqual({ reviewedCards: 20, durationMs: 480_000 })
+  })
+
+  it('estimates the session with the budget per card measured by the server (story #125)', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleFlashcards({
+      dueCount: 20, newCount: 0, cards: manyCards(20), secondsPerCard: 40, secondsPerCardMeasured: true
+    })))
+    const { wrapper } = await openReviews()
+    expect(wrapper.get('[data-test="reviews-estimate"]').text()).toBe('20 cards to review: about 14 min.')
+  })
+
+  it('does not record a session in which no card was rated', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleFlashcards({ dueCount: 0, newCount: 0, cards: [] })))
+    await openReviews()
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/reviews/sessions')).toHaveLength(0)
   })
 })

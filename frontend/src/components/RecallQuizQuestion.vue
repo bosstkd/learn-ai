@@ -62,6 +62,7 @@
       <p v-if="result.explanation" class="exam-explanation" :data-test="`recall-explanation-${question.id}`">
         <span class="exam-explanation-label">{{ t('recall.why') }}</span>{{ ' ' }}<InlineText :text="result.explanation" />
       </p>
+      <p v-if="result.correct && result.closedBook === false" class="recall-hint" :data-test="`recall-open-book-${question.id}`">{{ t('recall.openBook') }}</p>
       <p v-if="result.review?.scheduled" class="recall-hint" :data-test="`recall-review-${question.id}`">{{ tn('recall.scheduled', result.review.intervalDays) }}</p>
     </div>
   </div>

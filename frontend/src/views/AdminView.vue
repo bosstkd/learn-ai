@@ -104,6 +104,7 @@
     <ExpertReview />
     <AdminRoles />
     <PublicAddress />
+    <ReviewTiming />
   </section>
 </template>
 
@@ -118,6 +119,7 @@ import {
 import { formatDateTime } from '../components/statuses'
 import AdminRoles from '../components/AdminRoles.vue'
 import PublicAddress from '../components/PublicAddress.vue'
+import ReviewTiming from '../components/ReviewTiming.vue'
 import ExpertReview from '../components/ExpertReview.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'

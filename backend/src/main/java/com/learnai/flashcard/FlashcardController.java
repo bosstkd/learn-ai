@@ -19,16 +19,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class FlashcardController {
 
     private final FlashcardService service;
+    private final ReviewSessions sessions;
 
-    public FlashcardController(FlashcardService service) {
+    public FlashcardController(FlashcardService service, ReviewSessions sessions) {
         this.service = service;
+        this.sessions = sessions;
     }
 
     @GetMapping("/api/reviews/due")
     public DueFlashcards due(@AuthenticationPrincipal String userId,
                              @RequestParam(required = false) String roadmapId,
                              @RequestHeader(value = LearnerTimeZones.HEADER, required = false) String timeZone) {
-        return service.due(userId, roadmapId, timeZone);
+        return service.due(userId, roadmapId, timeZone).withTiming(sessions.calibration());
     }
 
     @PostMapping("/api/reviews/{cardId}")
