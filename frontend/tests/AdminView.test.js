@@ -251,11 +251,16 @@ describe('AdminView', () => {
     fetchMock.mockReturnValueOnce(jsonResponse(200, {
       secondsPerCard: 18, measured: true, sessions: 21, learners: 5, cards: 410, medianSecondsPerCard: 17.5,
       p90SecondsPerCard: 31, targetSessions: 20, targetSessionsWithinTarget: 15, ignoredSessions: 2,
-      since: '2026-11-08T10:00:00Z'
+      since: '2026-11-08T10:00:00Z', thresholds: { minSessions: 20, minLearners: 5, maxSecondsPerCard: 300 },
+      suggestedMaxSecondsPerCard: 86.5
     }))
     await wrapper.get('[data-test="review-timing-load"]').trigger('click')
     await flushPromises()
     expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/review-timing')
+    // Story #126 : seuils configurés et plafond suggéré par les mesures.
+    expect(wrapper.get('[data-test="review-timing-thresholds"]').text())
+      .toContain('at least 20 proven sessions from 5 learners; sessions slower than 300 s per card are ignored')
+    expect(wrapper.get('[data-test="review-timing-suggested-max"]').text()).toContain('86.5 s per card')
     expect(wrapper.get('[data-test="review-timing-budget"]').text()).toBe('Time budget per card shown to learners: 18 s.')
     expect(wrapper.get('[data-test="review-timing-source"]').text()).toBe('Measured on real sessions.')
     expect(wrapper.get('[data-test="review-timing-sample"]').text()).toContain('21 sessions by 5 learners, 410 cards rated')
@@ -275,6 +280,7 @@ describe('AdminView', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="review-timing-source"]').text()).toBe('Default hypothesis: not enough measured sessions yet.')
     expect(wrapper.find('[data-test="review-timing-median"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="review-timing-suggested-max"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="review-timing-no-target"]').text()).toBe('No measured session of at least 20 cards yet.')
 
     const again = await mountAdmin([])

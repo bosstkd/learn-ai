@@ -171,19 +171,17 @@ function next() {
   rateError.value = null
   // Session terminée : le compteur du tableau de bord est rafraîchi.
   if (!current.value && reviewed.value > 0) {
-    if (startedAt.value !== null) {
-      elapsedMs.value = Date.now() - startedAt.value
-      recordSession(reviewed.value, elapsedMs.value)
-    }
+    if (startedAt.value !== null) elapsedMs.value = Date.now() - startedAt.value
     roadmapStore.load()
+    recordSession(session.value?.sessionId)
   }
 }
 
-// Story #125 : durée de la séance enregistrée côté serveur (calibrage du budget par carte) ; un échec est sans effet
-// sur l'écran (mesure perdue). Séance de moins d'une seconde : non envoyée (refusée par l'API).
-function recordSession(count, durationMs) {
-  if (durationMs < 1000) return
-  api.recordReviewSession(count, durationMs, roadmapStore.roadmapId || undefined).catch(() => {})
+// Story #125/#126 : séance enregistrée côté serveur (calibrage du budget par carte). Ouverte par le serveur avec le
+// paquet (`sessionId`) : durée et nombre de notes MESURÉS PAR LE SERVEUR, rien n'est déclaré par le navigateur.
+// Un échec est sans effet sur l'écran (mesure perdue).
+function recordSession(sessionId) {
+  if (sessionId) api.recordReviewSession(sessionId).catch(() => {})
 }
 
 async function rate(rating) {

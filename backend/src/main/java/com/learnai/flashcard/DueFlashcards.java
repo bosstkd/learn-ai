@@ -15,7 +15,15 @@ import java.util.Map;
  */
 public record DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses,
                             List<CardView> cards, int newLaterCount, int newPerDay, TimeZoneView timeZone,
-                            int secondsPerCard, boolean secondsPerCardMeasured) {
+                            int secondsPerCard, boolean secondsPerCardMeasured, String sessionId) {
+
+    /** Story #126 : sans séance ouverte (11e champ {@code sessionId} null). */
+    public DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses, List<CardView> cards,
+                         int newLaterCount, int newPerDay, TimeZoneView timeZone, int secondsPerCard,
+                         boolean secondsPerCardMeasured) {
+        this(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay, timeZone,
+                secondsPerCard, secondsPerCardMeasured, null);
+    }
 
     public DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses, List<CardView> cards,
                          int newLaterCount, int newPerDay, TimeZoneView timeZone) {
@@ -31,7 +39,16 @@ public record DueFlashcards(String roadmapId, int dueCount, int newCount, int va
     /** Même session avec le budget par carte du calibrage. */
     public DueFlashcards withTiming(ReviewTiming.Calibration timing) {
         return new DueFlashcards(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay,
-                timeZone, timing.secondsPerCard(), timing.measured());
+                timeZone, timing.secondsPerCard(), timing.measured(), sessionId);
+    }
+
+    /**
+     * Story #126 : même session avec la séance de révision ouverte par le serveur ({@code sessionId}, à renvoyer à
+     * {@code POST /api/reviews/sessions} en fin de séance).
+     */
+    public DueFlashcards withSession(String id) {
+        return new DueFlashcards(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay,
+                timeZone, secondsPerCard, secondsPerCardMeasured, id);
     }
 
     /**

@@ -272,13 +272,15 @@
   "errors.CONTENT_BACK_LENGTH": "Enter a back of 1 to {max} characters.",
   "errors.CONTENT_FRONT_DUPLICATE": "Another card of this course has the same front.",
   "admin.reviewTiming.title": "Flashcard session times",
-  "admin.reviewTiming.intro": "Review sessions are timed in the learner's browser and recorded on the server. Once there are enough measures, the time budget per card shown to learners is their median.",
+  "admin.reviewTiming.intro": "Review sessions are opened and timed by the server, from the first card shown to the last rating it recorded. Once there are enough measures, the time budget per card shown to learners is their median.",
   "admin.reviewTiming.show": "Show the measured times",
   "admin.reviewTiming.budget": "Time budget per card shown to learners: {seconds} s.",
   "admin.reviewTiming.measured": "Measured on real sessions.",
   "admin.reviewTiming.hypothesis": "Default hypothesis: not enough measured sessions yet.",
   "admin.reviewTiming.sample": "{sessions} sessions by {learners} learners, {cards} cards rated, since {date}; {ignored} sessions ignored (not proven or abandoned).",
   "admin.reviewTiming.median": "Median: {median} s per card. 90th percentile: {p90} s per card.",
+  "admin.reviewTiming.thresholds": "Rules applied: at least {sessions} proven sessions from {learners} learners; sessions slower than {max} s per card are ignored (REVIEW_TIMING_MIN_SESSIONS, REVIEW_TIMING_MIN_LEARNERS, REVIEW_TIMING_MAX_SECONDS_PER_CARD).",
+  "admin.reviewTiming.suggestedMax": "Ceiling suggested by the measures (upper outlier fence, Q3 + 3 x IQR): {suggested} s per card. Compare it with the configured ceiling before changing it.",
   "admin.reviewTiming.target": "Sessions of at least {cards} cards finished in under {minutes} minutes: {within} of {total} ({percent}).",
   "admin.reviewTiming.noTarget": "No measured session of at least {cards} cards yet."
 }

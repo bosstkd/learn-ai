@@ -4,10 +4,14 @@
     <h1 class="roadmap-heading" data-test="roadmap-heading">{{ heading }}</h1>
 
     <div v-if="store.roadmaps.length > 1" class="roadmap-picker">
-      <label for="roadmap-select">{{ t('roadmap.picker') }}</label>
-      <select id="roadmap-select" data-test="roadmap-select" :value="roadmap?.id ?? ''" @change="choose($event.target.value)">
-        <option v-for="r in store.roadmaps" :key="r.id" :value="r.id">{{ r.title }}</option>
-      </select>
+      <UiField
+        id="roadmap-select"
+        :label="t('roadmap.picker')"
+        :model-value="roadmap?.id ?? ''"
+        :options="roadmapOptions"
+        test-id="roadmap-select"
+        @update:model-value="choose"
+      />
     </div>
 
     <p v-if="store.loading && !roadmap" role="status" data-test="loading">{{ t('roadmap.loading') }}</p>
@@ -83,6 +87,7 @@ import RoadmapStep from '../components/RoadmapStep.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiCard from '../components/ui/UiCard.vue'
+import UiField from '../components/ui/UiField.vue'
 import UiProgress from '../components/ui/UiProgress.vue'
 import { formatDay, resumeRoute } from '../components/statuses'
 import { useRoadmapStore } from '../stores/roadmap'
@@ -112,6 +117,9 @@ const placementRoute = computed(() =>
 async function reload() {
   await store.load()
 }
+
+// Story #126 : sélecteur de la charte (UiField `options`), plus de select natif.
+const roadmapOptions = computed(() => store.roadmaps.map((r) => ({ value: r.id, label: r.title })))
 
 async function choose(id) {
   store.select(id === defaultId.value ? null : id)

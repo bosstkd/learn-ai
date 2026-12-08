@@ -74,4 +74,50 @@ class ReviewTimingTest {
         assertThat(ReviewTiming.of(sessions, T).secondsPerCard()).isEqualTo(11);
         assertThat(ReviewTiming.of(sessions, T).medianSecondsPerCard()).isEqualTo(10.3);
     }
+
+    /** Story #126 : seuils configurables (plus des valeurs figées) et validés. */
+    @Test
+    void thresholdsAreConfigurableAndValidated() {
+        List<ReviewSession> sessions = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            sessions.add(session("u" + (i % 2), 10, 10 * 12, 10));
+        }
+        sessions.add(session("u1", 10, 10 * 200, 10)); // 200 s/carte
+        assertThat(ReviewTiming.of(sessions, T).measured()).isFalse();
+        ReviewTiming.Thresholds small = new ReviewTiming.Thresholds(6, 2, 100);
+        ReviewTiming.Calibration c = ReviewTiming.of(sessions, T, small);
+        assertThat(c.measured()).isTrue();
+        assertThat(c.secondsPerCard()).isEqualTo(12);
+        assertThat(c.ignoredSessions()).isEqualTo(1); // au-delà de 100 s/carte
+        assertThat(c.thresholds()).isEqualTo(small);
+        assertThat(ReviewTiming.of(sessions, T).thresholds()).isEqualTo(ReviewTiming.Thresholds.DEFAULT);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ReviewTiming.Thresholds(0, 5, 300))
+                .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ReviewTiming.Thresholds(20, 5, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Story #126 : plafond suggéré par les données = barrière haute de Tukey (Q3 + 3 x IQR) des séances prouvées. */
+    @Test
+    void theDataSuggestAnOutlierCeiling() {
+        List<ReviewSession> sessions = new ArrayList<>();
+        for (int i = 1; i <= 20; i++) {
+            sessions.add(session("u" + (i % 5), 1, i, 1)); // 1 à 20 s/carte
+        }
+        sessions.add(session("u1", 1, 900, 1)); // très lente : comptée dans la suggestion
+        sessions.add(session("u2", 1, 5, 0)); // non prouvée : ignorée
+        // 21 séances prouvées : Q1 = 6 (rang 6), Q3 = 16 (rang 16) => 16 + 3 x 10 = 46.
+        assertThat(ReviewTiming.suggestedMaxSecondsPerCard(sessions, ReviewTiming.Thresholds.DEFAULT)).isEqualTo(46.0);
+        assertThat(ReviewTiming.of(sessions, T).suggestedMaxSecondsPerCard()).isEqualTo(46.0);
+        assertThat(ReviewTiming.suggestedMaxSecondsPerCard(sessions.subList(0, 10), ReviewTiming.Thresholds.DEFAULT))
+                .isNull();
+    }
+
+    @Test
+    void theServerMeasuredDurationRunsFromTheStartToTheLastRating() {
+        assertThat(new ReviewSessionStart("s", "u", null, T, 0, null, T.plusSeconds(60)).measuredDurationMs())
+                .isZero();
+        assertThat(new ReviewSessionStart("s", "u", null, T, 3, T.plusSeconds(42), T.plusSeconds(60))
+                .measuredDurationMs()).isEqualTo(42_000);
+    }
 }

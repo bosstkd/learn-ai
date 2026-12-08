@@ -11,6 +11,7 @@ import { accountMessages } from '../src/accountMessages'
 import { examMessages } from '../src/examMessages'
 import { adminMessages } from '../src/adminMessages'
 import { styleguideMessages } from '../src/styleguideMessages'
+import { dashboardMessages } from '../src/dashboardMessages'
 
 // Lettres accentuées ou ligaturées : absentes du catalogue anglais et des gabarits.
 const NON_ENGLISH = /[À-ÖØ-öø-ÿŒœ]/
@@ -211,7 +212,7 @@ describe('i18n', () => {
   // Story #114 : le bundle d'entrée est proche de sa limite ; les textes des écrans chargés à la demande vivent dans
   // des catalogues séparés (adminMessages, learningMessages, examMessages, accountMessages), jamais importés par le code d'entrée.
   describe('texts of lazy screens stay out of the entry bundle', () => {
-    const LAZY_CATALOGS = { adminMessages, learningMessages, examMessages, accountMessages, styleguideMessages }
+    const LAZY_CATALOGS = { adminMessages, learningMessages, examMessages, accountMessages, styleguideMessages, dashboardMessages }
     // Fonctions pures partagées appelées SEULEMENT par des écrans paresseux (ExamView, FlashcardReviewView), qui
     // importent eux-mêmes le catalogue avant tout appel : le fichier est dans l'entrée, les textes non.
     const RUNTIME_ONLY_USERS = { 'components/statuses.js': ['exam.', 'reviews.'] }
@@ -268,6 +269,14 @@ describe('i18n', () => {
       const offenders = closure.filter((f) => /services\/admin\w*Api'/.test(readFileSync(join(SRC, f), 'utf8'))
         || /['"`]admin\//.test(readFileSync(join(SRC, f), 'utf8')))
       expect(offenders).toEqual([])
+    })
+
+    // Story #126 : le tableau de bord est une page paresseuse : ses textes quittent le catalogue d'entrée.
+    it('dashboard texts live in their own lazy catalog, not in the entry catalog', () => {
+      const entry = JSON.parse(readFileSync(join(SRC, 'locales', 'en.json'), 'utf8'))
+      expect(Object.keys(entry).filter((k) => k.startsWith('dashboard.'))).toEqual([])
+      expect(Object.keys(dashboardMessages.en).length).toBeGreaterThan(40)
+      expect(Object.keys(dashboardMessages.en).every((k) => k.startsWith('dashboard.'))).toBe(true)
     })
 
     it('lazy catalogs do not redefine keys of the entry catalog', () => {

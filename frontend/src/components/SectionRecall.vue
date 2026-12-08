@@ -13,6 +13,8 @@
       <UiButton class="recall-start" data-test="recall-start" @click="start">{{ t('recall.start') }}</UiButton>
     </template>
     <p v-if="closedBook" class="recall-hint" role="status" data-test="recall-section-hidden">{{ t('recall.sectionHidden') }}</p>
+    <!-- Story #126 : la section est encore ouverte dans un autre onglet : les réponses ne comptent pas « de mémoire ». -->
+    <p v-if="openElsewhere" class="recall-hint" role="status" data-test="recall-open-elsewhere">{{ t('recall.openElsewhere') }}</p>
 
     <RecallQuizQuestion
       v-for="(q, i) in shownQuestions"
@@ -78,6 +80,7 @@ const error = ref('')
 const notice = ref('')
 const loadCount = ref(0)
 const started = ref(false)
+const openElsewhere = ref(false)
 
 const questions = computed(() => quiz.value?.questions ?? [])
 const headingId = computed(() => `recall-${props.section}`)
@@ -98,7 +101,13 @@ async function start() {
   started.value = true
   // Story #125 : le serveur enregistre le démarrage et vérifie à chaque réponse que la section n'a pas été
   // réaffichée (autre onglet). Un échec n'empêche pas le quiz (réponses comptées « livre ouvert »).
-  api.startSectionRecall(props.courseId, props.section).catch(() => {})
+  // Story #126 : section encore ouverte dans un autre onglet => signalé (réponses « livre ouvert »).
+  const startedFor = `${props.courseId}|${props.section}`
+  api.startSectionRecall(props.courseId, props.section)
+    .then((r) => {
+      if (`${props.courseId}|${props.section}` === startedFor) openElsewhere.value = r?.openElsewhere === true
+    })
+    .catch(() => {})
   await focus()
 }
 
@@ -113,6 +122,7 @@ async function load() {
   results.value = {}
   skipped.value = false
   started.value = false
+  openElsewhere.value = false
   error.value = ''
   try {
     const loaded = await api.getSectionRecall(props.courseId, props.section)

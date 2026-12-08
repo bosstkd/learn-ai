@@ -62,6 +62,32 @@ describe('CourseView', () => {
     expect(options.credentials).toBe('same-origin')
   })
 
+  // Story #126 : chaque section affichée porte l'identifiant de l'onglet ; quitter la page (démontage, fermeture)
+  // dit au serveur que l'onglet n'affiche plus de section (rappel « livre fermé »).
+  it('identifies its tab when a section is shown, and tells the server when the tab leaves the course', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+    const put = fetchMock.mock.calls.find(([url]) => url.startsWith('/api/progress/'))
+    const tab = put[1].headers['X-View-Id']
+    expect(tab).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+
+    const leaves = () => fetchMock.mock.calls.filter(([url, options]) => url === '/api/courses/python-basics/view'
+      && options.method === 'DELETE')
+    expect(leaves()).toHaveLength(0)
+    // (des pages montées par d'autres tests du fichier écoutent aussi pagehide : on compte au moins un départ)
+    window.dispatchEvent(new Event('pagehide'))
+    await flushPromises()
+    expect(leaves().length).toBeGreaterThanOrEqual(1)
+    expect(leaves()[0][1].headers['X-View-Id']).toBe(tab)
+    expect(leaves()[0][1].keepalive).toBe(true)
+
+    const afterPageHide = leaves().length
+    wrapper.unmount()
+    await flushPromises()
+    expect(leaves()).toHaveLength(afterPageHide + 1)
+  })
+
   it('offers a way back to the exam correction when opened from it (story #27)', async () => {
     loginAs()
     serveCourse(fetchMock)

@@ -30,7 +30,9 @@ public class FlashcardController {
     public DueFlashcards due(@AuthenticationPrincipal String userId,
                              @RequestParam(required = false) String roadmapId,
                              @RequestHeader(value = LearnerTimeZones.HEADER, required = false) String timeZone) {
-        return service.due(userId, roadmapId, timeZone).withTiming(sessions.calibration());
+        DueFlashcards due = service.due(userId, roadmapId, timeZone).withTiming(sessions.calibration());
+        // Story #126 : une séance avec des cartes est ouverte côté serveur (durée mesurée par le serveur).
+        return due.cards().isEmpty() ? due : due.withSession(sessions.start(userId, due.roadmapId()).id());
     }
 
     @PostMapping("/api/reviews/{cardId}")

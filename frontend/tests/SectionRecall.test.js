@@ -81,6 +81,27 @@ describe('SectionRecall', () => {
     expect(wrapper.find('[data-test="recall-open-book-braces"]').exists()).toBe(false)
   })
 
+  it('sends the tab id with the start and warns when the section is still open in another tab (story #126)', async () => {
+    startMock.mockReturnValueOnce(jsonResponse(200, {
+      courseId: 'python-basics', section: 1, startedAt: '2026-12-08T10:00:00Z', closedBook: false, openElsewhere: true
+    }))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
+    const wrapper = await mountRecall()
+    await flushPromises()
+    const tab = startMock.mock.calls[0][1].headers['X-View-Id']
+    expect(tab).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+    expect(sessionStorage.getItem('learnai.viewId')).toBe(tab)
+    expect(wrapper.get('[data-test="recall-open-elsewhere"]').text()).toContain('open in another tab')
+    expect(wrapper.find('[data-test="recall-form-why"]').exists()).toBe(true)
+  })
+
+  it('does not warn when no other tab shows the section', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
+    const wrapper = await mountRecall()
+    await flushPromises()
+    expect(wrapper.find('[data-test="recall-open-elsewhere"]').exists()).toBe(false)
+  })
+
   it('keeps the quiz usable when the closed-book start cannot be saved', async () => {
     startMock.mockReturnValueOnce(jsonResponse(503, { message: 'Down', errors: {} }))
     fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))

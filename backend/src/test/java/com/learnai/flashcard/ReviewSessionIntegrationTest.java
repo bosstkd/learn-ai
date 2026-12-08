@@ -80,6 +80,7 @@ class ReviewSessionIntegrationTest {
         mongo.remove(new Query(), FlashcardStateBackups.COLLECTION);
         mongo.remove(new Query(), NewCardQuota.Counter.class);
         mongo.remove(new Query(), ReviewSession.class);
+        mongo.remove(new Query(), ReviewSessionStart.class);
         sessions.clearCache();
         MvcResult registered = Accounts.register(mvc, mailer, "timing@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
@@ -91,46 +92,87 @@ class ReviewSessionIntegrationTest {
                 .content(json.writeValueAsString(body)));
     }
 
+    /** Story #126 : la séance est ouverte par le serveur avec le paquet du jour ({@code sessionId}). */
+    private com.fasterxml.jackson.databind.JsonNode due(String query) throws Exception {
+        return json.readTree(mvc.perform(get("/api/reviews/due" + query).cookie(learner)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    private void rate(String cardId) throws Exception {
+        mvc.perform(post("/api/reviews/" + cardId).cookie(learner)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":\"GOOD\"}"))
+                .andExpect(status().isOk());
+    }
+
+    /**
+     * Story #126 : la durée et le nombre de notes sont MESURÉS PAR LE SERVEUR (démarrage -> dernière note
+     * enregistrée) ; ce que déclare le navigateur est ignoré.
+     */
     @Test
-    void aFinishedSessionIsRecordedAndProvedByTheReviewsTheServerSaw() throws Exception {
-        // Sans révision enregistrée : séance gardée mais non prouvée.
-        record(Map.of("reviewedCards", 3, "durationMs", 45_000)).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.verifiedCards").value(0))
-                .andExpect(jsonPath("$.secondsPerCard").value(ReviewTiming.DEFAULT_SECONDS_PER_CARD));
+    void aFinishedSessionIsMeasuredByTheServerFromItsStartToItsLastRecordedRating() throws Exception {
+        // Aucun cours validé : paquet vide, pas de séance ouverte.
+        assertThat(due("").get("sessionId").isNull()).isTrue();
+        assertThat(mongo.findAll(ReviewSessionStart.class)).isEmpty();
 
         progress.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now()));
-        var due = json.readTree(mvc.perform(get("/api/reviews/due").cookie(learner)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.secondsPerCard").value(25))
-                .andExpect(jsonPath("$.secondsPerCardMeasured").value(false))
-                .andReturn().getResponse().getContentAsString());
+        // Séance sans note : rien d'enregistré, mais consommée.
+        String empty = due("").get("sessionId").asText();
+        record(Map.of("sessionId", empty)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.reviewedCards").value(0))
+                .andExpect(jsonPath("$.secondsPerCard").value(ReviewTiming.DEFAULT_SECONDS_PER_CARD));
+        record(Map.of("sessionId", empty)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("REVIEW_SESSION_NOT_FOUND"));
+
+        var cards = due("");
+        assertThat(cards.get("secondsPerCard").asInt()).isEqualTo(25);
+        assertThat(cards.get("secondsPerCardMeasured").asBoolean()).isFalse();
+        rate(cards.at("/cards/0/id").asText()); // AVANT la séance mesurée : non comptée
+        var session = due("?roadmapId=ai-engineer");
+        String id = session.get("sessionId").asText();
+        // Démarrage vieilli de 30 s (horloge réelle des tests).
+        mongo.updateFirst(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(id)),
+                new org.springframework.data.mongodb.core.query.Update()
+                        .set("startedAt", Instant.now().minusSeconds(30)), ReviewSessionStart.class);
         for (int i = 0; i < 2; i++) {
-            mvc.perform(post("/api/reviews/" + due.at("/cards/" + i + "/id").asText()).cookie(learner)
-                    .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":\"GOOD\"}"))
-                    .andExpect(status().isOk());
+            rate(session.at("/cards/" + i + "/id").asText());
         }
-        record(Map.of("roadmapId", "ai-engineer", "reviewedCards", 2, "durationMs", 30_000))
-                .andExpect(status().isCreated())
+        // Le navigateur déclare 1000 cartes et 1 s : ignoré.
+        record(Map.of("sessionId", id, "reviewedCards", 1000, "durationMs", 1000)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.reviewedCards").value(2))
-                .andExpect(jsonPath("$.verifiedCards").value(2))
-                .andExpect(jsonPath("$.durationMs").value(30_000));
-        assertThat(mongo.findAll(ReviewSession.class)).hasSize(2)
-                .allSatisfy(s -> assertThat(s.userId()).isEqualTo(userId))
-                .anySatisfy(s -> {
-                    assertThat(s.roadmapId()).isEqualTo("ai-engineer");
-                    assertThat(s.secondsPerCard()).isEqualTo(15.0);
-                    assertThat(s.endedAt()).isAfter(s.startedAt());
-                });
+                .andExpect(jsonPath("$.verifiedCards").value(2));
+        assertThat(mongo.findAll(ReviewSession.class)).singleElement().satisfies(saved -> {
+            assertThat(saved.userId()).isEqualTo(userId);
+            assertThat(saved.roadmapId()).isEqualTo("ai-engineer");
+            assertThat(saved.reviewedCards()).isEqualTo(2);
+            assertThat(saved.durationMs()).isBetween(29_000L, 60_000L);
+            assertThat(saved.endedAt()).isAfter(saved.startedAt());
+        });
+        // Consommée : une seule fois.
+        record(Map.of("sessionId", id)).andExpect(status().isNotFound());
     }
 
     @Test
-    void invalidMeasuresAreRefused() throws Exception {
-        record(Map.of("reviewedCards", 0, "durationMs", 45_000)).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.reviewedCards").exists());
-        record(Map.of("reviewedCards", 3)).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.durationMs").exists());
-        record(Map.of("reviewedCards", 3, "durationMs", 5L * 3600 * 1000)).andExpect(status().isBadRequest());
+    void aSessionCanOnlyBeRecordedByItsLearnerBeforeItExpires() throws Exception {
+        progress.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now()));
+        String id = due("").get("sessionId").asText();
+        MvcResult other = Accounts.register(mvc, mailer, "other@example.com", "secret123456");
+        mvc.perform(post("/api/reviews/sessions").cookie(Sessions.cookie(Sessions.token(other)))
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("sessionId", id))))
+                .andExpect(status().isNotFound());
+        // Expirée (REVIEW_SESSION_MAX_DURATION dépassée) : refusée.
+        mongo.updateFirst(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(id)),
+                new org.springframework.data.mongodb.core.query.Update()
+                        .set("expiresAt", Instant.now().minusSeconds(1)), ReviewSessionStart.class);
+        record(Map.of("sessionId", id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void invalidRequestsAreRefused() throws Exception {
+        record(Map.of()).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.sessionId").exists());
+        record(Map.of("sessionId", "x".repeat(65))).andExpect(status().isBadRequest());
+        record(Map.of("sessionId", "unknown")).andExpect(status().isNotFound());
         mvc.perform(post("/api/reviews/sessions").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"reviewedCards\":3,\"durationMs\":45000}")).andExpect(status().isUnauthorized());
+                .content("{\"sessionId\":\"abc\"}")).andExpect(status().isUnauthorized());
         assertThat(mongo.findAll(ReviewSession.class)).isEmpty();
     }
 
@@ -156,6 +198,11 @@ class ReviewSessionIntegrationTest {
                 .andExpect(jsonPath("$.learners").value(ReviewTiming.MIN_LEARNERS))
                 .andExpect(jsonPath("$.medianSecondsPerCard").value(14.0))
                 .andExpect(jsonPath("$.targetSessions").value(ReviewTiming.MIN_SESSIONS))
-                .andExpect(jsonPath("$.targetSessionsWithinTarget").value(ReviewTiming.MIN_SESSIONS));
+                .andExpect(jsonPath("$.targetSessionsWithinTarget").value(ReviewTiming.MIN_SESSIONS))
+                // Story #126 : seuils appliqués et plafond suggéré par les données, pour les revoir.
+                .andExpect(jsonPath("$.thresholds.minSessions").value(ReviewTiming.MIN_SESSIONS))
+                .andExpect(jsonPath("$.thresholds.minLearners").value(ReviewTiming.MIN_LEARNERS))
+                .andExpect(jsonPath("$.thresholds.maxSecondsPerCard").value(ReviewTiming.MAX_SECONDS_PER_CARD))
+                .andExpect(jsonPath("$.suggestedMaxSecondsPerCard").value(14.0));
     }
 }

@@ -18,9 +18,9 @@ import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, staticCl
 const warnings = []
 // Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
 // Story #116 : catalogues JSON src/locales/<écran>/{en,fr}.json (importés par src/*Messages.js).
-const LAZY_CATALOGS = ['admin', 'learning', 'exam', 'account', 'styleguide'].flatMap((d) => ['en', 'fr'].map((l) => `src/locales/${d}/${l}.json`))
+const LAZY_CATALOGS = ['admin', 'learning', 'exam', 'account', 'styleguide', 'dashboard'].flatMap((d) => ['en', 'fr'].map((l) => `src/locales/${d}/${l}.json`))
 // Story #122 : textes français (langue inactive par défaut), chargés à la demande, jamais dans l'entrée ni la page de cours.
-const FRENCH_CATALOGS = ['src/locales/fr.json', ...['admin', 'learning', 'exam', 'account', 'styleguide'].map((d) => `src/locales/${d}/fr.json`)]
+const FRENCH_CATALOGS = ['src/locales/fr.json', ...['admin', 'learning', 'exam', 'account', 'styleguide', 'dashboard'].map((d) => `src/locales/${d}/fr.json`)]
 /** Textes assez longs pour être caractéristiques (les plus courts, « Save »…, existent aussi ailleurs). */
 function lazyTexts(file) {
   return Object.values(JSON.parse(readFileSync(file, 'utf8')))

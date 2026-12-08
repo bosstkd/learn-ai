@@ -111,6 +111,8 @@ public enum ErrorCode {
     FLASHCARD_NOT_FOUND("Flashcard not found."),
     FLASHCARD_NOT_IN_DECK("Validate this course to add its flashcards to your deck."),
     FLASHCARD_NOT_DUE("This flashcard is not due yet."),
+    /** Story #126 : séance de révision inconnue, déjà enregistrée ou trop ancienne. */
+    REVIEW_SESSION_NOT_FOUND("No review session to record."),
     FLASHCARD_INVALID_RATING("Invalid rating."),
     FLASHCARD_RATING_CHOICES("Choose AGAIN, HARD, GOOD or EASY."),
 

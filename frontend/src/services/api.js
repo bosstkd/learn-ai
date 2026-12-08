@@ -251,7 +251,44 @@ export function saveCourseProgress(courseId, section, scroll = null, anchor = nu
     if (anchor.blockKey) body.blockKey = anchor.blockKey
     body.blockOffset = anchor.blockOffset ?? 0
   }
-  return request(`progress/${encodeURIComponent(courseId)}`, { method: 'PUT', body: JSON.stringify(body) })
+  return request(`progress/${encodeURIComponent(courseId)}`, {
+    method: 'PUT', body: JSON.stringify(body), headers: viewHeaders()
+  })
+}
+
+/**
+ * Story #126 : identifiant de l'ONGLET (sessionStorage, gardé au rechargement), envoyé avec les sections affichées
+ * et le démarrage d'un rappel « livre fermé » : le serveur sait si la section est ouverte dans un AUTRE onglet.
+ */
+export const VIEW_ID_HEADER = 'X-View-Id'
+const VIEW_ID_STORAGE_KEY = 'learnai.viewId'
+
+export function viewId() {
+  try {
+    let id = sessionStorage.getItem(VIEW_ID_STORAGE_KEY)
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id ?? '')) {
+      id = globalThis.crypto?.randomUUID?.() ?? `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+      sessionStorage.setItem(VIEW_ID_STORAGE_KEY, id)
+    }
+    return id
+  } catch {
+    return null
+  }
+}
+
+function viewHeaders() {
+  const id = viewId()
+  return id ? { [VIEW_ID_HEADER]: id } : {}
+}
+
+/**
+ * Story #126 : l'onglet quitte le cours (page fermée ou autre page) : il n'affiche plus de section. `keepalive`
+ * pour partir aussi pendant la fermeture de la page ; échec ignoré.
+ */
+export function leaveCourseView(courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}/view`, {
+    method: 'DELETE', headers: viewHeaders(), keepalive: true
+  })
 }
 
 /**
@@ -381,13 +418,12 @@ function timeZoneHeaders() {
  * pas validé.
  */
 /**
- * Story #125 : durée d'une séance de révision terminée, mesurée dans le navigateur et enregistrée côté serveur
- * (calibrage du budget par carte) : {reviewedCards, verifiedCards, durationMs, secondsPerCard}.
+ * Story #125/#126 : séance de révision terminée, enregistrée côté serveur (calibrage du budget par carte). La séance
+ * est ouverte par `getDueFlashcards` (`sessionId`) ; durée et nombre de notes sont MESURÉS PAR LE SERVEUR :
+ * {reviewedCards, verifiedCards, durationMs, secondsPerCard}.
  */
-export function recordReviewSession(reviewedCards, durationMs, roadmapId) {
-  const body = { reviewedCards, durationMs: Math.round(durationMs) }
-  if (roadmapId) body.roadmapId = roadmapId
-  return request('reviews/sessions', { method: 'POST', body: JSON.stringify(body) })
+export function recordReviewSession(sessionId) {
+  return request('reviews/sessions', { method: 'POST', body: JSON.stringify({ sessionId }) })
 }
 
 export function reviewFlashcard(cardId, rating) {
@@ -417,12 +453,14 @@ export function answerSectionRecall(courseId, section, questionId, answer) {
 }
 
 /**
- * Story #125 : démarre le rappel « livre fermé » de la section ({courseId, section, startedAt}). Le serveur ne compte
- * une réponse « livre fermé » que si la section n'est pas réaffichée ensuite (même dans un autre onglet).
+ * Story #125 : démarre le rappel « livre fermé » de la section ({courseId, section, startedAt, closedBook,
+ * openElsewhere}). Le serveur ne compte une réponse « livre fermé » que si la section n'est pas réaffichée ensuite
+ * (même dans un autre onglet), si le cours n'est pas relu par l'API, et (story #126) si aucun autre onglet ne
+ * l'affiche au démarrage (`openElsewhere`).
  */
 export function startSectionRecall(courseId, section) {
   return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall/start`, {
-    method: 'POST'
+    method: 'POST', headers: viewHeaders()
   })
 }
 

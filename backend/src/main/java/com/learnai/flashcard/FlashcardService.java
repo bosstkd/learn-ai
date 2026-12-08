@@ -43,12 +43,14 @@ public class FlashcardService {
     private final FlashcardStateBackups backups;
 
     private final LearningActivity activity;
+    private final ReviewSessions sessions;
 
     public FlashcardService(FlashcardRepository cards, ReviewStateRepository states, FlashcardRoadmapState deck,
                             RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones,
                             NewCardQuota quota, FlashcardStateBackups backups,
-                            LearningActivity activity) {
+                            LearningActivity activity, ReviewSessions sessions) {
         this.activity = activity;
+        this.sessions = sessions;
         this.quota = quota;
         this.backups = backups;
         this.cards = cards;
@@ -151,6 +153,7 @@ public class FlashcardService {
         }
         backups.save(updated); // story #100 : copie de secours (déploiement progressif)
         activity.record(userId, ActivityKind.FLASHCARD_REVIEW, zone); // story #29 : jour d'apprentissage
+        sessions.countRating(userId, now); // story #126 : notes et durée des séances comptées par le serveur
         boolean repeatToday = updated.isRepeat(now);
         DueFlashcards.CardView again = repeatToday
                 ? DueFlashcards.CardView.of(card, updated, courseTitle(roadmap, card.courseId()), now) : null;

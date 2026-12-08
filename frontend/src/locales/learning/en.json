@@ -49,6 +49,7 @@
   "recall.required": "Answer or skip the quick quiz before moving on to the next section.",
   "recall.closedBook": "The section will be hidden while you answer, so that you answer from memory.",
   "recall.openBook": "Correct, but the section was visible again (for example in another tab), so this answer does not count as recalled from memory.",
+  "recall.openElsewhere": "This section is still open in another tab, so your answers will not count as recalled from memory. Close the other tab before your next quiz.",
   "recall.start": "Start the quiz",
   "recall.sectionHidden": "The section is hidden until you have answered every question.",
   "course.sectionHidden": "Section hidden: answer the quick quiz below from memory. It will reappear once you have answered.",

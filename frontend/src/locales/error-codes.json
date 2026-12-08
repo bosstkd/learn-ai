@@ -301,6 +301,10 @@
     "message" : "This flashcard is not due yet.",
     "params" : [ ]
   }, {
+    "code" : "REVIEW_SESSION_NOT_FOUND",
+    "message" : "No review session to record.",
+    "params" : [ ]
+  }, {
     "code" : "FLASHCARD_INVALID_RATING",
     "message" : "Invalid rating.",
     "params" : [ ]

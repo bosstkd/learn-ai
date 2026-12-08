@@ -225,6 +225,12 @@ app:
     # et durée pendant laquelle chaque instance réutilise le calibrage calculé.
     timing-window: ${REVIEW_TIMING_WINDOW:P30D}
     timing-cache-ttl: ${REVIEW_TIMING_CACHE_TTL:PT10M}
+    # Story #126 : seuils du calibrage (valeurs de départ, à revoir avec les données réelles : voir l'écran Admin)
+    timing-min-sessions: ${REVIEW_TIMING_MIN_SESSIONS:20}
+    timing-min-learners: ${REVIEW_TIMING_MIN_LEARNERS:5}
+    timing-max-seconds-per-card: ${REVIEW_TIMING_MAX_SECONDS_PER_CARD:300}
+    # Story #126 : séance de révision ouverte par le serveur (durée mesurée côté serveur), oubliée après ce délai
+    session-max-duration: ${REVIEW_SESSION_MAX_DURATION:PT4H}
   time-zones:
     # Story #113 : journal des jours d'apprentissage : le fuseau de l'apprenant lu en base est réutilisé pendant
     # ce délai par chaque instance (pas de lecture supplémentaire à chaque action ; PT0S = lecture à chaque fois).

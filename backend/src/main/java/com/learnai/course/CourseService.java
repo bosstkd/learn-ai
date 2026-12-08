@@ -5,7 +5,9 @@ import com.learnai.roadmap.RoadmapResponse.CourseView;
 import com.learnai.roadmap.RoadmapResponse.StepView;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
+import java.time.Clock;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -24,10 +26,15 @@ public class CourseService {
     private final MongoTemplate mongo;
     private final LearnerCoursePositions positions;
     private final OnlineCourseReviews onlineReviews;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
 
     public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
                          CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo,
-                         LearnerCoursePositions positions, OnlineCourseReviews onlineReviews) {
+                         LearnerCoursePositions positions, OnlineCourseReviews onlineReviews,
+                         ApplicationEventPublisher events, Clock clock) {
+        this.events = events;
+        this.clock = clock;
         this.onlineReviews = onlineReviews;
         this.positions = positions;
         this.reviews = reviews;
@@ -53,6 +60,8 @@ public class CourseService {
             content[0] = contentRepository.findById(id).orElse(null);
             return content[0] == null ? List.of() : content[0].getSections();
         });
+        // Story #126 : contenu envoyé (interface ou appel direct) => un rappel « livre fermé » démarré ne l'est plus.
+        events.publishEvent(new CourseContentServed(userId, courseId, clock.instant()));
         return response.withReadSections(readingService.readSections(userId, courseId))
                 .withReview(reviewOf(courseId, content[0]))
                 .withLessonSummary(content[0] == null ? List.of() : content[0].getLessonSummary())
@@ -78,6 +87,7 @@ public class CourseService {
         AccessibleCourse access = requireAccessible(roadmapService.roadmapForCourse(userId, courseId), courseId);
         CourseView course = access.course();
         Document content = takeawaysOf(course.id());
+        events.publishEvent(new CourseContentServed(userId, courseId, clock.instant()));
         return new CourseTakeaways(course.id(), access.step().id(), access.step().title(), course.order(),
                 course.title(), course.status(),
                 content == null ? List.of() : takeaways(content.getList("sections", Document.class, List.of())),

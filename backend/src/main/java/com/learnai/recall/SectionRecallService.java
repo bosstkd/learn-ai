@@ -113,9 +113,23 @@ public class SectionRecallService {
      * que le quiz. Les réponses suivantes ne comptent « livre fermé » que si la section n'est pas réaffichée.
      */
     public ClosedBookStart start(String userId, String courseId, int order) {
+        return start(userId, courseId, order, null);
+    }
+
+    /**
+     * Story #126 : démarrage depuis l'onglet {@code viewId} ; si la section est encore ouverte dans un autre onglet
+     * (ou l'onglet est inconnu), les réponses ne compteront pas « livre fermé ».
+     */
+    public ClosedBookStart start(String userId, String courseId, int order, String viewId) {
         requireSection(userId, courseId, order);
-        ClosedBookSession session = closedBook.start(userId, courseId, order);
-        return new ClosedBookStart(courseId, order, session.startedAt());
+        ClosedBookSessions.Started started = closedBook.start(userId, courseId, order, viewId);
+        return new ClosedBookStart(courseId, order, started.session().startedAt(), started.closedBook(),
+                started.openElsewhere());
+    }
+
+    /** Story #126 : l'onglet {@code viewId} quitte le cours (aucun contrôle d'accès : supprime seulement sa trace). */
+    public void leave(String userId, String courseId, String viewId) {
+        closedBook.leave(userId, courseId, viewId);
     }
 
     /**

@@ -43,15 +43,15 @@ describe('charter style lint (story #120)', () => {
     expect(found).toEqual(NATIVE_BUTTONS)
   })
 
-  // Story #124 : les champs passent par UiField (liste déroulante, zone de texte, code) ; seul reste natif le sélecteur
-  // de roadmap (hors formulaire, sans libellé visible propre à la charte) ; plus de classe .admin-control.
-  it('every select and textarea of the screens is a UiField, apart from the roadmap selector', () => {
+  // Story #124/#126 : les champs passent par UiField (liste déroulante, zone de texte, code), sélecteur de roadmap
+  // compris (story #126) ; plus de classe .admin-control.
+  it('every select and textarea of the screens is a UiField, the roadmap selector included', () => {
     const found = {}
     for (const file of globSync('src/{views,components}/*.vue', { cwd: FRONTEND }).concat('src/App.vue')) {
       const count = (readFileSync(join(FRONTEND, file), 'utf8').match(/<(select|textarea)\b/g) ?? []).length
       if (count) found[file] = count
     }
-    expect(found).toEqual({ 'src/views/RoadmapView.vue': 1 })
+    expect(found).toEqual({})
     const sources = globSync('src/**/*.{vue,css}', { cwd: FRONTEND }).map((file) => readFileSync(join(FRONTEND, file), 'utf8'))
     expect(sources.filter((code) => code.includes('admin-control'))).toEqual([])
   })

@@ -21,6 +21,16 @@
       <p v-if="timing.medianSecondsPerCard !== null" data-test="review-timing-median">
         {{ t('admin.reviewTiming.median', { median: decimal(timing.medianSecondsPerCard), p90: decimal(timing.p90SecondsPerCard) }) }}
       </p>
+      <!-- Story #126 : seuils appliqués (configurables) et plafond suggéré par les données, pour les revoir. -->
+      <p v-if="timing.thresholds" data-test="review-timing-thresholds">
+        {{ t('admin.reviewTiming.thresholds', {
+          sessions: formatNumber(timing.thresholds.minSessions), learners: formatNumber(timing.thresholds.minLearners),
+          max: formatNumber(timing.thresholds.maxSecondsPerCard)
+        }) }}
+      </p>
+      <p v-if="timing.suggestedMaxSecondsPerCard != null" data-test="review-timing-suggested-max">
+        {{ t('admin.reviewTiming.suggestedMax', { suggested: decimal(timing.suggestedMaxSecondsPerCard) }) }}
+      </p>
       <p v-if="timing.targetSessions > 0" data-test="review-timing-target">
         {{ t('admin.reviewTiming.target', {
           cards: REVIEW_SESSION_TARGET.cards, minutes: REVIEW_SESSION_TARGET.minutes,

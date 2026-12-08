@@ -269,7 +269,10 @@ async function saveSection(courseId, order, scroll = null, anchor = null) {
   }
 }
 
-watch(() => route.params.courseId, (id) => id && load(), { immediate: true })
+watch(() => route.params.courseId, (id, previous) => {
+  if (previous && previous !== id) leaveView(previous)
+  if (id) load()
+}, { immediate: true })
 watch(() => [course.value?.id, current.value?.order], ([courseId, order], previous) => {
   if (!courseId || order === undefined) return
   if (previous && previous[0] === courseId && previous[1] === order) return
@@ -364,13 +367,25 @@ function flushScroll() {
   }
 }
 
+// Story #126 : l'onglet quitte le cours => le serveur oublie la section qu'il affichait (rappel « livre fermé » :
+// une section ouverte dans un AUTRE onglet au démarrage n'est pas « livre fermé »). Échec ignoré.
+function leaveView(courseId = course.value?.id) {
+  if (courseId) api.leaveCourseView(courseId).catch(() => {})
+}
+
+function onPageHide() {
+  flushScroll()
+  leaveView()
+}
+
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('pagehide', flushScroll)
+  window.addEventListener('pagehide', onPageHide)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('pagehide', flushScroll)
+  window.removeEventListener('pagehide', onPageHide)
   flushScroll() // quitter la page enregistre la dernière position
+  leaveView()
 })
 </script>

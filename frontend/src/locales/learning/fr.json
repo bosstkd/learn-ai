@@ -49,6 +49,7 @@
   "recall.required": "Répondez au quiz éclair ou passez-le avant d'aller à la section suivante.",
   "recall.closedBook": "La section sera masquée pendant que vous répondez, pour que vous répondiez de mémoire.",
   "recall.openBook": "Bonne réponse, mais la section était de nouveau visible (par exemple dans un autre onglet) : cette réponse ne compte pas comme un rappel de mémoire.",
+  "recall.openElsewhere": "Cette section est encore ouverte dans un autre onglet : vos réponses ne compteront pas comme données de mémoire. Fermez l'autre onglet avant votre prochain quiz.",
   "recall.start": "Commencer le quiz",
   "recall.sectionHidden": "La section reste masquée jusqu'à ce que vous ayez répondu à toutes les questions.",
   "course.sectionHidden": "Section masquée : répondez de mémoire au quiz éclair ci-dessous. Elle réapparaîtra une fois vos réponses données.",

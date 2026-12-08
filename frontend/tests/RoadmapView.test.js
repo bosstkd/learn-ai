@@ -254,6 +254,9 @@ describe('RoadmapView — roadmap selector and refused session', () => {
     const { wrapper } = await openRoadmap()
 
     const select = wrapper.get('[data-test="roadmap-select"]')
+    // Story #126 : champ de la charte (UiField), libellé visible relié au select.
+    expect(select.classes()).toContain('ui-field-control')
+    expect(wrapper.get('.roadmap-picker label').attributes('for')).toBe(select.attributes('id'))
     expect(select.findAll('option').map((o) => o.text())).toEqual(['AI Engineer Roadmap', 'Data Roadmap'])
     await select.setValue('data')
     await flushPromises()

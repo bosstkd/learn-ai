@@ -288,10 +288,11 @@ describe('FlashcardReviewView', () => {
     expect(wrapper.get('[data-test="reviews-summary"]').text()).toBe('Well done: you reviewed 20 cards today.')
     expect(wrapper.get('[data-test="reviews-duration"]').text()).toBe('Session time: 8 min 00 s.')
     expect(wrapper.find('[data-test="reviews-estimate"]').exists()).toBe(false)
-    // Story #125 : la durée mesurée est enregistrée côté serveur (une fois, à la fin de la séance).
+    // Story #125/#126 : la séance ouverte par le serveur est enregistrée une fois, à la fin ; le navigateur ne
+    // déclare ni durée ni nombre de cartes (mesurés par le serveur).
     const sessions = posts.filter(([url]) => url === '/api/reviews/sessions')
     expect(sessions).toHaveLength(1)
-    expect(JSON.parse(sessions[0][1].body)).toEqual({ reviewedCards: 20, durationMs: 480_000 })
+    expect(JSON.parse(sessions[0][1].body)).toEqual({ sessionId: 'session-1' })
   })
 
   it('estimates the session with the budget per card measured by the server (story #125)', async () => {
@@ -300,6 +301,21 @@ describe('FlashcardReviewView', () => {
     })))
     const { wrapper } = await openReviews()
     expect(wrapper.get('[data-test="reviews-estimate"]').text()).toBe('20 cards to review: about 14 min.')
+  })
+
+  it('records nothing when the server opened no session', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleFlashcards({ sessionId: null })))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: 'python-basics:types', rating: 'GOOD', repeatToday: false, card: null }))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: 'python-basics:range', rating: 'GOOD', repeatToday: false, card: null }))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ flashcardsDue: 0 })))
+    const { wrapper } = await openReviews()
+    for (let i = 0; i < 2; i += 1) {
+      await wrapper.get('[data-test="show-answer"]').trigger('click')
+      await wrapper.get('[data-test="rate-good"]').trigger('click')
+      await flushPromises()
+    }
+    expect(wrapper.find('[data-test="reviews-summary"]').exists()).toBe(true)
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/reviews/sessions')).toHaveLength(0)
   })
 
   it('does not record a session in which no card was rated', async () => {

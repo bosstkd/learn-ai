@@ -213,6 +213,8 @@ export function sampleFlashcards(overrides = {}) {
     validatedCourses: 2,
     secondsPerCard: 25,
     secondsPerCardMeasured: false,
+    // Story #126 : séance ouverte par le serveur (durée mesurée côté serveur).
+    sessionId: 'session-1',
     newLaterCount: 0,
     newPerDay: 20,
     cards: [

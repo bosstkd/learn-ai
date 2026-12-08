@@ -194,9 +194,15 @@ public class ProgressService {
      */
     public CourseResume recordSection(String userId, String courseId, int section, Integer scroll,
                                       ReadingAnchor anchor) {
+        return recordSection(userId, courseId, section, scroll, anchor, null);
+    }
+
+    /** Comme ci-dessus, depuis l'onglet {@code viewId} (story #126 : rappel « livre fermé »). */
+    public CourseResume recordSection(String userId, String courseId, int section, Integer scroll,
+                                      ReadingAnchor anchor, String viewId) {
         RoadmapResponse roadmap = roadmapService.roadmapForCourse(userId, courseId);
         Status status = CourseService.requireAccessible(roadmap, courseId).course().status();
-        CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section);
+        CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section, viewId);
         CourseProgress previous;
         try {
             previous = upsertLastSection(userId, courseId, section, scroll, anchor);

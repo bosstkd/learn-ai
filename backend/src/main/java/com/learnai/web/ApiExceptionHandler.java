@@ -180,6 +180,7 @@ public class ApiExceptionHandler {
             com.learnai.course.SectionNotFoundException.class, CourseNotFoundException.class,
             PlacementQuestionnaireNotFoundException.class, PlacementNotFoundException.class,
             com.learnai.flashcard.FlashcardNotFoundException.class,
+            com.learnai.flashcard.ReviewSessionNotFoundException.class,
             com.learnai.recall.RecallQuestionNotFoundException.class})
     public ResponseEntity<ApiError> handleNotFound(CodedException e) {
         return respond(HttpStatus.NOT_FOUND, e);

@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.learnai.course.CourseViews;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,7 +30,9 @@ public class LearnerProgressController {
      */
     @PutMapping("/{courseId}")
     public CourseResume recordSection(@AuthenticationPrincipal String userId, @PathVariable String courseId,
-                                      @Valid @RequestBody SectionVisit visit) {
-        return progressService.recordSection(userId, courseId, visit.section(), visit.scroll(), visit.anchor());
+                                      @Valid @RequestBody SectionVisit visit,
+                                      @RequestHeader(value = CourseViews.HEADER, required = false) String viewId) {
+        return progressService.recordSection(userId, courseId, visit.section(), visit.scroll(), visit.anchor(),
+                CourseViews.normalize(viewId));
     }
 }

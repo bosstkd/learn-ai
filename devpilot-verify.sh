@@ -39,10 +39,14 @@ if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
   python3 "$ROOT/scripts/course-review.py" check --require-human
   echo "== Diffusion publique : vérification manuelle par lecteurs d'écran du bouton Copy exigée =="
   python3 "$ROOT/scripts/screen-reader-check.py" check --strict
+  echo "== Diffusion publique : jeu de captures de référence de la CI committé (job e2e) =="
+  python3 -I "$ROOT/scripts/ci-screenshots.py" check --strict
 else
   python3 "$ROOT/scripts/course-review.py" check
   # Story #111 : simple avertissement hors diffusion publique (vérification manuelle à consigner).
   python3 "$ROOT/scripts/screen-reader-check.py" check
+  # Story #126 : avertit tant que l'artefact e2e-screenshot-references-ci n'est pas relu et committé.
+  python3 -I "$ROOT/scripts/ci-screenshots.py" check
 fi
 
 echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="

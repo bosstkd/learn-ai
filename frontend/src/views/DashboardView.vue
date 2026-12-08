@@ -120,6 +120,7 @@
 </template>
 
 <script setup>
+import '../dashboardMessages'
 import { computed, onMounted, ref } from 'vue'
 import * as api from '../services/api'
 import UiAlert from '../components/ui/UiAlert.vue'

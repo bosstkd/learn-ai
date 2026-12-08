@@ -609,17 +609,24 @@ Corps : `{ "questionId": "s1-ecosystem", "answer": "b" }` (identifiant d'option,
 }
 ```
 
-- `closedBook` : la réponse a été donnée « livre fermé » d'après le SERVEUR : le rappel a été démarré (`POST .../recall/start`) et la section n'a pas été réaffichée depuis (`PUT /api/progress/{courseId}` sur cette section, y compris depuis un autre onglet), depuis moins d'une heure. Une bonne réponse « livre ouvert » (`closedBook: false`) est corrigée et enregistrée mais ne fait PAS avancer la flashcard (`review.scheduled` faux, `intervalDays`/`dueAt` null) ; une mauvaise réponse est toujours reportée (`AGAIN`). Chaque réponse enregistrée garde ce booléen.
+- `closedBook` : la réponse a été donnée « livre fermé » d'après le SERVEUR : le rappel a été démarré (`POST .../recall/start`) par un onglet identifié, aucun autre onglet n'affichait la section à ce moment, la section n'a pas été réaffichée depuis (`PUT /api/progress/{courseId}` sur cette section, y compris depuis un autre onglet) et le contenu du cours n'a pas été relu (`GET /api/courses/{courseId}` ou `/takeaways`, y compris par un appel direct), depuis moins d'une heure. Une bonne réponse « livre ouvert » (`closedBook: false`) est corrigée et enregistrée mais ne fait PAS avancer la flashcard (`review.scheduled` faux, `intervalDays`/`dueAt` null) ; une mauvaise réponse est toujours reportée (`AGAIN`). Chaque réponse enregistrée garde ce booléen.
 - `review.scheduled` : faux si rien n'a été reprogrammé (carte pas encore due et réponse juste, carte absente, révision simultanée, réponse juste « livre ouvert ») ; `intervalDays`/`dueAt` donnent alors l'échéance existante (ou null).
 - Erreurs : 400 `Invalid recall answer.` avec `errors.answer` (réponse vide, option inconnue, texte de plus de 200 caractères) ou `errors.questionId` (absent) ; 409 `This recall question is no longer current, please reload it.` (question qui n'est pas/plus rattachée à cette section) ; 400 `Invalid time zone.` ; mêmes 401/403/404 que `GET`. Rien n'est enregistré en cas d'erreur.
 
 ## POST /api/courses/{courseId}/sections/{n}/recall/start
 
-L'apprenant démarre le rappel « livre fermé » de la section (l'interface masque alors la section). Corps vide. Enregistre le démarrage (collection `section_recall_closed_book`, `_id` = `userId|courseId|section`, remplacé à chaque démarrage, supprimé automatiquement après 2 heures) ; toute section affichée ensuite (`PUT /api/progress/{courseId}` avec cette section, quel que soit l'onglet) le marque « exposé ». Mêmes 401/403/404 que `GET .../recall` ; cookie de session et jeton CSRF requis.
+L'apprenant démarre le rappel « livre fermé » de la section (l'interface masque alors la section). Corps vide. En-tête `X-View-Id` : identifiant de l'onglet (8 à 64 caractères `A-Z a-z 0-9 _ -`, gardé par l'interface dans `sessionStorage`). Enregistre le démarrage (collection `section_recall_closed_book`, `_id` = `userId|courseId|section`, remplacé à chaque démarrage, supprimé automatiquement après 2 heures) ; toute section affichée ensuite (`PUT /api/progress/{courseId}` avec cette section, quel que soit l'onglet) ou tout envoi du contenu du cours (`GET /api/courses/{courseId}` ou `/takeaways`) le marque « exposé ». Mêmes 401/403/404 que `GET .../recall` ; cookie de session et jeton CSRF requis.
 
 ```json
-{ "courseId": "python-basics", "section": 1, "startedAt": "2026-12-08T10:00:00Z" }
+{ "courseId": "python-basics", "section": 1, "startedAt": "2026-12-08T10:00:00Z", "closedBook": true, "openElsewhere": false }
 ```
+
+- `openElsewhere` : un AUTRE onglet (autre `X-View-Id`) affiche cette section depuis moins d'une heure : les réponses ne compteront pas « livre fermé » (`closedBook: false`).
+- `closedBook` : faux si `openElsewhere`, ou si l'en-tête `X-View-Id` est absent ou invalide (onglet inconnu).
+
+## DELETE /api/courses/{courseId}/view
+
+L'onglet identifié par l'en-tête `X-View-Id` quitte le cours (page fermée ou autre page) : le serveur oublie la section qu'il affichait (collection `section_recall_views`). 204 dans tous les cas (en-tête absent ou invalide : rien n'est fait). Cookie de session et jeton CSRF requis ; envoyé avec `keepalive` par l'interface.
 
 ## POST /api/courses/{courseId}/sections/{n}/recall/skip
 
@@ -855,15 +862,18 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-t
 
 - `secondsPerCard` / `secondsPerCardMeasured` : budget de temps par carte utilisé pour estimer la durée de la séance. Tant que les séances enregistrées (`POST /api/reviews/sessions`) sont trop peu nombreuses (moins de 20 séances prouvées de 5 apprenants, sur `REVIEW_TIMING_WINDOW`), c'est l'hypothèse de 25 s (`secondsPerCardMeasured: false`) ; ensuite la médiane mesurée, arrondie à la seconde supérieure.
 
+- `sessionId` : séance de révision OUVERTE par le serveur avec ce paquet (null si le paquet est vide) : à renvoyer à `POST /api/reviews/sessions` en fin de séance. Heure de début = heure du serveur ; chaque révision enregistrée ensuite (`POST /api/reviews/{cardId}`) y est comptée. Séance oubliée après `REVIEW_SESSION_MAX_DURATION` (4 h).
+
 ## POST /api/reviews/sessions
 
-Enregistre la durée d'une séance de révision TERMINÉE, mesurée dans le navigateur (du premier recto affiché à la dernière note). Corps : `{ "roadmapId": "ai-engineer", "reviewedCards": 20, "durationMs": 480000 }` (`roadmapId` facultatif ; `reviewedCards` 1 à 1000 = notes données, répétitions du jour comprises ; `durationMs` 1 s à 4 h). Le serveur compte les cartes de l'apprenant dont une révision a été enregistrée pendant la séance (`verifiedCards`, au plus `reviewedCards`) : une séance sans révision enregistrée est gardée mais ignorée par le calibrage. Collection `flashcard_review_sessions`. Cookie de session et jeton CSRF requis.
+Enregistre une séance de révision TERMINÉE. Corps : `{ "sessionId": "…" }` (obtenu de `GET /api/reviews/due` ; tout autre champ est ignoré). Durée et nombre de notes sont MESURÉS PAR LE SERVEUR : du démarrage de la séance à la dernière révision enregistrée, notes enregistrées pendant la séance (répétitions du jour comprises) ; `verifiedCards` = cartes distinctes révisées pendant la séance. La séance est consommée (une seule fois). Séance sans note : rien d'enregistré (`reviewedCards` 0). Collection `flashcard_review_sessions`. Cookie de session et jeton CSRF requis.
 
 | Code | Cas | Corps |
 |---|---|---|
 | 201 | Séance enregistrée | `{ "reviewedCards": 20, "verifiedCards": 20, "durationMs": 480000, "secondsPerCard": 25 }` (`secondsPerCard` = budget actuel) |
-| 400 | Valeur absente ou hors bornes | `{ "code": "VALIDATION_FAILED", "errors": { "durationMs": "Duration must be between 1 second and 4 hours." } }` |
+| 400 | `sessionId` absent ou trop long (> 64) | `{ "code": "VALIDATION_FAILED", "errors": { "sessionId": "Session id is required." } }` |
 | 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+| 404 | Séance inconnue, d'un autre apprenant, déjà enregistrée ou expirée | `{ "code": "REVIEW_SESSION_NOT_FOUND", "message": "No review session to record.", "errors": {} }` |
 
 ## GET /api/admin/review-timing
 
@@ -873,12 +883,17 @@ Administrateurs seulement (403 sinon). Durées mesurées des séances de la fen�
 {
   "secondsPerCard": 18, "measured": true, "sessions": 21, "learners": 5, "cards": 410,
   "medianSecondsPerCard": 17.5, "p90SecondsPerCard": 31.0,
-  "targetSessions": 20, "targetSessionsWithinTarget": 15, "ignoredSessions": 2, "since": "2026-11-08T10:00:00Z"
+  "targetSessions": 20, "targetSessionsWithinTarget": 15, "ignoredSessions": 2, "since": "2026-11-08T10:00:00Z",
+  "thresholds": { "minSessions": 20, "minLearners": 5, "maxSecondsPerCard": 300 },
+  "suggestedMaxSecondsPerCard": 86.5
 }
 ```
 
+- `thresholds` : seuils appliqués (`REVIEW_TIMING_MIN_SESSIONS`, `REVIEW_TIMING_MIN_LEARNERS`, `REVIEW_TIMING_MAX_SECONDS_PER_CARD`).
+- `suggestedMaxSecondsPerCard` : plafond par carte suggéré par les mesures (barrière haute Q3 + 3 x IQR des séances prouvées, y compris celles écartées par le plafond actuel) ; null tant qu'il y a moins de `minSessions` séances prouvées.
+
 - `targetSessions` : séances d'au moins 20 cartes ; `targetSessionsWithinTarget` : celles terminées en moins de 10 minutes (objectif « 20 cartes en moins de 10 minutes » vérifié sur de vrais apprenants).
-- `ignoredSessions` : séances écartées (aucune révision enregistrée pendant la séance, ou plus de 300 s par carte : onglet abandonné).
+- `ignoredSessions` : séances écartées (aucune révision enregistrée pendant la séance, ou plus de `maxSecondsPerCard` s par carte : onglet abandonné).
 
 ## POST /api/reviews/{cardId}
 

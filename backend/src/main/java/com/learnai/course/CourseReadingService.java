@@ -52,6 +52,11 @@ public class CourseReadingService {
      * @throws SectionNotFoundException le cours n'a pas cette section
      */
     public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order) {
+        return markReadOfAccessibleCourse(userId, courseId, order, null);
+    }
+
+    /** Comme {@link #markReadOfAccessibleCourse(String, String, int)}, depuis l'onglet {@code viewId} (story #126). */
+    public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order, String viewId) {
         List<CourseSection> sections = sectionsOf(courseId);
         if (sections.stream().noneMatch(s -> s.order() == order)) {
             throw new SectionNotFoundException();
@@ -64,7 +69,7 @@ public class CourseReadingService {
         }
         // Story #125 : section affichée (dans n'importe quel onglet) => un rappel « livre fermé » en cours sur
         // cette section ne l'est plus.
-        events.publishEvent(new SectionDisplayed(userId, courseId, order, clock.instant()));
+        events.publishEvent(new SectionDisplayed(userId, courseId, order, clock.instant(), viewId));
         return progress(courseId, sections, saved.readSections());
     }
 
