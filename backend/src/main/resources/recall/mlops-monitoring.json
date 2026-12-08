@@ -1,0 +1,137 @@
+{
+  "courseId": "mlops-monitoring",
+  "questions": [
+    {
+      "id": "s1-data-layer",
+      "section": 1,
+      "prompt": "In the layered view of monitoring, which layer checks whether inputs look like the training data?",
+      "options": [
+        {
+          "id": "a",
+          "label": "System health"
+        },
+        {
+          "id": "b",
+          "label": "Data"
+        },
+        {
+          "id": "c",
+          "label": "Model outputs"
+        },
+        {
+          "id": "d",
+          "label": "Business metrics"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The data layer compares production inputs with the training data, between system health and model outputs."
+    },
+    {
+      "id": "s1-problems-appear-top-layer",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Problems usually show up first in business and quality metrics, before the lower monitoring layers.",
+      "correctOptionId": "false",
+      "explanation": "Problems usually appear in the lower layers first, which gives time to act before users or revenue are affected."
+    },
+    {
+      "id": "s2-categorical-drift",
+      "section": 2,
+      "prompt": "What should you watch for in categorical features when detecting drift?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The mean and standard deviation"
+        },
+        {
+          "id": "b",
+          "label": "The largest gap between cumulative curves"
+        },
+        {
+          "id": "c",
+          "label": "The p95 latency of each request"
+        },
+        {
+          "id": "d",
+          "label": "New, unseen categories"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "For categorical features, compare category frequencies and watch for new, unseen categories."
+    },
+    {
+      "id": "s2-reference-window",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Drift detection usually compares a reference distribution, such as the training data, with a recent production window.",
+      "correctOptionId": "true",
+      "explanation": "The reference is usually the training or validation data and the production window covers recent requests, for example the last day."
+    },
+    {
+      "id": "s3-proxy-metric",
+      "section": 3,
+      "prompt": "Which signal is an example of a proxy metric for quality in production?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The click-through rate"
+        },
+        {
+          "id": "b",
+          "label": "The delayed AUC"
+        },
+        {
+          "id": "c",
+          "label": "A PSI drift score per feature"
+        },
+        {
+          "id": "d",
+          "label": "The model version in the logs"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Proxy metrics are faster signals such as click-through rate, user corrections or complaint rates, used while true labels are delayed."
+    },
+    {
+      "id": "s3-judge-calibrated",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Scores given by an LLM acting as a judge should be calibrated against human ratings.",
+      "correctOptionId": "true",
+      "explanation": "The section describes LLM-as-a-judge scoring against a rubric, calibrated against human ratings."
+    },
+    {
+      "id": "s4-service-alert-metric",
+      "section": 4,
+      "prompt": "Which metric belongs to the service group of dashboards and alerts?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The drift score per feature"
+        },
+        {
+          "id": "b",
+          "label": "The delayed accuracy"
+        },
+        {
+          "id": "c",
+          "label": "The p95 latency"
+        },
+        {
+          "id": "d",
+          "label": "The share of user feedback"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Service metrics cover p95 latency, error rate, throughput and saturation; drift and accuracy belong to other groups."
+    },
+    {
+      "id": "s4-only-retrain",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "When monitoring detects a quality drop, the only correct response is to retrain the model on recent data.",
+      "correctOptionId": "false",
+      "explanation": "The response may also be to fix a broken pipeline or to roll back to the previous model version in the registry."
+    }
+  ]
+}

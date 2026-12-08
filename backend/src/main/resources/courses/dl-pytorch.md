@@ -1,5 +1,12 @@
 # Training with PyTorch
 
+### Lesson summary
+
+- Tensors are multidimensional arrays that can run on a GPU.
+- Autograd records operations and computes gradients with `backward()`.
+- Models subclass `nn.Module`, and optimisers update their parameters.
+- The training loop repeats forward pass, loss, backward pass and optimiser step.
+
 ## Tensors
 
 **PyTorch** is the most widely used deep learning framework in research and industry. Its core data

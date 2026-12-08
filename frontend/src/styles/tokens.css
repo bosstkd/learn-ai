@@ -1,0 +1,165 @@
+/*
+  Charte visuelle de learn AI (story #119) : SEULE source des couleurs, de la typographie, des espacements, des rayons
+  et des ombres des composants de base (src/components/ui/) et de la page de référence /styleguide.
+  Contrastes (WCAG AA, vérifiés par axe-core dans e2e/tests/styleguide.spec.mjs) :
+  - texte courant --color-text / --color-text-muted sur --color-surface et --color-background >= 4,5:1 ;
+  - texte blanc sur --color-primary, --color-primary-hover, --color-secondary, --color-success, --color-error >= 4,5:1 ;
+  - texte « -strong » sur le fond « -soft » de la même famille >= 4,5:1 (badges, alertes).
+  Toute nouvelle couleur de texte doit garder ces rapports. Aucune bibliothèque d'interface (Vuetify…) : CSS natif.
+*/
+:root {
+  /* Palette : primaire (bleu), secondaire (sarcelle), neutres, succès, alerte, erreur, information. */
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e3a8a;
+  --color-primary-soft: #dbeafe;
+  --color-primary-strong: #1e3a8a;
+  --color-secondary: #0f766e;
+  --color-secondary-hover: #115e59;
+  --color-secondary-soft: #ccfbf1;
+  --color-secondary-strong: #134e4a;
+  --color-neutral-0: #ffffff;
+  --color-neutral-50: #f5f7fb;
+  --color-neutral-100: #eef2f7;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1f2937;
+  --color-neutral-900: #0f172a;
+  --color-success: #15803d;
+  --color-success-hover: #166534;
+  --color-success-soft: #dcfce7;
+  --color-success-strong: #14532d;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
+  --color-warning-strong: #7a3a05;
+  --color-error: #b91c1c;
+  --color-error-hover: #991b1b;
+  --color-error-soft: #fee2e2;
+  --color-error-strong: #7f1d1d;
+  --color-info-soft: #e0f2fe;
+  --color-info-strong: #0c4a6e;
+
+  /* Rôles (à utiliser de préférence aux couleurs brutes). */
+  --color-background: var(--color-neutral-50);
+  --color-surface: var(--color-neutral-0);
+  --color-text: var(--color-neutral-800);
+  --color-text-muted: var(--color-neutral-600);
+  --color-text-inverse: var(--color-neutral-0);
+  --color-border: var(--color-neutral-300);
+  --color-border-strong: var(--color-neutral-500);
+  --color-disabled-bg: var(--color-neutral-200);
+  --color-disabled-text: var(--color-neutral-600);
+  --color-focus: #2563eb;
+  --color-focus-inverse: #fde68a;
+  --color-header: var(--color-primary-hover);
+
+  /* Typographie : familles, tailles (échelle 1,125), graisses, interlignes. */
+  --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.375rem;
+  --font-size-2xl: 1.75rem;
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.25;
+  --line-height-base: 1.5;
+  --line-height-relaxed: 1.7;
+
+  /* Espacements : échelle de 4 px. */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Rayons et ombres. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 1px 4px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 4px 16px rgba(15, 23, 42, 0.14);
+
+  /* Focus clavier : anneau visible sur fond clair comme sur fond sombre (blanc puis bleu). */
+  --focus-ring: 0 0 0 2px var(--color-neutral-0), 0 0 0 5px var(--color-focus);
+  --focus-ring-inverse: 0 0 0 3px var(--color-focus-inverse);
+
+  /* Cible tactile minimale (WCAG 2.5.5) et transitions. */
+  --touch-target: 44px;
+  --transition-fast: 120ms ease-in-out;
+  --transition-progress: width 0.3s ease;
+
+  /* Bordures (story #120 : aucune épaisseur en dur dans les écrans migrés). */
+  --border-width-thin: 1px;
+  --border-width-medium: 2px;
+  --border-width-focus: 3px;
+  --border-width-thick: 4px;
+  --focus-outline-offset: 2px;
+  --text-underline-offset: 0.2em;
+  --letter-spacing-caps: 0.04em;
+
+  /* Surfaces translucides (survol d'un bouton d'icône, lien sur l'en-tête sombre). */
+  --color-overlay-hover: rgba(15, 23, 42, 0.1);
+  --color-overlay-inverse: rgba(255, 255, 255, 0.16);
+  /* Textes et liserés sur l'en-tête sombre (--color-header) : contraste >= 4,5:1. */
+  --color-header-muted: #c7d2fe;
+  --color-header-error: #fecaca;
+  --color-header-error-border: #fca5a5;
+
+  /* Mise en page (story #120) : largeurs et tailles des écrans de l'apprenant. */
+  --layout-content-max: 960px;
+  --layout-form-max: 420px;
+  --layout-reading-max: 760px;
+  --layout-toc-width: 220px;
+  --size-step-marker: 2.25rem;
+  --size-progress-track: 0.75rem;
+  --size-progress-thin: 4px;
+  --size-icon: 1.5rem;
+  --size-icon-sm: 1.25rem;
+  --size-dot: 1rem;
+  --size-label-min: 9rem;
+
+  /* Bloc de code et bouton « Copy » (stories #106/#107, composants/CodeBlock.vue). Contrastes sur
+     --color-code-background (>= 4,5:1, vérifiés en navigateur réel) : bouton --color-primary-strong (~9,9:1), bordure
+     --color-neutral-600 (~7:1), message --color-neutral-700 (~9,6:1), succès --color-success-hover (~6,8:1), échec
+     --color-error (~5,9:1). */
+  --color-code-background: #f6f8fa;
+  --color-code-copy-hover: #eff6ff;
+  /* Coloration syntaxique (thème highlight.js « github », couleurs trop claires remplacées : >= 4,5:1 sur le fond du
+     bloc, axe-core) : mots-clés, fonctions natives, commentaires, balises. */
+  --color-code-keyword: #b31d28;
+  --color-code-builtin: #953800;
+  --color-code-comment: #57606a;
+  --color-code-tag: #116329;
+  --radius-code: 6px;
+  --font-size-code: 0.9rem;
+  --font-size-code-copy: 0.8rem;
+  --code-block-band: 3.25rem;
+  --code-block-padding-bottom: 0.9rem;
+  --code-copy-status-reserve: 5rem;
+  --line-height-code-status: 1.2;
+  --line-height-reading: 1.65;
+
+  /* Story #122 : écrans apprenant (examen, flashcards, tableau de bord, profil). Survol du ton « alerte » : texte
+     blanc >= 4,5:1 (~7:1). Largeur minimale d'une tuile du tableau de bord. */
+  --color-warning-hover: #92400e;
+  --layout-tile-min: 14rem;
+
+  /* Story #122 : page de référence /styleguide (dernier écran passé sous la règle de lint de la charte). */
+  --size-swatch: 3rem;
+  --layout-state-min: 11rem;
+  --layout-grid-min: 16rem;
+  /* Story #40 : profondeur du retournement de la flashcard et durée de la rotation. */
+  --flashcard-perspective: 1200px;
+  --transition-flip: 0.45s ease-in-out;
+}

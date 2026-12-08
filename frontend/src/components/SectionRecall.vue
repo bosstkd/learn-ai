@@ -1,0 +1,166 @@
+<template>
+  <!-- Mini-quiz de rappel actif de fin de section (story #56/#28) : 2 à 3 questions, correction immédiate, hors score d'examen. -->
+  <section v-if="quiz" ref="root" class="section-recall" data-test="section-recall" tabindex="-1" :aria-labelledby="headingId">
+    <h3 :id="headingId" class="section-recall-title">{{ t('recall.title') }}</h3>
+    <p class="recall-hint">{{ t('recall.intro') }}</p>
+    <p class="recall-hint" data-test="recall-not-scored">{{ t('recall.notScored') }}</p>
+    <p class="recall-hint" data-test="recall-progress">{{ t('recall.progress', { answered: answeredCount, total: questions.length }) }}</p>
+    <p v-if="notice" class="recall-hint" role="status" data-test="recall-reloaded">{{ notice }}</p>
+
+    <!-- Story #43 : réponse « livre fermé » : les questions n'apparaissent qu'au démarrage, qui masque la section. -->
+    <template v-if="!started && !skipped">
+      <p class="recall-hint" data-test="recall-closed-book">{{ t('recall.closedBook') }}</p>
+      <UiButton class="recall-start" data-test="recall-start" @click="start">{{ t('recall.start') }}</UiButton>
+    </template>
+    <p v-if="closedBook" class="recall-hint" role="status" data-test="recall-section-hidden">{{ t('recall.sectionHidden') }}</p>
+
+    <RecallQuizQuestion
+      v-for="(q, i) in shownQuestions"
+      :key="`${loadCount}-${q.id}`"
+      :course-id="courseId"
+      :section="section"
+      :question="q"
+      :index="i"
+      :total="questions.length"
+      :disabled="skipped"
+      @answered="onAnswered"
+      @stale="reload"
+    />
+
+    <p v-if="allAnswered" class="recall-summary" role="status" data-test="recall-summary">
+      {{ t('recall.summary', { correct: correctCount, total: questions.length }) }}
+    </p>
+    <p v-if="skipped" class="recall-hint" role="status" data-test="recall-skipped">{{ t('recall.skipped') }}</p>
+    <UiButton
+      v-if="!allAnswered && !skipped"
+      variant="secondary"
+      class="recall-skip"
+      data-test="recall-skip"
+      :disabled="skipping"
+      @click="skip"
+    >
+      {{ skipping ? t('recall.skipping') : t('recall.skip') }}
+    </UiButton>
+    <p v-if="error" class="recall-error" role="alert" data-test="recall-error">{{ error }}</p>
+  </section>
+</template>
+
+<script setup>
+// Mini-quiz de fin de section (story #28, sur le rappel de la story #56) : GET .../recall renvoie 2 à 3 questions
+// de la banque de RAPPEL du cours (séparée de l'examen, options mélangées par le serveur) ; chaque question est
+// corrigée dès sa validation (RecallQuizQuestion). L'apprenant peut PASSER le quiz : POST .../recall/skip avec les
+// questions restées sans réponse (choix enregistré par le serveur). Le quiz ne compte pas dans le score de l'examen.
+// Section sans question ou erreur de chargement : rien n'est affiché, la lecture n'est jamais bloquée.
+// `pending` (événement `update:pending`) : quiz affiché, ni terminé ni passé, et jamais répondu/passé pour cette
+// section => la page retient le passage à la section suivante.
+// Story #43 : les questions ne sont affichées qu'après « Start the quiz » (`recall-start`) ; dès lors et jusqu'à la
+// dernière réponse (ou au passage du quiz), `update:closedBook` vaut true : la page masque la section et bloque la
+// navigation, l'apprenant répond de mémoire sans relire.
+import { computed, nextTick, ref, watch } from 'vue'
+import * as api from '../services/api'
+import UiButton from './ui/UiButton.vue'
+import RecallQuizQuestion from './RecallQuizQuestion.vue'
+import { t } from '../i18n'
+import '../learningMessages'
+
+const props = defineProps({
+  courseId: { type: String, required: true },
+  section: { type: Number, required: true }
+})
+const emit = defineEmits(['update:pending', 'update:closedBook', 'answered', 'skipped'])
+
+const root = ref(null)
+const quiz = ref(null)
+const results = ref({})
+const skipped = ref(false)
+const skipping = ref(false)
+const error = ref('')
+const notice = ref('')
+const loadCount = ref(0)
+const started = ref(false)
+
+const questions = computed(() => quiz.value?.questions ?? [])
+const headingId = computed(() => `recall-${props.section}`)
+const answeredCount = computed(() => questions.value.filter((q) => results.value[q.id]).length)
+const correctCount = computed(() => questions.value.filter((q) => results.value[q.id]?.correct).length)
+const allAnswered = computed(() => questions.value.length > 0 && answeredCount.value === questions.value.length)
+const pending = computed(() => !!quiz.value && !allAnswered.value && !skipped.value
+  && !quiz.value.answeredBefore && !quiz.value.skippedBefore)
+
+const closedBook = computed(() => started.value && !!quiz.value && !allAnswered.value && !skipped.value)
+const shownQuestions = computed(() => (started.value || skipped.value ? questions.value : []))
+
+watch(pending, (value) => emit('update:pending', value), { immediate: true })
+watch(closedBook, (value) => emit('update:closedBook', value), { immediate: true })
+
+/** Démarre le quiz : la section est masquée (événement `update:closedBook`) jusqu'à la dernière réponse. */
+async function start() {
+  started.value = true
+  // Story #125 : le serveur enregistre le démarrage et vérifie à chaque réponse que la section n'a pas été
+  // réaffichée (autre onglet). Un échec n'empêche pas le quiz (réponses comptées « livre ouvert »).
+  api.startSectionRecall(props.courseId, props.section).catch(() => {})
+  await focus()
+}
+
+function onAnswered(result) {
+  results.value = { ...results.value, [result.questionId]: result }
+  emit('answered', result)
+}
+
+async function load() {
+  const key = `${props.courseId}/${props.section}`
+  quiz.value = null
+  results.value = {}
+  skipped.value = false
+  started.value = false
+  error.value = ''
+  try {
+    const loaded = await api.getSectionRecall(props.courseId, props.section)
+    if (key !== `${props.courseId}/${props.section}`) return // section changée entre-temps
+    quiz.value = loaded?.questions?.length ? loaded : null
+    loadCount.value++
+  } catch {
+    // pas de question pour cette section (404) ou erreur : la lecture continue sans quiz (401 : géré ailleurs)
+    quiz.value = null
+  }
+}
+
+async function reload() {
+  const wasStarted = started.value
+  await load()
+  started.value = wasStarted // quiz changé en cours de route : on reste « livre fermé »
+  notice.value = t('recall.reloaded')
+}
+
+async function skip() {
+  if (skipping.value || skipped.value) return
+  const unanswered = questions.value.filter((q) => !results.value[q.id]).map((q) => q.id)
+  if (!unanswered.length) return
+  skipping.value = true
+  error.value = ''
+  try {
+    await api.skipSectionRecall(props.courseId, props.section, unanswered)
+    skipped.value = true
+    emit('skipped', unanswered)
+  } catch (e) {
+    if (e.status === 409) await reload()
+    else if (e.status !== 401) error.value = t('recall.skipError')
+  } finally {
+    skipping.value = false
+  }
+}
+
+/** Amène le quiz à l'écran (bouton « Next » pressé avant d'y avoir répondu ou de l'avoir passé). */
+async function focus() {
+  await nextTick()
+  root.value?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  root.value?.focus?.()
+}
+
+defineExpose({ focus })
+
+watch(() => [props.courseId, props.section], () => {
+  notice.value = ''
+  load()
+}, { immediate: true })
+</script>

@@ -4,8 +4,28 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, staticClosure, staticViewImports } from './bundleBudget.mjs'
 
-const LIMITS = { courseViewGzipKb: 70, entryGzipKb: 110 }
+// Story #115 : entrée ~75 kB gzip (outils de développement Vue retirés du build, API d'administration à part).
+// Story #116 : + vue-i18n (build runtime, ~14 kB gzip) et les textes français (~3 kB) => entrée ~93 kB, page de cours
+// ~70,6 kB (catalogue français du cours) : limites relevées à 100 / 72.
+// Story #122 : catalogue français chargé à la demande (entrée et écrans), vue-i18n 11 (+4 kB par rapport à la v9),
+// page roadmap paresseuse => entrée ~94,2 kB, page de cours ~71,1 kB (UiBadge, partagé avec la roadmap, compté). Limites inchangées, mais une marge de l'entrée inférieure
+// à MARGIN_WARNING_KB est signalée (avertissement) : à surveiller quand l'entrée grossit.
+// Story #123 : cœur de highlight.js chargé à la demande (seulement si un bloc de code a un langage connu) => page de
+// cours ~62,8 kB (marge ~9 kB) ; une marge de la page de cours inférieure à MARGIN_WARNING_KB est signalée aussi.
+// Story #124 : limites, marge et calcul des morceaux de la page dans bundleBudget.mjs (pur, testé).
+const warnings = []
+// Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
+// Story #116 : catalogues JSON src/locales/<écran>/{en,fr}.json (importés par src/*Messages.js).
+const LAZY_CATALOGS = ['admin', 'learning', 'exam', 'account', 'styleguide'].flatMap((d) => ['en', 'fr'].map((l) => `src/locales/${d}/${l}.json`))
+// Story #122 : textes français (langue inactive par défaut), chargés à la demande, jamais dans l'entrée ni la page de cours.
+const FRENCH_CATALOGS = ['src/locales/fr.json', ...['admin', 'learning', 'exam', 'account', 'styleguide'].map((d) => `src/locales/${d}/fr.json`)]
+/** Textes assez longs pour être caractéristiques (les plus courts, « Save »…, existent aussi ailleurs). */
+function lazyTexts(file) {
+  return Object.values(JSON.parse(readFileSync(file, 'utf8')))
+    .filter((text) => text.length >= 25 && !text.includes('{'))
+}
 const dir = join(process.argv[2] || 'dist', 'assets')
 const files = readdirSync(dir)
 const errors = []
@@ -21,44 +41,76 @@ function only(prefix, ext) {
 const course = only('CourseView-', '.js')
 const katex = only('katex-', '.js')
 const entry = files.find((f) => /^index-.*\.js$/.test(f) && readFileSync(join(dir, f), 'utf8').includes('CourseView-'))
-/**
- * Morceaux chargés avec la page de cours : CourseView et ses imports STATIQUES (morceaux partagés avec d'autres pages
- * paresseuses, par exemple le rendu Markdown commun à la page récapitulative des points clés), hors morceau
- * d'entrée (déjà chargé) ; les imports dynamiques (KaTeX, langages) en sont exclus.
- */
-function staticClosure(start) {
-  const seen = new Set()
-  const pending = [start]
-  while (pending.length) {
-    const file = pending.pop()
-    if (seen.has(file)) continue
-    seen.add(file)
-    const code = readFileSync(join(dir, file), 'utf8')
-    for (const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*)["']\.\/([\w.-]+\.js)["']/g)) {
-      if (!/^index-/.test(m[1]) && files.includes(m[1])) pending.push(m[1])
-    }
-  }
-  return [...seen]
-}
 
 if (course) {
-  const loaded = staticClosure(course)
+  const loaded = staticClosure(course, files, (f) => readFileSync(join(dir, f), 'utf8'))
   const code = loaded.map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
   // Le code d'analyse du plugin @vscode/markdown-it-katex (quelques ko) y est, sans KaTeX, pour détecter les
   // formules (frontend/mathRules.mjs) ; la bibliothèque KaTeX elle-même (« KaTeX parse error ») ne doit pas y être.
   if (code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
   if (!code.includes('math_inline')) errors.push(`${course} does not contain the formula detection rules`)
   if (code.includes('nonlocal')) errors.push(`${course} embeds the Python highlighting language`)
+  if (code.includes('highlightAuto')) errors.push(`${course} embeds the highlight.js core (load it on demand, src/markdown.js)`)
+  for (const catalog of FRENCH_CATALOGS) {
+    const leaked = lazyTexts(catalog).filter((text) => code.includes(text))
+    if (leaked.length) errors.push(`${course} embeds ${leaked.length} French text(s) of ${catalog}, e.g. "${leaked[0]}"`)
+  }
   const size = loaded.reduce((sum, f) => sum + gzipKb(f), 0)
-  if (size > LIMITS.courseViewGzipKb) errors.push(`${course} is ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb})`)
-  console.log(`${loaded.join(' + ')}: ${loaded.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)} bytes, ${size.toFixed(1)} kB gzip`)
+  const found = budget(course, size, LIMITS.courseViewGzipKb, 'load the next addition on demand')
+  if (found.error) errors.push(found.error)
+  if (found.warning) warnings.push(found.warning)
+  console.log(`${loaded.join(' + ')}: ${loaded.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)} bytes, ${size.toFixed(1)} kB gzip (max ${LIMITS.courseViewGzipKb}, margin ${(LIMITS.courseViewGzipKb - size).toFixed(1)} kB)`)
+  const cores = files.filter((f) => f.endsWith('.js') && readFileSync(join(dir, f), 'utf8').includes('highlightAuto'))
+  if (cores.length !== 1 || loaded.includes(cores[0])) errors.push(`expected the highlight.js core in one separate chunk, found ${cores.join(', ') || 'none'}`)
 }
 if (katex && !readFileSync(join(dir, katex), 'utf8').includes('KaTeX parse error')) errors.push(`${katex} does not contain KaTeX`)
 if (!entry) errors.push('entry chunk not found')
 else {
   const size = gzipKb(entry)
-  if (size > LIMITS.entryGzipKb) errors.push(`${entry} is ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb})`)
-  if (readFileSync(join(dir, entry), 'utf8').includes('KaTeX parse error')) errors.push(`${entry} embeds KaTeX`)
+  const found = budget(entry, size, LIMITS.entryGzipKb, 'move code out of the entry')
+  if (found.error) errors.push(found.error)
+  if (found.warning) warnings.push(found.warning)
+  const code = readFileSync(join(dir, entry), 'utf8')
+  if (code.includes('KaTeX parse error')) errors.push(`${entry} embeds KaTeX`)
+  // Story #114 : les textes des écrans chargés à la demande restent dans leurs catalogues (src/*Messages.js).
+  for (const catalog of [...LAZY_CATALOGS, 'src/locales/fr.json']) {
+    const leaked = lazyTexts(catalog).filter((text) => code.includes(text))
+    if (leaked.length) errors.push(`${entry} embeds ${leaked.length} text(s) of ${catalog}, e.g. "${leaked[0]}"`)
+  }
+  // Story #115 : les fonctions d'API d'administration (src/services/adminApi.js, adminContentApi.js) restent hors de
+  // l'entrée, et les outils de développement Vue (@vue/devtools-kit, importé par Pinia) hors du build.
+  const adminPaths = [...new Set([...code.matchAll(/["'`]admin\/[\w/-]*/g)].map((m) => m[0].slice(1)))]
+  if (adminPaths.length) errors.push(`${entry} embeds administration API calls: ${adminPaths.join(', ')}`)
+  if (code.includes('__VUE_DEVTOOLS_KIT')) errors.push(`${entry} embeds @vue/devtools-kit (devtoolsApiStub.mjs alias)`)
+  // le catalogue français de l'entrée est un morceau séparé, importé dynamiquement
+  const french = files.filter((f) => f.endsWith('.js') && lazyTexts('src/locales/fr.json').slice(0, 5)
+    .every((text) => readFileSync(join(dir, f), 'utf8').includes(text)))
+  if (french.length !== 1) errors.push(`expected one chunk with the French entry catalog, found ${french.length}`)
+  console.log(`${entry}: ${size.toFixed(1)} kB gzip (max ${LIMITS.entryGzipKb}, margin ${(LIMITS.entryGzipKb - size).toFixed(1)} kB)`)
+}
+// Story #125 : chaque page dans son propre morceau (le tableau de bord n'est plus dans l'entrée).
+for (const page of LAZY_PAGES) only(`${page}-`, '.js')
+const eager = staticViewImports(readFileSync(new URL('../src/router/index.js', import.meta.url), 'utf8'))
+const lateBase = baseComponentsMissingBeforeStyles(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'))
+if (lateBase.length) errors.push(`base components whose CSS must precede the screen styles in the entry: ${lateBase.join(', ')}`)
+const entryCss = files.find((f) => /^index-.*\.css$/.test(f))
+const css = entryCss ? readFileSync(join(dir, entryCss), 'utf8') : ''
+if (!(css.indexOf('.ui-card{') >= 0 && css.indexOf('.ui-card{') < css.indexOf('.auth-card{'))) {
+  errors.push('entry CSS: .ui-card must come before the screen styles (.auth-card)')
+}
+if (eager.length) errors.push(`pages imported statically by the router (load them on demand): ${eager.join(', ')}`)
+// Story #119 : la page de référence /styleguide n'existe que dans un build de test (STYLEGUIDE=true, même variable
+// que le build vérifié) ; jamais dans un build de production.
+const styleguideChunks = files.filter((f) => /^StyleguideView-[\w-]{8}\.js$/.test(f))
+if (process.env.STYLEGUIDE === 'true') {
+  if (styleguideChunks.length !== 1) errors.push(`expected one StyleguideView-*.js chunk (STYLEGUIDE=true), found ${styleguideChunks.length}`)
+} else if (styleguideChunks.length || files.some((f) => f.endsWith('.js') && readFileSync(join(dir, f), 'utf8').includes('styleguide.intro'))) {
+  errors.push('the /styleguide reference page is in a production build (build without STYLEGUIDE=true)')
+}
+// Story #120 : le crochet de pseudo-langue des tests Playwright (window.__learnaiPseudoLocale) suit la même règle.
+const pseudoHook = files.some((f) => f.endsWith('.js') && readFileSync(join(dir, f), 'utf8').includes('__learnaiPseudoLocale'))
+if (process.env.STYLEGUIDE === 'true' ? !pseudoHook : pseudoHook) {
+  errors.push(`pseudo-language test hook ${pseudoHook ? 'present in a production build' : 'missing from the STYLEGUIDE=true build'}`)
 }
 // Tous les langages de highlight.js sont disponibles (pas de liste fermée), chacun dans son morceau.
 for (const lang of ['python', 'sql', 'yaml', 'haskell', 'lua', 'elixir']) only(`${lang}-`, '.js')
@@ -66,6 +118,7 @@ const katexCss = files.filter((f) => f.endsWith('.css') && readFileSync(join(dir
 if (!katexCss.length) errors.push('KaTeX CSS chunk not found')
 if (katexCss.some((f) => f.startsWith('CourseView-') || f.startsWith('index-'))) errors.push('KaTeX CSS is not split')
 
+for (const warning of warnings) console.warn(`WARNING (bundle margin): ${warning}`)
 if (errors.length) {
   console.error(`Bundle check failed:\n- ${errors.join('\n- ')}`)
   process.exit(1)

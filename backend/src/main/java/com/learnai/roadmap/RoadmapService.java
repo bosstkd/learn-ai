@@ -101,7 +101,7 @@ public class RoadmapService {
      * Révisions dues des cours de cette roadmap qui sont validés (fonction pure), triées par date prévue puis
      * ordre du parcours.
      */
-    static List<RoadmapResponse.DueReview> dueReviews(RoadmapResponse roadmap, List<LearnerReviews.Review> due) {
+    public static List<RoadmapResponse.DueReview> dueReviews(RoadmapResponse roadmap, List<LearnerReviews.Review> due) {
         Map<String, LearnerReviews.Review> byCourse = new HashMap<>();
         due.forEach(r -> byCourse.put(r.courseId(), r));
         List<RoadmapResponse.DueReview> result = new ArrayList<>();
@@ -306,7 +306,8 @@ public class RoadmapService {
      *   <li>Étape IN_PROGRESS : au moins un cours commencé ou validé.</li>
      *   <li>Étape AVAILABLE sinon.</li>
      * </ul>
-     * Les cours d'une étape verrouillée sont LOCKED, sauf s'ils ont déjà une progression.
+     * Les cours d'une étape verrouillée sont LOCKED (story #54 : même commencés), sauf ceux déjà VALIDATED (acquis,
+     * restent consultables pour les révisions).
      * <p>
      * Prérequis manquants d'une étape verrouillée : pour chaque module prérequis non validé, ses cours non
      * validés (ou, s'il n'a aucun cours, une entrée « module sans cours » : {@link Prerequisite#emptyStep}) et
@@ -404,9 +405,11 @@ public class RoadmapService {
         if (progress == ProgressStatus.VALIDATED) {
             return Status.VALIDATED;
         }
-        if (progress == ProgressStatus.STARTED) {
-            return Status.IN_PROGRESS;
+        if (stepStatus == Status.LOCKED) {
+            // Story #54 : un module n'est accessible que si tous ses prérequis sont validés, même si l'un de ses
+            // cours a déjà été commencé (prérequis ajoutés, positionnement repassé avec un moins bon résultat).
+            return Status.LOCKED;
         }
-        return stepStatus == Status.LOCKED ? Status.LOCKED : Status.AVAILABLE;
+        return progress == ProgressStatus.STARTED ? Status.IN_PROGRESS : Status.AVAILABLE;
     }
 }

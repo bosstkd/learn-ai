@@ -1,5 +1,6 @@
 package com.learnai.user;
 
+import com.learnai.error.ErrorCode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -109,7 +110,7 @@ public class AdminAccounts {
             return new Admin(normalized, true, null, null);
         }
         if (grants == null || normalized.isEmpty() || users.findByEmail(normalized).isEmpty()) {
-            throw new AdminRoleException(404, AdminRoleException.NO_ACCOUNT);
+            throw new AdminRoleException(404, ErrorCode.ADMIN_NO_ACCOUNT);
         }
         AdminGrant grant = grants.findById(normalized)
                 .orElseGet(() -> grants.save(new AdminGrant(normalized, grantedBy, clock.instant())));
@@ -125,13 +126,13 @@ public class AdminAccounts {
     public void revoke(String email, String revokedBy) {
         String normalized = normalize(email == null ? "" : email);
         if (owners.contains(normalized)) {
-            throw new AdminRoleException(409, AdminRoleException.OWNER);
+            throw new AdminRoleException(409, ErrorCode.ADMIN_OWNER);
         }
         if (revokedBy != null && normalize(revokedBy).equals(normalized)) {
-            throw new AdminRoleException(409, AdminRoleException.SELF);
+            throw new AdminRoleException(409, ErrorCode.ADMIN_SELF);
         }
         if (grants == null || !grants.existsById(normalized)) {
-            throw new AdminRoleException(404, AdminRoleException.NOT_ADMIN);
+            throw new AdminRoleException(404, ErrorCode.ADMIN_NOT_ADMIN);
         }
         grants.deleteById(normalized);
         granted = null;

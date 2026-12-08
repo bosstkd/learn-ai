@@ -1,0 +1,104 @@
+{
+  "courseId": "python-oop-and-modules",
+  "questions": [
+    {
+      "id": "s1-import-runs-code",
+      "section": 1,
+      "prompt": "What happens to code at the top level of a module when another file imports it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It is ignored until it is called"
+        },
+        {
+          "id": "b",
+          "label": "It runs at import time"
+        },
+        {
+          "id": "c",
+          "label": "It runs only when used as a script"
+        },
+        {
+          "id": "d",
+          "label": "It is copied but never executed"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Top-level code runs on import, which is why script-only code is protected by the `__name__` guard."
+    },
+    {
+      "id": "s1-from-import",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "The statement `from data.loaders import load_csv` takes the name `load_csv` from the `loaders` module of the `data` package.",
+      "correctOptionId": "true",
+      "explanation": "`data` is a package folder and `loaders.py` is a module inside it, so this import borrows `load_csv` from that module."
+    },
+    {
+      "id": "s2-what-to-commit",
+      "section": 2,
+      "prompt": "Which of these should you commit to version control in a Python project?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The whole `.venv` folder"
+        },
+        {
+          "id": "b",
+          "label": "A copy of the installed libraries"
+        },
+        {
+          "id": "c",
+          "label": "The `requirements.txt` file"
+        },
+        {
+          "id": "d",
+          "label": "The `.venv/bin` scripts"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Commit `requirements.txt` or `pyproject.toml` so that anyone can rebuild the environment, never the `.venv` folder itself."
+    },
+    {
+      "id": "s2-global-environment",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Sharing one global environment between several deep learning projects is a safe way to work.",
+      "correctOptionId": "false",
+      "explanation": "Deep learning libraries pin precise versions of CUDA and NumPy, so mixing projects in one environment can break a working model: one project, one environment."
+    },
+    {
+      "id": "s3-attributes",
+      "section": 3,
+      "prompt": "In the `Model` class, what are `self.name`, `self.layers` and `self.trained`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Attributes holding the object's data"
+        },
+        {
+          "id": "b",
+          "label": "Methods that describe the object's behaviour"
+        },
+        {
+          "id": "c",
+          "label": "Modules imported by the class"
+        },
+        {
+          "id": "d",
+          "label": "Parameters of the `train` method"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A class bundles data in attributes and behaviour in methods; values stored on `self` are the attributes of each object."
+    },
+    {
+      "id": "s3-many-objects",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Several objects can be created from the same class, each with its own attribute values.",
+      "correctOptionId": "true",
+      "explanation": "A class is the cookie cutter and each object is one cookie: every instance keeps its own values, such as its `name`."
+    }
+  ]
+}

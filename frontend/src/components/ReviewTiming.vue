@@ -1,0 +1,70 @@
+<!-- Story #125 : durées des séances de révision MESURÉES et enregistrées côté serveur ; budget par carte calibré
+     (GET /api/admin/review-timing), chargé au clic. -->
+<template>
+  <section class="admin-block" data-test="review-timing">
+    <h2>{{ t('admin.reviewTiming.title') }}</h2>
+    <p class="muted">{{ t('admin.reviewTiming.intro') }}</p>
+    <UiButton v-if="!timing" variant="secondary" data-test="review-timing-load" :disabled="busy" @click="load">
+      {{ t('admin.reviewTiming.show') }}
+    </UiButton>
+    <template v-else>
+      <p data-test="review-timing-budget">{{ t('admin.reviewTiming.budget', { seconds: formatNumber(timing.secondsPerCard) }) }}</p>
+      <p class="muted" data-test="review-timing-source">
+        {{ timing.measured ? t('admin.reviewTiming.measured') : t('admin.reviewTiming.hypothesis') }}
+      </p>
+      <p data-test="review-timing-sample">
+        {{ t('admin.reviewTiming.sample', {
+          sessions: formatNumber(timing.sessions), learners: formatNumber(timing.learners),
+          cards: formatNumber(timing.cards), date: formatDateTime(timing.since), ignored: formatNumber(timing.ignoredSessions)
+        }) }}
+      </p>
+      <p v-if="timing.medianSecondsPerCard !== null" data-test="review-timing-median">
+        {{ t('admin.reviewTiming.median', { median: decimal(timing.medianSecondsPerCard), p90: decimal(timing.p90SecondsPerCard) }) }}
+      </p>
+      <p v-if="timing.targetSessions > 0" data-test="review-timing-target">
+        {{ t('admin.reviewTiming.target', {
+          cards: REVIEW_SESSION_TARGET.cards, minutes: REVIEW_SESSION_TARGET.minutes,
+          within: formatNumber(timing.targetSessionsWithinTarget), total: formatNumber(timing.targetSessions),
+          percent: formatPercent(Math.round((100 * timing.targetSessionsWithinTarget) / timing.targetSessions))
+        }) }}
+      </p>
+      <p v-else class="muted" data-test="review-timing-no-target">
+        {{ t('admin.reviewTiming.noTarget', { cards: REVIEW_SESSION_TARGET.cards }) }}
+      </p>
+    </template>
+    <UiAlert v-if="error" tone="error"><span data-test="review-timing-error">{{ error }}</span></UiAlert>
+  </section>
+</template>
+
+<script setup>
+import '../adminMessages'
+import { ref } from 'vue'
+import { ApiError } from '../services/api'
+import { getReviewTiming } from '../services/adminApi'
+import { REVIEW_SESSION_TARGET, formatDateTime } from './statuses'
+import { INTL_LOCALES, currentLocale, formatNumber, formatPercent, t } from '../i18n'
+import UiAlert from './ui/UiAlert.vue'
+import UiButton from './ui/UiButton.vue'
+
+const timing = ref(null)
+
+// Secondes par carte : une décimale au plus, au format de la langue active (« 17.5 » / « 17,5 »).
+function decimal(value) {
+  return new Intl.NumberFormat(INTL_LOCALES[currentLocale()], { maximumFractionDigits: 1 }).format(value ?? 0)
+}
+const busy = ref(false)
+const error = ref('')
+
+async function load() {
+  busy.value = true
+  error.value = ''
+  try {
+    timing.value = await getReviewTiming()
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) return
+    error.value = e?.message || t('api.unexpected')
+  } finally {
+    busy.value = false
+  }
+}
+</script>

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { mount as baseMount, RouterLinkStub } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount as baseMount, RouterLinkStub } from '@vue/test-utils'
 import RoadmapStep from '../src/components/RoadmapStep.vue'
-import { sampleRoadmap } from './helpers'
+import { jsonResponse, sampleCourseTakeaways, sampleRoadmap } from './helpers'
 
 // RoadmapStep contient des liens RouterLink vers les cours : bouchonnés hors routeur.
 const mount = (component, options = {}) =>
@@ -127,5 +127,81 @@ describe('RoadmapStep — prerequisite modules', () => {
     expect(mount(RoadmapStep, { props: { step: validatedStep } }).find('[data-test="step-requires"]').exists()).toBe(false)
     const legacy = { ...availableStep, prerequisites: undefined }
     expect(mount(RoadmapStep, { props: { step: legacy } }).find('[data-test="step-requires"]').exists()).toBe(false)
+  })
+})
+
+// Story #53 : un module affiche chacun des quatre statuts (libellé, classe de couleur, pastille, verrou).
+describe('RoadmapStep — one rendering per status', () => {
+  const cases = [
+    { status: 'LOCKED', label: 'Locked', css: 'locked', marker: '3', lockedHelp: true },
+    { status: 'AVAILABLE', label: 'Available', css: 'available', marker: '3', lockedHelp: false },
+    { status: 'IN_PROGRESS', label: 'In progress', css: 'in-progress', marker: '3', lockedHelp: false },
+    { status: 'VALIDATED', label: 'Validated', css: 'validated', marker: '✓', lockedHelp: false }
+  ]
+
+  it.each(cases)('renders a $status module', ({ status, label, css, marker, lockedHelp }) => {
+    const step = { ...lockedStep, status, missingPrerequisites: status === 'LOCKED' ? lockedStep.missingPrerequisites : [] }
+    const wrapper = mount(RoadmapStep, { props: { step } })
+    expect(wrapper.attributes('data-status')).toBe(status)
+    expect(wrapper.classes()).toContain(`step--${css}`)
+    const badge = wrapper.get('[data-test="step-status"]')
+    expect(badge.text()).toBe(label)
+    expect(badge.classes()).toContain(`badge--${css}`)
+    expect(wrapper.get('.step-marker').text()).toBe(marker)
+    expect(wrapper.find('[data-test="prerequisites-toggle"]').exists()).toBe(lockedHelp)
+    expect(wrapper.get('[data-test="step-title"]').text()).toBe('Step 3 · Machine Learning')
+  })
+})
+
+describe('RoadmapStep — lesson summary (story #41)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the lesson summary of a course from the module card, loaded once on demand', async () => {
+    const fetchMock = vi.fn().mockReturnValue(jsonResponse(200, sampleCourseTakeaways({ id: 'math-calculus' })))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(RoadmapStep, { props: { step: availableStep } })
+    expect(fetchMock).not.toHaveBeenCalled()
+    const toggle = wrapper.get('[data-test="course-summary-toggle-math-calculus"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-label')).toBe('Show the lesson summary of Course math-calculus')
+
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/courses/math-calculus/takeaways')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    const panel = wrapper.get('[data-test="course-summary-math-calculus"]')
+    await vi.waitFor(() => expect(panel.findAll('[data-test="lesson-summary"] li')).toHaveLength(3))
+    expect(panel.get('[data-test="lesson-summary"]').text()).toContain('Types belong to values.')
+    expect(panel.getComponent('[data-test="course-summary-takeaways-math-calculus"]').props('to'))
+      .toEqual({ name: 'course-takeaways', params: { courseId: 'math-calculus' } })
+
+    await toggle.trigger('click')
+    expect(wrapper.find('[data-test="course-summary-math-calculus"]').exists()).toBe(false)
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="course-summary-math-calculus"]').exists()).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a summary that could not be loaded and retries on the next click', async () => {
+    const fetchMock = vi.fn().mockReturnValueOnce(jsonResponse(500, { message: 'Boom' }))
+      .mockReturnValueOnce(jsonResponse(200, sampleCourseTakeaways({ lessonSummary: [] })))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(RoadmapStep, { props: { step: availableStep } })
+    const toggle = wrapper.get('[data-test="course-summary-toggle-math-linear-algebra"]')
+
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="course-summary-error-math-linear-algebra"]').text()).toBe('The summary could not be loaded.')
+    await toggle.trigger('click')
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('[data-test="course-summary-empty-math-linear-algebra"]').text()).toBe('This lesson has no summary yet.')
+  })
+
+  it('offers no summary for a locked course', () => {
+    const wrapper = mount(RoadmapStep, { props: { step: lockedStep } })
+    expect(wrapper.find('[data-test="course-summary-toggle-ml-fundamentals"]').exists()).toBe(false)
   })
 })

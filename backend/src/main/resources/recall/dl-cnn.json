@@ -1,0 +1,137 @@
+{
+  "courseId": "dl-cnn",
+  "questions": [
+    {
+      "id": "s1-early-layers",
+      "section": 1,
+      "prompt": "In a trained CNN, what do the early layers typically detect?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Whole objects such as cats or cars"
+        },
+        {
+          "id": "b",
+          "label": "Simple patterns such as edges"
+        },
+        {
+          "id": "c",
+          "label": "Object parts such as eyes and wheels"
+        },
+        {
+          "id": "d",
+          "label": "The final class of the whole image"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Features are hierarchical: early layers detect edges, middle layers combine them into textures and parts, and deep layers respond to whole objects."
+    },
+    {
+      "id": "s1-beyond-images",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Convolutions are only useful for images and are never applied to audio or time series.",
+      "correctOptionId": "false",
+      "explanation": "1D convolutions are used for audio and time series, and 3D convolutions for video and medical scans."
+    },
+    {
+      "id": "s2-stride-two",
+      "section": 2,
+      "prompt": "What does a stride of `2` do to the resolution of the output feature map?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It doubles the resolution"
+        },
+        {
+          "id": "b",
+          "label": "It leaves the resolution unchanged"
+        },
+        {
+          "id": "c",
+          "label": "It halves the resolution"
+        },
+        {
+          "id": "d",
+          "label": "It reduces it to a single value"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The stride is how many pixels the kernel moves at each step; moving two pixels at a time halves the resolution."
+    },
+    {
+      "id": "s2-kernel-depth",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "With an RGB input, each kernel of a convolution layer spans all three input channels.",
+      "correctOptionId": "true",
+      "explanation": "With several input channels, the kernel has the same depth as the input and sums over all of them, producing one output channel."
+    },
+    {
+      "id": "s3-global-average-pooling",
+      "section": 3,
+      "prompt": "What does global average pooling turn a feature map of shape `(C, H, W)` into?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A vector of length `C`"
+        },
+        {
+          "id": "b",
+          "label": "A map of shape `(C, H/2, W/2)`"
+        },
+        {
+          "id": "c",
+          "label": "A single number for the whole map"
+        },
+        {
+          "id": "d",
+          "label": "A matrix of shape `(H, W)`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Global average pooling averages each whole channel into one number, so `C` channels give a vector of length `C` just before the classifier."
+    },
+    {
+      "id": "s3-channels-shrink",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "In a classic CNN, the number of channels usually decreases as the resolution shrinks.",
+      "correctOptionId": "false",
+      "explanation": "A classic CNN repeats convolution, activation and pooling, doubling the number of channels as the resolution shrinks."
+    },
+    {
+      "id": "s4-fine-tune",
+      "section": 4,
+      "prompt": "After training the new head of a pretrained network, how should you fine-tune the whole network?",
+      "options": [
+        {
+          "id": "a",
+          "label": "With a large learning rate to adapt quickly"
+        },
+        {
+          "id": "b",
+          "label": "After reinitialising all the backbone weights"
+        },
+        {
+          "id": "c",
+          "label": "With every backbone layer kept frozen"
+        },
+        {
+          "id": "d",
+          "label": "With a small learning rate"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Train the new head first, then optionally fine-tune the whole network with a small learning rate so the pretrained features are not destroyed."
+    },
+    {
+      "id": "s4-confusion-matrix",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "A per-class confusion matrix helps you spot classes that an image classifier mixes up.",
+      "correctOptionId": "true",
+      "explanation": "Besides accuracy, the course recommends a per-class confusion matrix to see which classes get mixed up."
+    }
+  ]
+}

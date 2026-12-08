@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import KeyTakeaways from '../src/components/KeyTakeaways.vue'
+import LessonSummary from '../src/components/LessonSummary.vue'
 import { sectionsWithTakeaways, takeawaysMarkdown } from '../src/components/statuses'
 import { jsonResponse, loginAs, mountAt, sampleCourse, sampleCourseTakeaways } from './helpers'
 
@@ -42,6 +43,24 @@ describe('KeyTakeaways', () => {
   })
 })
 
+describe('LessonSummary (story #41)', () => {
+  it('renders the 3 to 5 essential points of the lesson as an English list', async () => {
+    const wrapper = mount(LessonSummary, { props: { points: ['First `idea`.', 'Second idea.', 'Third idea.'], headingId: 's-1', intro: true } })
+    await vi.waitFor(() => expect(wrapper.findAll('li')).toHaveLength(3))
+
+    expect(wrapper.get('h3').text()).toBe('Lesson summary')
+    expect(wrapper.get('aside').attributes('aria-labelledby')).toBe('s-1')
+    expect(wrapper.get('li code').text()).toBe('idea')
+    expect(wrapper.get('[data-test="lesson-summary-intro"]').text()).toContain('before the exam')
+    expect(wrapper.get('[data-test="markdown"]').attributes('lang')).toBe('en')
+  })
+
+  it('renders nothing without points, and no intro unless asked', async () => {
+    expect(mount(LessonSummary, { props: { points: [] } }).find('[data-test="lesson-summary"]').exists()).toBe(false)
+    expect(mount(LessonSummary, { props: { points: ['A.'] } }).find('[data-test="lesson-summary-intro"]').exists()).toBe(false)
+  })
+})
+
 describe('CourseTakeawaysView', () => {
   let fetchMock
 
@@ -67,6 +86,8 @@ describe('CourseTakeawaysView', () => {
     expect(wrapper.get('[data-test="takeaways-section-3"]').text()).toContain('Write a docstring.')
     expect(wrapper.get('[data-test="takeaways-open-2"]').text()).toBe('2. Variables')
     expect(wrapper.get('[data-test="takeaways-open-2"]').attributes('href')).toBe('/courses/python-basics?section=2')
+    // Story #41 : résumé de la leçon en tête du récapitulatif.
+    await vi.waitFor(() => expect(wrapper.findAll('[data-test="lesson-summary"] li')).toHaveLength(3))
     // Story #94 : route dédiée, sans le Markdown du cours.
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/courses/python-basics')).toHaveLength(0)
     // Consulter le récapitulatif n'enregistre aucune lecture.

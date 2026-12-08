@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { loginAs, jsonResponse, mountAt, samplePlacement, samplePlacements, sampleQuestionnaire } from './helpers'
+import { loginAs, jsonResponse, mountAt, samplePlacement, samplePlacements, sampleQuestionnaire , settle } from './helpers'
 
 
 describe('ProfileView', () => {
@@ -18,7 +18,7 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements()))
     const { wrapper, router } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/placement/all')
     expect(fetchMock.mock.calls[0][1].credentials).toBe('same-origin')
@@ -30,7 +30,7 @@ describe('ProfileView', () => {
 
     fetchMock.mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
     await card.get('[data-test="retake"]').trigger('click')
-    await flushPromises()
+    await settle()
     expect(router.currentRoute.value.name).toBe('placement')
     expect(wrapper.find('[data-test="placement-intro"]').exists()).toBe(true)
   })
@@ -39,7 +39,7 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements({ withResult: false })))
     const { wrapper } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
     const card = wrapper.get('[data-test="placement-ai-engineer"]')
     expect(card.find('[data-test="no-placement"]').exists()).toBe(true)
     expect(card.find('[data-test="placement-skipped"]').exists()).toBe(false)
@@ -53,7 +53,7 @@ describe('ProfileView', () => {
     placements.push({ roadmapId: 'mlops', roadmapTitle: 'MLOps', defaultRoadmap: false, result: null, skippedAt: '2026-11-20T10:00:00Z' })
     fetchMock.mockReturnValueOnce(jsonResponse(200, placements))
     const { wrapper, router } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
 
     expect(wrapper.findAll('[data-test="placement-roadmap-title"]').map(h => h.text()))
       .toEqual(['AI Engineer', 'Data Engineer', 'MLOps'])
@@ -67,7 +67,7 @@ describe('ProfileView', () => {
 
     fetchMock.mockReturnValueOnce(jsonResponse(200, sampleQuestionnaire()))
     await mlops.get('[data-test="take"]').trigger('click')
-    await flushPromises()
+    await settle()
     expect(router.currentRoute.value.name).toBe('placement')
     expect(router.currentRoute.value.query.roadmap).toBe('mlops')
     expect(fetchMock.mock.calls[1][0]).toBe('/api/placement/questionnaire?roadmapId=mlops')
@@ -77,7 +77,7 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, []))
     const { wrapper } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
     expect(wrapper.find('[data-test="no-questionnaire"]').exists()).toBe(true)
   })
 
@@ -85,12 +85,12 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(500, { message: 'Server error.', errors: {} }))
     const { wrapper } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
     expect(wrapper.get('[data-test="profile-error"]').text()).toContain('Server error.')
 
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements()))
     await wrapper.get('[data-test="retry"]').trigger('click')
-    await flushPromises()
+    await settle()
     expect(wrapper.find('[data-test="placement-ai-engineer"]').exists()).toBe(true)
   })
 
@@ -105,11 +105,11 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements({ withResult: false })))
     const { wrapper, router } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
 
     fetchMock.mockReturnValueOnce(Promise.resolve(new Response(null, { status: 204 })))
     await wrapper.get('[data-test="logout-all"]').trigger('click')
-    await flushPromises()
+    await settle()
 
     const [url, options] = fetchMock.mock.calls[1]
     expect(url).toBe('/api/auth/logout-all')
@@ -123,11 +123,11 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements({ withResult: false })))
     const { wrapper, router } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
 
     fetchMock.mockReturnValueOnce(jsonResponse(500, { message: 'Server error.', errors: {} }))
     await wrapper.get('[data-test="logout-all"]').trigger('click')
-    await flushPromises()
+    await settle()
 
     expect(wrapper.get('[data-test="logout-all-error"]').text()).toContain('Server error.')
     expect(localStorage.getItem('learnai.session')).not.toBeNull()
@@ -138,7 +138,7 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
     const { wrapper, router, auth } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
 
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/profile')
@@ -150,14 +150,14 @@ describe('ProfileView', () => {
     await wrapper.get('[data-test="new-password"]').setValue(next)
     await wrapper.get('[data-test="confirm-password"]').setValue(confirm)
     await wrapper.get('[data-test="password-form"]').trigger('submit')
-    await flushPromises()
+    await settle()
   }
 
   it('lets the learner change their password from the profile', async () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements({ withResult: false })))
     const { wrapper, router, auth } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
     const before = auth.expiresAt
 
     const renewed = { user: { id: 'u1', email: 'ada@example.com' }, expiresAt: new Date(Date.now() + 7 * 86400000).toISOString() }
@@ -181,7 +181,7 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements({ withResult: false })))
     const { wrapper } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
 
     await fillPasswordForm(wrapper, '', 'short', 'other')
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -194,7 +194,7 @@ describe('ProfileView', () => {
     loginAs()
     fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements({ withResult: false })))
     const { wrapper, router, auth } = await mountAt('/profile')
-    await flushPromises()
+    await settle()
 
     fetchMock.mockReturnValueOnce(jsonResponse(401, { message: 'Invalid email or password.', errors: {} }))
     await fillPasswordForm(wrapper, 'wrong password 1', 'brand new password 2')

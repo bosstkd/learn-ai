@@ -1,5 +1,12 @@
 # Probability
 
+### Lesson summary
+
+- Probabilities of events follow simple rules for complements, unions and conditions.
+- A random variable has a distribution, an expectation and a variance.
+- Bernoulli, binomial, uniform and normal distributions model most everyday situations.
+- Bayes' theorem updates a prior belief with evidence to give a posterior.
+
 ## Events and basic rules
 
 Machine learning is about making predictions under **uncertainty**. Probability is the language we

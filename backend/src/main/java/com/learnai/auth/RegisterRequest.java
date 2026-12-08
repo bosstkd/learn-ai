@@ -1,5 +1,6 @@
 package com.learnai.auth;
 
+import com.learnai.user.UserLocales;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -19,10 +20,18 @@ public record RegisterRequest(
         String password,
 
         /** Preuve de travail (obligatoire si REGISTER_POW_DIFFICULTY > 0). */
-        @Valid RegistrationProof proof) {
+        @Valid RegistrationProof proof,
+
+        /** Story #117 : langue de l'interface au moment de l'inscription (facultative) : langue des emails. */
+        @Pattern(regexp = UserLocales.PATTERN, message = "Choose fr or en.")
+        String locale) {
 
     public RegisterRequest(String email, String password) {
-        this(email, password, null);
+        this(email, password, null, null);
+    }
+
+    public RegisterRequest(String email, String password, RegistrationProof proof) {
+        this(email, password, proof, null);
     }
 
     public RegisterRequest {

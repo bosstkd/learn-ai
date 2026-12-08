@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-agents-tools",
+  "questions": [
+    {
+      "id": "s1-body-of-agent",
+      "section": 1,
+      "prompt": "In the picture of an agent where the model is the brain, what plays the role of the body?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model weights loaded in memory"
+        },
+        {
+          "id": "b",
+          "label": "The system prompt given to the model"
+        },
+        {
+          "id": "c",
+          "label": "The tool descriptions in the schema"
+        },
+        {
+          "id": "d",
+          "label": "Your code, which acts on the world"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The model decides what to do, but your code is the body that actually touches the world by executing the actions."
+    },
+    {
+      "id": "s1-structured-request",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "When a model needs a tool, it emits a structured request instead of a final answer.",
+      "correctOptionId": "true",
+      "explanation": "With tool use, the model is told which tools exist and asks for one through a structured request that your code then executes."
+    },
+    {
+      "id": "s2-error-output",
+      "section": 2,
+      "prompt": "What kind of tool output helps the model recover after a failed call?",
+      "options": [
+        {
+          "id": "a",
+          "label": "An empty string, so the conversation stays short"
+        },
+        {
+          "id": "b",
+          "label": "The full raw stack trace from the server"
+        },
+        {
+          "id": "c",
+          "label": "A readable message explaining what went wrong"
+        },
+        {
+          "id": "d",
+          "label": "A bare numeric code such as `500`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Good tools return readable error messages such as `No order found with id 42`, so the model understands the problem and can try something else."
+    },
+    {
+      "id": "s2-enums-reduce-invalid",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Using enums and required fields in a tool schema helps to reduce invalid calls.",
+      "correctOptionId": "true",
+      "explanation": "Small, typed inputs with enums and required fields leave less room for the model to send arguments the tool cannot accept."
+    },
+    {
+      "id": "s3-routing-pattern",
+      "section": 3,
+      "prompt": "Which pattern uses a first call to classify the request and send it to a specialised prompt or agent?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Planning"
+        },
+        {
+          "id": "b",
+          "label": "Routing"
+        },
+        {
+          "id": "c",
+          "label": "Memory"
+        },
+        {
+          "id": "d",
+          "label": "Reflection"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Routing classifies the incoming request first, then hands it to the prompt or agent specialised for that kind of request."
+    },
+    {
+      "id": "s3-tool-exception-stops",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "In the example agent loop, an exception raised by a tool stops the agent immediately.",
+      "correctOptionId": "false",
+      "explanation": "The loop catches the exception and appends an error message as the tool result, so the model can see the error and decide what to do next."
+    },
+    {
+      "id": "s4-human-confirmation",
+      "section": 4,
+      "prompt": "Which action should require human confirmation before an agent performs it?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Reading a public web page"
+        },
+        {
+          "id": "b",
+          "label": "Searching the order database"
+        },
+        {
+          "id": "c",
+          "label": "Summarising a long email"
+        },
+        {
+          "id": "d",
+          "label": "Deleting a customer account"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Irreversible actions such as payments, deletions or sending messages should keep a human in the loop."
+    },
+    {
+      "id": "s4-predictable-worse-product",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "An agent that is slightly less clever but predictable and cheap is usually the worse product.",
+      "correctOptionId": "false",
+      "explanation": "The lesson says the opposite: a predictable and cheap agent is usually the better product, even if it is slightly less clever."
+    }
+  ]
+}

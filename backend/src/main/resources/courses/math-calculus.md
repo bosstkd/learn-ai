@@ -1,5 +1,12 @@
 # Calculus for ML
 
+### Lesson summary
+
+- A derivative measures how fast an output changes when its input changes.
+- The gradient collects the partial derivatives and points towards the steepest increase.
+- The chain rule differentiates composed functions, which is what backpropagation applies.
+- Gradient descent steps against the gradient, scaled by the learning rate, to reduce a loss.
+
 ## Derivatives: measuring change
 
 Training a machine learning model means adjusting numbers (the **parameters**) so that an error

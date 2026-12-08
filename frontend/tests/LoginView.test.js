@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { authResponse, jsonResponse, loginAs, mountAt, sampleRoadmap } from './helpers'
+import { authResponse, jsonResponse, loginAs, mountAt, sampleRoadmap, sampleDashboard, settle } from './helpers'
 
 async function fill(wrapper, email, password) {
   await wrapper.get('[data-test="email"]').setValue(email)
   await wrapper.get('[data-test="password"]').setValue(password)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
+  await settle() // story #125 : tableau de bord (accueil) chargé à la demande
 }
 
 describe('LoginView', () => {
@@ -41,7 +42,7 @@ describe('LoginView', () => {
     expect(url).toBe('/api/auth/login')
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({ email: 'ada@example.com', password: 'secret123456' })
-    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(router.currentRoute.value.name).toBe('dashboard')
     expect(options.credentials).toBe('same-origin')
     expect(auth.isAuthenticated).toBe(true)
     expect(JSON.parse(localStorage.getItem('learnai.session'))).toEqual(body) // jamais de JWT côté client
@@ -91,19 +92,19 @@ describe('LoginView', () => {
     expect(wrapper.find('[data-test="resend-form"]').exists()).toBe(false)
   })
 
-  it('shows the dashboard (roadmap) less than 2 seconds after submitting', async () => {
+  it('shows the dashboard less than 2 seconds after submitting', async () => {
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, authResponse()))
-      .mockReturnValue(jsonResponse(200, sampleRoadmap()))
+      .mockReturnValue(jsonResponse(200, sampleDashboard()))
     const { wrapper, router } = await mountAt('/login')
 
     const start = performance.now()
     await fill(wrapper, 'ada@example.com', 'secret12344')
     const elapsed = performance.now() - start
 
-    expect(router.currentRoute.value.name).toBe('roadmap')
-    expect(wrapper.text()).toContain('Your AI engineer roadmap')
-    expect(fetchMock).toHaveBeenCalledTimes(3) // login, roadmap puis liste des roadmaps (sélecteur), sans appel superflu
+    expect(router.currentRoute.value.name).toBe('dashboard')
+    expect(wrapper.get('[data-test="dashboard-courses-count"]').text()).toBe('2 / 5')
+    expect(fetchMock).toHaveBeenCalledTimes(2) // login puis tableau de bord, sans appel superflu
     expect(elapsed).toBeLessThan(2000)
   })
 
@@ -137,11 +138,11 @@ describe('LoginView', () => {
 
   it('returns to the originally requested page after login, ignoring external redirects', async () => {
     fetchMock
-      .mockReturnValueOnce(jsonResponse(200, authResponse({ id: 'u1', email: 'a@b.co' })))
+      .mockReturnValueOnce(jsonResponse(200, authResponse({ id: 'u1', email: 'a@b.co', locale: 'en' })))
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     let { wrapper, router } = await mountAt('/login?redirect=//evil.example.com')
     await fill(wrapper, 'a@b.co', 'secret123456')
-    expect(router.currentRoute.value.fullPath).toBe('/roadmap')
+    expect(router.currentRoute.value.fullPath).toBe('/dashboard')
   })
 })
 
@@ -243,7 +244,7 @@ describe('router guards', () => {
     loginAs({ id: 'u1' })
     for (const path of ['/login', '/register', '/']) {
       const { router } = await mountAt(path)
-      expect(router.currentRoute.value.name).toBe('roadmap')
+      expect(router.currentRoute.value.name).toBe('dashboard')
     }
   })
 })

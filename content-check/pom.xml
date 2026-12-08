@@ -25,6 +25,8 @@
         <junit.version>5.12.2</junit.version>
         <assertj.version>3.27.7</assertj.version>
         <learnai.content.dir>${project.basedir}/../backend/src/main/resources</learnai.content.dir>
+        <!-- Story #114 : cours gérés en ligne exportés par scripts/online-content-check.py (défaut : exemple livré). -->
+        <learnai.online.dir>${project.basedir}/src/test/resources/online-sample</learnai.online.dir>
     </properties>
 
     <dependencies>
@@ -79,6 +81,7 @@
                 <configuration>
                     <systemPropertyVariables>
                         <learnai.content.dir>${learnai.content.dir}</learnai.content.dir>
+                        <learnai.online.dir>${learnai.online.dir}</learnai.online.dir>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

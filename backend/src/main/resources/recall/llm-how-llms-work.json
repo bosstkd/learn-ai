@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-how-llms-work",
+  "questions": [
+    {
+      "id": "s1-words-per-token",
+      "section": 1,
+      "prompt": "For English text, roughly how many words does one token represent on average?",
+      "options": [
+        {
+          "id": "a",
+          "label": "About `0.1` words"
+        },
+        {
+          "id": "b",
+          "label": "About `0.75` words"
+        },
+        {
+          "id": "c",
+          "label": "About `3` words"
+        },
+        {
+          "id": "d",
+          "label": "About `10` whole words"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A useful rule of thumb for English is about 4 characters or `0.75` words per token, while code, numbers and other languages use more tokens."
+    },
+    {
+      "id": "s1-unknown-words-fail",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Subword tokenisation fails on words that are not in its vocabulary.",
+      "correctOptionId": "false",
+      "explanation": "Subword tokenisation never fails on unknown words, because it can always fall back to single bytes."
+    },
+    {
+      "id": "s2-no-annotation",
+      "section": 2,
+      "prompt": "Why does pre-training need no human annotation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Humans grade a sample of the outputs afterwards"
+        },
+        {
+          "id": "b",
+          "label": "The model is trained on labelled datasets only"
+        },
+        {
+          "id": "c",
+          "label": "The corpus is small enough to be checked automatically"
+        },
+        {
+          "id": "d",
+          "label": "The labels are the next tokens of the text itself"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Pre-training is self-supervised: each target is simply the next token of the text, so trillions of tokens can be used without annotators."
+    },
+    {
+      "id": "s2-implicit-learning",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "To predict the next token well, a model must implicitly learn grammar, facts and reasoning patterns.",
+      "correctOptionId": "true",
+      "explanation": "Next-token prediction on huge corpora forces the model to pick up grammar, facts, reasoning patterns and coding conventions."
+    },
+    {
+      "id": "s3-key-instructions-place",
+      "section": 3,
+      "prompt": "Where does the lesson suggest putting key instructions in a very long input?",
+      "options": [
+        {
+          "id": "a",
+          "label": "At the beginning or the end"
+        },
+        {
+          "id": "b",
+          "label": "Exactly in the middle"
+        },
+        {
+          "id": "c",
+          "label": "Repeated after every paragraph"
+        },
+        {
+          "id": "d",
+          "label": "In a separate API call"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Models can miss details buried in the middle of a long input, so key instructions work better at the beginning or the end."
+    },
+    {
+      "id": "s3-window-fits-answer",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "A prompt of `120_000` tokens still leaves room for a `4_000`-token answer in a window of `128_000` tokens.",
+      "correctOptionId": "true",
+      "explanation": "The window must hold the input and the output together, and `120_000 + 4_000` is below `128_000`."
+    },
+    {
+      "id": "s4-temperature-for-code",
+      "section": 4,
+      "prompt": "Which temperature does the lesson recommend for extraction, classification or code?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A temperature well above 1"
+        },
+        {
+          "id": "b",
+          "label": "A low temperature"
+        },
+        {
+          "id": "c",
+          "label": "A temperature picked at random"
+        },
+        {
+          "id": "d",
+          "label": "A temperature rising with each token"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A low temperature keeps the output focused, which suits extraction and code, while a higher one suits brainstorming."
+    },
+    {
+      "id": "s4-same-prompt-same-answer",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "With sampling, the same prompt always produces the same answer.",
+      "correctOptionId": "false",
+      "explanation": "Because outputs are sampled, the same prompt can give different answers, so applications and tests must allow for non-determinism."
+    }
+  ]
+}

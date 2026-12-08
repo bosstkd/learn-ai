@@ -2,10 +2,16 @@ package com.learnai.mail;
 
 import java.time.Duration;
 
-/** Contenu (en anglais, comme l'interface) de l'email de vérification. Pur, testable. */
+/**
+ * Email de vérification en ANGLAIS, sans date (repli des anciens appels) : texte de {@code messages_en.properties}
+ * ({@link EmailTemplates#verification}, story #117 ; la version localisée est envoyée par
+ * {@link SmtpVerificationMailer}). Pur, testable.
+ */
 public final class VerificationEmail {
 
-    public static final String SUBJECT = "Confirm your email address - learn AI";
+    private static final EmailTemplates TEMPLATES = EmailTemplates.standalone();
+
+    public static final String SUBJECT = TEMPLATES.text("email.verification.subject", EmailContext.ENGLISH);
 
     private VerificationEmail() {
     }
@@ -17,21 +23,8 @@ public final class VerificationEmail {
         return body(link, DEFAULT_VALIDITY);
     }
 
-    /** @param validity durée de validité du lien (configuration), écrite par {@link LinkValidity} */
+    /** @param validity durée de validité du lien (configuration) */
     public static String body(String link, Duration validity) {
-        return """
-                Welcome to learn AI!
-
-                Please confirm your email address to activate your account:
-
-                %s
-                %s
-                This link can be used once and expires in %s. If it has expired, \
-                request a new one from the sign-in page.
-
-                If you did not create an account, you can ignore this email.
-                """.formatted(link, EmailCode.paragraph(link,
-                "the page verify-email (link \"Enter the code from the email\" after signing up)"),
-                LinkValidity.describe(validity));
+        return TEMPLATES.verification(link, validity, EmailContext.ENGLISH).body();
     }
 }

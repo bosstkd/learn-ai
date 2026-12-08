@@ -3,20 +3,34 @@
 Base : `/api`. Format JSON. Les erreurs suivent toujours le format :
 
 ```json
-{ "message": "Message global", "errors": { "champ": "Message du champ" } }
+{
+  "code": "EXAM_INVALID_ANSWERS",
+  "message": "Invalid exam answers.",
+  "errors": { "q1": "Your answer is too long (200 characters at most)." },
+  "fieldCodes": { "q1": "EXAM_SHORT_ANSWER_TOO_LONG" },
+  "fieldParams": { "q1": { "max": 200 } }
+}
 ```
 
-`errors` est toujours présent (vide si l'erreur ne concerne aucun champ). Seul le 403 « cours verrouillé » ajoute un champ métier dédié, `missingPrerequisites` (voir `GET /api/courses/{courseId}`) ; il est absent des autres réponses d'erreur.
+- `code` : code STABLE de l'erreur, toujours présent (énumération `ErrorCode` du backend : `AUTH_INVALID_CREDENTIALS`, `EXAM_ATTEMPT_LOCKED`, `COURSE_NOT_FOUND`…). Un code n'est jamais renommé. L'interface affiche la traduction `errors.<code>` de la langue active ; un code qu'elle ne connaît pas donne le message générique traduit (« Une erreur est survenue. Réessayez. »).
+- `message` : texte anglais de secours (inchangé par rapport aux versions précédentes de l'API).
+- `params` : paramètres nommés du message (par exemple `{ "minutes": 15 }` pour un blocage), absent s'il n'y en a pas.
+- `errors` : messages anglais par champ, toujours présent (vide si l'erreur ne concerne aucun champ) ; `fieldCodes` et `fieldParams` donnent le code et les paramètres de chacun (absents s'ils sont vides). Validation des requêtes : `FIELD_REQUIRED`, `FIELD_INVALID_EMAIL`, `FIELD_PASSWORD_POLICY`, `FIELD_INVALID`.
+- Champs métier : `missingPrerequisites` (403 « cours verrouillé », voir `GET /api/courses/{courseId}`), `unreadSections` (403 « sections non lues »), `retryAvailableAt` (429 « examen repassé trop tôt ») ; absents des autres réponses.
+
+La liste des codes (erreurs et succès) est exportée dans `frontend/src/locales/error-codes.json` (code, message anglais, paramètres) par le test backend `ErrorCodeExportTest` ; la CI (`npm run check:locales`) échoue si un code n'a pas sa traduction dans `fr.json` et `en.json`.
+
+Les messages de SUCCÈS renvoyés par l'API suivent le même principe : corps `{ "code": "AUTH_PASSWORD_RESET_REQUESTED", "message": "…" }` (énumération `SuccessCode`, traduction `success.<code>`).
 
 ## Jeton CSRF (requêtes POST, PUT, PATCH, DELETE)
 
-Toute requête qui modifie l'état, y compris les routes publiques (`register`, `login`, `logout`…), doit porter l'en-tête `X-XSRF-TOKEN` égal à la valeur du cookie `XSRF-TOKEN` (protection « double submit » : un autre site ne peut ni lire ce cookie ni poser cet en-tête). Le jeton est **signé et lié à la session** (`aléa.HMAC(clé serveur, identifiant de session|aléa)`, ou liaison « anonyme » sans session) : un cookie `XSRF-TOKEN` posé par un autre domaine (sous-domaine compromis) ou le jeton d'une autre session est refusé. Chaque ouverture de session (`login`, `verify-email`, `change-password`) pose un nouveau cookie `XSRF-TOKEN` lié à la nouvelle session ; après une déconnexion, la première requête qui modifie l'état est refusée (403 avec `X-CSRF-Rejected: true` et un nouveau cookie) et doit être rejouée avec le nouveau jeton. Le cookie est posé par la première réponse de l'API qui n'en reçoit pas (n'importe quelle requête, par exemple `GET /api/auth/csrf`) ; il est lisible par JavaScript, `SameSite=Strict`, même chemin (`SESSION_COOKIE_PATH`) et même attribut `Secure` que le cookie de session. Les requêtes GET n'en ont pas besoin.
+Toute requête qui modifie l'état, y compris les routes publiques (`register`, `login`, `logout`…), doit porter l'en-tête `X-XSRF-TOKEN` égal à la valeur du cookie `XSRF-TOKEN` (protection « double submit » : un autre site ne peut ni lire ce cookie ni poser cet en-tête). Le jeton est **signé et lié à la session** (`aléa.HMAC(clé serveur, identifiant de session|aléa)`, ou liaison « anonyme » sans session) : un cookie `XSRF-TOKEN` posé par un autre domaine (sous-domaine compromis) ou le jeton d'une autre session est refusé. Chaque ouverture de session (`login`, `verify-email`, `change-password`, `reset-password`) pose un nouveau cookie `XSRF-TOKEN` lié à la nouvelle session, et chaque déconnexion (`logout`, `logout-all`) un cookie anonyme : la requête suivante n'est pas refusée. Le jeton ne change QUE dans ces cas (pas à chaque requête) : des requêtes parallèles utilisent toutes le même. Un jeton qui ne correspond pas à la session (cookie effacé, session expirée, autre domaine) est refusé (403 avec `X-CSRF-Rejected: true` et un nouveau cookie) : la requête doit être rejouée avec le nouveau jeton. Le cookie est posé par la première réponse de l'API qui n'en reçoit pas (n'importe quelle requête, par exemple `GET /api/auth/csrf`) ; il est lisible par JavaScript, `SameSite=Strict`, même chemin (`SESSION_COOKIE_PATH`) et même attribut `Secure` que le cookie de session. Les requêtes GET n'en ont pas besoin.
 
 Sans en-tête, ou avec une valeur différente du cookie :
 
 | Code | Corps |
 |---|---|
-| 403 | `{ "message": "Invalid or missing CSRF token.", "errors": {} }`, en-tête `X-CSRF-Rejected: true` |
+| 403 | `{ "code": "CSRF_TOKEN_INVALID", "message": "Invalid or missing CSRF token.", "errors": {} }`, en-tête `X-CSRF-Rejected: true` |
 
 Ce contrôle passe avant l'authentification : un POST sans jeton reçoit 403 même sans session. L'interface redemande alors un jeton et rejoue la requête une fois.
 
@@ -30,7 +44,7 @@ Accès public. Renvoie le jeton CSRF de la session courante (ou anonyme) et pose
 
 ## Démarrage du serveur
 
-Tant que le backend exécute ses tâches de démarrage (migrations de données, chargement de la roadmap, des cours et du questionnaire), toute route `/api/**`, santé comprise, répond `503` avec l'en-tête `Retry-After: 5` et le corps `{ "message": "The service is starting, please retry in a few seconds.", "errors": {} }`. Les requêtes ne sont jamais exécutées sur des données pas encore migrées.
+Tant que le backend exécute ses tâches de démarrage (migrations de données, chargement de la roadmap, des cours et du questionnaire), toute route `/api/**`, santé comprise, répond `503` avec l'en-tête `Retry-After: 5` et le corps `{ "code": "SERVICE_STARTING", "message": "The service is starting, please retry in a few seconds.", "errors": {} }`. Les requêtes ne sont jamais exécutées sur des données pas encore migrées.
 
 ## GET /api/auth/register-challenge
 
@@ -49,14 +63,17 @@ Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email con
 Corps de la requête :
 
 ```json
-{ "email": "ada@example.com", "password": "secret1234", "proof": { "challenge": "q3V...8c", "nonce": "48213" } }
+{ "email": "ada@example.com", "password": "secret1234", "proof": { "challenge": "q3V...8c", "nonce": "48213" }, "locale": "fr" }
 ```
+
+En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur, ignoré s'il est invalide).
 
 | Champ | Contraintes |
 |---|---|
 | `email` | Obligatoire, format email, 254 caractères maximum. Normalisé (espaces retirés, minuscules). |
 | `password` | Obligatoire, 12 à 72 caractères (72 octets maximum), au moins une lettre et un chiffre. |
 | `proof` | Obligatoire si la preuve de travail est active : défi reçu de `GET /api/auth/register-challenge` et `nonce` trouvé. |
+| `locale` | Facultatif, `fr` ou `en` (sinon 400 `errors.locale`) : langue de l'interface au moment de l'inscription, enregistrée sur le NOUVEAU compte (langue des emails). Avec `X-Time-Zone`, elle fixe la langue et les dates de l'email de confirmation ; un compte existant n'est jamais modifié. |
 
 Réponses :
 
@@ -65,11 +82,12 @@ Réponses :
 | 201 | Compte créé, en attente de confirmation de l'email — **ou email déjà utilisé** (réponse identique, voir ci-dessous) | `{ "email": "ada@example.com", "verificationRequired": true, "verificationEmailSent": true }` ; `verificationEmailSent` : email mis en file d'envoi (envoyé en arrière-plan, nouvelles tentatives si le serveur SMTP échoue ; la réponse n'attend jamais le serveur SMTP) ; `false` si la mise en file a échoué ou si le plafond global d'emails de l'application est atteint (renvoi possible plus tard) |
 | 400 | Données invalides ou corps illisible | `ApiError`, `errors.email` et/ou `errors.password` renseignés |
 | 400 | Preuve de travail absente, incorrecte, expirée, déjà utilisée ou émise avant une hausse de la difficulté (de plus d'un bit pendant une vague d'inscriptions) | `{ "message": "The sign-up check failed or expired. Please try again.", "errors": {} }` ; aucun compte créé |
+| 503 | Trop de comptes en attente de confirmation dans toute l'application (`UNVERIFIED_ACCOUNTS_MAX`, 1000 par défaut) et tous plus récents que `UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE` (sinon le plus ancien est supprimé et l'inscription réussit), quel que soit l'email (aucune énumération) | `{ "message": "New sign-ups are temporarily paused. Please try again later.", "errors": {} }`, en-tête `Retry-After` (secondes jusqu'à ce que le plus ancien compte en attente devienne remplaçable, au plus `UNVERIFIED_ACCOUNT_PURGE_INTERVAL`) ; aucun compte créé, l'exploitant est alerté (motif `signups-paused`, métrique `learnai.registration.paused`) |
 | 429 | Trop d'inscriptions ou de renvois de lien depuis la même adresse IP | `{ "message": "Too many sign-up or email requests from your network. Please try again in 60 minutes.", "errors": {} }`, en-tête `Retry-After` (secondes) ; aucun compte créé |
 
 Email déjà utilisé : pour ne pas révéler l'existence d'un compte (énumération), la réponse est la même 201 qu'une création (même corps, même temps de traitement : un hachage BCrypt est calculé dans les deux cas). Le compte existant n'est pas modifié (le mot de passe envoyé est ignoré) ; seul le titulaire de l'adresse est prévenu par email : nouveau lien de vérification si le compte n'est pas encore confirmé, sinon un avis « You already have a learn AI account » avec le lien de connexion et le lien « mot de passe oublié » `<APP_PUBLIC_URL>forgot-password` (au plus un par `EMAIL_VERIFICATION_RESEND_COOLDOWN`). Il n'y a plus de réponse 409.
 
-Limitation de débit : au plus 10 requêtes (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), compteur commun à l'inscription, au renvoi du lien (`resend-verification`) et à la demande de réinitialisation du mot de passe (`forgot-password`), réussies ou non (une inscription avec un email existant ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail. Adresse partagée par tous les visiteurs (proxy de confiance sans `X-Forwarded-For`, signalé par Nginx) : chaque navigateur, reconnu par le cookie HttpOnly `LEARNAI_VISITOR` (posé par toute réponse `/api/auth/**` depuis cette adresse), a sa propre limite de 10 requêtes par heure (les requêtes sans ce cookie partagent une même limite de 10), sous un plafond commun de 200 requêtes par heure pour l'adresse (`REGISTER_SHARED_MAX_ATTEMPTS`).
+Limitation de débit : au plus 10 requêtes (`REGISTER_MAX_ATTEMPTS`) par adresse IP cliente et par heure (`REGISTER_RATE_WINDOW`, fenêtre fixe), compteur commun à l'inscription, au renvoi du lien (`resend-verification`) et à la demande de réinitialisation du mot de passe (`forgot-password`), réussies ou non (une inscription avec un email existant ou une preuve refusée comptent aussi). Les requêtes rejetées en 400 pour un champ invalide (validation) ne sont pas comptées. La limite est vérifiée avant la preuve de travail. Adresse partagée par tous les visiteurs (proxy de confiance sans `X-Forwarded-For`, signalé par Nginx) : chaque navigateur, reconnu par le cookie HttpOnly `LEARNAI_VISITOR` (posé par toute réponse `/api/auth/**` depuis cette adresse), a sa propre limite de 10 requêtes par heure dès que son cookie a au moins 10 minutes (`VISITOR_COOKIE_MATURITY`) ; les requêtes avec un cookie plus récent (nouveaux visiteurs) partagent une même limite de 30 (`REGISTER_NEW_VISITORS_MAX_ATTEMPTS` : un client qui jette ses cookies n'obtient pas de limite neuve) et les requêtes sans ce cookie une autre limite commune de 10, sous un plafond commun de 200 requêtes par heure pour l'adresse (`REGISTER_SHARED_MAX_ATTEMPTS`).
 
 ## POST /api/auth/verify-email
 
@@ -96,7 +114,7 @@ Envoie un nouveau lien de vérification (le précédent devient invalide). Accè
 
 | Code | Cas | Corps |
 |---|---|---|
-| 202 | Toujours (compte inconnu, déjà confirmé, ou dernier envoi datant de moins d'une minute : aucun envoi, sans que la réponse le révèle) ; l'email est mis en file d'envoi | vide |
+| 202 | Toujours (compte inconnu, déjà confirmé, ou dernier envoi datant de moins d'une minute : aucun envoi, sans que la réponse le révèle) ; l'email est mis en file d'envoi | `{ "code": "AUTH_VERIFICATION_RESENT", "message": "…" }` |
 | 400 | Email absent ou invalide | `ApiError`, `errors.email` |
 | 429 | Limite de l'adresse IP atteinte (même compteur que l'inscription : 10 par heure), que le compte existe ou non | Comme l'inscription, en-tête `Retry-After` |
 
@@ -114,7 +132,7 @@ L'email est normalisé (espaces retirés, minuscules) avant comparaison.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session |
+| 200 | Identifiants valides | `{ "user": { "id": "...", "email": "ada@example.com", "admin": false, "locale": "fr", "timeZone": "Europe/Paris" }, "expiresAt": "2026-12-07T10:00:00Z" }` + cookie de session (`timeZone` : fuseau IANA enregistré sur le compte, `null` si inconnu ; l'interface y affiche les dates ; `locale` : langue de l'interface enregistrée sur le compte, `null` si jamais choisie) |
 | 400 | Champ absent ou vide, corps illisible | `ApiError`, `errors.email` et/ou `errors.password` |
 | 401 | Email inconnu ou mot de passe faux | `{ "message": "Invalid email or password.", "errors": {} }` |
 | 403 | Identifiants valides mais email non confirmé | `{ "message": "Please confirm your email address before signing in. Check your inbox for the verification link.", "errors": { "email": "Email address not verified." } }`, aucun cookie |
@@ -158,7 +176,7 @@ Mot de passe oublié : envoie un lien de réinitialisation `<APP_PUBLIC_URL>rese
 
 | Code | Cas | Corps |
 |---|---|---|
-| 202 | Toujours : compte confirmé (lien mis en file d'envoi, au plus un par minute), compte non confirmé (nouveau lien de CONFIRMATION à la place, même délai) ou adresse inconnue (rien), sans que la réponse le révèle | vide |
+| 202 | Toujours : compte confirmé (lien mis en file d'envoi, au plus un par minute), compte non confirmé (nouveau lien de CONFIRMATION à la place, même délai) ou adresse inconnue (rien), sans que la réponse le révèle | `{ "code": "AUTH_PASSWORD_RESET_REQUESTED", "message": "…" }` |
 | 400 | Email absent ou invalide | `ApiError`, `errors.email` |
 | 429 | Limite par adresse IP atteinte (compteur commun avec l'inscription) | `ApiError` + `Retry-After` |
 
@@ -178,7 +196,7 @@ Choisit un nouveau mot de passe depuis le lien reçu, ferme toutes les sessions 
 
 ## POST /api/auth/logout
 
-Ferme la session courante. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
+Ferme la session courante. Accès public, sans corps. Si le cookie de session est valide, la session est révoquée côté serveur : le jeton (et tout jeton renouvelé de la même session) est refusé ensuite, même s'il a été copié. Le cookie est effacé (`Max-Age=0`) et un nouveau cookie `XSRF-TOKEN` anonyme est posé (valable pour la connexion suivante). Les autres sessions de l'apprenant (autres appareils) restent ouvertes.
 
 | Code | Cas | Corps |
 |---|---|---|
@@ -186,7 +204,7 @@ Ferme la session courante. Accès public, sans corps. Si le cookie de session es
 
 ## POST /api/auth/logout-all
 
-Déconnexion de tous les appareils (par exemple après la perte d'un appareil ou le vol d'un jeton). Authentifié (cookie de session), sans corps. Toutes les sessions de l'apprenant ouvertes jusqu'à maintenant, y compris la session courante et tout jeton copié ou renouvelé, sont refusées ensuite (401) ; le cookie est effacé. Une nouvelle connexion ouvre une session valide. Les sessions des autres utilisateurs ne sont pas touchées.
+Déconnexion de tous les appareils (par exemple après la perte d'un appareil ou le vol d'un jeton). Authentifié (cookie de session), sans corps. Toutes les sessions de l'apprenant ouvertes jusqu'à maintenant, y compris la session courante et tout jeton copié ou renouvelé, sont refusées ensuite (401) ; le cookie est effacé et un cookie `XSRF-TOKEN` anonyme posé. Une nouvelle connexion ouvre une session valide. Les sessions des autres utilisateurs ne sont pas touchées.
 
 | Code | Cas | Corps |
 |---|---|---|
@@ -221,8 +239,27 @@ Cookie de session requis.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Session valide | `{ "id": "...", "email": "ada@example.com" }` |
+| 200 | Session valide | `{ "id": "...", "email": "ada@example.com", "admin": false, "locale": "fr" }` |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
+
+## GET /api/me
+
+Même réponse que `GET /api/auth/me` : utilisateur de la session (l'interface l'appelle à chaque chargement de page pour appliquer une langue changée depuis un autre appareil), avec `locale` (langue de l'interface enregistrée sur le compte : `fr`, `en`, ou `null` si jamais choisie) et `timeZone` (fuseau IANA du compte, `null` si inconnu : l'interface affiche alors les dates dans le fuseau du navigateur). Cookie de session requis (401 sinon).
+
+## PATCH /api/me/locale
+
+Enregistre la langue de l'interface sur le compte (champ `User.locale`) : elle est renvoyée à la connexion (`user.locale`) et appliquée sur tout autre navigateur. Cookie de session et jeton CSRF requis. Le contenu pédagogique reste en anglais.
+
+```json
+{ "locale": "fr" }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Langue enregistrée | `{ "locale": "fr" }` |
+| 400 | Langue absente ou autre que `fr`/`en` (casse comprise) | `{ "message": "Invalid request data.", "errors": { "locale": "Choose fr or en." } }` |
+| 401 | Session absente, invalide ou compte supprimé | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Jeton CSRF absent ou faux | `{ "message": "Invalid or missing CSRF token.", "errors": {} }` |
 
 ## GET /api/roadmap
 
@@ -322,6 +359,37 @@ Liste les roadmaps disponibles, triées par identifiant. Cookie de session requi
 ```
 
 `defaultRoadmap` : roadmap servie par `GET /api/roadmap` sans paramètre.
+
+## GET /api/dashboard
+
+Tableau de bord de progression de l'apprenant connecté (cookie de session requis, sinon 401). Paramètre facultatif `roadmapId` (absent ou vide = roadmap par défaut ; inconnu => 404 `Roadmap not found.`). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur, invalide => 400 `Invalid time zone.`) : retenu comme fuseau de l'apprenant s'il n'en a pas encore (mêmes règles que les flashcards), il définit « aujourd'hui ».
+
+```json
+{
+  "roadmapId": "ai-engineer",
+  "roadmapTitle": "AI Engineer Roadmap",
+  "courses": { "validatedCourses": 2, "totalCourses": 25, "percent": 8 },
+  "exams": { "attempts": 3, "passedAttempts": 1, "coursesAttempted": 2, "averageScorePercent": 67, "averageBestScorePercent": 70 },
+  "streak": {
+    "current": 3, "longest": 4, "activeToday": true, "totalActiveDays": 7, "lastActiveDay": "2026-12-06",
+    "week": [ { "day": "2026-11-30", "active": false }, { "day": "2026-12-06", "active": true } ]
+  },
+  "timeZone": "Europe/Paris",
+  "flashcardsDue": 12,
+  "examReviewsDue": 1,
+  "modules": { "validatedModules": 1, "totalModules": 6, "percent": 16 },
+  "primaryAction": { "kind": "REVIEW_FLASHCARDS", "courseId": null, "courseTitle": null, "stepId": null, "section": null, "count": 12 },
+  "nextLesson": { "kind": "CONTINUE_COURSE", "courseId": "python-data-structures", "courseTitle": "Python data structures", "stepId": "python", "section": 2, "count": 0 }
+}
+```
+
+- `courses` : mêmes valeurs que `progress` de `GET /api/roadmap` (positionnement compris).
+- `exams` : agrégation MongoDB des tentatives (`exam_attempts`) de l'apprenant sur les cours de la roadmap ; `averageScorePercent` = moyenne arrondie des scores de toutes les tentatives, `averageBestScorePercent` = moyenne des meilleurs scores par cours ; `null` sans tentative.
+- `streak` : jours d'apprentissage (`learning_days`, toutes roadmaps) ; `current` = jours consécutifs jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été fait aujourd'hui (`activeToday` faux) ; `week` = les 7 derniers jours, aujourd'hui en dernier ; `lastActiveDay` `null` si aucun ; `rebuiltUntil` = dernier jour reconstitué à partir de traces partielles (activité antérieure au journal des jours, ou action dont l'écriture a été perdue puis réparée au démarrage), `null` si aucun : jusqu'à ce jour, des jours actifs peuvent manquer.
+- `flashcardsDue` : cartes à réviser aujourd'hui (comme `GET /api/reviews/due`) ; `examReviewsDue` : examens de cours validés à repasser (révision espacée).
+- `modules` : modules (étapes) validés sur le total ; seules les étapes ayant au moins un cours comptent ; `percent` arrondi à l'entier inférieur.
+- `nextLesson` : prochaine leçon, toujours renseignée. `kind` = `CONTINUE_COURSE` (point de reprise `resume` de la roadmap, ou premier cours commencé avec une section ouverte ; `section` = section à rouvrir), `START_COURSE` (premier cours disponible dans l'ordre du parcours), `ROADMAP_COMPLETED` (tous les cours validés) ou `OPEN_ROADMAP` (aucune leçon ouvrable) ; `courseId`, `courseTitle`, `stepId`, `section` à `null` quand ils ne s'appliquent pas.
+- `primaryAction` : action principale proposée = révisions du jour d'abord : `REVIEW_FLASHCARDS` (`count` = cartes dues) si des flashcards sont dues, sinon `REVIEW_EXAM` (`count` = examens dus, `courseId`/`courseTitle` = examen dû le plus ancien) ; sinon égale à `nextLesson`.
 
 ## Positionnement : paramètre roadmapId
 
@@ -433,7 +501,7 @@ Cookie de session requis.
 |---|---|---|
 | 200 | Cours accessible (statut `AVAILABLE`, `IN_PROGRESS` ou `VALIDATED`) | Cours (ci-dessous) |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
-| 403 | Cours verrouillé (étapes prérequises non validées) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": {}, "missingPrerequisites": [{ "stepId": "python", "stepTitle": "Python", "courseId": "python-numpy-pandas", "courseTitle": "NumPy and pandas", "emptyStep": false }] }` |
+| 403 | Cours verrouillé (étapes prérequises non validées ; vaut aussi pour un cours déjà commencé dont l'étape est verrouillée ; seul un cours `VALIDATED` reste accessible) | `{ "message": "This course is locked. Validate its prerequisite modules first.", "errors": {}, "missingPrerequisites": [{ "stepId": "python", "stepTitle": "Python", "courseId": "python-numpy-pandas", "courseTitle": "NumPy and pandas", "emptyStep": false }] }` |
 | 404 | Cours inconnu | `{ "message": "Course not found.", "errors": {} }` |
 
 Exemple de réponse 200 :
@@ -464,14 +532,25 @@ Exemple de réponse 200 :
     }
   ],
   "readSections": [1],
-  "review": { "kind": "AI_ASSISTED", "reviewedAt": "2026-12-03" }
+  "review": { "kind": "AI_ASSISTED", "reviewedAt": "2026-12-03" },
+  "lastSection": 1,
+  "lastSectionScroll": 35,
+  "lastSectionAnchor": { "block": 4, "key": "3fa2c91b", "offset": 30 },
+  "lessonSummary": [
+    "Python is the glue of AI engineering: readable code on top of fast native libraries.",
+    "..."
+  ]
 }
 ```
 
-- `review` : relecture éditoriale de la version actuelle du cours : `kind` = `HUMAN` (relu par un expert humain), `AI_ASSISTED` (relecture assistée par IA seulement, relecture humaine en attente) ou `NOT_REVIEWED` (absent du registre ou modifié depuis sa relecture ; `reviewedAt` null).
+- `review` : relecture éditoriale de la version actuelle du cours : `kind` = `HUMAN` (relu par un expert humain), `AI_ASSISTED` (relecture assistée par IA seulement, relecture humaine en attente) ou `NOT_REVIEWED` (absent du registre ou modifié depuis sa relecture ; `reviewedAt` null). Un cours dont le contenu est géré dans l'administration est jugé sur sa relecture en ligne (`HUMAN` si la version actuelle a été relue, sinon `NOT_REVIEWED`), jamais sur le registre des fichiers.
 
 - `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté, déclarée ou déduite du code : voir `GET /api/roadmap`), `examMinutes` (1 minute par question posée à un passage de l'examen, soit 5, 0 sans examen).
 - `readSections` : numéros (`order`) des sections déjà lues par l'apprenant ; l'examen s'ouvre quand toutes le sont.
+- `lessonSummary` : résumé de la leçon, 3 à 5 points essentiels du cours entier en anglais (Markdown en ligne), lus dans le bloc `### Lesson summary` du fichier ; l'interface les affiche à la fin du cours, avant le lien vers l'examen. Liste vide si le cours n'a pas de contenu.
+- `lastSection` : position de lecture de l'apprenant = dernière section ouverte (enregistrée par `PUT /api/progress/{courseId}`) ; `null` si le cours n'a jamais été ouvert ou si cette section n'existe plus. L'interface rouvre le cours à cette section lorsque l'adresse ne précise pas `?section=`.
+- `lastSectionScroll` : défilement enregistré dans cette section (pourcentage 0 à 100) ; `null` = haut de la section, ou pas de position. Repli de `lastSectionAnchor`.
+- `lastSectionAnchor` : ancre de lecture dans cette section, ou `null` : `block` = index (à partir de 0) du bloc du contenu (paragraphe, titre, liste, bloc de code…) en haut de la fenêtre, `key` = empreinte de son texte (8 hexadécimaux, `null` si inconnue), `offset` = partie de ce bloc déjà passée (0 à 100 % de SA hauteur). L'interface ramène la page au même endroit du même bloc, quelle que soit la largeur de l'écran ; si le contenu a changé, le bloc est retrouvé par son empreinte (le plus proche de l'index), sinon par son index, sinon le pourcentage `lastSectionScroll` sert.
 - `sections` : ordonnées par `order` ; tous les cours de la roadmap `ai-engineer` ont un contenu rédigé (vérifié par les tests) ; la liste n'est vide (et `duration.readingMinutes` à 0) que pour un cours ajouté sans fichier Markdown. `markdown` est le corps de la section sans son titre ; il peut contenir du code délimité, des formules `$...$` / `$$...$$` (LaTeX) et des images à chemin relatif (`assets/x.svg`), à résoudre par rapport à `/api/courses/`.
 - Chaque section compte au plus 800 mots (`wordCount`, points clés compris) et se lit en 5 minutes au plus (`readingMinutes`, sur une base de 200 mots par minute).
 - `keyTakeaways` : les 3 à 5 points clés qui terminent la section, en anglais (Markdown en ligne : code entre accents graves, gras, formules `$...$`), dans l'ordre ; ils ne figurent pas dans `markdown`. L'interface les affiche dans un encadré « Key takeaways » à la fin de la section et les regroupe sur la page récapitulative du cours (`/courses/{id}/takeaways`, qui lit `GET /api/courses/{courseId}/takeaways`).
@@ -489,11 +568,87 @@ Récapitulatif d'un cours : titre et points clés de chaque section, sans le Mar
   "sections": [
     { "order": 1, "title": "Why Python for AI engineering", "keyTakeaways": ["Python is the interface; fast native code does the maths.", "..."] }
   ],
-  "readSections": [1, 2]
+  "readSections": [1, 2],
+  "lessonSummary": ["Python is the glue of AI engineering: readable code on top of fast native libraries.", "..."]
 }
 ```
 
+- `lessonSummary` : résumé de la leçon (3 à 5 points), affiché en tête de la page récapitulative et dans la fiche du module de la roadmap (bouton **Summary**, chargé au clic).
 - `sections` : toutes les sections du cours, dans l'ordre (`keyTakeaways` vide pour une section sans encadré) ; `readSections` : sections lues (l'examen s'ouvre quand toutes le sont, ou si le cours est validé).
+
+## GET /api/courses/{courseId}/sections/{n}/recall
+
+Mini-quiz de rappel actif de fin de section : 2 à 3 questions (toutes celles de la section si elle en a moins de 3 ; banques livrées : 2 par section, un choix et un vrai/faux). Les questions viennent de la banque de RAPPEL du cours (`backend/src/main/resources/recall/<courseId>.json`), séparée de l'examen : aucune question de rappel n'est posée à l'examen et le quiz n'entre JAMAIS dans le score de l'examen (`countsTowardsExam` toujours `false`). Elles sont rattachées à la section `n` (champ `section`) ; leurs options sont mélangées à chaque appel, comme à l'examen ; le quiz change d'une visite à l'autre quand la section a plus de 3 questions : d'abord les questions jamais posées en rappel (ordre de la banque), puis celles ratées la dernière fois, puis les moins récemment posées. Même contrôle d'accès que le cours (401, 403 avec `missingPrerequisites`, 404 `Course not found.`), puis 404 `Section not found.` ou 404 `No recall question for this section.`. Aucune écriture. Cookie de session requis.
+
+```json
+{
+  "courseId": "python-basics", "section": 1, "sectionTitle": "Why Python for AI engineering",
+  "questions": [
+    { "id": "s1-ecosystem", "prompt": "What makes Python the usual choice for AI work?", "type": "CHOICE",
+      "options": [{ "id": "c", "label": "Its scientific and machine learning libraries" }, "..."] },
+    { "id": "s1-speed", "prompt": "Python is chosen for AI because it is the fastest language.", "type": "TRUE_FALSE",
+      "options": [{ "id": "false", "label": "False" }, { "id": "true", "label": "True" }] }
+  ],
+  "answeredBefore": false, "skippedBefore": false, "questionsInSection": 2, "countsTowardsExam": false
+}
+```
+
+- `questions` : même format qu'une question d'examen, sans bonne réponse ni explication (`type` `CHOICE` ou `TRUE_FALSE` (options `true`/`false`) ; `SHORT_ANSWER` (`options` vide, `maxAnswerLength` 200) est accepté par le format mais la banque livrée n'en contient pas), options dans un ordre aléatoire. Chaque question se corrige séparément (`POST` ci-dessous).
+- `answeredBefore` : l'apprenant a déjà répondu à une question de rappel de cette section ; `skippedBefore` : il a déjà passé le quiz de cette section. Dans les deux cas l'interface ne retient plus le passage à la section suivante.
+
+## POST /api/courses/{courseId}/sections/{n}/recall
+
+Corps : `{ "questionId": "s1-ecosystem", "answer": "b" }` (identifiant d'option, ou texte pour une réponse courte). En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur, comme pour les révisions). Corrige immédiatement, ENREGISTRE la réponse (collection `section_recall_answers`) et la reporte dans la répétition espacée de la flashcard de la question de rappel (identifiant `<courseId>:recall-<questionId>`) : bonne réponse = note `GOOD`, mauvaise = `AGAIN` (algorithme SM-2 des révisions). Une carte déjà suivie et pas encore due n'est pas reprogrammée par une bonne réponse (une mauvaise la fait échouer). Le cours n'a pas à être validé : la carte entrera dans le paquet de révision déjà programmée ; le rappel ne consomme pas le plafond quotidien de nouvelles cartes.
+
+```json
+{
+  "courseId": "python-basics", "section": 1, "questionId": "s1-ecosystem", "givenAnswer": "a", "correct": false,
+  "expectedAnswer": "c", "expectedLabel": "Its scientific and machine learning libraries",
+  "explanation": "Python is chosen for its rich scientific and machine learning ecosystem, not for raw speed.",
+  "review": { "cardId": "python-basics:recall-s1-ecosystem", "scheduled": true, "rating": "AGAIN", "intervalDays": 1, "dueAt": "2026-12-07T00:00:00Z" }
+}
+```
+
+- `closedBook` : la réponse a été donnée « livre fermé » d'après le SERVEUR : le rappel a été démarré (`POST .../recall/start`) et la section n'a pas été réaffichée depuis (`PUT /api/progress/{courseId}` sur cette section, y compris depuis un autre onglet), depuis moins d'une heure. Une bonne réponse « livre ouvert » (`closedBook: false`) est corrigée et enregistrée mais ne fait PAS avancer la flashcard (`review.scheduled` faux, `intervalDays`/`dueAt` null) ; une mauvaise réponse est toujours reportée (`AGAIN`). Chaque réponse enregistrée garde ce booléen.
+- `review.scheduled` : faux si rien n'a été reprogrammé (carte pas encore due et réponse juste, carte absente, révision simultanée, réponse juste « livre ouvert ») ; `intervalDays`/`dueAt` donnent alors l'échéance existante (ou null).
+- Erreurs : 400 `Invalid recall answer.` avec `errors.answer` (réponse vide, option inconnue, texte de plus de 200 caractères) ou `errors.questionId` (absent) ; 409 `This recall question is no longer current, please reload it.` (question qui n'est pas/plus rattachée à cette section) ; 400 `Invalid time zone.` ; mêmes 401/403/404 que `GET`. Rien n'est enregistré en cas d'erreur.
+
+## POST /api/courses/{courseId}/sections/{n}/recall/start
+
+L'apprenant démarre le rappel « livre fermé » de la section (l'interface masque alors la section). Corps vide. Enregistre le démarrage (collection `section_recall_closed_book`, `_id` = `userId|courseId|section`, remplacé à chaque démarrage, supprimé automatiquement après 2 heures) ; toute section affichée ensuite (`PUT /api/progress/{courseId}` avec cette section, quel que soit l'onglet) le marque « exposé ». Mêmes 401/403/404 que `GET .../recall` ; cookie de session et jeton CSRF requis.
+
+```json
+{ "courseId": "python-basics", "section": 1, "startedAt": "2026-12-08T10:00:00Z" }
+```
+
+## POST /api/courses/{courseId}/sections/{n}/recall/skip
+
+L'apprenant PASSE le mini-quiz de la section. Corps : `{ "questionIds": ["s1-speed"] }` = questions du quiz laissées sans réponse (au moins une). Le choix est ENREGISTRÉ (collection `section_recall_skips`, un document par choix, jamais modifié) pour les statistiques ; aucun effet sur la répétition espacée ni sur l'examen ; les questions passées restent « jamais posées » et reviennent en priorité à la visite suivante. Cookie de session requis.
+
+```json
+{ "courseId": "python-basics", "section": 1, "skippedQuestionIds": ["s1-speed"], "skippedAt": "2026-12-06T10:00:00Z" }
+```
+
+- Erreurs : 400 `Invalid recall answer.` avec `errors.questionIds` (liste absente ou vide) ; 409 `This recall question is no longer current, please reload it.` (une question n'est pas/plus de cette section) ; mêmes 401/403/404 que `GET .../recall`. Rien n'est enregistré en cas d'erreur.
+
+## GET /api/courses/{courseId}/recall/stats
+
+Statistiques des mini-quiz du cours pour l'apprenant connecté (réponses enregistrées et quiz passés). Même contrôle d'accès que le cours (401, 403, 404). Aucune écriture.
+
+```json
+{
+  "courseId": "python-basics",
+  "sections": [
+    { "section": 1, "sectionTitle": "Why Python for AI engineering", "answered": 1, "correct": 1,
+      "skippedQuestions": 1, "skippedQuizzes": 1, "accuracyPercent": 100 },
+    { "section": 2, "sectionTitle": "Variables and types", "answered": 0, "correct": 0,
+      "skippedQuestions": 0, "skippedQuizzes": 0, "accuracyPercent": null }
+  ],
+  "totals": { "answered": 1, "correct": 1, "skippedQuestions": 1, "skippedQuizzes": 1, "accuracyPercent": 100 }
+}
+```
+
+- Une ligne par section actuelle du cours (réponses d'une section disparue ignorées) ; `answered` compte chaque réponse (une question répondue à deux visites compte deux fois) ; `accuracyPercent` = `correct` x 100 / `answered` arrondi à l'entier inférieur, `null` sans réponse.
 
 ## POST /api/courses/{courseId}/start
 
@@ -513,12 +668,12 @@ Enregistre que l'apprenant a commencé le cours (progression `STARTED` dans `cou
 
 Enregistre la section ouverte par l'apprenant : elle devient la dernière section du cours (`lastSection` dans `course_progress`, bouton « Continue » de la roadmap) et elle est marquée lue (collection `course_section_reads`, seule liste des sections lues ; c'est la seule route qui marque une section lue). Un cours `AVAILABLE` passe à `IN_PROGRESS` (comme `POST /api/courses/{courseId}/start`) ; un cours validé le reste. L'interface l'appelle à chaque changement de section, y compris à l'ouverture du cours. Idempotent. Cookie de session et jeton CSRF requis.
 
-Corps : `{ "section": 3 }` (numéro de section, à partir de 1).
+Corps : `{ "section": 3, "scroll": 40, "block": 4, "blockKey": "3fa2c91b", "blockOffset": 30 }` : numéro de section (à partir de 1) et, facultatifs, défilement dans la section (`scroll`, pourcentage entier 0 à 100 de la partie de la section qui défile sous la fenêtre ; absent = haut de la section, le défilement enregistré est alors effacé) et ancre de lecture (`block` 0 à 10000 = index du bloc du contenu en haut de la fenêtre, `blockKey` = empreinte FNV-1a 32 bits de son texte aux espaces réduits, 8 hexadécimaux, `blockOffset` 0 à 100 = partie du bloc déjà passée, absent = 0 ; sans `block`, l'ancre enregistrée est effacée). L'interface envoie la position environ une seconde après chaque arrêt du défilement et à la sortie de la page ; à la réouverture, l'ancre est restaurée en priorité (indépendante de la largeur d'écran), le pourcentage sert de repli.
 
 | Code | Cas | Corps |
 |---|---|---|
-| 200 | Section enregistrée | `{ "courseId": "python-basics", "status": "IN_PROGRESS", "started": false, "lastSection": 3, "readSections": [1, 2, 3], "totalSections": 4, "allSectionsRead": false }` |
-| 400 | `section` absent ou inférieur à 1 | `{ "message": "Invalid request data.", "errors": { "section": "Section is required." } }` (ou `Section must be at least 1.`) |
+| 200 | Section enregistrée | `{ "courseId": "python-basics", "status": "IN_PROGRESS", "started": false, "lastSection": 3, "readSections": [1, 2, 3], "totalSections": 4, "allSectionsRead": false, "lastSectionScroll": 40, "lastSectionAnchor": { "block": 4, "key": "3fa2c91b", "offset": 30 } }` |
+| 400 | `section` absent ou inférieur à 1, `scroll` ou `blockOffset` hors de 0 à 100, `block` hors de 0 à 10000, `blockKey` autre que 8 hexadécimaux | `{ "message": "Invalid request data.", "errors": { "section": "Section is required." } }` (ou `Section must be at least 1.`, ou `errors.scroll` `Scroll must be between 0 and 100.`, `errors.block`, `errors.blockOffset` `Block offset must be between 0 and 100.`, `errors.blockKey` `Block key must be 8 hexadecimal digits.`) |
 | 401 | Session absente, invalide, expirée ou révoquée | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Cours verrouillé (rien n'est écrit) | Comme `GET /api/courses/{courseId}` |
 | 404 | Cours inconnu, ou section inexistante (rien n'est écrit) | `{ "message": "Course not found.", "errors": {} }` ou `{ "message": "Section not found.", "errors": {} }` |
@@ -541,14 +696,14 @@ L'examen n'est accessible qu'une fois **toutes les sections du cours lues** (voi
 
 Un cours déjà validé (par examen ou positionnement) reste accessible sans cette condition (révisions espacées). Un cours sans contenu rédigé n'a aucune section à lire.
 
-Seuil et délai : l'examen est réussi à partir de **80 %** de bonnes réponses (`passThresholdPercent`, soit 4 sur 5). Après un **échec**, l'examen ne peut être repassé qu'au bout du délai configuré (`EXAM_RETRY_DELAY`, **10 minutes** par défaut ; valeur renvoyée dans `history.retryDelaySeconds`) : pendant ce délai, ce `GET` (comme l'envoi) répond 429 avec l'en-tête `Retry-After` (secondes restantes, arrondi supérieur) et la fin du délai ; aucun tirage n'est fait. Après une réussite, aucun délai.
+Seuil et délai : l'examen est réussi à partir de **80 %** de bonnes réponses (`passThresholdPercent`, soit 4 sur 5). Après un **échec**, l'examen ne peut être repassé qu'au bout du délai configuré (`EXAM_RETRY_DELAY`, **30 minutes** par défaut ; valeur renvoyée dans `history.retryDelaySeconds`) : pendant ce délai, ce `GET` (comme l'envoi) répond 429 avec l'en-tête `Retry-After` (secondes restantes, arrondi supérieur) et la fin du délai ; aucun tirage n'est fait. Après une réussite, aucun délai.
 
 ```json
 { "message": "Please wait before retaking this exam: review the course in the meantime.", "errors": {},
-  "retryAvailableAt": "2026-12-03T14:10:00Z" }
+  "retryAvailableAt": "2026-12-03T14:30:00Z" }
 ```
 
-Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répondre par l'identifiant de l'option), `TRUE_FALSE` (affirmation à juger, `options` = `[{id: "true", label: "True"}, {id: "false", label: "False"}]` dans un ordre tiré au hasard, répondre `true` ou `false`) et `SHORT_ANSWER` (réponse tapée de quelques mots, `options` vide, `maxAnswerLength` = 200 caractères). Chaque appel TIRE 5 questions dans la banque de l'examen (12 questions par cours : 8 choix uniques, 2 vrai/faux, 2 réponses courtes), avec chaque type à proportion de sa part dans la banque et au moins une fois (1 réponse courte, 1 vrai/faux et 3 choix uniques) : d'abord celles ratées à la tentative précédente, puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
+Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répondre par l'identifiant de l'option), `TRUE_FALSE` (affirmation à juger, `options` = `[{id: "true", label: "True"}, {id: "false", label: "False"}]` dans un ordre tiré au hasard, répondre `true` ou `false`) et `SHORT_ANSWER` (réponse tapée de quelques mots, `options` vide, `maxAnswerLength` = 200 caractères). Chaque appel TIRE 5 questions dans la banque de l'examen (12 questions par cours : 8 choix uniques, 2 vrai/faux, 2 réponses courtes), avec chaque type à proportion de sa part dans la banque et au moins une fois (1 réponse courte, 1 vrai/faux et 3 choix uniques)  : une nouvelle tentative pose des questions **différentes** de la tentative précédente quand la banque le permet (les questions de la dernière tentative, même ratées, passent en dernier) ; parmi les autres, d'abord celles ratées la dernière fois qu'elles ont été posées (présentées en premier), puis celles jamais posées à l'apprenant, puis les moins récemment posées (au hasard à priorité égale). Avec 12 questions et 5 par tentative, deux tentatives successives n'ont aucune question commune. Le tirage est conservé côté serveur (collection `exam_draws`, un par apprenant et par cours, remplacé à chaque appel) : l'envoi suivant doit répondre exactement à ces questions. L'ordre des questions et celui des options changent à chaque appel ; les réponses étant envoyées par identifiant, l'ordre n'a aucune incidence sur la correction. Le texte (énoncé, options, explications) peut contenir du code en ligne entre accents graves, affiché comme du code par l'interface.
 
 ```json
 {
@@ -565,17 +720,23 @@ Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répo
   ],
   "history": { "attempts": 0, "passedAttempts": 0, "bestScorePercent": null, "lastScorePercent": null,
     "averageScorePercent": null, "lastAttemptAt": null, "reviewLevel": 0, "nextReviewAt": null,
-    "reviewDue": false, "recent": [], "retryAvailableAt": null, "retryDelaySeconds": 600 },
-  "questionBankSize": 12
+    "reviewDue": false, "recent": [], "retryAvailableAt": null, "retryDelaySeconds": 1800 },
+  "questionBankSize": 12,
+  "repeatedQuestions": 0,
+  "recalledQuestions": 2
 }
 ```
 
 - `history` : historique des tentatives de l'apprenant (voir `GET /api/exams/{courseId}/attempts`).
 - `questionBankSize` : nombre de questions de la banque dans laquelle `questions` a été tiré.
+- `recalledQuestions` : questions RATÉES à la dernière tentative et reposées tout de suite (rappel actif), présentées en premier ; au plus la moitié du passage (2 sur 5), le reste étant des questions différentes. Une ratée non reposée faute de place l'est à la tentative suivante.
+- `repeatedQuestions` : nombre de questions RÉUSSIES à la dernière tentative et tirées de nouveau (0 = toutes différentes, ou première tentative ; plus de 0 seulement si la banque est trop petite pour les éviter).
 
 ## POST /api/exams/{courseId}/attempts
 
 Corrige l'examen côté serveur (les bonnes réponses ne sont jamais envoyées avant cette correction). Une réponse courte est juste si, une fois normalisée (casse, espaces, guillemets ou accents graves englobants, point final et `()` final ignorés, trait d'union entre lettres = espace), elle est égale à l'une des réponses acceptées de la question. S'il est réussi (`correct * 100 >= passThresholdPercent * total`, soit 4 bonnes réponses sur 5), le cours est validé par examen (`course_progress` `VALIDATED`, y compris s'il était validé par positionnement) et les modules débloqués sont renvoyés. Seules les questions du dernier tirage (`GET /api/exams/{courseId}`) sont corrigées (`total` = 5). L'examen n'étant tiré qu'après la lecture de toutes les sections, l'envoi n'a pas à revérifier cette condition. Chaque envoi corrigé, réussi ou non, est enregistré comme tentative (`exam_attempts` : date, score, questions posées et ratées) ; le tirage est alors oublié (un même tirage ne se corrige qu'une fois) et l'examen peut être repassé sans limite de nombre après un nouveau `GET` (après un échec, pas avant la fin du délai `EXAM_RETRY_DELAY` : voir ci-dessous). Un envoi refusé (400, 403, 404, 409) n'enregistre rien. Cookie de session requis.
+
+En-tête facultatif `X-Time-Zone` (fuseau IANA du navigateur ; invalide => 400 `Invalid time zone.` avant toute correction). Chaque question posée programme sa flashcard (`<courseId>:<questionId>`) comme une révision : bonne réponse = `GOOD`, mauvaise = `AGAIN` (même règle que les questions de rappel : sans contrôle de paquet ni plafond de nouvelles cartes ; une carte déjà suivie et pas encore due n'est reprogrammée que par une erreur). Ces cartes ne comptent donc plus comme nouvelles quand le cours est validé. Un échec de cette programmation est journalisé et n'empêche jamais la correction.
 
 Si l'apprenant a refait son questionnaire de positionnement pendant la correction et que le cours est de ce fait redevenu verrouillé, la validation est annulée et la réponse est un 403 avec `missingPrerequisites` (comme pour un cours verrouillé).
 
@@ -622,8 +783,29 @@ Historique des tentatives de l'apprenant connecté sur l'examen du cours, statis
 - `recent` : les 10 dernières tentatives, de la plus récente à la plus ancienne.
 - `reviewLevel` (0 à 7) et `nextReviewAt` : répétition espacée. Une réussite faite à l'échéance (ou la première) fait monter d'un niveau et programme la révision suivante 1, 3, 7, 14, 30, 60 puis 120 jours plus tard ; repasser l'examen avant l'échéance ne change rien ; un échec après une réussite ramène au niveau 0 et programme une révision le lendemain. `nextReviewAt` est `null` tant que l'examen n'a jamais été réussi.
 - `reviewDue` : `true` si `nextReviewAt` est passée (le cours figure alors dans `reviews` de `GET /api/roadmap`).
-- `retryDelaySeconds` : délai imposé après un échec, tel qu'il est configuré (`EXAM_RETRY_DELAY`, 600 par défaut ; 0 = aucun) ; l'interface l'affiche (« If you do not pass, you can try again after 10 minutes. ») au lieu d'une valeur figée.
+- `retryDelaySeconds` : délai imposé après un échec, tel qu'il est configuré (`EXAM_RETRY_DELAY`, 1800 par défaut ; 0 = aucun) ; l'interface l'affiche (« If you do not pass, you can try again after 30 minutes. ») au lieu d'une valeur figée.
 - `retryAvailableAt` : si la dernière tentative est un échec plus récent que ce délai, date à partir de laquelle l'examen peut être repassé ; `null` sinon (nouvelle tentative possible tout de suite).
+
+## GET /api/exams/{courseId}/attempts/latest
+
+Correction de la DERNIÈRE tentative de l'apprenant connecté, reconstituée par le serveur à partir des réponses enregistrées avec la tentative : l'interface l'affiche quand on revient à sa correction (`?correction=1`) depuis un autre onglet ou après avoir rouvert le navigateur. Aucun tirage, rien n'est écrit. Cookie de session requis ; mêmes 403/404 que `GET /api/exams/{courseId}` pour le cours (verrouillé, inconnu, sans examen), mais sans exiger la lecture des sections.
+
+```json
+{
+  "exam": { "courseId": "python-basics", "courseTitle": "Python Basics", "passThresholdPercent": 80, "questions": [ { "id": "q1", "prompt": "…", "options": [ { "id": "a", "label": "…" } ], "type": "CHOICE" } ], "history": { "attempts": 2 }, "questionBankSize": 12 },
+  "answers": { "q1": "a", "s1": "a list" },
+  "result": { "courseId": "python-basics", "correct": 3, "total": 5, "scorePercent": 60, "passThresholdPercent": 80, "passed": false, "corrections": [ { "questionId": "q1", "answer": "a", "correctOptionId": "b", "correct": false, "explanation": "…", "section": { "order": 2, "title": "…", "confirmed": false } } ], "validation": null, "history": { "attempts": 2 } },
+  "attemptedAt": "2026-12-06T10:00:00Z"
+}
+```
+
+- Score, total et réussite : ceux enregistrés lors de la correction.
+- Questions, bonnes réponses, explications et sections : contenu ACTUEL de la banque (une question renommée depuis est suivie par ses `formerIds`, une question retirée depuis est omise ; une réponse devenue invalide est simplement marquée fausse). Questions dans l'ordre de présentation de la tentative, options dans l'ordre de la banque.
+- `validation` toujours `null` (les étapes débloquées ne sont annoncées qu'à l'envoi).
+
+| Code | Cas | Corps |
+|---|---|---|
+| 404 | Aucune tentative, ou dernière tentative antérieure à l'enregistrement des réponses | `{ "message": "No exam correction to show.", "errors": {} }` |
 
 ## GET /api/reviews/due
 
@@ -668,8 +850,35 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-t
 - `nextIntervals` : intervalle en jours que donnerait chaque auto-évaluation ; pour une répétition du jour (`repeat: true`), 0 (encore aujourd'hui) pour `AGAIN`/`HARD` et l'intervalle déjà programmé pour `GOOD`/`EASY`.
 - `validatedCourses` : nombre de cours validés de la roadmap (0 = paquet vide).
 - `timeZone` : `zone` = fuseau qui définit le « jour » de révision ; `pendingZone`/`pendingFrom` = fuseau déclaré par l'appareil (`X-Time-Zone`) qui ne s'appliquera qu'à `pendingFrom` (minuit suivant de `zone`), déjà enregistré ou qui le sera à la prochaine révision ; `null` sans changement en attente. Aucune écriture.
-- Plafond journalier : au plus `newPerDay` nouvelles cartes par jour et par apprenant (`FLASHCARDS_NEW_PER_DAY`, 20 par défaut, toutes roadmaps confondues ; une carte compte le jour de sa première révision). Les cartes déjà révisées et dues sont toujours toutes renvoyées ; les nouvelles cartes au-delà du plafond ne sont pas renvoyées et sont comptées dans `newLaterCount` (présentées les jours suivants, dans l'ordre du parcours). `dueCount`, `newCount` et `flashcardsDue` (roadmap) tiennent compte du plafond.
+- Plafond journalier : au plus `newPerDay` nouvelles cartes par jour et par apprenant (`FLASHCARDS_NEW_PER_DAY`, 20 par défaut, toutes roadmaps confondues ; une carte compte le jour de sa première révision). Les cartes déjà révisées et dues sont toujours toutes renvoyées ; les nouvelles cartes au-delà du plafond ne sont pas renvoyées et sont comptées dans `newLaterCount` (présentées les jours suivants, dans l'ordre du parcours). Les cartes des questions déjà posées à l'examen ou au rappel de fin de section ne sont pas nouvelles (déjà programmées) : un cours validé n'apporte en nouvelles cartes que les questions de son examen jamais posées (7 sur 12 après une réussite du premier coup), ses cartes rédigées et les questions de rappel passées sans réponse, soit bien moins que le plafond. `dueCount`, `newCount` et `flashcardsDue` (roadmap) tiennent compte du plafond.
 - Cartes : une par question de la banque d'examen du cours (`id` = `courseId:questionId`), puis les cartes rédigées du cours s'il en existe (`id` = `courseId:card-<id>`).
+
+- `secondsPerCard` / `secondsPerCardMeasured` : budget de temps par carte utilisé pour estimer la durée de la séance. Tant que les séances enregistrées (`POST /api/reviews/sessions`) sont trop peu nombreuses (moins de 20 séances prouvées de 5 apprenants, sur `REVIEW_TIMING_WINDOW`), c'est l'hypothèse de 25 s (`secondsPerCardMeasured: false`) ; ensuite la médiane mesurée, arrondie à la seconde supérieure.
+
+## POST /api/reviews/sessions
+
+Enregistre la durée d'une séance de révision TERMINÉE, mesurée dans le navigateur (du premier recto affiché à la dernière note). Corps : `{ "roadmapId": "ai-engineer", "reviewedCards": 20, "durationMs": 480000 }` (`roadmapId` facultatif ; `reviewedCards` 1 à 1000 = notes données, répétitions du jour comprises ; `durationMs` 1 s à 4 h). Le serveur compte les cartes de l'apprenant dont une révision a été enregistrée pendant la séance (`verifiedCards`, au plus `reviewedCards`) : une séance sans révision enregistrée est gardée mais ignorée par le calibrage. Collection `flashcard_review_sessions`. Cookie de session et jeton CSRF requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 201 | Séance enregistrée | `{ "reviewedCards": 20, "verifiedCards": 20, "durationMs": 480000, "secondsPerCard": 25 }` (`secondsPerCard` = budget actuel) |
+| 400 | Valeur absente ou hors bornes | `{ "code": "VALIDATION_FAILED", "errors": { "durationMs": "Duration must be between 1 second and 4 hours." } }` |
+| 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+
+## GET /api/admin/review-timing
+
+Administrateurs seulement (403 sinon). Durées mesurées des séances de la fenêtre `REVIEW_TIMING_WINDOW` (30 jours par défaut, au plus les 5000 plus récentes) et budget par carte calibré (gardé `REVIEW_TIMING_CACHE_TTL` par instance) :
+
+```json
+{
+  "secondsPerCard": 18, "measured": true, "sessions": 21, "learners": 5, "cards": 410,
+  "medianSecondsPerCard": 17.5, "p90SecondsPerCard": 31.0,
+  "targetSessions": 20, "targetSessionsWithinTarget": 15, "ignoredSessions": 2, "since": "2026-11-08T10:00:00Z"
+}
+```
+
+- `targetSessions` : séances d'au moins 20 cartes ; `targetSessionsWithinTarget` : celles terminées en moins de 10 minutes (objectif « 20 cartes en moins de 10 minutes » vérifié sur de vrais apprenants).
+- `ignoredSessions` : séances écartées (aucune révision enregistrée pendant la séance, ou plus de 300 s par carte : onglet abandonné).
 
 ## POST /api/reviews/{cardId}
 
@@ -701,11 +910,44 @@ Routes réservées aux administrateurs (comptes `ADMIN_EMAILS` et rôles accord�
 | `GET /api/admin/exams/questions/{courseId}/{questionId}` | `{courseId, questionId, question, fingerprint, sourceSha256, editedInDatabase, revisions[{fingerprint, origin (FILE\|DATABASE), recordedAt, question}]}` (versions journalisées, la plus récente d'abord) ; 404 `Exam question not found.` |
 | `PUT /api/admin/exams/questions/{courseId}/{questionId}` | Corps `{fingerprint, question}` : enregistre la nouvelle version (journalisée avant écriture ; identifiant, position et empreinte de fichier inchangés ; la flashcard de la question est mise à jour aussitôt). 409 `This question changed meanwhile, please reload it.` si `fingerprint` n'est plus celle en base ; 400 `Invalid exam question.` (`errors.question` : règle enfreinte, `errors.type`, `errors.id`) |
 
+### Gestion du contenu pédagogique
+
+Mêmes restrictions (rôle administrateur). Erreurs : 400 `Invalid course.` / `Invalid step.` / `Invalid flashcard.` avec `errors` par champ (`id`, `stepId`, `title`, `summary`, `markdown`, `roadmapId`, `description`, `prerequisites`, `front`, `back`, `explanation`, `courseId`), 404 `Course not found.` / `Step not found.` / `Flashcard not found.` / `Roadmap not found.`, 409 pour une règle de gestion (message ci-dessous). Un cours ou une étape écrit par ces routes est « géré en ligne » (`editedOnline`) : le chargement des fichiers au démarrage ne le remplace ni ne le supprime plus.
+
+| Route | Effet |
+|---|---|
+| `GET /api/admin/courses?roadmapId=` | Structure COMPLÈTE de la roadmap (défaut si absent) : `{roadmapId, roadmapTitle, roadmaps[{id,title}], steps[{id, order, title, description, prerequisites, createdOnline, editedOnline, hiddenFromLearners, courses[{id, order, title, summary, published, createdOnline, editedOnline, hasExam}]}]}` |
+| `POST /api/admin/courses/preview` | Corps `{markdown, courseId?}` : découpage tel que vu par les apprenants, sans écriture : `{sections[{order, title, markdown, wordCount, readingMinutes, keyTakeaways}], readingMinutes, practiceMinutes, languageIssues[], lessonSummary[]}` (`languageIssues` : contrôle d'anglais `EnglishText`, exceptions du cours `courseId`) ; 400 `errors.markdown` (aucune section `## `, section vide ou de plus de 800 mots, points clés absents ou hors 3 à 5, résumé de leçon `### Lesson summary` absent, mal placé ou hors 3 à 5 points…) |
+| `GET /api/admin/courses/{id}` | Cours à éditer : `{id, roadmapId, stepId, order, title, summary, published, createdOnline, editedOnline, markdown (source), hasContent, hasExam, publicationBlockers[], fileUpdatePending, revertible, contentSha256, review {source FILES\|ONLINE, kind HUMAN\|AI_ASSISTED\|NOT_REVIEWED, reviewer, reviewedAt}, reviewRequired, languageIssues[]}` (`languageIssues` : problèmes du contrôle d'anglais des fichiers livrés, préfixés par la partie : `title and summary: `, `course: `, `exam: `, `flashcard <id>: `) |
+| `POST /api/admin/courses` | Corps `{id, stepId, title, summary, markdown}` : crée le cours NON publié à la fin de l'étape (201, même corps que ci-dessus) ; `id` = slug (2 à 63 caractères `a-z0-9-`) inutilisé |
+| `PUT /api/admin/courses/{id}` | Corps `{stepId, title, summary, markdown?}` : modifie le cours (publié ou non ; étape de la même roadmap ; `markdown` absent = contenu inchangé) ; avec `CONTENT_REQUIRE_HUMAN_REVIEW=true`, changer le contenu d'un cours publié => 409 `Unpublish the course before changing it: …` (même règle pour `PUT /api/admin/exams/courses/{courseId}`, `PUT /api/admin/exams/questions/{c}/{q}` et `POST /api/admin/exams/conflicts/{c}/{q}` d'un cours publié géré en ligne) ; cours publié : 400 `errors.title`/`errors.markdown` `A published course only accepts correct English: …` si le texte ne passe pas le contrôle d'anglais (même règle, `errors.questions`/`errors.question`/`errors.front`, pour l'examen et les flashcards saisies en ligne d'un cours publié) |
+| `POST /api/admin/courses/{id}/publish` | Publie : visible des apprenants. 409 `A course cannot be published without an exam.` (`errors.exam` : aucun examen valide en base) ou `A course cannot be published without content.` ; `A course cannot be published until its texts pass the English check.` (`errors.language`, voir `languageIssues`) ; avec `CONTENT_REQUIRE_HUMAN_REVIEW=true`, `A human review of the current version is required before publishing (CONTENT_REQUIRE_HUMAN_REVIEW).` (`errors.review`) pour un contenu géré en ligne non relu |
+| `POST /api/admin/courses/{id}/unpublish` | Dépublie : le cours disparaît de la roadmap, des routes de cours et d'examen (404), des paquets de flashcards et du positionnement ; la progression est conservée |
+| `DELETE /api/admin/courses/{id}` | Supprime un cours créé en ligne et non publié, avec son contenu, son examen (journalisé) et ses flashcards saisies en ligne (204) ; 409 `Unpublish the course before deleting it.` ou `This course comes from the seed files: unpublish it instead.` |
+| `POST /api/admin/steps` | Corps `{id, roadmapId?, title, description, prerequisites}` (`prerequisites` absent/null = étape précédente, `[]` = aucun, sinon étapes ANTÉRIEURES) : ajoute l'étape à la fin (201) ; masquée des apprenants tant qu'elle n'a aucun cours publié |
+| `PUT /api/admin/steps/{id}` | Corps `{title, description, prerequisites}` ; 400 `errors.prerequisites` si le graphe devient invalide |
+| `DELETE /api/admin/steps/{id}` | Étape créée en ligne seulement (204) ; 409 `This step comes from the seed files and cannot be deleted.`, `Move or delete the courses of this step first.`, `Other steps require this step: change their prerequisites first.` |
+| `POST /api/admin/courses/{id}/revert` | Rend un cours des fichiers à sa version LIVRÉE : titre, résumé, étape et rang du fichier de roadmap, contenu du fichier Markdown, examen redevenu EXACTEMENT celui du fichier (questions retirées réinsérées, questions modifiées en base remises en version livrée, questions saisies en ligne supprimées ; versions remplacées journalisées), flashcards saisies en ligne du cours supprimées, banque de rappel rendue au fichier livré (journalisée) ; il redevient publié et n'est plus géré en ligne (même corps que `GET`). 409 `This was created online: there is no delivered file to go back to.` ou `This is no longer in the delivered files.` |
+| `POST /api/admin/steps/{id}/revert` | Rend une étape des fichiers à sa version livrée (titre, description, prérequis, rang) ; mêmes 409 |
+| `POST /api/admin/courses/{id}/review` | Corps `{contentSha256, checked[]}` : relecture humaine de la version affichée d'un cours dont le contenu est géré en ligne (relecteur = email de l'administrateur) ; les six points `english`, `technical-accuracy`, `fit-with-summary`, `anchoring`, `exam`, `originality` sont exigés (400 `Invalid review.` `errors.checked`) ; 409 `The course changed since it was displayed: reload it and review it again.` ou `This course uses its delivered file: its review is recorded with scripts/course-review.py.` |
+| `GET /api/admin/courses/{id}/export` | `{courseId, markdown, exam {courseId, questions[]}}` : entrée de `scripts/online-content-check.py` (contrôle LanguageTool) |
+| `GET /api/admin/exams/courses/{courseId}` | Examen entier du cours (publié ou non) : `{courseId, fingerprint, valid, published, questionsPerAttempt, questions[]}` (format des fichiers) ; `valid` = servi aux apprenants (condition de publication) |
+| `PUT /api/admin/exams/courses/{courseId}` | Corps `{fingerprint, questions[]}` : remplace l'examen dans cet ordre (règles des fichiers : 3 à 30 questions, identifiants uniques… ; versions remplacées, retirées et nouvelles journalisées avant écriture ; une question conservée garde son empreinte de fichier, une nouvelle est « saisie en base » ; flashcards et durée mises à jour). 400 `Invalid exam question.` `errors.questions`, 409 `This exam changed meanwhile, please reload it.` |
+| `DELETE /api/admin/exams/courses/{courseId}` | Supprime l'examen d'un cours non publié (204) ; 409 `A published course must keep its exam: unpublish it first.` |
+| `GET /api/admin/recall/courses/{courseId}` | Banque de RAPPEL du cours, en base : `{courseId, fingerprint, editedOnline, fromFiles, fileUpdatePending, published, sections[{order, title}], questions[] (format des fichiers recall/), languageIssues[]}` ; 404 `Course not found.` |
+| `PUT /api/admin/recall/courses/{courseId}` | Corps `{fingerprint, questions[]}` : remplace la banque de rappel dans cet ordre (liste vide = aucune question de rappel) ; règles des fichiers (identifiants slug uniques, `section` obligatoire et existante dans le cours, énoncés distincts et jamais repris de l'examen en base, question cohérente), anglais exigé pour un cours publié ; versions remplacée et nouvelle journalisées avant écriture ; la base fait foi ensuite (`editedOnline`) ; flashcards de rappel mises à jour aussitôt. 400 `Invalid recall questions.` `errors.questions`, 409 `These recall questions changed meanwhile, please reload them.` |
+| `POST /api/admin/recall/courses/{courseId}/revert` | Rend la banque de rappel au fichier livré (journalisé) ; même corps que `GET` ; 409 `There is no delivered recall file for this course.` |
+| `GET /api/admin/recall/courses/{courseId}/revisions` | Journal des versions, plus récente d'abord : `[{fingerprint, origin (FILE\|DATABASE), recordedAt, recordedBy, current, questions[]}]` |
+| `GET /api/admin/flashcards?courseId=` | `{courseId, served, cards[{id, flashcardId, source (ONLINE\|EXAM\|RECALL\|FILE), editable, front, back, explanation}]}` : cartes saisies en ligne (modifiables) puis cartes servies du cours ; `served` faux = cours sans examen (aucune carte servie) |
+| `POST /api/admin/flashcards` | Corps `{courseId, id?, front, back, explanation?}` (201) : carte servie sous l'identifiant `courseId:online-<id>` (id généré s'il est absent) ; recto et verso de 1 à 500 caractères, recto unique dans le cours |
+| `PUT /api/admin/flashcards/{courseId}/{cardId}` | Corps `{front, back, explanation?}` |
+| `DELETE /api/admin/flashcards/{courseId}/{cardId}` | 204 : la carte est retirée des révisions (états de révision gardés pendant `FLASHCARDS_RETIRED_RETENTION`) |
+
 ### Relecture experte en ligne
 
 | Route | Effet |
 |---|---|
-| `GET /api/admin/reviews/items?courseId=` | Éléments que le registre de relecture ne confirme pas encore (`courseId` absent = tous les cours) : `{pending, confirmedOnline, items[{kind (tf\|link), courseId, questionId, sha256, prompt, answer, explanation, section, sectionTitle, confirmation {reviewer, confirmedAt}\|null}]}` ; liens d'abord, puis vrai/faux, cours par ordre alphabétique |
+| `GET /api/admin/reviews/items?courseId=` | Éléments que le registre de relecture ne confirme pas encore (`courseId` absent = tous les cours) : `{pending, confirmedOnline, items[{kind (tf\|link\|recall), courseId, questionId, sha256, prompt, answer, explanation, section, sectionTitle, confirmation {reviewer, confirmedAt}\|null, options}]}` ; par cours (ordre alphabétique) : liens, puis vrai/faux, puis questions de rappel livrées (`answer` = libellé de la bonne réponse ou `true`/`false`, `options` = `id) label` des choix, `null` pour un vrai/faux) |
 | `PUT /api/admin/reviews/items/{kind}/{courseId}/{questionId}` | Corps `{sha256, confirmed}` : confirme (au nom de l'administrateur connecté) ou retire la confirmation ; renvoie l'élément. 404 `Review item not found.`, 409 `This review item changed meanwhile, please reload it.` (empreinte périmée), 400 `Invalid exam question.` (`errors.sha256` absent) |
 | `GET /api/admin/reviews/sheet` | `{fileName: "expert-confirmations.md", content}` : fiche Markdown cochée des confirmations de l'administrateur connecté, à passer à `course-review.py confirm --sheet` |
 
@@ -718,6 +960,14 @@ Routes réservées aux administrateurs (comptes `ADMIN_EMAILS` et rôles accord�
 | `DELETE /api/admin/admins/{email}` | Retire le rôle accordé : 204 ; 409 `This administrator is set by ADMIN_EMAILS and cannot be removed here.` ou `You cannot remove your own administrator role.` ; 404 `This account is not an administrator.` |
 
 Un rôle accordé ou retiré s'applique aussitôt sur l'instance qui l'a traité, sur les autres au plus après `ADMIN_ROLES_CACHE_TTL` (10 s).
+
+### Adresse publique des liens des emails
+
+| Route | Rôle |
+|---|---|
+| `GET /api/admin/public-url` | `{configured, configuredLocalOnly, stored, effective, effectiveLocalOnly}` : `configured` = `APP_PUBLIC_URL`, `stored` = `{url, setBy, setAt}` choisie en ligne ou `null`, `effective` = adresse des liens (`stored` sinon `configured`), `*LocalOnly` vrai si l'hôte est la machine locale |
+| `PUT /api/admin/public-url` | Corps `{url}` : URL `http(s)://` absolue avec hôte, sans identifiants, requête ni fragment (un « / » final est ajouté) ; renvoie la même vue ; 400 `Invalid public address.` avec `errors.url` |
+| `DELETE /api/admin/public-url` | Revient à `APP_PUBLIC_URL` ; renvoie la même vue |
 
 ## GET /api/courses/assets/{fichier}
 

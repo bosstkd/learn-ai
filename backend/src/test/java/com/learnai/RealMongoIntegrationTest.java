@@ -78,6 +78,12 @@ class RealMongoIntegrationTest {
     @Autowired
     private com.learnai.placement.PlacementKeyMigration placementKeys;
 
+    @Autowired
+    private com.learnai.exam.ExamStatistics examStatistics;
+
+    @Autowired
+    private com.learnai.activity.LearningActivity learningActivity;
+
     @BeforeEach
     void cleanUp() {
         users.deleteAll();
@@ -195,22 +201,22 @@ class RealMongoIntegrationTest {
         }
     }
 
-    /** Story #91 : le garde-fou de l'ancien format de progression lit des index épars, jamais la collection. */
+    /** Story #91 : la réparation de l'ancien format de progression (story #96) lit des index épars, jamais la collection. */
     @Test
     void theLegacyProgressGuardUsesItsSparseIndexes() {
-        new com.learnai.progress.LegacyProgressFormatGuard(mongo).check();
+        new com.learnai.progress.LegacyProgressFormatRepair(mongo, java.time.Clock.systemUTC()).repair();
         Map<String, Document> progressIndexes = indexes("course_progress");
         org.assertj.core.api.Assertions.assertThat(progressIndexes.get(
-                com.learnai.progress.LegacyProgressFormatGuard.SOURCE_INDEX).getBoolean("sparse")).isTrue();
+                com.learnai.progress.LegacyProgressFormatRepair.SOURCE_INDEX).getBoolean("sparse")).isTrue();
         org.assertj.core.api.Assertions.assertThat(progressIndexes.get(
-                com.learnai.progress.LegacyProgressFormatGuard.STATUS_BEFORE_PLACEMENT_INDEX).getBoolean("sparse"))
+                com.learnai.progress.LegacyProgressFormatRepair.STATUS_BEFORE_PLACEMENT_INDEX).getBoolean("sparse"))
                 .isTrue();
         var progress = mongo.getCollection("course_progress");
         progress.insertOne(new Document("userId", "guard-explain").append("courseId", "c").append("status", "STARTED"));
         try {
-            List<String> expected = List.of(com.learnai.progress.LegacyProgressFormatGuard.SOURCE_INDEX,
-                    com.learnai.progress.LegacyProgressFormatGuard.STATUS_BEFORE_PLACEMENT_INDEX);
-            List<org.bson.conversions.Bson> filters = com.learnai.progress.LegacyProgressFormatGuard.legacyFilters();
+            List<String> expected = List.of(com.learnai.progress.LegacyProgressFormatRepair.SOURCE_INDEX,
+                    com.learnai.progress.LegacyProgressFormatRepair.STATUS_BEFORE_PLACEMENT_INDEX);
+            List<org.bson.conversions.Bson> filters = com.learnai.progress.LegacyProgressFormatRepair.legacyFilters();
             for (int i = 0; i < filters.size(); i++) {
                 Document plan = progress.find(filters.get(i)).limit(1).explain();
                 org.assertj.core.api.Assertions.assertThat(plan.toJson()).contains("IXSCAN")
@@ -244,5 +250,30 @@ class RealMongoIntegrationTest {
             results.deleteMany(new org.bson.Document());
             skips.deleteMany(new org.bson.Document());
         }
+    }
+
+    /** Story #29 : l'agrégation du tableau de bord ($group, $cond) et le journal des jours sur un vrai serveur. */
+    @Test
+    void dashboardAggregationAndLearningDaysWorkOnARealServer() {
+        String user = "dashboard-real-" + System.nanoTime();
+        java.time.Instant now = java.time.Instant.now();
+        mongo.insert(new com.learnai.exam.ExamAttempt(null, user, "python-basics", now, 3, 5, 60, false,
+                java.util.List.of()));
+        mongo.insert(new com.learnai.exam.ExamAttempt(null, user, "python-basics", now, 5, 5, 100, true,
+                java.util.List.of()));
+        mongo.insert(new com.learnai.exam.ExamAttempt(null, user, "math-linear-algebra", now, 2, 5, 40, false,
+                java.util.List.of()));
+        com.learnai.exam.ExamStatistics.Summary summary = examStatistics.summary(user,
+                java.util.List.of("python-basics", "math-linear-algebra"));
+        assertThat(summary).isEqualTo(new com.learnai.exam.ExamStatistics.Summary(3, 1, 2, 67, 70));
+
+        learningActivity.record(user, com.learnai.activity.ActivityKind.SECTION_READ, java.time.ZoneOffset.UTC);
+        learningActivity.record(user, com.learnai.activity.ActivityKind.EXAM_ATTEMPT, java.time.ZoneOffset.UTC);
+        assertThat(learningActivity.activeDays(user))
+                .containsExactly(java.time.LocalDate.ofInstant(java.time.Instant.now(), java.time.ZoneOffset.UTC));
+        Document day = mongo.getCollection(com.learnai.activity.LearningDay.COLLECTION)
+                .find(new Document("userId", user)).first();
+        assertThat(day.getInteger("events")).isEqualTo(2);
+        assertThat(day.getList("kinds", String.class)).containsExactly("SECTION_READ", "EXAM_ATTEMPT");
     }
 }

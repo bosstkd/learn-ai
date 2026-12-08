@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -92,7 +93,11 @@ public class ClientAddresses {
             return new ClientAddress(request.getRemoteAddr(), false);
         }
         warn(request.getRemoteAddr());
-        return new ClientAddress(request.getRemoteAddr(), true, visitors.recognise(request).orElse(null));
+        Optional<VisitorCookies.Visitor> visitor = visitors.present(request);
+        if (visitor.isPresent() && visitors.mature(visitor.get())) {
+            return new ClientAddress(request.getRemoteAddr(), true, visitor.get().id());
+        }
+        return new ClientAddress(request.getRemoteAddr(), true, null, visitor.isPresent());
     }
 
     private boolean isShared(String header) {
@@ -107,7 +112,9 @@ public class ClientAddresses {
             return;
         }
         LOG.warn("Requests come from the trusted proxy {} without X-Forwarded-For: visitors share this address. "
-                + "Per-address limits fall back to a per-browser cookie (LEARNAI_VISITOR) and "
+                + "Per-address limits fall back to a per-browser cookie (LEARNAI_VISITOR, own limit once older than "
+                + "VISITOR_COOKIE_MATURITY; younger cookies share REGISTER_NEW_VISITORS_MAX_ATTEMPTS, missing cookies share one "
+                + "limit) and "
                 + "REGISTER_SHARED_MAX_ATTEMPTS caps the address; configure the upstream proxy to send "
                 + "X-Forwarded-For.", ip);
     }

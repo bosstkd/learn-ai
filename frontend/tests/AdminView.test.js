@@ -212,6 +212,78 @@ describe('AdminView', () => {
     expect(wrapper.get('[data-test="admin-roles-error"]').text()).toBe('No account with this email.')
   })
 
+  // --- Story #96 : adresse publique des liens des emails ---
+
+  it('lets an administrator make the email links use the address of this page', async () => {
+    const { wrapper } = await mountAdmin([])
+    const here = `${window.location.origin}/`
+    const local = { configured: 'http://localhost:8080/test/learn-ai/', configuredLocalOnly: true, stored: null, effective: 'http://localhost:8080/test/learn-ai/', effectiveLocalOnly: true }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, local))
+    await wrapper.get('[data-test="public-address-load"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/public-url')
+    expect(wrapper.get('[data-test="public-address-local-only"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="public-address-current"]').text()).toContain(here)
+    expect(wrapper.find('[data-test="public-address-reset"]').exists()).toBe(false)
+
+    const stored = { ...local, stored: { url: here, setBy: 'admin@example.com', setAt: '2026-12-04T10:00:00Z' }, effective: here, effectiveLocalOnly: false }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, stored))
+    await wrapper.get('[data-test="public-address-use-current"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[3][1].method).toBe('PUT')
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ url: here })
+    expect(wrapper.get('[data-test="public-address-saved"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="public-address-local-only"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="public-address-stored"]').text()).toContain('admin@example.com')
+    expect(wrapper.find('[data-test="public-address-use-current"]').exists()).toBe(false)
+
+    fetchMock.mockReturnValueOnce(jsonResponse(400, { message: 'Invalid public address.', errors: { url: 'Enter an absolute http(s):// address without query string.' } }))
+    await wrapper.get('[data-test="public-address-reset"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[4][1].method).toBe('DELETE')
+    expect(wrapper.get('[data-test="public-address-error"]').text()).toContain('absolute http(s)://')
+  })
+
+  // --- Story #125 : durées des séances de révision mesurées ---
+
+  it('shows the measured flashcard session times and the calibrated budget per card', async () => {
+    const { wrapper } = await mountAdmin([])
+    fetchMock.mockReturnValueOnce(jsonResponse(200, {
+      secondsPerCard: 18, measured: true, sessions: 21, learners: 5, cards: 410, medianSecondsPerCard: 17.5,
+      p90SecondsPerCard: 31, targetSessions: 20, targetSessionsWithinTarget: 15, ignoredSessions: 2,
+      since: '2026-11-08T10:00:00Z'
+    }))
+    await wrapper.get('[data-test="review-timing-load"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/review-timing')
+    expect(wrapper.get('[data-test="review-timing-budget"]').text()).toBe('Time budget per card shown to learners: 18 s.')
+    expect(wrapper.get('[data-test="review-timing-source"]').text()).toBe('Measured on real sessions.')
+    expect(wrapper.get('[data-test="review-timing-sample"]').text()).toContain('21 sessions by 5 learners, 410 cards rated')
+    expect(wrapper.get('[data-test="review-timing-median"]').text()).toBe('Median: 17.5 s per card. 90th percentile: 31 s per card.')
+    expect(wrapper.get('[data-test="review-timing-target"]').text())
+      .toBe('Sessions of at least 20 cards finished in under 10 minutes: 15 of 20 (75%).')
+  })
+
+  it('says when the budget per card is still the default hypothesis', async () => {
+    const { wrapper } = await mountAdmin([])
+    fetchMock.mockReturnValueOnce(jsonResponse(200, {
+      secondsPerCard: 25, measured: false, sessions: 0, learners: 0, cards: 0, medianSecondsPerCard: null,
+      p90SecondsPerCard: null, targetSessions: 0, targetSessionsWithinTarget: 0, ignoredSessions: 0,
+      since: '2026-11-08T10:00:00Z'
+    }))
+    await wrapper.get('[data-test="review-timing-load"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="review-timing-source"]').text()).toBe('Default hypothesis: not enough measured sessions yet.')
+    expect(wrapper.find('[data-test="review-timing-median"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="review-timing-no-target"]').text()).toBe('No measured session of at least 20 cards yet.')
+
+    const again = await mountAdmin([])
+    fetchMock.mockReturnValueOnce(jsonResponse(500, { message: 'Server error.', errors: {} }))
+    await again.wrapper.get('[data-test="review-timing-load"]').trigger('click')
+    await flushPromises()
+    expect(again.wrapper.find('[data-test="review-timing-error"]').exists()).toBe(true)
+  })
+
   // --- Story #103 : relecture experte en ligne ---
 
   function sampleReviewItems(confirmed = false) {
@@ -224,6 +296,28 @@ describe('AdminView', () => {
       ]
     }
   }
+
+  // Story #111 : les questions de rappel se confirment une par une, comme les vrai/faux et les liens.
+  it('shows recall questions to confirm one by one', async () => {
+    const { wrapper } = await mountAdmin([])
+    const recall = { kind: 'recall', courseId: 'python-basics', questionId: 's1-why', sha256: 'c'.repeat(64), prompt: 'Why use a notebook?', answer: 'To explore data', explanation: 'Fast feedback.', section: 1, sectionTitle: 'Running Python', confirmation: null, options: ['a) To explore data', 'b) To compile code'] }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { pending: 1, confirmedOnline: 0, items: [recall] }))
+    await wrapper.get('[data-test="expert-review-form"]').trigger('submit')
+    await flushPromises()
+    const item = wrapper.get('[data-test="review-item-recall-python-basics-s1-why"]')
+    expect(item.text()).toContain('Recall question (section 1. Running Python): Why use a notebook?')
+    expect(item.get('[data-test="review-item-options"]').text()).toContain('b) To compile code')
+    expect(item.text()).toContain('Answer marked correct: To explore data')
+    expect(item.text()).toContain('distinct from the exam')
+
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { ...recall, confirmation: { reviewer: 'admin@example.com', confirmedAt: '2026-12-06T10:00:00Z' } }))
+    await item.get('[data-test="review-item-confirm"]').setValue(true)
+    await flushPromises()
+    const [url, options] = fetchMock.mock.calls.at(-1)
+    expect(url).toBe('/api/admin/reviews/items/recall/python-basics/s1-why')
+    expect(JSON.parse(options.body)).toEqual({ sha256: 'c'.repeat(64), confirmed: true })
+    expect(item.get('[data-test="review-item-confirmed"]').text()).toContain('Confirmed by admin@example.com')
+  })
 
   it('lets the expert confirm items one by one and download the ticked sheet', async () => {
     const { wrapper } = await mountAdmin([])

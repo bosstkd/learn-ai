@@ -1,12 +1,12 @@
 package com.learnai.web;
 
+import com.learnai.error.ErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Map;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.ReadinessState;
 import org.springframework.core.Ordered;
@@ -20,7 +20,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Ferme l'API tant que l'application n'est pas prête : Tomcat écoute avant l'exécution des tâches de
  * démarrage (ApplicationRunner : migrations, chargement de la roadmap et des cours…). Jusqu'à l'état
  * {@link ReadinessState#ACCEPTING_TRAFFIC} (publié par Spring Boot après le dernier runner), toute requête
- * {@code /api/**} (santé comprise) reçoit 503 {@value #MESSAGE} + {@code Retry-After} : une donnée pas encore
+ * {@code /api/**} (santé comprise) reçoit 503 {@link #MESSAGE} + {@code Retry-After} : une donnée pas encore
  * migrée ne peut plus provoquer d'erreur 500, et le contrôle de santé Docker reste rouge jusque-là.
  * Placé avant Spring Security (ordre le plus prioritaire).
  */
@@ -28,7 +28,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class StartupGateFilter extends OncePerRequestFilter {
 
-    public static final String MESSAGE = "The service is starting, please retry in a few seconds.";
+    public static final String MESSAGE = ErrorCode.SERVICE_STARTING.message();
     public static final String RETRY_AFTER_SECONDS = "5";
 
     private final ApplicationAvailability availability;
@@ -57,6 +57,6 @@ public class StartupGateFilter extends OncePerRequestFilter {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
-        objectMapper.writeValue(response.getOutputStream(), new ApiError(MESSAGE, Map.of()));
+        objectMapper.writeValue(response.getOutputStream(), ApiError.of(ErrorCode.SERVICE_STARTING));
     }
 }

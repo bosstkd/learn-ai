@@ -1,0 +1,121 @@
+<template>
+  <!-- Une question du mini-quiz de fin de section (story #28) : réponse puis correction et explication immédiates. -->
+  <div class="recall-question" :data-test="`recall-question-${question.id}`">
+    <form :data-test="`recall-form-${question.id}`" @submit.prevent="submit">
+      <fieldset class="exam-question" :disabled="busy || !!result || disabled">
+        <legend :data-test="`recall-prompt-${question.id}`">
+          <span class="recall-question-number">{{ t('recall.questionLabel', { n: index + 1, total }) }}</span>{{ ' ' }}<InlineText :text="question.prompt" />
+        </legend>
+        <p v-if="question.type === 'TRUE_FALSE'" class="recall-hint" :data-test="`recall-true-false-${question.id}`">{{ t('recall.trueFalseHint') }}</p>
+        <template v-if="isShortAnswer">
+          <label class="exam-short-answer">
+            <span class="recall-hint">{{ t('recall.shortAnswerLabel') }}</span>
+            <input
+              v-model="answer"
+              type="text"
+              class="exam-answer"
+              :class="answerClass"
+              :maxlength="question.maxAnswerLength || 200"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              :data-test="`recall-answer-${question.id}`"
+            />
+          </label>
+        </template>
+        <template v-else>
+          <label v-for="o in question.options" :key="o.id" class="exam-option" :class="optionClass(o.id)">
+            <input v-model="answer" type="radio" :name="`recall-${question.id}`" :value="o.id" :data-test="`recall-option-${question.id}-${o.id}`" />
+            <InlineText :text="o.label" />
+          </label>
+        </template>
+      </fieldset>
+      <UiButton
+        v-if="!result && !disabled"
+        type="submit"
+        :data-test="`recall-submit-${question.id}`"
+        :disabled="busy || !answer.trim()"
+      >
+        {{ busy ? t('recall.checking') : t('recall.submit') }}
+      </UiButton>
+    </form>
+    <p v-if="error" class="recall-error" role="alert" :data-test="`recall-error-${question.id}`">{{ error }}</p>
+
+    <div
+      v-if="result"
+      class="exam-correction"
+      :class="result.correct ? 'exam-correction--correct' : 'exam-correction--wrong'"
+      role="status"
+      :data-test="`recall-feedback-${question.id}`"
+    >
+      <p class="exam-correction-status" :data-test="`recall-status-${question.id}`">{{ result.correct ? t('recall.correct') : t('recall.incorrect') }}</p>
+      <p v-if="!result.correct" :data-test="`recall-given-${question.id}`">
+        {{ t('recall.yourAnswer') }}
+        <code v-if="isShortAnswer">{{ result.givenAnswer }}</code>
+        <InlineText v-else :text="givenLabel" />
+      </p>
+      <p :data-test="`recall-expected-${question.id}`">
+        {{ t('recall.correctAnswer') }}
+        <code v-if="isShortAnswer">{{ result.expectedLabel }}</code>
+        <InlineText v-else :text="result.expectedLabel" />
+      </p>
+      <p v-if="result.explanation" class="exam-explanation" :data-test="`recall-explanation-${question.id}`">
+        <span class="exam-explanation-label">{{ t('recall.why') }}</span>{{ ' ' }}<InlineText :text="result.explanation" />
+      </p>
+      <p v-if="result.correct && result.closedBook === false" class="recall-hint" :data-test="`recall-open-book-${question.id}`">{{ t('recall.openBook') }}</p>
+      <p v-if="result.review?.scheduled" class="recall-hint" :data-test="`recall-review-${question.id}`">{{ tn('recall.scheduled', result.review.intervalDays) }}</p>
+    </div>
+  </div>
+</template>
+
+<script setup>
+// Question du mini-quiz (story #28) : envoyée seule dès que l'apprenant la valide (POST .../recall), corrigée
+// tout de suite par le serveur (réponse enregistrée + répétition espacée). 409 => `stale` : le quiz parent recharge.
+import { computed, ref } from 'vue'
+import * as api from '../services/api'
+import InlineText from './InlineText.vue'
+import UiButton from './ui/UiButton.vue'
+import { t, tn } from '../i18n'
+import '../learningMessages'
+
+const props = defineProps({
+  courseId: { type: String, required: true },
+  section: { type: Number, required: true },
+  question: { type: Object, required: true },
+  index: { type: Number, required: true },
+  total: { type: Number, required: true },
+  disabled: { type: Boolean, default: false }
+})
+const emit = defineEmits(['answered', 'stale'])
+
+const answer = ref('')
+const result = ref(null)
+const busy = ref(false)
+const error = ref('')
+
+const isShortAnswer = computed(() => props.question.type === 'SHORT_ANSWER')
+const givenLabel = computed(() => props.question.options?.find((o) => o.id === result.value?.givenAnswer)?.label ?? result.value?.givenAnswer ?? '')
+const answerClass = computed(() => (result.value ? (result.value.correct ? 'exam-answer--correct' : 'exam-answer--wrong') : null))
+
+function optionClass(optionId) {
+  const r = result.value
+  if (!r) return null
+  if (optionId === r.expectedAnswer) return 'exam-option--correct'
+  return optionId === r.givenAnswer ? 'exam-option--wrong' : null
+}
+
+async function submit() {
+  if (busy.value || result.value || props.disabled || !answer.value.trim()) return
+  busy.value = true
+  error.value = ''
+  try {
+    result.value = await api.answerSectionRecall(props.courseId, props.section, props.question.id, answer.value)
+    emit('answered', result.value)
+  } catch (e) {
+    if (e.status === 409) emit('stale')
+    else if (e.status !== 401) error.value = t('recall.error')
+  } finally {
+    busy.value = false
+  }
+}
+</script>

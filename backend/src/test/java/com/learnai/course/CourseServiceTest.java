@@ -22,7 +22,7 @@ class CourseServiceTest {
                     new StepView("s1", 1, "First", "d1", Status.IN_PROGRESS, Progress.of(1, 2),
                             List.of(course("c11", 1, Status.VALIDATED), course("c12", 2, Status.AVAILABLE)), List.of()),
                     new StepView("s2", 2, "Second", "d2", Status.LOCKED, Progress.of(0, 2),
-                            List.of(course("c21", 1, Status.LOCKED), course("c22", 2, Status.IN_PROGRESS)),
+                            List.of(course("c21", 1, Status.LOCKED), course("c22", 2, Status.VALIDATED)),
                             List.of(MISSING))), null);
 
     private static final List<CourseSection> SECTIONS = List.of(
@@ -51,6 +51,29 @@ class CourseServiceTest {
     }
 
     @Test
+    void theReadingPositionIsKeptOnlyIfTheSectionStillExists() {
+        CourseResponse course = find("c12");
+        int first = SECTIONS.get(0).order();
+        assertThat(course.lastSection()).isNull();
+        assertThat(course.withLastSection(first).lastSection()).isEqualTo(first);
+        assertThat(course.withLastSection(999).lastSection()).isNull();
+        assertThat(course.withLastSection(null).lastSection()).isNull();
+        assertThat(find("c11").withLastSection(1).lastSection()).isNull(); // cours sans contenu
+        // Story #110 : le défilement suit la section ; perdu avec elle.
+        assertThat(course.withPosition(first, 40).lastSectionScroll()).isEqualTo(40);
+        assertThat(course.withPosition(999, 40).lastSectionScroll()).isNull();
+        assertThat(course.withLastSection(first).lastSectionScroll()).isNull();
+        // Story #112 : l'ancre de lecture suit aussi la section.
+        ReadingAnchor anchor = new ReadingAnchor(4, "0a1b2c3d", 30);
+        assertThat(course.withPosition(first, 40, anchor).lastSectionAnchor()).isEqualTo(anchor);
+        assertThat(course.withPosition(999, 40, anchor).lastSectionAnchor()).isNull();
+        assertThat(course.withPosition(java.util.Optional.of(new LearnerCoursePositions.Position(first, 40, anchor)))
+                .lastSectionAnchor()).isEqualTo(anchor);
+        assertThat(ReadingAnchor.of(null, "0a1b2c3d", 30)).isNull();
+        assertThat(ReadingAnchor.of(2, null, null)).isEqualTo(new ReadingAnchor(2, null, 0));
+    }
+
+    @Test
     void courseWithoutWrittenContentHasNoSections() {
         CourseResponse course = find("c11");
         assertThat(course.sections()).isEmpty();
@@ -66,8 +89,9 @@ class CourseServiceTest {
     }
 
     @Test
-    void courseAlreadyStartedRemainsAccessibleInALockedStep() {
-        assertThat(find("c22").status()).isEqualTo(Status.IN_PROGRESS);
+    void courseAlreadyValidatedRemainsAccessibleInALockedStep() {
+        // Story #54 : un cours seulement commencé d'un module verrouillé est LOCKED (RoadmapService.build).
+        assertThat(find("c22").status()).isEqualTo(Status.VALIDATED);
     }
 
     @Test

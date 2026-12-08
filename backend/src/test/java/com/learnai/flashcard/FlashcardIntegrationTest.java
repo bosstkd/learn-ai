@@ -131,10 +131,18 @@ class FlashcardIntegrationTest {
     void everyExamQuestionIsSeededAsAFlashcardIdempotently() {
         int questions = exams.all().values().stream().mapToInt(e -> e.questions().size()).sum();
         int authoredCards = shippedAuthored().decks().values().stream().mapToInt(d -> d.cards().size()).sum();
-        assertThat(cards.findAll()).filteredOn(Flashcard::active).hasSize(questions + authoredCards);
+        int recallCards = recallBank.all().values().stream().mapToInt(java.util.List::size).sum();
+        assertThat(recallCards).as("story #110: every recall question is a flashcard").isGreaterThanOrEqualTo(192);
+        assertThat(cards.findAll()).filteredOn(Flashcard::active).hasSize(questions + authoredCards + recallCards);
         assertThat(seeder.load()).isZero();
         Flashcard card = cards.findById(Flashcard.idOf(COURSE, "types")).orElseThrow();
         assertThat(card.back()).isEqualTo("float");
+        // Story #110 : carte d'une question de rappel = énoncé / bonne réponse, après les cartes de l'examen.
+        com.learnai.exam.ExamDefinition.Question q = recallBank.find(COURSE).get(0);
+        Flashcard recall = cards.findById(Flashcard.recallIdOf(COURSE, q.id())).orElseThrow();
+        assertThat(recall.front()).isEqualTo(q.prompt());
+        assertThat(recall.questionId()).isNull();
+        assertThat(recall.position()).isGreaterThanOrEqualTo(exams.find(COURSE).orElseThrow().questions().size());
     }
 
     @Test
@@ -150,7 +158,7 @@ class FlashcardIntegrationTest {
     @Test
     void validatingACourseAddsItsFlashcardsAndARatingSchedulesTheNextReview() throws Exception {
         validate(COURSE);
-        int bank = exams.find(COURSE).orElseThrow().questions().size();
+        int bank = deckSize(COURSE); // questions d'examen + questions de rappel (story #110)
         JsonNode session = due();
         assertThat(session.get("roadmapId").asText()).isEqualTo("ai-engineer");
         assertThat(session.get("dueCount").asInt()).isEqualTo(bank);
@@ -284,7 +292,7 @@ class FlashcardIntegrationTest {
     @Test
     void cardsRatedBelowGoodComeBackInTheSameSessionWithoutChangingTheirSchedule() throws Exception {
         validate(COURSE);
-        int bank = exams.find(COURSE).orElseThrow().questions().size();
+        int bank = deckSize(COURSE); // questions d'examen + questions de rappel (story #110)
         String cardId = due().get("cards").get(0).get("id").asText();
         rate(cardId, "AGAIN").andExpect(status().isOk())
                 .andExpect(jsonPath("$.repeatToday").value(true))
@@ -379,7 +387,7 @@ class FlashcardIntegrationTest {
                     .cookie(Sessions.cookie(token))).andExpect(status().isOk()).andReturn();
             JsonNode session = json.readTree(r.getResponse().getContentAsString());
             assertThat(session.get("newCount").asInt()).as(zone)
-                    .isEqualTo(exams.find(COURSE).orElseThrow().questions().size() - 1);
+                    .isEqualTo(deckSize(COURSE) - 1);
         }
         // Le GET ne retient pas le fuseau (aucune écriture) : seule une révision le fait.
         assertThat(users.findById(userId).orElseThrow().getTimeZone()).isNull();
@@ -509,8 +517,17 @@ class FlashcardIntegrationTest {
     }
 
     private FlashcardSeeder seeder(AuthoredFlashcards authored, Duration retention) {
-        return new FlashcardSeeder(examBank, authored, cards, mongo, java.time.Clock.systemUTC(), retention);
+        return new FlashcardSeeder(examBank, authored, recallBank, cards, mongo, java.time.Clock.systemUTC(), retention,
+                new FlashcardStateBackups(mongo));
     }
+
+    /** Cartes d'un cours validé : questions de l'examen + questions de rappel (story #110), sans carte rédigée. */
+    private int deckSize(String courseId) {
+        return exams.find(courseId).orElseThrow().questions().size() + recallBank.find(courseId).size();
+    }
+
+    @Autowired
+    private com.learnai.exam.RecallBank recallBank;
 
     @Test
     void authoredCardsAreSeededAfterTheExamCardsAndRetiredCardsKeepTheirReviewStatesUntilPurged() throws Exception {
@@ -522,7 +539,13 @@ class FlashcardIntegrationTest {
             int bank = exams.find(COURSE).orElseThrow().questions().size();
             // + les cartes livrées, inconnues de la fixture, retirées le temps du test
             int shipped = shippedAuthored().decks().values().stream().mapToInt(d -> d.cards().size()).sum();
-            assertThat(withAuthored.load()).isEqualTo(2 + shipped);
+            // + les cartes de rappel (story #110) des cours dont le nombre de cartes rédigées change : leur position suit
+            AuthoredFlashcards fixture = fixtureAuthored();
+            AuthoredFlashcards shippedCards = shippedAuthored();
+            int moved = recallBank.all().entrySet().stream()
+                    .filter(e -> fixture.cardsOf(e.getKey(), 0).size() != shippedCards.cardsOf(e.getKey(), 0).size())
+                    .mapToInt(e -> e.getValue().size()).sum();
+            assertThat(withAuthored.load()).isEqualTo(2 + shipped + moved);
             Flashcard slicing = cards.findById(slicingId).orElseThrow();
             assertThat(slicing.authored()).isTrue();
             assertThat(slicing.position()).isEqualTo(bank);
@@ -530,7 +553,9 @@ class FlashcardIntegrationTest {
 
             validate(COURSE);
             JsonNode session = due();
-            assertThat(session.get("dueCount").asInt()).isEqualTo(bank + 2);
+            // Cartes de l'examen, 2 cartes rédigées, cartes de rappel (story #110) ; au-delà du plafond quotidien : plus tard.
+            assertThat(session.get("dueCount").asInt() + session.get("newLaterCount").asInt())
+                    .isEqualTo(bank + 2 + recallBank.find(COURSE).size());
             assertThat(session.get("cards").get(bank).get("id").asText()).isEqualTo(slicingId);
             rate(slicingId, "GOOD").andExpect(status().isOk());
             rate(Flashcard.idOf(COURSE, "types"), "GOOD").andExpect(status().isOk());

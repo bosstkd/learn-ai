@@ -1,15 +1,13 @@
 // Rendu Markdown des cours : markdown-it + coloration syntaxique (highlight.js) + formules (KaTeX).
 //
-// Taille du bundle : la page de cours n'embarque que markdown-it et le cœur de highlight.js. Chaque langage
-// de coloration (tous ceux de highlight.js) et KaTeX (JS + CSS + polices) sont des morceaux séparés, chargés
-// à la demande par prepareMarkdown() : KaTeX seulement si la section contient une formule (au sens du plugin,
-// voir mathDetection.js), un langage seulement s'il est utilisé.
+// Taille du bundle : la page de cours n'embarque que markdown-it. Le cœur de highlight.js (story #123, ~8 kB gzip
+// rendus à la page de cours), chaque langage de coloration (tous ceux de highlight.js) et KaTeX (JS + CSS + polices)
+// sont des morceaux séparés, chargés à la demande par prepareMarkdown() : KaTeX seulement si la section contient une
+// formule (au sens du plugin, voir mathDetection.js), le cœur et un langage seulement si un bloc l'utilise.
 import MarkdownIt from 'markdown-it'
-import hljs from 'highlight.js/lib/core'
 import { LOADERS, ALIASES } from 'virtual:highlight-languages'
 import { apiUrl } from './services/api'
 import { containsMath, KATEX_OPTIONS } from './mathDetection'
-import { t } from './i18n'
 
 // Langages de coloration : TOUS ceux du highlight.js installé (module virtuel généré par highlightLanguages.mjs),
 // chargés à la demande, un morceau chacun.
@@ -22,7 +20,7 @@ const LANGUAGE_ALIASES = { ...ALIASES,
   mjs: 'javascript', ts: 'typescript', yml: 'yaml', html: 'xml', svg: 'xml', docker: 'dockerfile',
   toml: 'ini', 'c++': 'cpp', cs: 'csharp', golang: 'go', rs: 'rust', kt: 'kotlin', md: 'markdown',
   tex: 'latex', ps1: 'powershell', rb: 'ruby', jl: 'julia', proto: 'protobuf', text: 'plaintext',
-  txt: 'plaintext', jsonc: 'json', make: 'makefile', patch: 'diff'
+  txt: 'plaintext', output: 'plaintext', jsonc: 'json', make: 'makefile', patch: 'diff'
 }
 
 /** Langages de coloration pris en charge (noms canoniques). */
@@ -63,9 +61,27 @@ export function resolveAssetUrl(src) {
   return apiUrl(`courses/${src.replace(/^\.\//, '')}`)
 }
 
+/**
+ * Propriétés du composant CodeBlock pour un emplacement de bloc de code (data-code-block) du HTML rendu :
+ * texte brut (textContent : HTML échappé restitué, tabulations et espaces conservés), HTML coloré, langage.
+ */
+export function codeBlockOfSlot(slot) {
+  const code = slot.querySelector('pre code')
+  const language = /(?:^|\s)language-(\S+)/.exec(code?.className || '')?.[1] || 'text'
+  return { code: code?.textContent ?? '', highlighted: code?.innerHTML ?? '', language }
+}
+
+/** Cœur de highlight.js, une fois chargé (null avant : code rendu sans couleur). */
+let hljs = null
+let coreLoading = null
+
+function hasLanguage(name) {
+  return Boolean(hljs?.getLanguage(name))
+}
+
 function highlight(code, lang) {
   const canonical = canonicalLanguage(lang)
-  const language = canonical && hljs.getLanguage(canonical) ? canonical : null
+  const language = canonical && hasLanguage(canonical) ? canonical : null
   const html = language ? hljs.highlight(code, { language, ignoreIllegals: true }).value : escapeHtml(code)
   return `<pre class="hljs"><code class="language-${escapeHtml(lang || 'text')}">${html}</code></pre>`
 }
@@ -78,19 +94,16 @@ function createRenderer() {
   // html: false => le HTML brut du Markdown est échappé (pas d'injection via v-html).
   const md = new MarkdownIt({ html: false, linkify: true, typographer: false, highlight })
 
-  // Chaque bloc de code, délimité (```) ou indenté de 4 espaces, est enveloppé avec un bouton « Copy »
-  // (data-copy-code) : le clic est traité par MarkdownContent.vue (délégation), qui copie le texte brut du
-  // <code> voisin.
-  const withCopyButton = (html) =>
-    `<div class="code-block" data-test="code-block"><button type="button" class="code-copy" data-copy-code`
-    + ` data-test="code-copy" aria-label="${escapeHtml(t('markdown.copyCodeLabel'))}">${escapeHtml(t('markdown.copyCode'))}</button>`
-    + `${html.replace(/\n$/, '')}</div>\n`
+  // Chaque bloc de code, délimité (```) ou indenté de 4 espaces, est rendu dans un EMPLACEMENT
+  // (data-code-block) qui contient déjà le <pre> coloré : MarkdownContent.vue y monte ensuite le composant
+  // unique components/CodeBlock.vue (même <pre> + bouton « Copy », seuls styles du bloc). Sans ce montage
+  // (HTML lu directement), le code reste lisible, sans bouton.
+  const inSlot = (html) => `<div class="code-block-slot" data-code-block>${html.replace(/\n$/, '')}</div>\n`
   const defaultFence = md.renderer.rules.fence
-  md.renderer.rules.fence = (tokens, idx, options, env, self) =>
-    withCopyButton(defaultFence(tokens, idx, options, env, self))
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => inSlot(defaultFence(tokens, idx, options, env, self))
   // Bloc indenté : même présentation qu'un bloc délimité sans langage (texte échappé, sans coloration).
   md.renderer.rules.code_block = (tokens, idx) =>
-    withCopyButton(`<pre class="hljs"><code class="language-text">${escapeHtml(tokens[idx].content)}</code></pre>`)
+    inSlot(`<pre class="hljs"><code class="language-text">${escapeHtml(tokens[idx].content)}</code></pre>`)
 
   const defaultImage = md.renderer.rules.image
   md.renderer.rules.image = (tokens, idx, options, env, self) => {
@@ -133,10 +146,25 @@ function loadMath() {
   return mathLoading
 }
 
+/** Charge le cœur de highlight.js (morceau séparé, story #123), une seule fois. */
+function loadCore() {
+  if (!coreLoading) {
+    coreLoading = import('highlight.js/lib/core')
+      .then((module) => {
+        hljs = module.default ?? module
+      })
+      .catch((e) => {
+        coreLoading = null // nouvel essai au prochain rendu
+        throw e
+      })
+  }
+  return coreLoading
+}
+
 function loadLanguage(name) {
   if (!languageLoading.has(name)) {
-    const loading = LANGUAGE_LOADERS[name]()
-      .then((module) => hljs.registerLanguage(name, module.default))
+    const loading = Promise.all([loadCore(), LANGUAGE_LOADERS[name]()])
+      .then(([, module]) => hljs.registerLanguage(name, module.default))
       .catch((e) => {
         languageLoading.delete(name)
         throw e
@@ -148,12 +176,12 @@ function loadLanguage(name) {
 
 /** Fonctionnalités déjà chargées (diagnostic et tests). */
 export function loadedFeatures() {
-  return { math: withMath !== null, languages: SUPPORTED_LANGUAGES.filter((l) => hljs.getLanguage(l)) }
+  return { math: withMath !== null, highlighter: hljs !== null, languages: SUPPORTED_LANGUAGES.filter(hasLanguage) }
 }
 
 /** Vrai si tout ce dont la source a besoin (KaTeX, langages) est déjà chargé : renderMarkdown suffit. */
 export function isReady(source) {
-  return (!needsMath(source) || withMath !== null) && languagesOf(source).every((l) => hljs.getLanguage(l))
+  return (!needsMath(source) || withMath !== null) && languagesOf(source).every(hasLanguage)
 }
 
 /**

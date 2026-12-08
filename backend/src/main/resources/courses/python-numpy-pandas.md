@@ -1,5 +1,11 @@
 # NumPy and pandas
 
+### Lesson summary
+
+- NumPy arrays store numbers of one type and compute on whole arrays without Python loops.
+- Broadcasting stretches compatible shapes, and aggregations such as `mean` work along an axis.
+- pandas DataFrames are labelled tables for loading, filtering, grouping and cleaning data.
+
 ## NumPy arrays
 
 NumPy provides the **ndarray**: a grid of numbers of a single type, stored contiguously in memory. Operations
@@ -14,6 +20,12 @@ w = np.array([0.5, -1.0, 2.0])
 print(x * 2)          # element-wise: [2. 4. 6.]
 print(x @ w)          # dot product: 4.5
 print(x.shape)        # (3,)
+```
+
+```output
+[2. 4. 6.]
+4.5
+(3,)
 ```
 
 The dot product you just computed is the core of every neural network layer:

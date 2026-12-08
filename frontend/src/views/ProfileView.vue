@@ -1,25 +1,28 @@
+<!-- Story #122 : profil sur la charte (UiCard, UiField, UiAlert, UiButton ; styles/screens/account.css). -->
 <template>
   <section class="profile">
     <h1>{{ t('profile.title') }}</h1>
-    <div class="placement-card">
+    <UiCard class="profile-card">
       <p><strong>{{ t('profile.email') }}</strong> <span data-test="profile-email">{{ auth.user?.email }}</span></p>
-    </div>
+    </UiCard>
 
     <h2>{{ t('profile.placement') }}</h2>
     <p v-if="loading" data-test="loading">{{ t('profile.loading') }}</p>
-    <div v-else-if="error" class="alert" role="alert" data-test="profile-error">
+    <UiAlert v-else-if="error" tone="error" data-test="profile-error">
       {{ error }}
-      <button type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
-    </div>
+      <template #actions>
+        <UiButton variant="secondary" data-test="retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
     <p v-else-if="!placements.length" data-test="no-questionnaire">{{ t('profile.noQuestionnaire') }}</p>
     <template v-else>
-      <div
+      <UiCard
         v-for="entry in placements"
         :key="entry.roadmapId"
-        class="placement-card"
+        class="profile-card"
         :data-test="`placement-${entry.roadmapId}`"
       >
-        <h3 data-test="placement-roadmap-title">{{ entry.roadmapTitle }}</h3>
+        <h3 class="profile-card-title" data-test="placement-roadmap-title">{{ entry.roadmapTitle }}</h3>
         <template v-if="entry.result">
           <PlacementResult :result="entry.result" />
           <p class="hint" data-test="placement-date">{{ t('profile.takenOn', { date: formatDay(entry.result.completedAt) }) }}</p>
@@ -32,47 +35,59 @@
           <p v-if="entry.skippedAt" class="hint" data-test="placement-skipped">{{ t('profile.skippedOn', { date: formatDay(entry.skippedAt) }) }}</p>
           <RouterLink :to="placementLink(entry)" class="button-link" data-test="take">{{ t('profile.takePlacement') }}</RouterLink>
         </template>
-      </div>
+      </UiCard>
     </template>
 
     <h2>{{ t('profile.security') }}</h2>
-    <div class="placement-card" data-test="password-section">
-      <h3>{{ t('profile.password.title') }}</h3>
+    <UiCard class="profile-card" data-test="password-section">
+      <h3 class="profile-card-title">{{ t('profile.password.title') }}</h3>
       <p>{{ t('profile.password.intro') }}</p>
-      <p v-if="passwordChanged" class="notice" role="status" data-test="password-changed">{{ t('profile.password.changed') }}</p>
-      <div v-if="passwordError" class="alert" role="alert" data-test="password-error">{{ passwordError }}</div>
-      <form novalidate data-test="password-form" @submit.prevent="changePassword">
-        <div class="field">
-          <label for="profile-current-password">{{ t('common.currentPassword') }}</label>
-          <input id="profile-current-password" v-model="password.current" type="password" autocomplete="current-password" data-test="current-password" />
-          <span v-if="passwordErrors.currentPassword" class="error" data-test="current-password-error">{{ passwordErrors.currentPassword }}</span>
-        </div>
-        <div class="field">
-          <label for="profile-new-password">{{ t('common.newPassword') }}</label>
-          <input id="profile-new-password" v-model="password.next" type="password" autocomplete="new-password" aria-describedby="profile-new-password-hint" data-test="new-password" />
-          <span id="profile-new-password-hint" class="hint">{{ t('common.passwordHint', { min: PASSWORD_MIN_LENGTH }) }}</span>
-          <span v-if="passwordErrors.newPassword" class="error" data-test="new-password-error">{{ passwordErrors.newPassword }}</span>
-        </div>
-        <div class="field">
-          <label for="profile-confirm-password">{{ t('common.confirmNewPassword') }}</label>
-          <input id="profile-confirm-password" v-model="password.confirm" type="password" autocomplete="new-password" data-test="confirm-password" />
-          <span v-if="passwordErrors.confirmPassword" class="error" data-test="confirm-password-error">{{ passwordErrors.confirmPassword }}</span>
-        </div>
-        <button type="submit" :disabled="changingPassword" data-test="change-password">
+      <UiAlert v-if="passwordChanged" tone="success"><span data-test="password-changed">{{ t('profile.password.changed') }}</span></UiAlert>
+      <UiAlert v-if="passwordError" tone="error"><span data-test="password-error">{{ passwordError }}</span></UiAlert>
+      <form novalidate class="profile-form" data-test="password-form" @submit.prevent="changePassword">
+        <UiField
+          id="profile-current-password"
+          v-model="password.current"
+          :label="t('common.currentPassword')"
+          type="password"
+          autocomplete="current-password"
+          :error="passwordErrors.currentPassword || ''"
+          test-id="current-password"
+        />
+        <UiField
+          id="profile-new-password"
+          v-model="password.next"
+          :label="t('common.newPassword')"
+          type="password"
+          autocomplete="new-password"
+          :hint="t('common.passwordHint', { min: PASSWORD_MIN_LENGTH })"
+          :error="passwordErrors.newPassword || ''"
+          test-id="new-password"
+        />
+        <UiField
+          id="profile-confirm-password"
+          v-model="password.confirm"
+          :label="t('common.confirmNewPassword')"
+          type="password"
+          autocomplete="new-password"
+          :error="passwordErrors.confirmPassword || ''"
+          test-id="confirm-password"
+        />
+        <UiButton type="submit" :disabled="changingPassword" data-test="change-password">
           {{ changingPassword ? t('common.saving') : t('profile.password.submit') }}
-        </button>
+        </UiButton>
       </form>
-    </div>
+    </UiCard>
 
-    <div class="placement-card" data-test="security">
+    <UiCard class="profile-card" data-test="security">
       <p>
         {{ t('profile.logoutAll.intro') }}
       </p>
-      <p v-if="logoutAllError" class="alert" role="alert" data-test="logout-all-error">{{ logoutAllError }}</p>
-      <button type="button" class="retry-button" data-test="logout-all" :disabled="signingOut" @click="logoutEverywhere">
+      <UiAlert v-if="logoutAllError" tone="error"><span data-test="logout-all-error">{{ logoutAllError }}</span></UiAlert>
+      <UiButton variant="danger" data-test="logout-all" :disabled="signingOut" @click="logoutEverywhere">
         {{ t('profile.logoutAll.submit') }}
-      </button>
-    </div>
+      </UiButton>
+    </UiCard>
   </section>
 </template>
 
@@ -80,11 +95,16 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import PlacementResult from '../components/PlacementResult.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import UiField from '../components/ui/UiField.vue'
 import { formatDay } from '../components/statuses'
 import * as api from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'
+import '../accountMessages'
 import { PASSWORD_MIN_LENGTH, validatePassword } from '../validation'
 
 const auth = useAuthStore()

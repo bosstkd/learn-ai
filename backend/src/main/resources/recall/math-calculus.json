@@ -1,0 +1,137 @@
+{
+  "courseId": "math-calculus",
+  "questions": [
+    {
+      "id": "s1-derivative-of-log",
+      "section": 1,
+      "prompt": "What is the derivative of `ln x`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`ln x / x`"
+        },
+        {
+          "id": "b",
+          "label": "`e^x`"
+        },
+        {
+          "id": "c",
+          "label": "`x ln x`"
+        },
+        {
+          "id": "d",
+          "label": "`1 / x`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The log rule gives `d/dx ln x = 1/x`, while the exponential `e^x` is its own derivative."
+    },
+    {
+      "id": "s1-negative-derivative",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "A negative derivative at a point means the function decreases when its input increases there.",
+      "correctOptionId": "true",
+      "explanation": "The sign of the derivative gives the direction of change: positive means increasing, negative means decreasing."
+    },
+    {
+      "id": "s2-treat-as-constant",
+      "section": 2,
+      "prompt": "When you compute the partial derivative of `f(x, y)` with respect to `x`, how do you treat `y`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "As a second variable to differentiate"
+        },
+        {
+          "id": "b",
+          "label": "As equal to `x`"
+        },
+        {
+          "id": "c",
+          "label": "As a constant"
+        },
+        {
+          "id": "d",
+          "label": "As zero"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A partial derivative moves one variable and keeps the others fixed, so `y` is treated as a constant and the usual rules apply."
+    },
+    {
+      "id": "s2-gradient-length",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "The length of the gradient tells you how steep the slope is.",
+      "correctOptionId": "true",
+      "explanation": "The gradient gives both a direction, that of steepest ascent, and through its length the steepness of the slope."
+    },
+    {
+      "id": "s3-sigmoid-derivative",
+      "section": 3,
+      "prompt": "Which expression is the derivative of the sigmoid `sigma(z) = 1 / (1 + e^(-z))`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(1 - sigma(z)) / (1 + sigma(z))`"
+        },
+        {
+          "id": "b",
+          "label": "`sigma(z) * (1 - sigma(z))`"
+        },
+        {
+          "id": "c",
+          "label": "`sigma(z)^2`"
+        },
+        {
+          "id": "d",
+          "label": "`e^(-z)`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The sigmoid has the neat derivative `sigma(z) * (1 - sigma(z))`, which the chain rule then multiplies by the inner derivative."
+    },
+    {
+      "id": "s3-chain-example",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "By the chain rule, the derivative of `(3x + 1)^2` is `2(3x + 1)`.",
+      "correctOptionId": "false",
+      "explanation": "With `u = 3x + 1`, `dy/du = 2u` must be multiplied by `du/dx = 3`, giving `6(3x + 1)`."
+    },
+    {
+      "id": "s4-optimisers",
+      "section": 4,
+      "prompt": "What do optimisers such as momentum and Adam add to basic gradient descent?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Smoothed steps and a learning rate per parameter"
+        },
+        {
+          "id": "b",
+          "label": "A guarantee of reaching the global minimum"
+        },
+        {
+          "id": "c",
+          "label": "Gradients computed on the whole dataset at every step"
+        },
+        {
+          "id": "d",
+          "label": "One fixed learning rate shared by all weights"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Momentum and Adam refine the basic update rule by smoothing the steps and adapting the learning rate for each parameter."
+    },
+    {
+      "id": "s4-global-minimum",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "On the non-convex loss surfaces of deep networks, gradient descent is guaranteed to reach the global minimum.",
+      "correctOptionId": "false",
+      "explanation": "Deep loss surfaces are not convex, so gradient descent finds a good local minimum rather than a guaranteed global one."
+    }
+  ]
+}

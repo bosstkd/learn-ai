@@ -40,6 +40,8 @@ class CourseReviewRegisterTest {
     private static final Path EXAMS = Path.of("src/main/resources/exams");
     /** Flashcards rédigées (facultatives) : relues avec le cours (story #98). */
     private static final Path FLASHCARDS = Path.of("src/main/resources/flashcards");
+    /** Banque de rappel de fin de section (story #110) : relue avec le cours. */
+    private static final Path RECALL = Path.of("src/main/resources/recall");
     private static final Path REGISTER = Path.of("src/main/resources/course-reviews.json");
     /** Points de la relecture (docs/05-redaction-des-cours.md, « Relecture éditoriale »). */
     static final Set<String> CHECKLIST = Set.of("english", "technical-accuracy", "fit-with-summary", "anchoring",
@@ -97,6 +99,23 @@ class CourseReviewRegisterTest {
             String recorded = review.hasNonNull("flashcardsSha256") ? review.get("flashcardsSha256").asText() : null;
             if (!java.util.Objects.equals(cards, recorded)) {
                 stale.add(id + ": authored flashcards changed since the review, new flashcardsSha256 = " + cards);
+            }
+            // Story #110 : la banque de rappel de fin de section fait partie de la version relue.
+            Path recallFile = RECALL.resolve(id + ".json");
+            String recall = Files.exists(recallFile) ? sha256(recallFile) : null;
+            String recordedRecall = review.hasNonNull("recallSha256") ? review.get("recallSha256").asText() : null;
+            if (!java.util.Objects.equals(recall, recordedRecall)) {
+                stale.add(id + ": recall questions changed since the review, new recallSha256 = " + recall);
+            }
+            if (recall != null) {
+                List<String> reviewed = new ArrayList<>();
+                review.path("recallQuestionsReviewed").forEach(q -> reviewed.add(q.asText()));
+                List<String> current = new ArrayList<>();
+                new ObjectMapper().readTree(recallFile.toFile()).path("questions")
+                        .forEach(q -> current.add(q.path("id").asText()));
+                if (!new java.util.HashSet<>(reviewed).equals(new java.util.HashSet<>(current))) {
+                    stale.add(id + ": recallQuestionsReviewed must list every recall question");
+                }
             }
         }
         assertThat(stale).as("review again, then update src/main/resources/course-reviews.json").isEmpty();
@@ -178,8 +197,10 @@ class CourseReviewRegisterTest {
                 links.add(q.path("id").asText());
             }
         });
+        List<String> recall = new ArrayList<>(recallFingerprints(courseId).keySet());
         return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links,
-                "keyTakeaways", keyTakeawayIds(courseId), "authoredFlashcards", authoredCardIds(courseId));
+                "keyTakeaways", keyTakeawayIds(courseId), "authoredFlashcards", authoredCardIds(courseId),
+                "recallQuestions", recall);
     }
 
     static boolean confirmsEverything(String courseId) throws IOException {
@@ -191,7 +212,7 @@ class CourseReviewRegisterTest {
             if (new TreeSet<>(ids).equals(new TreeSet<>(expected.getValue())) && ids.size() == expected.getValue().size()) {
                 continue;
             }
-            // Story #99 : vrai/faux et liens confirmables un par un (« itemConfirmations », empreinte à jour).
+            // Story #99/#105 : éléments confirmables un par un (« itemConfirmations », empreinte à jour).
             Map<String, String> current = items.get(expected.getKey());
             if (current == null) {
                 return false;
@@ -214,11 +235,39 @@ class CourseReviewRegisterTest {
         return CourseReviews.itemSha256(kind, prompt, answerOrSection, explanationOrTitle);
     }
 
-    /** Empreintes actuelles des vrai/faux et des liens d'un cours, par clé de confirmation puis par question. */
+    /** Empreinte d'un point clé (story #105, même calcul que {@code course-review.py takeaway_sha256}). */
+    static String keyTakeawaySha256(String sectionTitle, String point) {
+        return PracticeDifficultyReportTest.sha256("key-takeaway\n" + sectionTitle + "\n" + point);
+    }
+
+    /** Empreinte d'une flashcard rédigée (story #105, même calcul que {@code course-review.py card_sha256}). */
+    static String authoredCardSha256(String front, String back, String explanation) {
+        return PracticeDifficultyReportTest.sha256("authored-flashcard\n" + front + "\n" + back + "\n"
+                + (explanation == null ? "" : explanation));
+    }
+
+    /**
+     * Empreintes actuelles des éléments confirmables un par un d'un cours, par clé de confirmation puis par
+     * identifiant : vrai/faux et liens (story #99), points clés et flashcards rédigées (story #105).
+     */
     static Map<String, Map<String, String>> itemFingerprints(String courseId) throws IOException {
-        List<String> titles = CourseMarkdown.split(courseId,
-                Files.readString(COURSES.resolve(courseId + ".md"), StandardCharsets.UTF_8)).stream()
-                .map(CourseSection::title).toList();
+        List<CourseSection> sections = CourseMarkdown.split(courseId,
+                Files.readString(COURSES.resolve(courseId + ".md"), StandardCharsets.UTF_8));
+        List<String> titles = sections.stream().map(CourseSection::title).toList();
+        Map<String, String> takeaways = new java.util.HashMap<>();
+        for (CourseSection section : sections) {
+            for (int i = 0; i < section.keyTakeaways().size(); i++) {
+                takeaways.put("s" + section.order() + "." + (i + 1),
+                        keyTakeawaySha256(section.title(), section.keyTakeaways().get(i)));
+            }
+        }
+        Map<String, String> cards = new java.util.HashMap<>();
+        Path cardFile = FLASHCARDS.resolve(courseId + ".json");
+        if (Files.exists(cardFile)) {
+            new ObjectMapper().readTree(cardFile.toFile()).path("cards").forEach(c -> cards.put(c.path("id").asText(),
+                    authoredCardSha256(c.path("front").asText(), c.path("back").asText(),
+                            c.hasNonNull("explanation") ? c.path("explanation").asText() : null)));
+        }
         Map<String, String> trueFalse = new java.util.HashMap<>();
         Map<String, String> links = new java.util.HashMap<>();
         new ObjectMapper().readTree(EXAMS.resolve(courseId + ".json").toFile()).path("questions").forEach(q -> {
@@ -233,7 +282,30 @@ class CourseReviewRegisterTest {
                         order >= 1 && order <= titles.size() ? titles.get(order - 1) : ""));
             }
         });
-        return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links);
+        return Map.of("trueFalseStatements", trueFalse, "sectionLinks", links, "keyTakeaways", takeaways,
+                "authoredFlashcards", cards, "recallQuestions", recallFingerprints(courseId));
+    }
+
+    /**
+     * Story #111 : empreintes des questions de RAPPEL livrées ({@code CourseReviews.recallSha256}, même calcul que
+     * {@code course-review.py recall_sha256}), dans l'ordre du fichier ; vide sans fichier.
+     */
+    static Map<String, String> recallFingerprints(String courseId) throws IOException {
+        Map<String, String> recall = new java.util.LinkedHashMap<>();
+        Path file = RECALL.resolve(courseId + ".json");
+        if (Files.exists(file)) {
+            new ObjectMapper().readTree(file.toFile()).path("questions").forEach(q -> {
+                String type = q.hasNonNull("type") ? q.path("type").asText() : "CHOICE";
+                List<String> options = new ArrayList<>();
+                if (!"TRUE_FALSE".equals(type)) {
+                    q.path("options").forEach(o -> options.add(o.path("id").asText() + ") " + o.path("label").asText()));
+                }
+                recall.put(q.path("id").asText(), CourseReviews.recallSha256(q.path("section").asInt(), type,
+                        q.path("prompt").asText(), options, q.path("correctOptionId").asText(),
+                        q.path("explanation").asText()));
+            });
+        }
+        return recall;
     }
 
     /**
@@ -269,6 +341,19 @@ class CourseReviewRegisterTest {
                 .isEqualTo("587ce5dd9d7f6c6eb3e7b1c7b6ddd48f717552964cdc529bd5a45596db077b2c");
         assertThat(itemSha256("link", "Which collection keeps order?", "2", "Lists"))
                 .isEqualTo("edbfe779497afceeee0053148e5975383279914e3b29ebe908ff2696f5850850");
+        // Story #105 : points clés et flashcards rédigées, confirmables un par un eux aussi.
+        assertThat(keyTakeawaySha256("Lists", "Lists keep their order."))
+                .isEqualTo("44b0c7b7b29201163722400a41c11c7645077317b3d7f3868f4a7caa25020fa5");
+        assertThat(authoredCardSha256("What is a list?", "An ordered sequence", "Mutable."))
+                .isEqualTo("83c4380a77efd3720203984f94ca8269a2d3c5a3e3a7a9dd74be154fdbb7e91d");
+        assertThat(authoredCardSha256("What is a list?", "An ordered sequence", null))
+                .isEqualTo("5c8c957077557285291b02532305424f3e0f3666c3335f8b1babf6454b3fc981");
+        // Story #111 : questions de rappel, confirmables une par une elles aussi.
+        assertThat(CourseReviews.recallSha256(2, "CHOICE", "Which keeps order?", List.of("a) A list", "b) A set"),
+                "a", "Lists keep order."))
+                .isEqualTo("356a0607c70c419a5b1b35c3923049d7044a7749649e7e2fdaf6ebe1897868ce");
+        assertThat(CourseReviews.recallSha256(1, "TRUE_FALSE", "Sets keep order.", List.of(), "false", "They do not."))
+                .isEqualTo("1c6df99e3ff33070ed0541d39f465723a5598d4a78d4303eee8077a9b06fb10b");
     }
 
     /**
@@ -306,7 +391,8 @@ class CourseReviewRegisterTest {
                 assertThat(review.has("humanConfirmations")).as(id + ": confirmations without a human review").isFalse();
             }
         }
-        // 50 affirmations vrai/faux (2 par cours) et 300 liens à confirmer dans les cours livrés
+        // 50 affirmations vrai/faux (2 par cours) et 300 liens à confirmer dans les cours livrés (12 par cours ; story
+        // #110 : les 2 questions ajoutées par la story #56 pour le rappel sont retirées, le rappel a sa propre banque)
         int trueFalse = 0;
         int links = 0;
         for (String id : courseIds) {

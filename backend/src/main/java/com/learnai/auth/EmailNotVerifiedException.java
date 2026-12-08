@@ -1,9 +1,12 @@
 package com.learnai.auth;
 
+import com.learnai.error.CodedException;
+import com.learnai.error.ErrorCode;
+
 /** Identifiants corrects mais adresse email pas encore confirmée : connexion refusée (403). */
-public class EmailNotVerifiedException extends RuntimeException {
+public class EmailNotVerifiedException extends CodedException {
 
     public EmailNotVerifiedException() {
-        super("Please confirm your email address before signing in. Check your inbox for the verification link.");
+        super(ErrorCode.AUTH_EMAIL_NOT_VERIFIED);
     }
 }

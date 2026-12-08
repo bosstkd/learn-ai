@@ -9,9 +9,19 @@ services:
       ROADMAP_SEED_FILE: file:/config/perf-roadmap.json
       # Pas de SMTP : le lien de vérification est écrit dans le journal du backend, lu par le test.
       MAIL_HOST: ""
+      # Les scénarios (dont le parcours bilingue de chaque écran) créent des dizaines de comptes depuis la même
+      # adresse : limite d'inscription relevée et preuve de travail non adaptative (sinon 429 ou défis de 2^25).
+      REGISTER_MAX_ATTEMPTS: "1000"
+      REGISTER_POW_ADDRESS_MAX_EXTRA_BITS: "0"
+      REGISTER_POW_MAX_EXTRA_BITS: "0"
     configs:
       - source: perf-roadmap
         target: /config/perf-roadmap.json
+  web:
+    build:
+      args:
+        # Page de référence de la charte (story #119) : testée par e2e/tests/styleguide.spec.mjs (axe-core, pseudo-langue).
+        STYLEGUIDE: "true"
 
 configs:
   perf-roadmap:

@@ -3,8 +3,12 @@ package com.learnai.user;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.Duration;
 import java.time.ZoneId;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -31,15 +35,37 @@ public class LearnerTimeZones {
     private static final String PENDING = "pendingTimeZone";
     private static final String PENDING_AT = "pendingTimeZoneAt";
 
+    /** Nombre maximal d'apprenants gardés dans le cache de {@link #cachedZone} (au-delà, il est vidé). */
+    static final int MAX_CACHED_USERS = 10_000;
+
     private final MongoTemplate mongo;
     private final ZoneId defaultZone;
     private final Clock clock;
+    private final Duration cacheTtl;
+    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
+    private record Cached(State state, Instant loadedAt) {
+    }
+
+    /** Sans cache ({@link #cachedZone} lit à chaque appel). */
+    public LearnerTimeZones(MongoTemplate mongo, String defaultZone, Clock clock) {
+        this(mongo, defaultZone, clock, Duration.ZERO);
+    }
+
+    /**
+     * @param cacheTtl story #113 : durée pendant laquelle {@link #cachedZone} réutilise l'état lu
+     *                 ({@code TIME_ZONE_CACHE_TTL}, PT5M ; PT0S = pas de cache)
+     */
+    @Autowired
     public LearnerTimeZones(MongoTemplate mongo, @Value("${app.flashcards.day-zone:UTC}") String defaultZone,
-                            Clock clock) {
+                            Clock clock, @Value("${app.time-zones.cache-ttl:PT5M}") Duration cacheTtl) {
         this.mongo = mongo;
         this.defaultZone = ZoneId.of(defaultZone);
         this.clock = clock;
+        if (cacheTtl == null || cacheTtl.isNegative()) {
+            throw new IllegalArgumentException("app.time-zones.cache-ttl must be zero or positive");
+        }
+        this.cacheTtl = cacheTtl;
     }
 
     public ZoneId defaultZone() {
@@ -69,6 +95,34 @@ public class LearnerTimeZones {
     /** Fuseau effectif de l'apprenant (sans en-tête), 1 lecture par projection. */
     public ZoneId zoneOf(String userId) {
         return zone(userId).zone();
+    }
+
+    /**
+     * Story #113 : fuseau effectif pour JOURNALISER une action (jour d'apprentissage), sans lecture si l'état de
+     * l'apprenant a été lu il y a moins de {@code cacheTtl} par cette instance. Le fuseau effectif est recalculé à
+     * chaque appel ({@link #effective}, pur) : un changement en attente entre en vigueur à l'heure exacte. Une
+     * déclaration enregistrée par CETTE instance vide l'entrée ; une déclaration faite sur une autre instance est vue
+     * au plus {@code cacheTtl} plus tard.
+     */
+    public LearnerZone cachedZone(String userId) {
+        Instant now = clock.instant();
+        if (cacheTtl.isZero()) {
+            return effective(read(userId), now, defaultZone);
+        }
+        Cached cached = cache.get(userId);
+        if (cached == null || !now.isBefore(cached.loadedAt().plus(cacheTtl))) {
+            if (cache.size() >= MAX_CACHED_USERS) {
+                cache.clear();
+            }
+            cached = new Cached(read(userId), now);
+            cache.put(userId, cached);
+        }
+        return effective(cached.state(), now, defaultZone);
+    }
+
+    /** Oublie le cache de {@link #cachedZone} (tests qui écrivent directement en base). */
+    public void clearCache() {
+        cache.clear();
     }
 
     /** Fuseau effectif de l'apprenant et son entrée en vigueur (1 lecture par projection). */
@@ -191,6 +245,18 @@ public class LearnerTimeZones {
         return zone != null && ZoneId.getAvailableZoneIds().contains(zone);
     }
 
+    /** État du fuseau lu sur le compte (pur). */
+    public static State stateOf(User user) {
+        return user == null ? State.NONE
+                : new State(user.getTimeZone(), user.getTimeZoneSince(), user.getPendingTimeZone(),
+                        user.getPendingTimeZoneAt());
+    }
+
+    /** Fuseau effectif du compte déjà lu (aucune lecture ; story #117 : dates des emails). */
+    public ZoneId zoneOfAccount(User user) {
+        return effective(stateOf(user), clock.instant(), defaultZone).zone();
+    }
+
     private State read(String userId) {
         Query query = Query.query(Criteria.where("_id").is(userId));
         query.fields().include(FIELD, SINCE, PENDING, PENDING_AT);
@@ -210,6 +276,7 @@ public class LearnerTimeZones {
         setOrUnset(update, PENDING, next.pending());
         setOrUnset(update, PENDING_AT, next.pendingAt());
         mongo.updateFirst(Query.query(unchanged), update, User.class);
+        cache.remove(userId);
     }
 
     private static void setOrUnset(Update update, String field, Object value) {

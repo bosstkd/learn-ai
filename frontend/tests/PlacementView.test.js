@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { loginAs, jsonResponse, mountAt, samplePlacement, sampleQuestionnaire, sampleRoadmap } from './helpers'
+import { loginAs, jsonResponse, mountAt, samplePlacement, sampleQuestionnaire, sampleRoadmap, settle } from './helpers'
 import { useRoadmapStore } from '../src/stores/roadmap'
 
 
@@ -55,7 +55,7 @@ describe('PlacementView', () => {
       .mockReturnValueOnce(jsonResponse(200, sampleRoadmap({ placementSkippedAt: '2026-12-01T10:00:00Z' })))
     const { wrapper, router } = await openPlacement()
     await wrapper.get('[data-test="skip"]').trigger('click')
-    await flushPromises()
+    await settle() // story #122 : page roadmap chargée à la demande
 
     expect(router.currentRoute.value.name).toBe('roadmap')
     // Seul le choix d'ignorer est enregistré, avant le chargement de la roadmap ; aucune réponse n'est envoyée.
@@ -73,7 +73,7 @@ describe('PlacementView', () => {
       .mockReturnValueOnce(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router } = await openPlacement()
     await wrapper.get('[data-test="skip"]').trigger('click')
-    await flushPromises()
+    await settle() // story #122 : page roadmap chargée à la demande
 
     expect(router.currentRoute.value.name).toBe('roadmap')
   })
@@ -85,7 +85,7 @@ describe('PlacementView', () => {
       .mockReturnValueOnce(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
     const { wrapper, router, auth } = await openPlacement()
     await wrapper.get('[data-test="skip"]').trigger('click')
-    await flushPromises()
+    await settle() // story #122 : page roadmap chargée à la demande
 
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/placement')
@@ -102,7 +102,7 @@ describe('PlacementView', () => {
     await wrapper.get('[data-test="start"]').trigger('click')
     await answer(wrapper, 'llm-apps')
     await wrapper.get('[data-test="skip"]').trigger('click')
-    await flushPromises()
+    await settle() // story #122 : page roadmap chargée à la demande
 
     expect(router.currentRoute.value.name).toBe('roadmap')
     // Les réponses déjà données ne sont pas envoyées : seul le choix d'ignorer est enregistré.
@@ -125,7 +125,7 @@ describe('PlacementView', () => {
     await answer(wrapper, 'llm-apps')
     expect(wrapper.get('[data-test="question-position"]').text()).toBe('Question 2 of 4')
     expect(wrapper.get('[data-test="placement-progress"]').attributes('aria-valuenow')).toBe('1')
-    expect(wrapper.get('.progress-bar-fill').attributes('style')).toContain('width: 25%')
+    expect(wrapper.get('.ui-progress-fill').attributes('style')).toContain('width: 25%')
 
     await wrapper.get('[data-test="previous"]').trigger('click')
     expect(wrapper.get('[data-test="question-position"]').text()).toBe('Question 1 of 4')
@@ -236,7 +236,7 @@ describe('PlacementView', () => {
     const { wrapper, router } = await mountAt('/placement?roadmap=data')
     await flushPromises()
     await wrapper.get('[data-test="skip"]').trigger('click')
-    await flushPromises()
+    await settle() // story #122 : page roadmap chargée à la demande
 
     expect(fetchMock.mock.calls[1][0]).toBe('/api/placement/skip?roadmapId=data')
     expect(router.currentRoute.value.name).toBe('roadmap')

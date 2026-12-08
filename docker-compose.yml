@@ -19,7 +19,9 @@ services:
 
   backend:
     build:
-      context: ./backend
+      # Racine du dépôt (bibliothèque prose-markdown + backend ; liste blanche .dockerignore), story #115.
+      context: .
+      dockerfile: backend/Dockerfile
     image: learn-ai-backend:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:
@@ -59,6 +61,8 @@ services:
       REGISTER_POW_ADDRESS_MAX_EXTRA_BITS: ${REGISTER_POW_ADDRESS_MAX_EXTRA_BITS:-8}
       # Proxy de confiance sans X-Forwarded-For (adresse commune à tous) : limite d'inscription distincte.
       REGISTER_SHARED_MAX_ATTEMPTS: ${REGISTER_SHARED_MAX_ATTEMPTS:-200}
+      # Nouveaux visiteurs de cette adresse (cookie visiteur de moins de VISITOR_COOKIE_MATURITY) : limite commune.
+      REGISTER_NEW_VISITORS_MAX_ATTEMPTS: ${REGISTER_NEW_VISITORS_MAX_ATTEMPTS:-30}
       # En-tête X-LearnAI-Shared-Address de Nginx cru S'IL PORTE LE SECRET partagé : SHARED_ADDRESS_SECRET (.env),
       # sinon fichier généré au premier démarrage sur le volume proxy-secret (lu en lecture seule par web). Un client
       # qui joindrait le backend sans passer par Nginx ne peut pas le forger.
@@ -69,6 +73,10 @@ services:
       CONTENT_REQUIRE_HUMAN_REVIEW: ${CONTENT_REQUIRE_HUMAN_REVIEW:-false}
       # Comptes administrateurs (emails séparés par des virgules) : écran Admin de la banque d'examen.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      # Compte de RECETTE créé actif au démarrage (recette de livraison E2E_STACK=remote scripts/e2e.sh) : vide =
+      # aucun. Mot de passe (règle des mots de passe) : .env uniquement, jamais versionné.
+      ACCEPTANCE_ACCOUNT_EMAIL: ${ACCEPTANCE_ACCOUNT_EMAIL:-}
+      ACCEPTANCE_ACCOUNT_PASSWORD: ${ACCEPTANCE_ACCOUNT_PASSWORD:-}
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
       MAIL_HOST: ${MAIL_HOST:-smtp.ionos.fr}
@@ -92,6 +100,12 @@ services:
       # Canal d'alerte INDÉPENDANT du SMTP (prévient aussi quand le SMTP est en panne) : webhook entrant
       # (Slack, Mattermost, ntfy…) ; l'URL contient souvent un secret : .env uniquement. Vide = pas de webhook.
       MAIL_ALERT_WEBHOOK_URL: ${MAIL_ALERT_WEBHOOK_URL:-}
+      # Webhook injoignable : l'alerte reste en file (alert_webhook_outbox) et est renvoyée (délai doublé).
+      MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS: ${MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS:-8}
+      MAIL_ALERT_WEBHOOK_RETRY_DELAY: ${MAIL_ALERT_WEBHOOK_RETRY_DELAY:-PT1M}
+      # Plafond global de comptes en attente de confirmation (au-delà : inscriptions suspendues, exploitant alerté).
+      UNVERIFIED_ACCOUNTS_MAX: ${UNVERIFIED_ACCOUNTS_MAX:-1000}
+      UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE: ${UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE:-PT1H}
       # Adresse publique de l'interface pour les liens des emails : URL absolue OBLIGATOIRE (un chemin seul est
       # refusé au démarrage) ; par défaut le nom et le port HTTPS publics ci-dessous.
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${TLS_SERVER_NAME:-localhost}:${HTTPS_PORT:-443}${BASE_HREF:-/}}
@@ -109,6 +123,8 @@ services:
       context: ./frontend
       args:
         BASE_HREF: ${BASE_HREF:-/}
+        # Page de référence de la charte /styleguide : absente de la recette/production (story #119).
+        STYLEGUIDE: ${STYLEGUIDE:-false}
     image: learn-ai-web:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:

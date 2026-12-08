@@ -9,7 +9,7 @@
         :data-test="`attempt-${i}`"
       >
         <time :datetime="a.attemptedAt" data-test="attempt-date">{{ formatDateTime(a.attemptedAt) }}</time>
-        <span data-test="attempt-score">{{ t('exam.attemptScore', { score: a.scorePercent, correct: a.correct, total: a.total }) }}</span>
+        <span data-test="attempt-score">{{ t('exam.attemptScore', { score: formatPercent(a.scorePercent), correct: a.correct, total: a.total }) }}</span>
         <span class="hint" data-test="attempt-outcome">{{ a.passed ? t('exam.attemptPassed') : t('exam.attemptFailed') }}</span>
       </li>
     </ol>
@@ -21,7 +21,8 @@
 // renvoyé par l'API, de la plus récente à la plus ancienne).
 import { computed } from 'vue'
 import { formatDateTime } from './statuses'
-import { t } from '../i18n'
+import { formatPercent, t } from '../i18n'
+import '../examMessages'
 
 const props = defineProps({ history: { type: Object, default: null } })
 const attempts = computed(() => props.history?.recent ?? [])

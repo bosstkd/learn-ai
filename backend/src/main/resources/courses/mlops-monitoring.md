@@ -1,5 +1,12 @@
 # Monitoring and Evaluation
 
+### Lesson summary
+
+- Models degrade in production because the world and the data change.
+- Detect drift by comparing production data with the training data.
+- Measure real quality with delayed labels, proxies and user feedback.
+- Alert on what matters, watch costs and feed new data back into training.
+
 ## Why models degrade in production
 
 Traditional software keeps working until someone changes the code. ML models are different: they can get

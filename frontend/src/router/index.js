@@ -1,26 +1,54 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import LoginView from '../views/LoginView.vue'
-import RegisterView from '../views/RegisterView.vue'
-import RoadmapView from '../views/RoadmapView.vue'
-import ProfileView from '../views/ProfileView.vue'
-import PlacementView from '../views/PlacementView.vue'
-import VerifyEmailView from '../views/VerifyEmailView.vue'
-import ChangePasswordView from '../views/ChangePasswordView.vue'
-import ForgotPasswordView from '../views/ForgotPasswordView.vue'
-import ResetPasswordView from '../views/ResetPasswordView.vue'
+const LoginView = () => import('../views/LoginView.vue')
+// Story #120 : connexion et inscription chargées à la demande (bundle d'entrée < 100 kB avec les composants de la charte).
+const RegisterView = () => import('../views/RegisterView.vue')
+// Story #122 : page roadmap détaillée chargée à la demande (l'accueil est le tableau de bord) : marge du bundle d'entrée.
+const RoadmapView = () => import('../views/RoadmapView.vue')
+// Story #125 : tableau de bord (page d'accueil) chargé à la demande aussi : marge du bundle d'entrée.
+const DashboardView = () => import('../views/DashboardView.vue')
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
+import { useLocaleStore } from '../stores/locale'
+import { LOCALE_STORAGE_KEY, messagesReady } from '../i18n'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
 
 // Page de cours chargée à la demande : markdown-it, highlight.js et KaTeX restent hors du bundle initial.
 const CourseView = () => import('../views/CourseView.vue')
+// Story #114 : pages hors du parcours d'arrivée (profil, positionnement) chargées à la demande, avec leurs textes
+// (src/accountMessages.js) : le bundle d'entrée garde de la marge sous sa limite (scripts/check-bundle.mjs).
+const ProfileView = () => import('../views/ProfileView.vue')
+const PlacementView = () => import('../views/PlacementView.vue')
+// Pages ouvertes depuis un email ou en cas d'oubli : rarement visitées, chargées à la demande (story #114).
+const VerifyEmailView = () => import('../views/VerifyEmailView.vue')
+const ChangePasswordView = () => import('../views/ChangePasswordView.vue')
+const ForgotPasswordView = () => import('../views/ForgotPasswordView.vue')
+const ResetPasswordView = () => import('../views/ResetPasswordView.vue')
 const ExamView = () => import('../views/ExamView.vue')
 const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
 const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
 const AdminView = () => import('../views/AdminView.vue')
+const AdminContentView = () => import('../views/AdminContentView.vue')
+
+/**
+ * Story #119 : page de référence de la charte (/styleguide), environnements de TEST seulement (constante de
+ * compilation, vite.config.js : dev, Vitest, build avec STYLEGUIDE=true). En production, route et morceau absents.
+ */
+export const STYLEGUIDE_ENABLED = __LEARNAI_STYLEGUIDE__ === true
+const styleguideRoutes = STYLEGUIDE_ENABLED
+  ? [{ path: '/styleguide', name: 'styleguide', component: () => import('../views/StyleguideView.vue') }]
+  : []
+/**
+ * Story #120 : mêmes environnements de TEST : `window.__learnaiPseudoLocale()` passe l'écran AFFICHÉ en pseudo-langue
+ * allongée de 40 % (src/pseudoLocale.js, textes de l'écran, et story #123 ceux des écrans ouverts ensuite), pour les tests Playwright de mise en page
+ * (e2e/tests/charter.spec.mjs). Absent des builds de production (constante fausse => code retiré).
+ */
+if (STYLEGUIDE_ENABLED && typeof window !== 'undefined') {
+  window.__learnaiPseudoLocale = () => import('../pseudoLocale').then((m) => m.enablePseudoLocale())
+}
 
 export const routes = [
-  { path: '/', redirect: { name: 'roadmap' } },
+  // Page d'accueil de l'apprenant connecté (story #29) : tableau de bord de progression.
+  { path: '/', redirect: { name: 'dashboard' } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
   // Lien reçu par email : accessible connecté ou non (le jeton fait foi).
@@ -28,6 +56,7 @@ export const routes = [
   // Mot de passe oublié : demande du lien (invités), puis page du lien reçu (sans garde : le jeton fait foi).
   { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordView, meta: { guestOnly: true } },
   { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
+  { path: '/dashboard', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
   { path: '/placement', name: 'placement', component: PlacementView, meta: { requiresAuth: true } },
@@ -41,8 +70,20 @@ export const routes = [
   { path: '/reviews', name: 'reviews', component: FlashcardReviewView, meta: { requiresAuth: true } },
   // Administration de la banque d'examen (story #102) : comptes administrateurs seulement (le serveur vérifie aussi).
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
+  // Gestion du contenu pédagogique (story #30) : étapes, cours (éditeur Markdown + aperçu), examens, flashcards.
+  { path: '/admin/content', name: 'admin-content', component: AdminContentView, meta: { requiresAuth: true, requiresAdmin: true } },
+  // Story #119 : charte et composants de base, sans connexion (tests seulement, voir STYLEGUIDE_ENABLED).
+  ...styleguideRoutes,
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
+
+/** Page d'accueil après la connexion (story #29). */
+export const HOME = { name: 'dashboard' }
+
+/** Pages d'accueil : inutile de les mémoriser comme destination après reconnexion. */
+function loginQuery(fullPath) {
+  return fullPath !== '/roadmap' && fullPath !== '/dashboard' ? { redirect: fullPath } : {}
+}
 
 /** N'accepte qu'un chemin interne (évite les redirections ouvertes après connexion). */
 export function safeRedirect(value) {
@@ -60,16 +101,21 @@ function syncSessionAcrossTabs(router, pinia) {
   if (typeof window === 'undefined') return
   if (storageListener) window.removeEventListener('storage', storageListener)
   storageListener = (event) => {
+    // Langue choisie dans un autre onglet (story #116) : appliquée ici aussi, sans rechargement.
+    if (event.key === LOCALE_STORAGE_KEY) {
+      useLocaleStore(pinia).syncFromStorage(event.newValue)
+      return
+    }
     if (event.key !== STORAGE_KEY && event.key !== null) return // null : localStorage.clear()
     const change = useAuthStore(pinia).syncFromStorage()
     const current = router.currentRoute.value
     if (change === 'ended' || change === 'switched') useRoadmapStore(pinia).clear()
     if (change === 'ended' && current.meta.requiresAuth) {
-      router.replace({ name: 'login', query: current.fullPath !== '/roadmap' ? { redirect: current.fullPath } : {} })
+      router.replace({ name: 'login', query: loginQuery(current.fullPath) })
     } else if (change === 'switched') {
-      router.replace({ name: 'roadmap' })
+      router.replace(HOME)
     } else if (change === 'started' && current.meta.guestOnly) {
-      router.replace(safeRedirect(current.query.redirect) || { name: 'roadmap' })
+      router.replace(safeRedirect(current.query.redirect) || HOME)
     }
   }
   window.addEventListener('storage', storageListener)
@@ -88,7 +134,7 @@ export function installGuards(router, pinia) {
     useRoadmapStore(pinia).clear()
     const current = router.currentRoute.value
     if (current.meta.requiresAuth) {
-      router.replace({ name: 'login', query: current.fullPath !== '/roadmap' ? { redirect: current.fullPath } : {} })
+      router.replace({ name: 'login', query: loginQuery(current.fullPath) })
     }
   })
   // Chaque navigation (y compris retour arrière/avant du navigateur) repasse par cette garde :
@@ -101,12 +147,15 @@ export function installGuards(router, pinia) {
         auth.endSession()
         useRoadmapStore(pinia).clear()
       }
-      return { name: 'login', query: to.fullPath !== '/roadmap' ? { redirect: to.fullPath } : {} }
+      return { name: 'login', query: loginQuery(to.fullPath) }
     }
-    if (to.meta.guestOnly && auth.isAuthenticated) return { name: 'roadmap' }
+    if (to.meta.guestOnly && auth.isAuthenticated) return HOME
     if (to.meta.requiresAdmin && !auth.user?.admin) return { name: 'roadmap' }
     return true
   })
+  // Story #122 : composants de la page résolus (leurs catalogues src/*Messages.js enregistrés) : en français, la
+  // page attend l'arrivée de ses textes (morceau séparé) au lieu de s'afficher un instant en anglais.
+  router.beforeResolve(() => messagesReady())
   return router
 }
 

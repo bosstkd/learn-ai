@@ -1,0 +1,136 @@
+/*
+  Styles communs (story #120) : coque de l'application (barre du haut, sélecteur de langue, bandeaux), classes
+  partagées par les écrans migrés et les écrans pas encore refondus (alertes, aides, liens, barres, contenu Markdown,
+  questions et corrections). Uniquement des variables de la charte (src/styles/tokens.css) : contrôlé par
+  npm run lint:style (stylelint.config.mjs).
+*/
+
+/* Coque */
+.content { max-width: var(--layout-content-max); margin: var(--space-6) auto; padding: 0 var(--space-4); }
+.topbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2);
+  background: var(--color-header); color: var(--color-text-inverse); padding: var(--space-3) var(--space-5);
+  font-weight: var(--font-weight-bold);
+}
+.topbar-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); min-width: 0; font-weight: var(--font-weight-regular); }
+.topbar-link { color: var(--color-text-inverse); text-decoration: none; }
+.topbar-link:hover { color: var(--color-text-inverse); text-decoration: underline; }
+.topbar-link.router-link-active { text-decoration: underline; text-underline-offset: var(--text-underline-offset); }
+.topbar-link:focus-visible, .topbar .link-button:focus-visible { outline: var(--border-width-focus) solid var(--color-focus-inverse); outline-offset: var(--focus-outline-offset); }
+.topbar-user { overflow-wrap: anywhere; min-width: 0; }
+.link-button {
+  width: auto; min-height: var(--touch-target); background: transparent; color: inherit;
+  border: var(--border-width-thin) solid currentColor; border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3); font-size: var(--font-size-sm); cursor: pointer;
+}
+.topbar .link-button { color: var(--color-text-inverse); border-color: var(--color-text-inverse); }
+
+/* Sélecteur de langue « FR | EN » (story #116) : en haut à droite ; <= 600 px : sur la 1re ligne, la navigation
+   passe dessous. Cibles >= 44 x 44 px, focus visible sur l'en-tête sombre. */
+.brand { order: 0; }
+.topbar-nav { order: 1; margin-left: auto; }
+.language-switcher { order: 2; display: flex; align-items: center; gap: var(--space-1); font-weight: var(--font-weight-regular); flex-shrink: 0; }
+.topbar > .brand:first-child + .language-switcher:last-child { margin-left: auto; }
+.language-option {
+  width: auto; min-width: var(--touch-target); min-height: var(--touch-target); padding: 0 var(--space-2);
+  background: transparent; color: var(--color-text-inverse); border: var(--border-width-thin) solid transparent;
+  border-radius: var(--radius-sm); font-size: var(--font-size-md); letter-spacing: var(--letter-spacing-caps); cursor: pointer;
+}
+.language-option:hover { background: var(--color-overlay-inverse); }
+.language-option--active { font-weight: var(--font-weight-bold); text-decoration: underline; text-underline-offset: var(--text-underline-offset); }
+.language-option:focus-visible { outline: var(--border-width-focus) solid var(--color-focus-inverse); outline-offset: var(--focus-outline-offset); }
+.language-separator { opacity: 0.8; }
+.language-banner { max-width: var(--layout-content-max); margin: var(--space-3) auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.language-banner--applied { background: var(--color-success-soft); color: var(--color-success-strong); padding: var(--space-3); border-radius: var(--radius-sm); }
+.inline-link {
+  width: auto; min-height: var(--touch-target); background: transparent; color: inherit; border: 0; padding: 0;
+  font-size: inherit; text-decoration: underline; cursor: pointer;
+}
+
+/* Bouton par défaut des écrans pas encore refondus (spécificité nulle : toute classe l'emporte). */
+:where(button) {
+  background: var(--color-primary-hover); color: var(--color-text-inverse); border: 0; border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4); font-size: var(--font-size-md); cursor: pointer; width: 100%;
+}
+:where(button):disabled { opacity: 0.6; cursor: wait; }
+
+/* Messages communs (story #124 : .card, .field, .error, .notice, .switch, .secondary-button, .retry-button et
+   .nav-button retirés, plus utilisés ; tests/sharedStyles.test.js) */
+.hint { font-size: var(--font-size-sm); color: var(--color-text-muted); margin-top: var(--space-1); }
+.alert { background: var(--color-error-soft); color: var(--color-error-strong); padding: var(--space-3); border-radius: var(--radius-sm); margin-bottom: var(--space-4); }
+.alert-title { margin: 0 0 var(--space-2); font-weight: var(--font-weight-semibold); }
+
+/* Liens */
+.back-link { display: inline-flex; align-items: center; min-height: var(--touch-target); margin-bottom: var(--space-2); color: var(--color-primary-strong); text-decoration: none; }
+.back-link:hover, .back-link:focus-visible { text-decoration: underline; }
+/* Lien dans un texte : souligné (distinct du texte voisin sans dépendre de la couleur, WCAG 1.4.1). */
+.course-link { color: var(--color-primary-strong); text-decoration: underline; text-underline-offset: var(--text-underline-offset); }
+.course-link:hover, .course-link:focus-visible { color: var(--color-primary-hover); text-decoration-thickness: var(--border-width-medium); }
+.button-link, .continue-button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-target);
+  background: var(--color-primary); color: var(--color-text-inverse); border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4); font-weight: var(--font-weight-semibold); text-decoration: none;
+}
+.button-link:hover, .button-link:focus-visible, .continue-button:hover, .continue-button:focus-visible { background: var(--color-primary-hover); color: var(--color-text-inverse); }
+.continue-button--small { padding: var(--space-1) var(--space-3); font-size: var(--font-size-sm); }
+
+/* Barres et badges des écrans pas encore refondus (tableau de bord, examen, flashcards, administration) */
+.progress-bar { height: var(--size-progress-track); background: var(--color-neutral-200); border-radius: var(--radius-pill); overflow: hidden; margin-bottom: var(--space-1); }
+.progress-bar-fill { height: 100%; background: var(--color-success); transition: var(--transition-progress); }
+.badge {
+  border-radius: var(--radius-pill); padding: calc(var(--space-1) / 2) var(--space-2); font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold); background: var(--color-neutral-200); color: var(--color-neutral-700); white-space: nowrap;
+}
+.badge--small { font-size: var(--font-size-xs); }
+.badge--available { background: var(--color-primary-soft); color: var(--color-primary-strong); }
+.badge--in-progress { background: var(--color-warning-soft); color: var(--color-warning-strong); }
+.badge--validated { background: var(--color-success-soft); color: var(--color-success-strong); }
+.placement-card { background: var(--color-surface); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); box-shadow: var(--shadow-md); margin-bottom: var(--space-5); }
+.placement-banner { background: var(--color-primary-soft); color: var(--color-text); border-left: var(--border-width-focus) solid var(--color-primary-strong); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); }
+.section-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-5); }
+.course-header { background: var(--color-surface); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); box-shadow: var(--shadow-md); margin-bottom: var(--space-5); }
+.course-header h1 { margin: var(--space-1) 0 var(--space-2); }
+.course-step { margin: 0; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-transform: uppercase; letter-spacing: var(--letter-spacing-caps); color: var(--color-text-muted); }
+
+/* Contenu Markdown (cours, points clés, explications) */
+.markdown { line-height: var(--line-height-reading); }
+.markdown code { font-family: var(--font-family-mono); }
+.markdown :not(pre) > code { background: var(--color-neutral-100); padding: calc(var(--space-1) / 2) var(--space-1); border-radius: var(--radius-sm); font-size: var(--font-size-code); }
+.markdown img { max-width: 100%; height: auto; display: block; margin: var(--space-4) auto; }
+.markdown blockquote { margin: var(--space-4) 0; padding: var(--space-2) var(--space-4); border-left: var(--border-width-thick) solid var(--color-warning); background: var(--color-warning-soft); border-radius: var(--radius-sm); }
+.markdown blockquote p { margin: 0; }
+.markdown table { border-collapse: collapse; margin: var(--space-4) 0; display: block; max-width: 100%; overflow-x: auto; }
+.markdown th, .markdown td { border: var(--border-width-thin) solid var(--color-neutral-200); padding: var(--space-1) var(--space-3); text-align: left; }
+.markdown .katex-display { overflow-x: auto; overflow-y: hidden; padding: var(--space-1) 0; }
+
+/* Questions et corrections (examen, rappel de fin de section) */
+.exam-question { border: var(--border-width-thin) solid var(--color-neutral-200); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); background: var(--color-surface); }
+.exam-question legend { font-weight: var(--font-weight-semibold); padding: 0 var(--space-1); }
+.exam-option { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
+.exam-option input { width: auto; }
+.exam-option--correct { background: var(--color-success-soft); }
+.exam-option--wrong { background: var(--color-error-soft); }
+.exam-short-answer { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-1) var(--space-2); }
+.exam-short-answer input { min-height: var(--touch-target); padding: var(--space-2); border: var(--border-width-thin) solid var(--color-border-strong); border-radius: var(--radius-sm); }
+.exam-answer--correct { background: var(--color-success-soft); }
+.exam-answer--wrong { background: var(--color-error-soft); }
+.exam-correction { margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-left: var(--border-width-thick) solid; border-radius: var(--radius-sm); }
+.exam-correction p { margin: var(--space-1) 0; }
+.exam-correction--correct { border-color: var(--color-success); background: var(--color-success-soft); }
+.exam-correction--wrong { border-color: var(--color-error); background: var(--color-error-soft); }
+.exam-correction-status { font-weight: var(--font-weight-bold); }
+.exam-explanation-label { font-weight: var(--font-weight-semibold); }
+
+/* Un mot ou du code en ligne très long passe à la ligne au lieu d'élargir la page (story #110) ; un fieldset ne
+   s'élargit plus à la largeur de son contenu. */
+.inline-text, .inline-text code, .exam-question, .exam-option, .flashcard, .card-front, .card-back, .content p,
+.content li, .content legend, .content label, .content td, .content dd { overflow-wrap: anywhere; }
+fieldset { min-width: 0; }
+
+@media (max-width: 600px) {
+  .topbar { padding: var(--space-2) var(--space-4); }
+  .content { margin-top: var(--space-4); padding: 0 var(--space-3); }
+  .language-switcher { order: 1; margin-left: auto; }
+  .topbar-nav { order: 2; flex-basis: 100%; margin-left: 0; }
+  .language-banner { margin: var(--space-2) var(--space-3) 0; }
+}

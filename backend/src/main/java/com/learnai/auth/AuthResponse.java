@@ -8,11 +8,25 @@ import java.time.Instant;
  */
 public record AuthResponse(UserView user, Instant expiresAt) {
 
-    /** {@code admin} (story #102) : compte administrateur ({@code ADMIN_EMAILS}), affiche l'écran « Admin ». */
-    public record UserView(String id, String email, boolean admin) {
+    /**
+     * {@code admin} (story #102) : compte administrateur ({@code ADMIN_EMAILS}), affiche l'écran « Admin ».
+     * {@code locale} (story #116) : langue de l'interface enregistrée sur le compte ({@code fr}|{@code en}), toujours
+     * présente dans le JSON ({@code null} = jamais choisie) ; le front l'applique à la connexion.
+     * {@code timeZone} (story #118) : fuseau IANA enregistré sur le compte ({@code null} = inconnu) : le front y
+     * affiche dates et heures (formats Intl), sinon le fuseau du navigateur.
+     */
+    public record UserView(String id, String email, boolean admin, String locale, String timeZone) {
 
         public UserView(String id, String email) {
-            this(id, email, false);
+            this(id, email, false, null, null);
+        }
+
+        public UserView(String id, String email, boolean admin) {
+            this(id, email, admin, null, null);
+        }
+
+        public UserView(String id, String email, boolean admin, String locale) {
+            this(id, email, admin, locale, null);
         }
     }
 

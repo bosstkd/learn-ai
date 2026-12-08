@@ -1,11 +1,13 @@
 # Étape 1 : build de l'interface Vue.js
 FROM node:22-alpine AS build
 ARG BASE_HREF=/
+# STYLEGUIDE=true : page de référence de la charte /styleguide incluse (environnement de test seulement, story #119).
+ARG STYLEGUIDE=false
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN BASE_HREF="$BASE_HREF" npm run build
+RUN BASE_HREF="$BASE_HREF" STYLEGUIDE="$STYLEGUIDE" npm run build
 
 # Étape 2 : Nginx sert l'interface, relaie /api vers le backend et termine TLS si TLS_ENABLED=true
 FROM nginx:1.27-alpine

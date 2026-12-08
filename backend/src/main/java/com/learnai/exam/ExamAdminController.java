@@ -20,9 +20,31 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExamAdminController {
 
     private final ExamAdminService admin;
+    private final ExamBankAdmin banks;
 
-    public ExamAdminController(ExamAdminService admin) {
+    public ExamAdminController(ExamAdminService admin, ExamBankAdmin banks) {
         this.admin = admin;
+        this.banks = banks;
+    }
+
+    /** Story #30 : examen entier d'un cours (publié ou non), au format des fichiers. */
+    @GetMapping("/courses/{courseId}")
+    public ExamBankAdmin.BankView bank(@PathVariable String courseId) {
+        return banks.view(courseId);
+    }
+
+    /** Story #30 : crée ou remplace l'examen entier du cours (validé, journalisé). */
+    @PutMapping("/courses/{courseId}")
+    public ExamBankAdmin.BankView replaceBank(@PathVariable String courseId,
+                                              @RequestBody ExamAdminRequests.BankUpdate update) {
+        return banks.replace(courseId, update);
+    }
+
+    /** Story #30 : supprime l'examen d'un cours NON publié (409 sinon). */
+    @DeleteMapping("/courses/{courseId}")
+    public ResponseEntity<Void> deleteBank(@PathVariable String courseId) {
+        banks.delete(courseId);
+        return ResponseEntity.noContent().build();
     }
 
     /** Modifications faites en base, au format de {@code /actuator/examedits} (entrée de {@code adopt}). */

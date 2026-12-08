@@ -1,41 +1,61 @@
+<!-- Story #122 : nouveau mot de passe, sur la charte (comme les écrans d'accès, styles/screens/access.css). -->
 <template>
-  <section class="card">
-    <h1>{{ t('resetPassword.title') }}</h1>
-    <p>{{ t('resetPassword.intro') }}</p>
-    <!-- Sans jeton dans l'adresse : code recopié depuis l'email (lien inutilisable, p. ex. mauvais hôte). -->
-    <p v-if="!linkToken" data-test="reset-code-intro">{{ t('resetPassword.codeIntro') }}</p>
-    <div v-if="globalError" class="alert" role="alert" data-test="global-error">
-      {{ globalError }}
-      <RouterLink v-if="linkRejected" :to="{ name: 'forgot-password' }" data-test="to-forgot">{{ t('resetPassword.requestNew') }}</RouterLink>
-    </div>
-    <form novalidate data-test="reset-form" @submit.prevent="submit">
-      <div v-if="!linkToken" class="field">
-        <label for="reset-code">{{ t('resetPassword.code') }}</label>
-        <input id="reset-code" v-model="code" type="text" autocomplete="one-time-code" spellcheck="false" data-test="reset-code" />
-        <span v-if="errors.code" class="error" data-test="reset-code-error">{{ errors.code }}</span>
-      </div>
-      <div class="field">
-        <label for="new-password">{{ t('common.newPassword') }}</label>
-        <input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" aria-describedby="new-password-hint" data-test="new-password" />
-        <span id="new-password-hint" class="hint">{{ t('common.passwordHint', { min: PASSWORD_MIN_LENGTH }) }}</span>
-        <span v-if="errors.newPassword" class="error" data-test="new-password-error">{{ errors.newPassword }}</span>
-      </div>
-      <div class="field">
-        <label for="confirm-password">{{ t('common.confirmNewPassword') }}</label>
-        <input id="confirm-password" v-model="confirmPassword" type="password" autocomplete="new-password" data-test="confirm-password" />
-        <span v-if="errors.confirmPassword" class="error" data-test="confirm-password-error">{{ errors.confirmPassword }}</span>
-      </div>
-      <button type="submit" :disabled="submitting" data-test="submit">
-        {{ submitting ? t('common.saving') : t('resetPassword.submit') }}
-      </button>
-    </form>
-    <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('common.backToLogin') }}</RouterLink></p>
+  <section class="auth-page">
+    <UiCard class="auth-card">
+      <h1 class="auth-title">{{ t('resetPassword.title') }}</h1>
+      <p class="auth-intro">{{ t('resetPassword.intro') }}</p>
+      <!-- Sans jeton dans l'adresse : code recopié depuis l'email (lien inutilisable, p. ex. mauvais hôte). -->
+      <p v-if="!linkToken" class="auth-intro" data-test="reset-code-intro">{{ t('resetPassword.codeIntro') }}</p>
+      <UiAlert v-if="globalError" tone="error" data-test="global-error">
+        {{ globalError }}
+        <RouterLink v-if="linkRejected" :to="{ name: 'forgot-password' }" class="course-link" data-test="to-forgot">{{ t('resetPassword.requestNew') }}</RouterLink>
+      </UiAlert>
+      <form novalidate data-test="reset-form" @submit.prevent="submit">
+        <UiField
+          v-if="!linkToken"
+          id="reset-code"
+          v-model="code"
+          :label="t('resetPassword.code')"
+          autocomplete="one-time-code"
+          :spellcheck="false"
+          :error="errors.code || ''"
+          test-id="reset-code"
+        />
+        <UiField
+          id="new-password"
+          v-model="newPassword"
+          :label="t('common.newPassword')"
+          type="password"
+          autocomplete="new-password"
+          :hint="t('common.passwordHint', { min: PASSWORD_MIN_LENGTH })"
+          :error="errors.newPassword || ''"
+          test-id="new-password"
+        />
+        <UiField
+          id="confirm-password"
+          v-model="confirmPassword"
+          :label="t('common.confirmNewPassword')"
+          type="password"
+          autocomplete="new-password"
+          :error="errors.confirmPassword || ''"
+          test-id="confirm-password"
+        />
+        <UiButton type="submit" block :disabled="submitting" data-test="submit">
+          {{ submitting ? t('common.saving') : t('resetPassword.submit') }}
+        </UiButton>
+      </form>
+      <p class="auth-switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('common.backToLogin') }}</RouterLink></p>
+    </UiCard>
   </section>
 </template>
 
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'
@@ -68,7 +88,7 @@ async function submit() {
     await auth.resetPassword(token, newPassword.value)
     // Une éventuelle session précédente (autre compte) ne doit pas laisser ses données affichées.
     roadmap.clear()
-    await router.replace({ name: 'roadmap' })
+    await router.replace({ name: 'dashboard' })
   } catch (e) {
     if (e.fieldErrors?.newPassword) {
       errors.newPassword = e.fieldErrors.newPassword

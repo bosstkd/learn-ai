@@ -51,6 +51,18 @@ class CourseReviewsTest {
                 .isEqualTo(Review.NONE);
     }
 
+    /** Story #110 : la banque de rappel de fin de section fait partie de la version relue. */
+    @Test
+    void theRecallBankIsPartOfTheReviewedVersion() throws Exception {
+        JsonNode withRecall = JSON.readTree("{\"courseSha256\":\"c\",\"examSha256\":\"e\",\"recallSha256\":\"r\","
+                + "\"reviewedAt\":\"2026-12-01\",\"reviewerKind\":\"human\"}");
+        assertThat(CourseReviews.reviewOf(withRecall, "c", "e", null, "r").kind()).isEqualTo(Kind.HUMAN);
+        assertThat(CourseReviews.reviewOf(withRecall, "c", "e", null, "changed")).isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(withRecall, "c", "e", null, null)).as("recall bank removed").isEqualTo(Review.NONE);
+        assertThat(CourseReviews.reviewOf(entry("human", "c", "e"), "c", "e", null, "r")).as("recall never reviewed")
+                .isEqualTo(Review.NONE);
+    }
+
     @Test
     void theShippedRegisterCoversEveryCourseWithItsCurrentVersion() {
         CourseReviews reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);
@@ -129,5 +141,38 @@ class CourseReviewsTest {
         assertThat(CourseReviews.confirmedItems(entry, ai, Map.of(), "sectionLinks")).isEmpty();
         CourseReviews reviews = new CourseReviews("classpath:course-reviews.json", "classpath*:courses/*.md", false);
         assertThat(reviews.trueFalseConfirmed("python-basics", "no-such-question", "S.", "true", "E.")).isFalse();
+    }
+
+    /**
+     * Story #111 : une question de RAPPEL est confirmée une par une (fiche {@code sheet --items} ou écran Admin
+     * reporté par {@code confirm}) pour SON contenu actuel ; une relecture humaine complète la confirme aussi.
+     */
+    @Test
+    void recallQuestionsAreConfirmedOneByOneForTheirCurrentContent(@TempDir Path dir) throws Exception {
+        JsonNode first = JSON.readTree(new org.springframework.core.io.ClassPathResource("recall/python-basics.json")
+                .getInputStream()).path("questions").get(0);
+        String type = first.hasNonNull("type") ? first.path("type").asText() : "CHOICE";
+        java.util.List<String> options = new java.util.ArrayList<>();
+        if (!"TRUE_FALSE".equals(type)) {
+            first.path("options").forEach(o -> options.add(o.path("id").asText() + ") " + o.path("label").asText()));
+        }
+        String sha = CourseReviews.recallSha256(first.path("section").asInt(), type, first.path("prompt").asText(),
+                options, first.path("correctOptionId").asText(), first.path("explanation").asText());
+        com.fasterxml.jackson.databind.node.ObjectNode register = (com.fasterxml.jackson.databind.node.ObjectNode)
+                JSON.readTree(new org.springframework.core.io.ClassPathResource("course-reviews.json").getInputStream());
+        com.fasterxml.jackson.databind.node.ObjectNode entry =
+                (com.fasterxml.jackson.databind.node.ObjectNode) register.path("courses").path("python-basics");
+        entry.putObject("itemConfirmations").putObject(CourseReviews.RECALL_GROUP).putObject(first.path("id").asText())
+                .put("sha256", sha).put("reviewer", "Dr Ada Lovelace").put("confirmedAt", "2026-12-06");
+        Path file = dir.resolve("register.json");
+        Files.writeString(file, JSON.writeValueAsString(register));
+        CourseReviews reviews = new CourseReviews("file:" + file, "classpath*:courses/*.md", false);
+        assertThat(reviews.recallQuestionConfirmed("python-basics", first.path("id").asText(), sha)).isTrue();
+        assertThat(reviews.recallQuestionConfirmed("python-basics", first.path("id").asText(), "0".repeat(64)))
+                .as("content changed since the confirmation").isFalse();
+
+        JsonNode human = JSON.readTree("{\"humanConfirmations\":{\"recallQuestions\":[\"r1\"]}}");
+        assertThat(CourseReviews.confirmedItems(human, new Review(Kind.HUMAN, LocalDate.of(2026, 12, 6)),
+                Map.of("r1", "sha-r1"), CourseReviews.RECALL_GROUP)).containsExactlyEntriesOf(Map.of("r1", "sha-r1"));
     }
 }

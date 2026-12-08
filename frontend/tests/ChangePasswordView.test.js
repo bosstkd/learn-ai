@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { authResponse, jsonResponse, mountAt, sampleRoadmap } from './helpers'
+import { authResponse, jsonResponse, mountAt, sampleRoadmap , settle } from './helpers'
 
 async function fill(wrapper, { current = 'abcdef1234', next = 'a-longer-passw0rd', confirm = next } = {}) {
   await wrapper.get('[data-test="current-password"]').setValue(current)
   await wrapper.get('[data-test="new-password"]').setValue(next)
   await wrapper.get('[data-test="confirm-password"]').setValue(confirm)
   await wrapper.get('form').trigger('submit')
-  await flushPromises()
+  await settle()
 }
 
 describe('Legacy password change', () => {
@@ -31,7 +31,7 @@ describe('Legacy password change', () => {
     await wrapper.get('[data-test="email"]').setValue(' old@example.com ')
     await wrapper.get('[data-test="password"]').setValue('abcdef1234')
     await wrapper.get('form').trigger('submit')
-    await flushPromises()
+    await settle()
 
     expect(router.currentRoute.value.name).toBe('change-password')
     expect(router.currentRoute.value.query).toEqual({ email: 'old@example.com', redirect: '/profile' })
@@ -56,7 +56,7 @@ describe('Legacy password change', () => {
 
   it('changes the password, opens the session and follows the redirect', async () => {
     fetchMock
-      .mockReturnValueOnce(jsonResponse(200, authResponse({ id: 'u1', email: 'old@example.com' })))
+      .mockReturnValueOnce(jsonResponse(200, authResponse({ id: 'u1', email: 'old@example.com', locale: 'en' })))
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper, router, auth } = await mountAt('/change-password?email=old@example.com')
 
@@ -68,7 +68,7 @@ describe('Legacy password change', () => {
       email: 'old@example.com', currentPassword: 'abcdef1234', newPassword: 'a-longer-passw0rd'
     })
     expect(auth.isAuthenticated).toBe(true)
-    expect(router.currentRoute.value.name).toBe('roadmap')
+    expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
   it('shows the server errors', async () => {

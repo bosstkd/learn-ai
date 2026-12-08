@@ -1,5 +1,11 @@
 # Data Structures in Python
 
+### Lesson summary
+
+- Lists are ordered and mutable; tuples are ordered and immutable, ideal for fixed records.
+- Dictionaries map keys to values and sets keep unique items, both with fast membership tests.
+- Comprehensions build lists, dictionaries and sets in one readable expression.
+
 ## Lists and tuples
 
 A **list** is an ordered, mutable collection. It is the workhorse of everyday Python.
@@ -49,6 +55,13 @@ lr = config.get("lr", 0.01)       # default if missing
 
 for key, value in config.items():
     print(key, "=", value)
+```
+
+```output
+model = resnet18
+epochs = 30
+lr = 0.001
+batch_size = 64
 ```
 
 A **set** stores unique values without order. It is perfect for deduplication and membership tests:

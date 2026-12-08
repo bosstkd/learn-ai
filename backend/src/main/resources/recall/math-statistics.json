@@ -1,0 +1,137 @@
+{
+  "courseId": "math-statistics",
+  "questions": [
+    {
+      "id": "s1-interquartile-range",
+      "section": 1,
+      "prompt": "What does the interquartile range (IQR) measure?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The distance between the smallest and largest values"
+        },
+        {
+          "id": "b",
+          "label": "The distance between the 25th and 75th percentiles"
+        },
+        {
+          "id": "c",
+          "label": "The average distance of the values from the mean"
+        },
+        {
+          "id": "d",
+          "label": "The gap between the mean and the median"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The IQR is the distance between the 25th and 75th percentiles; it is robust to extreme values and is often used to flag outliers."
+    },
+    {
+      "id": "s1-pearson-any-association",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "The Pearson coefficient `r` captures any kind of association between two variables, linear or not.",
+      "correctOptionId": "false",
+      "explanation": "The Pearson coefficient lies between -1 and 1 and measures linear association only, so a curved relationship can give a value close to zero."
+    },
+    {
+      "id": "s2-survivorship-bias",
+      "section": 2,
+      "prompt": "Studying only successful companies hides why the others failed. Which pitfall is this?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Distribution shift"
+        },
+        {
+          "id": "b",
+          "label": "Confirmation bias"
+        },
+        {
+          "id": "c",
+          "label": "Survivorship bias"
+        },
+        {
+          "id": "d",
+          "label": "Measurement error"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Survivorship bias comes from looking only at the cases that survived, so the sample is not representative of the whole population."
+    },
+    {
+      "id": "s2-sample-mean-is-parameter",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "A quantity computed from a sample, such as the sample mean, is called a parameter.",
+      "correctOptionId": "false",
+      "explanation": "A quantity computed from the sample is a statistic or estimator; a parameter, such as the true mean `mu`, describes the population."
+    },
+    {
+      "id": "s3-ninety-five-multiplier",
+      "section": 3,
+      "prompt": "For a mean with a large sample, which multiplier of the standard error gives an approximate 95% confidence interval?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`1.00`"
+        },
+        {
+          "id": "b",
+          "label": "`1.64`"
+        },
+        {
+          "id": "c",
+          "label": "`2.58`"
+        },
+        {
+          "id": "d",
+          "label": "`1.96`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "The approximate 95% interval for a mean is the sample mean plus or minus `1.96` times `s / sqrt(n)`."
+    },
+    {
+      "id": "s3-overlapping-intervals",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "When two models have overlapping confidence intervals on a small test set, the gap between their scores may be noise.",
+      "correctOptionId": "true",
+      "explanation": "If model A scores 0.84 and model B 0.85 on a small test set, overlapping intervals warn that the difference may not be real."
+    },
+    {
+      "id": "s4-bonferroni",
+      "section": 4,
+      "prompt": "What does the Bonferroni correction do when you run several tests?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It divides `alpha` by the number of tests"
+        },
+        {
+          "id": "b",
+          "label": "It multiplies every p-value by the sample size"
+        },
+        {
+          "id": "c",
+          "label": "It removes the test that has the lowest p-value"
+        },
+        {
+          "id": "d",
+          "label": "It averages the p-values of all the tests run"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Bonferroni divides `alpha` by the number of tests, which limits the false positives that p-hacking would otherwise produce."
+    },
+    {
+      "id": "s4-fail-to-reject",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "When the p-value is above the significance level, you fail to reject the null hypothesis, which does not prove that it is true.",
+      "correctOptionId": "true",
+      "explanation": "A p-value above `alpha` only means the data are not unusual enough to reject `H0`; failing to reject it is not proof that `H0` is true."
+    }
+  ]
+}

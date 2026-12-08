@@ -10,13 +10,28 @@ import java.util.Map;
  * au plus {@code newPerDay} nouvelles cartes par jour (toutes roadmaps) ; {@code newLaterCount} nouvelles cartes
  * attendent les jours suivants. {@code timeZone} (story #101) : fuseau qui définit le « jour » de l'apprenant et
  * changement de fuseau en attente (affiché : il ne s'applique qu'au minuit suivant du fuseau actuel).
+ * {@code secondsPerCard} / {@code secondsPerCardMeasured} (story #125) : budget par carte de l'estimation de durée,
+ * calibré sur les séances enregistrées ({@link ReviewTiming}) ou hypothèse par défaut.
  */
 public record DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses,
-                            List<CardView> cards, int newLaterCount, int newPerDay, TimeZoneView timeZone) {
+                            List<CardView> cards, int newLaterCount, int newPerDay, TimeZoneView timeZone,
+                            int secondsPerCard, boolean secondsPerCardMeasured) {
+
+    public DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses, List<CardView> cards,
+                         int newLaterCount, int newPerDay, TimeZoneView timeZone) {
+        this(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay, timeZone,
+                ReviewTiming.DEFAULT_SECONDS_PER_CARD, false);
+    }
 
     public DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses, List<CardView> cards,
                          int newLaterCount, int newPerDay) {
         this(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay, null);
+    }
+
+    /** Même session avec le budget par carte du calibrage. */
+    public DueFlashcards withTiming(ReviewTiming.Calibration timing) {
+        return new DueFlashcards(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay,
+                timeZone, timing.secondsPerCard(), timing.measured());
     }
 
     /**

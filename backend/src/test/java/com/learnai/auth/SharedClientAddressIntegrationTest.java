@@ -11,6 +11,8 @@ import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.user.UserRepository;
 import jakarta.servlet.http.Cookie;
+import java.time.Duration;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,9 +30,14 @@ import org.springframework.test.web.servlet.ResultActions;
  * Dettes « adresse partagée derrière un proxy sans X-Forwarded-For » et « en-tête X-LearnAI-Shared-Address cru sur
  * configuration » : l'en-tête n'est cru que s'il porte le secret partagé avec Nginx ; derrière l'adresse partagée,
  * chaque navigateur (cookie visiteur) a sa propre limite d'inscription et son propre blocage email + adresse, sous
- * un plafond commun ; pas de blocage de l'adresse entière à la connexion.
+ * un plafond commun ; pas de blocage de l'adresse entière à la connexion. Story #97 : un cookie neuf n'a sa propre
+ * limite qu'une fois mûr ({@code VISITOR_COOKIE_MATURITY}) ; avant, il partage la limite des requêtes sans cookie
+ * (un client qui jette ses cookies n'obtient pas de limite neuve). Story #105 : ces nouveaux visiteurs partagent
+ * leur propre compteur ({@code |v|new}, {@code REGISTER_NEW_VISITORS_MAX_ATTEMPTS}), distinct de celui des requêtes
+ * sans cookie ({@code |v|none}) : des scripts sans cookie n'épuisent pas la limite des vrais nouveaux visiteurs.
  */
 @SpringBootTest(properties = {"app.registration.max-attempts=3", "app.registration.shared-max-attempts=6",
+        "app.registration.new-visitors-max-attempts=4",
         "app.login.ip-max-failures=3", "app.client.trust-shared-address-header=true",
         "app.client.shared-address-secret=" + SharedClientAddressIntegrationTest.SECRET})
 @AutoConfigureMockMvc
@@ -62,6 +69,9 @@ class SharedClientAddressIntegrationTest {
     @Autowired
     private MongoTemplate mongo;
 
+    @Autowired
+    private VisitorCookies visitors;
+
     @BeforeEach
     void cleanUp() {
         users.deleteAll();
@@ -79,6 +89,16 @@ class SharedClientAddressIntegrationTest {
         assertThat(cookie).isNotNull();
         assertThat(cookie.isHttpOnly()).isTrue();
         return cookie;
+    }
+
+    /**
+     * Navigateur identifié depuis plus longtemps que la maturité (visiteur qui a parcouru le site avant de
+     * s'inscrire) : son cookie, obtenu du serveur, est re-signé avec une date d'émission vieille d'une heure.
+     */
+    private Cookie matureBrowser() throws Exception {
+        String value = newBrowser().getValue();
+        String id = value.substring(0, value.indexOf('.'));
+        return new Cookie(VisitorCookies.COOKIE_NAME, visitors.value(id, Instant.now().minus(Duration.ofHours(1))));
     }
 
     private ResultActions register(String email, String header, Cookie browser) throws Exception {
@@ -130,28 +150,45 @@ class SharedClientAddressIntegrationTest {
 
     @Test
     void eachBrowserBehindASharedAddressHasItsOwnLimitUnderACommonCap() throws Exception {
-        Cookie first = newBrowser();
+        Cookie first = matureBrowser();
         for (int i = 0; i < 3; i++) {
             register("first" + i + "@example.com", SECRET, first).andExpect(status().isCreated());
         }
         register("first3@example.com", SECRET, first).andExpect(status().isTooManyRequests());
 
         // Un autre navigateur derrière le même proxy n'est pas touché par la limite du premier.
-        Cookie second = newBrowser();
+        Cookie second = matureBrowser();
         for (int i = 0; i < 3; i++) {
             register("second" + i + "@example.com", SECRET, second).andExpect(status().isCreated());
         }
         // Plafond de l'adresse entière (6) atteint : un client qui change de cookie ne va pas plus loin.
-        register("third0@example.com", SECRET, newBrowser()).andExpect(status().isTooManyRequests());
+        register("third0@example.com", SECRET, matureBrowser()).andExpect(status().isTooManyRequests());
     }
 
     @Test
-    void requestsWithoutVisitorCookieShareTheOrdinaryLimit() throws Exception {
+    void aClientThatDiscardsItsCookiesSharesTheLimitOfNewVisitors() throws Exception {
+        // Un cookie neuf à chaque requête : pas de limite neuve, le compteur commun des nouveaux visiteurs s'applique.
+        for (int i = 0; i < 4; i++) {
+            register("discard" + i + "@example.com", SECRET, newBrowser()).andExpect(status().isCreated());
+        }
+        register("discard4@example.com", SECRET, newBrowser()).andExpect(status().isTooManyRequests());
+        assertThat(mongo.findById("shared|" + PROXY + "|v|new", RegistrationAttempt.class)).isNotNull();
+        // Les requêtes sans cookie ont leur propre compteur commun : pas touchées par les nouveaux visiteurs.
+        assertThat(mongo.findById("shared|" + PROXY + "|v|none", RegistrationAttempt.class)).isNull();
+        register("script@example.com", SECRET, null).andExpect(status().isCreated());
+        // Un navigateur identifié depuis plus longtemps garde sa propre limite (dernière place du plafond : 6).
+        register("regular@example.com", SECRET, matureBrowser()).andExpect(status().isCreated());
+    }
+
+    @Test
+    void requestsWithoutVisitorCookieDoNotExhaustTheLimitOfNewVisitors() throws Exception {
         for (int i = 0; i < 3; i++) {
             register("script" + i + "@example.com", SECRET, null).andExpect(status().isCreated());
         }
         register("script3@example.com", SECRET, null).andExpect(status().isTooManyRequests());
-        register("browser@example.com", SECRET, newBrowser()).andExpect(status().isCreated());
+        // Un vrai nouveau visiteur (cookie reçu à l'instant) s'inscrit malgré les scripts sans cookie.
+        register("newcomer@example.com", SECRET, newBrowser()).andExpect(status().isCreated());
+        register("browser@example.com", SECRET, matureBrowser()).andExpect(status().isCreated());
     }
 
     @Test
@@ -174,7 +211,7 @@ class SharedClientAddressIntegrationTest {
         login("ada@example.com", "secret123456", SECRET, attacker).andExpect(status().isTooManyRequests());
 
         // Le titulaire, autre navigateur derrière le même proxy, sans appareil de confiance : connexion possible.
-        login("ada@example.com", "secret123456", SECRET, newBrowser()).andExpect(status().isOk());
+        login("ada@example.com", "secret123456", SECRET, matureBrowser()).andExpect(status().isOk());
         assertThat(attempts.findById(LoginAttemptService.ipKey(PROXY))).isEmpty();
     }
 

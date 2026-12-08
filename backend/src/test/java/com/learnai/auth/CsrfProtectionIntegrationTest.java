@@ -206,6 +206,53 @@ class CsrfProtectionIntegrationTest {
                 .andExpect(status().isNoContent());
     }
 
+    /**
+     * Story #122 : le jeton reçu à la déconnexion est valable pour la connexion suivante (avant : cookie resté lié
+     * à la session fermée => connexion refusée une fois (403 X-CSRF-Rejected) puis rejouée par le front).
+     */
+    @Test
+    void theTokenReceivedAtLogoutIsAcceptedByTheNextLogin() throws Exception {
+        for (String logoutPath : new String[] {"/api/auth/logout", "/api/auth/logout-all"}) {
+            Cookie[] login = login(LOGIN_BODY);
+            MvcResult logout = mvc.perform(post(logoutPath).cookie(login).header("X-XSRF-TOKEN", login[1].getValue()))
+                    .andExpect(status().isNoContent()).andReturn();
+            Cookie anonymous = logout.getResponse().getCookie("XSRF-TOKEN");
+            assertThat(anonymous).as(logoutPath).isNotNull();
+            assertThat(anonymous.getValue()).isNotBlank().isNotEqualTo(login[1].getValue());
+            assertThat(anonymous.getAttribute("SameSite")).isEqualTo("Strict");
+            // Le navigateur n'a plus de session (cookie effacé) : seul le jeton reçu est présenté.
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_BODY)
+                            .cookie(anonymous).header("X-XSRF-TOKEN", anonymous.getValue()))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    /**
+     * Story #122 : la 1re écriture qui suit la connexion passe avec le jeton de la réponse de connexion, même si des
+     * lectures authentifiées sont parties en parallèle. Avant, chaque requête authentifiée (CsrfAuthenticationStrategy
+     * de Spring) effaçait puis réécrivait le cookie : l'écriture partait avec l'en-tête lu avant ce remplacement et
+     * le nouveau cookie => 403 X-CSRF-Rejected puis nouvelle tentative.
+     */
+    @Test
+    void theFirstWriteAfterLoginIsAcceptedEvenAfterParallelAuthenticatedReads() throws Exception {
+        Cookie[] login = login(LOGIN_BODY);
+        Cookie jar = login[1];
+        for (String path : new String[] {"/api/auth/me", "/api/roadmap", "/api/dashboard"}) {
+            MvcResult read = mvc.perform(get(path).cookie(login[0], jar)).andExpect(status().isOk()).andReturn();
+            assertThat(read.getResponse().getHeaders("Set-Cookie")).as(path)
+                    .noneMatch(cookie -> cookie.startsWith("XSRF-TOKEN="));
+            Cookie replaced = read.getResponse().getCookie("XSRF-TOKEN");
+            if (replaced != null) {
+                jar = replaced; // comme le navigateur : le dernier cookie reçu est envoyé
+            }
+        }
+        // en-tête lu par le JavaScript juste après la connexion, cookie actuel du navigateur
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/me/locale")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"locale\":\"fr\"}")
+                        .cookie(login[0], jar).header("X-XSRF-TOKEN", login[1].getValue()))
+                .andExpect(status().isOk());
+    }
+
     @Test
     void readsDoNotNeedATokenAndReceiveTheCookie() throws Exception {
         MvcResult result = mvc.perform(get("/api/health")).andExpect(status().isOk()).andReturn();

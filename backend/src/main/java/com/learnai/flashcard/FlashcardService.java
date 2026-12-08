@@ -1,5 +1,8 @@
 package com.learnai.flashcard;
 
+import com.learnai.activity.LearningActivity;
+import com.learnai.activity.ActivityKind;
+import com.learnai.exam.ExamAnswered;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.roadmap.Status;
@@ -15,6 +18,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /**
@@ -26,6 +30,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class FlashcardService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FlashcardService.class);
+
     private final FlashcardRepository cards;
     private final ReviewStateRepository states;
     private final FlashcardRoadmapState deck;
@@ -36,9 +42,13 @@ public class FlashcardService {
     private final NewCardQuota quota;
     private final FlashcardStateBackups backups;
 
+    private final LearningActivity activity;
+
     public FlashcardService(FlashcardRepository cards, ReviewStateRepository states, FlashcardRoadmapState deck,
                             RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones,
-                            NewCardQuota quota, FlashcardStateBackups backups) {
+                            NewCardQuota quota, FlashcardStateBackups backups,
+                            LearningActivity activity) {
+        this.activity = activity;
         this.quota = quota;
         this.backups = backups;
         this.cards = cards;
@@ -140,11 +150,103 @@ public class FlashcardService {
             }
         }
         backups.save(updated); // story #100 : copie de secours (déploiement progressif)
+        activity.record(userId, ActivityKind.FLASHCARD_REVIEW, zone); // story #29 : jour d'apprentissage
         boolean repeatToday = updated.isRepeat(now);
         DueFlashcards.CardView again = repeatToday
                 ? DueFlashcards.CardView.of(card, updated, courseTitle(roadmap, card.courseId()), now) : null;
         return new ReviewOutcome(cardId, rating, updated.repetitions(), updated.intervalDays(),
                 updated.easeFactor(), updated.dueAt(), now, repeatToday, again);
+    }
+
+    /**
+     * Story #56 : réponse à une question de RAPPEL en fin de section ({@code recall/}) reportée dans la répétition
+     * espacée de la flashcard {@code cardId} (story #110 : carte de la question de RAPPEL,
+     * {@link Flashcard#recallIdOf}) : juste = GOOD, fausse =
+     * AGAIN. Aucun contrôle de paquet (le cours n'a pas à être validé : la carte entrera dans le paquet avec cet
+     * état, donc déjà programmée) ni de plafond de nouvelles cartes ({@code introducedAt} reste null : le rappel
+     * n'est pas une séance de flashcards). Carte déjà suivie et pas encore due : une bonne réponse ne change rien,
+     * une mauvaise la fait échouer (SM-2). Carte absente/retirée ou écriture concurrente : rien n'est programmé
+     * ({@code scheduled} faux). Fuseau : comme {@link #review}.
+     *
+     * @throws com.learnai.user.InvalidTimeZoneException fuseau inconnu (400)
+     */
+    public RecallScheduling recordRecall(String userId, String cardId, boolean correct, String timeZone) {
+        return recordAnswer(userId, cardId, correct, timeZone);
+    }
+
+    /**
+     * Story #112 : les questions posées par une tentative d'examen programment leurs flashcards
+     * ({@link Flashcard#idOf}) comme une réponse de rappel ({@link #recordRecall} : juste = GOOD, fausse = AGAIN, sans
+     * contrôle de paquet ni de plafond). Ainsi un cours validé n'apporte plus en NOUVELLES cartes que les questions
+     * de sa banque jamais posées (au lieu de la banque entière) : le plafond quotidien
+     * ({@code FLASHCARDS_NEW_PER_DAY}) n'est plus atteint par un seul cours. Jamais bloquant pour l'examen : une
+     * erreur est journalisée (WARN).
+     */
+    @EventListener
+    public void onExamAnswered(ExamAnswered event) {
+        event.answers().forEach((questionId, correct) -> {
+            try {
+                recordAnswer(event.userId(), Flashcard.idOf(event.courseId(), questionId), correct, event.timeZone());
+            } catch (RuntimeException e) {
+                log.warn("Exam answer not scheduled as a flashcard review ({}:{}): {}", event.courseId(), questionId,
+                        e.toString());
+            }
+        });
+    }
+
+    private RecallScheduling recordAnswer(String userId, String cardId, boolean correct, String timeZone) {
+        LearnerTimeZones.parse(timeZone);
+        Flashcard card = cards.findById(cardId).filter(Flashcard::active).orElse(null);
+        if (card == null) {
+            return RecallScheduling.notScheduled(cardId, null);
+        }
+        Rating rating = correct ? Rating.GOOD : Rating.AGAIN;
+        Instant now = clock.instant();
+        String key = ReviewState.key(userId, cardId);
+        ReviewState current = states.findById(key).orElse(null);
+        if (current != null && correct && !current.isDue(now)) {
+            return RecallScheduling.notScheduled(cardId, current);
+        }
+        ZoneId zone = zones.remember(userId, timeZone).zone();
+        ReviewState updated;
+        if (current == null) {
+            Sm2.State next = Sm2.next(Sm2.State.NEW, rating);
+            updated = new ReviewState(key, userId, cardId, card.courseId(), next.repetitions(), next.intervalDays(),
+                    next.easeFactor(), Sm2.dueAt(now, next.intervalDays(), zone), now, rating, 1, null,
+                    Sm2.repeatToday(rating) ? Sm2.endOfDay(now, zone) : null);
+            try {
+                mongo.insert(updated);
+            } catch (DuplicateKeyException e) { // révision simultanée : elle l'emporte
+                return RecallScheduling.notScheduled(cardId, states.findById(key).orElse(null));
+            }
+        } else {
+            updated = current.isRepeat(now) ? repeated(current, rating, now)
+                    : scheduled(current, key, userId, card, rating, now, zone);
+            Query unchanged = Query.query(Criteria.where("_id").is(key).and("reviews").is(current.reviews()));
+            if (mongo.findAndReplace(unchanged, updated) == null) {
+                return RecallScheduling.notScheduled(cardId, states.findById(key).orElse(null));
+            }
+        }
+        backups.save(updated);
+        return new RecallScheduling(cardId, true, rating, updated.intervalDays(), updated.dueAt());
+    }
+
+    /**
+     * Effet d'une réponse de rappel sur la répétition espacée : {@code scheduled} = état SM-2 écrit avec
+     * {@code rating} ; {@code intervalDays}/{@code dueAt} = échéance de la carte (null si elle n'a pas d'état).
+     */
+    public record RecallScheduling(String cardId, boolean scheduled, Rating rating, Integer intervalDays,
+                                   Instant dueAt) {
+
+        /** Rien programmé, état inconnu (story #125 : réponse « livre ouvert »). */
+        public static RecallScheduling notScheduled(String cardId) {
+            return notScheduled(cardId, null);
+        }
+
+        static RecallScheduling notScheduled(String cardId, ReviewState state) {
+            return new RecallScheduling(cardId, false, null, state == null ? null : state.intervalDays(),
+                    state == null ? null : state.dueAt());
+        }
     }
 
     /** Révision programmée (SM-2) ; note sous GOOD => répétition jusqu'à la fin du jour. */

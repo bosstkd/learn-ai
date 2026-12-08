@@ -1,0 +1,198 @@
+<!-- Story #122 : tableau de bord sur la charte (UiCard, UiAlert, UiButton ; styles/screens/dashboard.css).
+     Story #44 : action principale (revisions du jour sinon prochaine lecon) + modules valides. -->
+<template>
+  <section class="dashboard">
+    <h1 data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
+
+    <p v-if="loading && !dashboard" data-test="dashboard-loading">{{ t('dashboard.loading') }}</p>
+
+    <UiAlert v-else-if="error" tone="error" data-test="dashboard-error">
+      {{ error }}
+      <template #actions>
+        <UiButton variant="secondary" data-test="dashboard-retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
+
+    <template v-if="dashboard">
+      <p class="hint" data-test="dashboard-roadmap">
+        {{ t('dashboard.roadmap', { title: dashboard.roadmapTitle }) }} ·
+        <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="dashboard-open-roadmap">{{ t('dashboard.openRoadmap') }}</RouterLink>
+      </p>
+
+      <UiCard v-if="primary" :title="t('dashboard.next.title')" :level="2" tone="primary" class="dashboard-next" data-test="dashboard-next-action">
+        <p class="dashboard-next-text" data-test="dashboard-next-text">
+          {{ primaryText }}
+          <strong v-if="primary.courseTitle" lang="en" data-test="dashboard-next-course">{{ primary.courseTitle }}</strong>
+        </p>
+        <RouterLink :to="dashboardActionRoute(primary)" class="continue-button" :data-kind="primary.kind" data-test="dashboard-primary-action">
+          {{ primaryButton }}
+        </RouterLink>
+        <p v-if="laterLesson" class="hint dashboard-next-later" data-test="dashboard-next-lesson">
+          {{ t('dashboard.next.lessonAfter') }}
+          <RouterLink :to="dashboardActionRoute(laterLesson)" class="course-link" lang="en" data-test="dashboard-next-lesson-link">{{ laterLesson.courseTitle }}</RouterLink>
+        </p>
+      </UiCard>
+
+      <div class="dashboard-grid">
+        <UiCard v-if="modules" :title="t('dashboard.modules.title')" :level="2" class="dashboard-tile" data-test="dashboard-modules">
+          <p class="dashboard-figure" data-test="dashboard-modules-count">
+            {{ t('dashboard.modules.count', { validated: modules.validatedModules, total: modules.totalModules }) }}
+          </p>
+          <div
+            class="progress-bar"
+            role="progressbar"
+            :aria-label="t('dashboard.modules.title')"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="modules.percent"
+          >
+            <div class="progress-bar-fill" :style="{ width: `${modules.percent}%` }"></div>
+          </div>
+          <span class="hint" data-test="dashboard-modules-percent">{{ t('dashboard.modules.percent', { percent: formatPercent(modules.percent) }) }}</span>
+        </UiCard>
+
+        <UiCard v-if="courses" :title="t('dashboard.courses.title')" :level="2" class="dashboard-tile" data-test="dashboard-courses">
+          <p class="dashboard-figure" data-test="dashboard-courses-count">
+            {{ t('dashboard.courses.count', { validated: courses.validatedCourses, total: courses.totalCourses }) }}
+          </p>
+          <div
+            class="progress-bar"
+            role="progressbar"
+            :aria-label="t('dashboard.courses.title')"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="courses.percent"
+          >
+            <div class="progress-bar-fill" :style="{ width: `${courses.percent}%` }"></div>
+          </div>
+          <span class="hint" data-test="dashboard-courses-percent">{{ t('dashboard.courses.percent', { percent: formatPercent(courses.percent) }) }}</span>
+        </UiCard>
+
+        <UiCard v-if="exams" :title="t('dashboard.exams.title')" :level="2" class="dashboard-tile" data-test="dashboard-exams">
+          <template v-if="exams.attempts > 0">
+            <p class="dashboard-figure" data-test="dashboard-average-score">{{ formatPercent(exams.averageScorePercent) }}</p>
+            <p class="hint" data-test="dashboard-exam-attempts">
+              {{ tn('dashboard.exams.attempts', exams.attempts, { passed: tn('dashboard.exams.passed', exams.passedAttempts) }) }}
+            </p>
+            <p v-if="exams.averageBestScorePercent !== null && exams.averageBestScorePercent !== undefined" class="hint" data-test="dashboard-best-score">
+              {{ t('dashboard.exams.best', { score: formatPercent(exams.averageBestScorePercent) }) }}
+            </p>
+          </template>
+          <p v-else class="hint" data-test="dashboard-no-exam">{{ t('dashboard.exams.none') }}</p>
+        </UiCard>
+
+        <UiCard v-if="streak" :title="t('dashboard.streak.title')" :level="2" class="dashboard-tile" data-test="dashboard-streak">
+          <p class="dashboard-figure" data-test="dashboard-streak-current">{{ tn('dashboard.streak.days', streak.current) }}</p>
+          <p class="hint" data-test="dashboard-streak-hint">{{ streakHint }}</p>
+          <p class="hint" data-test="dashboard-streak-longest">
+            {{ t('dashboard.streak.longest', { days: tn('dashboard.streak.days', streak.longest) }) }}
+          </p>
+          <ol class="streak-week" :aria-label="t('dashboard.streak.week')" data-test="dashboard-streak-week">
+            <li
+              v-for="(d, i) in streak.week || []"
+              :key="d.day"
+              :class="['streak-day', { active: d.active }]"
+              :data-test="`streak-day-${i}`"
+              :data-active="d.active"
+              :title="`${d.day}: ${d.active ? t('dashboard.streak.active') : t('dashboard.streak.inactive')}`"
+            >
+              <span class="streak-dot" aria-hidden="true"></span>
+              <span class="streak-label">{{ weekdayLabel(d.day) }}</span>
+            </li>
+          </ol>
+          <p v-if="streak.rebuiltUntil" class="hint" data-test="dashboard-streak-rebuilt">
+            {{ t('dashboard.streak.rebuilt', { date: calendarDayLabel(streak.rebuiltUntil) }) }}
+          </p>
+        </UiCard>
+
+        <UiCard v-if="typeof dashboard.flashcardsDue === 'number'" :title="t('dashboard.flashcards.title')" :level="2" class="dashboard-tile" data-test="dashboard-flashcards">
+          <p class="dashboard-figure" data-test="dashboard-flashcards-due">{{ tn('dashboard.flashcards.due', dashboard.flashcardsDue) }}</p>
+          <RouterLink v-if="dashboard.flashcardsDue > 0" :to="{ name: 'reviews' }" class="continue-button" data-test="dashboard-start-flashcards">
+            {{ t('dashboard.flashcards.start') }}
+          </RouterLink>
+          <p v-if="dashboard.examReviewsDue > 0" class="hint" data-test="dashboard-exam-reviews">
+            {{ tn('dashboard.examReviews', dashboard.examReviewsDue) }}
+          </p>
+        </UiCard>
+      </div>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import * as api from '../services/api'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import { useRoadmapStore } from '../stores/roadmap'
+import { useAuthStore } from '../stores/auth'
+import { calendarDayLabel, dashboardActionRoute, isLessonAction, weekdayLabel } from '../components/statuses'
+import { formatPercent, t, tn } from '../i18n'
+
+const store = useRoadmapStore()
+const auth = useAuthStore()
+const dashboard = ref(null)
+const loading = ref(false)
+const error = ref(null)
+
+const courses = computed(() => dashboard.value?.courses ?? null)
+const exams = computed(() => dashboard.value?.exams ?? null)
+const streak = computed(() => dashboard.value?.streak ?? null)
+const modules = computed(() => dashboard.value?.modules ?? null)
+// Story #44 : action principale = revisions du jour si elles existent, sinon prochaine lecon.
+const primary = computed(() => dashboard.value?.primaryAction ?? null)
+// Lecon proposee en second quand l'action principale est une revision.
+const laterLesson = computed(() => {
+  const next = dashboard.value?.nextLesson
+  return primary.value && !isLessonAction(primary.value) && isLessonAction(next) ? next : null
+})
+const primaryText = computed(() => {
+  const a = primary.value
+  switch (a?.kind) {
+    case 'REVIEW_FLASHCARDS': return tn('dashboard.next.flashcards', a.count)
+    case 'REVIEW_EXAM': return tn('dashboard.next.exams', a.count)
+    case 'CONTINUE_COURSE': return a.section ? t('dashboard.next.continueAt', { section: a.section }) : t('dashboard.next.continue')
+    case 'START_COURSE': return t('dashboard.next.start')
+    case 'ROADMAP_COMPLETED': return t('dashboard.next.completed')
+    default: return t('dashboard.next.openRoadmap')
+  }
+})
+const primaryButton = computed(() => {
+  switch (primary.value?.kind) {
+    case 'REVIEW_FLASHCARDS': return t('dashboard.next.flashcardsButton')
+    case 'REVIEW_EXAM': return t('dashboard.next.examButton')
+    case 'CONTINUE_COURSE': return t('dashboard.next.continueButton')
+    case 'START_COURSE': return t('dashboard.next.startButton')
+    default: return t('dashboard.openRoadmap')
+  }
+})
+const streakHint = computed(() => {
+  const s = streak.value
+  if (!s) return ''
+  if (s.activeToday) return t('dashboard.streak.doneToday')
+  return s.current > 0 ? t('dashboard.streak.keepGoing') : t('dashboard.streak.start')
+})
+
+// Tableau de bord de la roadmap choisie sur la page Roadmap. 401 : interception globale (installGuards) ;
+// roadmap choisie disparue (404) : retour à la roadmap par défaut.
+async function load() {
+  loading.value = true
+  error.value = null
+  try {
+    dashboard.value = await api.getDashboard(store.selectedId || undefined)
+    // story #118 : fuseau retenu sur le compte (1re déclaration) => fuseau d'affichage des dates
+    if (dashboard.value?.timeZone && dashboard.value.timeZone !== auth.user?.timeZone) auth.updateUser({ timeZone: dashboard.value.timeZone })
+  } catch (e) {
+    if (e.status === 404 && store.selectedId) {
+      store.select(null)
+      return load()
+    }
+    if (e.status !== 401) error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+</script>

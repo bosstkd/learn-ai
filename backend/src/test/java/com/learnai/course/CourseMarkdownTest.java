@@ -154,6 +154,34 @@ class CourseMarkdownTest {
         assertThat(practice(block("python", 0))).isEqualTo(1);
     }
 
+    /**
+     * Dette « difficulté déduite par heuristique » (story #97) : un exemple COURT mais conceptuellement difficile
+     * (produit matriciel, softmax, rétropropagation, récursion) n'est plus jugé « easy » ; l'annotation corrige.
+     */
+    @Test
+    void aShortButConceptuallyHardExampleIsNotInferredAsEasy() {
+        // Une ligne, aucune structure : avant, « easy ».
+        assertThat(CourseMarkdown.inferDifficulty(List.of("scores = q @ k.T / math.sqrt(d)"))).isEqualTo("normal");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("weights = softmax(q @ k.T / math.sqrt(d))")))
+                .isEqualTo("hard");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("loss.backward()", "probs = torch.softmax(logits, -1)")))
+                .isEqualTo("hard");
+        assertThat(CourseMarkdown.inferDifficulty(List.of("x = values[:, None] - values[None, :]")))
+                .isEqualTo("normal");
+        // Récursion : la fonction s'appelle elle-même (définition 1 + récursion 1 + contrôle 1).
+        assertThat(CourseMarkdown.inferDifficulty(List.of("def fact(n):", "    if n <= 1:", "        return 1",
+                "    return n * fact(n - 1)"))).isEqualTo("hard");
+        // Appel d'une AUTRE fonction depuis un corps de fonction : pas une récursion.
+        assertThat(CourseMarkdown.inferDifficulty(List.of("def helper(x):", "    return x + 1", "def main():",
+                "    return helper(2)"))).isEqualTo("normal");
+        // Code linéaire sans notion : toujours « easy ».
+        assertThat(CourseMarkdown.inferDifficulty(List.of("import numpy as np", "print(np.ones(3))")))
+                .isEqualTo("easy");
+        // Toujours corrigeable à la main.
+        assertThat(practice("```python difficulty=easy\nweights = softmax(q @ k.T)\n```\n")).isEqualTo(1);
+        assertThat(practice("```python\nweights = softmax(q @ k.T)\n```\n")).isEqualTo(2 * 2);
+    }
+
     /** Dette « difficulté des exercices déclarée à la main » : sans annotation, elle est déduite du code. */
     @Test
     void withoutAnnotationTheDifficultyIsInferredFromTheStructureOfTheCode() {
@@ -179,6 +207,25 @@ class CourseMarkdownTest {
         assertThat(CourseMarkdown.codeExamples("```python\nx = 1\n```\n").get(0).difficultyDeclared()).isFalse();
         assertThat(CourseMarkdown.codeExamples("```python difficulty=easy\nx = 1\n```\n").get(0).difficultyDeclared())
                 .isTrue();
+    }
+
+    /** Story #105 : la déduction dit pourquoi (raisons lues par l'expert dans sa fiche). */
+    @Test
+    void theInferredDifficultyComesWithItsReasons() {
+        assertThat(CourseMarkdown.estimateDifficulty(List.of("x = 1", "print(x)")))
+                .isEqualTo(new CourseMarkdown.DifficultyEstimate("easy", 0, List.of()));
+        assertThat(CourseMarkdown.estimateDifficulty(List.of("weights = softmax(q @ k.T)")).reasons())
+                .containsExactly("concept:linear-algebra", "concept:probability");
+        CourseMarkdown.DifficultyEstimate loop = CourseMarkdown.estimateDifficulty(List.of(
+                "def total(rows):", "    for r in rows:", "        if r:", "            yield r"));
+        assertThat(loop.reasons()).containsExactly("control-flow", "definition", "nesting", "advanced-construct");
+        assertThat(loop.difficulty()).isEqualTo("hard");
+        // Exemple à difficulté déclarée : les raisons de la déduction restent connues (l'annotation l'emporte).
+        CourseMarkdown.CodeExample declared = CourseMarkdown.codeExamples(
+                "```python difficulty=easy\nfor x in xs:\n    print(x)\n```\n").get(0);
+        assertThat(declared.difficulty()).isEqualTo("easy");
+        assertThat(declared.reasons()).containsExactly("control-flow");
+        assertThat(declared.code()).containsExactly("for x in xs:", "    print(x)");
     }
 
     /** Les vrais cours profitent de la déduction : des exemples de chaque niveau, aucun à annoter à la main. */
@@ -274,5 +321,59 @@ class CourseMarkdownTest {
         // Une section finale « Key takeaways » (ancien format) n'est plus acceptée.
         assertThatThrownBy(() -> CourseMarkdown.split("c", "## Intro\nText." + KT + "\n## Key takeaways\n- a\n- b\n- c\n"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Section 'Key takeaways'");
+    }
+
+    // ------------------------------------------------------------ résumé de leçon (story #41)
+
+    static final String SUMMARY = "# Course\n\n### Lesson summary\n\n- First idea.\n- Second idea.\n- Third idea.\n\n";
+
+    @Test
+    void theLessonSummaryIsReadFromThePreamble() {
+        String md = "# Course\n\nIntro.\n\n### Lesson summary\n\n- First `idea`.\n1. Second idea\n   continued.\n"
+                + "- Third idea.\n- Fourth idea.\n- Fifth idea.\n\n## Part\nText." + KT;
+
+        assertThat(CourseMarkdown.lessonSummary("c", md)).containsExactly("First `idea`.",
+                "Second idea continued.", "Third idea.", "Fourth idea.", "Fifth idea.");
+        // Le résumé n'appartient à aucune section.
+        assertThat(CourseMarkdown.split("c", md)).singleElement()
+                .satisfies(s -> assertThat(s.markdown()).doesNotContain("Lesson summary", "First"));
+    }
+
+    @Test
+    void aLessonSummaryOfThreeToFivePointsIsRequired() {
+        String section = "## Part\nText." + KT;
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c", "# Course\n\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must start with a '### Lesson summary'");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "# Course\n### Lesson summary\n- One.\n- Two.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has 2 lesson summary points");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "### Lesson summary\n- 1.\n- 2.\n- 3.\n- 4.\n- 5.\n- 6.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has 6 lesson summary points");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "### Lesson summary\n- One.\n- Two.\nSome prose.\n- Three.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("only a list may follow");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "### Lesson summary\n- One.\n- Two.\n- one.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("repeats");
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                SUMMARY + "### Lesson summary\n- A.\n- B.\n- C.\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("two '### Lesson summary'");
+        // Placé dans une section : refusé (il doit précéder la première section).
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "## Part\nText.\n### Lesson summary\n- One.\n- Two.\n- Three.\n" + KT))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("before the first '## ' section");
+        // Un titre dans un bloc de code n'est pas le résumé.
+        assertThatThrownBy(() -> CourseMarkdown.lessonSummary("c",
+                "```\n### Lesson summary\n- One.\n- Two.\n- Three.\n```\n" + section))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must start with");
+    }
+
+    @Test
+    void theContentKeepsItsLessonSummaryAndRebuildsItsSource() {
+        CourseContent content = CourseContent.of("c", SUMMARY + "## Part\nText." + KT, false);
+        assertThat(content.getLessonSummary()).containsExactly("First idea.", "Second idea.", "Third idea.");
+        assertThatThrownBy(() -> CourseContent.of("c", "## Part\nText." + KT, false))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Lesson summary");
     }
 }

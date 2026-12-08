@@ -30,6 +30,11 @@ public record Flashcard(@Id String id, @Indexed(name = "ix_flashcards_course") S
     public Flashcard {
     }
 
+    /** Carte d'une question de rappel : {@code courseId:recall-<id>} (story #110). */
+    public static String recallIdOf(String courseId, String questionId) {
+        return idOf(courseId, RECALL_PREFIX + questionId);
+    }
+
     /** Carte en service. */
     public Flashcard(String id, String courseId, String questionId, int position, String front, String back,
                      String explanation) {
@@ -38,9 +43,19 @@ public record Flashcard(@Id String id, @Indexed(name = "ix_flashcards_course") S
 
     /** Préfixe des cartes rédigées : jamais confondues avec une question d'examen. */
     public static final String AUTHORED_PREFIX = "card-";
+    /** Préfixe des cartes tirées de la banque de RAPPEL (story #110, {@code RecallBank}). */
+    public static final String RECALL_PREFIX = "recall-";
 
     public static String idOf(String courseId, String questionId) {
         return courseId + ":" + questionId;
+    }
+
+    /** Préfixe des cartes saisies dans l'administration (story #30, {@link OnlineFlashcards}). */
+    public static final String ONLINE_PREFIX = "online-";
+
+    /** Carte saisie en ligne : {@code courseId:online-<id>}. */
+    public static String onlineIdOf(String courseId, String cardId) {
+        return idOf(courseId, ONLINE_PREFIX + cardId);
     }
 
     public static String authoredIdOf(String courseId, String cardId) {

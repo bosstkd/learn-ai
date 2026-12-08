@@ -19,8 +19,23 @@ public class MailConfig {
 
     private static final Logger LOG = LoggerFactory.getLogger(MailConfig.class);
 
+    /**
+     * Story #117 : textes des emails ({@code messages_fr|en.properties}) ; remplace l'auto-configuration de Spring
+     * Boot (même nom de bean) pour fixer UTF-8, MessageFormat systématique et le repli ANGLAIS.
+     */
     @Bean
-    public VerificationMailer verificationMailer(
+    public org.springframework.context.MessageSource messageSource() {
+        return EmailTemplates.newMessageSource();
+    }
+
+    @Bean
+    public EmailTemplates emailTemplates(org.springframework.context.MessageSource messageSource) {
+        return new EmailTemplates(messageSource);
+    }
+
+    /** Bean d'envoi : SMTP si {@code MAIL_HOST}, sinon journal ; textes des emails = {@link EmailTemplates}. */
+    @Bean(name = "verificationMailer")
+    public VerificationMailer mailer(EmailTemplates templates,
             @Value("${app.mail.host:}") String host,
             @Value("${app.mail.port:587}") int port,
             @Value("${app.mail.protocol:smtp}") String protocol,
@@ -35,6 +50,44 @@ public class MailConfig {
             @Value("${app.mail.timeout:PT10S}") Duration timeout,
             @Value("${app.verification.token-ttl:P1D}") Duration verificationTtl,
             @Value("${app.password-reset.token-ttl:PT1H}") Duration passwordResetTtl) {
+        return verificationMailer(templates, host, port, protocol, username, password, from, fromName,
+                auth, starttls, ssl, debug, timeout, verificationTtl, passwordResetTtl);
+    }
+
+    /** Comme le bean, textes lus directement dans les fichiers de messages (tests). */
+    public VerificationMailer verificationMailer(String host,
+            int port,
+            String protocol,
+            String username,
+            String password,
+            String from,
+            String fromName,
+            boolean auth,
+            boolean starttls,
+            boolean ssl,
+            boolean debug,
+            Duration timeout,
+            Duration verificationTtl,
+            Duration passwordResetTtl) {
+        return verificationMailer(EmailTemplates.standalone(), host, port, protocol, username, password, from, fromName,
+                auth, starttls, ssl, debug, timeout, verificationTtl, passwordResetTtl);
+    }
+
+    VerificationMailer verificationMailer(EmailTemplates templates,
+            String host,
+            int port,
+            String protocol,
+            String username,
+            String password,
+            String from,
+            String fromName,
+            boolean auth,
+            boolean starttls,
+            boolean ssl,
+            boolean debug,
+            Duration timeout,
+            Duration verificationTtl,
+            Duration passwordResetTtl) {
         if (host.isBlank()) {
             LOG.warn("MAIL_HOST is not set: verification links are logged instead of being emailed.");
             return new LoggingVerificationMailer();
@@ -45,7 +98,7 @@ public class MailConfig {
         }
         return new SmtpVerificationMailer(
                 sender(host, port, protocol, username, password, auth, starttls, ssl, debug, timeout),
-                sender, fromName, verificationTtl, passwordResetTtl);
+                sender, fromName, verificationTtl, passwordResetTtl, templates);
     }
 
     static JavaMailSenderImpl sender(String host, int port, String protocol, String username, String password,

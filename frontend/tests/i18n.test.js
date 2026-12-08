@@ -3,10 +3,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse } from 'vue/compiler-sfc'
-import { DEFAULT_LOCALE, messages, setLocale, t, tn } from '../src/i18n'
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, browserLocale, catalog, missingKeys, resolveLocale, setLocale, t, tn } from '../src/i18n'
+// Catalogue des écrans d'administration (chargé à la demande) : ajouté comme dans l'application.
+import '../src/adminMessages'
+import { learningMessages } from '../src/learningMessages'
+import { accountMessages } from '../src/accountMessages'
+import { examMessages } from '../src/examMessages'
+import { adminMessages } from '../src/adminMessages'
+import { styleguideMessages } from '../src/styleguideMessages'
 
-// Lettres accentuées ou ligaturées : absentes d'une interface en anglais.
+// Lettres accentuées ou ligaturées : absentes du catalogue anglais et des gabarits.
 const NON_ENGLISH = /[À-ÖØ-öø-ÿŒœ]/
+// Noms des langues écrits dans leur propre langue (sélecteur) : identiques dans tous les catalogues.
+const ENDONYMS = ['language.name.fr', 'language.name.en']
 
 const SRC = join(__dirname, '../src')
 
@@ -84,6 +93,11 @@ function usedKeys() {
       }
     }
   }
+  // Story #117 : `errors.<CODE>` / `success.<CODE>` sont lus d'après le code renvoyé par l'API (codeText) : utilisés
+  // si le backend déclare le code (export error-codes.json, contrôlé par scripts/check-locales.mjs).
+  const codes = JSON.parse(readFileSync(join(SRC, 'locales', 'error-codes.json'), 'utf8'))
+  for (const { code } of codes.errors) keys.add(`errors.${code}`)
+  for (const { code } of codes.successes) keys.add(`success.${code}`)
   return { keys, dynamic }
 }
 
@@ -97,24 +111,52 @@ describe('i18n', () => {
 
   it('fails loudly on a missing key and ignores an unknown locale', () => {
     expect(() => t('nope')).toThrow('Missing translation: nope')
+    // le gestionnaire « missing » l'a aussi noté : tests/setup.js ferait échouer ce test s'il n'était pas attendu
+    expect(missingKeys.splice(0)).toEqual(['en:nope'])
     expect(setLocale('xx')).toBe('en')
   })
 
+  it('switches to French without reloading and sets the lang attribute of the page', () => {
+    expect(setLocale('fr')).toBe('fr')
+    expect(document.documentElement.lang).toBe('fr')
+    expect(t('validation.passwordTooLong', { max: 72 })).toBe('Le mot de passe ne doit pas dépasser 72 caractères.')
+    expect(tn('course.sections', 2)).toBe('2 sections')
+    // texte demandé dans une autre langue que la langue active (message affiché dans la langue précédente)
+    expect(t('language.accountApplied', { name: 'English' }, 'en')).toBe('Your account language was applied: English.')
+    setLocale('en')
+    expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('resolves the language: profile, then local choice, then browser, then English', () => {
+    expect(resolveLocale({ profile: 'en', stored: 'fr', browser: 'fr' })).toBe('en')
+    expect(resolveLocale({ profile: null, stored: 'fr', browser: 'en' })).toBe('fr')
+    expect(resolveLocale({ profile: 'de', stored: null, browser: 'fr' })).toBe('fr')
+    expect(resolveLocale({})).toBe('en')
+    // story #124 : un choix non enregistré sur le compte est plus récent que le profil
+    expect(resolveLocale({ pending: 'fr', profile: 'en', stored: 'fr', browser: 'en' })).toBe('fr')
+    expect(resolveLocale({ pending: null, profile: 'en', stored: 'fr' })).toBe('en')
+    expect(browserLocale('fr-CA')).toBe('fr')
+    expect(browserLocale('FR')).toBe('fr')
+    expect(browserLocale('en-GB')).toBe('en')
+    expect(browserLocale('de-DE')).toBe('en')
+    expect(browserLocale(undefined)).toBe('en')
+  })
+
   it('every catalog has the same keys as the English one', () => {
-    const reference = Object.keys(messages[DEFAULT_LOCALE]).sort()
-    for (const [locale, catalog] of Object.entries(messages)) {
-      expect(Object.keys(catalog).sort(), locale).toEqual(reference)
+    const reference = Object.keys(catalog(DEFAULT_LOCALE)).sort()
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(Object.keys(catalog(locale)).sort(), locale).toEqual(reference)
     }
   })
 
   it('picks the singular or plural form with tn', () => {
     expect(tn('course.sections', 1)).toBe('1 section')
     expect(tn('course.sections', 4)).toBe('4 sections')
-    expect(tn('exam.intro', 3, { threshold: 75 })).toMatch(/^3 questions · answer at least 75% correctly/)
+    expect(tn('exam.intro', 3, { threshold: '75%' })).toMatch(/^3 questions · answer at least 75% correctly/)
   })
 
   it('the English catalog is written in English only', () => {
-    for (const [key, text] of Object.entries(messages.en)) {
+    for (const [key, text] of Object.entries(catalog('en')).filter(([k]) => !ENDONYMS.includes(k))) {
       expect(NON_ENGLISH.test(text), key).toBe(false)
     }
   })
@@ -161,8 +203,76 @@ describe('i18n', () => {
   it('every key used by the code exists in the English catalog, and every catalog key is used', () => {
     const { keys, dynamic } = usedKeys()
     expect(dynamic, 'keys must be literal').toEqual([])
-    const catalog = Object.keys(messages[DEFAULT_LOCALE])
-    expect([...keys].filter((k) => !catalog.includes(k)).sort(), 'missing keys').toEqual([])
-    expect(catalog.filter((k) => !keys.has(k)).sort(), 'unused keys').toEqual([])
+    const known = Object.keys(catalog(DEFAULT_LOCALE))
+    expect([...keys].filter((k) => !known.includes(k)).sort(), 'missing keys').toEqual([])
+    expect(known.filter((k) => !keys.has(k)).sort(), 'unused keys').toEqual([])
+  })
+
+  // Story #114 : le bundle d'entrée est proche de sa limite ; les textes des écrans chargés à la demande vivent dans
+  // des catalogues séparés (adminMessages, learningMessages, examMessages, accountMessages), jamais importés par le code d'entrée.
+  describe('texts of lazy screens stay out of the entry bundle', () => {
+    const LAZY_CATALOGS = { adminMessages, learningMessages, examMessages, accountMessages, styleguideMessages }
+    // Fonctions pures partagées appelées SEULEMENT par des écrans paresseux (ExamView, FlashcardReviewView), qui
+    // importent eux-mêmes le catalogue avant tout appel : le fichier est dans l'entrée, les textes non.
+    const RUNTIME_ONLY_USERS = { 'components/statuses.js': ['exam.', 'reviews.'] }
+    const rel = (file) => file.slice(SRC.length + 1).replaceAll('\\', '/')
+
+    /** Fichiers de src/ importés STATIQUEMENT depuis main.js (les import() dynamiques sont exclus). */
+    function entryClosure() {
+      const seen = new Set()
+      const pending = [join(SRC, 'main.js')]
+      while (pending.length) {
+        const file = pending.pop()
+        if (seen.has(file)) continue
+        seen.add(file)
+        const code = readFileSync(file, 'utf8')
+        for (const [, spec] of code.matchAll(/^\s*import\s+(?:[^'"()]*?\s+from\s+)?['"](\.{1,2}\/[^'"]+)['"]/gm)) {
+          const base = join(file, '..', spec)
+          const target = [base, `${base}.js`, `${base}/index.js`].find((f) => {
+            try { return readFileSync(f) && true } catch { return false }
+          })
+          if (target && /\.(js|vue)$/.test(target)) pending.push(target)
+        }
+      }
+      return seen
+    }
+
+    it('no file of the entry bundle imports a lazy catalog', () => {
+      const closure = [...entryClosure()].map(rel)
+      expect(closure).toContain('router/index.js')
+      expect(closure).not.toContain('views/CourseView.vue')
+      const offenders = closure.filter((f) => Object.keys(LAZY_CATALOGS)
+        .some((name) => readFileSync(join(SRC, f), 'utf8').includes(`/${name}'`)))
+      expect(offenders).toEqual([])
+    })
+
+    it('every file using a key of a lazy catalog imports that catalog', () => {
+      const offenders = []
+      for (const file of sourceFiles(SRC, ['.js', '.vue']).filter((f) => !/(i18n|Messages)\.js$/.test(f))) {
+        const source = readFileSync(file, 'utf8')
+        for (const [name, lazy] of Object.entries(LAZY_CATALOGS)) {
+          const keys = new Set(Object.keys(lazy.en).map((k) => k.replace(/\.(one|other)$/, '')))
+          const used = [...source.matchAll(/(?<![\w.$])tn?\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]).filter((k) => keys.has(k))
+          const allowed = RUNTIME_ONLY_USERS[rel(file)] ?? []
+          const unexplained = used.filter((k) => !allowed.some((prefix) => k.startsWith(prefix)))
+          if (unexplained.length && !source.includes(`/${name}'`)) offenders.push(`${rel(file)}: ${name} (${unexplained[0]})`)
+        }
+      }
+      expect(offenders).toEqual([])
+    })
+
+    // Story #115 : les appels d'API d'administration vivent dans des modules chargés avec l'écran d'administration.
+    it('administration API calls stay out of the entry bundle', () => {
+      const closure = [...entryClosure()].map(rel)
+      expect(closure).toContain('services/api.js')
+      const offenders = closure.filter((f) => /services\/admin\w*Api'/.test(readFileSync(join(SRC, f), 'utf8'))
+        || /['"`]admin\//.test(readFileSync(join(SRC, f), 'utf8')))
+      expect(offenders).toEqual([])
+    })
+
+    it('lazy catalogs do not redefine keys of the entry catalog', () => {
+      const all = Object.values(LAZY_CATALOGS).flatMap((c) => Object.keys(c.en))
+      expect(new Set(all).size).toBe(all.length)
+    })
   })
 })

@@ -1,5 +1,12 @@
 # Sequences and Attention
 
+### Lesson summary
+
+- Recurrent networks read a sequence step by step but struggle with long-range dependencies.
+- Attention lets every token weigh every other token through queries, keys and values.
+- The Transformer stacks attention and feed-forward layers with residual connections.
+- Transformers won because they train in parallel and scale with data and compute.
+
 ## Sequential data and recurrent networks
 
 Many kinds of data are **sequences**: words in a sentence, notes in a melody, sensor readings over time.
@@ -117,7 +124,7 @@ Three families of Transformers exist:
 
 The causal mask simply sets the scores of future positions to $-\infty$ before the softmax:
 
-```python
+```python fragment
 n = scores.shape[0]
 mask = np.triu(np.ones((n, n)), k=1).astype(bool)  # True above the diagonal
 scores[mask] = -np.inf                              # future tokens get weight 0

@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-prompt-engineering",
+  "questions": [
+    {
+      "id": "s1-system-message-role",
+      "section": 1,
+      "prompt": "Which message role should carry durable rules such as persona, tone and output format?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The user message"
+        },
+        {
+          "id": "b",
+          "label": "The assistant message"
+        },
+        {
+          "id": "c",
+          "label": "The system message"
+        },
+        {
+          "id": "d",
+          "label": "A delimiter tag"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The system message sets durable rules; user messages carry the request and assistant messages hold earlier answers."
+    },
+    {
+      "id": "s1-important-instructions-middle",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "In a long prompt, the most important instructions are best placed in the middle.",
+      "correctOptionId": "false",
+      "explanation": "The section advises putting the most important instructions at the start or at the end of long prompts."
+    },
+    {
+      "id": "s2-diverse-examples",
+      "section": 2,
+      "prompt": "Why should few-shot examples cover both typical cases and tricky edge cases?",
+      "options": [
+        {
+          "id": "a",
+          "label": "So the model does not copy superficial features"
+        },
+        {
+          "id": "b",
+          "label": "So the prompt uses fewer tokens on every single call"
+        },
+        {
+          "id": "c",
+          "label": "So the model updates its weights more quickly"
+        },
+        {
+          "id": "d",
+          "label": "So the output format can vary from one call to the next"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Without diverse examples the model copies superficial features, for example always answering with the same label."
+    },
+    {
+      "id": "s2-examples-cost-tokens",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Adding more few-shot examples to a prompt increases the token cost of every call.",
+      "correctOptionId": "true",
+      "explanation": "Examples are sent inside the prompt, so every extra example costs tokens on each call; two to five are often enough."
+    },
+    {
+      "id": "s3-function-calling-executes",
+      "section": 3,
+      "prompt": "With function calling, what executes the function that the model chooses?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The model provider during decoding"
+        },
+        {
+          "id": "b",
+          "label": "Your own application code"
+        },
+        {
+          "id": "c",
+          "label": "The JSON schema of the function"
+        },
+        {
+          "id": "d",
+          "label": "The user, by pasting the arguments"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "The model only returns the name and arguments of the function to call; your code executes it."
+    },
+    {
+      "id": "s3-low-temperature-extraction",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "A low temperature is recommended for extraction and classification because it makes outputs more stable.",
+      "correctOptionId": "true",
+      "explanation": "The section recommends a low temperature for extraction and classification to make the outputs more stable."
+    },
+    {
+      "id": "s4-llm-judge-grading",
+      "section": 4,
+      "prompt": "Which grading method scores prompt outputs by asking another model to apply a clear rubric?",
+      "options": [
+        {
+          "id": "a",
+          "label": "An exact match on the JSON"
+        },
+        {
+          "id": "b",
+          "label": "A rule-based label check"
+        },
+        {
+          "id": "c",
+          "label": "A single lucky example"
+        },
+        {
+          "id": "d",
+          "label": "An LLM acting as a judge"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Grading can be exact, rule-based or done by another LLM acting as a judge with a clear rubric."
+    },
+    {
+      "id": "s4-prompts-outside-version-control",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Prompts should be kept outside version control so that they can be edited without re-running any evaluation.",
+      "correctOptionId": "false",
+      "explanation": "Prompts belong in version control next to the code, and the evaluation is re-run whenever the prompt or the model changes."
+    }
+  ]
+}

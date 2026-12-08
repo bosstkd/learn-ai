@@ -114,7 +114,7 @@ describe('scripts/course-review.py', () => {
     assert.equal(register(dir).courses.intro.notes, 'First pass. Checked the maths.')
     // Story #95 : affirmations vrai/faux et liens question -> section confirmés un par un par l'expert.
     assert.deepEqual(register(dir).courses.intro.humanConfirmations,
-      { trueFalseStatements: ['t1'], sectionLinks: ['q1'], keyTakeaways: [], authoredFlashcards: [] })
+      { trueFalseStatements: ['t1'], sectionLinks: ['q1'], keyTakeaways: [], authoredFlashcards: [], recallQuestions: [] })
     const ok = run(dir, 'check', '--require-human')
     assert.equal(ok.status, 0, ok.stderr)
     assert.match(ok.stdout, /1\/1 course\(s\) reviewed by a human/)
@@ -167,7 +167,7 @@ describe('scripts/course-review.py', () => {
     writeFileSync(join(dir, 'backend/src/main/resources/course-reviews.json'), JSON.stringify(data))
     const release = run(dir, 'check', '--require-human')
     assert.equal(release.status, 1)
-    assert.match(release.stderr, /intro: true\/false statements, question-to-section links, key takeaways or authored flashcards not confirmed/)
+    assert.match(release.stderr, /intro: true\/false statements, question-to-section links, key takeaways, authored flashcards or recall questions not confirmed/)
     assert.equal(run(dir, 'check').status, 0, 'hors diffusion publique, le registre reste valide')
     assert.match(run(dir, 'status').stdout, /Awaiting a human confirmation: 1 true\/false statement\(s\), 1 question-to-section link\(s\)/)
   }))
@@ -275,6 +275,163 @@ describe('scripts/course-review.py', () => {
     assert.equal(run(dir, 'check', '--require-human').status, 1)
   }))
 
+  // Story #105 : points clés et flashcards rédigées confirmables un par un, comme les vrai/faux et les liens.
+  test('key takeaways and authored flashcards can be confirmed item by item', () => withRepo((dir) => {
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
+      '# Intro', '', '## One', '', 'Text.', '', '### Key takeaways', '', '- First point.', '- Second point', '  continued.', ''
+    ].join('\n'))
+    const cards = join(dir, 'backend/src/main/resources/flashcards')
+    mkdirSync(cards)
+    writeFileSync(join(cards, 'intro.json'), JSON.stringify({ courseId: 'intro', cards: [
+      { id: 'c1', front: 'Front one?', back: 'Back one', explanation: 'Why one.' }] }))
+    run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'Claude', '--notes', 'draft')
+    const out = join(dir, 'items')
+    assert.equal(run(dir, 'sheet', '--items', '--out', out).status, 0)
+    const file = join(out, 'items.md')
+    const sheet = readFileSync(file, 'utf8')
+    assert.match(sheet, /5 item\(s\) awaiting a human confirmation/)
+    assert.match(sheet, /### Key takeaway `s1\.2` \(section 1\. One\)\n\nPoint: Second point continued\./)
+    assert.match(sheet, /### Authored flashcard `c1`\n\nFront: Front one\?\n\nBack: Back one\n\nExplanation: Why one\./)
+    // empreintes : même calcul que CourseReviewRegisterTest.keyTakeawaySha256 / authoredCardSha256
+    const kt = createHash('sha256').update('key-takeaway\nOne\nSecond point continued.').digest('hex')
+    const card = createHash('sha256').update('authored-flashcard\nFront one?\nBack one\nWhy one.').digest('hex')
+    assert.ok(sheet.includes(`{kt:intro:s1.2:${kt}}`))
+    assert.ok(sheet.includes(`{card:intro:c1:${card}}`))
+
+    // l'expert coche le 2e point clé et la carte
+    writeFileSync(file, sheet.replace(/- \[ \] ([^\n]*\{kt:intro:s1\.2:)/, '- [x] $1').replace(/- \[ \] ([^\n]*\{card:)/, '- [x] $1'))
+    const confirmed = run(dir, 'confirm', '--sheet', file, '--reviewer', 'Dr Ada Lovelace', '--date', '2026-12-05')
+    assert.equal(confirmed.status, 0, confirmed.stderr)
+    assert.match(confirmed.stdout, /2 item\(s\) confirmed/)
+    const entry = register(dir).courses.intro.itemConfirmations
+    assert.equal(entry.keyTakeaways['s1.2'].sha256, kt)
+    assert.equal(entry.authoredFlashcards.c1.reviewer, 'Dr Ada Lovelace')
+    assert.match(run(dir, 'status').stdout, /1 key takeaway\(s\), 0 authored flashcard\(s\)/)
+
+    // le point clé change : sa confirmation ne vaut plus
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
+      '# Intro', '', '## One', '', 'Text.', '', '### Key takeaways', '', '- First point.', '- Second point, reworded.', ''
+    ].join('\n'))
+    assert.match(run(dir, 'status').stdout, /2 key takeaway\(s\), 0 authored flashcard\(s\)/)
+  }))
+
+  // Story #105 : la difficulté DÉDUITE de chaque exemple de code est confirmée par l'expert dans sa fiche.
+  test('the review sheet asks the expert to confirm the inferred difficulty of every code example', () => withRepo((dir) => {
+    writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
+      '# Intro', '', '## One', '', 'Text.', '', '```python', 'for x in xs:', '', '    print(x)', '```', '',
+      '```python difficulty=hard', 'y = 1', '```', '', '```output', '1', '```', ''
+    ].join('\n'))
+    // sans rapport des difficultés : la relecture humaine est refusée
+    const refused = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', tickedSheet(dir))
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /practice difficulty of code example\(s\) \[1, 2\] is not in/)
+
+    const sha = (lines) => createHash('sha256').update(lines.join('\n')).digest('hex')
+    writeFileSync(join(dir, 'backend/src/test/resources/practice-difficulty.json'), JSON.stringify({ courses: { intro: { examples: [
+      { index: 1, section: 1, language: 'python', codeSha256: sha(['for x in xs:', '    print(x)']), firstLine: 'for x in xs:',
+        difficulty: 'normal', declared: false, reasons: ['control-flow'], practiceMinutes: 2 },
+      { index: 2, section: 1, language: 'python', codeSha256: sha(['y = 1']), firstLine: 'y = 1',
+        difficulty: 'hard', declared: true, reasons: [], practiceMinutes: 4 }] } } }))
+    const out = join(dir, 'sheets')
+    run(dir, 'sheet', 'intro', '--out', out)
+    const text = readFileSync(join(out, 'intro.md'), 'utf8')
+    assert.match(text, /^## Code examples: practice difficulty$/m)
+    assert.match(text, /- \[ \] Example 1 \(`python`, section 1, first line: `for x in xs:`\): inferred difficulty \*\*normal\*\* \(control flow\) is right; otherwise add `difficulty=easy\|normal\|hard`/)
+    assert.match(text, /- Example 2 \(`python`, section 1, first line: `y = 1`\): difficulty \*\*hard\*\* declared by the author/)
+    assert.doesNotMatch(text, /Example 3/, 'output block: not a practice example')
+
+    // rapport à jour : check sans avertissement ; exemple modifié : avertissement, échec en mode strict (CI)
+    assert.doesNotMatch(run(dir, 'check').stderr, /practice-difficulty/)
+    // case de difficulté retirée de la fiche : refusée ; complète : relecture humaine inscrite
+    const sheet = tickedSheet(dir)
+    const filled = readFileSync(sheet, 'utf8')
+    writeFileSync(sheet, filled.replace(/- \[x\] Example 1 .*\n/, ''))
+    const missing = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', sheet)
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /box missing from the sheet: - \[ \] Example 1/)
+    writeFileSync(sheet, filled)
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', sheet)
+    assert.equal(human.status, 0, human.stderr)
+    const course = join(dir, 'backend/src/main/resources/courses/intro.md')
+    writeFileSync(course, readFileSync(course, 'utf8').replace('print(x)', 'print(x * 2)'))
+    assert.match(run(dir, 'check').stderr, /practice-difficulty\.json does not cover 1 code example\(s\) \(intro#1\)/)
+    assert.match(run(dir, 'check', '--strict-triage').stderr, /practice-difficulty\.json does not cover/)
+  }))
+
+  test('the end-of-section recall bank is part of the reviewed version and of the review sheet (story #110)', () => withRepo((dir) => {
+    const recallDir = join(dir, 'backend/src/main/resources/recall')
+    mkdirSync(recallDir, { recursive: true })
+    const recall = (prompt) => JSON.stringify({
+      courseId: 'intro',
+      questions: [{ ...question('s1-a', 1), prompt }, { ...trueFalse('s1-b'), section: 1 }]
+    })
+    writeFileSync(join(recallDir, 'intro.json'), recall('Recall prompt?'))
+    assert.equal(run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'Recall.').status, 0)
+    const entry = register(dir).courses.intro
+    assert.equal(entry.recallSha256, createHash('sha256').update(recall('Recall prompt?')).digest('hex'))
+    assert.deepEqual(entry.recallQuestionsReviewed, ['s1-a', 's1-b'])
+    assert.equal(run(dir, 'check').status, 0)
+
+    // La fiche de l'expert liste chaque question de rappel avec ses cases.
+    const out = join(dir, 'sheets')
+    assert.equal(run(dir, 'sheet', 'intro', '--out', out).status, 0)
+    const sheet = readFileSync(join(out, 'intro.md'), 'utf8')
+    assert.match(sheet, /## End-of-section recall questions/)
+    assert.match(sheet, /### Recall `s1-a` \(section 1\. One\): Recall prompt\?/)
+    assert.match(sheet, /- \[ \] Distinct from every exam question/)
+    assert.ok(sheet.includes(entry.recallSha256))
+
+    // Une question de rappel modifiée rend la relecture périmée.
+    writeFileSync(join(recallDir, 'intro.json'), recall('Changed recall prompt?'))
+    const check = run(dir, 'check')
+    assert.equal(check.status, 1)
+    assert.match(check.stderr, /intro/)
+    // Une fiche d'avant la modification est refusée pour une relecture humaine.
+    writeFileSync(join(out, 'intro.md'), sheet.replaceAll('- [ ] ', '- [x] '))
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Ada Lovelace', '--notes', 'Ok.', '--sheet', join(out, 'intro.md'))
+    assert.notEqual(human.status, 0)
+    assert.match(human.stderr, /not the one of the current version/)
+  }))
+
+  // Story #111 : chaque question de rappel est confirmable UNE PAR UNE (fiche --items), et la relecture humaine
+  // complète l'inscrit dans humanConfirmations.
+  test('recall questions can be confirmed one by one and are part of the human confirmations (story #111)', () => withRepo((dir) => {
+    const recallDir = join(dir, 'backend/src/main/resources/recall')
+    mkdirSync(recallDir, { recursive: true })
+    const bank = (prompt) => JSON.stringify({
+      courseId: 'intro', questions: [{ ...question('s1-a', 1), prompt }, { ...trueFalse('s1-b'), section: 1 }]
+    })
+    writeFileSync(join(recallDir, 'intro.json'), bank('Recall prompt?'))
+    assert.equal(run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'Claude', '--notes', 'draft').status, 0)
+    assert.match(run(dir, 'status').stdout, /2 recall question\(s\)/)
+
+    const out = join(dir, 'items')
+    assert.equal(run(dir, 'sheet', '--items', '--out', out).status, 0)
+    const file = join(out, 'items.md')
+    const sheet = readFileSync(file, 'utf8')
+    assert.match(sheet, /### Recall question `s1-a` \(section 1\. One\)\n\nQuestion: Recall prompt\?/)
+    assert.match(sheet, /- b\) Right s1-a \(\*\*correct\*\*\)/)
+    // empreinte : même calcul que CourseReviews.recallSha256
+    const sha = createHash('sha256').update('recall-question\n1\nCHOICE\nRecall prompt?\na) Wrong s1-a\nb) Right s1-a\nb\nBecause s1-a.').digest('hex')
+    assert.ok(sheet.includes(`{recall:intro:s1-a:${sha}}`))
+
+    writeFileSync(file, sheet.replace(/- \[ \] ([^\n]*\{recall:intro:s1-a:)/, '- [x] $1'))
+    const confirmed = run(dir, 'confirm', '--sheet', file, '--reviewer', 'Dr Ada Lovelace', '--date', '2026-12-06')
+    assert.equal(confirmed.status, 0, confirmed.stderr)
+    assert.equal(register(dir).courses.intro.itemConfirmations.recallQuestions['s1-a'].sha256, sha)
+    assert.match(run(dir, 'status').stdout, /1 recall question\(s\)/)
+
+    // la question change : sa confirmation ne vaut plus
+    writeFileSync(join(recallDir, 'intro.json'), bank('Reworded recall prompt?'))
+    assert.match(run(dir, 'status').stdout, /2 recall question\(s\)/)
+
+    // relecture humaine complète : toutes les questions de rappel confirmées
+    const human = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', tickedSheet(dir))
+    assert.equal(human.status, 0, human.stderr)
+    assert.deepEqual(register(dir).courses.intro.humanConfirmations.recallQuestions, ['s1-a', 's1-b'])
+    assert.equal(run(dir, 'check', '--require-human').status, 0)
+  }))
+
   test('a human review must name the human reviewer', () => withRepo((dir) => {
     const refused = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'James (relecture assistée par IA)', '--notes', 'x', '--sheet', tickedSheet(dir))
     assert.notEqual(refused.status, 0)
@@ -286,7 +443,8 @@ describe('scripts/course-review.py', () => {
     const out = join(dir, 'sheets')
     // Story #94 : points clés de chaque section (bloc de code ignoré, ligne indentée = suite du point).
     writeFileSync(join(dir, 'backend/src/main/resources/courses/intro.md'), [
-      '# Intro', '', '## One', '', 'Text.', '', '```python', '## not a section', '```', '',
+      '# Intro', '', '### Lesson summary', '', '- Big idea one.', '- Big idea', '  two.', '- Big idea three.', '',
+      '## One', '', 'Text.', '', '```python', '## not a section', '```', '',
       '### Key takeaways', '', '- First point.', '- Second point', '  continued.', '1. Third point.', '',
       '## Two', '', 'More text.', ''
     ].join('\n'))
@@ -315,14 +473,22 @@ describe('scripts/course-review.py', () => {
     assert.match(text, /- \[ \] The statement is unambiguously true or false/)
     assert.match(text, /record intro --kind human --reviewer/)
     assert.match(text, /^## Key takeaways$/m)
+    // Story #41 : résumé de la leçon, une case par point.
+    assert.match(text, /^## Lesson summary$/m)
+    assert.match(text, /3 points summarise the whole lesson/)
+    assert.match(text, /- \[ \] Big idea one\.\n- \[ \] Big idea two\.\n- \[ \] Big idea three\./)
     assert.match(text, /3 key takeaways close the sections of this course/)
     assert.match(text, /### Section 1\. One\n\n- \[ \] First point\.\n- \[ \] Second point continued\.\n- \[ \] Third point\./)
     assert.match(text, /### Section 2\. Two\n\n- \(no key takeaways\)/)
-    assert.doesNotMatch(text, /not a section/)
+    assert.doesNotMatch(text, /^#+ not a section/m)
 
     // --pending : un cours déjà relu par un humain n'a plus de fiche.
     assert.match(text, /To confirm one by one: 1 true\/false statement\(s\) and 1 question-to-section link\(s\)/)
     assert.match(text, /--sheet review-sheets\/intro\.md/)
+    // Story #105 : difficulté de l'exemple de code connue (rapport des difficultés) avant la relecture humaine.
+    writeFileSync(join(dir, 'backend/src/test/resources/practice-difficulty.json'), JSON.stringify({ courses: { intro: { examples: [
+      { index: 1, section: 1, language: 'python', codeSha256: createHash('sha256').update('## not a section').digest('hex'),
+        firstLine: '## not a section', difficulty: 'easy', declared: false, reasons: [], practiceMinutes: 1 }] } } }))
     const ticked = run(dir, 'record', 'intro', '--kind', 'human', '--reviewer', 'Dr Ada Lovelace', '--notes', 'ok', '--sheet', tickedSheet(dir))
     assert.equal(ticked.status, 0, ticked.stderr)
     const pending = run(dir, 'sheet', '--pending', '--out', join(dir, 'pending'))

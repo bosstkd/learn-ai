@@ -22,9 +22,14 @@ public class CourseService {
     private final CourseReadingService readingService;
     private final CourseReviews reviews;
     private final MongoTemplate mongo;
+    private final LearnerCoursePositions positions;
+    private final OnlineCourseReviews onlineReviews;
 
     public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
-                         CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo) {
+                         CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo,
+                         LearnerCoursePositions positions, OnlineCourseReviews onlineReviews) {
+        this.onlineReviews = onlineReviews;
+        this.positions = positions;
         this.reviews = reviews;
         this.mongo = mongo;
         this.roadmapService = roadmapService;
@@ -34,7 +39,8 @@ public class CourseService {
 
     /**
      * Renvoie le cours et ses sections s'il est accessible à l'apprenant (le contenu n'est lu qu'après le
-     * contrôle d'accès), avec les sections déjà lues par l'apprenant.
+     * contrôle d'accès), avec les sections déjà lues par l'apprenant et sa position de lecture (story #55 :
+     * dernière section ouverte, 1 lecture de {@code course_progress}).
      *
      * Le cours est cherché dans la roadmap qui le contient ({@link RoadmapService#roadmapForCourse}).
      *
@@ -42,15 +48,28 @@ public class CourseService {
      * @throws CourseLockedException   cours verrouillé (modules prérequis non validés)
      */
     public CourseResponse courseFor(String userId, String courseId) {
-        return find(roadmapService.roadmapForCourse(userId, courseId), courseId,
-                id -> contentRepository.findById(id).map(CourseContent::getSections).orElse(List.of()))
-                .withReadSections(readingService.readSections(userId, courseId))
-                .withReview(reviews.of(courseId));
+        CourseContent[] content = new CourseContent[1];
+        CourseResponse response = find(roadmapService.roadmapForCourse(userId, courseId), courseId, id -> {
+            content[0] = contentRepository.findById(id).orElse(null);
+            return content[0] == null ? List.of() : content[0].getSections();
+        });
+        return response.withReadSections(readingService.readSections(userId, courseId))
+                .withReview(reviewOf(courseId, content[0]))
+                .withLessonSummary(content[0] == null ? List.of() : content[0].getLessonSummary())
+                .withPosition(positions.position(userId, courseId));
+    }
+
+    /**
+     * Story #114 : contenu géré EN LIGNE => relecture en ligne ({@link OnlineCourseReviews}, 1 lecture) ; sinon le
+     * registre livré (la relecture d'un fichier ne vaut pas pour un contenu modifié en ligne).
+     */
+    private CourseReviews.Review reviewOf(String courseId, CourseContent content) {
+        return content != null && content.isEditedOnline() ? onlineReviews.of(content) : reviews.of(courseId);
     }
 
     /**
      * Récapitulatif du cours (story #94) : même contrôle d'accès que {@link #courseFor} (404/403), puis seulement
-     * les titres et points clés des sections, lus par projection (le Markdown n'est pas chargé).
+     * les titres et points clés des sections et le résumé de la leçon (story #41), lus par projection (le Markdown n'est pas chargé).
      *
      * @throws CourseNotFoundException cours inconnu
      * @throws CourseLockedException   cours verrouillé
@@ -58,16 +77,19 @@ public class CourseService {
     public CourseTakeaways takeawaysFor(String userId, String courseId) {
         AccessibleCourse access = requireAccessible(roadmapService.roadmapForCourse(userId, courseId), courseId);
         CourseView course = access.course();
+        Document content = takeawaysOf(course.id());
         return new CourseTakeaways(course.id(), access.step().id(), access.step().title(), course.order(),
-                course.title(), course.status(), takeawaysOf(course.id()),
-                readingService.readSections(userId, courseId));
+                course.title(), course.status(),
+                content == null ? List.of() : takeaways(content.getList("sections", Document.class, List.of())),
+                readingService.readSections(userId, courseId),
+                content == null ? List.of() : content.getList("lessonSummary", String.class, List.of()));
     }
 
-    private List<CourseTakeaways.SectionTakeaways> takeawaysOf(String courseId) {
+    /** Projection du contenu : titres et points clés des sections + résumé de leçon (story #41), sans Markdown. */
+    private Document takeawaysOf(String courseId) {
         Query query = Query.query(Criteria.where("_id").is(courseId));
-        query.fields().include("sections.order", "sections.title", "sections.keyTakeaways");
-        Document content = mongo.findOne(query, Document.class, mongo.getCollectionName(CourseContent.class));
-        return content == null ? List.of() : takeaways(content.getList("sections", Document.class, List.of()));
+        query.fields().include("sections.order", "sections.title", "sections.keyTakeaways", "lessonSummary");
+        return mongo.findOne(query, Document.class, mongo.getCollectionName(CourseContent.class));
     }
 
     /** Sections (documents projetés) -> points clés, dans l'ordre des numéros (fonction pure). */
@@ -81,7 +103,7 @@ public class CourseService {
 
     /**
      * Contrôle d'accès commun aux endpoints de cours et d'examen : localise le cours dans la roadmap de
-     * l'apprenant et refuse l'accès s'il est verrouillé (un cours déjà commencé ou validé reste accessible).
+     * l'apprenant et refuse l'accès s'il est verrouillé (story #54 : seul un cours déjà VALIDATED d'un module redevenu verrouillé reste accessible).
      *
      * @throws CourseNotFoundException cours inconnu de la roadmap
      * @throws CourseLockedException   cours verrouillé (modules prérequis non validés)

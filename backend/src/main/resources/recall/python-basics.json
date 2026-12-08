@@ -1,0 +1,137 @@
+{
+  "courseId": "python-basics",
+  "questions": [
+    {
+      "id": "s1-exploring-data",
+      "section": 1,
+      "prompt": "Which way of running Python is best suited to exploring a new dataset?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A script run with `python train.py`"
+        },
+        {
+          "id": "b",
+          "label": "A compiled binary built from a script"
+        },
+        {
+          "id": "c",
+          "label": "A Jupyter notebook or the REPL"
+        },
+        {
+          "id": "d",
+          "label": "A scheduled batch job on a server"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Interactive sessions such as the REPL or a Jupyter notebook are ideal for exploring data, while scripts suit repeatable work."
+    },
+    {
+      "id": "s1-top-to-bottom",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Python reads a script from top to bottom, one statement per line.",
+      "correctOptionId": "true",
+      "explanation": "Python executes the statements of a file in order, starting at the top, with one statement per line."
+    },
+    {
+      "id": "s2-dynamic-typing",
+      "section": 2,
+      "prompt": "What does it mean that Python is dynamically typed?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Every variable is declared with its type"
+        },
+        {
+          "id": "b",
+          "label": "The type belongs to the value, not the name"
+        },
+        {
+          "id": "c",
+          "label": "Types are all checked before any of the code runs"
+        },
+        {
+          "id": "d",
+          "label": "A variable can only ever hold one type"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "In a dynamically typed language the type belongs to the value; the same name can later refer to a value of another type, and `type()` inspects it."
+    },
+    {
+      "id": "s2-declaration-keyword",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Python needs a declaration keyword before a new variable can be created.",
+      "correctOptionId": "false",
+      "explanation": "A variable is created simply by assigning a value with `=`; Python has no declaration keyword."
+    },
+    {
+      "id": "s3-while-loop",
+      "section": 3,
+      "prompt": "Which construct keeps repeating its body for as long as a condition stays true?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A `for` loop over `range(n)`"
+        },
+        {
+          "id": "b",
+          "label": "An `if` and `elif` chain"
+        },
+        {
+          "id": "c",
+          "label": "An `else` clause"
+        },
+        {
+          "id": "d",
+          "label": "A `while` loop"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "A `while` loop runs as long as its condition is true, whereas a `for` loop walks a sequence and `if` decides only once."
+    },
+    {
+      "id": "s3-elif-branches",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "In an `if`, `elif` and `else` chain, Python runs every branch whose condition is true.",
+      "correctOptionId": "false",
+      "explanation": "Python runs only the first branch whose condition is true and skips the rest; with `accuracy = 0.87` only the `elif accuracy >= 0.8` branch runs."
+    },
+    {
+      "id": "s4-return-annotation",
+      "section": 4,
+      "prompt": "In `def accuracy(correct: int, total: int) -> float:`, what does `-> float` indicate?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The type of the value the function returns"
+        },
+        {
+          "id": "b",
+          "label": "The type of the first parameter only"
+        },
+        {
+          "id": "c",
+          "label": "A conversion applied to every argument"
+        },
+        {
+          "id": "d",
+          "label": "A default value used for the `total` parameter"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The arrow after the parameters gives the return type: `accuracy` returns a float such as `0.87`."
+    },
+    {
+      "id": "s4-small-functions",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Small functions that do one thing are easier to test than long ones.",
+      "correctOptionId": "true",
+      "explanation": "The section recommends small functions with a single job because each one can be tested on its own."
+    }
+  ]
+}

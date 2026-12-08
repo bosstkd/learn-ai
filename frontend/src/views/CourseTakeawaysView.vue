@@ -1,29 +1,36 @@
 <template>
-  <!-- Page récapitulative d'un cours (story #26) : les points clés de toutes ses sections. -->
+  <!-- Page récapitulative d'un cours (story #26) : les points clés de toutes ses sections. Charte : story #120. -->
   <section class="course-page takeaways-page">
     <RouterLink :to="{ name: 'course', params: { courseId: route.params.courseId } }" class="back-link" data-test="back-to-course">← {{ t('takeaways.backToCourse') }}</RouterLink>
 
     <p v-if="loading" data-test="loading">{{ t('takeaways.loading') }}</p>
 
-    <div v-else-if="error" class="alert" role="alert" data-test="takeaways-error">
-      <p class="alert-title">{{ error.message }}</p>
+    <UiAlert v-else-if="error" tone="error" :title="error.message" data-test="takeaways-error">
       <template v-if="error.status === 403">
         <p>{{ t('common.validateFirst') }}</p>
         <ul data-test="course-prerequisites">
           <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}</li>
         </ul>
       </template>
-      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
-    </div>
+      <template v-if="error.status !== 403 && error.status !== 404" #actions>
+        <UiButton variant="secondary" data-test="retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
 
     <template v-else-if="course">
       <header class="course-header" data-test="takeaways-header">
-        <p class="course-step">{{ course.stepTitle }}</p>
-        <h1 data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
-        <p class="hint">{{ t('takeaways.intro') }}</p>
+        <p class="course-step" lang="en">{{ course.stepTitle }}</p>
+        <div class="course-title-row">
+          <h1 data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
+          <EnglishContentBadge />
+        </div>
+        <p class="course-hint">{{ t('takeaways.intro') }}</p>
       </header>
 
-      <p v-if="!sections.length" class="hint" data-test="takeaways-empty">{{ t('takeaways.empty') }}</p>
+      <!-- Story #41 : résumé de la leçon en tête du récapitulatif. -->
+      <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-recap" />
+
+      <p v-if="!sections.length" class="course-notice" data-test="takeaways-empty">{{ t('takeaways.empty') }}</p>
 
       <template v-else>
         <article v-for="s in sections" :key="s.order" class="takeaways-section" :data-test="`takeaways-section-${s.order}`">
@@ -39,7 +46,7 @@
           <RouterLink v-if="examOpen" :to="{ name: 'exam', params: { courseId: course.id } }" class="exam-link" data-test="take-exam">
             {{ course.status === 'VALIDATED' ? t('course.retakeExam') : t('course.takeExam') }} →
           </RouterLink>
-          <p v-else class="hint exam-locked" data-test="exam-locked">
+          <p v-else class="course-hint exam-locked" data-test="exam-locked">
             {{ t('course.examLocked', { read: readCount, total: allSections.length }) }}
           </p>
         </div>
@@ -51,10 +58,15 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
+import LessonSummary from '../components/LessonSummary.vue'
+import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import * as api from '../services/api'
 import { prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'
 import { t } from '../i18n'
+import '../learningMessages'
 
 const route = useRoute()
 const course = ref(null)

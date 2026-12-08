@@ -1,5 +1,12 @@
 # Convolutional Networks
 
+### Lesson summary
+
+- Convolutions reuse small filters across the image, so they need few parameters.
+- Each filter slides over the input and detects a local pattern such as an edge.
+- Pooling shrinks feature maps, and stacked layers learn more and more abstract features.
+- In practice, start from a pretrained network and use data augmentation.
+
 ## Why convolutions for images
 
 An image is a grid of pixels: a 224 x 224 colour image is a tensor of shape (3, 224, 224), about

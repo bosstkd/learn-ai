@@ -1,0 +1,30 @@
+/* Révision des flashcards (story #122 : sur la charte). Boutons de notation : couleurs de la charte, texte blanc
+   (>= 4,5:1 sur --color-error, --color-warning, --color-success, --color-primary et leurs survols). */
+.flashcard { margin-top: var(--space-4); }
+/* Story #40 : carte retournée. Recto et verso superposés dans la même cellule de grille ; le verso, pivoté d'un
+   demi-tour, n'apparaît qu'une fois la carte tournée (backface-visibility). Mouvement réduit : base.css coupe la durée. */
+.flashcard-scene { margin-top: var(--space-4); perspective: var(--flashcard-perspective); }
+.flashcard-inner { display: grid; transform-style: preserve-3d; transition: transform var(--transition-flip); }
+.flashcard-inner.is-flipped { transform: rotateY(180deg); }
+.flashcard-face { grid-area: 1 / 1; margin-top: 0; backface-visibility: hidden; }
+.flashcard-face--front { cursor: pointer; }
+.flashcard-inner.is-flipped .flashcard-face--front { cursor: default; }
+.flashcard-face--back { transform: rotateY(180deg); }
+.flashcard-side { margin: 0; text-transform: uppercase; letter-spacing: var(--letter-spacing-caps); font-size: var(--font-size-xs); }
+.flashcard-question { margin: var(--space-2) 0; }
+.flashcard-front { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
+.flashcard-back { font-size: var(--font-size-lg); border-top: var(--border-width-thin) dashed var(--color-border); padding-top: var(--space-3); }
+.flashcard .ui-badge { margin-left: var(--space-2); }
+.reviews-done p { margin: 0 0 var(--space-2); }
+.rating-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
+.rating-buttons .ui-button.rating { flex-direction: column; gap: calc(var(--space-1) / 2); color: var(--color-text-inverse); }
+.rating-buttons .ui-button.rating--again:not(:disabled) { background: var(--color-error); }
+.rating-buttons .ui-button.rating--again:hover:not(:disabled) { background: var(--color-error-hover); }
+.rating-buttons .ui-button.rating--hard:not(:disabled) { background: var(--color-warning); }
+.rating-buttons .ui-button.rating--hard:hover:not(:disabled) { background: var(--color-warning-hover); }
+.rating-buttons .ui-button.rating--good:not(:disabled) { background: var(--color-success); }
+.rating-buttons .ui-button.rating--good:hover:not(:disabled) { background: var(--color-success-hover); }
+.rating-buttons .ui-button.rating--easy:not(:disabled) { background: var(--color-primary); }
+.rating-buttons .ui-button.rating--easy:hover:not(:disabled) { background: var(--color-primary-hover); }
+.rating-interval { color: inherit; font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); }
+@media (max-width: 480px) { .rating-buttons { grid-template-columns: repeat(2, 1fr); } }

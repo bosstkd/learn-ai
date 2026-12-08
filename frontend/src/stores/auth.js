@@ -4,6 +4,9 @@
 import { defineStore } from 'pinia'
 import * as api from '../services/api'
 import { solveChallenge } from '../proofOfWork'
+import { clearAllCorrections } from '../examCorrections'
+import { useLocaleStore } from './locale'
+import { setProfileTimeZone } from '../i18n'
 
 export const STORAGE_KEY = 'learnai.session'
 
@@ -37,7 +40,43 @@ export const useAuthStore = defineStore('auth', {
     startSession({ user, expiresAt }) {
       this.user = user
       this.expiresAt = expiresAt
+      // story #118 : dates affichées dans le fuseau du profil (sinon celui du navigateur)
+      setProfileTimeZone(user?.timeZone)
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, expiresAt }))
+    },
+    /**
+     * Session ouverte par le serveur ({user, expiresAt}) : mémorisée, puis langue du compte résolue (story #116,
+     * src/stores/locale.js signedIn ; l'éventuel enregistrement de la langue n'est pas attendu).
+     */
+    openSession(data) {
+      this.startSession(data)
+      useLocaleStore().signedIn(data.user)
+    },
+    /** Champs de l'utilisateur modifiés (ex. langue enregistrée sur le compte), session inchangée. */
+    updateUser(patch) {
+      if (!this.user) return
+      this.startSession({ user: { ...this.user, ...patch }, expiresAt: this.expiresAt })
+    },
+    /**
+     * Story #122 : profil relu au chargement de la page (GET /api/me), au lieu de se fier seulement à l'utilisateur
+     * mémorisé dans le navigateur : langue (et fuseau, rôle admin) changés depuis un autre appareil appliqués.
+     * Sans session : rien. Erreur réseau : session mémorisée gardée ; 401 : fin de session (interception globale).
+     * Renvoie l'utilisateur relu, ou null.
+     */
+    async refreshProfile() {
+      if (!this.isAuthenticated) return null
+      const id = this.user.id
+      let user
+      try {
+        user = await api.getMe()
+      } catch {
+        return null
+      }
+      // session fermée ou changée pendant l'appel : la réponse ne la concerne plus
+      if (!user || !this.user || this.user.id !== id || user.id !== id) return null
+      this.updateUser(user)
+      await useLocaleStore().profileRefreshed(user.locale)
+      return user
     },
     /** Session prolongée par le backend (activité => 7 jours de plus). Ignoré si déconnecté entre-temps. */
     extendSession(expiresAt) {
@@ -45,7 +84,7 @@ export const useAuthStore = defineStore('auth', {
       this.startSession({ user: this.user, expiresAt })
     },
     async login(email, password) {
-      this.startSession(await api.login(email, password))
+      this.openSession(await api.login(email, password))
     },
     /**
      * Crée le compte sans ouvrir de session (email à confirmer) ; renvoie la réponse du serveur.
@@ -58,15 +97,15 @@ export const useAuthStore = defineStore('auth', {
     },
     /** Mot de passe changé (identifiants actuels requis) : la session est ouverte. */
     async changePassword(email, currentPassword, newPassword) {
-      this.startSession(await api.changePassword(email, currentPassword, newPassword))
+      this.openSession(await api.changePassword(email, currentPassword, newPassword))
     },
     /** Mot de passe oublié : lien reçu par email + nouveau mot de passe => session ouverte (autres sessions fermées). */
     async resetPassword(token, newPassword) {
-      this.startSession(await api.resetPassword(token, newPassword))
+      this.openSession(await api.resetPassword(token, newPassword))
     },
     /** Lien de vérification cliqué : l'email est confirmé et la session ouverte. */
     async verifyEmail(token) {
-      this.startSession(await api.verifyEmail(token))
+      this.openSession(await api.verifyEmail(token))
     },
     /** Déconnexion : révocation côté serveur (cookie effacé), puis oubli local même si le serveur est injoignable. */
     async logout() {
@@ -103,10 +142,12 @@ export const useAuthStore = defineStore('auth', {
         if (!before) return 'unchanged'
         this.user = null
         this.expiresAt = null
+        setProfileTimeZone(null)
         return 'ended'
       }
       this.user = saved.user
       this.expiresAt = saved.expiresAt
+      setProfileTimeZone(saved.user?.timeZone)
       if (!before) return 'started'
       return before.id !== saved.user.id ? 'switched' : 'renewed'
     },
@@ -115,6 +156,9 @@ export const useAuthStore = defineStore('auth', {
       this.user = null
       this.expiresAt = null
       localStorage.removeItem(STORAGE_KEY)
+      setProfileTimeZone(null)
+      clearAllCorrections()
+      useLocaleStore().signedOut()
     }
   }
 })

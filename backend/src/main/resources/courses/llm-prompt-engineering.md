@@ -1,5 +1,12 @@
 # Prompt Engineering
 
+### Lesson summary
+
+- Clear, specific instructions with context and constraints give better answers.
+- A few well-chosen examples show the model the expected format and style.
+- Ask for structured outputs such as JSON and validate them in code.
+- Iterate with test cases, and treat user input as untrusted to resist prompt injection.
+
 ## Clear instructions
 
 **Prompt engineering** is the practice of designing the input of an LLM so that it reliably produces
@@ -22,7 +29,7 @@ Good instructions usually state the **task**, the **audience**, the **constraint
 what to avoid) and the **output format**. Separate instructions from data with clear **delimiters**,
 such as triple quotes or tags, so that the model does not confuse the two:
 
-```python
+```python fragment
 prompt = f"""Classify the sentiment of the review as positive, negative or neutral.
 Answer with a single word.
 
@@ -50,7 +57,7 @@ prompt is called **few-shot prompting** (with zero examples it is **zero-shot**)
 the pattern, format and level of detail from the examples, a capability known as **in-context
 learning**: no weights are updated.
 
-```python
+```python fragment
 messages = [
     {"role": "system", "content": "Extract the product and the issue as 'product | issue'."},
     {"role": "user", "content": "My headphones stopped charging after a week."},

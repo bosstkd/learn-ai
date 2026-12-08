@@ -114,6 +114,11 @@ public class EmailOutbox implements MailQueue, DisposableBean {
         return store(email);
     }
 
+    @Override
+    public void alertOperator(String reason, String text) {
+        alerts.operator(reason, text).ifPresent(this::store);
+    }
+
     /** Enregistre puis lance l'envoi (sans plafond global : alertes à l'exploitant). */
     private boolean store(OutgoingEmail email) {
         Instant now = clock.instant();
@@ -192,9 +197,9 @@ public class EmailOutbox implements MailQueue, DisposableBean {
 
     private void send(OutboxEmail email, String link) {
         switch (email.getKind()) {
-            case VERIFICATION -> mailer.sendVerification(email.getTo(), link);
-            case ACCOUNT_EXISTS -> mailer.sendAccountExists(email.getTo(), link);
-            case PASSWORD_RESET -> mailer.sendPasswordReset(email.getTo(), link);
+            case VERIFICATION -> mailer.sendVerification(email.getTo(), link, email.context());
+            case ACCOUNT_EXISTS -> mailer.sendAccountExists(email.getTo(), link, email.context());
+            case PASSWORD_RESET -> mailer.sendPasswordReset(email.getTo(), link, email.context());
             case OPERATOR_ALERT -> mailer.sendOperatorAlert(email.getTo(), link);
         }
     }

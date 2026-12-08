@@ -40,9 +40,11 @@ class DataMigrationRunnerIntegrationTest {
                 com.learnai.placement.PlacementKeyMigration.ID,
                 com.learnai.placement.PlacementResultExactVersionMigration.ID,
                 com.learnai.exam.ExamReviewScheduleMigration.ID,
-                com.learnai.progress.ProgressSectionCopiesMigration.ID);
+                com.learnai.progress.ProgressSectionCopiesMigration.ID,
+                com.learnai.activity.LearningDaysMigration.ID,
+                com.learnai.activity.LearningDaysMoreSourcesMigration.ID);
         assertThat(runner.known()).as("migrations 005 (story #90) et 006 (story #91) retirées")
-                .doesNotContain(com.learnai.progress.LegacyProgressFormatGuard.REMOVED_MIGRATION,
+                .doesNotContain("005-progress-legacy-placement-format",
                         com.learnai.mail.UnsealedOutboxPurge.REMOVED_MIGRATION);
         assertThat(runner.applied()).containsAll(runner.known());
         assertThat(runner.runPending()).isEmpty();

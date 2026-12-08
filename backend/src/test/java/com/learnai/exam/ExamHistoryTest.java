@@ -108,12 +108,13 @@ class ExamHistoryTest {
     // --- Délai après un échec (story #23) ---
 
     @Test
-    void aFailedLastAttemptBlocksARetryForTenMinutes() {
+    void aFailedLastAttemptBlocksARetryForThirtyMinutes() {
         List<ExamAttempt> failed = List.of(attempt("c", T0, 40, false));
-        assertThat(ExamHistory.RETRY_DELAY).isEqualTo(java.time.Duration.ofMinutes(10));
-        assertThat(ExamHistory.of(failed, T0).retryAvailableAt()).isEqualTo(T0.plusSeconds(600));
-        assertThat(ExamHistory.of(failed, T0.plusSeconds(599)).retryAvailableAt()).isEqualTo(T0.plusSeconds(600));
-        assertThat(ExamHistory.of(failed, T0.plusSeconds(600)).retryAvailableAt()).isNull();
+        assertThat(ExamHistory.RETRY_DELAY).isEqualTo(java.time.Duration.ofMinutes(30)); // story #42
+        assertThat(ExamHistory.of(failed, T0).retryAvailableAt()).isEqualTo(T0.plusSeconds(1800));
+        assertThat(ExamHistory.of(failed, T0.plusSeconds(1799)).retryAvailableAt()).isEqualTo(T0.plusSeconds(1800));
+        assertThat(ExamHistory.of(failed, T0.plusSeconds(1800)).retryAvailableAt()).isNull();
+        assertThat(ExamHistory.of(failed, T0).retryDelaySeconds()).isEqualTo(1800);
         assertThat(ExamHistory.of(failed, T0, java.time.Duration.ZERO).retryAvailableAt()).isNull();
     }
 
@@ -121,7 +122,7 @@ class ExamHistoryTest {
     @Test
     void theHistoryCarriesTheConfiguredRetryDelay() {
         List<ExamAttempt> failed = List.of(attempt("c", T0, 40, false));
-        assertThat(ExamHistory.of(failed, T0).retryDelaySeconds()).isEqualTo(600);
+        assertThat(ExamHistory.of(failed, T0).retryDelaySeconds()).isEqualTo(1800);
         ExamHistory longer = ExamHistory.of(failed, T0, java.time.Duration.ofMinutes(25));
         assertThat(longer.retryDelaySeconds()).isEqualTo(1500);
         assertThat(longer.retryAvailableAt()).isEqualTo(T0.plusSeconds(1500));
@@ -135,6 +136,6 @@ class ExamHistoryTest {
                 T0.plusSeconds(61)).retryAvailableAt()).isNull();
         // Seule la DERNIÈRE tentative compte.
         assertThat(ExamHistory.of(List.of(attempt("c", T0, 100, true), attempt("c", T0.plusSeconds(60), 0, false)),
-                T0.plusSeconds(61)).retryAvailableAt()).isEqualTo(T0.plusSeconds(660));
+                T0.plusSeconds(61)).retryAvailableAt()).isEqualTo(T0.plusSeconds(1860));
     }
 }

@@ -1,0 +1,137 @@
+{
+  "courseId": "dl-pytorch",
+  "questions": [
+    {
+      "id": "s1-label-dtype",
+      "section": 1,
+      "prompt": "Which dtype should class labels for classification usually have in PyTorch?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`float32`"
+        },
+        {
+          "id": "b",
+          "label": "`int64`"
+        },
+        {
+          "id": "c",
+          "label": "`bool`"
+        },
+        {
+          "id": "d",
+          "label": "`float16`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Models usually use `float32` for inputs and weights, while class labels for classification are `int64` (`long`)."
+    },
+    {
+      "id": "s1-broadcasting",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Adding a tensor of shape `(10,)` to a tensor of shape `(64, 10)` adds the vector to every row.",
+      "correctOptionId": "true",
+      "explanation": "Tensors support broadcasting like NumPy, so the vector of shape `(10,)` is added to each of the 64 rows."
+    },
+    {
+      "id": "s2-record-graph",
+      "section": 2,
+      "prompt": "What makes PyTorch record the operations applied to a tensor in a computational graph?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Moving it to the GPU with `.to(device)`"
+        },
+        {
+          "id": "b",
+          "label": "Calling `.detach()` on it"
+        },
+        {
+          "id": "c",
+          "label": "Creating it with `requires_grad=True`"
+        },
+        {
+          "id": "d",
+          "label": "Converting it with `torch.from_numpy`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "When a tensor is created with `requires_grad=True`, autograd records every operation applied to it so that `.backward()` can compute gradients."
+    },
+    {
+      "id": "s2-parameter-requires-grad",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Weights stored as `nn.Parameter` objects need `requires_grad=True` to be set by hand before training.",
+      "correctOptionId": "false",
+      "explanation": "An `nn.Parameter` is a tensor with `requires_grad=True` by default, so calling `loss.backward()` gives every parameter its gradient."
+    },
+    {
+      "id": "s3-adam-state",
+      "section": 3,
+      "prompt": "What does Adam store so that each parameter gets its own adaptive step size?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A saved copy of the best weights seen in training"
+        },
+        {
+          "id": "b",
+          "label": "A fixed list of learning rates, one per epoch"
+        },
+        {
+          "id": "c",
+          "label": "The loss values recorded at every previous step"
+        },
+        {
+          "id": "d",
+          "label": "Running averages of gradients and their squares"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Adam keeps running averages of the gradients and of their squares, which gives each parameter its own adaptive step size."
+    },
+    {
+      "id": "s3-module-structure",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "In an `nn.Module` subclass, layers are declared in `__init__` and the computation is written in `forward`.",
+      "correctOptionId": "true",
+      "explanation": "Networks subclass `nn.Module`: the layers are created in `__init__` and `forward` describes how the input flows through them."
+    },
+    {
+      "id": "s4-early-stopping",
+      "section": 4,
+      "prompt": "With early stopping, which weights should you keep at the end of training?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Those from the best validation epoch"
+        },
+        {
+          "id": "b",
+          "label": "Those from the very last epoch"
+        },
+        {
+          "id": "c",
+          "label": "Those with the lowest training loss"
+        },
+        {
+          "id": "d",
+          "label": "Those from the first epoch of training"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Early stopping keeps the weights from the best validation epoch, saved with `torch.save(model.state_dict(), ...)`, and stops when the score stalls."
+    },
+    {
+      "id": "s4-step-before-backward",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "In the training loop, `optimizer.step()` is called before `loss.backward()`.",
+      "correctOptionId": "false",
+      "explanation": "The five steps are forward, loss, `zero_grad`, `backward`, `step`: the update needs the gradients that `loss.backward()` computes first."
+    }
+  ]
+}

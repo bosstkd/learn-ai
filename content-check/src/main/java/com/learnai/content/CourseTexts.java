@@ -15,7 +15,8 @@ import org.languagetool.markup.AnnotatedText;
 /**
  * Textes rédigés à contrôler : chaque cours ({@code courses/<courseId>.md}) et, pour son examen
  * ({@code exams/<courseId>.json}), chaque énoncé, option et explication, et pour ses flashcards rédigées
- * ({@code flashcards/<courseId>.json}, facultatif) chaque recto, verso et explication (fragments analysés
+ * ({@code flashcards/<courseId>.json}, facultatif) chaque recto, verso et explication, et pour sa banque de
+ * RAPPEL de fin de section ({@code recall/<courseId>.json}, story #110) chaque énoncé, option et explication (fragments analysés
  * séparément).
  */
 public final class CourseTexts {
@@ -57,6 +58,18 @@ public final class CourseTexts {
                     fragment(texts, courseId, "exam " + id + "/explanation", q.path("explanation").asText());
                     for (JsonNode o : q.path("options")) {
                         fragment(texts, courseId, "exam " + id + "/option " + o.path("id").asText(),
+                                o.path("label").asText());
+                    }
+                }
+            }
+            Path recall = contentDir.resolve("recall").resolve(courseId + ".json");
+            if (Files.exists(recall)) {
+                for (JsonNode q : new ObjectMapper().readTree(recall.toFile()).path("questions")) {
+                    String id = q.path("id").asText();
+                    fragment(texts, courseId, "recall " + id + "/prompt", q.path("prompt").asText());
+                    fragment(texts, courseId, "recall " + id + "/explanation", q.path("explanation").asText());
+                    for (JsonNode o : q.path("options")) {
+                        fragment(texts, courseId, "recall " + id + "/option " + o.path("id").asText(),
                                 o.path("label").asText());
                     }
                 }

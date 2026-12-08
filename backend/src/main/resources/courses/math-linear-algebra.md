@@ -1,5 +1,11 @@
 # Linear Algebra
 
+### Lesson summary
+
+- Vectors represent data points, features and embeddings as lists of numbers.
+- The dot product measures alignment, and cosine similarity compares directions regardless of length.
+- Matrices transform vectors, and a neural network layer is a matrix multiplication.
+
 ## Vectors
 
 A **vector** is an ordered list of numbers. In machine learning, a data point (an image, a sentence

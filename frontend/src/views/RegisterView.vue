@@ -1,68 +1,69 @@
+<!-- Story #120 : écran d'accès sur la charte (carte, champs, alertes, boutons de src/components/ui/). -->
 <template>
-  <section class="card">
-    <h1>{{ t('register.title') }}</h1>
-    <p>{{ t('register.intro') }}</p>
+  <section class="auth-page">
+    <UiCard class="auth-card">
+      <h1 class="auth-title">{{ t('register.title') }}</h1>
+      <p class="auth-intro">{{ t('register.intro') }}</p>
 
-    <div v-if="registered" data-test="check-inbox">
-      <h2>{{ t('register.checkInbox') }}</h2>
-      <p v-if="registered.verificationEmailSent" data-test="email-sent">
-        {{ t('register.emailSentBefore') }} <strong data-test="registered-email">{{ registered.email }}</strong>{{ t('register.emailSentAfter') }}
-        <span data-test="existing-account-hint">{{ t('register.existingAccountHint') }}</span>
-      </p>
-      <div v-else class="alert" role="alert" data-test="email-not-sent">
-        {{ t('register.emailNotSentBefore') }}
-        <strong data-test="registered-email">{{ registered.email }}</strong>{{ t('register.emailNotSentAfter') }}
+      <div v-if="registered" class="auth-inbox" data-test="check-inbox">
+        <h2 class="auth-subtitle">{{ t('register.checkInbox') }}</h2>
+        <UiAlert v-if="registered.verificationEmailSent" tone="success">
+          <span data-test="email-sent">
+            {{ t('register.emailSentBefore') }} <strong data-test="registered-email">{{ registered.email }}</strong>{{ t('register.emailSentAfter') }}
+            <span data-test="existing-account-hint">{{ t('register.existingAccountHint') }}</span>
+          </span>
+        </UiAlert>
+        <UiAlert v-else tone="error">
+          <span data-test="email-not-sent">
+            {{ t('register.emailNotSentBefore') }}
+            <strong data-test="registered-email">{{ registered.email }}</strong>{{ t('register.emailNotSentAfter') }}
+          </span>
+        </UiAlert>
+        <p><RouterLink :to="{ name: 'verify-email' }" data-test="enter-code">{{ t('register.enterCode') }}</RouterLink></p>
+        <ResendVerification :email="registered.email" />
+        <p class="auth-switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('register.goToLogin') }}</RouterLink></p>
       </div>
-      <p><RouterLink :to="{ name: 'verify-email' }" data-test="enter-code">{{ t('register.enterCode') }}</RouterLink></p>
-      <ResendVerification :email="registered.email" />
-      <p class="switch"><RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('register.goToLogin') }}</RouterLink></p>
-    </div>
 
-    <div v-if="globalError" class="alert" role="alert" data-test="global-error">{{ globalError }}</div>
+      <UiAlert v-if="globalError" tone="error"><span data-test="global-error">{{ globalError }}</span></UiAlert>
 
-    <form v-if="!registered" novalidate @submit.prevent="submit">
-      <div class="field">
-        <label for="email">{{ t('common.email') }}</label>
-        <input
+      <form v-if="!registered" novalidate @submit.prevent="submit">
+        <UiField
           id="email"
           v-model="email"
+          :label="t('common.email')"
           type="email"
           autocomplete="email"
-          :aria-invalid="Boolean(errors.email)"
-          aria-describedby="email-error"
-          data-test="email"
+          :error="errors.email || ''"
+          test-id="email"
           @blur="touch('email')"
         />
-        <span v-if="errors.email" id="email-error" class="error" data-test="email-error">{{ errors.email }}</span>
-      </div>
-
-      <div class="field">
-        <label for="password">{{ t('common.password') }}</label>
-        <input
+        <UiField
           id="password"
           v-model="password"
+          :label="t('common.password')"
           type="password"
           autocomplete="new-password"
-          :aria-invalid="Boolean(errors.password)"
-          aria-describedby="password-hint password-error"
-          data-test="password"
+          :hint="t('common.passwordHint', { min: PASSWORD_MIN_LENGTH })"
+          :error="errors.password || ''"
+          test-id="password"
           @blur="touch('password')"
         />
-        <span id="password-hint" class="hint">{{ t('common.passwordHint', { min: PASSWORD_MIN_LENGTH }) }}</span>
-        <span v-if="errors.password" id="password-error" class="error" data-test="password-error">{{ errors.password }}</span>
-      </div>
-
-      <button type="submit" :disabled="submitting" data-test="submit">
-        {{ submitting ? t('register.submitting') : t('register.submit') }}
-      </button>
-    </form>
-    <p v-if="!registered" class="switch">{{ t('register.haveAccount') }} <RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('register.toLogin') }}</RouterLink></p>
+        <UiButton type="submit" block :disabled="submitting" data-test="submit">
+          {{ submitting ? t('register.submitting') : t('register.submit') }}
+        </UiButton>
+      </form>
+      <p v-if="!registered" class="auth-switch">{{ t('register.haveAccount') }} <RouterLink :to="{ name: 'login' }" data-test="to-login">{{ t('register.toLogin') }}</RouterLink></p>
+    </UiCard>
   </section>
 </template>
 
 <script setup>
 import { reactive, ref, watch } from 'vue'
 import ResendVerification from '../components/ResendVerification.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { t } from '../i18n'
 import { PASSWORD_MIN_LENGTH, validateEmail, validatePassword } from '../validation'

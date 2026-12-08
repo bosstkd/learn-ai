@@ -1,5 +1,12 @@
 # Unsupervised Learning
 
+### Lesson summary
+
+- Unsupervised learning finds structure in data that has no labels.
+- Clustering, such as k-means, groups similar examples together.
+- Dimensionality reduction, such as PCA, keeps the most informative directions of the data.
+- Anomaly detection flags the rare examples that do not fit the usual pattern.
+
 ## Learning without labels
 
 In **supervised learning** every example comes with a target $y$. In **unsupervised learning** we only

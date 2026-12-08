@@ -5,13 +5,30 @@ import java.util.List;
 
 /**
  * Examen présenté à l'apprenant : sans les bonnes réponses ni les explications. Questions et options dans un
- * ordre propre à chaque chargement (questions ratées à la tentative précédente en premier, puis mélange).
+ * ordre propre à chaque chargement (questions ratées lors de leur dernier passage en premier, puis mélange).
  * {@code history} : tentatives précédentes, statistiques et prochaine révision. {@code questionBankSize} : taille
  * de la banque dans laquelle {@code questions} a été tiré (story #88). {@code maxAnswerLength} : {@code null} pour
- * un choix (absent du JSON).
+ * un choix (absent du JSON). {@code repeatedQuestions} (story #42) : nombre de questions tirées qui avaient déjà
+ * été posées à la dernière tentative ET réussies (0 = toutes différentes ; > 0 seulement si la banque ne permet pas
+ * mieux). {@code recalledQuestions} (story #125) : questions ratées à la dernière tentative reposées tout de suite
+ * (rappel actif).
  */
 public record ExamResponse(String courseId, String courseTitle, int passThresholdPercent,
-                           List<QuestionView> questions, ExamHistory history, int questionBankSize) {
+                           List<QuestionView> questions, ExamHistory history, int questionBankSize,
+                           int repeatedQuestions, int recalledQuestions) {
+
+    /** Sans question ratée reposée. */
+    public ExamResponse(String courseId, String courseTitle, int passThresholdPercent,
+                        List<QuestionView> questions, ExamHistory history, int questionBankSize,
+                        int repeatedQuestions) {
+        this(courseId, courseTitle, passThresholdPercent, questions, history, questionBankSize, repeatedQuestions, 0);
+    }
+
+    /** Sans questions reposées (correction rejouée, tests). */
+    public ExamResponse(String courseId, String courseTitle, int passThresholdPercent,
+                        List<QuestionView> questions, ExamHistory history, int questionBankSize) {
+        this(courseId, courseTitle, passThresholdPercent, questions, history, questionBankSize, 0);
+    }
 
     /**
      * Question présentée : {@code type} = CHOICE (répondre par l'identifiant d'une option) ou SHORT_ANSWER
@@ -25,7 +42,7 @@ public record ExamResponse(String courseId, String courseTitle, int passThreshol
             this(id, prompt, options, ExamDefinition.QuestionType.CHOICE, null);
         }
 
-        static QuestionView of(ExamDefinition.Question q, List<ExamDefinition.Option> options) {
+        public static QuestionView of(ExamDefinition.Question q, List<ExamDefinition.Option> options) {
             return new QuestionView(q.id(), q.prompt(), options, q.type(),
                     q.isShortAnswer() ? ExamDefinition.MAX_SHORT_ANSWER_LENGTH : null);
         }

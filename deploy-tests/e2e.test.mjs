@@ -4,7 +4,7 @@
 // Lancement : node --test deploy-tests/*.test.mjs
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -34,12 +34,16 @@ describe('test navigateur de bout en bout (e2e/)', () => {
   test('la surcharge compose charge cette roadmap et écrit le lien de vérification dans le journal', () => {
     const { config } = loadCompose(join(ROOT, 'e2e/docker-compose.e2e.yml'))
     const backend = config.services.backend
-    assert.deepEqual(Object.keys(config.services), ['backend'])
+    assert.deepEqual(Object.keys(config.services), ['backend', 'web'])
+    // story #119 : image web construite AVEC la page de référence /styleguide (e2e/tests/styleguide.spec.mjs)
+    assert.deepEqual(config.services.web, { build: { args: { STYLEGUIDE: 'true' } } })
     assert.equal(backend.privileged, undefined)
     assert.equal(backend.network_mode, undefined)
     const env = environmentOf(backend)
     assert.equal(env.ROADMAP_SEED_FILE, 'file:/config/perf-roadmap.json')
     assert.equal(env.MAIL_HOST, '', 'pas de SMTP : lien écrit dans le journal')
+    assert.equal(env.REGISTER_MAX_ATTEMPTS, '1000', 'les scénarios créent de nombreux comptes depuis la même adresse')
+    assert.equal(env.REGISTER_POW_ADDRESS_MAX_EXTRA_BITS, '0')
     assert.deepEqual(backend.configs, [{ source: 'perf-roadmap', target: '/config/perf-roadmap.json' }])
     assert.equal(join(ROOT, config.configs['perf-roadmap'].file), TARGET)
     assert.match(read('backend/src/main/java/com/learnai/mail/LoggingVerificationMailer.java'),
@@ -50,15 +54,21 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     const spec = read('e2e/tests/dashboard.spec.mjs')
     assert.match(spec, /const MODULES = 100/)
     assert.match(spec, /const MAX_MS = 2000/)
-    // Inscription réelle : preuve de travail résolue comme dans le navigateur.
-    assert.match(spec, /api\/auth\/register-challenge/)
-    assert.match(spec, /proof/)
+    // Inscription réelle : preuve de travail résolue comme dans le navigateur (outils communs e2e/support.mjs).
+    const support = read('e2e/support.mjs')
+    assert.match(spec, /from '\.\.\/support\.mjs'/)
+    assert.match(support, /api\/auth\/register-challenge/)
+    assert.match(support, /proof/)
     const login = read('frontend/src/views/LoginView.vue')
     for (const selector of ['email', 'password', 'submit']) {
       assert.match(spec, new RegExp(`data-test="${selector}"`))
-      assert.match(login, new RegExp(`data-test="${selector}"`))
+      // story #120 : champs de la charte (UiField test-id="…" => data-test sur le champ), bouton data-test direct
+      assert.match(login, new RegExp(`(data-test|test-id)="${selector}"`))
     }
     assert.match(read('frontend/src/components/RoadmapStep.vue'), /data-test="course-status"/)
+    assert.match(spec, /data-test="dashboard-courses-count"/)
+    assert.match(read('frontend/src/views/DashboardView.vue'), /data-test="dashboard-courses-count"/)
+    assert.match(read('frontend/src/App.vue'), /data-test="nav-roadmap"/)
   })
 
   test('la mesure simule un client distant, à froid, et retient la médiane de plusieurs passages', () => {
@@ -83,9 +93,155 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.match(spec, /data-test="code-copy"/)
     assert.match(spec, /button\.click\(\)/)
     assert.match(spec, /navigator\.clipboard\.readText\(\)/)
-    assert.match(read('frontend/src/markdown.js'), /data-test="code-copy"/)
+    // bouton rendu par le composant unique de bloc de code (story #106), monté par MarkdownContent
+    assert.match(read('frontend/src/components/CodeBlock.vue'), /data-test="code-copy"/)
+    assert.match(read('frontend/src/components/MarkdownContent.vue'), /h\(CodeBlock,/)
     assert.match(read('backend/src/main/resources/courses/python-basics.md'), /^```python/m,
       'le cours ouvert par le test contient un exemple de code délimité')
+  })
+
+  test('recette de livraison (E2E_STACK=remote) : seul le test de copie est rejoué contre l\'application déployée', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-remote-'))
+    try {
+      const calls = join(dir, 'calls.log')
+      const fake = (name) => {
+        const path = join(dir, name)
+        writeFileSync(path, `#!/usr/bin/env bash\necho "${name} $* | stack=\${E2E_STACK:-} url=\${E2E_BASE_URL:-} pwd=$(basename "$PWD")" >> "${calls}"\n`)
+        chmodSync(path, 0o755)
+        return path
+      }
+      fake('npm')
+      const npx = fake('npx')
+      const run = (env) => spawnSync('bash', [join(ROOT, 'scripts/e2e.sh')], {
+        encoding: 'utf8',
+        env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, NPX: npx, E2E_BROWSER_LIBS: 'off', E2E_STACK: 'remote', ...env }
+      })
+      const secret = 'not-a-real-password-123'
+      const ok = run({ E2E_BASE_URL: 'https://recette.example/test/learn-ai/', E2E_EMAIL: 'operator@example.com', E2E_PASSWORD: secret })
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout)
+      const log = readFileSync(calls, 'utf8')
+      assert.match(log, /npx playwright install chromium/)
+      assert.match(log, /npx playwright test --grep the Copy button of a course code example \| stack=remote url=https:\/\/recette\.example\/test\/learn-ai\/ pwd=e2e/)
+      assert.doesNotMatch(log, /generate-roadmap|docker|mvn/, 'rien n\'est construit ni démarré')
+      assert.ok(!(ok.stdout + ok.stderr + log).includes(secret), 'mot de passe jamais affiché ni passé en argument')
+      // le titre filtré est bien celui du test de copie du scénario
+      assert.match(read('e2e/tests/dashboard.spec.mjs'), /test\('the Copy button of a course code example /)
+      assert.match(read('e2e/tests/dashboard.spec.mjs'), /test\.skip\(REMOTE,/)
+
+      rmSync(calls)
+      const missing = run({ E2E_BASE_URL: 'https://recette.example/test/learn-ai/' })
+      assert.notEqual(missing.status, 0)
+      assert.match(missing.stderr, /variable\(s\) manquante\(s\) : E2E_EMAIL E2E_PASSWORD/)
+      const relative = run({ E2E_BASE_URL: 'recette.example/test/learn-ai', E2E_EMAIL: 'a@b.c', E2E_PASSWORD: secret })
+      assert.notEqual(relative.status, 0)
+      assert.match(relative.stderr, /E2E_BASE_URL doit être une adresse http\(s\):\/\/ absolue terminée par « \/ »/)
+      const unknown = run({ E2E_STACK: 'prod' })
+      assert.notEqual(unknown.status, 0)
+      assert.match(unknown.stderr, /E2E_STACK inconnu : prod \(local\|docker\|remote\)/)
+      assert.throws(() => readFileSync(calls), 'aucune installation avant le contrôle des paramètres')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('le test de copie vérifie qu\'une seconde copie d\'affilée est annoncée de nouveau (région vidée puis réécrite)', () => {
+    const spec = read('e2e/tests/dashboard.spec.mjs')
+    assert.match(spec, /new MutationObserver/)
+    assert.match(spec, /toEqual\(\['', 'Copied!'\]\)/)
+    assert.match(read('frontend/src/components/CodeBlock.vue'), /ANNOUNCE_RESET_MS/)
+    // story #109 : vérifié aussi dans l'ARBRE D'ACCESSIBILITÉ de Chromium (ce que lisent les lecteurs d'écran),
+    // horloge de la page contrôlée : état vide observé, puis message réexposé 100 ms plus tard
+    assert.match(spec, /Accessibility\.getPartialAXTree/)
+    assert.match(spec, /Accessibility\.queryAXTree/)
+    assert.match(spec, /page\.clock\.install\(\)/)
+    assert.match(spec, /page\.clock\.runFor\(100\)/)
+    assert.match(spec, /live: 'polite', atomic: true, text: ''/)
+    assert.match(spec, /live: 'polite', atomic: true, text: 'Copied!'/)
+  })
+
+  test('recette de livraison : le compte de recette du .env (ACCEPTANCE_ACCOUNT_*) sert par défaut (story #109)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-acceptance-'))
+    try {
+      const calls = join(dir, 'calls.log')
+      for (const name of ['npm', 'npx']) {
+        writeFileSync(join(dir, name), `#!/usr/bin/env bash\necho "${name} $* | stack=\${E2E_STACK:-} email=\${E2E_EMAIL:-} pw=\${E2E_PASSWORD:+set}" >> "${calls}"\n`)
+        chmodSync(join(dir, name), 0o755)
+      }
+      const secret = 'acceptance-secret-456'
+      const run = (env) => spawnSync('bash', [join(ROOT, 'scripts/e2e.sh')], {
+        encoding: 'utf8',
+        env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, NPX: join(dir, 'npx'), E2E_BROWSER_LIBS: 'off', E2E_STACK: 'remote',
+          E2E_BASE_URL: 'https://recette.example/test/learn-ai/', ...env }
+      })
+      const ok = run({ ACCEPTANCE_ACCOUNT_EMAIL: 'acceptance@example.com', ACCEPTANCE_ACCOUNT_PASSWORD: secret })
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout)
+      const log = readFileSync(calls, 'utf8')
+      assert.match(log, /npx playwright test --grep the Copy button of a course code example \| stack=remote email=acceptance@example\.com pw=set/)
+      assert.ok(!(ok.stdout + ok.stderr + log).includes(secret), 'mot de passe jamais affiché')
+      // E2E_EMAIL/E2E_PASSWORD explicites restent prioritaires
+      rmSync(calls)
+      assert.equal(run({ ACCEPTANCE_ACCOUNT_EMAIL: 'acceptance@example.com', ACCEPTANCE_ACCOUNT_PASSWORD: secret,
+        E2E_EMAIL: 'operator@example.com', E2E_PASSWORD: secret }).status, 0)
+      assert.match(readFileSync(calls, 'utf8'), /email=operator@example\.com pw=set/)
+      const none = run({})
+      assert.notEqual(none.status, 0)
+      assert.match(none.stderr, /ACCEPTANCE_ACCOUNT_EMAIL\/ACCEPTANCE_ACCOUNT_PASSWORD du compte de recette/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('la pile locale démarre le backend avec un compte de recette puis REJOUE le mode remote contre elle (story #109)', () => {
+    // Copie du script dans un faux dépôt (ROOT = dossier parent du script) : faux java, curl, node et npx.
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-rehearsal-'))
+    try {
+      const repo = join(dir, 'repo')
+      const bin = join(dir, 'bin')
+      for (const d of ['scripts', 'backend/target', 'frontend', 'e2e']) mkdirSync(join(repo, d), { recursive: true })
+      for (const d of [bin]) mkdirSync(d, { recursive: true })
+      writeFileSync(join(repo, 'scripts/e2e.sh'), read('scripts/e2e.sh'))
+      writeFileSync(join(repo, 'backend/target/learn-ai-backend-1.0.0.jar'), '')
+      const calls = join(dir, 'calls.log')
+      const fake = (name, body) => {
+        writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`)
+        chmodSync(join(bin, name), 0o755)
+      }
+      fake('java', `ok=no; [[ "\${ACCEPTANCE_ACCOUNT_PASSWORD:-}" =~ ^e2e-[0-9a-f]{24}$ ]] && ok=yes; echo "java $* | account=\${ACCEPTANCE_ACCOUNT_EMAIL:-} password-ok=$ok" >> "${calls}"`)
+      fake('curl', 'exit 0')
+      fake('node', 'exit 0')
+      fake('npx', `echo "npx $* | stack=\${E2E_STACK:-} url=\${E2E_BASE_URL:-} email=\${E2E_EMAIL:-} pw=\${E2E_PASSWORD:+set}" >> "${calls}"`)
+      const run = (env) => spawnSync('bash', [join(repo, 'scripts/e2e.sh'), '--local-stack'], {
+        encoding: 'utf8',
+        env: { PATH: `${bin}:${process.env.PATH}`, HOME: dir, NPX: join(bin, 'npx'), LEARNAI_TEST_MONGO: '127.0.0.1:27099', ...env }
+      })
+      const ok = run({})
+      assert.equal(ok.status, 0, ok.stderr + ok.stdout)
+      const log = readFileSync(calls, 'utf8').trim().split('\n')
+      assert.match(log[0], /^java -jar .*learn-ai-backend-1\.0\.0\.jar \| account=acceptance-e2e@example\.com password-ok=yes$/)
+      assert.match(log[1], /^npx playwright test \| stack= url=http:\/\/127\.0\.0\.1:18090\/ /, 'scénario complet d\'abord')
+      assert.match(log[2], /^npx playwright test --grep the Copy button of a course code example \| stack=remote url=http:\/\/127\.0\.0\.1:18090\/ email=acceptance-e2e@example\.com pw=set$/,
+        'puis la recette de livraison (mode remote) contre la même pile, avec le compte de recette')
+      assert.equal(log.length, 3)
+      assert.match(ok.stdout + ok.stderr, /recette de livraison \(mode remote\)/)
+
+      rmSync(calls)
+      assert.equal(run({ E2E_REMOTE_REHEARSAL: '0' }).status, 0)
+      assert.equal(readFileSync(calls, 'utf8').trim().split('\n').filter((l) => l.startsWith('npx')).length, 1)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('la pile Docker transmet le compte de recette au backend et rejoue aussi le mode remote (story #109)', () => {
+    const script = read('scripts/e2e.sh')
+    const docker = script.slice(script.indexOf('  docker)\n'))
+    assert.match(docker, /acceptance_account[^\n]*\n\s*docker compose "\$\{COMPOSE_FILES\[@\]\}" up/)
+    assert.match(docker, /rehearse_remote/)
+    for (const file of ['docker-compose.yml', 'docker-compose.devpilot.yml']) {
+      const raw = environmentOf(loadCompose(join(ROOT, file), {}).raw.services.backend)
+      assert.equal(raw.ACCEPTANCE_ACCOUNT_EMAIL, '${ACCEPTANCE_ACCOUNT_EMAIL:-}', file)
+      assert.equal(raw.ACCEPTANCE_ACCOUNT_PASSWORD, '${ACCEPTANCE_ACCOUNT_PASSWORD:-}', `${file} : aucun mot de passe par défaut`)
+    }
   })
 
   test('scripts/e2e.sh : pile locale sans Docker (vrai MongoDB, backend, vite preview) ou pile Docker', () => {
@@ -96,8 +252,11 @@ describe('test navigateur de bout en bout (e2e/)', () => {
     assert.equal(join(ROOT, 'e2e/.generated/perf-roadmap.json'), TARGET)
     assert.match(script, /ROADMAP_SEED_FILE="file:\$ROOT\/e2e\/\.generated\/perf-roadmap\.json"/)
     assert.match(script, /MAIL_HOST=""/)
+    assert.match(script, /REGISTER_MAX_ATTEMPTS=1000 REGISTER_POW_ADDRESS_MAX_EXTRA_BITS=0/)
     assert.match(script, /API_PROXY_TARGET="http:\/\/127\.0\.0\.1:\$API_PORT"/)
     assert.match(script, /vite\.js preview/)
+    assert.match(script, /BASE_HREF=\/ STYLEGUIDE=true npm run build/, 'pile locale : page /styleguide incluse (story #119)')
+    assert.ok(JSON.parse(read('e2e/package.json')).devDependencies['@axe-core/playwright'], 'axe-core pour Playwright (story #119)')
     assert.match(script, /scripts\/e2e-browser-libs\.py/)
     assert.match(read('frontend/vite.config.js'), /preview: \{ proxy: apiProxy \}/)
     assert.match(read('frontend/vite.config.js'), /process\.env\.API_PROXY_TARGET/)
@@ -265,5 +424,115 @@ print(json.dumps(out))
     assert.deepEqual(out.lookup, { 'libnew.so.1': 'libnew1', 'libold.so.2': 'libold2' })
     assert.deepEqual(out.release, ['debian', '12', 'bookworm'])
     assert.deepEqual(out.key, ['debian12-x64', 'ubuntu24.04-arm64'])
+  })
+
+  // --- Story #106 : tests de mise en page du front dans un vrai navigateur (mode navigateur de Vitest) ---
+
+  test('Playwright : même version dans e2e/, frontend/ et l\'image Docker du job CI frontend-browser', () => {
+    const e2e = JSON.parse(read('e2e/package.json')).devDependencies['@playwright/test']
+    const front = JSON.parse(read('frontend/package.json'))
+    assert.equal(front.devDependencies.playwright, e2e, 'navigateurs du cache ~/.cache/ms-playwright partagés')
+    assert.equal(front.devDependencies['@vitest/browser'], front.devDependencies.vitest.replace(/^\^/, ''))
+    assert.equal(front.scripts['test:browser'], 'vitest run --config vitest.browser.config.js')
+    const { config } = loadCompose(join(ROOT, '.github/workflows/ci.yml'))
+    const job = config.jobs['frontend-browser']
+    assert.equal(job.container.image, `mcr.microsoft.com/playwright:v${e2e}-noble`)
+    const runs = job.steps.map((s) => s.run ?? '').join('\n')
+    assert.match(runs, /bash scripts\/browser-tests\.sh --captures browser-captures/)
+    assert.equal(job.steps.find((s) => (s.run ?? '').includes('browser-tests.sh')).env.BROWSER_LIBS, 'off')
+    assert.ok(config.jobs.images.needs.includes('frontend-browser'))
+  })
+
+  test('devpilot-verify.sh lance les tests navigateur du front par défaut (BROWSER_TESTS=auto)', () => {
+    const verify = read('devpilot-verify.sh')
+    assert.match(verify, /case "\$\{BROWSER_TESTS:-auto\}" in/)
+    assert.match(verify, /auto\)\n {4}if BROWSER_REASON="\$\(bash "\$ROOT\/scripts\/browser-tests\.sh" --supported 2>&1\)"; then\n.*\n {6}bash "\$ROOT\/scripts\/browser-tests\.sh"/)
+    assert.match(verify, /0\) echo "\(BROWSER_TESTS=0 : tests navigateur du front SAUTÉS\)" ;;/)
+    const config = read('frontend/vitest.browser.config.js')
+    assert.match(config, /provider: 'playwright'/)
+    assert.match(config, /include: \['tests-browser\/\*\*\/\*\.browser\.test\.js'\]/)
+    const layout = read('frontend/tests-browser/CodeBlockLayout.browser.test.js')
+    assert.match(layout, /const WIDTHS = \[1280, 375\]/)
+  })
+
+  test('scripts/browser-tests.sh --supported : Linux x86_64 Debian/Ubuntu ou macOS, sinon la raison', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'browser-tests-'))
+    try {
+      const release = join(dir, 'os-release')
+      const run = (env) => spawnSync('bash', [join(ROOT, 'scripts/browser-tests.sh'), '--supported'],
+        { encoding: 'utf8', env: { ...process.env, BROWSER_OS_RELEASE: release, ...env } })
+      writeFileSync(release, 'ID=alpine\n')
+      assert.equal(run({ BROWSER_UNAME_S: 'Darwin', BROWSER_UNAME_M: 'arm64' }).status, 0)
+      const windows = run({ BROWSER_UNAME_S: 'MINGW64_NT', BROWSER_UNAME_M: 'x86_64' })
+      assert.equal(windows.status, 1)
+      assert.match(windows.stderr, /système MINGW64_NT non pris en charge/)
+      assert.match(run({ BROWSER_UNAME_S: 'Linux', BROWSER_UNAME_M: 'aarch64' }).stderr, /architecture aarch64/)
+      const alpine = run({ BROWSER_UNAME_S: 'Linux', BROWSER_UNAME_M: 'x86_64' })
+      assert.equal(alpine.status, 1)
+      assert.match(alpine.stderr, /distribution alpine/)
+      assert.equal(run({ BROWSER_UNAME_S: 'Linux', BROWSER_UNAME_M: 'x86_64', BROWSER_LIBS: 'off' }).status, 0)
+      const usage = spawnSync('bash', [join(ROOT, 'scripts/browser-tests.sh'), '--bogus'], { encoding: 'utf8' })
+      assert.equal(usage.status, 2)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+// Story #123 : captures de référence comparées EN CI : jeu de références propre à chaque environnement de rendu
+// (e2e/capturePolicy.mjs, sans dépendance), mode strict en CI, réenregistrement à la demande.
+describe('captures de référence par environnement (story #123)', async () => {
+  const { captureAction, missingReferenceMessage, referenceSegments, renderingMismatchMessage, screenshotSet, DEFAULT_SET } = await import('../e2e/capturePolicy.mjs')
+  const { parse } = await import('yaml')
+  const local = { browser: '143.0.7499.4', fonts: [241.47, 269.72, 1] }
+  const ci = { browser: '143.0.7499.4', fonts: [238.1, 270.5, 1] }
+
+  test('chaque jeu a son dossier : local = dossiers historiques, ci = __screenshots__/ci/<groupe>', () => {
+    assert.equal(screenshotSet(undefined), DEFAULT_SET)
+    assert.equal(screenshotSet(' '), 'local')
+    assert.equal(screenshotSet('ci'), 'ci')
+    assert.throws(() => screenshotSet('../x'), /E2E_SCREENSHOT_SET invalide/)
+    assert.deepEqual(referenceSegments('local', 'charter'), ['charter'])
+    assert.deepEqual(referenceSegments('ci', 'charter'), ['ci', 'charter'])
+  })
+
+  test('décision : comparée si le rendu est celui du jeu ; en CI (strict) un autre rendu fait échouer au lieu de joindre', () => {
+    assert.equal(captureAction({ off: true, referenceExists: true, recorded: local, current: local }), 'off')
+    assert.equal(captureAction({ referenceExists: false, recorded: null, current: ci }), 'record', 'amorçage du jeu (local)')
+    // story #124 : en CI (strict), référence absente => enregistrée pour l'artefact PUIS échec : plus de passage vert
+    // qui réenregistre le jeu sans rien comparer ; seul le réenregistrement demandé passe
+    assert.equal(captureAction({ referenceExists: false, recorded: null, current: ci, strict: true }), 'record-and-fail')
+    assert.equal(captureAction({ update: true, referenceExists: false, recorded: null, current: ci, strict: true }), 'record')
+    assert.match(missingReferenceMessage('ci', 'ci/charter/login-en-desktop.png'), /e2e-screenshot-references-ci[\s\S]*e2e\/tests\/__screenshots__\/ci\//)
+    assert.equal(captureAction({ update: true, referenceExists: true, recorded: local, current: ci, strict: true }), 'record')
+    assert.equal(captureAction({ referenceExists: true, recorded: ci, current: { ...ci }, strict: true }), 'compare')
+    assert.equal(captureAction({ referenceExists: true, recorded: local, current: ci }), 'attach')
+    assert.equal(captureAction({ referenceExists: true, recorded: local, current: ci, strict: true }), 'fail')
+    assert.equal(captureAction({ referenceExists: true, recorded: null, current: ci, strict: true }), 'fail', 'empreinte absente')
+    assert.match(renderingMismatchMessage('ci', local, ci), /E2E_UPDATE_SCREENSHOTS=1 E2E_SCREENSHOT_SET=ci/)
+  })
+
+  test('les captures de la charte passent par cette politique, avec un rendering.json par jeu', () => {
+    const captures = read('e2e/captures.mjs')
+    assert.match(captures, /from '\.\/capturePolicy\.mjs'/)
+    assert.match(captures, /E2E_SCREENSHOT_SET/)
+    assert.match(captures, /E2E_SCREENSHOTS_STRICT === '1'/)
+    assert.match(captures, /toHaveScreenshot\(\[\.\.\.segments, fileName\]/)
+    assert.match(captures, /action === 'record-and-fail'\) throw new Error\(missingReferenceMessage/, 'story #124 : capture absente en CI => échec')
+    assert.match(read('e2e/playwright.config.mjs'), /snapshotPathTemplate: '\{testDir\}\/__screenshots__\/\{arg\}\{ext\}'/)
+    assert.ok(JSON.parse(read('e2e/tests/__screenshots__/charter/rendering.json')).browser, 'jeu local présent')
+  })
+
+  test('CI : jeu « ci », mode strict, système figé, réenregistrement manuel et artefact du jeu', () => {
+    const workflow = parse(read('.github/workflows/ci.yml'))
+    const job = workflow.jobs.e2e
+    assert.equal(job['runs-on'], 'ubuntu-24.04', 'polices du système figées')
+    assert.equal(job.env.E2E_SCREENSHOT_SET, 'ci')
+    assert.equal(job.env.E2E_SCREENSHOTS_STRICT, '1')
+    assert.match(job.env.E2E_UPDATE_SCREENSHOTS, /inputs\.update_screenshots == 'true' && '1' \|\| '0'/)
+    assert.equal(workflow.on.workflow_dispatch.inputs.update_screenshots.type, 'boolean')
+    const upload = job.steps.find((s) => s.with?.name === 'e2e-screenshot-references-ci')
+    assert.equal(upload.with.path, 'e2e/tests/__screenshots__/ci')
+    assert.equal(upload.if, 'always()')
   })
 })

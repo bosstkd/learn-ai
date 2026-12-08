@@ -4,6 +4,16 @@
 #   E2E_STACK=local (défaut)  SANS Docker : vrai MongoDB 4.4 local (scripts/real-mongo-tests.sh, REAL_MONGO_CMD),
 #                             backend (jar Spring Boot) et interface (build Vite servi par « vite preview », /api relayé).
 #   E2E_STACK=docker          pile docker compose complète (Nginx HTTPS) + e2e/docker-compose.e2e.yml, comme la CI.
+#   E2E_STACK=remote          recette de LIVRAISON : rien n'est démarré ; seul le test de copie (bouton « Copy »
+#                             d'un cours, presse-papiers relu, seconde copie réannoncée) est rejoué contre
+#                             l'application déjà déployée E2E_BASE_URL (ex. https://hote/test/learn-ai/) avec un
+#                             compte ACTIF existant E2E_EMAIL / E2E_PASSWORD (variables d'environnement, jamais
+#                             écrites dans le dépôt ; compte dédié : sa progression de lecture de python-basics est écrite).
+#                             Par défaut E2E_EMAIL/E2E_PASSWORD = ACCEPTANCE_ACCOUNT_EMAIL/ACCEPTANCE_ACCOUNT_PASSWORD :
+#                             le compte de RECETTE que le backend déployé crée actif au démarrage (même .env).
+# Répétition de la recette (story #109) : les piles local et docker démarrent le backend avec un compte de recette
+# (mot de passe tiré au hasard à chaque exécution, jamais écrit) puis rejouent le mode remote CONTRE ELLES (même
+# fonction run_remote, vrai Playwright, vraie application) : E2E_REMOTE_REHEARSAL=0 pour ne pas le faire.
 # Chromium : « npx playwright install chromium » (dans ~/.cache/ms-playwright) ; sous Debian ou Ubuntu sans sudo,
 # les bibliothèques système manquantes sont extraites dans .cache/e2e-browser-libs (scripts/e2e-browser-libs.py,
 # paquets tirés de la table du Playwright installé ; E2E_BROWSER_LIBS=off pour ne pas le faire).
@@ -19,6 +29,8 @@ API_PORT="${E2E_API_PORT:-18091}"
 MVN="${MVN:-mvn}"
 NPX="${NPX:-npx}"
 COMPOSE_FILES=(-f docker-compose.yml -f e2e/docker-compose.e2e.yml)
+# Titre (motif --grep) du test de copie rejoué par la recette de livraison (E2E_STACK=remote).
+COPY_TEST="the Copy button of a course code example"
 
 log() { echo "e2e: $*"; }
 die() { log "$*" >&2; exit 1; }
@@ -46,7 +58,29 @@ prepare_browser() {
 
 run_spec() { # run_spec url commande-journaux
   log "scénario Playwright contre $1"
-  (cd "$ROOT/e2e" && E2E_BASE_URL="$1" E2E_LOGS_CMD="$2" "$NPX" playwright test)
+  # E2E_GREP (facultatif) : ne rejoue que les scénarios dont le titre correspond (mise au point locale)
+  (cd "$ROOT/e2e" && E2E_BASE_URL="$1" E2E_LOGS_CMD="$2" "$NPX" playwright test ${E2E_GREP:+--grep "$E2E_GREP"})
+}
+
+# Recette de livraison : seul le test de copie, avec le compte E2E_EMAIL/E2E_PASSWORD (environnement, jamais en
+# argument), contre l'application à l'adresse $1.
+run_remote() {
+  log "recette de livraison (mode remote) : test de copie contre $1 (compte $E2E_EMAIL)"
+  (cd "$ROOT/e2e" && E2E_STACK=remote E2E_BASE_URL="$1" "$NPX" playwright test --grep "$COPY_TEST")
+}
+
+# Compte de recette de la pile de test (story #109) : créé actif par le backend au démarrage ; mot de passe aléatoire
+# conforme (lettres + chiffres, 28 caractères) propre à cette exécution.
+acceptance_account() {
+  export ACCEPTANCE_ACCOUNT_EMAIL="acceptance-e2e@example.com"
+  ACCEPTANCE_ACCOUNT_PASSWORD="e2e-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+  export ACCEPTANCE_ACCOUNT_PASSWORD
+}
+
+# Répète la recette de livraison contre la pile de test qui vient de passer le scénario complet.
+rehearse_remote() {
+  [ "${E2E_REMOTE_REHEARSAL:-1}" = "1" ] || { log "(E2E_REMOTE_REHEARSAL=0 : répétition du mode remote SAUTÉE)"; return 0; }
+  E2E_EMAIL="$ACCEPTANCE_ACCOUNT_EMAIL" E2E_PASSWORD="$ACCEPTANCE_ACCOUNT_PASSWORD" run_remote "$1"
 }
 
 # Pile locale, appelée par real-mongo-tests.sh (REAL_MONGO_CMD) avec LEARNAI_TEST_MONGO=hôte:port.
@@ -66,9 +100,11 @@ local_stack() {
   WORK="$work"
   trap cleanup_local EXIT
   jar="$(ls "$ROOT"/backend/target/learn-ai-backend-*.jar | grep -v '\.original$' | head -1)"
-  log "backend $jar sur 127.0.0.1:$API_PORT (MongoDB $LEARNAI_TEST_MONGO)"
+  acceptance_account
+  log "backend $jar sur 127.0.0.1:$API_PORT (MongoDB $LEARNAI_TEST_MONGO, compte de recette $ACCEPTANCE_ACCOUNT_EMAIL)"
   MONGODB_HOST="${LEARNAI_TEST_MONGO%:*}" MONGODB_PORT="${LEARNAI_TEST_MONGO##*:}" MONGODB_DATABASE=learnai-e2e \
     SERVER_PORT="$API_PORT" SERVER_ADDRESS=127.0.0.1 MAIL_HOST="" \
+    REGISTER_MAX_ATTEMPTS=1000 REGISTER_POW_ADDRESS_MAX_EXTRA_BITS=0 REGISTER_POW_MAX_EXTRA_BITS=0 \
     ROADMAP_SEED_FILE="file:$ROOT/e2e/.generated/perf-roadmap.json" \
     java -jar "$jar" >"$work/backend.log" 2>&1 &
   BACKEND_PID=$!
@@ -78,7 +114,7 @@ local_stack() {
     exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$PORT" --strictPort) >"$work/preview.log" 2>&1 &
   PREVIEW_PID=$!
   wait_for "http://127.0.0.1:$PORT/login" 60 || { cat "$work/preview.log" >&2; die "vite preview n'a pas démarré"; }
-  if ! run_spec "http://127.0.0.1:$PORT/" "cat '$work/backend.log'"; then
+  if ! run_spec "http://127.0.0.1:$PORT/" "cat '$work/backend.log'" || ! rehearse_remote "http://127.0.0.1:$PORT/"; then
     tail -n 80 "$work/backend.log" >&2
     exit 1
   fi
@@ -122,16 +158,37 @@ if [ "${1:-}" = "--local-stack" ]; then
   exit 0
 fi
 
+# Recette de livraison : contrôle des paramètres AVANT toute installation.
+remote_check() {
+  local missing=() var
+  # Compte de recette déclaré au backend déployé (même .env) : utilisé si E2E_EMAIL/E2E_PASSWORD sont absents.
+  export E2E_EMAIL="${E2E_EMAIL:-${ACCEPTANCE_ACCOUNT_EMAIL:-}}"
+  export E2E_PASSWORD="${E2E_PASSWORD:-${ACCEPTANCE_ACCOUNT_PASSWORD:-}}"
+  for var in E2E_BASE_URL E2E_EMAIL E2E_PASSWORD; do
+    [ -n "${!var:-}" ] || missing+=("$var")
+  done
+  [ ${#missing[@]} -eq 0 ] || die "E2E_STACK=remote : variable(s) manquante(s) : ${missing[*]} (ou ACCEPTANCE_ACCOUNT_EMAIL/ACCEPTANCE_ACCOUNT_PASSWORD du compte de recette)"
+  case "$E2E_BASE_URL" in
+    http://*/|https://*/) ;;
+    *) die "E2E_BASE_URL doit être une adresse http(s):// absolue terminée par « / » (ex. https://hote/test/learn-ai/)" ;;
+  esac
+}
+
+case "$STACK" in local|docker|remote) ;; *) die "E2E_STACK inconnu : $STACK (local|docker|remote)" ;; esac
+[ "$STACK" != "remote" ] || remote_check
 command -v node >/dev/null || die "Node.js requis"
 prepare_browser
-log "roadmap de 100 modules"
-node "$ROOT/e2e/generate-roadmap.mjs" 100
+if [ "$STACK" != "remote" ]; then
+  log "roadmap de 100 modules"
+  node "$ROOT/e2e/generate-roadmap.mjs" 100
+fi
 
 case "$STACK" in
   local)
     log "build du backend et de l'interface"
-    (cd "$ROOT/backend" && "$MVN" -B -q -Dmaven.test.skip=true package) # tests non compilés (comme l'image)
-    (cd "$ROOT/frontend" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && BASE_HREF=/ npm run build >/dev/null)
+    # réacteur racine : bibliothèque prose-markdown (dépendance d'exécution) + backend ; tests non compilés (comme l'image)
+    (cd "$ROOT" && "$MVN" -B -q -pl backend -am -Dmaven.test.skip=true package)
+    (cd "$ROOT/frontend" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && BASE_HREF=/ STYLEGUIDE=true npm run build >/dev/null)
     if [ -n "${LEARNAI_TEST_MONGO:-}" ]; then
       bash "$ROOT/scripts/e2e.sh" --local-stack
     else
@@ -141,13 +198,17 @@ case "$STACK" in
   docker)
     cd "$ROOT"
     trap 'docker compose "${COMPOSE_FILES[@]}" down -v >/dev/null 2>&1 || true' EXIT
+    acceptance_account # transmis au backend par docker-compose.yml (ACCEPTANCE_ACCOUNT_*)
     docker compose "${COMPOSE_FILES[@]}" up -d --build --wait --wait-timeout 300
     if ! run_spec "${E2E_BASE_URL:-https://localhost}" \
-        "docker compose ${COMPOSE_FILES[*]} logs --no-color backend"; then
+        "docker compose ${COMPOSE_FILES[*]} logs --no-color backend" \
+        || ! rehearse_remote "$(base="${E2E_BASE_URL:-https://localhost}"; echo "${base%/}/")"; then
       docker compose "${COMPOSE_FILES[@]}" logs >&2 || true
       exit 1
     fi
     ;;
-  *) die "E2E_STACK inconnu : $STACK (local|docker)" ;;
+  remote)
+    run_remote "$E2E_BASE_URL"
+    ;;
 esac
 log "OK"

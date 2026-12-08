@@ -1,0 +1,137 @@
+{
+  "courseId": "ml-regression-classification",
+  "questions": [
+    {
+      "id": "s1-weight-meaning",
+      "section": 1,
+      "prompt": "In a linear regression, what does the weight `w_j` of a feature tell you?",
+      "options": [
+        {
+          "id": "a",
+          "label": "How often that feature takes a non-zero value across the whole training set"
+        },
+        {
+          "id": "b",
+          "label": "The change in prediction when that feature rises by one unit, others fixed"
+        },
+        {
+          "id": "c",
+          "label": "The share of the target variance that this feature explains on its own"
+        },
+        {
+          "id": "d",
+          "label": "The probability that this feature really influences the target value"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Each weight gives how much the prediction changes when its feature increases by one unit while all the other features stay fixed, which makes the model easy to interpret."
+    },
+    {
+      "id": "s1-multicollinearity",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Strongly correlated features make the individual weights of a linear regression more stable.",
+      "correctOptionId": "false",
+      "explanation": "Multicollinearity makes individual weights unstable; Ridge (L2) or Lasso (L1) regularisation helps to control them."
+    },
+    {
+      "id": "s2-training-loss",
+      "section": 2,
+      "prompt": "Which loss is minimised to train a logistic regression?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Mean absolute error"
+        },
+        {
+          "id": "b",
+          "label": "Gini impurity"
+        },
+        {
+          "id": "c",
+          "label": "Binary cross-entropy"
+        },
+        {
+          "id": "d",
+          "label": "Mean squared error on the labels"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Logistic regression is trained by minimising binary cross-entropy, also called log loss, which heavily penalises confident wrong predictions."
+    },
+    {
+      "id": "s2-decision-boundary",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "The decision boundary of a logistic regression is the set of points where its linear score `z` equals `0`.",
+      "correctOptionId": "true",
+      "explanation": "Where `z = 0` the sigmoid gives exactly `0.5`, so these points separate the two predicted classes; they form a straight line or a hyperplane."
+    },
+    {
+      "id": "s3-regression-leaf",
+      "section": 3,
+      "prompt": "What does a leaf of a regression tree predict?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The majority class of the examples it holds"
+        },
+        {
+          "id": "b",
+          "label": "The largest target value seen during training"
+        },
+        {
+          "id": "c",
+          "label": "A weighted sum of the features of the input"
+        },
+        {
+          "id": "d",
+          "label": "The average target value of its examples"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "For regression, a leaf predicts the average target value of its training examples; the majority class is what a classification leaf predicts."
+    },
+    {
+      "id": "s3-greedy-build",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "A decision tree is built by comparing every possible complete tree and keeping the best one.",
+      "correctOptionId": "false",
+      "explanation": "The tree is built greedily from the top: at each node the algorithm picks the split that makes the child nodes most pure."
+    },
+    {
+      "id": "s4-forest-feature-subset",
+      "section": 4,
+      "prompt": "Why does a random forest let each split consider only a random subset of features?",
+      "options": [
+        {
+          "id": "a",
+          "label": "To make its trees less correlated with each other"
+        },
+        {
+          "id": "b",
+          "label": "To shorten the time needed to predict at each leaf"
+        },
+        {
+          "id": "c",
+          "label": "To drop the features that carry no useful signal"
+        },
+        {
+          "id": "d",
+          "label": "To let every tree grow without any depth limit"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Choosing among a random subset of features at each split makes the trees less correlated, so averaging them cancels out more of their individual errors."
+    },
+    {
+      "id": "s4-boosting-early-stopping",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Gradient boosting can overfit if it runs for too long, so early stopping on a validation set is recommended.",
+      "correctOptionId": "true",
+      "explanation": "Boosting keeps adding trees that correct the current errors, so too many trees overfit; early stopping on a validation set prevents this."
+    }
+  ]
+}

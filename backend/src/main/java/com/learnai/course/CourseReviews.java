@@ -56,6 +56,8 @@ public class CourseReviews {
     private final Map<String, Map<String, String>> confirmedLinks;
     /** Story #103 : affirmations vrai/faux confirmées par un humain, par cours puis question (empreinte). */
     private final Map<String, Map<String, String>> confirmedTrueFalse;
+    /** Story #111 : questions de rappel confirmées par un humain, par cours puis question (empreinte). */
+    private final Map<String, Map<String, String>> confirmedRecall;
 
     public CourseReviews(@Value("${app.content.review-register:classpath:course-reviews.json}") String register,
                          @Value("${app.content.course-files:classpath*:courses/*.md}") String courseFiles,
@@ -65,6 +67,7 @@ public class CourseReviews {
         this.confirmedLinks = loadConfirmedItems(resolver, register, courseFiles, reviews, "sectionLinks");
         this.confirmedTrueFalse = loadConfirmedItems(resolver, register, courseFiles, reviews,
                 "trueFalseStatements");
+        this.confirmedRecall = loadConfirmedItems(resolver, register, courseFiles, reviews, RECALL_GROUP);
         List<String> pending = reviews.entrySet().stream().filter(e -> e.getValue().kind() != Kind.HUMAN)
                 .map(Map.Entry::getKey).toList();
         if (requireHumanReview && !pending.isEmpty()) {
@@ -103,6 +106,38 @@ public class CourseReviews {
                                       String explanation) {
         String sha = confirmedTrueFalse.getOrDefault(courseId, Map.of()).get(questionId);
         return sha != null && sha.equals(itemSha256("tf", prompt, answer, explanation));
+    }
+
+    /** Groupe du registre des questions de rappel confirmées (story #111). */
+    public static final String RECALL_GROUP = "recallQuestions";
+
+    /**
+     * Story #111 : la question de RAPPEL {@code questionId} a-t-elle été confirmée par un expert humain pour CE
+     * contenu ({@link #recallSha256}) : fiche {@code sheet --items}, écran Admin reporté, ou relecture humaine à jour ?
+     */
+    public boolean recallQuestionConfirmed(String courseId, String questionId, String sha256) {
+        String sha = confirmedRecall.getOrDefault(courseId, Map.of()).get(questionId);
+        return sha != null && sha.equals(sha256);
+    }
+
+    /**
+     * Empreinte d'une question de rappel (story #111, même calcul que {@code course-review.py recall_sha256}) :
+     * section, type ({@code CHOICE|TRUE_FALSE}), énoncé, options ({@code id) label} par ligne, aucune pour un
+     * vrai/faux), réponse juste, explication.
+     */
+    public static String recallSha256(int section, String type, String prompt, List<String> optionLines,
+                                      String answer, String explanation) {
+        return hex("recall-question\n" + section + "\n" + type + "\n" + prompt + "\n"
+                + String.join("\n", optionLines) + "\n" + answer + "\n" + explanation);
+    }
+
+    private static String hex(String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Nombre de liens confirmés par un humain (journal, tests). */
@@ -176,7 +211,10 @@ public class CourseReviews {
                 }
                 String id = name.substring(0, name.length() - ".md".length());
                 Resource exam = resolver.getResource("classpath:exams/" + id + ".json");
-                Map<String, String> fileItems = !exam.exists() ? Map.of()
+                Resource recall = resolver.getResource("classpath:recall/" + id + ".json");
+                Map<String, String> fileItems = RECALL_GROUP.equals(group)
+                        ? (recall.exists() ? fileRecall(recall) : Map.of())
+                        : !exam.exists() ? Map.of()
                         : "sectionLinks".equals(group) ? fileLinks(id, course, exam) : fileTrueFalse(exam);
                 Map<String, String> confirmed = confirmedItems(entries.path(id), reviews.getOrDefault(id,
                         Review.NONE), fileItems, group);
@@ -224,6 +262,22 @@ public class CourseReviews {
         return items;
     }
 
+    /** Empreintes actuelles des questions de rappel livrées (story #111). */
+    private static Map<String, String> fileRecall(Resource recall) throws IOException {
+        Map<String, String> items = new TreeMap<>();
+        try (InputStream in = recall.getInputStream()) {
+            new ObjectMapper().readTree(in).path("questions").forEach(q -> {
+                List<String> options = new ArrayList<>();
+                q.path("options").forEach(o -> options.add(o.path("id").asText() + ") " + o.path("label").asText()));
+                String type = q.hasNonNull("type") ? q.get("type").asText() : "CHOICE";
+                items.put(q.path("id").asText(), recallSha256(q.path("section").asInt(), type,
+                        q.path("prompt").asText(), "TRUE_FALSE".equals(type) ? List.of() : options,
+                        q.path("correctOptionId").asText(), q.path("explanation").asText()));
+            });
+        }
+        return items;
+    }
+
     /** Nombre de cours par type de relecture. */
     public Map<Kind, Long> summary() {
         Map<Kind, Long> counts = new TreeMap<>();
@@ -246,8 +300,9 @@ public class CourseReviews {
                 String id = name.substring(0, name.length() - ".md".length());
                 Resource exam = resolver.getResource("classpath:exams/" + id + ".json");
                 Resource cards = resolver.getResource("classpath:flashcards/" + id + ".json");
+                Resource recall = resolver.getResource("classpath:recall/" + id + ".json");
                 result.put(id, reviewOf(entries.path(id), sha256(course), exam.exists() ? sha256(exam) : null,
-                        cards.exists() ? sha256(cards) : null));
+                        cards.exists() ? sha256(cards) : null, recall.exists() ? sha256(recall) : null));
             }
             return result;
         } catch (IOException e) {
@@ -265,6 +320,19 @@ public class CourseReviews {
      * {@code flashcardsSha} = empreinte des flashcards rédigées (null sans fichier : l'entrée ne doit pas en avoir).
      */
     static Review reviewOf(JsonNode entry, String courseSha, String examSha, String flashcardsSha) {
+        return reviewOf(entry, courseSha, examSha, flashcardsSha, null);
+    }
+
+    /**
+     * Comme {@link #reviewOf(JsonNode, String, String, String)}, avec la banque de RAPPEL de fin de section
+     * (story #110, {@code recall/<courseId>.json}) : {@code recallSha} null sans fichier.
+     */
+    static Review reviewOf(JsonNode entry, String courseSha, String examSha, String flashcardsSha, String recallSha) {
+        String recordedRecall = entry == null || !entry.hasNonNull("recallSha256") ? null
+                : entry.get("recallSha256").asText();
+        if (!java.util.Objects.equals(recallSha, recordedRecall)) {
+            return Review.NONE;
+        }
         if (entry == null || entry.isMissingNode() || !courseSha.equals(entry.path("courseSha256").asText())
                 || (examSha != null && !examSha.equals(entry.path("examSha256").asText()))) {
             return Review.NONE;

@@ -6,16 +6,22 @@
 #                  processeur le permet (AVX), sinon 4.4 ; REAL_MONGO_VERSION pour imposer ; Linux x86_64/aarch64 et
 #                  macOS ; télécharge mongod une fois dans .cache/mongodb), exécutés dès que la plate-forme le permet,
 #                  sinon sautés avec la raison. REAL_MONGO=1 : exigés ; REAL_MONGO=0 : sautés.
-# MONGO_UPGRADE_TEST=1 : ajoute la montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh ;
-#                  exige Docker et AVX ; toujours exécutée par la CI).
+# MONGO_UPGRADE_TEST=auto (défaut) : montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh),
+#                  exécutée dès que la machine le permet (Docker accessible + AVX), sinon sautée avec la raison ;
+#                  1 : exigée ; 0 : sautée. Toujours exécutée par la CI.
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
 #                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py).
 # E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
-#                  moins de 2 s (médiane, client distant simulé), SANS Docker (vrai MongoDB 4.4 local, backend,
+#                  moins de 2 s (médiane, client distant simulé), parcours bilingue, page de référence /styleguide
+#                  (axe-core WCAG AA, pseudo-langue +40 %, focus, cibles 44 px ; story #119), SANS Docker (vrai MongoDB 4.4 local, backend,
 #                  vite preview) ; télécharge une fois Chromium, mongod et (Debian/Ubuntu, sans sudo) les bibliothèques
 #                  de Chromium. Exécuté dès que la machine le permet (« scripts/e2e.sh --supported » : Linux x86_64
 #                  Debian/Ubuntu ou macOS), sinon sauté avec la raison. E2E=1 : exigé (échec si impossible) ;
 #                  E2E=0 : sauté. E2E_STACK=docker : même scénario sur la pile Docker complète (comme la CI).
+# BROWSER_TESTS=auto (défaut) : tests de mise en page du front dans un vrai Chromium (mode navigateur de Vitest,
+#                  scripts/browser-tests.sh : bouton « Copy » et roadmap (story #53) à 1280 et 375 px ; ~10 s) dès que
+#                  la plate-forme le permet (« scripts/browser-tests.sh --supported »), sinon sautés avec la raison ;
+#                  1 : exigés ; 0 : sautés. Toujours exécutés par la CI (image Playwright).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
@@ -31,8 +37,12 @@ python3 -I "$ROOT/scripts/check-code-blocks.py"
 if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
   echo "== Diffusion publique : relecture humaine de chaque cours exigée (LEARNAI_RELEASE=1) =="
   python3 "$ROOT/scripts/course-review.py" check --require-human
+  echo "== Diffusion publique : vérification manuelle par lecteurs d'écran du bouton Copy exigée =="
+  python3 "$ROOT/scripts/screen-reader-check.py" check --strict
 else
   python3 "$ROOT/scripts/course-review.py" check
+  # Story #111 : simple avertissement hors diffusion publique (vérification manuelle à consigner).
+  python3 "$ROOT/scripts/screen-reader-check.py" check
 fi
 
 echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="
@@ -50,9 +60,30 @@ fi
 echo "== Frontend : installation, tests (Vitest) et build (Vite) =="
 cd "$ROOT/frontend"
 npm ci --no-audit --no-fund
+npm run check:locales
+# story #118 : ESLint @intlify/vue-i18n (no-raw-text + no-missing-keys) sur les écrans
+npm run lint:i18n
+# story #120 : stylelint, aucune couleur ni taille en dur sur les écrans migrés vers la charte
+npm run lint:style
 npm test
+# build de PRODUCTION (sans STYLEGUIDE) : check:bundle vérifie aussi que la page /styleguide en est absente (story #119)
 BASE_HREF=/test/learn-ai/ npm run build
 npm run check:bundle
+
+case "${BROWSER_TESTS:-auto}" in
+  1)
+    echo "== Frontend : mise en page dans un vrai navigateur (Vitest browser, Chromium) (BROWSER_TESTS=1) =="
+    bash "$ROOT/scripts/browser-tests.sh" ;;
+  auto)
+    if BROWSER_REASON="$(bash "$ROOT/scripts/browser-tests.sh" --supported 2>&1)"; then
+      echo "== Frontend : mise en page dans un vrai navigateur (Vitest browser, Chromium) (BROWSER_TESTS=auto) =="
+      bash "$ROOT/scripts/browser-tests.sh"
+    else
+      echo "(tests navigateur du front SAUTÉS, plate-forme non prise en charge : $BROWSER_REASON ; ils tournent dans la CI)"
+    fi ;;
+  0) echo "(BROWSER_TESTS=0 : tests navigateur du front SAUTÉS)" ;;
+  *) echo "BROWSER_TESTS doit valoir auto, 1 ou 0 (reçu : $BROWSER_TESTS)" >&2; exit 2 ;;
+esac
 
 case "${REAL_MONGO:-auto}" in
   1)
@@ -69,10 +100,19 @@ case "${REAL_MONGO:-auto}" in
   *) echo "REAL_MONGO doit valoir auto, 1 ou 0 (reçu : $REAL_MONGO)" >&2; exit 2 ;;
 esac
 
-if [ "${MONGO_UPGRADE_TEST:-0}" = "1" ]; then
-  echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=1) =="
-  bash "$ROOT/scripts/mongo-upgrade-test.sh"
-fi
+case "${MONGO_UPGRADE_TEST:-auto}" in
+  1) echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=1) =="
+    bash "$ROOT/scripts/mongo-upgrade-test.sh" ;;
+  auto)
+    if UPGRADE_REASON="$(bash "$ROOT/scripts/mongo-upgrade-test.sh" --supported 2>&1)"; then
+      echo "== Montée de version réelle des données MongoDB 4.4 -> 7.0 (Docker, AVX) (MONGO_UPGRADE_TEST=auto) =="
+      bash "$ROOT/scripts/mongo-upgrade-test.sh"
+    else
+      echo "(montée de version MongoDB réelle SAUTÉE : $UPGRADE_REASON ; elle tourne dans la CI)"
+    fi ;;
+  0) echo "(MONGO_UPGRADE_TEST=0 : montée de version MongoDB réelle SAUTÉE)" ;;
+  *) echo "MONGO_UPGRADE_TEST doit valoir auto, 1 ou 0 (reçu : $MONGO_UPGRADE_TEST)" >&2; exit 2 ;;
+esac
 
 case "${E2E:-auto}" in
   1)

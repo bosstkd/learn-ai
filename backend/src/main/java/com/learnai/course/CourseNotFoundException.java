@@ -1,8 +1,11 @@
 package com.learnai.course;
 
-public class CourseNotFoundException extends RuntimeException {
+import com.learnai.error.CodedException;
+import com.learnai.error.ErrorCode;
+
+public class CourseNotFoundException extends CodedException {
 
     public CourseNotFoundException() {
-        super("Course not found.");
+        super(ErrorCode.COURSE_NOT_FOUND);
     }
 }

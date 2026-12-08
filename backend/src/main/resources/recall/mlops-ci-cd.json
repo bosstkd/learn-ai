@@ -1,0 +1,137 @@
+{
+  "courseId": "mlops-ci-cd",
+  "questions": [
+    {
+      "id": "s1-three-moving-parts",
+      "section": 1,
+      "prompt": "Which three things change in a machine learning system and must be handled by its CI/CD?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Code, tests and servers"
+        },
+        {
+          "id": "b",
+          "label": "Data, users and dashboards"
+        },
+        {
+          "id": "c",
+          "label": "Models, notebooks and logs"
+        },
+        {
+          "id": "d",
+          "label": "Code, data and models"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Classic software only changes its code, whereas an ML system also changes its data and its models."
+    },
+    {
+      "id": "s1-all-loops-day-one",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Teams should build CI, continuous training and CD all at once on day one.",
+      "correctOptionId": "false",
+      "explanation": "The section suggests starting with CI on the code, then automating training, then deployment."
+    },
+    {
+      "id": "s2-tiny-dataset-model-test",
+      "section": 2,
+      "prompt": "What does a model test that trains on a tiny dataset mainly check?",
+      "options": [
+        {
+          "id": "a",
+          "label": "That incoming data has no missing values"
+        },
+        {
+          "id": "b",
+          "label": "That the pipeline runs end to end"
+        },
+        {
+          "id": "c",
+          "label": "That the serving API answers real requests"
+        },
+        {
+          "id": "d",
+          "label": "That the model beats the production model"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Training on a tiny dataset is a fast model test that checks the whole pipeline runs end to end."
+    },
+    {
+      "id": "s2-tools-required-validation",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Data validation requires a tool such as Great Expectations, because plain assertions cannot check data.",
+      "correctOptionId": "false",
+      "explanation": "Tools such as Great Expectations or Pandera help, but the section says plain assertions work too."
+    },
+    {
+      "id": "s3-after-evaluation-registry",
+      "section": 3,
+      "prompt": "In a continuous training pipeline, what happens to the candidate model after it is evaluated and logged?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It is deployed straight to production"
+        },
+        {
+          "id": "b",
+          "label": "It is deleted to save storage space later"
+        },
+        {
+          "id": "c",
+          "label": "It is registered in the model registry"
+        },
+        {
+          "id": "d",
+          "label": "It is added to the fixed test set"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "The last step of a typical training pipeline registers the candidate in the model registry, before CD takes over."
+    },
+    {
+      "id": "s3-tag-artefacts-commit",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Tagging each artefact with the Git commit and model version lets any deployment be traced and rolled back.",
+      "correctOptionId": "true",
+      "explanation": "The section tags every artefact with the commit and model version precisely so deployments can be traced and rolled back."
+    },
+    {
+      "id": "s4-slice-checks",
+      "section": 4,
+      "prompt": "Why are slice checks useful as a quality gate?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They catch drops for important segments"
+        },
+        {
+          "id": "b",
+          "label": "They make the CI pipeline run faster"
+        },
+        {
+          "id": "c",
+          "label": "They measure the model size and memory use"
+        },
+        {
+          "id": "d",
+          "label": "They replace the manual approval step"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Slice checks make sure performance does not drop for segments such as regions or user groups, which also helps detect unfair behaviour."
+    },
+    {
+      "id": "s4-secrets-manager",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Pipeline secrets should be stored in the CI system's secret manager rather than in the repository.",
+      "correctOptionId": "true",
+      "explanation": "Good governance keeps secrets in the CI secret manager and never in the repository."
+    }
+  ]
+}

@@ -59,7 +59,7 @@ run_tests() {
   log "tests vrai MongoDB contre $LEARNAI_TEST_MONGO"
   local reports="$ROOT/backend/target/surefire-reports"
   rm -f "$reports"/TEST-*Real*.xml # rapports d'une exécution précédente (tests ignorés sans serveur)
-  # Réacteur racine (pom.xml) : la bibliothèque partagée prose-markdown (dépendance de test) est construite avec le
+  # Réacteur racine (pom.xml) : la bibliothèque partagée prose-markdown (dépendance du backend) est construite avec le
   # backend, sans installation préalable.
   "$MVN" -B -q -f "$ROOT/pom.xml" -pl backend -am test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' \
     -Dsurefire.failIfNoSpecifiedTests=false

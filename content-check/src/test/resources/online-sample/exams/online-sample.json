@@ -1,0 +1,16 @@
+{
+  "courseId": "online-sample",
+  "questions": [
+    {
+      "id": "nearest",
+      "prompt": "What does a vector database return for a query vector?",
+      "options": [
+        { "id": "a", "label": "The nearest stored embeddings" },
+        { "id": "b", "label": "A random sample of documents" }
+      ],
+      "correctOptionId": "a",
+      "explanation": "It compares embeddings and returns the closest ones.",
+      "section": 1
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Contexte de construction de l'image backend (backend/Dockerfile, contexte = racine du dépôt, story #115) :
+# LISTE BLANCHE, seuls la bibliothèque partagée et le backend sont envoyés (pas de node_modules, .cache, target...).
+# L'interface (frontend/) et acme/ ont leur propre contexte et leur propre .dockerignore.
+*
+!prose-markdown/pom.xml
+!prose-markdown/src
+!backend/pom.xml
+!backend/src

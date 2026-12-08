@@ -6,6 +6,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Story #123 : lancement manuel ; « update_screenshots » réenregistre le jeu de captures de référence de la CI
+  # (e2e/tests/__screenshots__/ci/, artefact e2e-screenshot-references-ci, à relire puis committer).
+  workflow_dispatch:
+    inputs:
+      update_screenshots:
+        description: Réenregistrer les captures de référence de la CI
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +30,7 @@ jobs:
           java-version: "17"
           cache: maven
       # Docker est disponible sur le runner : RealMongoIntegrationTest s'exécute sur un vrai MongoDB 7 (Testcontainers).
-      # Réacteur racine (pom.xml) : prose-markdown (dépendance de test) construite avec le backend, sans install.
+      # Réacteur racine (pom.xml) : prose-markdown (dépendance du backend) construite avec le backend, sans install.
       - name: Tests et packaging
         run: mvn -B -pl prose-markdown,backend verify
       # Même commande qu'en local sans Docker : mongod téléchargé (SHA-256 vérifié) et démarré par le script.
@@ -49,6 +57,8 @@ jobs:
         run: python3 -I scripts/check-code-blocks.py
       - name: État du registre de relecture (relecture humaine avant diffusion publique)
         run: python3 scripts/course-review.py check --strict-triage
+      - name: État des vérifications manuelles par lecteurs d'écran (avertissement, exigé en diffusion publique)
+        run: python3 scripts/screen-reader-check.py status
 
   frontend:
     name: Frontend (Vitest)
@@ -63,6 +73,18 @@ jobs:
       - name: Installation
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+      # Story #116 : fr.json et en.json (racine et chaque écran) ont exactement les mêmes clés, aucune valeur vide.
+      - name: Catalogues de traduction fr/en
+        working-directory: frontend
+        run: npm run check:locales
+      # Story #118 : aucun texte d'interface en dur, aucune clé absente (ESLint @intlify/vue-i18n no-raw-text + no-missing-keys).
+      - name: ESLint i18n (no-raw-text, no-missing-keys)
+        working-directory: frontend
+        run: npm run lint:i18n
+      # Story #120 : stylelint, aucune couleur ni taille en dur sur les écrans migrés vers la charte.
+      - name: Stylelint charte (couleurs et tailles en dur)
+        working-directory: frontend
+        run: npm run lint:style
       - name: Tests
         working-directory: frontend
         run: npm test
@@ -72,6 +94,30 @@ jobs:
       - name: Découpage du bundle (KaTeX et langages à la demande)
         working-directory: frontend
         run: npm run check:bundle
+
+  frontend-browser:
+    name: Frontend dans un vrai navigateur (Vitest browser, Chromium)
+    runs-on: ubuntu-latest
+    # Image Docker officielle de Playwright (même version que frontend/ et e2e/) : Chromium et ses bibliothèques
+    # déjà installés.
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installation
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Mise en page à 1280 et 375 px (+ captures de revue)
+        env:
+          BROWSER_LIBS: "off"
+        run: bash scripts/browser-tests.sh --captures browser-captures
+      - name: Captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-captures
+          path: browser-captures
+          if-no-files-found: ignore
 
   deployment:
     name: Configuration de déploiement
@@ -94,7 +140,7 @@ jobs:
 
   images:
     name: Images Docker (${{ matrix.mongo }})
-    needs: [backend, content, frontend, deployment]
+    needs: [backend, content, frontend, frontend-browser, deployment]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -134,10 +180,18 @@ jobs:
   e2e:
     name: Navigateur de bout en bout (Playwright)
     needs: [backend, frontend, deployment]
-    runs-on: ubuntu-latest
+    # Story #123 : système FIGÉ (polices installées par « playwright install --with-deps ») : le rendu reste celui du
+    # jeu de captures de référence de la CI ; un changement d'image fait échouer la comparaison (mode strict).
+    runs-on: ubuntu-24.04
     env:
       MONGO_IMAGE: mongo:7
       COMPOSE_FILES: -f docker-compose.yml -f e2e/docker-compose.e2e.yml
+      # Story #123 : captures comparées au jeu de références PROPRE à la CI (e2e/tests/__screenshots__/ci/) ; jeu
+      # absent => enregistré (artefact) PUIS échec (story #124 : jamais réenregistré en silence, le jeu est à
+      # committer) ; rendu différent du jeu => échec avec la marche à suivre ; update_screenshots => réenregistré.
+      E2E_SCREENSHOT_SET: ci
+      E2E_SCREENSHOTS_STRICT: "1"
+      E2E_UPDATE_SCREENSHOTS: ${{ github.event.inputs.update_screenshots == 'true' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -150,11 +204,30 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Test navigateur (pile Docker complète, client distant simulé, médiane)
+      # Projets Playwright « desktop » (1280 px) et « mobile » (375 px) : performance, copie, sélecteur de langue,
+      # écrans de la charte (axe-core, pseudo-langue, captures de référence : e2e/tests/charter.spec.mjs).
+      - name: Test navigateur (pile Docker complète, client distant simulé, médiane, sélecteur de langue)
         env:
           E2E_STACK: docker
           E2E_BASE_URL: https://localhost
         run: bash scripts/e2e.sh
+      # Story #120/#123 : différences des captures en cas d'échec et traces Playwright.
+      - name: Captures et traces Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: e2e/test-results
+          if-no-files-found: ignore
+      # Story #123/#124 : jeu de captures de référence de la CI (enregistré s'il manquait, le passage échoue alors, ou
+      # sur demande) : à committer dans e2e/tests/__screenshots__/ci/ après relecture pour que les passages le comparent.
+      - name: Captures de référence de la CI
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshot-references-ci
+          path: e2e/tests/__screenshots__/ci
+          if-no-files-found: ignore
       # scripts/e2e.sh affiche les journaux de la pile en cas d'échec puis l'arrête (down -v).
       - name: Arrêt
         if: always()

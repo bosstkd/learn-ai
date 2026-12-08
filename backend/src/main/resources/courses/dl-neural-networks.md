@@ -1,5 +1,12 @@
 # Neural Networks
 
+### Lesson summary
+
+- A neuron computes a weighted sum plus a bias, followed by an activation function.
+- Non-linear activations such as ReLU let stacked layers learn complex functions.
+- Training minimises a loss function with gradient descent.
+- Backpropagation computes every gradient efficiently with the chain rule.
+
 ## The perceptron
 
 A **neural network** is built from simple units called **neurons**. The oldest model, the

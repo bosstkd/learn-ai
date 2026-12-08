@@ -2,11 +2,14 @@ package com.learnai.user;
 
 import java.time.Instant;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 /** Compte apprenant. Le mot de passe n'est jamais stocké en clair : seul le hash BCrypt l'est. */
 @Document(collection = "users")
+// Story #104 : plus anciens comptes en attente d'abord (PendingAccountLimit, plafond atteint).
+@CompoundIndex(name = "ix_users_pending_created", def = "{'emailVerified': 1, 'createdAt': 1}")
 public class User {
 
     @Id
@@ -24,6 +27,7 @@ public class User {
      * Email confirmé par le lien de vérification. {@code null} = compte créé avant la vérification
      * d'email (considéré comme vérifié) ; {@code false} = en attente de confirmation (connexion refusée).
      */
+    @Indexed(name = "ix_users_email_verified")
     private Boolean emailVerified;
 
     private Instant emailVerifiedAt;
@@ -80,6 +84,19 @@ public class User {
     private String pendingTimeZone;
 
     private Instant pendingTimeZoneAt;
+
+    /**
+     * Compte de RECETTE créé et entretenu au démarrage d'après {@code ACCEPTANCE_ACCOUNT_EMAIL} (story #109,
+     * {@code auth/AcceptanceAccount}) ; {@code null} = compte ordinaire, jamais modifié par ce mécanisme.
+     */
+    private Boolean acceptanceAccount;
+
+    /**
+     * Langue de l'INTERFACE choisie par l'apprenant (story #116) : {@code fr} ou {@code en} ({@link UserLocales}),
+     * {@code null} = jamais choisie (le navigateur décide, puis le choix local est enregistré à la connexion).
+     * Écrite seulement par {@link UserLocales#update} (mise à jour ciblée). Le contenu pédagogique reste en anglais.
+     */
+    private String locale;
 
     protected User() {
     }
@@ -205,5 +222,36 @@ public class User {
         this.verificationTokenHash = null;
         this.verificationSentAt = null;
         this.verificationExpiresAt = null;
+    }
+
+    /**
+     * Story #117 : préférences déclarées À L'INSCRIPTION, avant la première écriture du compte (langue {@code fr|en}
+     * de l'interface, fuseau IANA du navigateur) : la langue du premier email (confirmation) est celle de
+     * l'apprenant. Valeurs invalides ignorées. Ensuite, seules {@link UserLocales#update} et {@link LearnerTimeZones}
+     * les modifient.
+     */
+    public void declareInitialPreferences(String locale, java.time.ZoneId zone) {
+        if (UserLocales.isSupported(locale)) {
+            this.locale = locale;
+        }
+        if (zone != null) {
+            this.timeZone = zone.getId();
+        }
+    }
+
+    public String getLocale() {
+        return locale;
+    }
+
+    public boolean isAcceptanceAccount() {
+        return Boolean.TRUE.equals(acceptanceAccount);
+    }
+
+    /** Compte de recette (story #109) : actif d'emblée, email considéré comme vérifié par l'exploitant. */
+    public void markAcceptanceAccount(Instant at) {
+        this.acceptanceAccount = true;
+        if (!isEmailVerified() || emailVerifiedAt == null) {
+            markEmailVerified(at);
+        }
     }
 }

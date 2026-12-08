@@ -1,30 +1,29 @@
+<!-- Story #122 : examen sur la charte (UiAlert, UiButton, variables de src/styles/tokens.css ; styles/screens/exam.css). -->
 <template>
   <section class="exam-page">
     <RouterLink :to="{ name: 'course', params: { courseId } }" class="back-link" data-test="back-to-course">← {{ t('exam.backToCourse') }}</RouterLink>
 
     <p v-if="loading" data-test="loading">{{ t('exam.loading') }}</p>
 
-    <div v-else-if="cooldown" class="exam-cooldown" role="status" data-test="exam-cooldown">
-      <p class="alert-title">{{ t('exam.cooldownTitle') }}</p>
+    <UiAlert v-else-if="cooldown" tone="warning" :title="t('exam.cooldownTitle')" class="exam-cooldown" role="status" data-test="exam-cooldown">
       <p v-if="retryRuleLabel(cooldown.history)" class="hint" data-test="exam-retry-rule">{{ retryRuleLabel(cooldown.history) }}</p>
       <p v-if="retryWaitLabel(cooldown.retryAvailableAt, now)" data-test="exam-retry-wait">{{ retryWaitLabel(cooldown.retryAvailableAt, now) }}</p>
       <template v-else>
         <p data-test="exam-cooldown-over">{{ t('exam.cooldownReady') }}</p>
-        <button type="button" class="nav-button" data-test="exam-start" @click="load()">{{ t('exam.start') }}</button>
+        <UiButton data-test="exam-start" @click="load()">{{ t('exam.start') }}</UiButton>
       </template>
       <p v-if="cooldown.history?.attempts" class="hint" data-test="exam-history">
         <span data-test="exam-attempts">{{ attemptsSummary(cooldown.history) }}</span>
       </p>
       <ExamAttemptHistory :history="cooldown.history" />
-    </div>
+    </UiAlert>
 
-    <div v-else-if="error" class="alert" role="alert" data-test="exam-error">
-      <p class="alert-title">{{ errorTitle }}</p>
+    <UiAlert v-else-if="error" tone="error" :title="errorTitle" data-test="exam-error">
       <template v-if="error.status === 403 && error.unreadSections?.length">
         <p>{{ t('exam.readFirst') }}</p>
         <ul class="exam-unread" data-test="exam-unread">
           <li v-for="s in error.unreadSections" :key="s.order" :data-test="`unread-${s.order}`">
-            <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(s.order) } }">{{ s.title }}</RouterLink>
+            <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(s.order) } }" class="course-link">{{ s.title }}</RouterLink>
           </li>
         </ul>
       </template>
@@ -34,39 +33,52 @@
           <li v-for="p in error.missingPrerequisites" :key="prerequisiteKey(p)" :data-test="`missing-${prerequisiteKey(p)}`">{{ prerequisiteLabel(p) }}<span v-if="!isEmptyStepPrerequisite(p)" class="hint"> ({{ p.stepTitle }})</span></li>
         </ul>
       </template>
-      <button v-else-if="error.status !== 404" type="button" class="retry-button" data-test="retry" @click="load">{{ t('common.retry') }}</button>
-    </div>
+      <template v-if="error.status !== 403 && error.status !== 404" #actions>
+        <UiButton variant="secondary" data-test="retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
 
     <template v-else-if="exam">
       <header class="course-header">
         <p class="course-step">{{ t('exam.kicker') }}</p>
-        <h1 data-test="exam-heading">{{ exam.courseTitle }}</h1>
+        <div class="course-title-row">
+          <h1 data-test="exam-heading" lang="en">{{ exam.courseTitle }}</h1>
+          <EnglishContentBadge />
+        </div>
         <p class="hint">
-          {{ tn('exam.intro', exam.questions.length, { threshold: exam.passThresholdPercent }) }}
+          {{ tn('exam.intro', exam.questions.length, { threshold: formatPercent(exam.passThresholdPercent) }) }}
         </p>
         <p v-if="!result && retryRuleLabel(history)" class="hint" data-test="exam-retry-rule">{{ retryRuleLabel(history) }}</p>
         <p v-if="exam.questionBankSize > exam.questions.length" class="hint" data-test="exam-bank">
           {{ t('exam.bank', { bank: exam.questionBankSize }) }}
         </p>
-        <p v-if="reloaded && !result" class="alert" role="status" data-test="exam-reloaded">{{ t('exam.reloaded') }}</p>
+        <UiAlert v-if="reloaded && !result" tone="info"><span data-test="exam-reloaded">{{ t('exam.reloaded') }}</span></UiAlert>
         <p v-if="history?.attempts" class="hint" data-test="exam-history">
           <span data-test="exam-attempts">{{ attemptsSummary(history) }}</span>
           <template v-if="nextReviewLabel(history)"> · <span data-test="exam-next-review">{{ nextReviewLabel(history) }}</span></template>
         </p>
-        <p v-if="!result && missedFirst" class="hint" data-test="exam-missed-first">
-          {{ t('exam.missedFirst') }}
-        </p>
+        <template v-if="!result && history?.attempts">
+          <p v-if="exam.recalledQuestions > 0" class="hint" data-test="exam-recalled-questions">
+            {{ tn('exam.recalledQuestions', exam.recalledQuestions) }}
+          </p>
+          <p v-if="exam.repeatedQuestions > 0" class="hint" data-test="exam-repeated-questions">
+            {{ tn('exam.repeatedQuestions', exam.repeatedQuestions) }}
+          </p>
+          <p v-else-if="!(exam.recalledQuestions > 0)" class="hint" data-test="exam-different-questions">{{ t('exam.differentQuestions') }}</p>
+        </template>
         <ExamAttemptHistory :history="history" />
       </header>
+
+      <p v-if="result && restored" class="hint" role="status" data-test="exam-correction-restored">{{ t('exam.correctionRestored') }}</p>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
         <p class="exam-status" :class="result.passed ? 'exam-status--validated' : 'exam-status--not-validated'" data-test="exam-status">
           {{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
         </p>
         <p class="alert-title exam-score" data-test="exam-score">
-          {{ result.passed ? t('exam.passed') : t('exam.notPassed') }} — {{ result.correct }}/{{ result.total }} ({{ result.scorePercent }}%)
+          {{ t('exam.score', { outcome: result.passed ? t('exam.passed') : t('exam.notPassed'), correct: result.correct, total: result.total, score: formatPercent(result.scorePercent) }) }}
         </p>
-        <p class="hint" data-test="exam-threshold">{{ t('exam.threshold', { threshold: result.passThresholdPercent }) }}</p>
+        <p class="hint" data-test="exam-threshold">{{ t('exam.threshold', { threshold: formatPercent(result.passThresholdPercent) }) }}</p>
         <p data-test="exam-mistakes">
           {{ mistakes ? tn('exam.mistakes', mistakes) : t('exam.noMistakes') }}
         </p>
@@ -74,7 +86,7 @@
           <p>{{ t('exam.reviewSectionsTitle') }}</p>
           <ul>
             <li v-for="s in reviewSections" :key="s.order" :data-test="`review-${s.order}`">
-              <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(s.order) } }">{{ t('exam.reviewSectionItem', { order: s.order, title: s.title }) }}</RouterLink>
+              <RouterLink :to="correctionSectionRoute(courseId, s.order)" class="course-link">{{ t('exam.reviewSectionItem', { order: s.order, title: s.title }) }}</RouterLink>
               <span class="hint"> ({{ tn('exam.sectionMistakes', s.mistakes) }})</span>
             </li>
           </ul>
@@ -100,17 +112,17 @@
             <span data-test="exam-answered">{{ t('exam.answered', { answered: answeredCount, total: exam.questions.length }) }}</span>
           </p>
           <nav class="exam-nav" :aria-label="t('exam.navLabel')" data-test="exam-nav">
-            <button
+            <UiButton
               v-for="(q, i) in exam.questions"
               :key="q.id"
-              type="button"
+              variant="secondary"
               class="exam-nav-item"
               :class="{ 'exam-nav-item--current': i === current, 'exam-nav-item--answered': isAnswered(q) }"
               :aria-current="i === current ? 'step' : null"
               :aria-label="t('exam.goTo', { number: i + 1 })"
               :data-test="`exam-goto-${i + 1}`"
               @click="goTo(i)"
-            >{{ i + 1 }}</button>
+            >{{ i + 1 }}</UiButton>
           </nav>
         </template>
 
@@ -127,20 +139,20 @@
         </div>
 
         <div v-if="!result" class="section-nav">
-          <button type="button" class="nav-button" data-test="exam-prev" :disabled="current === 0" @click="goTo(current - 1)">← {{ t('exam.previous') }}</button>
-          <button v-if="!isLast" type="button" class="nav-button" data-test="exam-next" @click="goTo(current + 1)">{{ t('exam.next') }} →</button>
+          <UiButton variant="secondary" data-test="exam-prev" :disabled="current === 0" @click="goTo(current - 1)">← {{ t('exam.previous') }}</UiButton>
+          <UiButton v-if="!isLast" variant="secondary" data-test="exam-next" @click="goTo(current + 1)">{{ t('exam.next') }} →</UiButton>
         </div>
 
-        <div v-if="submitError" class="alert" role="alert" data-test="submit-error">{{ submitError }}</div>
+        <UiAlert v-if="submitError" tone="error"><span data-test="submit-error">{{ submitError }}</span></UiAlert>
 
-        <button v-if="!result && (isLast || allAnswered)" type="submit" :disabled="submitting" data-test="exam-submit">
+        <UiButton v-if="!result && (isLast || allAnswered)" type="submit" block class="exam-submit" :disabled="submitting" data-test="exam-submit">
           {{ submitting ? t('exam.checking') : t('exam.submit') }}
-        </button>
+        </UiButton>
       </form>
 
       <div v-if="result" class="section-nav">
-        <button v-if="!result.passed" type="button" class="nav-button" data-test="exam-retry" :disabled="retryBlocked" @click="retry">{{ t('exam.retry') }}</button>
-        <RouterLink :to="{ name: 'roadmap' }" data-test="exam-to-roadmap">{{ t('common.backToRoadmap') }}</RouterLink>
+        <UiButton v-if="!result.passed" data-test="exam-retry" :disabled="retryBlocked" @click="retry">{{ t('exam.retry') }}</UiButton>
+        <RouterLink :to="{ name: 'roadmap' }" class="back-link" data-test="exam-to-roadmap">{{ t('common.backToRoadmap') }}</RouterLink>
       </div>
     </template>
   </section>
@@ -148,23 +160,33 @@
 
 <script setup>
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import * as api from '../services/api'
+import { clearCorrection, readCorrection, saveCorrection } from '../examCorrections'
+import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import {
-  attemptsSummary, formatDay, isEmptyStepPrerequisite, mistakesCount, nextReviewLabel, prerequisiteKey,
+  attemptsSummary, correctionSectionRoute, formatDay, isEmptyStepPrerequisite, mistakesCount, nextReviewLabel, prerequisiteKey,
   prerequisiteLabel, retryRuleLabel, retryWaitLabel, retryWaitMs, sectionsToReview
 } from '../components/statuses'
 import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
-import { t, tn } from '../i18n'
+import EnglishContentBadge from '../components/EnglishContentBadge.vue'
+import { formatPercent, t, tn } from '../i18n'
+import '../examMessages'
 import ExamChoiceQuestion from '../components/ExamChoiceQuestion.vue'
 import ExamShortAnswerQuestion from '../components/ExamShortAnswerQuestion.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
 
-// Message du serveur pour un cours sans examen (comparé, jamais affiché tel quel).
+// Cours sans examen : code de l'API (story #117) ; ancien serveur sans code : son message (comparé, jamais affiché).
+const EXAM_NOT_FOUND_CODE = 'EXAM_NOT_FOUND'
 const EXAM_NOT_FOUND = 'Exam not found.'
+const isNoExam = (e) => e?.status === 404 && (e.code === EXAM_NOT_FOUND_CODE || (!e.code && e.message === EXAM_NOT_FOUND))
 
 const route = useRoute()
+const router = useRouter()
 const roadmap = useRoadmapStore()
+const auth = useAuthStore()
 
 const courseId = computed(() => route.params.courseId)
 const exam = ref(null)
@@ -174,6 +196,8 @@ const answers = reactive({})
 const result = ref(null)
 const submitting = ref(false)
 const submitError = ref(null)
+// Story #27 : correction conservée réaffichée au retour d'une section du cours (`?correction=1`).
+const restored = ref(false)
 // Examen rechargé parce que l'envoi ne correspondait plus au dernier tirage (409 : autre onglet, déjà corrigé).
 const reloaded = ref(false)
 // Story #23 : examen échoué il y a moins que le délai configuré (429) : {retryAvailableAt, history}.
@@ -204,14 +228,9 @@ onUnmounted(stopTicker)
 const retryBlocked = computed(() => retryWaitMs(result.value?.history?.retryAvailableAt, now.value) > 0)
 
 const errorTitle = computed(() =>
-  error.value?.status === 404 && error.value.message === EXAM_NOT_FOUND ? t('exam.noExam') : error.value?.message)
+  isNoExam(error.value) ? t('exam.noExam') : error.value?.message)
 // Historique des tentatives : celui de la correction (tentative comprise) sinon celui servi avec l'examen.
 const history = computed(() => result.value?.history ?? exam.value?.history ?? null)
-// Une tentative précédente a des erreurs : ces questions sont reposées en premier (ordre choisi par l'API).
-const missedFirst = computed(() => {
-  const last = exam.value?.history?.recent?.[0]
-  return Boolean(last && last.correct < last.total)
-})
 
 // Story #38 : question affichée (index dans exam.questions) avant l'envoi.
 const current = ref(0)
@@ -253,6 +272,21 @@ async function load({ afterConflict = false } = {}) {
   cooldown.value = null
   stopTicker()
   reset()
+  restored.value = false
+  // Story #27 : retour depuis une section du cours => la correction conservée, sans nouveau tirage : celle de
+  // l'onglet (sans requête), sinon (story #113 : autre onglet, navigateur rouvert) celle enregistrée par le serveur.
+  const wanted = route.query.correction === '1' && !afterConflict
+  let saved = wanted ? readCorrection(auth.user?.id, courseId.value) : null
+  if (wanted && !saved) saved = await serverCorrection()
+  if (saved) {
+    exam.value = saved.exam
+    Object.assign(answers, saved.answers)
+    result.value = saved.result
+    restored.value = true
+    loading.value = false
+    if (!saved.result.passed && retryWaitMs(saved.result.history?.retryAvailableAt, Date.now())) startTicker()
+    return
+  }
   try {
     exam.value = await api.getExam(courseId.value)
   } catch (e) {
@@ -269,6 +303,19 @@ async function load({ afterConflict = false } = {}) {
   }
 }
 
+// Correction de la dernière tentative enregistrée par le serveur ; null si aucune (404) ou en cas d'erreur : l'examen
+// est alors chargé normalement.
+async function serverCorrection() {
+  try {
+    const saved = await api.getLatestExamCorrection(courseId.value)
+    if (!saved?.exam?.questions || !Array.isArray(saved?.result?.corrections)) return null
+    saveCorrection(auth.user?.id, courseId.value, saved)
+    return { exam: saved.exam, answers: saved.answers ?? {}, result: saved.result }
+  } catch {
+    return null
+  }
+}
+
 async function submit() {
   submitError.value = null
   const missing = exam.value.questions.findIndex((q) => !isAnswered(q))
@@ -281,6 +328,7 @@ async function submit() {
   submitting.value = true
   try {
     result.value = await api.submitExam(courseId.value, { ...answers })
+    saveCorrection(auth.user?.id, courseId.value, { exam: exam.value, answers: { ...answers }, result: result.value })
     // Cours validé : statuts et modules débloqués à jour sur la roadmap.
     if (result.value.passed) await roadmap.load()
     else if (result.value.history?.retryAvailableAt) startTicker()
@@ -307,7 +355,13 @@ async function submit() {
 }
 
 // Nouvelle tentative : l'examen est rechargé (nouveau tirage dans la banque, questions ratées en premier).
-function retry() {
+// La correction conservée est oubliée : elle ne doit pas réapparaître à la place du nouvel examen.
+async function retry() {
+  clearCorrection(auth.user?.id, courseId.value)
+  if (route.query.correction) {
+    const { correction: _ignored, ...query } = route.query
+    await router.replace({ query })
+  }
   load()
 }
 

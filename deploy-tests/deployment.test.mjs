@@ -66,9 +66,12 @@ function commonComposeChecks(file) {
   const healthcheck = mongo.healthcheck.test.join(' ')
   assert.match(healthcheck, /command -v mongosh/)
   assert.match(healthcheck, /mongo --quiet/)
-  assert.equal(backend.build.context, './backend')
+  // story #115 : contexte = racine (bibliothèque prose-markdown + backend, .dockerignore en liste blanche)
+  assert.equal(backend.build.context, '.')
+  assert.equal(backend.build.dockerfile, 'backend/Dockerfile')
   assert.equal(web.build.context, './frontend')
   assert.ok('BASE_HREF' in web.build.args)
+  assert.ok('STYLEGUIDE' in web.build.args, 'page de référence /styleguide : choix explicite (story #119)')
   // Ordre de démarrage : mongo sain -> backend sain -> web.
   assert.equal(backend.depends_on.mongo.condition, 'service_healthy')
   assert.equal(web.depends_on.backend.condition, 'service_healthy')
@@ -99,6 +102,7 @@ function commonComposeChecks(file) {
   assert.ok('proxy-secret' in config.volumes)
   assert.equal(backend.ports, undefined, 'backend joignable seulement par Nginx')
   assert.equal(env.REGISTER_SHARED_MAX_ATTEMPTS, '200')
+  assert.equal(env.REGISTER_NEW_VISITORS_MAX_ATTEMPTS, '30')
   assert.equal(env.REGISTER_POW_ADAPTIVE_THRESHOLD, '50')
   return config
 }
@@ -108,6 +112,8 @@ describe('docker compose', () => {
     const { services } = commonComposeChecks('docker-compose.yml')
     const env = environmentOf(services.web)
     assert.equal(env.TLS_ENABLED, 'true')
+    // story #119 : la page de référence de la charte n'est jamais construite pour la recette/production
+    assert.equal(services.web.build.args.STYLEGUIDE, 'false')
     assert.equal(env.TLS_HSTS, 'auto', 'HSTS seulement avec un certificat de confiance')
     assert.equal(env.TLS_HSTS_MAX_AGE, '31536000')
     assert.equal(env.TLS_WATCH_INTERVAL, '60', 'certificat remplacé => rechargement automatique')
@@ -189,6 +195,10 @@ describe('docker compose', () => {
       assert.equal(env.MAIL_VOLUME_WINDOW, 'PT1H')
       assert.equal(env.MAIL_ALERT_TO, '')
       assert.equal(env.MAIL_ALERT_WEBHOOK_URL, '', 'canal indépendant du SMTP, vide par défaut (aucun secret)')
+      assert.equal(env.MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS, '8', 'alerte webhook renvoyée (story #96)')
+      assert.equal(env.MAIL_ALERT_WEBHOOK_RETRY_DELAY, 'PT1M')
+      assert.equal(env.UNVERIFIED_ACCOUNTS_MAX, '1000', 'plafond global des comptes en attente (story #96)')
+      assert.equal(env.UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE, 'PT1H', 'plus ancien compte en attente remplacé (story #104)')
     }
     assert.equal(devpilot({ MAIL_ALERT_TO: 'ops@example.org' }).MAIL_ALERT_TO, 'ops@example.org')
     for (const env of [recette, devpilot]) {
@@ -204,6 +214,8 @@ describe('docker compose', () => {
     assert.deepEqual(services.web.expose, ['8080'])
     assert.equal(environmentOf(services.web).TLS_ENABLED, 'false')
     assert.equal(services.web.build.args.BASE_HREF, '/test/learn-ai/')
+    // story #119 : page de référence de la charte servie sur l'environnement de test
+    assert.equal(services.web.build.args.STYLEGUIDE, 'true')
     // Derrière le proxy amont de l'environnement de test (web n'est joignable que par lui) : adresse réelle
     // lue dans X-Forwarded-For, donc limite d'inscription par visiteur, à sa valeur normale.
     assert.equal(environmentOf(services.web).TRUSTED_PROXIES, '10.0.0.0/8 172.16.0.0/12 192.168.0.0/16')
@@ -223,8 +235,10 @@ describe('Dockerfiles multi-stage', () => {
       assert.match(dockerfile, /^FROM \S+ AS build$/m)
       assert.match(dockerfile, /COPY --from=build /)
       assert.match(dockerfile, /^HEALTHCHECK /m)
-      const ignore = read(`${dir}/.dockerignore`)
-      assert.match(ignore, dir === 'backend' ? /target/ : /node_modules/)
+      // backend : contexte = racine du dépôt (story #115), .dockerignore racine en liste blanche
+      const ignore = read(dir === 'backend' ? '.dockerignore' : `${dir}/.dockerignore`)
+      if (dir === 'backend') assert.match(ignore, /^\*$/m)
+      else assert.match(ignore, /node_modules/)
     })
   }
 
@@ -240,6 +254,9 @@ describe('Dockerfiles multi-stage', () => {
     assert.match(dockerfile, /apk add --no-cache openssl ca-certificates/)
     assert.match(dockerfile, /\/var\/www\/acme/)
     assert.match(dockerfile, /ARG BASE_HREF=\//)
+    // story #119 : /styleguide absente par défaut (production), incluse seulement si STYLEGUIDE=true
+    assert.match(dockerfile, /ARG STYLEGUIDE=false/)
+    assert.match(dockerfile, /STYLEGUIDE="\$STYLEGUIDE" npm run build/)
   })
 
   test("l'image acme part d'une version épinglée de certbot et lance le script de renouvellement", () => {

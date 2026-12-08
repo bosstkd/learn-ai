@@ -13,7 +13,8 @@ Commandes :
                               clé et chaque flashcard rédigée ; inscrits dans « humanConfirmations ») ; avec
                               plusieurs cours, --sheet désigne un DOSSIER de fiches
   check [--require-human] [--strict-triage]
-                              code 1 si une entrée manque ou n'est plus à jour ; rapport de tri versionné périmé =
+                              code 1 si une entrée manque ou n'est plus à jour ; rapport de tri versionné (ou, story
+                              #105, rapport des difficultés des exemples de code) périmé =
                               avertissement (les tests du backend le régénèrent ; échec avec --strict-triage, CI) ;
                               avec --require-human (diffusion
                               publique), aussi si un cours n'a pas été relu par un humain ou si ses affirmations
@@ -27,7 +28,8 @@ Commandes :
                               backend/src/test/resources/section-link-triage.json, lu sans build, et
                               backend/target/section-link-triage.json s'il existe ; un lien absent du rapport ou
                               modifié depuis est ESTIMÉ ici par les termes communs), --limit N = lot des N éléments
-                              prioritaires
+                              prioritaires ; story #105 : aussi les points clés (kt) et les flashcards rédigées
+                              (card), confirmables un par un ; story #111 : aussi les questions de rappel (recall)
   confirm --sheet FICHE --reviewer NOM [--date AAAA-MM-JJ]
                               (story #103 : FICHE peut aussi être expert-confirmations.md, téléchargée depuis l'écran
                               Admin où l'expert a confirmé les éléments en ligne)
@@ -39,7 +41,9 @@ Commandes :
                               ignoré par git) : empreintes de la version relue, les six points, puis CHAQUE question
                               de l'examen (options, bonne réponse, explication) avec ses cases à cocher, CHAQUE
                               point clé (« ### Key takeaways ») de chaque section avec sa case, CHAQUE flashcard
-                              rédigée avec sa case, et la
+                              rédigée avec sa case, story #105 : la difficulté de pratique de CHAQUE exemple de code
+                              (rapport versionné backend/src/test/resources/practice-difficulty.json) avec une case
+                              par difficulté DÉDUITE (l'expert confirme ou annote difficulty=), et la
                               commande « record --kind human » à lancer une fois la relecture faite ; --pending :
                               seulement les cours sans relecture humaine à jour
 
@@ -90,20 +94,53 @@ QUESTION_CHECKS = [
 # Story #94 : chaque point clé (encadré « ### Key takeaways » de chaque section) est relu un par un.
 TAKEAWAY_CHECK = "Exact, consistent with the section, and worth remembering on its own"
 TAKEAWAYS_HEADING = "### Key takeaways"
+# Story #41 : résumé de la leçon (3 à 5 points) dans le préambule du cours, relu point par point dans la fiche.
+SUMMARY_HEADING = "### Lesson summary"
+SUMMARY_CHECK = ("essential idea of the whole lesson, correct, consistent with the sections and with the exam, "
+                 "in British English")
 # Story #98 : flashcards rédigées (backend/src/main/resources/flashcards/<courseId>.json), relues une par une.
 FLASHCARD_CHECK = "Correct, answerable from the course, the back answers the front exactly, in British English"
+# Story #110 : banque de RAPPEL de fin de section (recall/<courseId>.json), séparée de l'examen, relue avec le cours.
+RECALL_CHECKS = ("Answerable from its section alone (just read by the learner), single correct answer",
+                 "Distinct from every exam question (the exam stays a test on unseen questions)",
+                 "Plausible distractors, no positional option, explanation correct, in British English")
 # Éléments à confirmer un par un par l'expert humain (clés de « humanConfirmations »), dans l'ordre d'affichage.
-CONFIRMATIONS = ("trueFalseStatements", "sectionLinks", "keyTakeaways", "authoredFlashcards")
+CONFIRMATIONS = ("trueFalseStatements", "sectionLinks", "keyTakeaways", "authoredFlashcards", "recallQuestions")
 # Story #39 : la correction d'une question ratée renvoie vers une section du cours.
 SECTION_CHECK = "The linked course section is the one that teaches this notion"
 KINDS = ("human", "ai-assisted")
 # Story #99 : confirmations élément par élément (fiche « sheet --items », commande « confirm »).
-ITEM_KINDS = {"tf": "trueFalseStatements", "link": "sectionLinks"}
+# Story #105 : aussi les points clés (« kt », identifiant s<section>.<n>) et les flashcards rédigées (« card »).
+# Story #111 : aussi chaque question de RAPPEL de fin de section (« recall »).
+ITEM_KINDS = {"tf": "trueFalseStatements", "link": "sectionLinks", "kt": "keyTakeaways", "card": "authoredFlashcards",
+              "recall": "recallQuestions"}
 ITEM_CHECKS = {
     "tf": "Unambiguously true or false, the answer marked correct is right, the explanation is exact",
     "link": SECTION_CHECK,
+    "kt": TAKEAWAY_CHECK,
+    "card": FLASHCARD_CHECK,
+    "recall": "Answerable from its section alone, single correct answer, distinct from the exam, plausible "
+              "distractors, explanation correct, in British English",
 }
-ITEM_TOKEN = re.compile(r"\{(tf|link):([a-z0-9-]+):([A-Za-z0-9_-]+):([0-9a-f]{64})\}")
+ITEM_TOKEN = re.compile(r"\{(tf|link|kt|card|recall):([a-z0-9-]+):([A-Za-z0-9_.-]+):([0-9a-f]{64})\}")
+# Story #105 : difficulté de pratique de chaque exemple de code, écrite par PracticeDifficultyReportTest (versionné) ;
+# la fiche de chaque cours demande à l'expert de confirmer chaque difficulté DÉDUITE (sinon : difficulty=...).
+DIFFICULTY_REPORT = "backend/src/test/resources/practice-difficulty.json"
+DIFFICULTY_CHECK = "otherwise add `difficulty=easy|normal|hard` to the opening line of the block"
+DIFFICULTY_REASONS = {
+    "control-flow": "control flow",
+    "definition": "function or class definition",
+    "nesting": "nesting of two levels or more",
+    "advanced-construct": "decorator, generator, async code or comprehension",
+    "many-structures": "six structures or more",
+    "concept:linear-algebra": "linear algebra notion",
+    "concept:autodiff": "automatic differentiation notion",
+    "concept:probability": "numerically delicate probability notion",
+    "concept:functional": "functional programming notion",
+    "concept:recursion": "recursion",
+}
+NON_PRACTICE_LANGUAGES = {"", "text", "txt", "plaintext", "output"}
+FENCE_INFO = re.compile(r"^\s{0,3}(`{3,}|~{3,})\s*([^\s`{]*)(.*)$")
 # Un relecteur humain est nommé : pas de mention d'une IA (« IA », « AI », « assistée »...).
 AI_MENTION = re.compile(r"\b(IA|AI|assist[ée]e?|assisted|LLM|GPT|Claude)\b", re.IGNORECASE)
 
@@ -206,6 +243,31 @@ def key_takeaways(path):
     return sections
 
 
+def lesson_summary(path):
+    """Points du résumé de leçon (story #41), comme CourseMarkdown.lessonSummary : liste qui suit
+    « ### Lesson summary » dans le préambule (avant la première section « ## »), ligne indentée = suite du point."""
+    points, fence, inside = [], False, False
+    if not path.exists():
+        return points
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```") or line.startswith("~~~"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        if line.startswith("## "):
+            break
+        if line.strip() == SUMMARY_HEADING:
+            inside = True
+        elif inside and line.strip():
+            item = re.match(r"^(?:[-*+]|\d+[.)])\s+(.*)$", line)
+            if item:
+                points.append(item.group(1).strip())
+            elif line[:1].isspace() and points:
+                points[-1] += " " + line.strip()
+    return points
+
+
 CHECKBOX = re.compile(r"^- \[( |x|X)\] ")
 
 
@@ -216,6 +278,46 @@ def checkbox_lines(text):
 
 def text_sha256(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def takeaway_sha256(title, point):
+    """Empreinte d'un point clé (story #105, même calcul que CourseReviewRegisterTest.keyTakeawaySha256)."""
+    return text_sha256("key-takeaway\n" + title + "\n" + point)
+
+
+def card_sha256(card):
+    """Empreinte d'une flashcard rédigée (story #105, même calcul que CourseReviewRegisterTest.authoredCardSha256)."""
+    return text_sha256("authored-flashcard\n" + card["front"] + "\n" + card["back"] + "\n"
+                       + (card.get("explanation") or ""))
+
+
+def recall_sha256(q):
+    """Empreinte d'une question de rappel (story #111, même calcul que CourseReviews.recallSha256) : section, type,
+    énoncé, options (« id) label », aucune pour un vrai/faux), réponse juste, explication."""
+    kind = q.get("type") or "CHOICE"
+    options = [] if kind == "TRUE_FALSE" else [f"{o['id']}) {o['label']}" for o in q.get("options") or []]
+    return text_sha256("recall-question\n" + str(q.get("section")) + "\n" + kind + "\n" + q["prompt"] + "\n"
+                       + "\n".join(options) + "\n" + q["correctOptionId"] + "\n" + q["explanation"])
+
+
+def code_examples(path):
+    """(langage, lignes non vides) de chaque exemple de code à pratiquer, comme CourseMarkdown.codeExamples."""
+    examples, fence, language, code = [], None, None, []
+    if not path.exists():
+        return examples
+    for line in path.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"):
+        match = FENCE_INFO.match(line)
+        if fence is not None and match and match.group(2) == "" and match.group(3).strip() == "" \
+                and match.group(1)[0] == fence[0] and len(match.group(1)) >= len(fence):
+            if language not in NON_PRACTICE_LANGUAGES:
+                examples.append((language, code))
+            fence = None
+        elif fence is not None:
+            if line.strip():
+                code.append(line)
+        elif match:
+            fence, language, code = match.group(1), match.group(2).lower(), []
+    return examples
 
 
 def item_sha256(kind, question, titles):
@@ -252,6 +354,7 @@ class Register:
         self.courses = self.root / "backend/src/main/resources/courses"
         self.exams = self.root / "backend/src/main/resources/exams"
         self.flashcards = self.root / "backend/src/main/resources/flashcards"
+        self.recall = self.root / "backend/src/main/resources/recall"
         self.file = self.root / "backend/src/main/resources/course-reviews.json"
         self.data = json.loads(self.file.read_text(encoding="utf-8"))
 
@@ -270,16 +373,26 @@ class Register:
             return None, []
         return sha256(path), json.loads(path.read_text(encoding="utf-8")).get("cards", [])
 
+    def recall_bank(self, course_id):
+        """(empreinte, questions) de la banque de rappel du cours (story #110) ; (None, []) sans fichier."""
+        path = self.recall / f"{course_id}.json"
+        if not path.exists():
+            return None, []
+        return sha256(path), json.loads(path.read_text(encoding="utf-8")).get("questions", [])
+
     def state(self, course_id):
         entry = self.data["courses"].get(course_id)
         if entry is None:
             return "missing", None
         course, exam, questions = self.current(course_id)
         cards_sha, cards = self.authored(course_id)
+        recall_sha, recall = self.recall_bank(course_id)
         up_to_date = (entry.get("courseSha256") == course and entry.get("examSha256") == exam
                       and sorted(entry.get("examQuestionsReviewed", [])) == sorted(questions)
                       and entry.get("flashcardsSha256") == cards_sha
-                      and sorted(entry.get("flashcardsReviewed", [])) == sorted(c["id"] for c in cards))
+                      and sorted(entry.get("flashcardsReviewed", [])) == sorted(c["id"] for c in cards)
+                      and entry.get("recallSha256") == recall_sha
+                      and sorted(entry.get("recallQuestionsReviewed", [])) == sorted(q["id"] for q in recall))
         return ("up-to-date" if up_to_date else "stale"), entry.get("reviewerKind", "?")
 
     def exam(self, course_id):
@@ -296,10 +409,13 @@ class Register:
             "keyTakeaways": [f"s{number}.{index}" for number, (_, points) in enumerate(takeaways, 1)
                              for index in range(1, len(points) + 1)],
             "authoredFlashcards": [c["id"] for c in self.authored(course_id)[1]],
+            "recallQuestions": [q["id"] for q in self.recall_bank(course_id)[1]],
         }
 
     def items(self, course_id):
-        """Éléments confirmables un par un (story #99) : {(kind, questionId): (empreinte, question)}."""
+        """Éléments confirmables un par un (story #99) : {(kind, identifiant): (empreinte, élément)} ; story #105 :
+        aussi les points clés (« kt », s<section>.<n>, élément {section, title, point}) et les flashcards rédigées
+        (« card », élément = la carte)."""
         titles = section_titles(self.courses / f"{course_id}.md")
         found = {}
         for q in self.exam(course_id)["questions"]:
@@ -307,6 +423,14 @@ class Register:
                 found[("tf", q["id"])] = (item_sha256("tf", q, titles), q)
             if q.get("section") is not None:
                 found[("link", q["id"])] = (item_sha256("link", q, titles), q)
+        for number, (title, points) in enumerate(key_takeaways(self.courses / f"{course_id}.md"), 1):
+            for index, point in enumerate(points, 1):
+                found[("kt", f"s{number}.{index}")] = (takeaway_sha256(title, point),
+                                                       {"section": number, "title": title, "point": point})
+        for card in self.authored(course_id)[1]:
+            found[("card", card["id"])] = (card_sha256(card), card)
+        for q in self.recall_bank(course_id)[1]:
+            found[("recall", q["id"])] = (recall_sha256(q), q)
         return found
 
     def unconfirmed(self, course_id):
@@ -377,6 +501,31 @@ class Register:
         return [f"{course_id}/{qid}" for course_id in self.course_ids() for kind, qid in self.items(course_id)
                 if kind == "link" and (course_id, qid) not in covered]
 
+    def practice_examples(self, course_id):
+        """Story #105 : exemples de code du cours avec leur difficulté d'après le rapport versionné
+        (PracticeDifficultyReportTest) : [(rang, langage, première ligne, entrée du rapport ou None)] ; None = exemple
+        que le rapport ne couvre pas (contenu modifié depuis : relancer les tests du backend)."""
+        report_path = self.root / DIFFICULTY_REPORT
+        entries = []
+        if report_path.exists():
+            try:
+                course = json.loads(report_path.read_text(encoding="utf-8")).get("courses", {}).get(course_id) or {}
+                entries = list(course.get("examples", []))
+            except (ValueError, AttributeError):
+                entries = []
+        found = []
+        for rank, (language, code) in enumerate(code_examples(self.courses / f"{course_id}.md"), 1):
+            sha = text_sha256("\n".join(code))
+            entry = next((e for e in entries if e.get("codeSha256") == sha and e.get("language") == language), None)
+            if entry is not None:
+                entries.remove(entry)
+            found.append((rank, language, code[0].strip() if code else "", entry))
+        return found
+
+    def uncovered_examples(self, course_id):
+        """Rangs des exemples de code que le rapport des difficultés ne couvre pas (story #105)."""
+        return [rank for rank, _, _, entry in self.practice_examples(course_id) if entry is None]
+
     def items_sheet(self, course_ids, triage=None, limit=None):
         """Fiche unique (story #99) des affirmations vrai/faux et des liens question -> section pas encore
         confirmés : une case par élément, avec son empreinte ; cochez ce que vous avez vérifié (partiel possible).
@@ -398,9 +547,17 @@ class Register:
                 pending.append(((0, ratio), course_rank, course_id, "link", qid))
             for qid in left["trueFalseStatements"]:
                 pending.append(((1, 0), course_rank, course_id, "tf", qid))
+            for qid in left["keyTakeaways"]:
+                pending.append(((2, 0), course_rank, course_id, "kt", qid))
+            for qid in left["authoredFlashcards"]:
+                pending.append(((3, 0), course_rank, course_id, "card", qid))
+            for qid in left["recallQuestions"]:
+                pending.append(((4, 0), course_rank, course_id, "recall", qid))
         pending.sort(key=lambda p: (p[0], p[1]))
         selected = pending[:limit] if limit else pending
-        lines = ["# Review sheet: true/false statements and question-to-section links", "",
+        lines = ["# Review sheet: items awaiting a human confirmation", "",
+                 "True/false statements, question-to-section links, key takeaways, authored flashcards and",
+                 "end-of-section recall questions.", "",
                  "Tick `- [x]` each item you have checked; leave the others unticked (they stay pending).",
                  "Each box carries the fingerprint of the item: if the item changes, its confirmation is no longer",
                  "valid and it comes back here. Record the ticked items with:", "",
@@ -419,7 +576,26 @@ class Register:
             lines += [f"## {course_id}", ""]
             for _, _, _, kind, qid in mine:
                 sha, q = items[(kind, qid)]
-                if kind == "tf":
+                if kind == "recall":
+                    order = q.get("section")
+                    title = titles[order - 1] if order and 0 < order <= len(titles) else "MISSING SECTION"
+                    lines += [f"### Recall question `{qid}` (section {order}. {title})", "", f"Question: {q['prompt']}", ""]
+                    if q.get("type") == "TRUE_FALSE":
+                        lines += [f"True or false. Correct answer: **{q['correctOptionId'].capitalize()}**", ""]
+                    else:
+                        for o in q.get("options") or []:
+                            mark = "**correct**" if o["id"] == q["correctOptionId"] else "distractor"
+                            lines.append(f"- {o['id']}) {o['label']} ({mark})")
+                        lines.append("")
+                    lines += [f"Explanation: {q['explanation']}", ""]
+                elif kind == "kt":
+                    lines += [f"### Key takeaway `{qid}` (section {q['section']}. {q['title']})", "",
+                              f"Point: {q['point']}", ""]
+                elif kind == "card":
+                    lines += [f"### Authored flashcard `{qid}`", "", f"Front: {q['front']}", "", f"Back: {q['back']}", ""]
+                    if q.get("explanation"):
+                        lines += [f"Explanation: {q['explanation']}", ""]
+                elif kind == "tf":
                     lines += [f"### True/false `{qid}`", "", f"Statement: {q['prompt']}", "",
                               f"Correct answer: **{q['correctOptionId'].capitalize()}**", "",
                               f"Explanation: {q['explanation']}", ""]
@@ -445,8 +621,8 @@ class Register:
         header = f"{len(selected)} item(s) awaiting a human confirmation"
         if len(selected) < len(pending):
             header += f" in this sheet ({len(pending)} in total)"
-        lines.insert(2, header + ".")
-        lines.insert(3, "")
+        lines.insert(4, header + ".")
+        lines.insert(5, "")
         return "\n".join(lines)
 
     def confirm_items(self, text, reviewer, date):
@@ -523,7 +699,9 @@ class Register:
         """Fiche remplie par l'expert : version actuelle, aucune case oubliée, toutes les cases de la fiche."""
         course, exam, _ = self.current(course_id)
         cards_sha = self.authored(course_id)[0]
-        if course not in text or exam not in text or (cards_sha is not None and cards_sha not in text):
+        recall_sha = self.recall_bank(course_id)[0]
+        if course not in text or exam not in text or (cards_sha is not None and cards_sha not in text) \
+                or (recall_sha is not None and recall_sha not in text):
             raise SystemExit(f"{course_id}: the sheet is not the one of the current version "
                              "(regenerate it with « sheet » and review again).")
         unticked = [line for line in text.splitlines() if line.startswith("- [ ] ")]
@@ -563,6 +741,11 @@ class Register:
         if kind == "human" and AI_MENTION.search(reviewer):
             raise SystemExit("A human review names the human reviewer (no AI mention in --reviewer).")
         if kind == "human":
+            uncovered = self.uncovered_examples(course_id)
+            if uncovered:
+                raise SystemExit(f"{course_id}: the practice difficulty of code example(s) {uncovered} is not in "
+                                 f"{DIFFICULTY_REPORT}: run the backend tests (mvn -pl backend -am test), regenerate "
+                                 "the sheet and check these difficulties.")
             if sheet is None:
                 raise SystemExit("A human review requires --sheet: the review sheet of the current version, "
                                  "every box ticked (python3 scripts/course-review.py sheet " + course_id + ").")
@@ -592,6 +775,10 @@ class Register:
         if cards_sha is not None:
             self.data["courses"][course_id]["flashcardsSha256"] = cards_sha
             self.data["courses"][course_id]["flashcardsReviewed"] = [c["id"] for c in cards]
+        recall_sha, recall = self.recall_bank(course_id)
+        if recall_sha is not None:
+            self.data["courses"][course_id]["recallSha256"] = recall_sha
+            self.data["courses"][course_id]["recallQuestionsReviewed"] = [q["id"] for q in recall]
         if kind == "human":
             self.data["courses"][course_id]["humanConfirmations"] = self.to_confirm(course_id)
         if item_confirmations:
@@ -616,6 +803,10 @@ class Register:
         if cards_sha is not None:
             lines.append(f"- Authored flashcards: `backend/src/main/resources/flashcards/{course_id}.json` "
                          f"(SHA-256 `{cards_sha}`)")
+        recall_sha, recall = self.recall_bank(course_id)
+        if recall_sha is not None:
+            lines.append(f"- End-of-section recall bank: `backend/src/main/resources/recall/{course_id}.json` "
+                         f"(SHA-256 `{recall_sha}`)")
         lines += [
             f"- Current register entry: {state} ({kind or 'none'})",
             f"- Exam bank: {len(questions)} questions (5 are drawn at each attempt, with at least one short answer and one true/false statement)",
@@ -629,6 +820,11 @@ class Register:
             "",
         ]
         lines += [f"- [ ] {item}: {CHECK_HELP[item]}" for item in CHECKLIST]
+        summary = lesson_summary(self.courses / f"{course_id}.md")
+        lines += ["", "## Lesson summary", "",
+                  f"{len(summary)} points summarise the whole lesson (shown at its end, before the exam, and in the "
+                  f"module of the roadmap). Check each one: {SUMMARY_CHECK}.", ""]
+        lines += [f"- [ ] {point}" for point in summary] or ["- (no lesson summary)"]
         takeaways = key_takeaways(self.courses / f"{course_id}.md")
         count = sum(len(points) for _, points in takeaways)
         lines += ["", "## Key takeaways", "",
@@ -646,6 +842,42 @@ class Register:
                 if card.get("explanation"):
                     lines += [f"Explanation: {card['explanation']}", ""]
                 lines += [f"- [ ] {FLASHCARD_CHECK}", ""]
+        examples = self.practice_examples(course_id)
+        if examples:
+            lines += ["## Code examples: practice difficulty", "",
+                      f"{len(examples)} code examples. Their practice time depends on their difficulty (easy x0.5, "
+                      "normal x1, hard x2). Unless the author declared it, the difficulty is INFERRED by an "
+                      "approximate heuristic (structures and a hand-made list of difficult notions): confirm each "
+                      f"inferred difficulty, {DIFFICULTY_CHECK}.", ""]
+            for rank, language, first, entry in examples:
+                where = f"Example {rank} (`{language}`, {('section ' + str(entry['section']) + ', ') if entry else ''}" \
+                        f"first line: `{first}`)"
+                if entry is None:
+                    lines.append(f"- {where}: not in {DIFFICULTY_REPORT}; run the backend tests and regenerate "
+                                 "this sheet")
+                elif entry.get("declared"):
+                    lines.append(f"- {where}: difficulty **{entry['difficulty']}** declared by the author")
+                else:
+                    reasons = ", ".join(DIFFICULTY_REASONS.get(r, r) for r in entry.get("reasons", [])) \
+                        or "plain code, no structure nor difficult notion"
+                    lines.append(f"- [ ] {where}: inferred difficulty **{entry['difficulty']}** ({reasons}) is "
+                                 f"right; {DIFFICULTY_CHECK}")
+            lines.append("")
+        if recall:
+            lines += ["## End-of-section recall questions", "",
+                      f"{len(recall)} questions asked right after reading a section (never drawn in the exam). "
+                      "Check each one.", ""]
+            for q in recall:
+                title = titles[q["section"] - 1] if 0 < q.get("section", 0) <= len(titles) else "MISSING SECTION"
+                lines += [f"### Recall `{q['id']}` (section {q.get('section')}. {title}): {q['prompt']}", ""]
+                if q.get("type") == "TRUE_FALSE":
+                    lines.append(f"True or false. Correct answer: **{q['correctOptionId'].capitalize()}**")
+                for o in q.get("options") or []:
+                    mark = "**correct**" if o["id"] == q["correctOptionId"] else "distractor"
+                    lines.append(f"- {o['id']}) {o['label']} ({mark})")
+                lines += ["", f"Explanation: {q['explanation']}", ""]
+                lines += [f"- [ ] {item}" for item in RECALL_CHECKS]
+                lines.append("")
         lines += ["## Exam questions", ""]
         for number, q in enumerate(exam["questions"], 1):
             lines += [f"### {number}. `{q['id']}`: {q['prompt']}", ""]
@@ -712,7 +944,7 @@ def main(argv):
     sht = sub.add_parser("sheet")
     sht.add_argument("course_ids", nargs="*")
     sht.add_argument("--out", default=None, help="dossier de sortie (défaut : <dépôt>/review-sheets)")
-    sht.add_argument("--items", action="store_true", help="une seule fiche (items.md) des vrai/faux et liens à confirmer un par un")
+    sht.add_argument("--items", action="store_true", help="une seule fiche (items.md) des vrai/faux, liens, points clés et flashcards rédigées à confirmer un par un")
     sht.add_argument("--triage", default=None,
                      help="rapport de tri des liens (défaut : backend/target/section-link-triage.json puis le "
                           "rapport versionné backend/src/test/resources/section-link-triage.json) : liens les plus "
@@ -797,8 +1029,8 @@ def main(argv):
         elif args.command == "check" and args.require_human and kind != "human":
             problems.append(f"{course_id}: awaiting a human review (current: {kind})")
         elif args.command == "check" and args.require_human and not register.confirmed(course_id):
-            problems.append(f"{course_id}: true/false statements, question-to-section links, key takeaways or "
-                            "authored flashcards not confirmed by the human review (record it again with --sheet)")
+            problems.append(f"{course_id}: true/false statements, question-to-section links, key takeaways, "
+                            "authored flashcards or recall questions not confirmed by the human review (record it again with --sheet)")
     if args.command == "check":
         stale = register.stale_triage()
         if stale:
@@ -811,11 +1043,21 @@ def main(argv):
                 problems.append(message)
             else:
                 print(f"Warning: {message}", file=sys.stderr)
+        # Story #105 : rapport des difficultés des exemples de code (PracticeDifficultyReportTest), même règle.
+        uncovered = [f"{c}#{rank}" for c in register.course_ids() for rank in register.uncovered_examples(c)]
+        if uncovered:
+            message = (f"{DIFFICULTY_REPORT} does not cover {len(uncovered)} code example(s) ({', '.join(uncovered[:5])}"
+                       + (", ..." if len(uncovered) > 5 else "") + "): run the backend tests (mvn -pl backend -am "
+                       "test) to regenerate it, then commit it")
+            if args.strict_triage:
+                problems.append(message)
+            else:
+                print(f"Warning: {message}", file=sys.stderr)
     total = len(register.course_ids())
     print(f"{human}/{total} course(s) reviewed by a human in their current version.")
     print(f"Awaiting a human confirmation: {pending['trueFalseStatements']} true/false statement(s), "
           f"{pending['sectionLinks']} question-to-section link(s), {pending['keyTakeaways']} key takeaway(s), "
-          f"{pending['authoredFlashcards']} authored flashcard(s).")
+          f"{pending['authoredFlashcards']} authored flashcard(s), {pending['recallQuestions']} recall question(s).")
     if args.command == "check":
         for problem in problems:
             print(problem, file=sys.stderr)

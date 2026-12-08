@@ -1,5 +1,12 @@
 # Agents and Tool Use
 
+### Lesson summary
+
+- An agent is a model that decides which actions to take to reach a goal.
+- Tools are described with a name, a description and a parameter schema.
+- The agent loop alternates model calls and tool calls until the task is done.
+- Limit steps, validate tool calls and keep a human in the loop for risky actions.
+
 ## From chatbot to agent
 
 A plain language model only produces text. It cannot read today's weather, query your database or send an

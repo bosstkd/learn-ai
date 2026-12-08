@@ -57,6 +57,9 @@ class ExpertReviewIntegrationTest {
     @Autowired
     private ObjectMapper json;
 
+    @Autowired
+    private RecallFiles recallFiles;
+
     private Cookie expert;
     private Cookie learner;
 
@@ -78,8 +81,8 @@ class ExpertReviewIntegrationTest {
     void theExpertConfirmsItemsOneByOneAndDownloadsTheTickedSheet() throws Exception {
         mvc.perform(get("/api/admin/reviews/items").cookie(learner)).andExpect(status().isForbidden());
         JsonNode all = items("");
-        // aujourd'hui : rien n'est confirmé dans le registre (50 vrai/faux, 300 liens)
-        assertThat(all.get("pending").asInt()).isEqualTo(350);
+        // aujourd'hui : rien n'est confirmé dans le registre (50 vrai/faux, 300 liens, story #111 : 192 rappels)
+        assertThat(all.get("pending").asInt()).isEqualTo(542);
         assertThat(all.get("confirmedOnline").asInt()).isZero();
 
         JsonNode course = items("?courseId=python-basics");
@@ -95,6 +98,22 @@ class ExpertReviewIntegrationTest {
         }
         assertThat(tf).isNotNull();
         assertThat(tf.get("answer").asText()).isIn("true", "false");
+        // Story #111 : chaque question de RAPPEL livrée se confirme elle aussi une par une.
+        JsonNode recall = null;
+        int recallItems = 0;
+        for (JsonNode item : course.get("items")) {
+            if (item.get("kind").asText().equals("recall")) {
+                recall = recall == null ? item : recall;
+                recallItems++;
+            }
+        }
+        assertThat(recallItems).isEqualTo(recallFiles.find("python-basics").size());
+        ExamDefinition.Question first = recallFiles.find("python-basics").get(0);
+        assertThat(recall.get("questionId").asText()).isEqualTo(first.id());
+        assertThat(recall.get("sha256").asText()).isEqualTo(ExpertReviewService.recallSha256(first));
+        assertThat(recall.get("section").asInt()).isEqualTo(first.section());
+        assertThat(recall.get("sectionTitle").asText()).isNotBlank();
+        assertThat(recall.get("explanation").asText()).isEqualTo(first.explanation());
 
         String linkUrl = "/api/admin/reviews/items/link/python-basics/" + link.get("questionId").asText();
         mvc.perform(put(linkUrl).cookie(expert).contentType(MediaType.APPLICATION_JSON)
@@ -106,14 +125,14 @@ class ExpertReviewIntegrationTest {
         mvc.perform(put("/api/admin/reviews/items/link/python-basics/nope").cookie(expert)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"sha256\":\"x\",\"confirmed\":true}"))
                 .andExpect(status().isNotFound());
-        for (JsonNode item : new JsonNode[] {link, tf}) {
+        for (JsonNode item : new JsonNode[] {link, tf, recall}) {
             mvc.perform(put("/api/admin/reviews/items/" + item.get("kind").asText() + "/python-basics/"
                             + item.get("questionId").asText()).cookie(expert).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"sha256\":\"" + item.get("sha256").asText() + "\",\"confirmed\":true}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.confirmation.reviewer").value("expert@example.com"));
         }
-        assertThat(items("").get("confirmedOnline").asInt()).isEqualTo(2);
+        assertThat(items("").get("confirmedOnline").asInt()).isEqualTo(3);
 
         JsonNode download = json.readTree(mvc.perform(get("/api/admin/reviews/sheet").cookie(expert))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -124,7 +143,9 @@ class ExpertReviewIntegrationTest {
         while (token.find()) {
             ticked++;
         }
-        assertThat(ticked).isEqualTo(2);
+        assertThat(ticked).isEqualTo(3);
+        assertThat(sheet).contains("{recall:python-basics:" + recall.get("questionId").asText() + ":"
+                + recall.get("sha256").asText() + "}").contains("Recall question checked: ");
         assertThat(sheet).contains("- [x] ").contains("{link:python-basics:" + link.get("questionId").asText() + ":"
                 + link.get("sha256").asText() + "}").contains("--reviewer \"expert@example.com\"");
 
@@ -132,7 +153,7 @@ class ExpertReviewIntegrationTest {
         mvc.perform(put(linkUrl).cookie(expert).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sha256\":\"" + link.get("sha256").asText() + "\",\"confirmed\":false}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.confirmation").doesNotExist());
-        assertThat(items("").get("confirmedOnline").asInt()).isEqualTo(1);
+        assertThat(items("").get("confirmedOnline").asInt()).isEqualTo(2);
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.learnai.auth;
 
+import com.learnai.error.ApiMessage;
+import com.learnai.error.SuccessCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -62,7 +64,17 @@ public class AuthController {
         ClientAddress address = clientAddresses.of(http);
         registrationLimiter.acquire(address);
         registrationChallenges.verify(request.proof(), address);
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+        // Fuseau du navigateur : facultatif, un en-tête invalide est ignoré (l'inscription n'échoue pas pour lui).
+        java.time.ZoneId zone = parseZone(http.getHeader(com.learnai.user.LearnerTimeZones.HEADER));
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request, zone));
+    }
+
+    private static java.time.ZoneId parseZone(String header) {
+        try {
+            return com.learnai.user.LearnerTimeZones.parse(header).orElse(null);
+        } catch (com.learnai.user.InvalidTimeZoneException e) {
+            return null;
+        }
     }
 
     /** Confirme l'email (jeton du lien reçu) et ouvre la session. 400 si le lien est invalide/expiré. */
@@ -77,11 +89,11 @@ public class AuthController {
      * par adresse IP que l'inscription (les deux déclenchent des emails) : 429 au-delà, que le compte existe ou non.
      */
     @PostMapping("/resend-verification")
-    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request,
-                                                   HttpServletRequest http) {
+    public ResponseEntity<ApiMessage> resendVerification(@Valid @RequestBody ResendVerificationRequest request,
+                                                         HttpServletRequest http) {
         registrationLimiter.acquire(clientAddresses.of(http));
         verification.resend(request.email());
-        return ResponseEntity.accepted().build();
+        return ResponseEntity.accepted().body(ApiMessage.of(SuccessCode.AUTH_VERIFICATION_RESENT));
     }
 
     @PostMapping("/login")
@@ -106,11 +118,11 @@ public class AuthController {
      * 202 (pas d'énumération). Compte dans la même limite par adresse IP que l'inscription et le renvoi de lien.
      */
     @PostMapping("/forgot-password")
-    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
-                                               HttpServletRequest http) {
+    public ResponseEntity<ApiMessage> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
+                                                     HttpServletRequest http) {
         registrationLimiter.acquire(clientAddresses.of(http));
         passwordResets.request(request.email());
-        return ResponseEntity.accepted().build();
+        return ResponseEntity.accepted().body(ApiMessage.of(SuccessCode.AUTH_PASSWORD_RESET_REQUESTED));
     }
 
     /**
@@ -128,6 +140,9 @@ public class AuthController {
     public ResponseEntity<Void> logout(HttpServletRequest http, HttpServletResponse response) {
         sessionService.revoke(cookies.read(http));
         cookies.clear(http, response);
+        // Story #122 : jeton CSRF anonyme posé avec la fin de session ; sinon le cookie restait lié à la session
+        // fermée et la connexion suivante était refusée une fois (403 X-CSRF-Rejected) puis rejouée.
+        csrfTokens.rotate(null, http, response);
         return ResponseEntity.noContent().build();
     }
 
@@ -140,6 +155,7 @@ public class AuthController {
                                           HttpServletResponse response) {
         sessionService.revokeAll(userId);
         cookies.clear(http, response);
+        csrfTokens.rotate(null, http, response);
         return ResponseEntity.noContent().build();
     }
 

@@ -23,6 +23,15 @@
     </properties>
 
     <dependencies>
+        <!-- Story #115 : découpage Markdown commun (ProseMarkdown) au contrôle de langue EnglishText (code PRINCIPAL :
+             appliqué aussi aux cours modifiés en ligne) et au projet content-check : artefact de la bibliothèque
+             autonome ../prose-markdown, construite dans le réacteur racine (mvn -pl backend -am ..., aucune
+             installation préalable) ; l'image Docker (contexte = racine du dépôt) la construit avant le backend. -->
+        <dependency>
+            <groupId>com.learnai</groupId>
+            <artifactId>learn-ai-prose-markdown</artifactId>
+            <version>1.0.0</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -106,27 +115,4 @@
         </plugins>
     </build>
 
-    <profiles>
-        <!-- Découpage Markdown commun (ProseMarkdown) au test de langue (EnglishText) et au projet content-check :
-             artefact de la bibliothèque autonome ../prose-markdown, construite dans le réacteur racine (depuis la racine :
-             mvn -pl backend -am test, aucune installation préalable),
-             dépendance de TEST seulement (absente du jar livré). Inactif avec -Dmaven.test.skip=true (image Docker :
-             contexte de construction = backend/ seul, tests non compilés). -->
-        <profile>
-            <id>language-tests</id>
-            <activation>
-                <property>
-                    <name>!maven.test.skip</name>
-                </property>
-            </activation>
-            <dependencies>
-                <dependency>
-                    <groupId>com.learnai</groupId>
-                    <artifactId>learn-ai-prose-markdown</artifactId>
-                    <version>1.0.0</version>
-                    <scope>test</scope>
-                </dependency>
-            </dependencies>
-        </profile>
-    </profiles>
 </project>

@@ -21,12 +21,14 @@ public class LearnerProgressController {
 
     /**
      * Enregistre la section ouverte {@code {section}} comme dernière section du cours et la marque lue
-     * (idempotent) ; 400 si {@code section} absent ou &lt; 1, 403/404 comme la lecture du cours, 404
+     * (idempotent) avec le défilement dans la section ({@code scroll} 0..100, story #110) et l'ancre de lecture
+     * ({@code block}/{@code blockKey}/{@code blockOffset}, story #112) ; 400 si {@code section}
+     * absent ou &lt; 1 ou {@code scroll}/{@code blockOffset} hors 0..100, {@code block} hors 0..10000, {@code blockKey} pas 8 hex, 403/404 comme la lecture du cours, 404
      * {@code Section not found.} si le cours n'a pas cette section.
      */
     @PutMapping("/{courseId}")
     public CourseResume recordSection(@AuthenticationPrincipal String userId, @PathVariable String courseId,
                                       @Valid @RequestBody SectionVisit visit) {
-        return progressService.recordSection(userId, courseId, visit.section());
+        return progressService.recordSection(userId, courseId, visit.section(), visit.scroll(), visit.anchor());
     }
 }

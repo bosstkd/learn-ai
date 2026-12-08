@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap, sampleRoadmaps } from './helpers'
+import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRecall, sampleRecallResult, sampleRoadmap, sampleRoadmaps, settle } from './helpers'
 
 
 /**
@@ -8,10 +8,14 @@ import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRoadmap, sampleRoad
  * (PUT /api/progress/{id} {section}, story #25), qui renvoie les sections lues cumulées et commence un cours
  * disponible, et la roadmap (rechargée quand le cours vient d'être commencé).
  */
-function serveCourse(fetchMock, course = sampleCourse()) {
+function serveCourse(fetchMock, course = sampleCourse(), recall = null) {
   const read = new Set(course.readSections ?? [])
   let status = course.status
   fetchMock.mockImplementation((url, options = {}) => {
+    // Question de rappel de fin de section (story #56) : aucune par défaut (404).
+    if (/\/recall(\/skip)?$/.test(url)) {
+      return recall ? recall(url, options) : jsonResponse(404, { message: 'No recall question for this section.', errors: {} })
+    }
     if (/\/api\/progress\//.test(url)) {
       const section = JSON.parse(options.body).section
       read.add(section)
@@ -56,6 +60,24 @@ describe('CourseView', () => {
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/courses/python-basics')
     expect(options.credentials).toBe('same-origin')
+  })
+
+  it('offers a way back to the exam correction when opened from it (story #27)', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse('/courses/python-basics?section=2&from=exam')
+
+    const back = wrapper.get('[data-test="back-to-correction"]')
+    expect(back.text()).toBe('← Back to my exam correction')
+    expect(back.attributes('href')).toBe('/courses/python-basics/exam?correction=1')
+  })
+
+  it('offers no way back to a correction when the course is opened normally', async () => {
+    loginAs()
+    serveCourse(fetchMock)
+    const { wrapper } = await openCourse()
+
+    expect(wrapper.find('[data-test="back-to-correction"]').exists()).toBe(false)
   })
 
   it('says when a course still awaits a review by a human expert', async () => {
@@ -118,7 +140,7 @@ describe('CourseView', () => {
     await copy.trigger('click')
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith('print("hi")\n')
-    expect(copy.text()).toBe('Copied!')
+    expect(block.get('[data-test="code-copy-status"]').text()).toBe('Copied!')
   })
 
   it('ends each section with its key takeaways box (story #26)', async () => {
@@ -186,11 +208,21 @@ describe('CourseView', () => {
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(true)
     expect(wrapper.get('[data-test="take-exam"]').text()).toContain('Take the exam')
     expect(wrapper.get('[data-test="take-exam"]').attributes('href')).toBe('/courses/python-basics/exam')
+    // Story #41 : résumé de la leçon à la fin du cours, AVANT le lien vers l'examen.
+    const summary = wrapper.get('[data-test="course-end"] [data-test="lesson-summary"]')
+    await vi.waitFor(() => expect(summary.findAll('li')).toHaveLength(3))
+    expect(summary.get('h3').text()).toBe('Lesson summary')
+    expect(summary.get('li strong').text()).toBe('glue')
+    expect(summary.get('[data-test="lesson-summary-intro"]').exists()).toBe(true)
+    const end = wrapper.get('[data-test="course-end"]').element
+    expect(end.querySelector('[data-test="lesson-summary"]')
+      .compareDocumentPosition(end.querySelector('[data-test="take-exam"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     await wrapper.get('[data-test="previous-section"]').trigger('click')
     await flushPromises()
     expect(title()).toBe('Variables')
     expect(wrapper.find('[data-test="course-end"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="lesson-summary"]').exists()).toBe(false)
   })
 
   it('records every section change as the last opened section and marks it read', async () => {
@@ -219,13 +251,153 @@ describe('CourseView', () => {
     expect(progressCalls(fetchMock)).toEqual([['/api/progress/python-basics', 'PUT', 2]])
   })
 
+  it('restores the saved reading position when the course is reopened without a section (story #55)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1, 2, 3], lastSection: 3 }))
+    const { wrapper, router } = await openCourse()
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Functions')
+    expect(wrapper.get('[data-test="toc-3"]').attributes('aria-current')).toBe('step')
+    expect(wrapper.get('[data-test="course-resumed"]').text()).toContain('section 3 of 3')
+    // La position enregistrée n'est pas écrasée par la première section.
+    expect(progressCalls(fetchMock)).toEqual([['/api/progress/python-basics', 'PUT', 3]])
+
+    await wrapper.get('[data-test="restart-course"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.section).toBe('1')
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Why Python')
+    expect(wrapper.find('[data-test="course-resumed"]').exists()).toBe(false)
+    expect(progressCalls(fetchMock).map((c) => c[2])).toEqual([3, 1])
+  })
+
+  it('scrolls back inside the saved section and keeps that scroll position (story #110)', async () => {
+    loginAs()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1, 2], lastSection: 2, lastSectionScroll: 50 }))
+    // Section de 3000 px dont le haut est à 200 px du haut du document, fenêtre de 1000 px (jsdom : 768 par défaut).
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 200, height: 3000 })
+    const { wrapper } = await openCourse()
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 200 + 1000, behavior: 'auto' }))
+    expect(wrapper.get('[data-test="course-scroll-restored"]').text()).toContain('stopped reading')
+    // La réouverture conserve le défilement enregistré (pas de retour en haut côté serveur).
+    const bodies = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    expect(bodies).toEqual([{ section: 2, scroll: 50 }])
+    wrapper.unmount()
+    rect.mockRestore()
+    innerHeight.mockRestore()
+  })
+
+  it('records the scroll position inside the section after a pause in scrolling (story #110)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1] }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=1')
+    vi.useFakeTimers()
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    try {
+      const section = wrapper.get('[data-test="course-section"]').element
+      section.getBoundingClientRect = () => ({ top: -750, height: 2500 })
+      window.dispatchEvent(new Event('scroll'))
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(1000)
+      // Une seule requête par pause de lecture, avec le défilement dans la section (750 / (2500 - 1000) = 50 %).
+      const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+      expect(bodies()).toEqual([{ section: 1 }, { section: 1, scroll: 50 }])
+      // Même position : rien de plus ; quitter la page enregistre la dernière position.
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(bodies()).toHaveLength(2)
+      section.getBoundingClientRect = () => ({ top: -1500, height: 2500 })
+      window.dispatchEvent(new Event('scroll'))
+      wrapper.unmount()
+      expect(bodies()).toEqual([{ section: 1 }, { section: 1, scroll: 50 }, { section: 1, scroll: 100 }])
+    } finally {
+      vi.useRealTimers()
+      innerHeight.mockRestore()
+    }
+  })
+
+  it('restores the reading anchor (same block, same part of it) before the section percentage (story #112)', async () => {
+    loginAs()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    const { blockKey } = await import('../src/components/statuses')
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1, 2], lastSection: 2, lastSectionScroll: 50,
+      lastSectionAnchor: { block: 0, key: null, offset: 40 } }))
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    // Tout élément : haut à 200 px, 3000 px de haut ; le 1er bloc du contenu est donc à 200 px.
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 200, height: 3000 })
+    const { wrapper } = await openCourse()
+    // Ancre : 1er bloc lu à 40 % => 200 + 1200 (et non 200 + 1000 du pourcentage de la section).
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 200 + 1200, behavior: 'auto' }))
+    const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    // La réouverture conserve la position enregistrée, ancre comprise.
+    expect(bodies()).toEqual([{ section: 2, scroll: 50, block: 0, blockOffset: 40 }])
+    // Défilement : l'ancre envoyée nomme le bloc en haut de la fenêtre et son empreinte.
+    rect.mockReturnValue({ top: -300, height: 1000 })
+    vi.useFakeTimers()
+    try {
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(1000)
+    } finally {
+      vi.useRealTimers()
+    }
+    const firstBlock = wrapper.get('[data-test="markdown"]').element.children[0]
+    // (Filtré sur la section 2 : un composant d'un test précédent encore monté écoute aussi le défilement.)
+    expect(bodies().filter((b) => b.section === 2)[1]).toEqual({ section: 2, scroll: 0, block: 0, blockKey: blockKey(firstBlock.textContent), blockOffset: 30 })
+    wrapper.unmount()
+    rect.mockRestore()
+    innerHeight.mockRestore()
+  })
+
+  it('opens another section at its top, without restoring the scroll of the saved one (story #110)', async () => {
+    loginAs()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', lastSection: 3, lastSectionScroll: 40 }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=2')
+    await flushPromises()
+    expect(scrollTo).not.toHaveBeenCalled()
+    wrapper.unmount()
+    expect(wrapper.find('[data-test="course-scroll-restored"]').exists()).toBe(false)
+    const bodies = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    expect(bodies).toEqual([{ section: 2 }])
+  })
+
+  it('prefers the section of the URL to the saved reading position', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', lastSection: 3 }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=2')
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Variables')
+    expect(wrapper.find('[data-test="course-resumed"]').exists()).toBe(false)
+  })
+
+  it('starts at the first section without notice when nothing was saved or the section is gone', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', lastSection: 9 }))
+    const { wrapper } = await openCourse()
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Why Python')
+    expect(wrapper.find('[data-test="course-resumed"]').exists()).toBe(false)
+  })
+
+  it('moving on from the restored section records the new position', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1, 2], lastSection: 2 }))
+    const { wrapper } = await openCourse()
+    await wrapper.get('[data-test="next-section"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="section-title"]').text()).toBe('Functions')
+    expect(wrapper.find('[data-test="course-resumed"]').exists()).toBe(false)
+    expect(progressCalls(fetchMock).map((c) => c[2])).toEqual([2, 3])
+  })
+
   it('keeps showing the section when recording it fails', async () => {
     loginAs()
     fetchMock
       .mockReturnValueOnce(jsonResponse(200, sampleCourse({ status: 'IN_PROGRESS', readSections: [] })))
       .mockReturnValueOnce(jsonResponse(500, { message: 'Boom' }))
     const { wrapper } = await openCourse()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3) // cours, section enregistrée, question de rappel (sans réponse)
     expect(wrapper.get('[data-test="section-title"]').text()).toBe('Why Python')
     expect(wrapper.find('[data-test="toc-read-1"]').exists()).toBe(false)
   })
@@ -320,6 +492,7 @@ describe('CourseView', () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(401, { message: 'Authentication required.', errors: {} }))
     const { router, auth } = await openCourse('/courses/python-basics?section=2')
+    await settle() // page de connexion chargée à la demande (story #120)
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/courses/python-basics?section=2')
     expect(auth.user).toBeNull()
@@ -355,9 +528,10 @@ describe('CourseView', () => {
     serveCourse(fetchMock)
     const { wrapper } = await openCourse()
 
-    expect(fetchMock.mock.calls.map((c) => [c[0], c[1].method])).toEqual([
+    expect(fetchMock.mock.calls.map((c) => [c[0], c[1].method ?? 'GET'])).toEqual([
       ['/api/courses/python-basics', 'GET'],
       ['/api/progress/python-basics', 'PUT'],
+      ['/api/courses/python-basics/sections/1/recall', 'GET'],
       ['/api/roadmap', 'GET']
     ])
     expect(wrapper.find('[data-test="course-heading"]').exists()).toBe(true)
@@ -382,7 +556,8 @@ describe('CourseView', () => {
     loginAs()
     serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }))
     await openCourse()
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/courses/python-basics', '/api/progress/python-basics'])
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/courses/python-basics', '/api/progress/python-basics',
+      '/api/courses/python-basics/sections/1/recall'])
   })
 
   it('keeps showing the course when recording the start fails', async () => {
@@ -396,5 +571,121 @@ describe('CourseView', () => {
     expect(wrapper.find('[data-test="course-heading"]').exists()).toBe(true)
     expect(auth.user).not.toBeNull()
   })
-})
 
+  describe('quick recall quiz (story #56/#28)', () => {
+    const recallServer = (overrides = {}) => (url, options) => {
+      const section = Number(url.match(/sections\/(\d+)\/recall/)[1])
+      if (/\/skip$/.test(url)) return jsonResponse(200, { courseId: 'python-basics', section, skippedQuestionIds: JSON.parse(options.body).questionIds, skippedAt: '2026-12-06T10:00:00Z' })
+      if (options.method === 'POST') {
+        const { questionId } = JSON.parse(options.body)
+        return jsonResponse(200, sampleRecallResult(false, { section, questionId }))
+      }
+      return jsonResponse(200, sampleRecall({ section, ...overrides }))
+    }
+
+    it('asks it after the key takeaways and before moving on to the next section', async () => {
+      loginAs()
+      serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer())
+      const { wrapper, router } = await openCourse()
+      await flushPromises()
+
+      const html = wrapper.get('[data-test="course-section"]').html()
+      expect(html.indexOf('section-recall')).toBeGreaterThan(html.indexOf('key-takeaways'))
+      expect(html.indexOf('section-recall')).toBeLessThan(html.indexOf('next-section'))
+
+      // « Next » montre le quiz tant qu'il n'est ni terminé ni passé.
+      await wrapper.get('[data-test="next-section"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.section).toBeUndefined()
+      expect(wrapper.get('[data-test="recall-required"]').text()).toBe('Answer or skip the quick quiz before moving on to the next section.')
+
+      // Story #43 : réponse de mémoire : le quiz commencé masque la section et bloque la navigation.
+      expect(wrapper.find('[data-test="markdown"]').exists()).toBe(true)
+      await wrapper.get('[data-test="recall-start"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-test="markdown"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="key-takeaways"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="course-takeaways-link"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="section-hidden"]').text()).toContain('Section hidden')
+      expect(wrapper.get('[data-test="navigation-locked"]').text()).toBe('Finish or skip the quick quiz to move to another section.')
+      expect(wrapper.get('[data-test="next-section"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-test="toc-2"]').attributes('disabled')).toBeDefined()
+      await wrapper.get('[data-test="toc-2"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.section).toBeUndefined()
+
+      await wrapper.get('[data-test="recall-option-why-a"]').setValue(true)
+      await wrapper.get('[data-test="recall-form-why"]').trigger('submit')
+      await flushPromises()
+      expect(wrapper.get('[data-test="recall-expected-why"]').text()).toContain('Its libraries')
+      expect(wrapper.find('[data-test="markdown"]').exists()).toBe(false) // une question reste
+
+      await wrapper.get('[data-test="recall-option-braces-true"]').setValue(true)
+      await wrapper.get('[data-test="recall-form-braces"]').trigger('submit')
+      await flushPromises()
+      expect(wrapper.find('[data-test="recall-required"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="navigation-locked"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="section-hidden"]').exists()).toBe(false)
+      await vi.waitFor(() => expect(wrapper.find('[data-test="markdown"]').exists()).toBe(true))
+
+      await wrapper.get('[data-test="next-section"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.section).toBe('2')
+      expect(fetchMock.mock.calls.map((c) => c[0])).toContain('/api/courses/python-basics/sections/2/recall')
+      expect(wrapper.find('[data-test="recall-summary"]').exists()).toBe(false)
+    })
+
+    it('starts the closed-book quiz on the server and saves no scroll position while the section is hidden (story #125)', async () => {
+      loginAs()
+      serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer())
+      const { wrapper } = await openCourse()
+      await flushPromises()
+      await wrapper.get('[data-test="recall-start"]').trigger('click')
+      await flushPromises()
+      const start = fetchMock.mock.calls.find(([url]) => url === '/api/courses/python-basics/sections/1/recall/start')
+      expect(start?.[1].method).toBe('POST')
+      // Défilement de CETTE page (50 % de la section) ; d'autres pages montées par les tests précédents envoient 0.
+      const scrolled = () => fetchMock.mock.calls
+        .filter(([url, o]) => url.startsWith('/api/progress/') && JSON.parse(o.body).scroll === 50)
+      vi.useFakeTimers()
+      const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+      try {
+        wrapper.get('[data-test="course-section"]').element.getBoundingClientRect = () => ({ top: -750, height: 2500 })
+        window.dispatchEvent(new Event('scroll'))
+        await vi.advanceTimersByTimeAsync(1000)
+        wrapper.unmount()
+        // Le serveur verrait sinon la section « réaffichée » et compterait les réponses « livre ouvert ».
+        expect(scrolled()).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+        innerHeight.mockRestore()
+      }
+    })
+
+    it('lets the learner skip the quiz, records it, then move on', async () => {
+      loginAs()
+      serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer())
+      const { wrapper, router } = await openCourse()
+      await flushPromises()
+      await wrapper.get('[data-test="recall-skip"]').trigger('click')
+      await flushPromises()
+      const skip = fetchMock.mock.calls.find((c) => c[0].endsWith('/recall/skip'))
+      expect(skip[0]).toBe('/api/courses/python-basics/sections/1/recall/skip')
+      expect(JSON.parse(skip[1].body)).toEqual({ questionIds: ['why', 'braces'] })
+      await wrapper.get('[data-test="next-section"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.section).toBe('2')
+    })
+
+    it('lets the learner move on when the section quiz was answered on a previous visit', async () => {
+      loginAs()
+      serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS' }), recallServer({ answeredBefore: true }))
+      const { wrapper, router } = await openCourse()
+      await flushPromises()
+      expect(wrapper.find('[data-test="section-recall"]').exists()).toBe(true)
+      await wrapper.get('[data-test="next-section"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.section).toBe('2')
+    })
+  })
+})

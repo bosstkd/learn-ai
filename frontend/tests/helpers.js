@@ -1,4 +1,5 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '../src/App.vue'
@@ -21,23 +22,23 @@ export function expiresIn(seconds = 24 * 3600) {
 }
 
 /** Réponse de POST /api/auth/login ou /register (le JWT est dans le cookie HttpOnly, pas dans le corps). */
-export function authResponse(user = { id: 'u1', email: 'ada@example.com' }, seconds = 7 * 24 * 3600) {
+export function authResponse(user = { id: 'u1', email: 'ada@example.com', locale: 'en' }, seconds = 7 * 24 * 3600) {
   return { user, expiresAt: expiresIn(seconds) }
 }
 
 /** Session locale déjà ouverte (ce que garde le front : utilisateur + expiration). */
-export function loginAs(user = { id: 'u1', email: 'ada@example.com' }, seconds = 24 * 3600) {
+export function loginAs(user = { id: 'u1', email: 'ada@example.com', locale: 'en' }, seconds = 24 * 3600) {
   localStorage.setItem('learnai.session', JSON.stringify({ user, expiresAt: expiresIn(seconds) }))
 }
 
 /** Nouvelle instance Pinia (relit le localStorage) + routeur en mémoire, puis monte l'App. */
-export async function mountAt(path) {
+export async function mountAt(path, options = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createAppRouter(createMemoryHistory(), pinia)
   router.push(path)
   await router.isReady()
-  const wrapper = mount(App, { global: { plugins: [pinia, router] } })
+  const wrapper = mount(App, { global: { plugins: [pinia, router] }, ...options })
   return { wrapper, router, auth: useAuthStore(pinia) }
 }
 
@@ -97,6 +98,8 @@ export function sampleCourse(overrides = {}) {
     duration: { readingMinutes: 6, practiceMinutes: 2, examMinutes: 4 },
     // Sections déjà lues (story #22) : la première, pour que l'ouverture n'envoie pas de lecture.
     readSections: [1],
+    // Résumé de la leçon (story #41) : 3 à 5 points essentiels du cours entier.
+    lessonSummary: ['Python is the **glue** of AI engineering.', 'Types belong to values.', 'Functions start with `def`.'],
     sections: [
       section(1, 'Why Python', 'Python is **the** language.\n\n```python\nprint("hi")\n```\n',
         ['Python is the **glue** of AI.', 'Run code with `python file.py`.', 'Indentation is syntax.']),
@@ -111,9 +114,9 @@ export function sampleCourse(overrides = {}) {
 
 /** Récapitulatif tel que renvoyé par GET /api/courses/:id/takeaways (story #94 : sans le Markdown des sections). */
 export function sampleCourseTakeaways(overrides = {}) {
-  const { id, stepId, stepTitle, order, title, status, readSections, sections } = sampleCourse()
+  const { id, stepId, stepTitle, order, title, status, readSections, sections, lessonSummary } = sampleCourse()
   return {
-    id, stepId, stepTitle, order, title, status, readSections,
+    id, stepId, stepTitle, order, title, status, readSections, lessonSummary,
     sections: sections.map((s) => ({ order: s.order, title: s.title, keyTakeaways: s.keyTakeaways })),
     ...overrides
   }
@@ -208,6 +211,8 @@ export function sampleFlashcards(overrides = {}) {
     dueCount: 2,
     newCount: 1,
     validatedCourses: 2,
+    secondsPerCard: 25,
+    secondsPerCardMeasured: false,
     newLaterCount: 0,
     newPerDay: 20,
     cards: [
@@ -225,5 +230,85 @@ export function sampleFlashcards(overrides = {}) {
       }
     ],
     ...overrides
+  }
+}
+
+/** Mini-quiz de fin de section (story #56/#28), tel que servi par GET .../sections/{n}/recall : un choix + un vrai/faux. */
+export function sampleRecall(overrides = {}) {
+  return {
+    courseId: 'python-basics',
+    section: 1,
+    sectionTitle: 'Why Python',
+    questions: [
+      {
+        id: 'why',
+        prompt: 'Why is Python the main language of AI engineering?',
+        type: 'CHOICE',
+        options: [
+          { id: 'a', label: 'It is the fastest language' },
+          { id: 'b', label: 'Its libraries, such as `numpy`' }
+        ]
+      },
+      {
+        id: 'braces',
+        prompt: 'Python uses braces to delimit blocks.',
+        type: 'TRUE_FALSE',
+        options: [{ id: 'true', label: 'True' }, { id: 'false', label: 'False' }]
+      }
+    ],
+    answeredBefore: false,
+    skippedBefore: false,
+    questionsInSection: 2,
+    countsTowardsExam: false,
+    ...overrides
+  }
+}
+
+/** Correction d'une question de rappel (POST .../recall). */
+export function sampleRecallResult(correct, overrides = {}) {
+  return {
+    courseId: 'python-basics',
+    section: 1,
+    questionId: 'why',
+    givenAnswer: correct ? 'b' : 'a',
+    correct,
+    expectedAnswer: 'b',
+    expectedLabel: 'Its libraries, such as `numpy`',
+    explanation: 'Python is chosen for its ecosystem, not for raw speed.',
+    review: { cardId: 'python-basics:why', scheduled: true, rating: correct ? 'GOOD' : 'AGAIN', intervalDays: 1, dueAt: '2026-12-07T00:00:00Z' },
+    ...overrides
+  }
+}
+
+/** Tableau de bord (GET /api/dashboard, story #29) : 2 cours validés sur 5, série de 3 jours. */
+export function sampleDashboard(overrides = {}) {
+  const week = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']
+    .map((day, i) => ({ day, active: i >= 4 }))
+  return {
+    roadmapId: 'ai-engineer',
+    roadmapTitle: 'AI Engineer Roadmap',
+    courses: { validatedCourses: 2, totalCourses: 5, percent: 40 },
+    exams: { attempts: 3, passedAttempts: 2, coursesAttempted: 2, averageScorePercent: 73, averageBestScorePercent: 90 },
+    streak: { current: 3, longest: 5, activeToday: true, totalActiveDays: 9, lastActiveDay: '2026-12-06', week, rebuiltUntil: null },
+    timeZone: 'Europe/Paris',
+    flashcardsDue: 4,
+    examReviewsDue: 1,
+    modules: { validatedModules: 1, totalModules: 6, percent: 16 },
+    primaryAction: { kind: 'REVIEW_FLASHCARDS', courseId: null, courseTitle: null, stepId: null, section: null, count: 4 },
+    nextLesson: { kind: 'CONTINUE_COURSE', courseId: 'python-data-structures', courseTitle: 'Python data structures', stepId: 'python', section: 2, count: 0 },
+    ...overrides
+  }
+}
+
+/**
+ * Attend la fin d'une navigation vers une page chargée à la demande (story #114 : profil, positionnement, pages
+ * ouvertes depuis un email sont paresseuses) : promesses en attente + imports dynamiques, deux fois (le composant
+ * chargé déclenche à son tour ses requêtes).
+ */
+export async function settle() {
+  for (let i = 0; i < 2; i++) {
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
   }
 }

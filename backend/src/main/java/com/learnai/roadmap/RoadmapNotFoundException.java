@@ -1,8 +1,11 @@
 package com.learnai.roadmap;
 
-public class RoadmapNotFoundException extends RuntimeException {
+import com.learnai.error.CodedException;
+import com.learnai.error.ErrorCode;
+
+public class RoadmapNotFoundException extends CodedException {
 
     public RoadmapNotFoundException() {
-        super("Roadmap not found.");
+        super(ErrorCode.ROADMAP_NOT_FOUND);
     }
 }

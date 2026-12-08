@@ -13,11 +13,15 @@
       <code v-if="isShortAnswer">{{ expected }}</code>
       <InlineText v-else :text="expected" />
     </p>
-    <p class="exam-explanation" :data-test="`explanation-${question.id}`">
-      <span class="exam-explanation-label">{{ t('exam.why') }}</span> <InlineText :text="correction.explanation" />
-    </p>
+    <div class="exam-explanation" :data-test="`explanation-${question.id}`">
+      <span class="exam-explanation-label">{{ t('exam.why') }}</span>
+      <template v-for="(part, i) in explanationParts" :key="i">
+        <CodeBlock v-if="part.block" :code="part.code" :language="part.language" />
+        <template v-else>{{ ' ' }}<InlineText :text="part.text" /></template>
+      </template>
+    </div>
     <p v-if="!correction.correct && correction.section" :data-test="`review-section-${question.id}`">
-      <RouterLink :to="{ name: 'course', params: { courseId }, query: { section: String(correction.section.order) } }">
+      <RouterLink :to="correctionSectionRoute(courseId, correction.section.order)">
         {{ t('exam.reviewSection', { order: correction.section.order, title: correction.section.title }) }}
       </RouterLink>
       <small v-if="correction.section.confirmed !== true" class="hint" :data-test="`section-suggested-${question.id}`">
@@ -32,8 +36,10 @@
 // est fausse, lien vers la section du cours qui enseigne la notion (`correction.section`, servie par l'API).
 import { computed } from 'vue'
 import { t } from '../i18n'
+import '../examMessages'
+import CodeBlock from './CodeBlock.vue'
 import InlineText from './InlineText.vue'
-import { correctAnswer, givenAnswer } from './statuses'
+import { codeBlockParts, correctAnswer, correctionSectionRoute, givenAnswer } from './statuses'
 
 const props = defineProps({
   question: { type: Object, required: true },
@@ -47,4 +53,6 @@ const props = defineProps({
 const isShortAnswer = computed(() => props.question.type === 'SHORT_ANSWER')
 const given = computed(() => givenAnswer(props.question, props.correction))
 const expected = computed(() => correctAnswer(props.question, props.correction))
+// Explication : prose (code en ligne via InlineText) et blocs de code ``` éventuels (composant CodeBlock).
+const explanationParts = computed(() => codeBlockParts(props.correction.explanation))
 </script>

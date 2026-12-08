@@ -1,5 +1,12 @@
 # Experiment Tracking and Versioning
 
+### Lesson summary
+
+- Reproducibility means being able to rebuild any model from its inputs.
+- Version the code, the data and the configuration of every run.
+- Track parameters, metrics and artefacts of each experiment to compare them.
+- A model registry records which model version is approved for each stage.
+
 ## Why reproducibility matters
 
 A machine learning model is the product of three things: **code**, **data** and **configuration**

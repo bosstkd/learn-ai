@@ -1,0 +1,116 @@
+package com.learnai.mail;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.learnai.user.UserLocales;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Properties;
+import org.junit.jupiter.api.Test;
+
+/** Story #117 : emails d'inscription et de vérification rédigés via MessageSource, dans la langue du profil. */
+class EmailTemplatesTest {
+
+    private static final EmailTemplates TEMPLATES = EmailTemplates.standalone();
+    private static final String LINK = "https://x.org/verify-email?token=abc123";
+    private static final Instant EXPIRES = Instant.parse("2026-12-08T13:30:00Z");
+    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+
+    @Test
+    void theVerificationEmailIsWrittenInFrench() {
+        EmailContext french = EmailContext.of("fr", "Europe/Paris", EXPIRES);
+        EmailTemplates.RenderedEmail email = TEMPLATES.verification(LINK, Duration.ofDays(1), french);
+
+        assertThat(email.subject()).isEqualTo("Confirmez votre adresse e-mail - learn AI");
+        assertThat(email.body()).startsWith("Bienvenue sur learn AI !").contains(LINK)
+                .contains("collez ce code :\n\nabc123\n")
+                .contains("n'est utilisable qu'une fois et expire dans 24 heures (le 8 décembre 2026 à 14:30 "
+                        + "(Europe/Paris)).")
+                .doesNotContain("''").doesNotContain("{").doesNotContain("Welcome");
+    }
+
+    @Test
+    void theVerificationEmailIsWrittenInEnglish() {
+        EmailContext english = EmailContext.of("en", "America/New_York", EXPIRES);
+        EmailTemplates.RenderedEmail email = TEMPLATES.verification(LINK, Duration.ofHours(48), english);
+
+        assertThat(email.subject()).isEqualTo("Confirm your email address - learn AI");
+        assertThat(email.body()).startsWith("Welcome to learn AI!").contains(LINK)
+                .contains("paste this code:\n\nabc123\n")
+                .contains("expires in 2 days (on December 8, 2026 at 8:30 AM (America/New_York)).").doesNotContain("''");
+    }
+
+    @Test
+    void withoutLocaleTheEmailIsInEnglish() {
+        EmailTemplates.RenderedEmail none = TEMPLATES.verification(LINK, Duration.ofDays(1),
+                EmailContext.of(null, null, null));
+        assertThat(none.subject()).isEqualTo(VerificationEmail.SUBJECT);
+        assertThat(none.body()).isEqualTo(VerificationEmail.body(LINK));
+        // Langue inconnue du profil (donnée ancienne ou altérée) : anglais aussi.
+        assertThat(TEMPLATES.verification(LINK, Duration.ofDays(1), EmailContext.of("de", null, null)).subject())
+                .isEqualTo(VerificationEmail.SUBJECT);
+        // Email mis en file avant la story : ni langue ni fuseau.
+        assertThat(new OutgoingEmail(EmailKind.VERIFICATION, "a@b.c", LINK, EXPIRES).context().locale())
+                .isEqualTo(Locale.ENGLISH);
+    }
+
+    @Test
+    void datesFollowTheLanguageAndTheTimeZoneOfTheLearner() {
+        assertThat(TEMPLATES.dateTime(EXPIRES, EmailContext.of("fr", "Europe/Paris", null)))
+                .isEqualTo("8 décembre 2026 à 14:30 (Europe/Paris)");
+        assertThat(TEMPLATES.dateTime(EXPIRES, EmailContext.of("fr", "Asia/Tokyo", null)))
+                .startsWith("8 décembre 2026 à 22:30");
+        assertThat(TEMPLATES.dateTime(EXPIRES, EmailContext.of("en", "UTC", null)))
+                .isEqualTo("December 8, 2026 at 1:30 PM (UTC)");
+        assertThat(EmailContext.of("fr", "Not/AZone", null).zone()).isEqualTo(ZoneId.of("Z"));
+        assertThat(EmailContext.of("fr", "Europe/Paris", null).zone()).isEqualTo(PARIS);
+    }
+
+    @Test
+    void durationsAreTranslated() {
+        EmailContext fr = EmailContext.of("fr", null, null);
+        assertThat(TEMPLATES.validity(Duration.ofDays(1), fr)).isEqualTo("24 heures");
+        assertThat(TEMPLATES.validity(Duration.ofHours(1), fr)).isEqualTo("1 heure");
+        assertThat(TEMPLATES.validity(Duration.ofMinutes(90), fr)).isEqualTo("1 heure 30 minutes");
+        assertThat(TEMPLATES.validity(Duration.ofDays(7), fr)).isEqualTo("7 jours");
+        assertThat(TEMPLATES.validity(Duration.ofMinutes(90), EmailContext.ENGLISH))
+                .isEqualTo(LinkValidity.describe(Duration.ofMinutes(90)));
+    }
+
+    @Test
+    void theAccountExistsNoticeAndThePasswordResetAreBilingual() {
+        EmailContext fr = EmailContext.of("fr", "Europe/Paris", null);
+        EmailTemplates.RenderedEmail notice = TEMPLATES.accountExists("https://x.org/", fr);
+        assertThat(notice.subject()).isEqualTo("Vous avez déjà un compte learn AI");
+        assertThat(notice.body()).contains("https://x.org/login").contains("https://x.org/forgot-password")
+                .contains("un compte existe déjà");
+        assertThat(TEMPLATES.accountExists("https://x.org/", EmailContext.ENGLISH).body())
+                .isEqualTo(AccountExistsEmail.body("https://x.org/"));
+
+        EmailTemplates.RenderedEmail reset = TEMPLATES.passwordReset("https://x.org/reset-password?token=r",
+                Duration.ofHours(1), fr);
+        assertThat(reset.subject()).isEqualTo("Réinitialisez votre mot de passe - learn AI");
+        assertThat(reset.body()).contains("expire dans 1 heure").contains("collez ce code :\n\nr\n");
+    }
+
+    @Test
+    void bothMessageFilesDeclareTheSameKeysAndTheSameLanguagesAsTheInterface() throws IOException {
+        assertThat(load("en").stringPropertyNames()).isEqualTo(load("fr").stringPropertyNames());
+        assertThat(EmailContext.LANGUAGES).isEqualTo(new HashSet<>(UserLocales.SUPPORTED));
+    }
+
+    private static Properties load(String language) throws IOException {
+        Properties properties = new Properties();
+        try (InputStream in = EmailTemplatesTest.class.getResourceAsStream("/messages_" + language + ".properties")) {
+            properties.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+        return properties;
+    }
+}

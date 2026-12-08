@@ -1,0 +1,18 @@
+/* Écrans d'accès (story #120) : inscription, connexion, vérification de l'email, renvoi du lien. */
+.auth-page { display: flex; justify-content: center; }
+.auth-card { width: 100%; max-width: var(--layout-form-max); padding: var(--space-5) var(--space-6); }
+.auth-title { margin: 0 0 var(--space-2); font-size: var(--font-size-2xl); }
+.auth-subtitle { margin: var(--space-4) 0 var(--space-2); font-size: var(--font-size-xl); }
+.auth-intro { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
+.auth-section { margin-top: var(--space-5); }
+.auth-switch { margin: var(--space-4) 0 0; text-align: center; }
+.auth-switch a { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-primary-strong); }
+.auth-card .ui-alert strong { overflow-wrap: anywhere; }
+.resend { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) 0; }
+.resend .ui-field { margin-bottom: 0; }
+.resend .ui-alert { margin-bottom: 0; }
+.resend-error { margin: 0; color: var(--color-error); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+
+@media (max-width: 600px) {
+  .auth-card { padding: var(--space-4); }
+}

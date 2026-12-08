@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-embeddings-rag",
+  "questions": [
+    {
+      "id": "s1-normalised-cosine",
+      "section": 1,
+      "prompt": "When embedding vectors are normalised to length 1, what does cosine similarity reduce to?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The dot product of the vectors"
+        },
+        {
+          "id": "b",
+          "label": "The Euclidean distance between them"
+        },
+        {
+          "id": "c",
+          "label": "The sum of the two vectors"
+        },
+        {
+          "id": "d",
+          "label": "The number of shared words"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Cosine similarity divides the dot product by the two lengths, so with unit-length vectors it is just the dot product, which is cheap to compute."
+    },
+    {
+      "id": "s1-keep-old-vectors",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "After switching to a new embedding model, the existing document vectors can be kept as they are.",
+      "correctOptionId": "false",
+      "explanation": "Vectors from different models are not comparable, so you must re-embed everything when you change the embedding model."
+    },
+    {
+      "id": "s2-ivf-clusters",
+      "section": 2,
+      "prompt": "Which approximate nearest neighbour technique clusters vectors and only searches the clusters closest to the query?",
+      "options": [
+        {
+          "id": "a",
+          "label": "HNSW"
+        },
+        {
+          "id": "b",
+          "label": "Quantisation"
+        },
+        {
+          "id": "c",
+          "label": "IVF"
+        },
+        {
+          "id": "d",
+          "label": "Brute-force search"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "IVF (inverted file) groups vectors into clusters and only searches those nearest to the query, while HNSW walks a multi-layer graph."
+    },
+    {
+      "id": "s2-metadata-filters",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Metadata filters can restrict a vector search to the documents a user is allowed to read.",
+      "correctOptionId": "true",
+      "explanation": "Vector databases store metadata such as access rights with each vector, and filters on it restrict what a search can return."
+    },
+    {
+      "id": "s3-indexing-stored",
+      "section": 3,
+      "prompt": "In the indexing phase of RAG, what is stored for each chunk?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Only the title of its document"
+        },
+        {
+          "id": "b",
+          "label": "Its vector, its text and its metadata"
+        },
+        {
+          "id": "c",
+          "label": "The answer the LLM generated for it"
+        },
+        {
+          "id": "d",
+          "label": "A fine-tuned copy of the model weights"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "During indexing, each chunk is embedded and stored as vector plus text plus metadata, ready to be retrieved at query time."
+    },
+    {
+      "id": "s3-reindex-to-update",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "With RAG, updating the knowledge of the system can be as simple as re-indexing a document.",
+      "correctOptionId": "true",
+      "explanation": "Because knowledge is fetched at query time rather than learned in the weights, re-indexing a document is enough to update answers."
+    },
+    {
+      "id": "s4-chunking-approach",
+      "section": 4,
+      "prompt": "Which way of chunking documents usually works best according to the lesson?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Fixed counts of exactly 100 characters"
+        },
+        {
+          "id": "b",
+          "label": "One single chunk per whole document"
+        },
+        {
+          "id": "c",
+          "label": "Random splits with no overlap at all"
+        },
+        {
+          "id": "d",
+          "label": "Splitting on headings and paragraphs"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Splitting on document structure such as headings and paragraphs usually beats fixed character counts, and adding the title to each chunk helps."
+    },
+    {
+      "id": "s4-failures-from-llm",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Most RAG failures come from the LLM rather than from retrieval.",
+      "correctOptionId": "false",
+      "explanation": "Most failures come from retrieval: if the right chunk is not retrieved, the model cannot answer correctly."
+    }
+  ]
+}

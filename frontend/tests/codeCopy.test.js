@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import MarkdownContent from '../src/components/MarkdownContent.vue'
-import { prepareMarkdown } from '../src/markdown'
 import { copyText } from '../src/clipboard'
 
 const SOURCE = 'Intro.\n\n```python difficulty=hard\nimport numpy as np\nx = np.ones(3)  # <b>\n```\n\n```\nplain\n```\n\n    indented'
@@ -23,8 +22,9 @@ afterEach(() => {
 
 describe('code blocks of a lesson', () => {
   it('wraps every code block (fenced or indented), highlighted, with a copy button', async () => {
-    const div = document.createElement('div')
-    div.innerHTML = await prepareMarkdown(SOURCE)
+    // Blocs montés par MarkdownContent (composant CodeBlock) dans le HTML rendu.
+    const wrapper = await mountRendered()
+    const div = wrapper.element
     const blocks = div.querySelectorAll('[data-test="code-block"]')
     expect(blocks).toHaveLength(3)
     const [python, plain, indented] = blocks
@@ -32,7 +32,7 @@ describe('code blocks of a lesson', () => {
     const button = python.querySelector('button[data-test="code-copy"]')
     expect(button.getAttribute('type')).toBe('button')
     expect(button.textContent).toBe('Copy')
-    expect(button.getAttribute('aria-label')).toBe('Copy this code to the clipboard')
+    expect(button.getAttribute('aria-label')).toBe('Copy code')
     expect(plain.querySelector('pre code').textContent).toBe('plain\n')
     // un bloc indenté de 4 espaces a lui aussi son bouton (texte échappé, sans coloration)
     expect(indented.querySelector('button[data-test="code-copy"]')).not.toBeNull()
@@ -52,13 +52,16 @@ describe('code blocks of a lesson', () => {
     await flushPromises()
 
     expect(writeText).toHaveBeenCalledWith('import numpy as np\nx = np.ones(3)  # <b>\n')
-    expect(button.text()).toBe('Copied!')
-    expect(button.attributes('data-state')).toBe('copied')
+    const status = wrapper.findAll('[data-test="code-copy-status"]')[0]
+    expect(status.text()).toBe('Copied!')
+    expect(status.attributes('data-state')).toBe('copied')
+    expect(button.text()).toBe('Copy')
     expect(wrapper.emitted('copied')[0]).toEqual(['import numpy as np\nx = np.ones(3)  # <b>\n'])
 
     vi.advanceTimersByTime(2000)
-    expect(button.text()).toBe('Copy')
-    expect(button.attributes('data-state')).toBeUndefined()
+    await flushPromises()
+    expect(status.text()).toBe('')
+    expect(status.attributes('data-state')).toBeUndefined()
     wrapper.unmount()
   })
 
@@ -95,8 +98,9 @@ describe('code blocks of a lesson', () => {
     const button = wrapper.find('[data-test="code-copy"]')
     await button.trigger('click')
     await flushPromises()
-    expect(button.text()).toBe('Copy failed')
-    expect(button.attributes('data-state')).toBe('failed')
+    const status = wrapper.find('[data-test="code-copy-status"]')
+    expect(status.text()).toBe('Copy failed, select the code manually')
+    expect(status.attributes('data-state')).toBe('failed')
     expect(wrapper.emitted('copied')).toBeUndefined()
     wrapper.unmount()
     delete document.execCommand

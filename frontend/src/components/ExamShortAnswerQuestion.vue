@@ -25,6 +25,7 @@
 // la comparaison (casse, guillemets, point final ignorés) et la correction sont faites par le serveur.
 import { computed } from 'vue'
 import { t } from '../i18n'
+import '../examMessages'
 import InlineText from './InlineText.vue'
 import ExamCorrection from './ExamCorrection.vue'
 

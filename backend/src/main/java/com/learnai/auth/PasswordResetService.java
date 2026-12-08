@@ -2,7 +2,7 @@ package com.learnai.auth;
 
 import com.learnai.mail.EmailKind;
 import com.learnai.mail.MailQueue;
-import com.learnai.mail.OutgoingEmail;
+import com.learnai.user.LearnerTimeZones;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.time.Clock;
@@ -35,13 +35,18 @@ public class PasswordResetService {
     private final Clock clock;
     private final Duration tokenTtl;
     private final Duration cooldown;
-    private final String publicUrl;
+    private LearnerTimeZones timeZones;
+
+    /** Story #117 : fuseau des dates écrites dans les emails (absent = UTC). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTimeZones(LearnerTimeZones timeZones) {
+        this.timeZones = timeZones;
+    }
 
     public PasswordResetService(UserRepository users, MongoTemplate mongo, MailQueue mail,
                                 EmailVerificationService verification, Clock clock,
                                 @Value("${app.password-reset.token-ttl:PT1H}") Duration tokenTtl,
-                                @Value("${app.verification.resend-cooldown:PT1M}") Duration cooldown,
-                                @Value("${app.verification.public-url}") String publicUrl) {
+                                @Value("${app.verification.resend-cooldown:PT1M}") Duration cooldown) {
         if (tokenTtl.isNegative() || tokenTtl.isZero()) {
             throw new IllegalStateException("PASSWORD_RESET_TTL must be positive.");
         }
@@ -52,7 +57,6 @@ public class PasswordResetService {
         this.clock = clock;
         this.tokenTtl = tokenTtl;
         this.cooldown = cooldown;
-        this.publicUrl = EmailVerificationService.normalizeBase(publicUrl);
     }
 
     /**
@@ -78,7 +82,7 @@ public class PasswordResetService {
         Instant expiresAt = now.plus(tokenTtl);
         user.requirePasswordReset(EmailVerificationService.hash(token), now, expiresAt);
         users.save(user);
-        mail.enqueue(new OutgoingEmail(EmailKind.PASSWORD_RESET, user.getEmail(), link(token), expiresAt));
+        mail.enqueue(AccountEmails.of(EmailKind.PASSWORD_RESET, user, link(token), expiresAt, timeZones));
     }
 
     /**
@@ -101,8 +105,8 @@ public class PasswordResetService {
         return user;
     }
 
-    /** Lien absolu fondé sur APP_PUBLIC_URL (jamais sur la requête en cours). */
+    /** Lien absolu fondé sur l'adresse publique ({@link PublicAddress}, jamais sur la requête en cours). */
     String link(String token) {
-        return publicUrl + "reset-password?token=" + token;
+        return verification.baseUrl() + "reset-password?token=" + token;
     }
 }

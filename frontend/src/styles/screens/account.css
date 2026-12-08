@@ -1,0 +1,4 @@
+/* Profil (story #122 : cartes UiCard, champs UiField). Mots de passe oublié/imposé/réinitialisé : access.css. */
+.profile-card { margin-bottom: var(--space-5); }
+.profile-card-title { margin: 0 0 var(--space-2); font-size: var(--font-size-lg); }
+.profile-form { max-width: var(--layout-form-max); }

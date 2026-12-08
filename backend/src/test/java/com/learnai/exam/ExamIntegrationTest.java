@@ -159,7 +159,7 @@ class ExamIntegrationTest {
     private void waitOutRetryDelay() {
         attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
                 a.attemptedAt().minus(ExamHistory.RETRY_DELAY), a.correct(), a.total(), a.scorePercent(),
-                a.passed(), a.missedQuestionIds(), a.questionIds())).toList());
+                a.passed(), a.missedQuestionIds(), a.questionIds(), a.answers())).toList());
     }
 
     /** Réponses justes aux premières questions de la banque, SANS charger l'examen (cours verrouillé). */
@@ -173,13 +173,8 @@ class ExamIntegrationTest {
         courses.findAll().forEach(c -> {
             ExamDefinition exam = catalog.find(c.getId()).orElse(null);
             assertThat(exam).as("exam of " + c.getId()).isNotNull();
-            StringBuilder text = new StringBuilder();
-            exam.questions().forEach(q -> {
-                text.append(q.prompt()).append('\n').append(q.explanation()).append('\n');
-                q.options().forEach(o -> text.append(o.label()).append('\n'));
-                q.acceptedAnswers().forEach(a -> text.append(a).append('\n'));
-            });
-            assertThat(EnglishText.problems(text.toString(), EnglishText.exceptionsFor(c.getId())))
+            // Story #115 : MÊME texte et MÊME contrôle que l'administration en ligne (ExamBankAdmin.englishIssues).
+            assertThat(EnglishText.issues(c.getId(), "exam", ExamBankAdmin.englishTextOf(exam.questions()), false))
                     .as("exam of " + c.getId()).isEmpty();
         });
     }
@@ -283,6 +278,10 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.questions[?(@.type == 'SHORT_ANSWER')].options[*]").isEmpty())
                 .andExpect(jsonPath("$..acceptedAnswers").isEmpty())
                 .andExpect(jsonPath("$..correctOptionId").isEmpty())
+                // Story #27 : la correction (explication, section liée) n'est connue qu'après la soumission.
+                .andExpect(jsonPath("$.questions[*].explanation").isEmpty())
+                .andExpect(jsonPath("$.questions[*].section").isEmpty())
+                .andExpect(jsonPath("$.corrections").doesNotExist())
                 .andReturn();
         List<String> ids = new ArrayList<>();
         List<String> shortIds = new ArrayList<>();
@@ -363,6 +362,59 @@ class ExamIntegrationTest {
         assertThat(progress.findByUserId(userId)).isEmpty();
     }
 
+    /**
+     * Story #113 : la correction n'est plus gardée seulement par l'onglet : les réponses données sont enregistrées
+     * dans la tentative et GET /api/exams/{id}/attempts/latest la réaffiche (autre onglet, navigateur rouvert),
+     * identique à celle renvoyée à l'envoi, sans nouveau tirage.
+     */
+    @Test
+    void theLatestCorrectionIsServedFromTheRecordedAnswers() throws Exception {
+        mvc.perform(get("/api/exams/python-basics/attempts/latest").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("No exam correction to show."));
+        List<String> asked = load("python-basics");
+        Map<String, String> given = answersFor("python-basics", asked, 2);
+        com.fasterxml.jackson.databind.JsonNode graded = json.readTree(submit("python-basics", given)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        ExamAttempt recorded = attempts.findAll().get(0);
+        assertThat(recorded.answers()).extracting(ExamAttempt.GivenAnswer::questionId)
+                .containsExactlyElementsOf(asked);
+        long drawsBefore = draws.count();
+
+        com.fasterxml.jackson.databind.JsonNode latest = json.readTree(mvc.perform(
+                        get("/api/exams/python-basics/attempts/latest").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(draws.count()).isEqualTo(drawsBefore); // aucun nouveau tirage
+        List<String> shown = new ArrayList<>();
+        latest.at("/exam/questions").forEach(q -> shown.add(q.get("id").asText()));
+        assertThat(shown).containsExactlyElementsOf(asked);
+        // options servies pour les questions à choix (l'ordre est tiré au hasard : la 1re peut être à réponse courte)
+        List<Integer> optionCounts = new ArrayList<>();
+        latest.at("/exam/questions").forEach(q -> {
+            if (!"SHORT_ANSWER".equals(q.path("type").asText())) optionCounts.add(q.path("options").size());
+        });
+        assertThat(optionCounts).isNotEmpty().allSatisfy(n -> assertThat(n).isPositive());
+        assertThat(latest.at("/exam/courseTitle").asText()).isNotBlank();
+        assertThat(latest.at("/result/corrections")).isEqualTo(graded.get("corrections"));
+        assertThat(latest.at("/result/correct").asInt()).isEqualTo(2);
+        assertThat(latest.at("/result/passed").asBoolean()).isFalse();
+        assertThat(latest.at("/result/history/attempts").asInt()).isEqualTo(1);
+        assertThat(latest.at("/attemptedAt").isTextual()).isTrue();
+        for (String id : asked) {
+            String expected = given.get(id).strip();
+            assertThat(latest.at("/answers/" + id).asText()).isEqualTo(expected);
+        }
+
+        // Tentative antérieure à l'enregistrement des réponses : rien à réafficher.
+        attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
+                a.attemptedAt(), a.correct(), a.total(), a.scorePercent(), a.passed(), a.missedQuestionIds(),
+                a.questionIds())).toList());
+        mvc.perform(get("/api/exams/python-basics/attempts/latest").cookie(Sessions.cookie(token)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/exams/python-basics/attempts/latest")).andExpect(status().isUnauthorized());
+    }
+
     @org.springframework.beans.factory.annotation.Autowired
     private com.learnai.course.CourseReviews courseReviews;
 
@@ -423,6 +475,80 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.validation.unlockedSteps[*].id", Matchers.contains("mathematics")));
     }
 
+    // --- Déverrouillage progressif des modules (story #54) ---
+
+    /** Toutes les routes de contenu d'un cours, appelées comme par une URL saisie directement. */
+    private void expectEveryContentRouteForbidden(String courseId) throws Exception {
+        mvc.perform(get("/api/courses/" + courseId).cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.missingPrerequisites").isNotEmpty());
+        mvc.perform(get("/api/courses/" + courseId + "/takeaways").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/courses/" + courseId + "/start").cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/progress/" + courseId).cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/exams/" + courseId).cookie(Sessions.cookie(token)))
+                .andExpect(status().isForbidden());
+        submit(courseId, unloadedAnswers(courseId)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aLockedModuleRefusesDirectAccessUntilTheLastExamOfItsPrerequisiteIsPassed() throws Exception {
+        expectEveryContentRouteForbidden("math-linear-algebra");
+        String[] python = {"python-basics", "python-data-structures", "python-oop-and-modules"};
+        for (String c : python) {
+            submit(c, answers(c, 4)).andExpect(jsonPath("$.passed").value(true))
+                    .andExpect(jsonPath("$.validation.unlockedSteps", Matchers.hasSize(0)));
+        }
+        expectEveryContentRouteForbidden("math-linear-algebra");
+
+        submit("python-numpy-pandas", answers("python-numpy-pandas", 4))
+                .andExpect(jsonPath("$.passed").value(true))
+                .andExpect(jsonPath("$.validation.stepValidated").value(true))
+                .andExpect(jsonPath("$.validation.unlockedSteps[*].id", Matchers.contains("mathematics")));
+
+        // Visible immédiatement : la roadmap et l'accès direct au cours reflètent le déblocage.
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.steps[0].status").value("VALIDATED"))
+                .andExpect(jsonPath("$.steps[1].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.steps[1].courses[0].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.steps[2].status").value("LOCKED"));
+        mvc.perform(get("/api/courses/math-linear-algebra").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk());
+        // Machine learning requiert aussi les mathématiques : toujours verrouillé.
+        expectEveryContentRouteForbidden("ml-fundamentals");
+    }
+
+    @Test
+    void aModuleIsNotValidatedWhileOneOfItsExamsIsBelowSeventyPercent() throws Exception {
+        for (String c : new String[]{"python-basics", "python-data-structures", "python-oop-and-modules"}) {
+            submit(c, answers(c, 5)).andExpect(jsonPath("$.passed").value(true));
+        }
+        submit("python-numpy-pandas", answers("python-numpy-pandas", 3))
+                .andExpect(jsonPath("$.scorePercent").value(60))
+                .andExpect(jsonPath("$.passed").value(false))
+                .andExpect(jsonPath("$.validation").doesNotExist());
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.steps[0].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.steps[1].status").value("LOCKED"));
+        expectEveryContentRouteForbidden("math-linear-algebra");
+    }
+
+    @Test
+    void aStartedCourseOfALockedModuleIsRefusedToo() throws Exception {
+        // Progression antérieure (prérequis ajoutés depuis, positionnement repassé…) : le module reste verrouillé.
+        progress.save(new CourseProgress(userId, "ml-fundamentals", ProgressStatus.STARTED, java.time.Instant.now()));
+        mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.steps[2].status").value("LOCKED"))
+                .andExpect(jsonPath("$.steps[2].courses[0].status").value("LOCKED"))
+                .andExpect(jsonPath("$.resume").doesNotExist());
+        expectEveryContentRouteForbidden("ml-fundamentals");
+        assertThat(progress.findByUserIdAndCourseId(userId, "ml-fundamentals").orElseThrow().getStatus())
+                .isEqualTo(ProgressStatus.STARTED);
+    }
+
     // --- Tentatives conservées, historique, répétition espacée ---
 
     @Test
@@ -469,11 +595,11 @@ class ExamIntegrationTest {
     }
 
     @Test
-    void aFailedExamCanBeRetakenOnlyTenMinutesLater() throws Exception {
+    void aFailedExamCanBeRetakenOnlyThirtyMinutesLater() throws Exception {
         submit("python-basics", answers("python-basics", 2)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.passed").value(false))
                 .andExpect(jsonPath("$.history.retryAvailableAt").isNotEmpty())
-                .andExpect(jsonPath("$.history.retryDelaySeconds").value(600));
+                .andExpect(jsonPath("$.history.retryDelaySeconds").value(1800)); // story #42 : 30 min
         java.time.Instant failedAt = attempts.findAll().get(0).attemptedAt();
 
         String retryAfter = mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
@@ -482,7 +608,7 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.retryAvailableAt").value(failedAt.plus(ExamHistory.RETRY_DELAY).toString()))
                 .andExpect(jsonPath("$.errors").isEmpty())
                 .andReturn().getResponse().getHeader("Retry-After");
-        assertThat(Long.parseLong(retryAfter)).isBetween(500L, 600L);
+        assertThat(Long.parseLong(retryAfter)).isBetween(1700L, 1800L);
         assertThat(draws.findAll()).isEmpty(); // aucun tirage pendant le délai
         // L'historique reste consultable et annonce la fin du délai.
         mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
@@ -551,17 +677,39 @@ class ExamIntegrationTest {
         assertThat(attempts.findAll()).isEmpty();
     }
 
+    /**
+     * Story #42/#125 : après un échec, la tentative suivante repose TOUT DE SUITE les questions ratées (rappel
+     * actif, au plus la moitié du passage) puis des questions différentes ; l'historique est conservé.
+     */
     @Test
-    void questionsMissedLastTimeComeFirst() throws Exception {
+    void aRetakeAfterAFailureBringsBackTheMissedQuestionsFirstThenDifferentOnes() throws Exception {
         List<String> first = load("python-basics");
         submit("python-basics", answersFor("python-basics", first, 3)).andExpect(status().isOk()); // 4e, 5e ratées
         Set<String> missed = Set.of(first.get(3), first.get(4));
         waitOutRetryDelay();
         for (int i = 0; i < 5; i++) {
-            List<String> next = load("python-basics");
+            com.fasterxml.jackson.databind.JsonNode exam = json.readTree(mvc.perform(get("/api/exams/python-basics")
+                    .cookie(Sessions.cookie(token))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.repeatedQuestions").value(0))
+                    .andExpect(jsonPath("$.recalledQuestions").value(2))
+                    .andExpect(jsonPath("$.history.attempts").value(1))
+                    .andReturn().getResponse().getContentAsString());
+            List<String> next = new ArrayList<>();
+            exam.get("questions").forEach(q -> next.add(q.get("id").asText()));
             assertThat(next).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT);
-            assertThat(Set.copyOf(next.subList(0, 2))).isEqualTo(missed);
+            assertThat(Set.copyOf(next.subList(0, 2))).isEqualTo(missed); // ratées reposées en premier
+            assertThat(next.subList(2, next.size())).doesNotContainAnyElementsOf(first);
         }
+        List<String> second = load("python-basics");
+        submit("python-basics", answersFor("python-basics", second, 5)).andExpect(status().isOk());
+        waitOutRetryDelay();
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.recalledQuestions").value(0)); // tout réussi : rien à reposer
+        mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attempts").value(2))
+                .andExpect(jsonPath("$.recent[0].scorePercent").value(100))
+                .andExpect(jsonPath("$.recent[1].scorePercent").value(60));
     }
 
     // --- Banque de questions : tirage conservé, envoi lié au tirage (story #88) ---
@@ -642,5 +790,75 @@ class ExamIntegrationTest {
                 .orElseThrow();
         assertThat(schedule.reviewLevel()).isEqualTo(2);
         assertThat(schedule.attempts()).isEqualTo(2);
+    }
+
+    // --- Story #112 : les questions posées par l'examen programment leurs flashcards (pas de nouvelles cartes) ---
+
+    @Autowired
+    private com.learnai.flashcard.ReviewStateRepository reviewStates;
+
+    @Autowired
+    private com.learnai.flashcard.FlashcardRepository flashcards;
+
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongo;
+
+    private void clearReviewStates() {
+        reviewStates.deleteAll();
+        mongo.remove(new org.springframework.data.mongodb.core.query.Query(),
+                com.learnai.flashcard.FlashcardStateBackups.COLLECTION);
+    }
+
+    @Test
+    void theQuestionsAskedByAnExamScheduleTheirFlashcardsInsteadOfStayingNew() throws Exception {
+        clearReviewStates();
+        String course = "python-basics";
+        List<String> asked = load(course);
+        mvc.perform(post("/api/exams/" + course + "/attempts").cookie(Sessions.cookie(token))
+                        .header(com.learnai.user.LearnerTimeZones.HEADER, "Europe/Paris")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("answers", answersFor(course, asked, 4)))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passed").value(true));
+
+        // Une révision par question posée : juste = GOOD, fausse = AGAIN ; aucune ne consomme le plafond du jour.
+        Map<String, com.learnai.flashcard.ReviewState> byCard = new java.util.HashMap<>();
+        reviewStates.findByUserIdAndCourseIdIn(userId, List.of(course)).forEach(st -> byCard.put(st.cardId(), st));
+        assertThat(byCard.keySet()).containsExactlyInAnyOrderElementsOf(
+                asked.stream().map(q -> com.learnai.flashcard.Flashcard.idOf(course, q)).toList());
+        for (int i = 0; i < asked.size(); i++) {
+            com.learnai.flashcard.ReviewState st = byCard.get(com.learnai.flashcard.Flashcard.idOf(course, asked.get(i)));
+            assertThat(st.lastRating()).isEqualTo(i < 4 ? com.learnai.flashcard.Rating.GOOD
+                    : com.learnai.flashcard.Rating.AGAIN);
+            assertThat(st.introducedAt()).isNull();
+        }
+
+        // Le cours validé n'apporte en nouvelles cartes que celles jamais travaillées : banque - questions posées.
+        int cardsOfCourse = flashcards.findByCourseIdInAndRetiredAtIsNull(List.of(course)).size();
+        MvcResult due = mvc.perform(get("/api/reviews/due").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn();
+        com.fasterxml.jackson.databind.JsonNode deck = json.readTree(due.getResponse().getContentAsString());
+        int newCards = deck.get("newCount").asInt() + deck.get("newLaterCount").asInt();
+        assertThat(newCards).isEqualTo(cardsOfCourse - ExamDefinition.QUESTIONS_PER_ATTEMPT);
+        assertThat(newCards).isLessThan(deck.get("newPerDay").asInt());
+        deck.get("cards").forEach(c -> {
+            if (c.get("isNew").asBoolean()) {
+                assertThat(asked.stream().map(q -> com.learnai.flashcard.Flashcard.idOf(course, q)))
+                        .doesNotContain(c.get("id").asText());
+            }
+        });
+        clearReviewStates();
+    }
+
+    @Test
+    void anInvalidTimeZoneIsRejectedBeforeTheExamIsGraded() throws Exception {
+        clearReviewStates();
+        List<String> asked = load("python-basics");
+        mvc.perform(post("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token))
+                        .header(com.learnai.user.LearnerTimeZones.HEADER, "Mars/Olympus")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("answers", answersFor("python-basics", asked, 5)))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.timeZone").exists());
+        assertThat(attempts.findAll()).isEmpty();
+        assertThat(reviewStates.findByUserIdAndCourseIdIn(userId, List.of("python-basics"))).isEmpty();
     }
 }

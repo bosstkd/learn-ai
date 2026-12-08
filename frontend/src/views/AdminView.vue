@@ -2,7 +2,8 @@
   <section class="admin" data-test="admin">
     <h1>{{ t('admin.title') }}</h1>
     <p>{{ t('admin.intro') }}</p>
-    <p v-if="error" class="error" role="alert" data-test="admin-error">{{ error }}</p>
+    <p><RouterLink :to="{ name: 'admin-content' }" data-test="admin-content-link">{{ t('admin.contentLink') }}</RouterLink></p>
+    <UiAlert v-if="error" tone="error"><span data-test="admin-error">{{ error }}</span></UiAlert>
 
     <section class="admin-block" data-test="admin-edits">
       <h2>{{ t('admin.edits.title') }}</h2>
@@ -12,13 +13,13 @@
             :data-test="`edit-${edit.courseId}-${edit.questionId}`">
           <span>{{ t('admin.questionRef', { course: edit.courseId, question: edit.questionId }) }}</span>
           <span class="muted">{{ t('admin.edits.changed', { fields: edit.changedFields.join(', ') }) }}</span>
-          <button type="button" class="link-button" data-test="edit-open"
-                  @click="openQuestion(edit.courseId, edit.questionId)">{{ t('admin.edits.open') }}</button>
+          <UiButton variant="ghost" data-test="edit-open"
+                    @click="openQuestion(edit.courseId, edit.questionId)">{{ t('admin.edits.open') }}</UiButton>
         </li>
       </ul>
-      <button type="button" data-test="admin-edits-download" :disabled="!edits.length" @click="downloadEdits">
+      <UiButton variant="secondary" data-test="admin-edits-download" :disabled="!edits.length" @click="downloadEdits">
         {{ t('admin.edits.download') }}
-      </button>
+      </UiButton>
       <p class="muted" data-test="admin-edits-hint">{{ t('admin.edits.adoptHint', { command: adoptCommand }) }}</p>
     </section>
 
@@ -29,7 +30,7 @@
       <article v-for="conflict in conflicts" :key="conflict.courseId + ':' + conflict.questionId" class="admin-conflict"
                :data-test="`conflict-${conflict.courseId}-${conflict.questionId}`">
         <h3>{{ t('admin.questionRef', { course: conflict.courseId, question: conflict.questionId }) }}</h3>
-        <p v-if="!conflict.current" class="error" data-test="conflict-stale">{{ t('admin.conflicts.stale') }}</p>
+        <UiAlert v-if="!conflict.current" tone="error"><span data-test="conflict-stale">{{ t('admin.conflicts.stale') }}</span></UiAlert>
         <table class="admin-fields">
           <thead>
             <tr>
@@ -60,40 +61,41 @@
             </tr>
           </tbody>
         </table>
-        <button type="button" data-test="conflict-resolve" :disabled="!conflict.current || busy"
-                @click="resolve(conflict)">{{ t('admin.conflicts.resolve') }}</button>
-        <button type="button" class="link-button" data-test="conflict-dismiss" :disabled="busy"
-                @click="dismiss(conflict)">{{ t('admin.conflicts.dismiss') }}</button>
+        <div class="admin-actions">
+          <UiButton data-test="conflict-resolve" :disabled="!conflict.current || busy"
+                    @click="resolve(conflict)">{{ t('admin.conflicts.resolve') }}</UiButton>
+          <UiButton variant="ghost" data-test="conflict-dismiss" :disabled="busy"
+                    @click="dismiss(conflict)">{{ t('admin.conflicts.dismiss') }}</UiButton>
+        </div>
       </article>
-      <p v-if="resolved" data-test="conflict-resolved">{{ t('admin.conflicts.resolved', { question: resolved }) }}</p>
+      <UiAlert v-if="resolved" tone="success"><span data-test="conflict-resolved">{{ t('admin.conflicts.resolved', { question: resolved }) }}</span></UiAlert>
     </section>
 
     <section class="admin-block" data-test="admin-editor">
       <h2>{{ t('admin.editor.title') }}</h2>
       <p class="muted">{{ t('admin.editor.intro') }}</p>
       <form class="admin-load" data-test="question-load-form" @submit.prevent="openQuestion(courseId, questionId)">
-        <label>{{ t('admin.editor.course') }} <input v-model.trim="courseId" required data-test="question-course"></label>
-        <label>{{ t('admin.editor.question') }} <input v-model.trim="questionId" required data-test="question-id"></label>
-        <button type="submit" data-test="question-load" :disabled="busy">{{ t('admin.editor.load') }}</button>
+        <UiField v-model.trim="courseId" :label="t('admin.editor.course')" required test-id="question-course" />
+        <UiField v-model.trim="questionId" :label="t('admin.editor.question')" required test-id="question-id" />
+        <UiButton type="submit" data-test="question-load" :disabled="busy">{{ t('admin.editor.load') }}</UiButton>
       </form>
       <div v-if="detail" data-test="question-editor">
         <p class="muted" data-test="question-state">
           {{ detail.editedInDatabase ? t('admin.editor.edited') : t('admin.editor.asInFile') }}
         </p>
-        <label class="admin-json">{{ t('admin.editor.json') }}
-          <textarea v-model="draft" rows="16" spellcheck="false" data-test="question-json"></textarea>
-        </label>
-        <button type="button" data-test="question-save" :disabled="busy" @click="save">{{ t('admin.editor.save') }}</button>
-        <p v-if="saved" data-test="question-saved">{{ t('admin.editor.saved') }}</p>
-        <p v-if="editorError" class="error" role="alert" data-test="question-error">{{ editorError }}</p>
+        <UiField v-model="draft" class="admin-code-field" :label="t('admin.editor.json')" multiline :rows="16" :spellcheck="false"
+                 code test-id="question-json" />
+        <UiButton data-test="question-save" :disabled="busy" @click="save">{{ t('admin.editor.save') }}</UiButton>
+        <UiAlert v-if="saved" tone="success"><span data-test="question-saved">{{ t('admin.editor.saved') }}</span></UiAlert>
+        <UiAlert v-if="editorError" tone="error"><span data-test="question-error">{{ editorError }}</span></UiAlert>
         <h3>{{ t('admin.editor.history') }}</h3>
         <ol class="admin-list" data-test="question-history">
           <li v-for="(revision, i) in detail.revisions" :key="revision.fingerprint" :data-test="`revision-${i}`">
             <span>{{ formatDateTime(revision.recordedAt) }}</span>
             <span class="muted">{{ revision.origin === 'FILE' ? t('admin.editor.fromFile') : t('admin.editor.fromDatabase') }}</span>
             <span v-if="revision.fingerprint === detail.fingerprint" data-test="revision-current">{{ t('admin.editor.current') }}</span>
-            <button v-else type="button" class="link-button" data-test="revision-use"
-                    @click="useRevision(revision)">{{ t('admin.editor.useRevision') }}</button>
+            <UiButton v-else variant="ghost" data-test="revision-use"
+                      @click="useRevision(revision)">{{ t('admin.editor.useRevision') }}</UiButton>
           </li>
         </ol>
       </div>
@@ -101,18 +103,27 @@
 
     <ExpertReview />
     <AdminRoles />
+    <PublicAddress />
+    <ReviewTiming />
   </section>
 </template>
 
 <script setup>
+import '../adminMessages'
 import { onMounted, reactive, ref } from 'vue'
+import { ApiError } from '../services/api'
 import {
-  ApiError, dismissAdminExamConflict, getAdminExamConflicts, getAdminExamEdits, getAdminExamQuestion,
+  dismissAdminExamConflict, getAdminExamConflicts, getAdminExamEdits, getAdminExamQuestion,
   resolveAdminExamConflict, saveAdminExamQuestion
-} from '../services/api'
+} from '../services/adminApi'
 import { formatDateTime } from '../components/statuses'
 import AdminRoles from '../components/AdminRoles.vue'
+import PublicAddress from '../components/PublicAddress.vue'
+import ReviewTiming from '../components/ReviewTiming.vue'
 import ExpertReview from '../components/ExpertReview.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiField from '../components/ui/UiField.vue'
 import { t, tn } from '../i18n'
 
 const EXPORT_FILE = 'exam-edits.json'
@@ -260,17 +271,3 @@ async function save() {
 
 onMounted(loadAll)
 </script>
-
-<style scoped>
-/* :deep : aussi pour les parties de l'écran en composants (AdminRoles, ExpertReview). */
-.admin :deep(.admin-block) { margin-top: 2rem; }
-.admin :deep(.admin-list) { padding-left: 1.2rem; }
-.admin :deep(.admin-list li) { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; margin: 0.3rem 0; }
-.admin :deep(.admin-conflict) { border: 1px solid #ddd; border-radius: 6px; padding: 0.8rem; margin: 0.8rem 0; }
-.admin-fields { width: 100%; border-collapse: collapse; margin: 0.5rem 0; }
-.admin-fields th, .admin-fields td { text-align: left; vertical-align: top; padding: 0.3rem; border-top: 1px solid #eee; }
-.admin :deep(.admin-load) { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: end; }
-.admin-json { display: block; margin: 0.8rem 0; }
-.admin-json textarea { display: block; width: 100%; font-family: monospace; }
-.admin :deep(.muted) { color: #666; }
-</style>

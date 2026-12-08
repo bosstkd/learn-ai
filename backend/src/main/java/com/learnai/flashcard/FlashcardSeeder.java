@@ -2,6 +2,7 @@ package com.learnai.flashcard;
 
 import com.learnai.exam.ExamBank;
 import com.learnai.exam.ExamDefinition;
+import com.learnai.exam.RecallBank;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,7 +33,8 @@ import org.springframework.stereotype.Component;
  * depuis l'écran Admin met sa flashcard à jour aussitôt.
  * Écrit au démarrage les flashcards de chaque cours dans {@code flashcards} : une carte par question de la banque
  * de son examen EN BASE ({@link ExamBank}, story #99 : après {@code ExamBankSeeder}, une question modifiée en base
- * modifie sa carte), puis les cartes rédigées du cours ({@link AuthoredFlashcards}). Idempotent :
+ * modifie sa carte), puis les cartes rédigées du cours ({@link AuthoredFlashcards}), puis (story #110) une carte
+ * par question de sa banque de RAPPEL ({@link RecallBank}, {@link #recallCardsOf}). Idempotent :
  * seules les cartes nouvelles, modifiées ou remises en service sont écrites. Story #98 :
  * <ul>
  *   <li>carte RENOMMÉE ({@link FlashcardRenames} : ancien identifiant déclaré dans {@code formerIds} de la
@@ -65,11 +67,13 @@ public class FlashcardSeeder implements ApplicationRunner {
 
     private final ExamBank exams;
     private final AuthoredFlashcards authored;
+    private final RecallBank recall;
     private final FlashcardRepository repository;
     private final MongoTemplate mongo;
     private final Clock clock;
     private final Duration retiredRetention;
     private final FlashcardStateBackups backups;
+    private final OnlineFlashcards online;
     /** Nombre de cartes (retirées comprises) laissées par le dernier chargement ; -1 avant le premier. */
     private volatile long cardsAfterLoad = -1;
     /** Renommages non déclarés détectés par le dernier chargement. */
@@ -80,17 +84,33 @@ public class FlashcardSeeder implements ApplicationRunner {
         this(exams, authored, repository, mongo, clock, retiredRetention, new FlashcardStateBackups(mongo));
     }
 
-    @Autowired
+    /** Sans banque de rappel. */
     public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, FlashcardRepository repository,
-                           MongoTemplate mongo, Clock clock,
-                           @Value("${app.flashcards.retired-retention:P30D}") Duration retiredRetention,
+                           MongoTemplate mongo, Clock clock, Duration retiredRetention,
                            FlashcardStateBackups backups) {
+        this(exams, authored, RecallBank.none(), repository, mongo, clock, retiredRetention, backups);
+    }
+
+    /** Sans cartes saisies en ligne. */
+    public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, RecallBank recall,
+                           FlashcardRepository repository, MongoTemplate mongo, Clock clock, Duration retiredRetention,
+                           FlashcardStateBackups backups) {
+        this(exams, authored, recall, repository, mongo, clock, retiredRetention, backups, OnlineFlashcards.none());
+    }
+
+    @Autowired
+    public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, RecallBank recall,
+                           FlashcardRepository repository, MongoTemplate mongo, Clock clock,
+                           @Value("${app.flashcards.retired-retention:P30D}") Duration retiredRetention,
+                           FlashcardStateBackups backups, OnlineFlashcards online) {
+        this.online = online;
         if (retiredRetention.isNegative()) {
             throw new IllegalArgumentException("app.flashcards.retired-retention (FLASHCARDS_RETIRED_RETENTION) "
                     + "must not be negative.");
         }
         this.exams = exams;
         this.authored = authored;
+        this.recall = recall;
         this.repository = repository;
         this.mongo = mongo;
         this.clock = clock;
@@ -146,10 +166,15 @@ public class FlashcardSeeder implements ApplicationRunner {
     public synchronized int load() {
         List<ExamDefinition> catalog = exams.all().values().stream()
                 .sorted(Comparator.comparing(ExamDefinition::courseId)).toList();
+        Map<String, List<OnlineFlashcard>> onlineCards = online.byCourse();
         List<Flashcard> wanted = catalog.stream()
                 .flatMap(exam -> {
                     List<Flashcard> cards = new ArrayList<>(cardsOf(exam));
                     cards.addAll(authored.cardsOf(exam.courseId(), cards.size()));
+                    cards.addAll(recallCardsOf(exam.courseId(), recall.find(exam.courseId()), cards.size()));
+                    // Story #30 : cartes saisies en ligne (cours qui a un examen seulement, comme les autres).
+                    cards.addAll(OnlineFlashcards.cardsOf(onlineCards.getOrDefault(exam.courseId(), List.of()),
+                            cards.size()));
                     return cards.stream();
                 }).toList();
         Map<String, List<String>> declared = new HashMap<>();
@@ -264,15 +289,32 @@ public class FlashcardSeeder implements ApplicationRunner {
      * Cartes d'un examen (calcul pur) : recto = énoncé, verso = libellé de la bonne option ou première réponse
      * acceptée, explication = celle de la question.
      */
+    /**
+     * Cartes des questions de RAPPEL d'un cours (pur, story #110) : {@code courseId:recall-<id>}, questionId null
+     * (indépendantes de l'examen), recto = énoncé, verso = bonne réponse, positions à partir de {@code first}.
+     */
+    public static List<Flashcard> recallCardsOf(String courseId, List<ExamDefinition.Question> questions, int first) {
+        List<Flashcard> cards = new ArrayList<>();
+        int position = first;
+        for (ExamDefinition.Question q : questions) {
+            cards.add(new Flashcard(Flashcard.recallIdOf(courseId, q.id()), courseId, null, position++,
+                    q.prompt(), back(q), q.explanation()));
+        }
+        return cards;
+    }
+
+    private static String back(ExamDefinition.Question q) {
+        return q.isShortAnswer() ? q.acceptedAnswers().get(0)
+                : q.options().stream().filter(o -> o.id().equals(q.correctOptionId()))
+                        .map(ExamDefinition.Option::label).findFirst().orElseThrow();
+    }
+
     public static List<Flashcard> cardsOf(ExamDefinition exam) {
         List<Flashcard> cards = new ArrayList<>();
         int position = 0;
         for (ExamDefinition.Question q : exam.questions()) {
-            String back = q.isShortAnswer() ? q.acceptedAnswers().get(0)
-                    : q.options().stream().filter(o -> o.id().equals(q.correctOptionId()))
-                            .map(ExamDefinition.Option::label).findFirst().orElseThrow();
             cards.add(new Flashcard(Flashcard.idOf(exam.courseId(), q.id()), exam.courseId(), q.id(), position++,
-                    q.prompt(), back, q.explanation()));
+                    q.prompt(), back(q), q.explanation()));
         }
         return cards;
     }

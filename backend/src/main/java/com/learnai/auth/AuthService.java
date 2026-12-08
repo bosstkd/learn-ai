@@ -1,5 +1,6 @@
 package com.learnai.auth;
 
+import com.learnai.error.ErrorCode;
 import com.learnai.user.AdminAccounts;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 public class AuthService {
 
     private final AdminAccounts admins;
+    private final PendingAccountLimit pendingAccounts;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -33,6 +35,17 @@ public class AuthService {
                        EmailVerificationService verification, SessionService sessionService,
                        PasswordResetService passwordResets, Clock clock,
                        AdminAccounts admins) {
+        this(userRepository, passwordEncoder, jwtService, loginAttempts, verification, sessionService,
+                passwordResets, clock, admins, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       JwtService jwtService, LoginAttemptService loginAttempts,
+                       EmailVerificationService verification, SessionService sessionService,
+                       PasswordResetService passwordResets, Clock clock,
+                       AdminAccounts admins, PendingAccountLimit pendingAccounts) {
+        this.pendingAccounts = pendingAccounts;
         this.admins = admins;
         this.passwordResets = passwordResets;
         this.sessionService = sessionService;
@@ -54,9 +67,21 @@ public class AuthService {
      * pour que le temps de réponse ne trahisse pas l'existence du compte.
      */
     public RegistrationResponse register(RegisterRequest request) {
+        return register(request, null);
+    }
+
+    /**
+     * Story #117 : {@code zone} = fuseau du navigateur (en-tête {@code X-Time-Zone}, {@code null} si absent ou
+     * invalide) ; avec {@code request.locale()}, retenu sur un NOUVEAU compte (langue et dates du premier email). Un
+     * compte existant n'est jamais modifié.
+     */
+    public RegistrationResponse register(RegisterRequest request, java.time.ZoneId zone) {
         String email = normalizeEmail(request.email());
+        if (pendingAccounts != null) {
+            pendingAccounts.check(); // avant toute lecture du compte : même réponse que l'email existe ou non
+        }
         if (request.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
-            throw new InvalidPasswordException("Password is too long.");
+            throw new InvalidPasswordException(ErrorCode.AUTH_PASSWORD_TOO_LONG);
         }
         String passwordHash = passwordEncoder.encode(request.password());
         User existing = userRepository.findByEmail(email).orElse(null);
@@ -66,6 +91,7 @@ public class AuthService {
         User saved;
         User created = new User(email, passwordHash, Instant.now(clock));
         created.markPasswordPolicyChecked(PasswordPolicy.VERSION); // règle vérifiée par la validation de la requête
+        created.declareInitialPreferences(request.locale(), zone);
         try {
             saved = userRepository.save(created);
         } catch (DuplicateKeyException e) {
@@ -137,11 +163,11 @@ public class AuthService {
 
     public AuthResponse.Authenticated changePassword(ChangePasswordRequest request, LoginClient client) {
         if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
-            throw new InvalidPasswordException("newPassword", "Password is too long.");
+            throw new InvalidPasswordException("newPassword", ErrorCode.AUTH_PASSWORD_TOO_LONG);
         }
         User user = authenticate(request.email(), request.currentPassword(), client);
         if (request.newPassword().equals(request.currentPassword())) {
-            throw new InvalidPasswordException("newPassword", "The new password must be different from the current one.");
+            throw new InvalidPasswordException("newPassword", ErrorCode.AUTH_PASSWORD_UNCHANGED);
         }
         return replacePassword(user, request.newPassword());
     }
@@ -156,7 +182,7 @@ public class AuthService {
      */
     public AuthResponse.Authenticated resetPassword(ResetPasswordRequest request) {
         if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
-            throw new InvalidPasswordException("newPassword", "Password is too long.");
+            throw new InvalidPasswordException("newPassword", ErrorCode.AUTH_PASSWORD_TOO_LONG);
         }
         User user = passwordResets.consume(request.token());
         loginAttempts.clearAccount(user.getEmail());
@@ -228,7 +254,19 @@ public class AuthService {
     }
 
     private AuthResponse.UserView view(User user) {
-        return new AuthResponse.UserView(user.getId(), user.getEmail(), admins.isAdmin(user.getEmail()));
+        return new AuthResponse.UserView(user.getId(), user.getEmail(), admins.isAdmin(user.getEmail()),
+                com.learnai.user.UserLocales.isSupported(user.getLocale()) ? user.getLocale() : null,
+                validZone(user.getTimeZone()));
+    }
+
+    /** Fuseau IANA du compte s'il est valide (story #118), sinon {@code null}. */
+    static String validZone(String zone) {
+        if (zone == null || zone.isBlank()) return null;
+        try {
+            return java.time.ZoneId.of(zone).getId();
+        } catch (java.time.DateTimeException e) {
+            return null;
+        }
     }
 
     static String normalizeEmail(String email) {

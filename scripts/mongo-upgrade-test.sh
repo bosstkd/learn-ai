@@ -2,11 +2,13 @@
 # Test RÉEL de la montée de version des données MongoDB 4.4 -> 7.0 (scripts/mongo-upgrade.sh) avec Docker :
 #   1. volume jetable initialisé par un VRAI mongo:4.4 avec des données au format de l'application (comptes avec
 #      index unique uk_users_email, progression, journal des migrations) ;
-#   2. scripts/mongo-upgrade.sh --yes sur ce volume (5.0 -> 6.0 -> 7.0, featureCompatibilityVersion à chaque étape) ;
+#   2. scripts/mongo-upgrade.sh --yes sur ce volume (5.0 -> 6.0 -> 7.0, featureCompatibilityVersion à chaque étape,
+#      contrôle d'intégrité de l'inventaire avant/après compris) ;
 #   3. un VRAI mongo:7 redémarre sur le volume : featureCompatibilityVersion 7.0, documents et index conservés,
 #      l'index unique refuse toujours un doublon.
-# Exige Docker et un processeur AVX (MongoDB >= 5) : exécuté par la CI (job « mongo-upgrade ») ; en local
-# MONGO_UPGRADE_TEST=1 ./devpilot-verify.sh. Volume et conteneurs supprimés à la fin (succès comme échec).
+# Exige Docker et un processeur AVX (MongoDB >= 5) : exécuté par la CI (job « mongo-upgrade ») et PAR DÉFAUT par
+# ./devpilot-verify.sh sur toute machine qui le permet (MONGO_UPGRADE_TEST=auto ; « --supported » : code 0 si
+# possible, sinon la raison et un code non nul, sans rien lancer). Volume et conteneurs supprimés à la fin (succès comme échec).
 #   DOCKER (défaut docker), MONGO_UPGRADE_TEST_PROJECT (défaut learnai-upgrade-test), CPUINFO (tests).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,6 +24,12 @@ die() { log "ÉCHEC : $*" >&2; exit 1; }
 
 grep -qw avx "${CPUINFO:-/proc/cpuinfo}" 2>/dev/null \
   || die "processeur sans AVX : MongoDB >= 5 ne peut pas démarrer ici (test exécuté par la CI)"
+if [ "${1:-}" = "--supported" ]; then
+  command -v "$DOCKER" >/dev/null 2>&1 || die "Docker absent ($DOCKER)"
+  "$DOCKER" info >/dev/null 2>&1 || die "Docker inaccessible (démon arrêté ou permission refusée sur le socket)"
+  log "possible ici (Docker + AVX)"
+  exit 0
+fi
 
 cleanup() {
   "$DOCKER" rm -f "$SEED" "$CHECK" >/dev/null 2>&1 || true

@@ -1,0 +1,104 @@
+{
+  "courseId": "python-data-structures",
+  "questions": [
+    {
+      "id": "s1-negative-index",
+      "section": 1,
+      "prompt": "With `scores = [0.75, 0.84, 0.925, 0.88]`, which item does `scores[-1]` return?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`0.75`"
+        },
+        {
+          "id": "b",
+          "label": "`0.84`"
+        },
+        {
+          "id": "c",
+          "label": "`0.925`"
+        },
+        {
+          "id": "d",
+          "label": "`0.88`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Negative indexes count from the end of the list, so `scores[-1]` is the last item, `0.88`."
+    },
+    {
+      "id": "s1-reversed-slice",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "The slice `scores[::-1]` reverses the original list in place.",
+      "correctOptionId": "false",
+      "explanation": "Slicing with a step of `-1` returns a reversed copy; the original list keeps its order."
+    },
+    {
+      "id": "s2-lookup-by-name",
+      "section": 2,
+      "prompt": "You need to look up a hyperparameter value by its name. Which structure suits this best?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A `list`"
+        },
+        {
+          "id": "b",
+          "label": "A `tuple`"
+        },
+        {
+          "id": "c",
+          "label": "A `dict`"
+        },
+        {
+          "id": "d",
+          "label": "A `set`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "A dictionary maps unique keys to values, and lookups by key are very fast whatever its size."
+    },
+    {
+      "id": "s2-set-union",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "For two sets, `a | b` returns their union: every value found in either set.",
+      "correctOptionId": "true",
+      "explanation": "The `|` operator is the set union; `&` gives the intersection and `-` the difference."
+    },
+    {
+      "id": "s3-dict-comprehension",
+      "section": 3,
+      "prompt": "What does `{w: len(w) for w in words}` build?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A list holding the word lengths"
+        },
+        {
+          "id": "b",
+          "label": "A dict from each word to its length"
+        },
+        {
+          "id": "c",
+          "label": "A set holding the word lengths"
+        },
+        {
+          "id": "d",
+          "label": "A tuple pairing each word with its length"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Braces with a `key: value` expression make a dict comprehension, here mapping each word to its length."
+    },
+    {
+      "id": "s3-regular-loop",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "When a comprehension needs nested conditions and no longer fits on one line, a regular `for` loop is the clearer choice.",
+      "correctOptionId": "true",
+      "explanation": "The rule of thumb in this section is that clarity beats cleverness, so long or nested comprehensions become regular loops."
+    }
+  ]
+}

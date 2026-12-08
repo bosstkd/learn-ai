@@ -1,0 +1,82 @@
+/* Roadmap (story #120 ; lisible à 375 px, story #53 : tests-browser/RoadmapLayout.browser.test.js). */
+.roadmap-heading { margin: 0 0 var(--space-2); }
+.roadmap-description { color: var(--color-text-muted); margin: 0 0 var(--space-4); }
+.roadmap-hint { color: var(--color-text-muted); font-size: var(--font-size-sm); margin: var(--space-1) 0 0; }
+.roadmap-picker { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-4); }
+.roadmap-picker select {
+  min-height: var(--touch-target); max-width: 100%; padding: var(--space-1) var(--space-2);
+  border: var(--border-width-thin) solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text);
+}
+.roadmap-progress, .roadmap-banner { margin: 0 0 var(--space-4); }
+.roadmap-banner p { margin: 0 0 var(--space-2); }
+.roadmap-banner p:last-child { margin-bottom: 0; }
+.roadmap-banner ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
+
+/* Parcours : un module = une carte, reliée aux suivantes par un trait vertical */
+.step-path { list-style: none; padding: 0; margin: var(--space-5) 0 0; }
+.step { display: flex; gap: var(--space-4); position: relative; padding-bottom: var(--space-5); }
+.step:not(:last-child)::before {
+  content: ''; position: absolute; left: calc(var(--size-step-marker) / 2 - var(--border-width-thin)); top: calc(var(--size-step-marker) + var(--space-1));
+  bottom: 0; width: var(--border-width-medium); background: var(--color-border);
+}
+.step-marker {
+  flex: 0 0 var(--size-step-marker); height: var(--size-step-marker); border-radius: var(--radius-pill);
+  display: flex; align-items: center; justify-content: center; font-weight: var(--font-weight-bold);
+  background: var(--color-neutral-200); color: var(--color-neutral-700);
+}
+.step--available .step-marker, .step--in-progress .step-marker { background: var(--color-primary); color: var(--color-text-inverse); }
+.step--validated .step-marker { background: var(--color-success); color: var(--color-text-inverse); }
+.step-body {
+  flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--color-surface); border-radius: var(--radius-md);
+  border: var(--border-width-thin) solid var(--color-neutral-200); border-left: var(--border-width-thick) solid var(--color-neutral-300);
+  padding: var(--space-4) var(--space-5); box-shadow: var(--shadow-sm);
+}
+.step--available .step-body, .step--in-progress .step-body { border-left-color: var(--color-primary); }
+.step--validated .step-body { border-left-color: var(--color-success); }
+.step--locked .step-body { background: var(--color-neutral-100); }
+.step-body--clickable { cursor: pointer; }
+.step-header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); }
+.step-title { font-size: var(--font-size-lg); margin: 0; }
+.step-hint { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.step-description { margin: var(--space-2) 0; color: var(--color-text-muted); }
+.step-progress { font-size: var(--font-size-sm); color: var(--color-text-muted); margin: 0 0 var(--space-2); }
+.step-duration { margin: 0 0 var(--space-2); }
+.step-empty { font-style: italic; }
+.step-requires { margin: var(--space-1) 0 var(--space-2); }
+.step-require--done { color: var(--color-success-hover); }
+.prerequisites-toggle.ui-button { margin: 0 0 var(--space-2); font-size: var(--font-size-sm); }
+.prerequisites {
+  cursor: default; margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4);
+  border-left: var(--border-width-focus) solid var(--color-warning); background: var(--color-warning-soft); border-radius: var(--radius-sm);
+}
+.prerequisites-intro { margin: 0 0 var(--space-2); font-weight: var(--font-weight-semibold); }
+.prerequisite--empty .prerequisite-course { font-style: italic; }
+.prerequisites-list { margin: 0; padding-left: var(--space-5); }
+.prerequisites-list li { margin: var(--space-1) 0; }
+.prerequisite-step { margin-left: var(--space-2); font-size: var(--font-size-sm); color: var(--color-warning-strong); }
+
+/* Cours d'un module */
+.course-list { list-style: none; padding: 0; margin: 0; }
+.course {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-2) 0;
+  border-top: var(--border-width-thin) solid var(--color-neutral-100);
+}
+.course-text { display: flex; flex-direction: column; min-width: 0; }
+.course-title { font-weight: var(--font-weight-semibold); }
+.course-title.course-link { display: inline-flex; min-height: var(--touch-target); align-items: center; }
+.course-summary { font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.course-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.course-duration { white-space: nowrap; }
+.course-sections-read { font-size: var(--font-size-xs); }
+
+@media (max-width: 600px) {
+  .step { gap: var(--space-2); }
+  .step-body { padding: var(--space-3); }
+  .step-header { flex-wrap: wrap; gap: var(--space-2); }
+  .course { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+  .course-meta { flex-wrap: wrap; }
+}
+
+/* Story #41 : résumé de la leçon dans la fiche du module */
+.course-lesson-summary { margin-top: var(--space-2); }
+.course-lesson-summary .lesson-summary { margin: 0 0 var(--space-2); }

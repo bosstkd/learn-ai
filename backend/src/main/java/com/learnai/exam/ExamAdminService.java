@@ -1,11 +1,11 @@
 package com.learnai.exam;
 
+import com.learnai.error.ErrorCode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -36,11 +36,13 @@ public class ExamAdminService {
     private final ExamQuestionJournal journal;
     private final ExamEditsEndpoint editsEndpoint;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final ExamBankAdmin bankAdmin;
 
     public ExamAdminService(ExamQuestionRepository questions, ExamQuestionRevisionRepository revisions,
                             ExamMergeConflictRepository conflicts, ExamQuestionJournal journal,
                             ExamEditsEndpoint editsEndpoint,
-                            org.springframework.context.ApplicationEventPublisher events) {
+                            org.springframework.context.ApplicationEventPublisher events, ExamBankAdmin bankAdmin) {
+        this.bankAdmin = bankAdmin;
         this.events = events;
         this.questions = questions;
         this.revisions = revisions;
@@ -106,12 +108,12 @@ public class ExamAdminService {
         ExamMergeConflict conflict = conflicts.findById(key).orElseThrow(ExamMergeConflictNotFoundException::new);
         ExamQuestion current = questions.findById(key)
                 .filter(q -> q.fingerprint().equals(conflict.mergedFingerprint()))
-                .orElseThrow(() -> new StaleExamEditException(StaleExamEditException.CONFLICT));
+                .orElseThrow(() -> new StaleExamEditException(ErrorCode.EXAM_STALE_CONFLICT));
         ExamQuestion database = revisions.findById(conflict.databaseRevisionId()).map(ExamQuestionRevision::content)
-                .orElseThrow(() -> new StaleExamEditException(StaleExamEditException.CONFLICT));
+                .orElseThrow(() -> new StaleExamEditException(ErrorCode.EXAM_STALE_CONFLICT));
         Set<String> keep = new HashSet<>(keepDatabase == null ? List.of() : keepDatabase);
         if (!conflict.fields().containsAll(keep)) {
-            throw new InvalidExamQuestionException("keepDatabase", "Only fields in conflict can be restored.");
+            throw new InvalidExamQuestionException("keepDatabase", ErrorCode.EXAM_ONLY_CONFLICT_FIELDS);
         }
         if (!keep.isEmpty()) {
             write(current, ExamQuestionMerge.withFields(current, database, keep));
@@ -153,25 +155,16 @@ public class ExamAdminService {
         ExamQuestion current = questions.findById(ExamQuestion.idOf(courseId, questionId))
                 .orElseThrow(ExamQuestionNotFoundException::new);
         if (update == null || update.question() == null) {
-            throw new InvalidExamQuestionException("question", "The question is required.");
+            throw new InvalidExamQuestionException("question", ErrorCode.EXAM_QUESTION_REQUIRED);
         }
         if (!current.fingerprint().equals(update.fingerprint())) {
-            throw new StaleExamEditException(StaleExamEditException.QUESTION);
+            throw new StaleExamEditException(ErrorCode.EXAM_STALE_QUESTION);
         }
         ExamAdminRequests.AdminQuestion body = update.question();
         if (body.id() != null && !body.id().equals(questionId)) {
-            throw new InvalidExamQuestionException("id", "The question id cannot be changed here.");
+            throw new InvalidExamQuestionException("id", ErrorCode.EXAM_QUESTION_ID_FIXED);
         }
-        ExamDefinition.QuestionType type;
-        try {
-            type = body.type() == null || body.type().isBlank() ? ExamDefinition.QuestionType.CHOICE
-                    : ExamDefinition.QuestionType.valueOf(body.type().trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new InvalidExamQuestionException("type", "Unknown question type.");
-        }
-        ExamDefinition.Question proposed = new ExamDefinition.Question(questionId, body.prompt(), body.options(),
-                body.correctOptionId(), body.explanation(), type, body.acceptedAnswers(), body.section(),
-                body.formerIds());
+        ExamDefinition.Question proposed = body.toQuestion(questionId);
         ExamQuestion edited = new ExamQuestion(current.id(), courseId, questionId, current.position(),
                 proposed.type(), proposed.prompt(), proposed.options(), proposed.correctOptionId(),
                 proposed.acceptedAnswers(), proposed.explanation(), proposed.section(), proposed.formerIds(),
@@ -180,15 +173,22 @@ public class ExamAdminService {
         return question(courseId, questionId);
     }
 
-    /** Valide la banque avec {@code edited}, journalise l'ancienne puis la nouvelle version, puis écrit. */
+    /**
+     * Valide la banque avec {@code edited}, journalise l'ancienne puis la nouvelle version, puis écrit. Story #115 :
+     * refusé (409) pour un cours publié géré en ligne quand la relecture humaine est exigée
+     * ({@link ExamBankAdmin#requireEditableWithoutReview}) au lieu de le dépublier.
+     */
     private void write(ExamQuestion current, ExamQuestion edited) {
+        bankAdmin.requireEditableWithoutReview(current.courseId());
         List<ExamDefinition.Question> bank = questions.findByCourseIdOrderByPositionAsc(current.courseId()).stream()
                 .map(q -> q.id().equals(edited.id()) ? edited.toQuestion() : q.toQuestion()).toList();
         try {
             new ExamDefinition(current.courseId(), bank).validate(current.courseId());
         } catch (IllegalArgumentException e) {
-            throw new InvalidExamQuestionException("question", e.getMessage());
+            throw new InvalidExamQuestionException("question", ErrorCode.EXAM_QUESTION_REJECTED,
+                    java.util.Map.of("detail", String.valueOf(e.getMessage())));
         }
+        bankAdmin.requireEnglishIfPublished(current.courseId(), bank, "question");
         // Journal d'abord : ni la version remplacée ni la nouvelle ne peuvent se perdre.
         journal.record(current, ExamQuestionJournal.originOf(current));
         journal.record(edited, ExamQuestionJournal.originOf(edited));

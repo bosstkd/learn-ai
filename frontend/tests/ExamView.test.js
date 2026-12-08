@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { setLocale } from '../src/i18n'
 import { jsonResponse, loginAs, mountAt, sampleExam, sampleExamResult, sampleRoadmap, sampleShortAnswerQuestion, sampleTrueFalseQuestion } from './helpers'
 
 async function openExam(path = '/courses/python-basics/exam') {
@@ -21,12 +22,27 @@ describe('ExamView', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     loginAs()
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
   })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it('story #118: in French, the instructions (count, pass mark, buttons) are French and the questions stay English', async () => {
+    setLocale('fr')
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+    const { wrapper } = await openExam()
+
+    expect(wrapper.text()).toMatch(/2 questions · au moins 80\s%/)
+    expect(wrapper.get('[data-test="english-content-badge"]').text()).toBe('Contenu en anglais')
+    expect(wrapper.get('[data-test="exam-heading"]').attributes('lang')).toBe('en')
+    const prompt = wrapper.get('[data-test="question-q1"] legend .inline-text')
+    expect(prompt.text()).toBe('First?')
+    expect(prompt.attributes('lang')).toBe('en')
+    expect(wrapper.text()).toContain('Question 1 sur 2')
+  })
 
   it('shows the questions of the course exam', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
@@ -60,6 +76,8 @@ describe('ExamView', () => {
     expect(url).toBe('/api/exams/python-basics/attempts')
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({ answers: { q1: 'a', q2: 'a' } })
+    // Story #112 : le fuseau du navigateur programme les flashcards des questions posées.
+    expect(options.headers['X-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
     expect(wrapper.get('[data-test="exam-score"]').text()).toContain('Passed — 2/2 (100%)')
     expect(wrapper.get('[data-test="unlocked-steps"]').text()).toBe('Unlocked: Mathematics')
     expect(wrapper.get('[data-test="correction-q1"]').text()).toContain('Because q1.')
@@ -115,12 +133,144 @@ describe('ExamView', () => {
     expect(wrapper.find('[data-test="review-section-q1"]').exists()).toBe(false)
     const link = wrapper.get('[data-test="review-section-q2"] a')
     expect(link.text()).toBe('Review this in the lesson: 2. Variables and types')
-    expect(link.attributes('href')).toBe('/courses/python-basics?section=2')
+    expect(link.attributes('href')).toBe('/courses/python-basics?section=2&from=exam')
     // Story #101 : lien proposé automatiquement, pas encore confirmé par un expert => signalé.
     expect(wrapper.get('[data-test="section-suggested-q2"]').text()).toContain('not yet confirmed by an expert')
     // Récapitulatif des sections à relire.
     expect(wrapper.get('[data-test="review-2"]').text()).toBe('2. Variables and types (1 mistake)')
     expect(wrapper.find('[data-test="review-1"]').exists()).toBe(false)
+  })
+
+  describe('coming back from a section of the course (story #27)', () => {
+    beforeEach(() => sessionStorage.clear())
+
+    it('keeps no correction before the exam is submitted', async () => {
+      fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+      await openExam()
+
+      expect(Object.keys(sessionStorage)).toEqual([])
+    })
+
+    it('shows the kept correction again, without drawing a new exam', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const first = await openExam()
+      await answer(first.wrapper, { q1: 'a', q2: 'b' })
+      first.wrapper.unmount()
+      fetchMock.mockClear()
+
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(wrapper.get('[data-test="exam-correction-restored"]').text()).toContain('your last attempt')
+      expect(wrapper.get('[data-test="exam-score"]').text()).toContain('1/2 (50%)')
+      expect(wrapper.get('[data-test="given-q2"]').text()).toBe('Your answer: q2 B')
+      expect(wrapper.get('[data-test="expected-q2"]').text()).toBe('Correct answer: q2 A')
+      expect(wrapper.get('[data-test="explanation-q2"]').text()).toBe('Why: Because q2.')
+      expect(wrapper.get('[data-test="review-section-q2"] a').attributes('href')).toBe('/courses/python-basics?section=2&from=exam')
+      expect(wrapper.get('[data-test="option-q2-b"]').element.checked).toBe(true)
+      expect(wrapper.find('[data-test="exam-submit"]').exists()).toBe(false)
+    })
+
+    it('loads the exam normally when neither the tab nor the server kept a correction', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(404, { message: 'No exam correction to show.', errors: {} }))
+        .mockReturnValue(jsonResponse(200, sampleExam()))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts/latest')
+      expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="exam-correction-restored"]').exists()).toBe(false)
+    })
+
+    // Story #113 : lien ouvert dans un autre onglet ou navigateur rouvert : la correction vient du serveur.
+    it('shows the correction kept by the server when the tab has none', async () => {
+      fetchMock.mockReturnValueOnce(jsonResponse(200, {
+        exam: sampleExam(), answers: { q1: 'a', q2: 'b' }, result: sampleExamResult(false), attemptedAt: '2026-12-06T10:00:00Z'
+      }))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts/latest')
+      expect(wrapper.get('[data-test="exam-correction-restored"]').exists()).toBe(true)
+      expect(wrapper.get('[data-test="exam-score"]').text()).toContain('1/2 (50%)')
+      expect(wrapper.get('[data-test="given-q2"]').text()).toBe('Your answer: q2 B')
+      expect(wrapper.get('[data-test="option-q2-b"]').element.checked).toBe(true)
+      expect(wrapper.find('[data-test="exam-submit"]').exists()).toBe(false)
+      // gardée ensuite par l'onglet : le retour suivant ne refait pas de requête
+      wrapper.unmount()
+      fetchMock.mockClear()
+      const again = await openExam('/courses/python-basics/exam?correction=1')
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(again.wrapper.get('[data-test="exam-result"]').exists()).toBe(true)
+    })
+
+    it('loads the exam normally when the server correction cannot be read', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(500, { message: 'Boom.', errors: {} }))
+        .mockReturnValue(jsonResponse(200, sampleExam()))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.find('[data-test="exam-slide-1"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="exam-error"]').exists()).toBe(false)
+    })
+
+    it('never shows the correction of another learner', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const first = await openExam()
+      await answer(first.wrapper, { q1: 'a', q2: 'b' })
+      first.wrapper.unmount()
+
+      loginAs({ id: 'someone-else', email: 'other@example.com' })
+      fetchMock.mockReset()
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(404, { message: 'No exam correction to show.', errors: {} }))
+        .mockReturnValue(jsonResponse(200, sampleExam()))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+
+      // l'onglet ne prête pas la correction de l'autre apprenant : seul le serveur est interrogé, pour CE compte
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts/latest')
+      expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
+    })
+
+    it('forgets the kept correction when the learner tries again', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const first = await openExam()
+      await answer(first.wrapper, { q1: 'a', q2: 'b' })
+      first.wrapper.unmount()
+
+      fetchMock.mockReset()
+      fetchMock.mockReturnValue(jsonResponse(200, sampleExam()))
+      const { wrapper, router } = await openExam('/courses/python-basics/exam?correction=1')
+      await wrapper.get('[data-test="exam-retry"]').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query.correction).toBeUndefined()
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics')
+      expect(wrapper.find('[data-test="exam-result"]').exists()).toBe(false)
+      expect(Object.keys(sessionStorage)).toEqual([])
+    })
+
+    it('forgets every kept correction at the end of the session', async () => {
+      fetchMock
+        .mockReturnValueOnce(jsonResponse(200, sampleExam()))
+        .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false)))
+      const { wrapper, auth } = await openExam()
+      await answer(wrapper, { q1: 'a', q2: 'b' })
+      expect(Object.keys(sessionStorage)).toHaveLength(1)
+
+      auth.endSession()
+
+      expect(Object.keys(sessionStorage)).toEqual([])
+    })
   })
 
   it('does not flag a review link confirmed by an expert (story #101)', async () => {
@@ -233,7 +383,32 @@ describe('ExamView', () => {
 
     expect(wrapper.get('[data-test="exam-attempts"]').text()).toBe('2 attempts · best 100% · last 50%')
     expect(wrapper.get('[data-test="exam-next-review"]').text()).toBe('Next review: 3 December 2026')
-    expect(wrapper.find('[data-test="exam-missed-first"]').exists()).toBe(true)
+    // Story #42 : l'API a tiré d'autres questions que la dernière fois.
+    expect(wrapper.get('[data-test="exam-different-questions"]').text()).toContain('different questions from your last one')
+    expect(wrapper.find('[data-test="exam-repeated-questions"]').exists()).toBe(false)
+  })
+
+  it('says when the question bank is too small to avoid the questions of the last attempt', async () => {
+    const history = { attempts: 1, passedAttempts: 0, bestScorePercent: 40, lastScorePercent: 40, averageScorePercent: 40,
+      reviewLevel: 0, nextReviewAt: null, reviewDue: false,
+      recent: [{ attemptedAt: '2026-12-02T10:00:00Z', correct: 2, total: 5, scorePercent: 40, passed: false }] }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam({ history, repeatedQuestions: 2 })))
+    const { wrapper } = await openExam()
+    expect(wrapper.get('[data-test="exam-repeated-questions"]').text())
+      .toBe('2 questions from your last attempt come back: the question bank is too small to avoid them.')
+    expect(wrapper.find('[data-test="exam-different-questions"]').exists()).toBe(false)
+  })
+
+  it('says that the questions missed last time come back first (story #125)', async () => {
+    const history = { attempts: 1, passedAttempts: 0, bestScorePercent: 60, lastScorePercent: 60, averageScorePercent: 60,
+      reviewLevel: 0, nextReviewAt: null, reviewDue: false,
+      recent: [{ attemptedAt: '2026-12-02T10:00:00Z', correct: 3, total: 5, scorePercent: 60, passed: false }] }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleExam({ history, repeatedQuestions: 0, recalledQuestions: 2 })))
+    const { wrapper } = await openExam()
+    expect(wrapper.get('[data-test="exam-recalled-questions"]').text())
+      .toBe('2 questions you missed last time come back first: answer them from memory to fix them.')
+    expect(wrapper.find('[data-test="exam-different-questions"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="exam-repeated-questions"]').exists()).toBe(false)
   })
 
   it('shows no history before the first attempt, then the planned review after a pass', async () => {
@@ -245,7 +420,7 @@ describe('ExamView', () => {
       .mockReturnValue(jsonResponse(200, sampleRoadmap()))
     const { wrapper } = await openExam()
     expect(wrapper.find('[data-test="exam-history"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="exam-missed-first"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="exam-different-questions"]').exists()).toBe(false)
 
     await answer(wrapper, { q1: 'a', q2: 'a' })
     expect(wrapper.get('[data-test="exam-attempts"]').text()).toBe('1 attempt · best 100% · last 100%')
@@ -312,7 +487,7 @@ describe('ExamView', () => {
 
   describe('after a failed attempt', () => {
     const NOW = new Date('2026-12-03T14:00:00Z')
-    const RETRY_AT = '2026-12-03T14:10:00Z'
+    const RETRY_AT = '2026-12-03T14:30:00Z' // story #42 : 30 min après l'échec
     const failedHistory = {
       attempts: 2, passedAttempts: 0, bestScorePercent: 60, lastScorePercent: 40, averageScorePercent: 50,
       reviewLevel: 0, nextReviewAt: null, reviewDue: false, retryAvailableAt: RETRY_AT,
@@ -329,7 +504,7 @@ describe('ExamView', () => {
 
     afterEach(() => vi.useRealTimers())
 
-    it('disables "Try again" until the ten-minute delay is over', async () => {
+    it('disables "Try again" until the thirty-minute delay is over', async () => {
       fetchMock
         .mockReturnValueOnce(jsonResponse(200, sampleExam()))
         .mockReturnValueOnce(jsonResponse(200, sampleExamResult(false, { history: failedHistory })))
@@ -337,10 +512,10 @@ describe('ExamView', () => {
       const { wrapper } = await openExam()
       await answer(wrapper, { q1: 'a', q2: 'b' })
 
-      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toMatch(/^You can try again in 10 minutes \(at \d\d:\d\d\)/)
+      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toMatch(/^You can try again in 30 minutes \(at \d\d:\d\d\)/)
       expect(wrapper.get('[data-test="exam-retry"]').attributes('disabled')).toBeDefined()
 
-      vi.advanceTimersByTime(9 * 60 * 1000 + 30 * 1000)
+      vi.advanceTimersByTime(29 * 60 * 1000 + 30 * 1000)
       await flushPromises()
       expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toContain('in 1 minute (at')
 
@@ -355,7 +530,7 @@ describe('ExamView', () => {
 
     it('shows the waiting time and the attempt history when the exam is reopened too early (429)', async () => {
       fetchMock
-        .mockReturnValueOnce(jsonResponse(429, { message: 'Please wait before retaking this exam: review the course in the meantime.', errors: {}, retryAvailableAt: RETRY_AT }, { 'Retry-After': '600' }))
+        .mockReturnValueOnce(jsonResponse(429, { message: 'Please wait before retaking this exam: review the course in the meantime.', errors: {}, retryAvailableAt: RETRY_AT }, { 'Retry-After': '1800' }))
         .mockReturnValueOnce(jsonResponse(200, failedHistory))
         .mockReturnValueOnce(jsonResponse(200, sampleExam()))
       const { wrapper } = await openExam()
@@ -363,14 +538,14 @@ describe('ExamView', () => {
       expect(fetchMock.mock.calls[1][0]).toBe('/api/exams/python-basics/attempts')
       expect(wrapper.find('[data-test="exam-error"]').exists()).toBe(false)
       expect(wrapper.get('[data-test="exam-cooldown"]').text()).toContain('Take a short break')
-      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toContain('in 10 minutes')
+      expect(wrapper.get('[data-test="exam-retry-wait"]').text()).toContain('in 30 minutes')
       expect(wrapper.find('[data-test="exam-start"]').exists()).toBe(false)
       expect(wrapper.get('[data-test="attempt-0"] [data-test="attempt-score"]').text()).toBe('40% (2/5)')
       expect(wrapper.get('[data-test="attempt-0"] [data-test="attempt-outcome"]').text()).toBe('not passed')
       expect(wrapper.get('[data-test="attempt-1"] [data-test="attempt-date"]').text()).toContain('2 December 2026')
       expect(wrapper.get('[data-test="attempt-1"] time').attributes('datetime')).toBe('2026-12-02T09:30:00Z')
 
-      vi.advanceTimersByTime(10 * 60 * 1000)
+      vi.advanceTimersByTime(30 * 60 * 1000)
       await flushPromises()
       expect(wrapper.get('[data-test="exam-cooldown-over"]').exists()).toBe(true)
       await wrapper.get('[data-test="exam-start"]').trigger('click')

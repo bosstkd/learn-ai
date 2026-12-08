@@ -11,7 +11,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * Progression d'un apprenant sur un cours (au plus un document par couple utilisateur/cours), acquise en suivant
  * le cours (STARTED à l'ouverture, VALIDATED par examen). La validation par positionnement n'y est jamais écrite :
  * elle est déduite de {@code placement_results}. L'ancien format ({@code source=PLACEMENT},
- * {@code statusBeforePlacement}) n'est plus lu ni converti : {@link LegacyProgressFormatGuard} refuse de démarrer s'il en reste.
+ * {@code statusBeforePlacement}) n'est plus lu : {@link LegacyProgressFormatRepair} le convertit au démarrage s'il en reste.
  * <p>
  * Lecture en cours (story #25, écrite par {@code PUT /api/progress/{courseId}}, absente avant la première
  * ouverture d'une section) : {@code lastSection} (dernière section ouverte) et {@code lastSectionAt}. Les sections
@@ -38,6 +38,16 @@ public class CourseProgress {
     private Integer lastSection;
 
     private Instant lastSectionAt;
+
+    /** Story #110 : défilement dans la dernière section (pourcentage 0..100), null = haut de la section. */
+    private Integer lastSectionScroll;
+
+    /** Story #112 : ancre de lecture dans la dernière section (bloc, empreinte, décalage), null = aucune. */
+    private Integer lastSectionBlock;
+
+    private String lastSectionBlockKey;
+
+    private Integer lastSectionBlockOffset;
 
     protected CourseProgress() {
     }
@@ -75,5 +85,26 @@ public class CourseProgress {
 
     public Instant getLastSectionAt() {
         return lastSectionAt;
+    }
+
+    public Integer getLastSectionScroll() {
+        return lastSectionScroll;
+    }
+
+    public Integer getLastSectionBlock() {
+        return lastSectionBlock;
+    }
+
+    public String getLastSectionBlockKey() {
+        return lastSectionBlockKey;
+    }
+
+    public Integer getLastSectionBlockOffset() {
+        return lastSectionBlockOffset;
+    }
+
+    /** Ancre de lecture enregistrée (story #112), null si aucune. */
+    public com.learnai.course.ReadingAnchor lastSectionAnchor() {
+        return com.learnai.course.ReadingAnchor.of(lastSectionBlock, lastSectionBlockKey, lastSectionBlockOffset);
     }
 }

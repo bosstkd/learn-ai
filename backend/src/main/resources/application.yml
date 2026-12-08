@@ -43,6 +43,9 @@ app:
     # Adresse PARTAGÉE (proxy de confiance sans X-Forwarded-For, signalé par Nginx) : REGISTER_MAX_ATTEMPTS par
     # navigateur (cookie LEARNAI_VISITOR) + plafond de l'adresse entière REGISTER_SHARED_MAX_ATTEMPTS.
     shared-max-attempts: ${REGISTER_SHARED_MAX_ATTEMPTS:200}
+    # Nouveaux visiteurs d'une adresse partagée (cookie LEARNAI_VISITOR pas encore mûr, VISITOR_COOKIE_MATURITY) :
+    # compteur COMMUN à tous, distinct des requêtes sans cookie ; relevée à REGISTER_MAX_ATTEMPTS si plus basse.
+    new-visitors-max-attempts: ${REGISTER_NEW_VISITORS_MAX_ATTEMPTS:30}
     # Preuve de travail exigée à l'inscription (bits à zéro en tête de SHA-256 ; ~2^n calculs dans le navigateur).
     # 0 = désactivée. Défi à usage unique, valable REGISTER_CHALLENGE_TTL.
     pow-difficulty: ${REGISTER_POW_DIFFICULTY:17}
@@ -67,6 +70,9 @@ app:
     shared-address-secret-file: ${SHARED_ADDRESS_SECRET_FILE:}
     # Cookie visiteur (adresse partagée seulement) : distingue les navigateurs derrière un même proxy.
     visitor-cookie-ttl: ${VISITOR_COOKIE_TTL:P365D}
+    # Âge minimal du cookie visiteur pour avoir SA limite (avant : limite commune des requêtes sans cookie) ; un
+    # client qui jette ses cookies n'obtient donc pas une limite neuve à chaque cookie. PT0S = dès l'émission.
+    visitor-cookie-maturity: ${VISITOR_COOKIE_MATURITY:PT10M}
   login:
     # Blocage temporaire d'un email POUR UNE ADRESSE IP après N échecs consécutifs depuis cette adresse.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
@@ -94,6 +100,13 @@ app:
     # Comptes jamais confirmés : supprimés après cette durée (>= EMAIL_VERIFICATION_TTL) une fois leur lien expiré.
     unverified-retention: ${UNVERIFIED_ACCOUNT_RETENTION:P7D}
     purge-interval: ${UNVERIFIED_ACCOUNT_PURGE_INTERVAL:PT1H}
+    # Plafond GLOBAL de comptes en attente de confirmation (0 = sans plafond) : au-delà, toute nouvelle inscription
+    # remplace le plus ancien compte en attente (voir ci-dessous) ou reçoit 503 + Retry-After, l'exploitant est alerté ; borne ce qu'un
+    # attaquant disposant de nombreuses adresses IP et de beaucoup de calcul peut créer.
+    unverified-max: ${UNVERIFIED_ACCOUNTS_MAX:1000}
+    # Plafond atteint : le plus ancien compte en attente plus vieux que cette durée (0..UNVERIFIED_ACCOUNT_RETENTION)
+    # est supprimé pour faire place à la nouvelle inscription ; 503 seulement si tous sont plus récents.
+    unverified-eviction-min-age: ${UNVERIFIED_ACCOUNTS_EVICTION_MIN_AGE:PT1H}
   mail:
     # Serveur SMTP. MAIL_HOST vide => aucun envoi, le lien est écrit dans le journal (développement).
     host: ${MAIL_HOST:}
@@ -134,6 +147,12 @@ app:
       # Secret possible dans l'URL : .env uniquement. Vide = pas de webhook.
       webhook-url: ${MAIL_ALERT_WEBHOOK_URL:}
       webhook-timeout: ${MAIL_ALERT_WEBHOOK_TIMEOUT:PT10S}
+      # Webhook injoignable ou en erreur : l'alerte reste dans la file alert_webhook_outbox et est renvoyée après
+      # MAIL_ALERT_WEBHOOK_RETRY_DELAY (doublé à chaque échec), au plus MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS tentatives
+      # (8 : environ 2 h avec PT1M), file relue toutes les MAIL_ALERT_WEBHOOK_POLL_INTERVAL.
+      webhook-max-attempts: ${MAIL_ALERT_WEBHOOK_MAX_ATTEMPTS:8}
+      webhook-retry-delay: ${MAIL_ALERT_WEBHOOK_RETRY_DELAY:PT1M}
+      webhook-poll-interval: ${MAIL_ALERT_WEBHOOK_POLL_INTERVAL:PT30S}
   roadmap:
     # Chargement idempotent des roadmaps au démarrage (script d'initialisation) : un fichier JSON par roadmap.
     # ROADMAP_SEED_FILE (ancien nom, un seul fichier) reste accepté.
@@ -157,12 +176,16 @@ app:
   exams:
     # Un fichier JSON d'examen par cours (nom = identifiant du cours), validé au démarrage.
     pattern: ${EXAM_PATTERN:classpath*:exams/*.json}
-    # Délai imposé après un examen échoué avant de pouvoir le repasser (story #23 ; PT0S = aucun).
-    retry-delay: ${EXAM_RETRY_DELAY:PT10M}
+    # Délai imposé après un examen échoué avant de pouvoir le repasser (story #23, 30 min story #42 ; PT0S = aucun).
+    retry-delay: ${EXAM_RETRY_DELAY:PT30M}
     # Journal des versions des questions (exam_question_revisions) : une version modifiée DIRECTEMENT en base (hors
     # interface d'administration, qui journalise chaque enregistrement) est inscrite au plus après ce délai ; les
     # modifications faites avec scripts/mongosh/learnai-exam-edit.js sont toutes inscrites (file exam_question_direct_edits).
     journal-sweep-interval: ${EXAM_JOURNAL_SWEEP_INTERVAL:PT10S}
+  recall:
+    # Banque de RAPPEL de fin de section, séparée de l'examen (story #110) : un fichier JSON par cours (nom =
+    # identifiant du cours), validé au démarrage ; chaque question est aussi une flashcard.
+    pattern: ${RECALL_PATTERN:classpath*:recall/*.json}
   admin:
     # Comptes administrateurs (emails séparés par des virgules, vide = aucun) : accès à /api/admin/** et à l'écran
     # « Admin » (modifications de la banque d'examen, conflits de fusion, édition journalisée des questions).
@@ -170,6 +193,16 @@ app:
     # Rôles administrateur accordés EN LIGNE (écran « Admin », collection admin_grants) : gardés en mémoire au plus
     # ce délai (un retrait fait sur une autre instance s'applique au plus après lui ; PT0S = relus à chaque requête).
     roles-cache-ttl: ${ADMIN_ROLES_CACHE_TTL:PT10S}
+  acceptance-account:
+    # Compte de RECETTE (story #109) créé ACTIF au démarrage pour la recette de livraison (E2E_STACK=remote
+    # scripts/e2e.sh) : email vide = aucun. Mot de passe obligatoire si l'email est donné (règle des mots de passe),
+    # en clair (.env, jamais versionné) ou dans un fichier. Un compte ordinaire au même email n'est jamais modifié.
+    email: ${ACCEPTANCE_ACCOUNT_EMAIL:}
+    password: ${ACCEPTANCE_ACCOUNT_PASSWORD:}
+    password-file: ${ACCEPTANCE_ACCOUNT_PASSWORD_FILE:}
+    # Story #111 : true (pile de TEST, docker-compose.devpilot.yml) => WARN explicite au démarrage tant qu'aucun
+    # compte de recette n'est déclaré (la recette de livraison ne pourrait pas se connecter).
+    expected: ${ACCEPTANCE_ACCOUNT_EXPECTED:false}
   flashcards:
     # Fuseau qui définit le « jour » des révisions par répétition espacée (SM-2, story #24) : une carte dont
     # l'intervalle est de N jours redevient due à minuit (ce fuseau) N jours après sa révision.
@@ -187,6 +220,21 @@ app:
     # les états de révision qu'elle ne connaît pas) : intervalle de la vérification qui recharge les cartes et
     # rétablit les états depuis leur copie de secours (flashcard_review_state_backups) dès que des cartes ont disparu.
     repair-interval: ${FLASHCARDS_REPAIR_INTERVAL:PT5M}
+    # Story #125 : durée des séances de révision mesurée dans le navigateur et ENREGISTRÉE
+    # (flashcard_review_sessions) : séances prises en compte pour calibrer le budget par carte (fenêtre glissante),
+    # et durée pendant laquelle chaque instance réutilise le calibrage calculé.
+    timing-window: ${REVIEW_TIMING_WINDOW:P30D}
+    timing-cache-ttl: ${REVIEW_TIMING_CACHE_TTL:PT10M}
+  time-zones:
+    # Story #113 : journal des jours d'apprentissage : le fuseau de l'apprenant lu en base est réutilisé pendant
+    # ce délai par chaque instance (pas de lecture supplémentaire à chaque action ; PT0S = lecture à chaque fois).
+    cache-ttl: ${TIME_ZONE_CACHE_TTL:PT5M}
+  activity:
+    # Story #113 : jour d'apprentissage dont l'écriture a échoué : gardé en mémoire et réessayé à cet intervalle.
+    retry-interval: ${LEARNING_DAYS_RETRY_INTERVAL:PT1M}
+    # Au démarrage, les jours des actions de cette période sont reconstitués depuis les traces des actions
+    # (tentatives, réponses, états de révision, lectures) : répare une écriture perdue (arrêt brutal). PT0S = off.
+    repair-window: ${LEARNING_DAYS_REPAIR_WINDOW:P2D}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.
