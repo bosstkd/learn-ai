@@ -301,3 +301,22 @@ describe('daily review session (story #40)', () => {
     expect(elapsedLabel(null)).toBe('0 s')
   })
 })
+
+// Story #44 : action principale du tableau de bord.
+describe('dashboardActionRoute', () => {
+  it('maps every action of the dashboard to a route', async () => {
+    const { dashboardActionRoute, isLessonAction } = await import('../src/components/statuses')
+    expect(dashboardActionRoute({ kind: 'REVIEW_FLASHCARDS', count: 3 })).toEqual({ name: 'reviews' })
+    expect(dashboardActionRoute({ kind: 'REVIEW_EXAM', courseId: 'c1' })).toEqual({ name: 'exam', params: { courseId: 'c1' } })
+    expect(dashboardActionRoute({ kind: 'CONTINUE_COURSE', courseId: 'c1', section: 3 }))
+      .toEqual({ name: 'course', params: { courseId: 'c1' }, query: { section: '3' } })
+    expect(dashboardActionRoute({ kind: 'CONTINUE_COURSE', courseId: 'c1', section: null })).toEqual({ name: 'course', params: { courseId: 'c1' } })
+    expect(dashboardActionRoute({ kind: 'START_COURSE', courseId: 'c1' })).toEqual({ name: 'course', params: { courseId: 'c1' } })
+    expect(dashboardActionRoute({ kind: 'ROADMAP_COMPLETED' })).toEqual({ name: 'roadmap' })
+    expect(dashboardActionRoute({ kind: 'START_COURSE' })).toEqual({ name: 'roadmap' })
+    expect(dashboardActionRoute(null)).toEqual({ name: 'roadmap' })
+    expect(isLessonAction({ kind: 'START_COURSE', courseId: 'c1' })).toBe(true)
+    expect(isLessonAction({ kind: 'REVIEW_EXAM', courseId: 'c1' })).toBe(false)
+    expect(isLessonAction(null)).toBe(false)
+  })
+})

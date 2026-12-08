@@ -376,7 +376,10 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
   },
   "timeZone": "Europe/Paris",
   "flashcardsDue": 12,
-  "examReviewsDue": 1
+  "examReviewsDue": 1,
+  "modules": { "validatedModules": 1, "totalModules": 6, "percent": 16 },
+  "primaryAction": { "kind": "REVIEW_FLASHCARDS", "courseId": null, "courseTitle": null, "stepId": null, "section": null, "count": 12 },
+  "nextLesson": { "kind": "CONTINUE_COURSE", "courseId": "python-data-structures", "courseTitle": "Python data structures", "stepId": "python", "section": 2, "count": 0 }
 }
 ```
 
@@ -384,6 +387,9 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
 - `exams` : agrégation MongoDB des tentatives (`exam_attempts`) de l'apprenant sur les cours de la roadmap ; `averageScorePercent` = moyenne arrondie des scores de toutes les tentatives, `averageBestScorePercent` = moyenne des meilleurs scores par cours ; `null` sans tentative.
 - `streak` : jours d'apprentissage (`learning_days`, toutes roadmaps) ; `current` = jours consécutifs jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été fait aujourd'hui (`activeToday` faux) ; `week` = les 7 derniers jours, aujourd'hui en dernier ; `lastActiveDay` `null` si aucun ; `rebuiltUntil` = dernier jour reconstitué à partir de traces partielles (activité antérieure au journal des jours, ou action dont l'écriture a été perdue puis réparée au démarrage), `null` si aucun : jusqu'à ce jour, des jours actifs peuvent manquer.
 - `flashcardsDue` : cartes à réviser aujourd'hui (comme `GET /api/reviews/due`) ; `examReviewsDue` : examens de cours validés à repasser (révision espacée).
+- `modules` : modules (étapes) validés sur le total ; seules les étapes ayant au moins un cours comptent ; `percent` arrondi à l'entier inférieur.
+- `nextLesson` : prochaine leçon, toujours renseignée. `kind` = `CONTINUE_COURSE` (point de reprise `resume` de la roadmap, ou premier cours commencé avec une section ouverte ; `section` = section à rouvrir), `START_COURSE` (premier cours disponible dans l'ordre du parcours), `ROADMAP_COMPLETED` (tous les cours validés) ou `OPEN_ROADMAP` (aucune leçon ouvrable) ; `courseId`, `courseTitle`, `stepId`, `section` à `null` quand ils ne s'appliquent pas.
+- `primaryAction` : action principale proposée = révisions du jour d'abord : `REVIEW_FLASHCARDS` (`count` = cartes dues) si des flashcards sont dues, sinon `REVIEW_EXAM` (`count` = examens dus, `courseId`/`courseTitle` = examen dû le plus ancien) ; sinon égale à `nextLesson`.
 
 ## Positionnement : paramètre roadmapId
 

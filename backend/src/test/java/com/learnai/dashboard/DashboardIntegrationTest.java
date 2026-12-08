@@ -137,6 +137,43 @@ class DashboardIntegrationTest {
         assertThat(body.at("/streak/week").size()).isEqualTo(7);
         assertThat(body.at("/flashcardsDue").asInt()).isZero();
         assertThat(body.at("/timeZone").asText()).isEqualTo(ZONE);
+        // story #44 : aucun module validé, action principale = première leçon du parcours
+        assertThat(body.at("/modules/validatedModules").asInt()).isZero();
+        assertThat(body.at("/modules/totalModules").asInt()).isPositive();
+        assertThat(body.at("/modules/percent").asInt()).isZero();
+        assertThat(body.at("/primaryAction/kind").asText()).isEqualTo("START_COURSE");
+        assertThat(body.at("/primaryAction/courseId").asText()).isEqualTo("python-basics");
+        assertThat(body.at("/nextLesson")).isEqualTo(body.at("/primaryAction"));
+    }
+
+    @Test
+    void theMainActionIsTodaysReviewThenTheLessonInProgress() throws Exception {
+        progress.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now()));
+        mvc.perform(put("/api/progress/python-data-structures").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2}"))
+                .andExpect(status().isOk());
+
+        JsonNode body = dashboard();
+        // python-basics validé : ses flashcards sont dues => révisions du jour d'abord
+        assertThat(body.at("/primaryAction/kind").asText()).isEqualTo("REVIEW_FLASHCARDS");
+        assertThat(body.at("/primaryAction/count").asInt()).isEqualTo(body.at("/flashcardsDue").asInt()).isPositive();
+        assertThat(body.at("/nextLesson/kind").asText()).isEqualTo("CONTINUE_COURSE");
+        assertThat(body.at("/nextLesson/courseId").asText()).isEqualTo("python-data-structures");
+        assertThat(body.at("/nextLesson/section").asInt()).isEqualTo(2);
+
+        // modules : même calcul que les statuts d'étape de la roadmap
+        JsonNode roadmap = json.readTree(mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
+                .andReturn().getResponse().getContentAsString());
+        int total = 0;
+        int validated = 0;
+        for (JsonNode step : roadmap.at("/steps")) {
+            if (step.at("/courses").size() > 0) {
+                total++;
+                validated += "VALIDATED".equals(step.at("/status").asText()) ? 1 : 0;
+            }
+        }
+        assertThat(body.at("/modules/totalModules").asInt()).isEqualTo(total);
+        assertThat(body.at("/modules/validatedModules").asInt()).isEqualTo(validated);
     }
 
     @Test

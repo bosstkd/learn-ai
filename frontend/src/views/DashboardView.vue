@@ -1,4 +1,5 @@
-<!-- Story #122 : tableau de bord sur la charte (UiCard, UiAlert, UiButton ; styles/screens/dashboard.css). -->
+<!-- Story #122 : tableau de bord sur la charte (UiCard, UiAlert, UiButton ; styles/screens/dashboard.css).
+     Story #44 : action principale (revisions du jour sinon prochaine lecon) + modules valides. -->
 <template>
   <section class="dashboard">
     <h1 data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
@@ -18,7 +19,38 @@
         <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="dashboard-open-roadmap">{{ t('dashboard.openRoadmap') }}</RouterLink>
       </p>
 
+      <UiCard v-if="primary" :title="t('dashboard.next.title')" :level="2" tone="primary" class="dashboard-next" data-test="dashboard-next-action">
+        <p class="dashboard-next-text" data-test="dashboard-next-text">
+          {{ primaryText }}
+          <strong v-if="primary.courseTitle" lang="en" data-test="dashboard-next-course">{{ primary.courseTitle }}</strong>
+        </p>
+        <RouterLink :to="dashboardActionRoute(primary)" class="continue-button" :data-kind="primary.kind" data-test="dashboard-primary-action">
+          {{ primaryButton }}
+        </RouterLink>
+        <p v-if="laterLesson" class="hint dashboard-next-later" data-test="dashboard-next-lesson">
+          {{ t('dashboard.next.lessonAfter') }}
+          <RouterLink :to="dashboardActionRoute(laterLesson)" class="course-link" lang="en" data-test="dashboard-next-lesson-link">{{ laterLesson.courseTitle }}</RouterLink>
+        </p>
+      </UiCard>
+
       <div class="dashboard-grid">
+        <UiCard v-if="modules" :title="t('dashboard.modules.title')" :level="2" class="dashboard-tile" data-test="dashboard-modules">
+          <p class="dashboard-figure" data-test="dashboard-modules-count">
+            {{ t('dashboard.modules.count', { validated: modules.validatedModules, total: modules.totalModules }) }}
+          </p>
+          <div
+            class="progress-bar"
+            role="progressbar"
+            :aria-label="t('dashboard.modules.title')"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="modules.percent"
+          >
+            <div class="progress-bar-fill" :style="{ width: `${modules.percent}%` }"></div>
+          </div>
+          <span class="hint" data-test="dashboard-modules-percent">{{ t('dashboard.modules.percent', { percent: formatPercent(modules.percent) }) }}</span>
+        </UiCard>
+
         <UiCard v-if="courses" :title="t('dashboard.courses.title')" :level="2" class="dashboard-tile" data-test="dashboard-courses">
           <p class="dashboard-figure" data-test="dashboard-courses-count">
             {{ t('dashboard.courses.count', { validated: courses.validatedCourses, total: courses.totalCourses }) }}
@@ -95,7 +127,7 @@ import UiButton from '../components/ui/UiButton.vue'
 import UiCard from '../components/ui/UiCard.vue'
 import { useRoadmapStore } from '../stores/roadmap'
 import { useAuthStore } from '../stores/auth'
-import { calendarDayLabel, weekdayLabel } from '../components/statuses'
+import { calendarDayLabel, dashboardActionRoute, isLessonAction, weekdayLabel } from '../components/statuses'
 import { formatPercent, t, tn } from '../i18n'
 
 const store = useRoadmapStore()
@@ -107,6 +139,34 @@ const error = ref(null)
 const courses = computed(() => dashboard.value?.courses ?? null)
 const exams = computed(() => dashboard.value?.exams ?? null)
 const streak = computed(() => dashboard.value?.streak ?? null)
+const modules = computed(() => dashboard.value?.modules ?? null)
+// Story #44 : action principale = revisions du jour si elles existent, sinon prochaine lecon.
+const primary = computed(() => dashboard.value?.primaryAction ?? null)
+// Lecon proposee en second quand l'action principale est une revision.
+const laterLesson = computed(() => {
+  const next = dashboard.value?.nextLesson
+  return primary.value && !isLessonAction(primary.value) && isLessonAction(next) ? next : null
+})
+const primaryText = computed(() => {
+  const a = primary.value
+  switch (a?.kind) {
+    case 'REVIEW_FLASHCARDS': return tn('dashboard.next.flashcards', a.count)
+    case 'REVIEW_EXAM': return tn('dashboard.next.exams', a.count)
+    case 'CONTINUE_COURSE': return a.section ? t('dashboard.next.continueAt', { section: a.section }) : t('dashboard.next.continue')
+    case 'START_COURSE': return t('dashboard.next.start')
+    case 'ROADMAP_COMPLETED': return t('dashboard.next.completed')
+    default: return t('dashboard.next.openRoadmap')
+  }
+})
+const primaryButton = computed(() => {
+  switch (primary.value?.kind) {
+    case 'REVIEW_FLASHCARDS': return t('dashboard.next.flashcardsButton')
+    case 'REVIEW_EXAM': return t('dashboard.next.examButton')
+    case 'CONTINUE_COURSE': return t('dashboard.next.continueButton')
+    case 'START_COURSE': return t('dashboard.next.startButton')
+    default: return t('dashboard.openRoadmap')
+  }
+})
 const streakHint = computed(() => {
   const s = streak.value
   if (!s) return ''

@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { jsonResponse, loginAs, mountAt, sampleDashboard, settle } from './helpers'
 import { SELECTED_ROADMAP_KEY } from '../src/stores/roadmap'
 import { weekdayLabel } from '../src/components/statuses'
+import { setLocale } from '../src/i18n'
 
 async function openDashboard(path = '/dashboard') {
   const mounted = await mountAt(path)
@@ -71,6 +72,73 @@ describe('DashboardView', () => {
     expect(wrapper.get('[data-test="dashboard-start-flashcards"]').attributes('href')).toBe('/reviews')
     expect(wrapper.get('[data-test="dashboard-exam-reviews"]').text()).toBe('1 exam is due for review on the roadmap.')
     expect(wrapper.get('[data-test="dashboard-open-roadmap"]').attributes('href')).toBe('/roadmap')
+  })
+
+  // Story #44 : pourcentage de modules validés et action principale.
+  it('shows the share of validated modules', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard()))
+    const { wrapper } = await openDashboard()
+    expect(wrapper.get('[data-test="dashboard-modules-count"]').text()).toBe('1 / 6')
+    expect(wrapper.get('[data-test="dashboard-modules-percent"]').text()).toBe('16% of the modules')
+    expect(wrapper.get('[data-test="dashboard-modules"] [role="progressbar"]').attributes('aria-valuenow')).toBe('16')
+  })
+
+  it("puts today's review first and offers the next lesson after it", async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard()))
+    const { wrapper } = await openDashboard()
+    const action = wrapper.get('[data-test="dashboard-primary-action"]')
+    expect(action.text()).toBe("Start today's review")
+    expect(action.attributes('href')).toBe('/reviews')
+    expect(wrapper.get('[data-test="dashboard-next-text"]').text())
+      .toBe('4 cards to review today: do your review first, it only takes a few minutes.')
+    expect(wrapper.get('[data-test="dashboard-next-lesson-link"]').text()).toBe('Python data structures')
+    expect(wrapper.get('[data-test="dashboard-next-lesson-link"]').attributes('href'))
+      .toBe('/courses/python-data-structures?section=2')
+  })
+
+  it('sends the learner to the exam due for review', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard({
+      flashcardsDue: 0,
+      primaryAction: { kind: 'REVIEW_EXAM', courseId: 'python-basics', courseTitle: 'Python basics', stepId: null, section: null, count: 2 }
+    })))
+    const { wrapper } = await openDashboard()
+    expect(wrapper.get('[data-test="dashboard-next-text"]').text())
+      .toBe('2 exams are due for review today, starting with: Python basics')
+    expect(wrapper.get('[data-test="dashboard-next-course"]').attributes('lang')).toBe('en')
+    expect(wrapper.get('[data-test="dashboard-primary-action"]').attributes('href')).toBe('/courses/python-basics/exam')
+  })
+
+  it('offers the next lesson when nothing is due', async () => {
+    loginAs()
+    const lesson = { kind: 'START_COURSE', courseId: 'python-basics', courseTitle: 'Python basics', stepId: 'python', section: null, count: 0 }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard({ flashcardsDue: 0, examReviewsDue: 0, primaryAction: lesson, nextLesson: lesson })))
+    const { wrapper } = await openDashboard()
+    expect(wrapper.get('[data-test="dashboard-next-text"]').text()).toBe('Your next lesson: Python basics')
+    const action = wrapper.get('[data-test="dashboard-primary-action"]')
+    expect(action.text()).toBe('Start the lesson')
+    expect(action.attributes('href')).toBe('/courses/python-basics')
+    expect(wrapper.find('[data-test="dashboard-next-lesson"]').exists()).toBe(false)
+  })
+
+  it('congratulates the learner who completed the roadmap', async () => {
+    loginAs()
+    const done = { kind: 'ROADMAP_COMPLETED', courseId: null, courseTitle: null, stepId: null, section: null, count: 0 }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard({ flashcardsDue: 0, primaryAction: done, nextLesson: done })))
+    const { wrapper } = await openDashboard()
+    expect(wrapper.get('[data-test="dashboard-next-text"]').text()).toBe('You have validated every course of this roadmap. Well done!')
+    expect(wrapper.get('[data-test="dashboard-primary-action"]').attributes('href')).toBe('/roadmap')
+  })
+
+  it('is translated into French', async () => {
+    setLocale('fr')
+    loginAs({ id: 'u1', email: 'ada@example.com', locale: 'fr' })
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard()))
+    const { wrapper } = await openDashboard()
+    expect(wrapper.get('[data-test="dashboard-primary-action"]').text()).toBe('Commencer les révisions du jour')
+    expect(wrapper.get('[data-test="dashboard-modules-percent"]').text()).toBe('16\u00a0% des modules')
   })
 
   it('shows an empty state to a new learner', async () => {

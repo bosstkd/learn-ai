@@ -118,12 +118,21 @@ Ce remplacement se fait d'un seul coup : en cas de panne pendant l'enregistremen
 
 ## Suivre sa progression (tableau de bord)
 
-Le tableau de bord **Your progress** est la page d'accueil : il s'affiche après la connexion et à tout moment par le lien **Dashboard** de la barre du haut. Il porte sur la roadmap choisie sur la page Roadmap (indiquée en haut : **Roadmap: …**, avec le lien **Open the roadmap**). Il présente quatre cadres :
+Le tableau de bord **Your progress** est la page d'accueil : il s'affiche après la connexion et à tout moment par le lien **Dashboard** de la barre du haut. Il porte sur la roadmap choisie sur la page Roadmap (indiquée en haut : **Roadmap: …**, avec le lien **Open the roadmap**). Il s'ouvre sur le cadre **Your next step**, qui vous propose UNE action principale, avec son bouton :
 
-1. **Courses validated** : le nombre de cours validés sur le nombre total de cours de la roadmap (par exemple **2 / 25**), une barre de progression et le pourcentage. Les cours validés par le questionnaire de positionnement comptent.
-2. **Average exam score** : la moyenne des scores de toutes vos tentatives d'examen sur cette roadmap (réussies ou non), le nombre de tentatives et de réussites, et la moyenne de vos meilleurs scores par cours. Tant que vous n'avez passé aucun examen : **No exam taken yet.**
-3. **Learning streak** : votre série de jours d'apprentissage consécutifs, la plus longue série atteinte et les 7 derniers jours (pastille verte = jour actif). Une journée compte dès que vous lisez une section de cours, passez un examen, révisez une flashcard ou répondez à (ou passez) un quiz de fin de section. Si vous n'avez encore rien fait aujourd'hui, la série d'hier reste en cours jusqu'à minuit : le message **Learn something today to keep your streak going.** vous le rappelle. Les jours suivent le fuseau horaire de votre navigateur. Si votre activité d'avant la mise en place de ce suivi a été reconstituée à partir d'informations incomplètes, le message **Your activity up to … was rebuilt from incomplete records: some earlier days may be missing.** vous prévient que vos anciennes séries peuvent paraître plus courtes qu'en réalité.
-4. **Cards to review** : le nombre de flashcards à réviser aujourd'hui, avec le bouton **Start reviewing**, et le rappel des examens à repasser (révision espacée) s'il y en a.
+- s'il vous reste des flashcards à réviser aujourd'hui, les **révisions du jour** passent en premier (**Start today's review**) : une révision espacée perd de son effet si on la repousse, et quelques minutes suffisent ;
+- sinon, s'il est temps de repasser l'examen d'un cours validé (révision espacée), cet examen (**Review this exam**) ;
+- sinon, la **prochaine leçon** : la leçon commencée la plus récemment, rouverte à la section où vous vous étiez arrêté (**Continue the lesson**), ou à défaut la première leçon disponible du parcours (**Start the lesson**).
+
+Quand l'action principale est une révision, la prochaine leçon est rappelée juste en dessous (**Then, your next lesson:**), avec un lien direct. Si tous les cours de la roadmap sont validés, le cadre vous félicite ; si aucune leçon n'est ouverte (prérequis manquants), il vous renvoie vers la roadmap.
+
+Viennent ensuite cinq cadres :
+
+1. **Modules validated** : le nombre de modules (étapes de la roadmap) validés sur le nombre total de modules, une barre de progression et le pourcentage. Un module est validé quand tous ses cours le sont ; un module qui n'a encore aucun cours n'est pas compté.
+2. **Courses validated** : le nombre de cours validés sur le nombre total de cours de la roadmap (par exemple **2 / 25**), une barre de progression et le pourcentage. Les cours validés par le questionnaire de positionnement comptent.
+3. **Average exam score** : la moyenne des scores de toutes vos tentatives d'examen sur cette roadmap (réussies ou non), le nombre de tentatives et de réussites, et la moyenne de vos meilleurs scores par cours. Tant que vous n'avez passé aucun examen : **No exam taken yet.**
+4. **Learning streak** : votre série de jours d'apprentissage consécutifs, la plus longue série atteinte et les 7 derniers jours (pastille verte = jour actif). Une journée compte dès que vous lisez une section de cours, passez un examen, révisez une flashcard ou répondez à (ou passez) un quiz de fin de section. Si vous n'avez encore rien fait aujourd'hui, la série d'hier reste en cours jusqu'à minuit : le message **Learn something today to keep your streak going.** vous le rappelle. Les jours suivent le fuseau horaire de votre navigateur. Si votre activité d'avant la mise en place de ce suivi a été reconstituée à partir d'informations incomplètes, le message **Your activity up to … was rebuilt from incomplete records: some earlier days may be missing.** vous prévient que vos anciennes séries peuvent paraître plus courtes qu'en réalité.
+5. **Cards to review** : le nombre de flashcards à réviser aujourd'hui, avec le bouton **Start reviewing**, et le rappel des examens à repasser (révision espacée) s'il y en a.
 
 Les chiffres sont recalculés à chaque affichage de la page.
 

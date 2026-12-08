@@ -291,6 +291,9 @@ export function sampleDashboard(overrides = {}) {
     timeZone: 'Europe/Paris',
     flashcardsDue: 4,
     examReviewsDue: 1,
+    modules: { validatedModules: 1, totalModules: 6, percent: 16 },
+    primaryAction: { kind: 'REVIEW_FLASHCARDS', courseId: null, courseTitle: null, stepId: null, section: null, count: 4 },
+    nextLesson: { kind: 'CONTINUE_COURSE', courseId: 'python-data-structures', courseTitle: 'Python data structures', stepId: 'python', section: 2, count: 0 },
     ...overrides
   }
 }

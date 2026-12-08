@@ -46,6 +46,33 @@ export function resumeRoute(courseId, section) {
 }
 
 /**
+ * Story #44 : route de l'action proposée par le tableau de bord (`DashboardAction` de l'API : kind
+ * REVIEW_FLASHCARDS | REVIEW_EXAM | CONTINUE_COURSE | START_COURSE | ROADMAP_COMPLETED | OPEN_ROADMAP) ; action
+ * inconnue ou incomplète => la roadmap.
+ */
+export function dashboardActionRoute(action) {
+  const courseId = action?.courseId
+  switch (action?.kind) {
+    case 'REVIEW_FLASHCARDS':
+      return { name: 'reviews' }
+    case 'REVIEW_EXAM':
+      return courseId ? { name: 'exam', params: { courseId } } : { name: 'roadmap' }
+    case 'CONTINUE_COURSE':
+      if (courseId && Number.isInteger(action.section) && action.section >= 1) return resumeRoute(courseId, action.section)
+      return courseId ? { name: 'course', params: { courseId } } : { name: 'roadmap' }
+    case 'START_COURSE':
+      return courseId ? { name: 'course', params: { courseId } } : { name: 'roadmap' }
+    default:
+      return { name: 'roadmap' }
+  }
+}
+
+/** Story #44 : vrai si l'action est une leçon à ouvrir (et non une révision ou la roadmap). */
+export function isLessonAction(action) {
+  return Boolean(action?.courseId) && (action.kind === 'CONTINUE_COURSE' || action.kind === 'START_COURSE')
+}
+
+/**
  * Indicateur « sections lues » d'un cours de la roadmap : {read, total}, ou null si le cours n'a jamais été
  * ouvert (aucune section connue).
  */

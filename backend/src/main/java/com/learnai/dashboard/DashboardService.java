@@ -19,7 +19,9 @@ import org.springframework.stereotype.Service;
  * lectures + structure en cache), l'agrégation des tentatives d'examen ({@link ExamStatistics}, 1 agrégation), les
  * jours d'apprentissage ({@link LearningActivity#history}, 1 lecture indexée) réduits en série
  * ({@link LearningStreak#of}), les flashcards dues ({@link FlashcardRoadmapState}, 1 lecture) et les révisions
- * d'examen dues (1 lecture) ; ces deux dernières seulement si un cours est validé.
+ * d'examen dues (1 lecture) ; ces deux dernières seulement si un cours est validé. Story #44 : modules validés,
+ * action principale (révisions du jour sinon prochaine leçon) et prochaine leçon, calculés par {@link DashboardPlan}
+ * (pur, sans lecture supplémentaire).
  */
 @Service
 public class DashboardService {
@@ -61,8 +63,14 @@ public class DashboardService {
         LearningActivity.History history = activity.history(userId);
         LearningStreak streak = LearningStreak.of(history.days(), today, history.rebuiltUntil());
         int flashcardsDue = validated.isEmpty() ? 0 : flashcards.session(userId, validated, zone).cards().size();
-        int examReviewsDue = validated.isEmpty() ? 0 : reviews.dueReviews(userId, validated).size();
+        List<RoadmapResponse.DueReview> examReviews = validated.isEmpty() ? List.of()
+                : RoadmapService.dueReviews(roadmap, reviews.dueReviews(userId, validated));
+        int examReviewsDue = examReviews.size();
+        DashboardAction nextLesson = DashboardPlan.nextLesson(roadmap);
+        DashboardAction primary = DashboardPlan.primary(flashcardsDue, examReviewsDue,
+                examReviews.isEmpty() ? null : examReviews.get(0), nextLesson);
         return new Dashboard(roadmap.id(), roadmap.title(), roadmap.progress(), exams.summary(userId, courseIds),
-                streak, zone.zone().getId(), flashcardsDue, examReviewsDue);
+                streak, zone.zone().getId(), flashcardsDue, examReviewsDue, DashboardPlan.modules(roadmap), primary,
+                nextLesson);
     }
 }

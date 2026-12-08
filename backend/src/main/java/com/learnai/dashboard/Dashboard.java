@@ -9,8 +9,11 @@ import com.learnai.roadmap.RoadmapResponse;
  * cours validés sur le total ({@code courses}, mêmes règles que la roadmap, positionnement compris), statistiques
  * d'examens ({@code exams}, cours de cette roadmap), série de jours d'apprentissage ({@code streak}, toutes
  * roadmaps, jours du fuseau {@code timeZone}), flashcards dues aujourd'hui et révisions d'examen dues.
+ * Story #44 : {@code modules} (modules validés sur le total), {@code primaryAction} (révisions du jour, sinon
+ * prochaine leçon) et {@code nextLesson} (prochaine leçon, toujours renseignée) ; voir {@link DashboardPlan}.
  */
 public record Dashboard(String roadmapId, String roadmapTitle, RoadmapResponse.Progress courses,
                         ExamStatistics.Summary exams, LearningStreak streak, String timeZone, int flashcardsDue,
-                        int examReviewsDue) {
+                        int examReviewsDue, DashboardPlan.ModuleProgress modules, DashboardAction primaryAction,
+                        DashboardAction nextLesson) {
 }

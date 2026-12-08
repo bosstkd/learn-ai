@@ -101,7 +101,7 @@ public class RoadmapService {
      * Révisions dues des cours de cette roadmap qui sont validés (fonction pure), triées par date prévue puis
      * ordre du parcours.
      */
-    static List<RoadmapResponse.DueReview> dueReviews(RoadmapResponse roadmap, List<LearnerReviews.Review> due) {
+    public static List<RoadmapResponse.DueReview> dueReviews(RoadmapResponse roadmap, List<LearnerReviews.Review> due) {
         Map<String, LearnerReviews.Review> byCourse = new HashMap<>();
         due.forEach(r -> byCourse.put(r.courseId(), r));
         List<RoadmapResponse.DueReview> result = new ArrayList<>();
