@@ -391,7 +391,7 @@ class CourseReviewRegisterTest {
                 assertThat(review.has("humanConfirmations")).as(id + ": confirmations without a human review").isFalse();
             }
         }
-        // 50 affirmations vrai/faux (2 par cours) et 300 liens à confirmer dans les cours livrés (12 par cours ; story
+        // 75 affirmations vrai/faux (3 par cours) et 375 liens à confirmer dans les cours livrés (15 par cours, story #57 ; story
         // #110 : les 2 questions ajoutées par la story #56 pour le rappel sont retirées, le rappel a sa propre banque)
         int trueFalse = 0;
         int links = 0;
@@ -399,8 +399,8 @@ class CourseReviewRegisterTest {
             trueFalse += toConfirm(id).get("trueFalseStatements").size();
             links += toConfirm(id).get("sectionLinks").size();
         }
-        assertThat(trueFalse).isEqualTo(2 * courseIds.size());
-        assertThat(links).isEqualTo(12 * courseIds.size());
+        assertThat(trueFalse).isEqualTo(3 * courseIds.size());
+        assertThat(links).isEqualTo(15 * courseIds.size());
         // Story #98 : chaque point clé (3 à 5 par section) et chaque flashcard rédigée est aussi à confirmer.
         int takeaways = 0;
         int cards = 0;

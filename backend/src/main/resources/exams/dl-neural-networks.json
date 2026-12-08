@@ -238,6 +238,50 @@
       "correctOptionId": "false",
       "explanation": "The gradient points towards the steepest increase of the loss, so gradient descent steps the opposite way, scaled by the learning rate.",
       "section": 3
+    },
+    {
+      "id": "layer",
+      "prompt": "What does each layer of a multi-layer perceptron compute?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A weighted sum of its inputs plus a bias, passed through an activation"
+        },
+        {
+          "id": "b",
+          "label": "The average of its inputs, sorted from the largest value to the smallest value before it is passed on"
+        },
+        {
+          "id": "c",
+          "label": "A random choice among its inputs"
+        },
+        {
+          "id": "d",
+          "label": "The derivative of the loss"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Each layer computes `h = f(Wx + b)` and passes `h` to the next layer.",
+      "section": 1
+    },
+    {
+      "id": "tf-softmax-regression",
+      "type": "TRUE_FALSE",
+      "prompt": "A network that predicts a house price should end with a softmax activation.",
+      "correctOptionId": "false",
+      "explanation": "Softmax turns scores into class probabilities; a regression output such as a price uses no activation.",
+      "section": 2
+    },
+    {
+      "id": "chain-rule",
+      "type": "SHORT_ANSWER",
+      "prompt": "Backpropagation applies which rule of calculus backwards, layer by layer?",
+      "acceptedAnswers": [
+        "chain rule",
+        "the chain rule"
+      ],
+      "explanation": "The chain rule multiplies local derivatives, so the gradient of every weight is obtained in a single backward pass.",
+      "section": 4
     }
   ]
 }

@@ -169,13 +169,15 @@ describe('AdminContentView', () => {
 
     await wrapper.get('[data-test="exam-template"]').trigger('click')
     const template = JSON.parse(wrapper.get('[data-test="exam-json"]').element.value)
-    expect(template).toHaveLength(5)
-    expect(template.map((q) => q.type || 'CHOICE')).toEqual(['CHOICE', 'CHOICE', 'CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER'])
+    // Story #57 : banque publiable d'au moins 15 questions, les trois types représentés.
+    expect(template).toHaveLength(15)
+    expect(template.map((q) => q.type || 'CHOICE')).toEqual([...Array(13).fill('CHOICE'), 'TRUE_FALSE', 'SHORT_ANSWER'])
+    expect(new Set(template.map((q) => q.id)).size).toBe(15)
     await wrapper.get('[data-test="exam-save"]').trigger('click')
     await flushPromises()
     expect(bodyOf(fetchMock, 'PUT admin/exams/courses/vector-db')).toEqual({ fingerprint: 'fp0', questions: template })
     expect(wrapper.get('[data-test="exam-saved"]').exists()).toBe(true)
-    expect(wrapper.get('[data-test="exam-valid"]').text()).toBe('Exam ready: 5 questions.')
+    expect(wrapper.get('[data-test="exam-valid"]').text()).toBe('Exam ready: 15 questions.')
     expect(wrapper.get('[data-test="course-publish"]').attributes('disabled')).toBeUndefined()
 
     await wrapper.get('[data-test="course-publish"]').trigger('click')

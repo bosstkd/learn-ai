@@ -369,6 +369,10 @@
     "message" : "A course cannot be published without an exam.",
     "params" : [ ]
   }, {
+    "code" : "CONTENT_EXAM_TOO_SMALL",
+    "message" : "A course cannot be published until its exam bank has at least 15 questions.",
+    "params" : [ ]
+  }, {
     "code" : "CONTENT_NO_CONTENT",
     "message" : "A course cannot be published without content.",
     "params" : [ ]

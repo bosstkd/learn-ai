@@ -235,6 +235,7 @@
   "errors.CONTENT_STEP_NOT_FOUND": "Step not found.",
   "errors.CONTENT_FLASHCARD_NOT_FOUND": "Flashcard not found.",
   "errors.CONTENT_NO_EXAM": "A course cannot be published without an exam.",
+  "errors.CONTENT_EXAM_TOO_SMALL": "A course cannot be published until its exam bank has at least 15 questions.",
   "errors.CONTENT_NO_CONTENT": "A course cannot be published without content.",
   "errors.CONTENT_PUBLISHED_KEEPS_EXAM": "A published course must keep its exam: unpublish it first.",
   "errors.CONTENT_DELETE_PUBLISHED": "Unpublish the course before deleting it.",

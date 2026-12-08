@@ -239,6 +239,50 @@
       "correctOptionId": "false",
       "explanation": "Defining a method with the same name in the subclass overrides the inherited one, which is how inheritance specialises behaviour.",
       "section": 3
+    },
+    {
+      "id": "venv-create",
+      "prompt": "Which command creates a virtual environment in a `.venv` folder?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`python -m venv .venv`"
+        },
+        {
+          "id": "b",
+          "label": "`pip install venv`"
+        },
+        {
+          "id": "c",
+          "label": "`pip freeze > .venv`"
+        },
+        {
+          "id": "d",
+          "label": "`git init .venv && git add .venv`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "`python -m venv .venv` creates an isolated environment for the project; activate it before installing packages.",
+      "section": 2
+    },
+    {
+      "id": "tf-commit-venv",
+      "type": "TRUE_FALSE",
+      "prompt": "The `.venv` folder should be committed to version control with the code.",
+      "correctOptionId": "false",
+      "explanation": "Commit `requirements.txt` or `pyproject.toml` instead: teammates rebuild their own environment from it.",
+      "section": 2
+    },
+    {
+      "id": "object",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for one instance created from a class, like a cookie cut with a cookie cutter?",
+      "acceptedAnswers": [
+        "object",
+        "an object"
+      ],
+      "explanation": "The class describes the shape, and each object is one concrete instance with its own attribute values.",
+      "section": 3
     }
   ]
 }

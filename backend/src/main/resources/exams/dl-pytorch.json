@@ -239,6 +239,50 @@
       "correctOptionId": "false",
       "explanation": "`model.eval()` only switches layers such as dropout to their inference behaviour; gradient tracking is turned off by `torch.no_grad()`.",
       "section": 4
+    },
+    {
+      "id": "device",
+      "prompt": "What must be true of two tensors before PyTorch can combine them in one operation?",
+      "options": [
+        {
+          "id": "a",
+          "label": "They must be on the same device"
+        },
+        {
+          "id": "b",
+          "label": "They must both have `requires_grad=True`"
+        },
+        {
+          "id": "c",
+          "label": "They must have been created by the same `nn.Module` during the forward pass"
+        },
+        {
+          "id": "d",
+          "label": "They must both be of type `int64`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Mixing a CPU tensor and a GPU tensor raises an error, so move them with `.to(device)` first.",
+      "section": 1
+    },
+    {
+      "id": "tf-adamw-default",
+      "type": "TRUE_FALSE",
+      "prompt": "AdamW is a common default choice for updating the weights of PyTorch models during training.",
+      "correctOptionId": "true",
+      "explanation": "AdamW adapts the step size of each parameter and decouples weight decay; its learning rate remains the key hyperparameter to tune.",
+      "section": 3
+    },
+    {
+      "id": "state-dict",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which model method returns the weights that you save at the best validation epoch?",
+      "acceptedAnswers": [
+        "state_dict",
+        "model.state_dict"
+      ],
+      "explanation": "`model.state_dict()` returns a dictionary of tensors that `torch.save` writes and `load_state_dict` restores.",
+      "section": 4
     }
   ]
 }

@@ -239,6 +239,50 @@
       "correctOptionId": "false",
       "explanation": "A tree only compares each feature with a threshold, so rescaling moves the threshold but leaves the splits and predictions unchanged.",
       "section": 3
+    },
+    {
+      "id": "residuals",
+      "prompt": "What should you inspect after fitting a linear regression to spot a pattern that the model has missed?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The residuals"
+        },
+        {
+          "id": "b",
+          "label": "The Gini impurity of each leaf"
+        },
+        {
+          "id": "c",
+          "label": "The learning rate"
+        },
+        {
+          "id": "d",
+          "label": "The number of trees in the forest that were trained on resamples"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Residuals are the differences between predictions and targets; a visible pattern in them reveals a missing feature or curve.",
+      "section": 1
+    },
+    {
+      "id": "tf-logistic-classifier",
+      "type": "TRUE_FALSE",
+      "prompt": "Despite its name, logistic regression is a classification model.",
+      "correctOptionId": "true",
+      "explanation": "Logistic regression outputs the probability of a class and uses a linear decision boundary to separate the classes.",
+      "section": 2
+    },
+    {
+      "id": "boosting-name",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which ensemble technique adds small trees one after another, each correcting the errors of the current ensemble?",
+      "acceptedAnswers": [
+        "boosting",
+        "gradient boosting"
+      ],
+      "explanation": "Boosting mainly reduces bias, and it needs early stopping on a validation set to avoid overfitting.",
+      "section": 4
     }
   ]
 }

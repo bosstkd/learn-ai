@@ -238,6 +238,51 @@
       "correctOptionId": "false",
       "explanation": "Instructions alone cannot fully stop injection; limit what the model can do, separate untrusted data with delimiters and check the outputs.",
       "section": 4
+    },
+    {
+      "id": "way-out",
+      "prompt": "How can a prompt reduce invented answers when the information it needs is missing?",
+      "options": [
+        {
+          "id": "a",
+          "label": "By allowing the model to reply 'unknown'"
+        },
+        {
+          "id": "b",
+          "label": "By raising the temperature"
+        },
+        {
+          "id": "c",
+          "label": "By removing the description of the output format"
+        },
+        {
+          "id": "d",
+          "label": "By repeating the question three times at the end of every single prompt"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Giving the model a way out means it no longer has to guess when the data does not contain the answer.",
+      "section": 1
+    },
+    {
+      "id": "tf-one-change",
+      "type": "TRUE_FALSE",
+      "prompt": "When iterating on a prompt, you should change one thing at a time and measure the results on the whole evaluation set.",
+      "correctOptionId": "true",
+      "explanation": "Changing several things at once hides which change helped, and a few examples are not enough to judge.",
+      "section": 4
+    },
+    {
+      "id": "chain-of-thought",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the prompting technique that asks the model to reason step by step before answering?",
+      "acceptedAnswers": [
+        "chain-of-thought",
+        "chain-of-thought prompting",
+        "CoT"
+      ],
+      "explanation": "Chain-of-thought prompting can improve accuracy on multistep reasoning, at the cost of longer outputs.",
+      "section": 2
     }
   ]
 }

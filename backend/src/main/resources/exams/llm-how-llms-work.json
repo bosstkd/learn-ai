@@ -238,6 +238,50 @@
       "correctOptionId": "false",
       "explanation": "Each call only sees the tokens sent with it, so a chat application must resend the history it wants the model to use.",
       "section": 3
+    },
+    {
+      "id": "top-p",
+      "prompt": "What does top-p sampling keep before it picks the next token?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The smallest set of tokens whose probabilities add up to p"
+        },
+        {
+          "id": "b",
+          "label": "Every token of the vocabulary whose probability is below p, sorted in alphabetical order"
+        },
+        {
+          "id": "c",
+          "label": "The p most likely tokens"
+        },
+        {
+          "id": "d",
+          "label": "Only the single most likely token"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Top-p, also called nucleus sampling, adapts the number of candidates to how confident the model is.",
+      "section": 4
+    },
+    {
+      "id": "tf-knowledge-cutoff",
+      "type": "TRUE_FALSE",
+      "prompt": "An LLM knows about events that happened after its knowledge cutoff.",
+      "correctOptionId": "false",
+      "explanation": "A model only knows what was in its training data; recent facts must be supplied in the prompt.",
+      "section": 2
+    },
+    {
+      "id": "self-supervised",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for training in which the labels come from the data itself, as in next-token prediction?",
+      "acceptedAnswers": [
+        "self-supervised learning",
+        "self-supervised"
+      ],
+      "explanation": "The next token of the text is the label, so pre-training needs no human annotation.",
+      "section": 2
     }
   ]
 }

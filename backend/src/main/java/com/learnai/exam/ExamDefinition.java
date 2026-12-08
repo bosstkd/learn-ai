@@ -35,11 +35,11 @@ public record ExamDefinition(String courseId, List<Question> questions) {
     public static final int MAX_ACCEPTED_ANSWER_LENGTH = 40;
 
     /**
-     * Taille minimale de la banque des examens livrés (2 x {@link #QUESTIONS_PER_ATTEMPT}) : deux passages
-     * successifs peuvent ne partager aucune question. Vérifiée par {@code ExamQualityTest} (pas au démarrage : un
-     * examen de test peut être plus petit).
+     * Taille minimale de la banque des examens livrés (story #57 : « tirées aléatoirement d'une banque d'au moins 15
+     * questions » ; au moins 2 x {@link #QUESTIONS_PER_ATTEMPT} : deux passages successifs peuvent ne partager aucune
+     * question). Vérifiée par {@code ExamQualityTest} (pas au démarrage : un examen de test peut être plus petit).
      */
-    public static final int MIN_BANK_SIZE = 2 * QUESTIONS_PER_ATTEMPT;
+    public static final int MIN_BANK_SIZE = 15;
 
     /** Temps estimé pour répondre à une question (lecture, réflexion, relecture de la correction). */
     public static final int MINUTES_PER_QUESTION = 1;

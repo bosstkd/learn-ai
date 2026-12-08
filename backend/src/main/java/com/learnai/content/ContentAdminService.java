@@ -11,6 +11,7 @@ import com.learnai.course.EnglishText;
 import com.learnai.course.OnlineCourseReviews;
 import com.learnai.exam.ExamBankAdmin;
 import com.learnai.exam.ExamBankSeeder;
+import com.learnai.exam.ExamDefinition;
 import com.learnai.flashcard.FlashcardAdminService;
 import com.learnai.flashcard.FlashcardSeeder;
 import com.learnai.error.ErrorCode;
@@ -45,7 +46,8 @@ import org.springframework.stereotype.Service;
  * <ul>
  *   <li>un cours se crée NON publié : invisible des apprenants ({@link RoadmapCatalog} ne charge que les cours
  *   publiés) jusqu'à {@link #publish} ;</li>
- *   <li>un cours ne peut être publié QUE s'il a un contenu et un examen servi ({@link ExamBankAdmin#hasExam}) ;</li>
+ *   <li>un cours ne peut être publié QUE s'il a un contenu et un examen servi ({@link ExamBankAdmin#hasExam}) d'au moins
+ *       {@link ExamDefinition#MIN_BANK_SIZE} questions (story #57) ;</li>
  *   <li>le Markdown est validé comme les fichiers ({@link CourseMarkdown#split} : sections {@code ## }, points clés,
  *   800 mots au plus...) ; {@link #preview} montre le découpage sans rien écrire ;</li>
  *   <li>tout cours ou toute étape écrit ici est « géré en ligne » ({@code editedOnline}) : le chargement des
@@ -254,14 +256,15 @@ public class ContentAdminService {
     /**
      * Publie le cours : il devient visible des apprenants.
      *
-     * @throws ContentAdminException 409 sans contenu ou sans examen servi
+     * @throws ContentAdminException 409 sans contenu, sans examen servi ou avec une banque de moins de
+     *         {@link ExamDefinition#MIN_BANK_SIZE} questions (story #57)
      */
     public ContentAdmin.CourseDetail publish(String courseId) {
         Course current = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         List<ErrorCode> blockers = blockers(courseId);
         if (!blockers.isEmpty()) {
             ErrorCode first = blockers.get(0);
-            String field = first == ErrorCode.CONTENT_NO_EXAM ? "exam"
+            String field = first == ErrorCode.CONTENT_NO_EXAM || first == ErrorCode.CONTENT_EXAM_TOO_SMALL ? "exam"
                     : first == ErrorCode.CONTENT_NOT_REVIEWED ? "review"
                     : first == ErrorCode.CONTENT_NOT_ENGLISH ? "language" : "markdown";
             throw new ContentAdminException(409, first, FieldErrors.of(field, first));
@@ -316,8 +319,11 @@ public class ContentAdminService {
         if (!hasContent) {
             blockers.add(ErrorCode.CONTENT_NO_CONTENT);
         }
-        if (!exams.hasExam(courseId)) {
+        int bankSize = exams.servedBankSize(courseId);
+        if (bankSize == 0) {
             blockers.add(ErrorCode.CONTENT_NO_EXAM);
+        } else if (bankSize < ExamDefinition.MIN_BANK_SIZE) {
+            blockers.add(ErrorCode.CONTENT_EXAM_TOO_SMALL);
         }
         if (!languageIssues.isEmpty()) {
             blockers.add(ErrorCode.CONTENT_NOT_ENGLISH);

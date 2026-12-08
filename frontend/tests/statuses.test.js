@@ -251,7 +251,7 @@ describe('exam correction links (story #27)', () => {
 })
 
 describe('content administration helpers (story #30)', async () => {
-  const { adminErrorMessage, examTemplate } = await import('../src/components/adminContent')
+  const { adminErrorMessage, examTemplate, EXAM_MIN_BANK_SIZE } = await import('../src/components/adminContent')
   it('joins the field errors of the server to its message', () => {
     expect(adminErrorMessage({ status: 400, message: 'Invalid course.', fieldErrors: { title: 'Required.', stepId: 'Unknown.' } }))
       .toBe('Invalid course. Required. Unknown.')
@@ -259,10 +259,12 @@ describe('content administration helpers (story #30)', async () => {
     expect(adminErrorMessage({ status: 409, message: 'A course cannot be published without an exam.', fieldErrors: {} }))
       .toBe('A course cannot be published without an exam.')
   })
-  it('offers an exam template drawn like a real attempt: 3 choices, 1 true/false, 1 short answer', () => {
+  it('offers a publishable exam template (story #57): a bank of 15 questions mixing the three types', () => {
     const template = examTemplate()
-    expect(template.map((q) => q.id)).toEqual(['q1', 'q2', 'q3', 'tf1', 'sa1'])
-    expect(new Set(template.map((q) => q.prompt)).size).toBe(5)
+    expect(template).toHaveLength(EXAM_MIN_BANK_SIZE)
+    expect(EXAM_MIN_BANK_SIZE).toBe(15)
+    expect(template.map((q) => q.id)).toEqual([...Array.from({ length: 13 }, (_, i) => `q${i + 1}`), 'tf1', 'sa1'])
+    expect(new Set(template.map((q) => q.prompt)).size).toBe(15)
     expect(template[0].options.map((o) => o.label)).toHaveLength(3)
   })
 })

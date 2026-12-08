@@ -239,6 +239,50 @@
       "correctOptionId": "false",
       "explanation": "Drift is a change in the input distribution; it is a warning to investigate, and the model may still perform well on the new data.",
       "section": 3
+    },
+    {
+      "id": "feedback-loop",
+      "prompt": "After a quality incident in production, what does closing the feedback loop involve?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Fixing the pipeline, retraining or rolling back, then improving tests and alerts"
+        },
+        {
+          "id": "b",
+          "label": "Deleting the logs of the incident so that the dashboards return to normal as quickly as possible afterwards"
+        },
+        {
+          "id": "c",
+          "label": "Raising every alert threshold"
+        },
+        {
+          "id": "d",
+          "label": "Switching off monitoring until the next release"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Each incident should leave the system more robust: the cause is fixed, and new checks catch the same problem earlier.",
+      "section": 4
+    },
+    {
+      "id": "tf-psi-stable",
+      "type": "TRUE_FALSE",
+      "prompt": "A Population Stability Index below 0.1 is usually read as a stable feature.",
+      "correctOptionId": "true",
+      "explanation": "By the common rule of thumb, a PSI below 0.1 is stable, while a value above 0.25 signals a significant shift.",
+      "section": 2
+    },
+    {
+      "id": "llm-judge",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which technique uses another model with a rubric to grade the outputs of an LLM application?",
+      "acceptedAnswers": [
+        "LLM-as-a-judge",
+        "LLM judge"
+      ],
+      "explanation": "An LLM judge scales evaluation to many outputs, but its scores should be checked against human ratings.",
+      "section": 3
     }
   ]
 }

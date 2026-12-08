@@ -16,8 +16,10 @@ import com.learnai.course.CourseContentRepository;
 import com.learnai.course.CourseContentSeeder;
 import com.learnai.course.OnlineCourseReview;
 import com.learnai.course.OnlineCourseReviews;
+import com.learnai.error.ErrorCode;
 import com.learnai.exam.ExamBankChanged;
 import com.learnai.exam.ExamBankSeeder;
+import com.learnai.exam.ExamDefinition;
 import com.learnai.exam.ExamQuestion;
 import com.learnai.exam.ExamQuestionRemoval;
 import com.learnai.exam.ExamQuestionRemovalRepository;
@@ -199,9 +201,10 @@ class ContentAdminIntegrationTest {
         return ids;
     }
 
+    /** Banque publiable (story #57 : au moins {@link ExamDefinition#MIN_BANK_SIZE} questions) : choix, vrai/faux, réponse courte. */
     static List<Map<String, Object>> examQuestions() {
         List<Map<String, Object>> list = new ArrayList<>();
-        for (int i = 1; i <= 3; i++) {
+        for (int i = 1; i <= ExamDefinition.MIN_BANK_SIZE - 2; i++) {
             list.add(Map.of("id", "q" + i, "prompt", "Question number " + i + "?",
                     "options", List.of(Map.of("id", "a", "label", "Answer A" + i), Map.of("id", "b", "label", "B" + i)),
                     "correctOptionId", "a", "explanation", "Because of reason " + i + ".", "section", 1));
@@ -286,11 +289,25 @@ class ContentAdminIntegrationTest {
         mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
                         Map.of("fingerprint", fingerprint, "questions", examQuestions().subList(0, 2))).cookie(admin))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.questions").exists());
+        // story #57 : banque valide mais de moins de 15 questions => servie, mais le cours n'est pas publiable
+        List<Map<String, Object>> small = new ArrayList<>(examQuestions().subList(0, 3));
+        small.addAll(examQuestions().subList(ExamDefinition.MIN_BANK_SIZE - 2, ExamDefinition.MIN_BANK_SIZE));
+        JsonNode smallBank = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                        Map.of("fingerprint", fingerprint, "questions", small)).cookie(admin))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(smallBank.get("valid").asBoolean()).isTrue();
+        assertThat(detail(COURSE).get("publicationBlockers").toString())
+                .contains(ErrorCode.CONTENT_EXAM_TOO_SMALL.message());
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONTENT_EXAM_TOO_SMALL"))
+                .andExpect(jsonPath("$.errors.exam").exists());
+        fingerprint = smallBank.get("fingerprint").asText();
         bank = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
                         Map.of("fingerprint", fingerprint, "questions", examQuestions())).cookie(admin))
                 .andExpect(status().isOk()).andReturn());
         assertThat(bank.get("valid").asBoolean()).isTrue();
-        assertThat(bank.get("questions")).hasSize(5);
+        assertThat(bank.get("questions")).hasSize(ExamDefinition.MIN_BANK_SIZE);
         assertThat(questions.findByCourseIdOrderByPositionAsc(COURSE)).extracting(ExamQuestion::sourceSha256)
                 .containsOnlyNulls();
         // banque affichée périmée => 409
@@ -602,7 +619,7 @@ class ContentAdminIntegrationTest {
                 .andExpect(jsonPath("$.courseId").value(COURSE))
                 .andExpect(jsonPath("$.markdown").value(MARKDOWN))
                 .andExpect(jsonPath("$.exam.courseId").value(COURSE))
-                .andExpect(jsonPath("$.exam.questions.length()").value(5));
+                .andExpect(jsonPath("$.exam.questions.length()").value(ExamDefinition.MIN_BANK_SIZE));
 
         // relecture : tous les points, version affichée
         String sha = detail.get("contentSha256").asText();

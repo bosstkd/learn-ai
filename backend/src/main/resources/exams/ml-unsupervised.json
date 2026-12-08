@@ -237,6 +237,51 @@
       "correctOptionId": "false",
       "explanation": "PCA only looks at the features: it finds the directions in which the data varies most, so it is an unsupervised method.",
       "section": 3
+    },
+    {
+      "id": "curse",
+      "prompt": "What is the curse of dimensionality?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Distances become less meaningful in high dimensions"
+        },
+        {
+          "id": "b",
+          "label": "PCA needs labels in high dimensions"
+        },
+        {
+          "id": "c",
+          "label": "Clustering algorithms always need more clusters than there are features in the data"
+        },
+        {
+          "id": "d",
+          "label": "Every feature becomes zero"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "With many dimensions, all points tend to look equally far apart, which hurts every distance-based method.",
+      "section": 3
+    },
+    {
+      "id": "tf-z-score",
+      "type": "TRUE_FALSE",
+      "prompt": "A z-score rule suits any dataset, even one with many features of very different shapes.",
+      "correctOptionId": "false",
+      "explanation": "The rule flagging values with `|z| > 3` only suits a single, roughly bell-shaped feature; other cases need methods such as Isolation Forest.",
+      "section": 4
+    },
+    {
+      "id": "centroid",
+      "type": "SHORT_ANSWER",
+      "prompt": "In k-means, what is the name of the point at the mean of a cluster, to which the nearest points are assigned?",
+      "acceptedAnswers": [
+        "centroid",
+        "a centroid",
+        "cluster centre"
+      ],
+      "explanation": "Each k-means iteration assigns points to the nearest centroid, then moves each centroid to the mean of its points.",
+      "section": 2
     }
   ]
 }

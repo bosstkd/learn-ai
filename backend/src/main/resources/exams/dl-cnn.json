@@ -238,6 +238,51 @@
       "correctOptionId": "false",
       "explanation": "Each layer widens the view: two stacked 3 x 3 convolutions see a 5 x 5 region of the input, with fewer weights than one 5 x 5 kernel.",
       "section": 1
+    },
+    {
+      "id": "padding",
+      "prompt": "Which padding keeps the output of a 3 x 3 convolution with stride 1 the same size as its input?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A padding of 0"
+        },
+        {
+          "id": "b",
+          "label": "A padding of 1"
+        },
+        {
+          "id": "c",
+          "label": "A padding of 3"
+        },
+        {
+          "id": "d",
+          "label": "A padding of 2 on the left side of the image only"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "With a kernel of 3, a padding of 1 and a stride of 1, the output width is `(W - 3 + 2) / 1 + 1 = W`.",
+      "section": 2
+    },
+    {
+      "id": "tf-normalise-channels",
+      "type": "TRUE_FALSE",
+      "prompt": "Image inputs are usually normalised with the mean and standard deviation of each colour channel of the dataset.",
+      "correctOptionId": "true",
+      "explanation": "Subtracting the channel mean and dividing by the channel standard deviation puts every input on a similar scale, which makes training more stable.",
+      "section": 4
+    },
+    {
+      "id": "cross-entropy",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which loss function trains an image classifier that outputs one logit per class?",
+      "acceptedAnswers": [
+        "cross-entropy",
+        "cross-entropy loss",
+        "categorical cross-entropy"
+      ],
+      "explanation": "Cross-entropy compares the softmax of the logits with the true class and heavily penalises confident mistakes.",
+      "section": 4
     }
   ]
 }

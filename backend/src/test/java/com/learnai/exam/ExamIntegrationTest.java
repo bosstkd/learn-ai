@@ -728,7 +728,7 @@ class ExamIntegrationTest {
             submit("python-basics", answersFor("python-basics", drawn, drawn.size())).andExpect(status().isOk())
                     .andExpect(jsonPath("$.total").value(ExamDefinition.QUESTIONS_PER_ATTEMPT));
         }
-        // Story #38 : la banque (12 questions) n'est pas un multiple de 5 : les passages complets sont disjoints.
+        // Story #57 : banque de 15 questions (9 choix, 3 vrai/faux, 3 réponses courtes) : 3 passages complets disjoints.
         assertThat(seen).hasSize(bank / ExamDefinition.QUESTIONS_PER_ATTEMPT * ExamDefinition.QUESTIONS_PER_ATTEMPT);
         assertThat(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, "python-basics"))
                 .allSatisfy(a -> assertThat(a.questionIds()).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT));

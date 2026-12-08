@@ -158,7 +158,7 @@ class FlashcardIntegrationTest {
     @Test
     void validatingACourseAddsItsFlashcardsAndARatingSchedulesTheNextReview() throws Exception {
         validate(COURSE);
-        int bank = deckSize(COURSE); // questions d'examen + questions de rappel (story #110)
+        int bank = todaysDeck(deckSize(COURSE)); // examen + rappel (story #110), plafonné (story #57)
         JsonNode session = due();
         assertThat(session.get("roadmapId").asText()).isEqualTo("ai-engineer");
         assertThat(session.get("dueCount").asInt()).isEqualTo(bank);
@@ -194,7 +194,8 @@ class FlashcardIntegrationTest {
                 stored.easeFactor(), Instant.now().minus(Duration.ofMinutes(1)), stored.lastReviewedAt(),
                 stored.lastRating(), stored.reviews()));
         JsonNode again = due();
-        assertThat(again.get("dueCount").asInt()).isEqualTo(bank);
+        // L'état réécrit ci-dessus n'a plus d'introducedAt : la carte due + le plafond entier de nouvelles cartes.
+        assertThat(again.get("dueCount").asInt()).isEqualTo(1 + todaysDeck(deckSize(COURSE) - 1));
         assertThat(again.get("cards").get(0).get("id").asText()).isEqualTo(cardId);
         assertThat(again.get("cards").get(0).get("isNew").asBoolean()).isFalse();
         assertThat(again.get("cards").get(0).get("state").get("repetitions").asInt()).isEqualTo(1);
@@ -292,7 +293,7 @@ class FlashcardIntegrationTest {
     @Test
     void cardsRatedBelowGoodComeBackInTheSameSessionWithoutChangingTheirSchedule() throws Exception {
         validate(COURSE);
-        int bank = deckSize(COURSE); // questions d'examen + questions de rappel (story #110)
+        int bank = todaysDeck(deckSize(COURSE)); // examen + rappel (story #110), plafonné (story #57)
         String cardId = due().get("cards").get(0).get("id").asText();
         rate(cardId, "AGAIN").andExpect(status().isOk())
                 .andExpect(jsonPath("$.repeatToday").value(true))
@@ -387,7 +388,7 @@ class FlashcardIntegrationTest {
                     .cookie(Sessions.cookie(token))).andExpect(status().isOk()).andReturn();
             JsonNode session = json.readTree(r.getResponse().getContentAsString());
             assertThat(session.get("newCount").asInt()).as(zone)
-                    .isEqualTo(deckSize(COURSE) - 1);
+                    .isEqualTo(todaysDeck(deckSize(COURSE) - 1));
         }
         // Le GET ne retient pas le fuseau (aucune écriture) : seule une révision le fait.
         assertThat(users.findById(userId).orElseThrow().getTimeZone()).isNull();
@@ -519,6 +520,17 @@ class FlashcardIntegrationTest {
     private FlashcardSeeder seeder(AuthoredFlashcards authored, Duration retention) {
         return new FlashcardSeeder(examBank, authored, recallBank, cards, mongo, java.time.Clock.systemUTC(), retention,
                 new FlashcardStateBackups(mongo));
+    }
+
+    /** Plafond par défaut de nouvelles cartes par jour ({@code FLASHCARDS_NEW_PER_DAY}). */
+    private static final int NEW_PER_DAY = 20;
+
+    /**
+     * Nouvelles cartes servies aujourd'hui : story #57, un seul cours (banque de 15 questions + rappel) dépasse le
+     * plafond quotidien.
+     */
+    private static int todaysDeck(int newCards) {
+        return Math.min(newCards, NEW_PER_DAY);
     }
 
     /** Cartes d'un cours validé : questions de l'examen + questions de rappel (story #110), sans carte rédigée. */

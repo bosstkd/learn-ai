@@ -237,6 +237,49 @@
       "correctOptionId": "false",
       "explanation": "A p-value is the probability of data at least as extreme as yours if the null hypothesis were true; it says nothing directly about the chance that the hypothesis is true.",
       "section": 4
+    },
+    {
+      "id": "skew",
+      "prompt": "What does a large gap between the mean and the median of a feature usually signal?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A skewed distribution"
+        },
+        {
+          "id": "b",
+          "label": "A perfectly normal distribution"
+        },
+        {
+          "id": "c",
+          "label": "A sample that is too large"
+        },
+        {
+          "id": "d",
+          "label": "That the median was computed on a different dataset from the mean"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A few extreme values pull the mean away from the median; applying a logarithm often makes such a feature more symmetric.",
+      "section": 1
+    },
+    {
+      "id": "tf-correlation-causation",
+      "type": "TRUE_FALSE",
+      "prompt": "A strong correlation between two variables proves that one causes the other.",
+      "correctOptionId": "false",
+      "explanation": "Correlation is not causation: both variables can rise together because of a shared reason.",
+      "section": 1
+    },
+    {
+      "id": "selection-bias",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the bias that arises when the way a sample is chosen makes it unrepresentative of the population?",
+      "acceptedAnswers": [
+        "selection bias"
+      ],
+      "explanation": "A model trained on a biased sample learns the quirks of that sample instead of the patterns of the population.",
+      "section": 2
     }
   ]
 }

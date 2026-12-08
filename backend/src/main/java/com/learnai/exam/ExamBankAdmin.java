@@ -254,7 +254,16 @@ public class ExamBankAdmin {
 
     /** L'examen du cours est-il servi aux apprenants (banque en base valide) ? */
     public boolean hasExam(String courseId) {
-        return isValid(courseId, questions.findByCourseIdOrderByPositionAsc(courseId));
+        return servedBankSize(courseId) > 0;
+    }
+
+    /**
+     * Nombre de questions de la banque SERVIE (0 si aucune ou invalide), 1 lecture. Story #57 : un cours ne se publie
+     * qu'avec une banque d'au moins {@link ExamDefinition#MIN_BANK_SIZE} questions.
+     */
+    public int servedBankSize(String courseId) {
+        List<ExamQuestion> bank = questions.findByCourseIdOrderByPositionAsc(courseId);
+        return isValid(courseId, bank) ? bank.size() : 0;
     }
 
     private void written(String courseId) {
