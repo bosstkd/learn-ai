@@ -103,6 +103,14 @@ export function getExpertReviewSheet() {
 }
 
 /**
+ * Story #121 : banques de rappel modifiées en ligne absentes des fichiers livrés : {fileName, format,
+ * edits[{courseId, fingerprint, fileFingerprint, updatedAt, base|null, edited}]} (pour course-review.py adopt-recall).
+ */
+export function getRecallEdits() {
+  return request('admin/recall/edits', { method: 'GET' })
+}
+
+/**
  * Story #125 : durées des séances de révision enregistrées et budget par carte calibré : {secondsPerCard, measured,
  * sessions, learners, cards, medianSecondsPerCard|null, p90SecondsPerCard|null, targetSessions,
  * targetSessionsWithinTarget, ignoredSessions, since}.

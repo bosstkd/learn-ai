@@ -248,6 +248,18 @@ public class RecallBankAdmin {
         });
     }
 
+    /**
+     * Story #121 : banques modifiées en ligne absentes des fichiers livrés, au format des fichiers, pour
+     * {@code course-review.py adopt-recall} ({@link RecallEdits}).
+     */
+    public RecallEdits.Export edits() {
+        List<RecallBankEntry> entries = banks.findAll();
+        List<RecallEdits.Edit> edits = RecallEdits.of(entries, files.all(), (courseId, fingerprint) ->
+                revisions.findById(RecallBankRevision.idOf(courseId, fingerprint))
+                        .map(RecallBankRevision::questions).orElse(null));
+        return new RecallEdits.Export(RecallEdits.FILE_NAME, RecallEdits.FORMAT, edits);
+    }
+
     /** Journal des versions du cours, plus récente d'abord. */
     public List<RevisionView> revisions(String courseId) {
         courses.findById(courseId).orElseThrow(CourseNotFoundException::new);

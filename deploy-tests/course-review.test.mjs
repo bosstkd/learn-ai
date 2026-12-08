@@ -539,6 +539,72 @@ describe('scripts/course-review.py', () => {
     assert.notEqual(run(dir, 'adopt', '--edits', join(dir, 'backend/src/main/resources/course-reviews.json')).status, 0)
   }))
 
+  // Story #121 : banque de RAPPEL modifiée ou créée en ligne (export recall-edits.json de l'écran Admin) reportée
+  // dans recall/<courseId>.json, tracée, puis confirmable un par un dans sa version en ligne.
+  test('adopt-recall reports online recall edits into the recall file, then the online version can be confirmed', () => withRepo((dir) => {
+    const recallDir = join(dir, 'backend/src/main/resources/recall')
+    mkdirSync(recallDir, { recursive: true })
+    const recallFile = join(recallDir, 'intro.json')
+    const shipped = [
+      { id: 's1-a', section: 1, prompt: 'Recall prompt?', options: [{ id: 'a', label: 'Wrong' }, { id: 'b', label: 'Right' }], correctOptionId: 'b', explanation: 'Because.' },
+      { id: 's1-b', section: 1, type: 'TRUE_FALSE', prompt: 'Recall statement.', correctOptionId: 'true', explanation: 'Indeed.' }
+    ]
+    writeFileSync(recallFile, JSON.stringify({ courseId: 'intro', questions: shipped }, null, 2) + '\n')
+    assert.equal(run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'Pass.').status, 0)
+    // forme stockée en base (AdminQuestion, nulls compris), comme l'API la sérialise
+    const stored = (q) => ({ id: q.id, type: q.type ?? null, prompt: q.prompt, options: q.options ?? null, correctOptionId: q.correctOptionId,
+      acceptedAnswers: null, explanation: q.explanation, section: q.section, formerIds: null })
+    const fixed = { ...shipped[0], prompt: 'Recall prompt, fixed online?' }
+    const created = { id: 's1-c', section: 1, type: 'TRUE_FALSE', prompt: 'Created online.', correctOptionId: 'false', explanation: 'Online.' }
+    const exportFile = join(dir, 'recall-edits.json')
+    const exported = (base) => JSON.stringify({
+      fileName: 'recall-edits.json', format: 'learnai-recall-edits/1',
+      edits: [{ courseId: 'intro', fingerprint: 'f'.repeat(64), fileFingerprint: 'e'.repeat(64), updatedAt: '2026-12-08T10:00:00Z',
+        base: base.map(stored), edited: [fixed, shipped[1], created].map(stored) }]
+    })
+    // le fichier a changé depuis la version de base : refus, rien n'est écrit
+    writeFileSync(exportFile, exported([{ ...shipped[0], prompt: 'Older?' }, shipped[1]]))
+    const before = readFileSync(recallFile, 'utf8')
+    const refused = run(dir, 'adopt-recall', '--edits', exportFile)
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /Nothing adopted:\nintro: the recall file no longer holds the version/)
+    assert.equal(readFileSync(recallFile, 'utf8'), before)
+    // export d'un autre outil : refusé
+    assert.notEqual(run(dir, 'adopt-recall', '--edits', join(dir, 'backend/src/main/resources/course-reviews.json')).status, 0)
+
+    writeFileSync(exportFile, exported(shipped))
+    const adopted = run(dir, 'adopt-recall', '--edits', exportFile, '--date', '2026-12-08')
+    assert.equal(adopted.status, 0, adopted.stderr)
+    assert.match(adopted.stdout, /intro: online recall edits reported in recall\/intro\.json/)
+    assert.match(adopted.stdout, /record intro --kind/)
+    // format des fichiers : valeurs par défaut et nulls retirés, ordre des clés des fichiers
+    assert.deepEqual(JSON.parse(readFileSync(recallFile, 'utf8')), { courseId: 'intro', questions: [fixed, shipped[1], created] })
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(recallFile, 'utf8')).questions[2]),
+      ['id', 'section', 'type', 'prompt', 'correctOptionId', 'explanation'])
+    assert.deepEqual(register(dir).courses.intro.recallDatabaseEdits,
+      [{ fingerprint: 'f'.repeat(64), questions: ['s1-a', 's1-b', 's1-c'], adoptedAt: '2026-12-08' }])
+    // relancé : déjà reporté
+    assert.match(run(dir, 'adopt-recall', '--edits', exportFile).stdout, /Nothing to adopt/)
+    // le cours redevient à relire ; la trace est gardée par record
+    assert.equal(run(dir, 'check').status, 1)
+    assert.equal(run(dir, 'record', 'intro', '--kind', 'ai-assisted', '--reviewer', 'James (IA)', '--notes', 'Recall edits reviewed.').status, 0)
+    assert.equal(register(dir).courses.intro.recallDatabaseEdits.length, 1)
+    assert.equal(run(dir, 'check').status, 0)
+    // la question créée en ligne se confirme désormais une par une (jeton de l'écran Admin = empreinte de la version en ligne)
+    const sha = createHash('sha256').update('recall-question\n1\nTRUE_FALSE\nCreated online.\n\nfalse\nOnline.').digest('hex')
+    const sheet = join(dir, 'expert-confirmations.md')
+    writeFileSync(sheet, `- [x] Recall question (edited online) checked: Created online. (false) {recall:intro:s1-c:${sha}}\n`)
+    const confirmed = run(dir, 'confirm', '--sheet', sheet, '--reviewer', 'Dr Ada Lovelace')
+    assert.equal(confirmed.status, 0, confirmed.stderr)
+    assert.equal(register(dir).courses.intro.itemConfirmations.recallQuestions['s1-c'].sha256, sha)
+
+    // cours créé en ligne (sans fichier de cours) ou banque vidée : refus explicite
+    writeFileSync(exportFile, JSON.stringify({ format: 'learnai-recall-edits/1', edits: [{ courseId: 'online-only', base: null, edited: [stored(created)] }] }))
+    assert.match(run(dir, 'adopt-recall', '--edits', exportFile).stderr, /online-only: unknown course/)
+    writeFileSync(exportFile, JSON.stringify({ format: 'learnai-recall-edits/1', edits: [{ courseId: 'intro', base: null, edited: [] }] }))
+    assert.match(run(dir, 'adopt-recall', '--edits', exportFile).stderr, /intro: the recall bank was emptied online/)
+  }))
+
   // Story #101 : l'analyse automatique (approchée) ordonne la relecture des liens, l'expert tranche.
   test('sheet --items puts the most doubtful links first from the triage report, and --limit makes a batch', () => withRepo((dir) => {
     const examFile = join(dir, 'backend/src/main/resources/exams/intro.json')

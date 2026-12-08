@@ -325,6 +325,40 @@ describe('AdminView', () => {
     expect(item.get('[data-test="review-item-confirmed"]').text()).toContain('Confirmed by admin@example.com')
   })
 
+  // Story #121 : rappel créé ou modifié en ligne proposé à la relecture, export pour adopt-recall.
+  it('flags recall questions edited online and downloads the online recall edits for the files', async () => {
+    const { wrapper } = await mountAdmin([])
+    const recall = { kind: 'recall', courseId: 'python-basics', questionId: 's1-new', sha256: 'd'.repeat(64), prompt: 'Created online.', answer: 'true', explanation: 'Online.', section: 1, sectionTitle: 'Running Python', confirmation: null, options: null, online: true }
+    const shipped = { ...recall, questionId: 's1-old', online: false }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { pending: 2, confirmedOnline: 0, items: [recall, shipped], onlineRecall: 1 }))
+    await wrapper.get('[data-test="expert-review-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="review-item-recall-python-basics-s1-new"]').get('[data-test="review-item-online"]').text())
+      .toContain('not in the delivered recall file yet')
+    expect(wrapper.get('[data-test="review-item-recall-python-basics-s1-old"]').find('[data-test="review-item-online"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="expert-review-adopt-hint"]').text()).toContain('course-review.py adopt-recall --edits recall-edits.json')
+
+    const created = []
+    vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn((blob) => { created.push(blob); return 'blob:x' }), revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const edits = { fileName: 'recall-edits.json', format: 'learnai-recall-edits/1', edits: [{ courseId: 'python-basics', fingerprint: 'f'.repeat(64), fileFingerprint: 'e'.repeat(64), updatedAt: '2026-12-08T10:00:00Z', base: [], edited: [] }] }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, edits))
+    await wrapper.get('[data-test="expert-review-recall-edits"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/admin/recall/edits')
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(await created[0].text())).toEqual(edits)
+    expect(wrapper.get('[data-test="expert-review-recall-edits-count"]').text()).toBe('1 course has online recall edits to report into its file.')
+
+    // rien à reporter : aucun fichier téléchargé
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { ...edits, edits: [] }))
+    await wrapper.get('[data-test="expert-review-recall-edits"]').trigger('click')
+    await flushPromises()
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-test="expert-review-recall-edits-count"]').text()).toBe('0 courses have online recall edits to report into their files.')
+    click.mockRestore()
+  })
+
   it('lets the expert confirm items one by one and download the ticked sheet', async () => {
     const { wrapper } = await mountAdmin([])
     await wrapper.get('[data-test="expert-review-course"]').setValue('python-basics')

@@ -334,6 +334,28 @@ class CourseReviewRegisterTest {
         }
     }
 
+    /**
+     * Story #121 : une banque de RAPPEL modifiée en ligne reportée dans son fichier ({@code course-review.py
+     * adopt-recall}) est tracée ({@code recallDatabaseEdits}) : empreinte en ligne, questions reportées (toutes dans
+     * le fichier relu), date.
+     */
+    @Test
+    void recallDatabaseEditsReportedInTheFilesAreTraced() {
+        for (String id : courseIds) {
+            JsonNode edits = reviews.path(id).path("recallDatabaseEdits");
+            if (edits.isMissingNode()) {
+                continue;
+            }
+            assertThat(edits.isArray()).as(id + " recallDatabaseEdits").isTrue();
+            edits.forEach(edit -> {
+                assertThat(edit.path("fingerprint").asText()).as(id + " fingerprint").matches("[0-9a-f]{64}");
+                assertThat(edit.path("questions").isArray()).as(id + " questions").isTrue();
+                assertThat(LocalDate.parse(edit.path("adoptedAt").asText())).as(id + " adoptedAt")
+                        .isBeforeOrEqualTo(LocalDate.now().plusDays(1));
+            });
+        }
+    }
+
     /** Story #99 : empreintes identiques à celles du script (valeurs calculées par course-review.py). */
     @Test
     void itemFingerprintsMatchTheReviewScript() {

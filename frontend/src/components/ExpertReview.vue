@@ -30,6 +30,7 @@
           </ul>
           <p>{{ t('admin.review.answer', { answer: item.answer === 'true' ? t('admin.review.true') : item.answer === 'false' ? t('admin.review.false') : item.answer }) }}</p>
           <p class="muted">{{ t('admin.review.explanation', { text: item.explanation }) }}</p>
+          <p v-if="item.online" class="hint" data-test="review-item-online">{{ t('admin.review.recallOnline') }}</p>
           <label>
             <input type="checkbox" :checked="!!item.confirmation" :disabled="busy" data-test="review-item-confirm"
                    @change="toggle(item, $event.target.checked)">
@@ -52,6 +53,12 @@
       <UiButton variant="secondary" data-test="expert-review-download" :disabled="busy || !report.confirmedOnline"
                 @click="download">{{ t('admin.review.download') }}</UiButton>
       <p class="muted" data-test="expert-review-hint">{{ t('admin.review.confirmHint', { command: confirmCommand }) }}</p>
+      <UiButton variant="secondary" data-test="expert-review-recall-edits" :disabled="busy"
+                @click="downloadRecallEdits">{{ t('admin.review.recallEdits') }}</UiButton>
+      <p class="muted" data-test="expert-review-adopt-hint">{{ t('admin.review.adoptHint', { command: adoptCommand }) }}</p>
+      <p v-if="recallEditsCount !== null" data-test="expert-review-recall-edits-count">
+        {{ tn('admin.review.recallEditsCount', recallEditsCount) }}
+      </p>
     </template>
     <UiAlert v-if="error" tone="error"><span data-test="expert-review-error">{{ error }}</span></UiAlert>
   </section>
@@ -61,16 +68,20 @@
 import '../adminMessages'
 import { ref } from 'vue'
 import { ApiError } from '../services/api'
-import { confirmExpertReviewItem, getExpertReviewItems, getExpertReviewSheet } from '../services/adminApi'
+import { confirmExpertReviewItem, getExpertReviewItems, getExpertReviewSheet, getRecallEdits } from '../services/adminApi'
 import { formatDateTime } from './statuses'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import UiAlert from './ui/UiAlert.vue'
 import UiButton from './ui/UiButton.vue'
 import UiField from './ui/UiField.vue'
 
 const confirmCommand = 'python3 scripts/course-review.py confirm --sheet expert-confirmations.md --reviewer "<your name>"'
 
+// Story #121 : banques de rappel modifiées en ligne, à reporter dans recall/<courseId>.json.
+const adoptCommand = 'python3 scripts/course-review.py adopt-recall --edits recall-edits.json'
+
 const courseId = ref('')
+const recallEditsCount = ref(null)
 const report = ref(null)
 const busy = ref(false)
 const error = ref('')
@@ -113,19 +124,34 @@ async function toggle(item, confirmed) {
   }
 }
 
+function save(content, type, fileName) {
+  const blob = new Blob([content], { type })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 async function download() {
   error.value = ''
   try {
     const sheet = await getExpertReviewSheet()
-    const blob = new Blob([sheet.content], { type: 'text/markdown' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = sheet.fileName
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
+    save(sheet.content, 'text/markdown', sheet.fileName)
+  } catch (e) {
+    error.value = messageOf(e)
+  }
+}
+
+async function downloadRecallEdits() {
+  error.value = ''
+  try {
+    const edits = await getRecallEdits()
+    recallEditsCount.value = edits.edits.length
+    if (edits.edits.length) save(JSON.stringify(edits, null, 2) + '\n', 'application/json', edits.fileName)
   } catch (e) {
     error.value = messageOf(e)
   }

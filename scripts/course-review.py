@@ -53,6 +53,12 @@ Commandes :
                               JSON) : une question n'est remplacée que si le fichier contient encore la version de
                               base (sinon refus, rien n'est écrit) ; chaque correction reportée est TRACÉE dans
                               l'entrée du cours (« databaseEdits ») et le cours redevient à relire (« record »)
+  adopt-recall --edits recall-edits.json [--date AAAA-MM-JJ]
+                              story #121 : reporte dans recall/<courseId>.json les banques de RAPPEL modifiées ou
+                              créées EN LIGNE (export « recall-edits.json » de l'écran Admin, GET
+                              /api/admin/recall/edits) : banque remplacée seulement si le fichier contient encore la
+                              version dont la modification est partie (créée si le cours n'a pas de fichier) ; sinon
+                              refus, rien n'est écrit ; tracé (« recallDatabaseEdits ») ; puis « record »
 
 Options communes : --root <dépôt> (défaut : dossier parent de scripts/).
 Même calcul d'empreinte que CourseReviewRegisterTest (UTF-8, fins de ligne normalisées en LF).
@@ -346,6 +352,30 @@ def normalized_question(q):
     if out.get("type") in ("TRUE_FALSE", "SHORT_ANSWER"):
         out.pop("options", None)
     return out
+
+
+# Story #121 : export des banques de rappel modifiées en ligne (RecallEdits.FORMAT côté Java).
+RECALL_EDITS_FORMAT = "learnai-recall-edits/1"
+RECALL_KEY_ORDER = ("id", "section", "type", "prompt", "options", "correctOptionId", "acceptedAnswers",
+                    "explanation", "formerIds")
+
+
+def recall_file_questions(questions):
+    """Questions au format des fichiers de rappel (valeurs par défaut retirées, ordre des clés des fichiers)."""
+    out = []
+    for q in questions:
+        n = normalized_question(q)
+        if isinstance(n.get("options"), list):
+            n["options"] = [{"id": o.get("id"), "label": o.get("label")} for o in n["options"]]
+        ordered = {k: n[k] for k in RECALL_KEY_ORDER if k in n}
+        ordered.update({k: v for k, v in n.items() if k not in ordered})
+        out.append(ordered)
+    return out
+
+
+def normalized_bank(questions):
+    """Banque comparable (fichier, version de base ou version en ligne)."""
+    return [normalized_question(q) for q in recall_file_questions(questions)]
 
 
 class Register:
@@ -695,6 +725,53 @@ class Register:
             })
         return adopted
 
+    def adopt_recall(self, report, date):
+        """Story #121 : reporte dans les fichiers de rappel les banques modifiées en ligne (export
+        /api/admin/recall/edits) ; tout ou rien : un fichier qui ne contient plus la version de base => refus."""
+        edits = report.get("edits") if isinstance(report, dict) else None
+        if not isinstance(edits, list) or report.get("format") != RECALL_EDITS_FORMAT:
+            raise SystemExit("Not a recall-edits.json export of the Admin screen (format " + RECALL_EDITS_FORMAT + ").")
+        problems, adopted = [], []
+        for edit in edits:
+            course_id = edit.get("courseId") if isinstance(edit, dict) else None
+            edited = edit.get("edited") if isinstance(edit, dict) else None
+            if course_id not in self.course_ids() or not (self.exams / f"{course_id}.json").exists():
+                problems.append(f"{course_id}: unknown course (created online? it has no course file to report into)")
+                continue
+            if not isinstance(edited, list) or not all(isinstance(q, dict) and q.get("id") for q in edited):
+                problems.append(f"{course_id}: malformed edit")
+                continue
+            if not edited:
+                problems.append(f"{course_id}: the recall bank was emptied online (remove the file by hand if "
+                                "intended: every section needs its recall questions)")
+                continue
+            path = self.recall / f"{course_id}.json"
+            current = self.recall_bank(course_id)[1] if path.exists() else None
+            wanted = recall_file_questions(edited)
+            base = edit.get("base")
+            if current is not None and normalized_bank(current) == normalized_bank(wanted):
+                continue  # déjà reporté
+            if (current is None and base is None) or (current is not None and isinstance(base, list)
+                                                      and normalized_bank(current) == normalized_bank(base)):
+                adopted.append((course_id, wanted, edit))
+            else:
+                problems.append(f"{course_id}: the recall file no longer holds the version the online edit started "
+                                "from (merge it by hand, then record the review)")
+        if problems:
+            raise SystemExit("Nothing adopted:\n" + "\n".join(problems))
+        self.recall.mkdir(parents=True, exist_ok=True)
+        for course_id, wanted, edit in adopted:
+            path = self.recall / f"{course_id}.json"
+            path.write_text(json.dumps({"courseId": course_id, "questions": wanted}, indent=2, ensure_ascii=False)
+                            + "\n", encoding="utf-8")
+            entry = self.data["courses"].setdefault(course_id, {})
+            entry.setdefault("recallDatabaseEdits", []).append({
+                "fingerprint": edit.get("fingerprint"),
+                "questions": [q["id"] for q in wanted],
+                "adoptedAt": date,
+            })
+        return [course_id for course_id, _, _ in adopted]
+
     def verify_sheet(self, course_id, text):
         """Fiche remplie par l'expert : version actuelle, aucune case oubliée, toutes les cases de la fiche."""
         course, exam, _ = self.current(course_id)
@@ -758,6 +835,7 @@ class Register:
         previous = previous_entry.get("notes", "")
         item_confirmations = self.data["courses"].get(course_id, {}).get("itemConfirmations")
         database_edits = previous_entry.get("databaseEdits")
+        recall_database_edits = previous_entry.get("recallDatabaseEdits")
         if append and previous:
             notes = previous.rstrip() + " " + notes.strip()
         self.data["courses"][course_id] = {
@@ -785,6 +863,8 @@ class Register:
             self.data["courses"][course_id]["itemConfirmations"] = item_confirmations
         if database_edits:
             self.data["courses"][course_id]["databaseEdits"] = database_edits
+        if recall_database_edits:
+            self.data["courses"][course_id]["recallDatabaseEdits"] = recall_database_edits
 
     def sheet(self, course_id):
         """Fiche de relecture (Markdown) de la version actuelle du cours et de son examen."""
@@ -958,6 +1038,9 @@ def main(argv):
     adp = sub.add_parser("adopt")
     adp.add_argument("--edits", required=True, help="copie du JSON de /actuator/examedits")
     adp.add_argument("--date", default=datetime.date.today().isoformat())
+    adr = sub.add_parser("adopt-recall")
+    adr.add_argument("--edits", required=True, help="recall-edits.json téléchargé sur l'écran Admin")
+    adr.add_argument("--date", default=datetime.date.today().isoformat())
     args = parser.parse_args(argv)
 
     register = Register(args.root)
@@ -994,6 +1077,17 @@ def main(argv):
         if courses:
             print("Review these courses again, then: python3 scripts/course-review.py record "
                   + " ".join(courses) + " --kind ... --reviewer ... --notes ...")
+        else:
+            print("Nothing to adopt.")
+        return 0
+    if args.command == "adopt-recall":
+        adopted = register.adopt_recall(json.loads(Path(args.edits).read_text(encoding="utf-8")), args.date)
+        register.save()
+        for course_id in adopted:
+            print(f"{course_id}: online recall edits reported in recall/{course_id}.json.")
+        if adopted:
+            print("Run the backend tests (recall rules), review these courses again, then: python3 "
+                  "scripts/course-review.py record " + " ".join(adopted) + " --kind ... --reviewer ... --notes ...")
         else:
             print("Nothing to adopt.")
         return 0
