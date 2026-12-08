@@ -77,13 +77,26 @@ public final class ContentAdmin {
      * {@code revertible} ; {@code contentSha256} = empreinte de la version affichée (relecture) ; {@code review} =
      * relecture de la version actuelle ; {@code reviewRequired} = {@code CONTENT_REQUIRE_HUMAN_REVIEW}. Story #115 :
      * {@code languageIssues} = problèmes du contrôle d'anglais (titre, résumé, contenu, examen, cartes saisies en
-     * ligne) ; non vide => publication bloquée ({@code NOT_ENGLISH}).
+     * ligne) ; non vide => publication bloquée ({@code NOT_ENGLISH}). Story #127 : {@code blockers} = mêmes motifs
+     * que {@code publicationBlockers} (anglais, conservé), avec leur code et leurs paramètres.
      */
     public record CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,
                                boolean published, boolean createdOnline, boolean editedOnline, String markdown,
                                boolean hasContent, boolean hasExam, List<String> publicationBlockers,
                                boolean fileUpdatePending, boolean revertible, String contentSha256,
-                               ReviewView review, boolean reviewRequired, List<String> languageIssues) {
+                               ReviewView review, boolean reviewRequired, List<String> languageIssues,
+                               List<Blocker> blockers) {
+    }
+
+    /**
+     * Story #127 : motif de blocage de la publication PAR CODE ({@code code} = {@link com.learnai.error.ErrorCode},
+     * {@code params} = ses paramètres, {@code message} = texte anglais formaté, identique à
+     * {@code publicationBlockers}) : le front l'affiche dans la langue de l'interface ({@code errors.<code>}).
+     */
+    public record Blocker(String code, String message, java.util.Map<String, Object> params) {
+        public static Blocker of(com.learnai.error.ErrorCode code, java.util.Map<String, Object> params) {
+            return new Blocker(code.name(), code.format(params), java.util.Map.copyOf(params));
+        }
     }
 
     /**

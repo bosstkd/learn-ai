@@ -235,7 +235,7 @@
   "errors.CONTENT_STEP_NOT_FOUND": "Étape introuvable.",
   "errors.CONTENT_FLASHCARD_NOT_FOUND": "Carte introuvable.",
   "errors.CONTENT_NO_EXAM": "Un cours ne peut pas être publié sans examen.",
-  "errors.CONTENT_EXAM_TOO_SMALL": "Un cours ne peut pas être publié tant que la banque de son examen compte moins de 15 questions.",
+  "errors.CONTENT_EXAM_TOO_SMALL": "Un cours ne peut pas être publié tant que la banque de son examen compte moins de {min} questions.",
   "errors.CONTENT_NO_CONTENT": "Un cours ne peut pas être publié sans contenu.",
   "errors.CONTENT_PUBLISHED_KEEPS_EXAM": "Un cours publié doit garder son examen : dépubliez-le d'abord.",
   "errors.CONTENT_DELETE_PUBLISHED": "Dépubliez le cours avant de le supprimer.",

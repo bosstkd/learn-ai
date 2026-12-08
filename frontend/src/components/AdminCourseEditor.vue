@@ -80,7 +80,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   createAdminCourse, deleteAdminCourse, getAdminCourse, previewAdminCourse, publishAdminCourse,
   revertAdminCourse, unpublishAdminCourse, updateAdminCourse
@@ -96,7 +96,7 @@ import UiAlert from './ui/UiAlert.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiButton from './ui/UiButton.vue'
 import UiField from './ui/UiField.vue'
-import { adminErrorMessage } from './adminContent'
+import { adminErrorMessage, blockerLabels } from './adminContent'
 import { t } from '../i18n'
 import '../adminMessages'
 
@@ -115,7 +115,9 @@ const summary = ref(props.initial.summary || '')
 const markdown = ref(props.initial.markdown || '')
 const published = ref(Boolean(props.initial.published))
 const createdOnline = ref(Boolean(props.initial.createdOnline))
-const blockers = ref(props.initial.publicationBlockers || [])
+// Story #127 : motifs par code, traduits dans la langue de l'interface (recalculés si elle change).
+const blockerSource = ref(props.initial)
+const blockers = computed(() => blockerLabels(blockerSource.value))
 // Story #115 : contrôle d'anglais des fichiers livrés appliqué au cours tel qu'il est en base.
 const languageIssues = ref(props.initial.languageIssues || [])
 // Story #114 : version plus récente du fichier livré ignorée, reprise du fichier, relecture.
@@ -140,7 +142,7 @@ function apply(course) {
   markdown.value = course.markdown || ''
   published.value = course.published
   createdOnline.value = course.createdOnline
-  blockers.value = course.publicationBlockers || []
+  blockerSource.value = course
   languageIssues.value = course.languageIssues || []
   fileUpdatePending.value = Boolean(course.fileUpdatePending)
   revertible.value = Boolean(course.revertible)
@@ -207,7 +209,7 @@ function reviewed(course) {
 async function refresh() {
   try {
     const course = await getAdminCourse(id.value)
-    blockers.value = course.publicationBlockers || []
+    blockerSource.value = course
     languageIssues.value = course.languageIssues || []
     review.value = course.review || null
     emit('changed')

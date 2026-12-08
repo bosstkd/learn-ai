@@ -60,9 +60,11 @@ public class ExamBankAdmin {
 
     /**
      * Banque d'un cours au format des fichiers ; {@code valid} = servie aux apprenants (condition de publication).
+     * Story #127 : {@code minBankSize} = {@link ExamDefinition#MIN_BANK_SIZE} (seule source : le modèle d'examen du
+     * front en dépend).
      */
     public record BankView(String courseId, String fingerprint, boolean valid, boolean published,
-                           int questionsPerAttempt, List<Map<String, Object>> questions) {
+                           int questionsPerAttempt, List<Map<String, Object>> questions, int minBankSize) {
     }
 
     /** @throws CourseNotFoundException cours inconnu (publié ou non) */
@@ -71,7 +73,7 @@ public class ExamBankAdmin {
         List<ExamQuestion> bank = questions.findByCourseIdOrderByPositionAsc(courseId);
         return new BankView(courseId, fingerprintOf(bank), isValid(courseId, bank), course.isPublished(),
                 Math.min(ExamDefinition.QUESTIONS_PER_ATTEMPT, bank.size()),
-                bank.stream().map(ExamEditsEndpoint::fileFormat).toList());
+                bank.stream().map(ExamEditsEndpoint::fileFormat).toList(), ExamDefinition.MIN_BANK_SIZE);
     }
 
     /**

@@ -261,13 +261,15 @@ public class ContentAdminService {
      */
     public ContentAdmin.CourseDetail publish(String courseId) {
         Course current = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
-        List<ErrorCode> blockers = blockers(courseId);
+        List<ContentAdmin.Blocker> blockers = blockers(courseId);
         if (!blockers.isEmpty()) {
-            ErrorCode first = blockers.get(0);
+            ContentAdmin.Blocker blocker = blockers.get(0);
+            ErrorCode first = ErrorCode.valueOf(blocker.code());
             String field = first == ErrorCode.CONTENT_NO_EXAM || first == ErrorCode.CONTENT_EXAM_TOO_SMALL ? "exam"
                     : first == ErrorCode.CONTENT_NOT_REVIEWED ? "review"
                     : first == ErrorCode.CONTENT_NOT_ENGLISH ? "language" : "markdown";
-            throw new ContentAdminException(409, first, FieldErrors.of(field, first));
+            throw new ContentAdminException(409, first, blocker.params(),
+                    FieldErrors.of(field, first, blocker.params()));
         }
         return setPublished(current, true);
     }
@@ -306,31 +308,32 @@ public class ContentAdminService {
     }
 
     /** Raisons qui empêchent la publication (vide = publiable). */
-    List<ErrorCode> blockers(String courseId) {
+    List<ContentAdmin.Blocker> blockers(String courseId) {
         Course course = courses.findById(courseId).orElseThrow(CourseNotFoundException::new);
         CourseContent content = contents.findById(courseId).orElse(null);
         return blockers(course, content, languageIssues(course, content));
     }
 
-    private List<ErrorCode> blockers(Course course, CourseContent content, List<String> languageIssues) {
+    private List<ContentAdmin.Blocker> blockers(Course course, CourseContent content, List<String> languageIssues) {
         String courseId = course.getId();
-        List<ErrorCode> blockers = new ArrayList<>();
+        List<ContentAdmin.Blocker> blockers = new ArrayList<>();
         boolean hasContent = content != null && !content.getSections().isEmpty();
         if (!hasContent) {
-            blockers.add(ErrorCode.CONTENT_NO_CONTENT);
+            blockers.add(ContentAdmin.Blocker.of(ErrorCode.CONTENT_NO_CONTENT, Map.of()));
         }
         int bankSize = exams.servedBankSize(courseId);
         if (bankSize == 0) {
-            blockers.add(ErrorCode.CONTENT_NO_EXAM);
+            blockers.add(ContentAdmin.Blocker.of(ErrorCode.CONTENT_NO_EXAM, Map.of()));
         } else if (bankSize < ExamDefinition.MIN_BANK_SIZE) {
-            blockers.add(ErrorCode.CONTENT_EXAM_TOO_SMALL);
+            blockers.add(ContentAdmin.Blocker.of(ErrorCode.CONTENT_EXAM_TOO_SMALL,
+                    Map.of("min", ExamDefinition.MIN_BANK_SIZE)));
         }
         if (!languageIssues.isEmpty()) {
-            blockers.add(ErrorCode.CONTENT_NOT_ENGLISH);
+            blockers.add(ContentAdmin.Blocker.of(ErrorCode.CONTENT_NOT_ENGLISH, Map.of()));
         }
         if (onlineReviews.required() && content != null && content.isEditedOnline()
                 && onlineReviews.current(content).isEmpty()) {
-            blockers.add(ErrorCode.CONTENT_NOT_REVIEWED);
+            blockers.add(ContentAdmin.Blocker.of(ErrorCode.CONTENT_NOT_REVIEWED, Map.of()));
         }
         return blockers;
     }
@@ -342,14 +345,15 @@ public class ContentAdminService {
         boolean pending = course.getPendingFileSha256() != null
                 || (content != null && content.getPendingFileSha256() != null);
         List<String> languageIssues = languageIssues(course, content);
+        List<ContentAdmin.Blocker> blockers = blockers(course, content, languageIssues);
         return new ContentAdmin.CourseDetail(course.getId(), course.getRoadmapId(), course.getStepId(),
                 course.getOrder(), course.getTitle(), course.getSummary(), course.isPublished(),
                 course.isCreatedOnline(), course.isEditedOnline(), content == null ? "" : content.source(),
                 content != null && !content.getSections().isEmpty(), hasExam,
-                blockers(course, content, languageIssues).stream().map(ErrorCode::message).toList(), pending,
+                blockers.stream().map(ContentAdmin.Blocker::message).toList(), pending,
                 !course.isCreatedOnline() && (course.isEditedOnline() || contentOnline),
                 content == null ? null : OnlineCourseReviews.fingerprint(content), reviewOf(course, content),
-                onlineReviews.required(), languageIssues);
+                onlineReviews.required(), languageIssues, blockers);
     }
 
     /** Relecture de la version actuelle : en ligne pour un contenu géré en ligne, sinon registre des fichiers. */

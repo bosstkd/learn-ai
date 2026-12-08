@@ -58,7 +58,7 @@ async function load() {
 }
 
 function useTemplate() {
-  draft.value = JSON.stringify(examTemplate(), null, 2)
+  draft.value = JSON.stringify(examTemplate(bank.value.minBankSize), null, 2)
   saved.value = false
 }
 

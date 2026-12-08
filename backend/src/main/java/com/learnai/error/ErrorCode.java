@@ -134,8 +134,11 @@ public enum ErrorCode {
     CONTENT_STEP_NOT_FOUND("Step not found."),
     CONTENT_FLASHCARD_NOT_FOUND("Flashcard not found."),
     CONTENT_NO_EXAM("A course cannot be published without an exam."),
-    /** Story #57 : banque d'au moins {@code ExamDefinition.MIN_BANK_SIZE} questions (texte vérifié par un test). */
-    CONTENT_EXAM_TOO_SMALL("A course cannot be published until its exam bank has at least 15 questions."),
+    /**
+     * Story #57 : banque d'au moins {@code ExamDefinition.MIN_BANK_SIZE} questions. Story #127 : nombre jamais écrit
+     * ici, paramètre {@code min} (= {@code ExamDefinition.MIN_BANK_SIZE}, posé par {@code ContentAdminService}).
+     */
+    CONTENT_EXAM_TOO_SMALL("A course cannot be published until its exam bank has at least {min} questions."),
     CONTENT_NO_CONTENT("A course cannot be published without content."),
     CONTENT_PUBLISHED_KEEPS_EXAM("A published course must keep its exam: unpublish it first."),
     CONTENT_DELETE_PUBLISHED("Unpublish the course before deleting it."),

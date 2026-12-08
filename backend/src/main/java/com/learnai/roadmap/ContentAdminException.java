@@ -45,6 +45,12 @@ public class ContentAdminException extends CodedException {
         this.status = status;
     }
 
+    /** Story #127 : refus paramétré (ex. {@code CONTENT_EXAM_TOO_SMALL} et {@code min}). */
+    public ContentAdminException(int status, ErrorCode code, Map<String, ?> params, FieldErrors errors) {
+        super(code, params, errors);
+        this.status = status;
+    }
+
     /** 400 : un seul champ en défaut. */
     public static ContentAdminException invalid(ErrorCode code, String field, ErrorCode detail) {
         return invalid(code, field, detail, Map.of());

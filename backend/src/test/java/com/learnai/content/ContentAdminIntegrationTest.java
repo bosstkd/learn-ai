@@ -296,12 +296,28 @@ class ContentAdminIntegrationTest {
                         Map.of("fingerprint", fingerprint, "questions", small)).cookie(admin))
                 .andExpect(status().isOk()).andReturn());
         assertThat(smallBank.get("valid").asBoolean()).isTrue();
-        assertThat(detail(COURSE).get("publicationBlockers").toString())
-                .contains(ErrorCode.CONTENT_EXAM_TOO_SMALL.message());
+        assertThat(smallBank.get("minBankSize").asInt()).isEqualTo(ExamDefinition.MIN_BANK_SIZE);
+        String tooSmall = "A course cannot be published until its exam bank has at least "
+                + ExamDefinition.MIN_BANK_SIZE + " questions.";
+        JsonNode smallDetail = detail(COURSE);
+        assertThat(smallDetail.get("publicationBlockers").toString()).contains(tooSmall);
+        // story #127 : motifs par code + paramètres (traduits par le front), taille venant de la constante
+        JsonNode blocker = null;
+        for (JsonNode b : smallDetail.get("blockers")) {
+            if ("CONTENT_EXAM_TOO_SMALL".equals(b.get("code").asText())) {
+                blocker = b;
+            }
+        }
+        assertThat(blocker).isNotNull();
+        assertThat(blocker.get("params").get("min").asInt()).isEqualTo(ExamDefinition.MIN_BANK_SIZE);
+        assertThat(blocker.get("message").asText()).isEqualTo(tooSmall);
         mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONTENT_EXAM_TOO_SMALL"))
-                .andExpect(jsonPath("$.errors.exam").exists());
+                .andExpect(jsonPath("$.message").value(tooSmall))
+                .andExpect(jsonPath("$.params.min").value(ExamDefinition.MIN_BANK_SIZE))
+                .andExpect(jsonPath("$.errors.exam").value(tooSmall))
+                .andExpect(jsonPath("$.fieldParams.exam.min").value(ExamDefinition.MIN_BANK_SIZE));
         fingerprint = smallBank.get("fingerprint").asText();
         bank = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
                         Map.of("fingerprint", fingerprint, "questions", examQuestions())).cookie(admin))

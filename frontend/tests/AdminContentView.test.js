@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { setLocale } from '../src/i18n'
 import { jsonResponse, loginAs, mountAt, sampleRoadmap, sampleRoadmaps } from './helpers'
 
 const ADMIN = { id: 'a1', email: 'admin@example.com', admin: true }
@@ -33,7 +34,7 @@ function sampleDetail(overrides = {}) {
   }
 }
 
-const emptyBank = { courseId: 'vector-db', fingerprint: 'fp0', valid: false, published: false, questionsPerAttempt: 0, questions: [] }
+const emptyBank = { courseId: 'vector-db', fingerprint: 'fp0', valid: false, published: false, questionsPerAttempt: 0, questions: [], minBankSize: 15 }
 const emptyDeck = { courseId: 'vector-db', served: false, cards: [] }
 
 /** Répond selon méthode + chemin ; `routes` = {'GET admin/courses': () => réponse}. */
@@ -189,6 +190,27 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="course-unpublish"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-test="course-status"]').text()).toContain('Learners cannot see this course.')
+  })
+
+  // Story #127 : motifs de blocage traduits par code, modèle d'examen à la taille donnée par le serveur.
+  it('shows the publication blockers in the interface language and sizes the exam template from the server', async () => {
+    const { wrapper } = await mountContent({
+      'GET admin/courses/vector-db': () => jsonResponse(200, sampleDetail({
+        hasExam: true,
+        publicationBlockers: ['A course cannot be published until its exam bank has at least 17 questions.'],
+        blockers: [{ code: 'CONTENT_EXAM_TOO_SMALL', message: 'A course cannot be published until its exam bank has at least 17 questions.', params: { min: 17 } }]
+      })),
+      'GET admin/exams/courses/vector-db': () => jsonResponse(200, { ...emptyBank, minBankSize: 17 })
+    })
+    await wrapper.get('[data-test="content-edit-vector-db"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="course-blockers"]').text()).toBe('A course cannot be published until its exam bank has at least 17 questions.')
+    setLocale('fr')
+    await flushPromises()
+    expect(wrapper.get('[data-test="course-blockers"]').text())
+      .toBe('Un cours ne peut pas être publié tant que la banque de son examen compte moins de 17 questions.')
+    await wrapper.get('[data-test="exam-template"]').trigger('click')
+    expect(JSON.parse(wrapper.get('[data-test="exam-json"]').element.value)).toHaveLength(17)
   })
 
   it('refuses an exam that is not a JSON list without calling the server', async () => {

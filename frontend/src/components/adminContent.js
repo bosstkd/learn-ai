@@ -1,6 +1,6 @@
 // Calculs d'affichage de l'administration du contenu (story #30), purs ; chargés avec l'écran (hors bundle d'entrée).
 import '../adminMessages'
-import { t } from '../i18n'
+import { codeText, t } from '../i18n'
 
 /**
  * Message d'erreur d'un écran d'administration (story #30) : 403 => page réservée ; sinon message du serveur suivi
@@ -14,14 +14,24 @@ export function adminErrorMessage(e) {
 }
 
 /**
- * Modèle d'examen à compléter (format des fichiers d'examen) : 13 questions à choix, 1 vrai/faux, 1 réponse courte
- * = `EXAM_MIN_BANK_SIZE` (story #57 : banque d'au moins 15 questions, condition de publication ; un passage = 5
- * questions tirées). Textes à remplacer par l'auteur.
+ * Motifs de blocage de la publication d'un cours, dans la langue de l'interface (story #127) : `course.blockers`
+ * = `[{code, message, params}]` traduits par `errors.<code>` (texte anglais du serveur si le code est inconnu) ;
+ * repli sur `publicationBlockers` (anglais) pour une réponse sans codes.
  */
-/** Taille minimale d'une banque d'examen publiable (miroir de `ExamDefinition.MIN_BANK_SIZE`, story #57). */
-export const EXAM_MIN_BANK_SIZE = 15
+export function blockerLabels(course) {
+  if (Array.isArray(course?.blockers)) {
+    return course.blockers.map((b) => codeText('errors', b.code, b.params || {}) ?? b.message)
+  }
+  return course?.publicationBlockers || []
+}
 
-export function examTemplate() {
+/**
+ * Modèle d'examen à compléter (format des fichiers d'examen) : `minBankSize` questions (taille minimale publiable,
+ * fournie par le serveur = `ExamDefinition.MIN_BANK_SIZE`, story #127 : jamais écrite côté front) dont 1 vrai/faux
+ * et 1 réponse courte, le reste à choix. Textes à remplacer par l'auteur.
+ */
+export function examTemplate(minBankSize) {
+  if (!Number.isInteger(minBankSize) || minBankSize < 3) throw new Error(`Invalid exam bank size: ${minBankSize}`)
   const choice = (n) => ({
     id: `q${n}`,
     prompt: t('content.exam.templatePrompt', { n }),
@@ -34,7 +44,7 @@ export function examTemplate() {
     explanation: t('content.exam.templateExplanation'),
     section: 1
   })
-  const choices = Array.from({ length: EXAM_MIN_BANK_SIZE - 2 }, (_, i) => choice(i + 1))
+  const choices = Array.from({ length: minBankSize - 2 }, (_, i) => choice(i + 1))
   return [
     ...choices,
     { id: 'tf1', type: 'TRUE_FALSE', prompt: t('content.exam.templateStatement'), correctOptionId: 'true', explanation: t('content.exam.templateExplanation'), section: 1 },

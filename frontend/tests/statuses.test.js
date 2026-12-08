@@ -251,7 +251,7 @@ describe('exam correction links (story #27)', () => {
 })
 
 describe('content administration helpers (story #30)', async () => {
-  const { adminErrorMessage, examTemplate, EXAM_MIN_BANK_SIZE } = await import('../src/components/adminContent')
+  const { adminErrorMessage, blockerLabels, examTemplate } = await import('../src/components/adminContent')
   it('joins the field errors of the server to its message', () => {
     expect(adminErrorMessage({ status: 400, message: 'Invalid course.', fieldErrors: { title: 'Required.', stepId: 'Unknown.' } }))
       .toBe('Invalid course. Required. Unknown.')
@@ -259,13 +259,30 @@ describe('content administration helpers (story #30)', async () => {
     expect(adminErrorMessage({ status: 409, message: 'A course cannot be published without an exam.', fieldErrors: {} }))
       .toBe('A course cannot be published without an exam.')
   })
-  it('offers a publishable exam template (story #57): a bank of 15 questions mixing the three types', () => {
-    const template = examTemplate()
-    expect(template).toHaveLength(EXAM_MIN_BANK_SIZE)
-    expect(EXAM_MIN_BANK_SIZE).toBe(15)
+  it('offers a publishable exam template sized by the server (story #57/#127), mixing the three types', () => {
+    const template = examTemplate(15)
     expect(template.map((q) => q.id)).toEqual([...Array.from({ length: 13 }, (_, i) => `q${i + 1}`), 'tf1', 'sa1'])
     expect(new Set(template.map((q) => q.prompt)).size).toBe(15)
     expect(template[0].options.map((o) => o.label)).toHaveLength(3)
+    // story #127 : aucune taille écrite côté front, elle suit celle du serveur
+    expect(examTemplate(20)).toHaveLength(20)
+    expect(() => examTemplate(undefined)).toThrow()
+  })
+  it('translates the publication blockers by code (story #127)', async () => {
+    const { setLocale } = await import('../src/i18n')
+    const course = {
+      publicationBlockers: ['A course cannot be published until its exam bank has at least 17 questions.', 'Unknown.'],
+      blockers: [
+        { code: 'CONTENT_EXAM_TOO_SMALL', message: 'A course cannot be published until its exam bank has at least 17 questions.', params: { min: 17 } },
+        { code: 'CONTENT_SOMETHING_NEW', message: 'Unknown.', params: {} }
+      ]
+    }
+    expect(blockerLabels(course)).toEqual(course.publicationBlockers)
+    setLocale('fr')
+    expect(blockerLabels(course)).toEqual([
+      'Un cours ne peut pas être publié tant que la banque de son examen compte moins de 17 questions.', 'Unknown.'
+    ])
+    expect(blockerLabels({ publicationBlockers: ['Old server.'] })).toEqual(['Old server.'])
   })
 })
 
