@@ -43,7 +43,19 @@ public class ContentLanguages {
 
     /** Langue du contenu pour {@code userId} ({@code null} = visiteur) et l'en-tête {@code Accept-Language}. */
     public ContentLanguage resolve(String userId, String acceptLanguage) {
-        return ContentLanguage.resolve(userId == null ? null : accountLocale(userId), acceptLanguage);
+        return resolve(userId, null, acceptLanguage);
+    }
+
+    /**
+     * Story #129 : langue explicite de l'interface ({@code X-Content-Language}) prioritaire : le compte n'est pas
+     * lu quand elle est prise en charge (changement de langue suivi immédiatement, sans attendre l'enregistrement du
+     * profil ni le cache).
+     */
+    public ContentLanguage resolve(String userId, String explicit, String acceptLanguage) {
+        if (ContentLanguage.parse(explicit).isPresent()) {
+            return ContentLanguage.resolve(explicit, null, acceptLanguage);
+        }
+        return ContentLanguage.resolve(null, userId == null ? null : accountLocale(userId), acceptLanguage);
     }
 
     /** Langue enregistrée du compte ({@code null} : aucune, ou compte inconnu). */

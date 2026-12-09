@@ -67,6 +67,19 @@ public enum ContentLanguage {
      * puis {@link #EN}.
      */
     public static ContentLanguage resolve(String accountLocale, String acceptLanguage) {
-        return parse(accountLocale).or(() -> fromAcceptLanguage(acceptLanguage)).orElse(EN);
+        return resolve(null, accountLocale, acceptLanguage);
     }
+
+    /**
+     * Story #129 (pur) : langue EXPLICITE de l'interface (en-tête {@link #HEADER}, envoyé par le front à chaque
+     * requête = langue affichée) d'abord, puis l'ordre de la story #128. Valeur explicite non prise en charge =
+     * ignorée.
+     */
+    public static ContentLanguage resolve(String explicit, String accountLocale, String acceptLanguage) {
+        return parse(explicit).or(() -> parse(accountLocale)).or(() -> fromAcceptLanguage(acceptLanguage))
+                .orElse(EN);
+    }
+
+    /** En-tête de la langue affichée par l'interface (story #129). */
+    public static final String HEADER = "X-Content-Language";
 }

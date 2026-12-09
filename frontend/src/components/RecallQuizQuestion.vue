@@ -4,8 +4,9 @@
     <form :data-test="`recall-form-${question.id}`" @submit.prevent="submit">
       <fieldset class="exam-question" :disabled="busy || !!result || disabled">
         <legend :data-test="`recall-prompt-${question.id}`">
-          <span class="recall-question-number">{{ t('recall.questionLabel', { n: index + 1, total }) }}</span>{{ ' ' }}<InlineText :text="question.prompt" />
+          <span class="recall-question-number">{{ t('recall.questionLabel', { n: index + 1, total }) }}</span>{{ ' ' }}<InlineText :text="question.prompt" :lang="contentLang(localization, `question:${question.id}.prompt`)" />
         </legend>
+        <ContentFallbackNotice :localization="localization" :field="`question:${question.id}`" />
         <p v-if="question.type === 'TRUE_FALSE'" class="recall-hint" :data-test="`recall-true-false-${question.id}`">{{ t('recall.trueFalseHint') }}</p>
         <template v-if="isShortAnswer">
           <label class="exam-short-answer">
@@ -26,7 +27,7 @@
         <template v-else>
           <label v-for="o in question.options" :key="o.id" class="exam-option" :class="optionClass(o.id)">
             <input v-model="answer" type="radio" :name="`recall-${question.id}`" :value="o.id" :data-test="`recall-option-${question.id}-${o.id}`" />
-            <InlineText :text="o.label" />
+            <InlineText :text="o.label" :lang="contentLang(localization, `question:${question.id}.options.${o.id}`)" />
           </label>
         </template>
       </fieldset>
@@ -74,6 +75,8 @@
 import { computed, ref } from 'vue'
 import * as api from '../services/api'
 import InlineText from './InlineText.vue'
+import ContentFallbackNotice from './ContentFallbackNotice.vue'
+import { contentLang } from '../contentLanguage'
 import UiButton from './ui/UiButton.vue'
 import { t, tn } from '../i18n'
 import '../learningMessages'
@@ -84,7 +87,9 @@ const props = defineProps({
   question: { type: Object, required: true },
   index: { type: Number, required: true },
   total: { type: Number, required: true },
-  disabled: { type: Boolean, default: false }
+  disabled: { type: Boolean, default: false },
+  // Story #129 : rapport `localization` du quiz (mention de repli, langue des textes)
+  localization: { type: Object, default: null }
 })
 const emit = defineEmits(['answered', 'stale'])
 

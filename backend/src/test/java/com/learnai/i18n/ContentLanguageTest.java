@@ -30,4 +30,12 @@ class ContentLanguageTest {
         assertThat(ContentLanguage.resolve(null, ";;;not a header")).isEqualTo(ContentLanguage.EN);
         assertThat(ContentLanguage.resolve("de", null)).isEqualTo(ContentLanguage.EN);
     }
+
+    @org.junit.jupiter.api.Test
+    void theExplicitInterfaceLanguageComesFirst() {
+        assertThat(ContentLanguage.resolve("fr", "en", "en")).isEqualTo(ContentLanguage.FR);
+        assertThat(ContentLanguage.resolve("en", "fr", "fr")).isEqualTo(ContentLanguage.EN);
+        assertThat(ContentLanguage.resolve("de", "fr", "en")).isEqualTo(ContentLanguage.FR);
+        assertThat(ContentLanguage.resolve(null, null, "fr")).isEqualTo(ContentLanguage.FR);
+    }
 }

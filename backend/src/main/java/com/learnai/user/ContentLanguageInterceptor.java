@@ -36,7 +36,8 @@ public class ContentLanguageInterceptor implements HandlerInterceptor, WebMvcCon
         String userId = auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof String id
                 && !"anonymousUser".equals(id) ? id : null;
         String acceptLanguage = request.getHeader(HttpHeaders.ACCEPT_LANGUAGE);
-        ContentLocale.open(() -> languages.resolve(userId, acceptLanguage));
+        String explicit = request.getHeader(com.learnai.i18n.ContentLanguage.HEADER); // story #129
+        ContentLocale.open(() -> languages.resolve(userId, explicit, acceptLanguage));
         return true;
     }
 

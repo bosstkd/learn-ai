@@ -25,6 +25,7 @@
       :index="i"
       :total="questions.length"
       :disabled="skipped"
+      :localization="quiz.localization ?? null"
       @answered="onAnswered"
       @stale="reload"
     />
@@ -62,6 +63,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import * as api from '../services/api'
 import UiButton from './ui/UiButton.vue'
 import RecallQuizQuestion from './RecallQuizQuestion.vue'
+import { watchContentLanguage } from '../contentLanguage'
 import { t } from '../i18n'
 import '../learningMessages'
 
@@ -141,6 +143,39 @@ async function reload() {
   started.value = wasStarted // quiz changé en cours de route : on reste « livre fermé »
   notice.value = t('recall.reloaded')
 }
+
+// Story #129 : langue changée => questions relues dans la nouvelle langue. Quiz pas encore commencé : simplement
+// rechargé. Commencé (réponses en cours) : seuls les TEXTES des mêmes questions sont remplacés (ordre des questions
+// et des options, réponses saisies et corrections déjà affichées conservés). Le GET n'a aucun effet côté serveur.
+async function reloadForLanguage() {
+  if (!quiz.value) return
+  const key = `${props.courseId}/${props.section}`
+  const untouched = !started.value && !skipped.value && answeredCount.value === 0
+  try {
+    const fresh = await api.getSectionRecall(props.courseId, props.section)
+    if (key !== `${props.courseId}/${props.section}` || !quiz.value || !fresh?.questions?.length) return
+    if (untouched && !started.value) {
+      quiz.value = fresh
+      loadCount.value++
+      return
+    }
+    const byId = new Map(fresh.questions.map((q) => [q.id, q]))
+    quiz.value = {
+      ...quiz.value,
+      sectionTitle: fresh.sectionTitle,
+      localization: fresh.localization ?? null,
+      questions: quiz.value.questions.map((q) => {
+        const f = byId.get(q.id)
+        if (!f) return q
+        const labels = new Map((f.options ?? []).map((o) => [o.id, o.label]))
+        return { ...q, prompt: f.prompt, options: (q.options ?? []).map((o) => ({ ...o, label: labels.get(o.id) ?? o.label })) }
+      })
+    }
+  } catch {
+    // textes précédents conservés
+  }
+}
+watchContentLanguage(reloadForLanguage)
 
 async function skip() {
   if (skipping.value || skipped.value) return

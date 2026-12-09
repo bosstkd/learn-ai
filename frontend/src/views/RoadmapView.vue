@@ -24,7 +24,8 @@
     </UiAlert>
 
     <template v-if="roadmap">
-      <p class="roadmap-description" data-test="roadmap-description" lang="en">{{ roadmap.description }}</p>
+      <p class="roadmap-description" data-test="roadmap-description" :lang="contentLang(roadmap.localization, `roadmap:${roadmap.id}.description`)">{{ roadmap.description }}</p>
+      <ContentFallbackNotice :localization="roadmap.localization" :field="`roadmap:${roadmap.id}.description`" />
 
       <UiCard class="roadmap-progress" tone="success" data-test="overall-progress">
         <UiProgress :label="t('roadmap.overallProgress')" :value="roadmap.progress.percent" tone="success" value-test="progress-percent" />
@@ -50,7 +51,7 @@
 
       <UiCard v-if="roadmap.resume" class="roadmap-banner resume" tone="primary" :level="2" :title="t('roadmap.resume.title')" data-test="resume">
         <p>
-          <strong data-test="resume-course" lang="en">{{ roadmap.resume.courseTitle }}</strong> ·
+          <strong data-test="resume-course" :lang="contentLang(roadmap.localization, `course:${roadmap.resume.courseId}.title`)">{{ roadmap.resume.courseTitle }}</strong> ·
           <span data-test="resume-section">{{ resumeSection }}</span>
         </p>
         <template #footer>
@@ -75,7 +76,7 @@
       </UiCard>
 
       <ol class="step-path" data-test="steps">
-        <RoadmapStep v-for="step in roadmap.steps" :key="step.id" :step="step" />
+        <RoadmapStep v-for="step in roadmap.steps" :key="step.id" :step="step" :localization="roadmap.localization ?? null" />
       </ol>
     </template>
   </section>
@@ -84,6 +85,8 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
+import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
+import { contentLang, watchContentLanguage } from '../contentLanguage'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiCard from '../components/ui/UiCard.vue'
@@ -128,6 +131,13 @@ async function choose(id) {
 
 // Rechargée à chaque affichage : le pourcentage reflète les derniers cours validés. La liste des roadmaps
 // (sélecteur, affiché s'il y en a plusieurs) est demandée ensuite, une fois par session.
+// Story #129 : langue changée => titres et descriptions des modules relus dans la nouvelle langue (progression et
+// déblocage inchangés : seule la langue des textes diffère). La roadmap affichée reste visible pendant le rechargement.
+watchContentLanguage(async () => {
+  await store.load()
+  if (store.roadmaps.length) await store.loadRoadmaps()
+})
+
 onMounted(async () => {
   await reload()
   if (store.roadmap && !store.roadmaps.length) await store.loadRoadmaps()

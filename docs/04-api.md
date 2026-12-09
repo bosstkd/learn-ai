@@ -24,7 +24,7 @@ Les messages de SUCCÈS renvoyés par l'API suivent le même principe : corps `{
 
 ## Langue du contenu
 
-Les routes qui servent du contenu pédagogique (roadmap, tableau de bord, cours et points clés, examen et correction, rappel de section, flashcards, questionnaire de positionnement) le servent dans la langue résolue ainsi : langue du compte (`PATCH /api/me/locale`), sinon premier `Accept-Language` pris en charge (`fr`, `en`, poids `q` respectés), sinon anglais. Chaque texte absent dans cette langue est servi en anglais (jamais vide, jamais d'erreur), et la réponse le signale :
+Les routes qui servent du contenu pédagogique (roadmap, tableau de bord, cours et points clés, examen et correction, rappel de section, flashcards, questionnaire de positionnement) le servent dans la langue résolue ainsi : en-tête `X-Content-Language: fr|en` (langue affichée par l'interface, envoyé par le front à chaque requête ; valeur non prise en charge ignorée), sinon langue du compte (`PATCH /api/me/locale`), sinon premier `Accept-Language` pris en charge (`fr`, `en`, poids `q` respectés), sinon anglais. Chaque texte absent dans cette langue est servi en anglais (jamais vide, jamais d'erreur), et la réponse le signale :
 
 ```json
 {

@@ -126,6 +126,14 @@ Le contenu de référence est l'anglais. Une variante française se dépose sous
 
 Au démarrage, une traduction incohérente avec l'anglais arrête le démarrage avec l'identifiant fautif ; un texte manquant est seulement signalé au journal (et, pour un cours, dans **Admin > Learning content**). Un cours publié en ligne est contrôlé de même à la publication. Ajouter une traduction à un examen en change la version (empreinte) : les questions sont réimportées comme pour toute correction du fichier.
 
+Règles de rédaction d'une leçon française (`courses/<courseId>.md`) :
+
+- le code des blocs (commentaires compris) reste STRICTEMENT identique à l'anglais : seul le texte autour est traduit, et le bouton Copier copie le même texte dans les deux langues ;
+- chaque terme technique de l'IA est suivi du terme anglais entre parenthèses à sa PREMIÈRE occurrence dans le corps de la leçon, et seulement là : « un réseau de neurones (neural network) … les réseaux de neurones ». Les termes contrôlés sont ceux du glossaire `backend/src/main/resources/i18n/glossary-fr.txt` (une ligne `forme française|autre forme = terme anglais|autre forme`, pluriel régulier en s/x accepté) : complétez-le quand une leçon introduit un nouveau terme. Le contrôle (`TechnicalTermsTest`) ignore les titres, le code, le code en ligne et le résumé de leçon du préambule ; une parenthèse peut passer à la ligne ;
+- un terme identique dans les deux langues (module, instance, script) n'a pas besoin de parenthèse.
+
+Variantes livrées : roadmap `ai-engineer`, questionnaire de positionnement `ai-engineer`, cours `python-oop-and-modules`.
+
 ## Contrôles automatiques
 
 Exécutés par `mvn verify` (donc par `devpilot-verify.sh` et la CI) :

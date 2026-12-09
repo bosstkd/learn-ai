@@ -19,7 +19,7 @@
 
     <template v-else-if="course">
       <header class="course-header" data-test="takeaways-header">
-        <p class="course-step" lang="en">{{ course.stepTitle }}</p>
+        <p class="course-step" :lang="contentLang(course.localization, `step:${course.stepId}.title`)">{{ course.stepTitle }}</p>
         <div class="course-title-row">
           <h1 data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
           <EnglishContentBadge :localization="course.localization" :scope="[`course:${course.id}`]" />
@@ -28,7 +28,7 @@
       </header>
 
       <!-- Story #41 : résumé de la leçon en tête du récapitulatif. -->
-      <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-recap" />
+      <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-recap" :localization="course.localization" :field="`course:${course.id}.lessonSummary`" />
 
       <p v-if="!sections.length" class="course-notice" data-test="takeaways-empty">{{ t('takeaways.empty') }}</p>
 
@@ -39,7 +39,8 @@
               {{ t('takeaways.sectionTitle', { index: s.order, title: s.title }) }}
             </RouterLink>
           </h2>
-          <KeyTakeaways :points="s.keyTakeaways" :heading-id="`takeaways-${s.order}`" />
+          <ContentFallbackNotice :localization="course.localization" :field="`course:${course.id}.section:${s.order}.title`" />
+          <KeyTakeaways :points="s.keyTakeaways" :heading-id="`takeaways-${s.order}`" :localization="course.localization" :field="`course:${course.id}.section:${s.order}.keyTakeaways`" />
         </article>
 
         <div class="course-end" data-test="takeaways-end">
@@ -63,6 +64,8 @@ import UiButton from '../components/ui/UiButton.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
 import LessonSummary from '../components/LessonSummary.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
+import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
+import { contentLang, watchContentLanguage } from '../contentLanguage'
 import * as api from '../services/api'
 import { prerequisiteKey, prerequisiteLabel, sectionsWithTakeaways } from '../components/statuses'
 import { t } from '../i18n'
@@ -99,4 +102,17 @@ async function load() {
 }
 
 watch(() => route.params.courseId, (id) => id && load(), { immediate: true })
+
+// Story #129 : langue changée => points clés relus dans la nouvelle langue, sans écran de chargement (échec : texte
+// précédent conservé). Rien n'est enregistré.
+watchContentLanguage(async () => {
+  const id = course.value?.id
+  if (!id || loading.value) return
+  try {
+    const fresh = await api.getCourseTakeaways(id)
+    if (course.value?.id === id) course.value = fresh
+  } catch {
+    // texte précédent conservé
+  }
+})
 </script>

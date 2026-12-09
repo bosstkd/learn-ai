@@ -2,6 +2,10 @@
 // Authentification : le JWT est dans un cookie HttpOnly posé par le backend, envoyé automatiquement
 // par le navigateur (même origine) ; il n'est jamais lisible ni stocké par le JavaScript.
 import { codeText, currentLocale, t } from '../i18n'
+import { contentLanguage } from '../contentLanguage'
+
+/** Story #129 : en-tête de la langue de contenu voulue (`fr`|`en`), lu par le serveur avant la langue du compte. */
+export const CONTENT_LANGUAGE_HEADER = 'X-Content-Language'
 
 export class ApiError extends Error {
   /**
@@ -84,7 +88,11 @@ async function fetchCsrfToken() {
 }
 
 async function send(path, options, csrfToken) {
-  const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(options.headers || {}) }
+  // Story #129 : langue de CONTENU = langue affichée par l'interface (prioritaire côté serveur sur celle du compte)
+  const headers = {
+    'Content-Type': 'application/json', Accept: 'application/json', [CONTENT_LANGUAGE_HEADER]: contentLanguage(),
+    ...(options.headers || {})
+  }
   if (csrfToken) headers[CSRF_HEADER] = csrfToken
   try {
     return await fetch(apiUrl(path), { ...options, credentials: 'same-origin', cache: 'no-store', headers })

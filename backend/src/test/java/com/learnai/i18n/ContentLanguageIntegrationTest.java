@@ -151,6 +151,27 @@ class ContentLanguageIntegrationTest {
     }
 
     @Test
+    void theLanguageDisplayedByTheInterfaceWinsOverTheAccount() throws Exception {
+        // story #129 : en-tête X-Content-Language = langue affichée, suivie aussitôt (profil pas encore enregistré)
+        accountLocale("en");
+        MvcResult french = mvc.perform(get("/api/roadmap").cookie(session)
+                        .header(ContentLanguage.HEADER, "fr").header(HttpHeaders.ACCEPT_LANGUAGE, "en"))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(french.getResponse().getContentAsString()).at("/steps/0/title").asText())
+                .isEqualTo("Les bases de Python");
+        accountLocale("fr");
+        MvcResult english = mvc.perform(get("/api/roadmap").cookie(session).header(ContentLanguage.HEADER, "en"))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(english.getResponse().getContentAsString()).at("/steps/0/title").asText())
+                .isEqualTo("Python");
+        // valeur non prise en charge : ignorée (compte)
+        MvcResult unknown = mvc.perform(get("/api/roadmap").cookie(session).header(ContentLanguage.HEADER, "de"))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(unknown.getResponse().getContentAsString()).at("/steps/0/title").asText())
+                .isEqualTo("Les bases de Python");
+    }
+
+    @Test
     void withoutAccountLocaleNorHeaderEnglishIsServed() throws Exception {
         JsonNode roadmap = getJson("/api/roadmap", "de-DE");
         assertThat(roadmap.at("/steps/0/title").asText()).isEqualTo("Python");

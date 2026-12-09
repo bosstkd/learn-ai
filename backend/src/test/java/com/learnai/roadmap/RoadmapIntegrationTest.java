@@ -70,14 +70,21 @@ class RoadmapIntegrationTest {
     @Autowired
     private RoadmapSeeder seeder;
 
+    @Autowired
+    private com.learnai.i18n.ContentTranslations translations;
+
     @BeforeEach
     void setUp() {
         userRepository.deleteAll();
         progressRepository.deleteAll();
+        // Story #129 : les roadmaps SYNTHÉTIQUES de ces tests (id ai-engineer, autres modules) divergent de la
+        // variante française livrée (refusée par le contrôle de cohérence) : chargées sans traduction.
+        seeder.setTranslations(com.learnai.i18n.ContentTranslations.none());
     }
 
     @AfterEach
     void restoreDefaultRoadmap() throws Exception {
+        seeder.setTranslations(translations);
         seeder.load(seeder.readDefault());
     }
 

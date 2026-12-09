@@ -51,7 +51,9 @@
         </ul>
         <p v-else class="step-hint" data-test="prerequisites-empty">{{ t('step.prerequisitesEmpty') }}</p>
       </div>
-      <p class="step-description" data-test="step-description" lang="en">{{ step.description }}</p>
+      <p class="step-description" data-test="step-description" :lang="contentLang(localization, `step:${step.id}.description`)">{{ step.description }}</p>
+      <!-- Story #129 : mention de repli sous le bloc servi en anglais (titre ou description du module). -->
+      <ContentFallbackNotice :localization="localization" :field="[`step:${step.id}.title`, `step:${step.id}.description`]" />
       <p class="step-progress" data-test="step-progress">
         {{ t('step.progress', { validated: step.progress.validatedCourses, total: step.progress.totalCourses }) }}
       </p>
@@ -77,9 +79,10 @@
               class="course-title course-link"
               data-test="course-title"
               @click.stop
-            ><span lang="en">{{ course.title }}</span></RouterLink>
-            <span v-else class="course-title" data-test="course-title" lang="en">{{ course.title }}</span>
-            <span class="course-summary" lang="en">{{ course.summary }}</span>
+            ><span :lang="contentLang(localization, `course:${course.id}.title`)">{{ course.title }}</span></RouterLink>
+            <span v-else class="course-title" data-test="course-title" :lang="contentLang(localization, `course:${course.id}.title`)">{{ course.title }}</span>
+            <span class="course-summary" :lang="contentLang(localization, `course:${course.id}.summary`)">{{ course.summary }}</span>
+            <ContentFallbackNotice :localization="localization" :field="[`course:${course.id}.title`, `course:${course.id}.summary`]" />
             <span v-if="sectionsRead(course)" class="course-sections-read step-hint" :data-test="`sections-read-${course.id}`">{{ t('step.sectionsRead', sectionsRead(course)) }}</span>
             <!-- Story #41 : le résumé de la leçon reste consultable depuis la fiche du module (chargé au clic). -->
             <div
@@ -98,6 +101,8 @@
                   v-if="summaries[course.id].points.length"
                   :points="summaries[course.id].points"
                   :heading-id="`lesson-summary-${course.id}`"
+                  :localization="summaries[course.id].localization"
+                  :field="`course:${course.id}.lessonSummary`"
                 />
                 <p v-else class="step-hint" :data-test="`course-summary-empty-${course.id}`">{{ t('lessonSummary.empty') }}</p>
                 <RouterLink
@@ -143,6 +148,8 @@ import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiButton from './ui/UiButton.vue'
 import * as api from '../services/api'
+import ContentFallbackNotice from './ContentFallbackNotice.vue'
+import { contentLang, watchContentLanguage } from '../contentLanguage'
 import {
   canContinueCourse, courseBadge, resumeRoute, sectionsRead, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   statusClass, statusLabel, stepDuration
@@ -153,7 +160,11 @@ import '../learningMessages'
 // Le rendu Markdown du résumé n'est chargé qu'à la première ouverture (page de la roadmap plus légère).
 const LessonSummary = defineAsyncComponent(() => import('./LessonSummary.vue'))
 
-const props = defineProps({ step: { type: Object, required: true } })
+const props = defineProps({
+  step: { type: Object, required: true },
+  // Story #129 : rapport `localization` de la roadmap (langue des textes, mentions de repli)
+  localization: { type: Object, default: null }
+})
 
 const locked = computed(() => props.step.status === 'LOCKED')
 const missing = computed(() => props.step.missingPrerequisites ?? [])
@@ -188,11 +199,17 @@ async function toggleSummary(courseId) {
     current.open = true
     return
   }
-  const state = reactive({ open: true, loading: true, error: false, points: [] })
+  const state = reactive({ open: true, loading: true, error: false, points: [], localization: null })
   summaries[courseId] = state
+  await fetchSummary(courseId, state)
+}
+
+async function fetchSummary(courseId, state) {
   try {
     const recap = await api.getCourseTakeaways(courseId)
     state.points = recap.lessonSummary ?? []
+    state.localization = recap.localization ?? null
+    state.error = false
   } catch {
     // 401 : l'interception globale (installGuards) s'en charge ; sinon message dans le panneau.
     state.error = true
@@ -200,6 +217,18 @@ async function toggleSummary(courseId) {
     state.loading = false
   }
 }
+
+// Story #129 : langue changée => résumés ouverts relus dans la nouvelle langue, les autres oubliés (relus au clic).
+watchContentLanguage(() => {
+  for (const [courseId, state] of Object.entries(summaries)) {
+    if (state.open && !state.loading) {
+      state.loading = true
+      fetchSummary(courseId, state)
+    } else if (!state.open) {
+      delete summaries[courseId]
+    }
+  }
+})
 
 /** Ton du badge d'état (charte) : verrouillé = neutre, disponible = primaire, en cours = alerte, validé = succès. */
 const TONES = { LOCKED: 'neutral', AVAILABLE: 'primary', IN_PROGRESS: 'warning', VALIDATED: 'success' }

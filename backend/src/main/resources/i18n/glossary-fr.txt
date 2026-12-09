@@ -1,0 +1,30 @@
+# Story #129 : glossaire des termes techniques de l'IA (français = anglais), contrôlé dans chaque leçon française
+# (i18n/fr/courses/*.md) par com.learnai.i18n.TechnicalTerms : la PREMIÈRE occurrence du terme français dans le
+# corps de la leçon (hors titres, blocs et extraits de code, résumé de leçon) est suivie du terme anglais entre
+# parenthèses, « réseau de neurones (neural network) » ; les suivantes, jamais.
+# Format : formes françaises séparées par | = formes anglaises séparées par | (pluriel régulier en s/x accepté).
+# Un terme identique dans les deux langues (module, instance, script…) n'a pas sa place ici.
+apprentissage automatique = machine learning
+apprentissage profond = deep learning
+apprentissage supervisé = supervised learning
+apprentissage non supervisé = unsupervised learning
+attribut = attribute
+bibliothèque = library|libraries
+classe = class|classes
+constructeur = constructor
+descente de gradient = gradient descent
+environnement virtuel|environnements virtuels = virtual environment
+époque = epoch
+fonction d'activation|fonctions d'activation = activation function
+héritage = inheritance
+jeton = token
+méthode = method
+modèle = model
+objet = object
+paquet = package
+plongement = embedding
+réseau de neurones|réseaux de neurones = neural network
+rétropropagation = backpropagation
+surapprentissage = overfitting
+sous-apprentissage = underfitting
+taux d'apprentissage = learning rate

@@ -28,6 +28,8 @@
           <EnglishContentBadge :localization="course.localization" :scope="[`course:${course.id}`]" />
         </div>
         <p class="course-summary-text" :lang="contentLang(course.localization, `course:${course.id}.summary`)">{{ course.summary }}</p>
+        <!-- Story #129 : mention de repli À L'ENDROIT du bloc servi en anglais (titre, résumé, section, points…). -->
+        <ContentFallbackNotice :localization="course.localization" :field="[`course:${course.id}.title`, `course:${course.id}.summary`]" />
         <p class="course-facts">
           <!-- Durée = lecture + pratique (contenu) + examen : la même que dans la roadmap, détaillée ici. -->
           <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ {{ t('course.duration', { duration: formatDuration(course.durationMinutes) }) }}<span
@@ -84,8 +86,9 @@
           <!-- Story #43 : quiz de rappel commencé => section masquée (réponse de mémoire) jusqu'à la dernière réponse. -->
           <p v-if="recallClosedBook" class="course-notice" role="status" data-test="section-hidden">{{ t('course.sectionHidden') }}</p>
           <template v-else>
+            <ContentFallbackNotice :localization="course.localization" :field="[`course:${course.id}.section:${current.order}.title`, `course:${course.id}.section:${current.order}.markdown`]" />
             <MarkdownContent :source="current.markdown" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.markdown`)" @rendered="restoreScroll" />
-            <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
+            <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" :localization="course.localization" :field="`course:${course.id}.section:${current.order}.keyTakeaways`" />
           </template>
           <!-- Mini-quiz de rappel (story #56/#28), après les points clés et avant de passer à la section suivante. -->
           <SectionRecall
@@ -100,7 +103,7 @@
           <div v-if="isLast && !recallClosedBook" class="course-end" data-test="course-end">
             <p>{{ t('course.end') }}</p>
             <!-- Story #41 : résumé de la leçon, affiché avant l'accès à l'examen. -->
-            <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-end" intro />
+            <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-end" intro :localization="course.localization" :field="`course:${course.id}.lessonSummary`" />
             <p v-if="hasTakeaways">
               <RouterLink :to="takeawaysRoute" data-test="review-takeaways">{{ t('course.reviewTakeaways') }} →</RouterLink>
             </p>
@@ -135,7 +138,8 @@ import MarkdownContent from '../components/MarkdownContent.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
 import LessonSummary from '../components/LessonSummary.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
-import { contentLang } from '../contentLanguage'
+import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
+import { contentLang, watchContentLanguage } from '../contentLanguage'
 import SectionRecall from '../components/SectionRecall.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
@@ -285,6 +289,35 @@ watch(() => [course.value?.id, current.value?.order], ([courseId, order], previo
   saveSection(courseId, order, restore ? restore.percent : null, restore?.anchor ?? null)
 })
 
+// --- Story #129 : langue changée au milieu d'une leçon => texte rechargé dans la nouvelle langue, MÊME section et
+// même endroit de la section (ancre de lecture), sans retour au début, sans écran de chargement ni nouvel
+// enregistrement de progression (la section affichée ne change pas). Échec : le texte actuel reste affiché.
+let languageReload = 0
+async function reloadForLanguage() {
+  const previous = course.value
+  if (!previous || loading.value) return
+  const ticket = ++languageReload
+  const order = current.value?.order
+  const markdown = current.value?.markdown
+  const position = recallClosedBook.value ? null : { percent: currentScrollPercent() ?? 0, anchor: currentAnchor() }
+  try {
+    const fresh = await api.getCourse(previous.id)
+    if (ticket !== languageReload || course.value?.id !== previous.id) return
+    // Sans ?section, la section affichée reste celle-ci (même si la position enregistrée n'a pas suivi).
+    const lastSection = requestedIndex.value === null && order !== undefined ? order : fresh.lastSection
+    readSet.value = new Set([...readSet.value, ...(fresh.readSections ?? [])])
+    const freshSection = (fresh.sections ?? []).find((s) => s.order === order)
+    // Le contenu change de hauteur : retour au même bloc une fois le nouveau texte rendu (rendered).
+    pendingRestore.value = position && freshSection && freshSection.markdown !== markdown
+      ? { order, percent: position.percent, anchor: position.anchor, silent: true }
+      : null
+    course.value = { ...fresh, lastSection }
+  } catch {
+    // texte précédent conservé (401 : géré par le client API)
+  }
+}
+watchContentLanguage(reloadForLanguage)
+
 // --- Story #110 : défilement DANS la section, enregistré et restauré ---
 const pendingRestore = ref(null)
 const scrollRestored = ref(false)
@@ -358,7 +391,7 @@ function restoreScroll() {
   const rect = el.getBoundingClientRect()
   const y = byAnchor ?? sectionScrollY(rect.top + scrollY, rect.height, window.innerHeight, restore.percent)
   window.scrollTo?.({ top: y, behavior: 'auto' })
-  scrollRestored.value = true
+  if (!restore.silent) scrollRestored.value = true
 }
 
 function flushScroll() {
