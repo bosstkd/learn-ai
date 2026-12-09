@@ -13,6 +13,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SCRIPT = join(ROOT, 'scripts', 'ci-screenshots.py')
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
 const SCREENS = ['login-en-desktop.png', 'login-fr-mobile.png']
+/** Scénario charter factice : vide = aucune contrainte sur le jeu local (les SCREENS ci-dessus suffisent). */
+const NO_SPEC = '/nonexistent/charter.spec.mjs'
 
 /** Dossier __screenshots__ factice : jeu local charter/ (2 captures + empreinte). */
 function box() {
@@ -42,13 +44,13 @@ const valid = () => ({
   'charter/login-en-desktop.png': PNG, 'charter/login-fr-mobile.png': PNG, 'charter/rendering.json': '{"chromium":"ci"}'
 })
 
-const run = (shots, args, env = {}) => spawnSync('python3', ['-I', SCRIPT, '--screenshots', shots, ...args], {
+const run = (shots, args, env = {}, spec = NO_SPEC) => spawnSync('python3', ['-I', SCRIPT, '--screenshots', shots, '--spec', spec, ...args], {
   encoding: 'utf8', env: { PATH: process.env.PATH, ...env }
 })
 
 function runAsync(shots, args, env) {
   return new Promise((resolve) => {
-    const child = spawn('python3', ['-I', SCRIPT, '--screenshots', shots, ...args], { env: { PATH: process.env.PATH, ...env } })
+    const child = spawn('python3', ['-I', SCRIPT, '--screenshots', shots, '--spec', NO_SPEC, ...args], { env: { PATH: process.env.PATH, ...env } })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (d) => { stdout += d })
@@ -63,7 +65,7 @@ describe('ci-screenshots.py', () => {
     try {
       const warn = run(b.shots, ['check'])
       assert.equal(warn.status, 0)
-      assert.match(warn.stdout, /ATTENTION .*0\/2, rendering\.json absent/)
+      assert.match(warn.stdout, /ATTENTION .*0\/2 ; manquantes : login \(2\) ; rendering\.json absent/)
       assert.match(warn.stdout, /e2e-screenshot-references-ci/)
       assert.equal(run(b.shots, ['check', '--strict']).status, 1)
     } finally { b.done() }
@@ -78,9 +80,11 @@ describe('ci-screenshots.py', () => {
       assert.match(r.stdout, /À RELIRE/)
       assert.deepEqual(readdirSync(join(b.shots, 'ci', 'charter')).sort(), [...SCREENS, 'rendering.json'].sort())
       assert.equal(readFileSync(join(b.shots, 'ci', 'charter', 'rendering.json'), 'utf8'), '{"chromium":"ci"}')
-      const ok = run(b.shots, ['check', '--strict'])
-      assert.equal(ok.status, 0)
-      assert.match(ok.stdout, /jeu CI complet \(2 captures/)
+      // Story #144 : complet mais pas encore relu par un humain => avertissement, échec en --strict.
+      assert.match(r.stdout, /À RELIRE \(2 capture\(s\) sans relecture à jour : login \(2\)\)/)
+      const unreviewed = run(b.shots, ['check', '--strict'])
+      assert.equal(unreviewed.status, 1)
+      assert.match(unreviewed.stdout, /jeu CI complet \(2 captures\) mais 2 capture\(s\) sans relecture humaine/)
     } finally { b.done() }
   })
 
@@ -95,7 +99,8 @@ describe('ci-screenshots.py', () => {
         noRendering: [{ 'charter/login-en-desktop.png': PNG, 'charter/login-fr-mobile.png': PNG }, /rendering\.json absent/],
         missing: [{ 'charter/login-en-desktop.png': PNG, 'charter/rendering.json': '{"a":1}' }, /manquantes \['login-fr-mobile\.png'\]/],
         extra: [{ ...valid(), 'charter/other-en-desktop.png': PNG }, /en trop \['other-en-desktop\.png'\]/],
-        script: [{ ...valid(), 'charter/run.sh': 'echo' }, /fichier inattendu/]
+        script: [{ ...valid(), 'charter/run.sh': 'echo' }, /fichier inattendu/],
+        otherTopLevel: [{ ...valid(), 'other.json': '{}' }, /entrée inattendue/]
       }
       for (const [name, [entries, message]] of Object.entries(cases)) {
         const r = run(b.shots, ['import', '--zip', zip(b.dir, entries, `${name}.zip`)])
@@ -152,6 +157,87 @@ describe('ci-screenshots.py', () => {
     } finally {
       server.close()
       b.done()
+    }
+  })
+
+  // Story #144 : relecture HUMAINE du jeu CI tracée (fiche cochée -> ci/review.json), invalidée par un réimport.
+  test('records a human review from a fully ticked sheet of the current set, then reports the set reviewed', () => {
+    const b = box()
+    try {
+      assert.equal(run(b.shots, ['sheet', '--out', join(b.dir, 'early.md')]).status, 2, 'no sheet without a CI set')
+      assert.equal(run(b.shots, ['import', '--zip', zip(b.dir, valid())]).status, 0)
+      const sheetFile = join(b.dir, 'sheet.md')
+      const s = run(b.shots, ['sheet', '--out', sheetFile])
+      assert.equal(s.status, 0, s.stderr)
+      const sheet = readFileSync(sheetFile, 'utf8')
+      assert.match(sheet, /^## login$/m)
+      assert.equal((sheet.match(/^- \[ \] \{capture:login-[a-z-]+\.png:[0-9a-f]{64}\}/gm) || []).length, 2)
+      const review = (file, args = []) => run(b.shots, ['review', '--sheet', file, '--reviewer', 'Jeanne Martin', '--date', '2026-12-09', ...args])
+
+      const partial = join(b.dir, 'partial.md')
+      writeFileSync(partial, sheet.replace('- [ ]', '- [x]'))
+      assert.match(review(partial).stderr, /non cochée\(s\) : login-fr-mobile\.png/)
+      const ticked = sheet.replaceAll('- [ ]', '- [x]')
+      const removed = join(b.dir, 'removed.md')
+      writeFileSync(removed, ticked.split('\n').filter((l) => !l.includes('login-fr-mobile')).join('\n'))
+      assert.match(review(removed).stderr, /retirée\(s\) de la fiche : login-fr-mobile\.png/)
+      const full = join(b.dir, 'full.md')
+      writeFileSync(full, ticked)
+      const ai = run(b.shots, ['review', '--sheet', full, '--reviewer', 'Claude (AI-assisted)'])
+      assert.equal(ai.status, 2)
+      assert.match(ai.stderr, /HUMAINE/)
+      assert.equal(existsSync(join(b.shots, 'ci', 'review.json')), false)
+
+      const ok = review(full, ['--notes', 'compared with charter/'])
+      assert.equal(ok.status, 0, ok.stderr)
+      const register = JSON.parse(readFileSync(join(b.shots, 'ci', 'review.json'), 'utf8'))
+      assert.equal(register.format, 'learnai-ci-screenshots-review/1')
+      assert.equal(register.reviewer, 'Jeanne Martin')
+      assert.deepEqual(Object.keys(register.captures).sort(), [...SCREENS].sort())
+      const done = run(b.shots, ['check', '--strict'])
+      assert.equal(done.status, 0, done.stdout)
+      assert.match(done.stdout, /jeu CI complet \(2 captures \+ rendering\.json\), relu par Jeanne Martin le 2026-12-09/)
+
+      // Artefact suivant (contient le registre committé, ignoré) : une capture changée redevient « à relire ».
+      const changed = { ...valid(), 'charter/login-fr-mobile.png': Buffer.concat([PNG, Buffer.from([9])]), 'review.json': '{"forged":true}' }
+      const again = run(b.shots, ['import', '--zip', zip(b.dir, changed, 'next.zip')])
+      assert.equal(again.status, 0, again.stderr)
+      assert.match(again.stdout, /À RELIRE \(1 capture\(s\) sans relecture à jour : login \(1\)\)/)
+      assert.equal(JSON.parse(readFileSync(join(b.shots, 'ci', 'review.json'), 'utf8')).reviewer, 'Jeanne Martin')
+      const stale = run(b.shots, ['check', '--strict'])
+      assert.equal(stale.status, 1)
+      assert.match(stale.stdout, /1 capture\(s\) sans relecture humaine à jour : login \(1\)/)
+      assert.match(review(full).stderr, /pas celle du jeu CI actuel.*login-fr-mobile\.png/)
+    } finally { b.done() }
+  })
+
+  // Story #144 : le jeu local (liste de référence du jeu CI) suit exactement les écrans de charter.spec.mjs.
+  test('names the screens of charter.spec.mjs missing from (or orphaned in) the local set', () => {
+    const b = box()
+    try {
+      const spec = join(b.dir, 'charter.spec.mjs')
+      writeFileSync(spec, "await checkScreen(page, testInfo, 'login', lang)\nawait checkScreen(page, testInfo, 'glossary', lang)\n")
+      for (const name of ['login-en-mobile.png', 'login-fr-desktop.png']) writeFileSync(join(b.shots, 'charter', name), PNG)
+      const gap = run(b.shots, ['check'], {}, spec)
+      assert.equal(gap.status, 1)
+      assert.match(gap.stdout, /jeu local charter\/ différent des écrans de charter\.spec\.mjs ; absentes : glossary \(4\)/)
+      for (const lang of ['en', 'fr']) for (const project of ['desktop', 'mobile']) writeFileSync(join(b.shots, 'charter', `glossary-${lang}-${project}.png`), PNG)
+      writeFileSync(join(b.shots, 'charter', 'old-en-desktop.png'), PNG)
+      assert.match(run(b.shots, ['check'], {}, spec).stdout, /en trop : old \(1\)/)
+      rmSync(join(b.shots, 'charter', 'old-en-desktop.png'))
+      const ok = run(b.shots, ['check'], {}, spec)
+      assert.equal(ok.status, 0)
+      assert.match(ok.stdout, /0\/8 ; manquantes : glossary \(4\), login \(4\)/)
+    } finally { b.done() }
+  })
+
+  test('the shipped local set covers every screen of charter.spec.mjs, review-quiz and glossary included', () => {
+    const r = spawnSync('python3', ['-I', SCRIPT, 'check'], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.doesNotMatch(r.stdout, /jeu local charter\/ différent/)
+    if (!existsSync(join(ROOT, 'e2e', 'tests', '__screenshots__', 'ci', 'charter'))) {
+      assert.match(r.stdout, /glossary \(4\)/)
+      assert.match(r.stdout, /review-quiz \(4\)/)
     }
   })
 })

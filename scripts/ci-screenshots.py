@@ -5,8 +5,15 @@ Le job e2e de la CI compare ses captures au jeu `e2e/tests/__screenshots__/ci/` 
 et publie l'artefact `e2e-screenshot-references-ci` (captures enregistrées sur la machine de la CI). Ce script
 IMPORTE cet artefact de façon contrôlée, pour qu'un humain le relise puis le committe :
 
-  check [--strict]            état du jeu CI comparé au jeu local (mêmes écrans/langues/tailles) ; incomplet =
-                              avertissement (devpilot-verify), code 1 avec --strict
+  check [--strict]            état du jeu CI comparé au jeu local (mêmes écrans/langues/tailles) : captures
+                              manquantes NOMMÉES par écran (story #144), puis relecture humaine ; incomplet ou
+                              non relu = avertissement (devpilot-verify), code 1 avec --strict
+  sheet [--out FICHIER]       fiche de relecture Markdown (défaut review-sheets/ci-screenshots.md, ignoré par git) :
+                              une case par capture du jeu CI, avec son empreinte et la capture locale à comparer
+  review --sheet FICHE --reviewer NOM [--notes TEXTE] [--date AAAA-MM-JJ]
+                              inscrit la relecture HUMAINE du jeu CI actuel dans `ci/review.json` : fiche de CETTE
+                              version (empreintes), toutes cases cochées « [x] », aucune retirée, nom sans mention
+                              d'IA ; une capture réimportée ensuite redevient « à relire »
   import --zip FICHIER        importe l'artefact téléchargé à la main (page du passage GitHub Actions)
   fetch [--run-id N]          télécharge le dernier artefact (ou celui du passage N) par l'API GitHub : jeton dans
                               la variable GITHUB_TOKEN (jamais écrit), dépôt GITHUB_REPOSITORY (défaut : remote
@@ -17,6 +24,8 @@ chemin), images PNG véritables, `rendering.json` présent et valide, MÊMES cap
 importé remplace `e2e/tests/__screenshots__/ci/` ; la liste des images à relire est affichée. Rien n'est committé.
 """
 import argparse
+import datetime
+import hashlib
 import io
 import json
 import os
@@ -36,6 +45,18 @@ GROUP = 'charter'
 PNG_SIGNATURE = b'\x89PNG\r\n\x1a\n'
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]*\.png$')
 MAX_ARCHIVE_BYTES = 200 * 1024 * 1024
+# Story #144 : registre de relecture du jeu CI, HORS de ci/charter/ (remplacé à chaque import) : il survit à un import
+# et redevient « à relire » pour chaque capture dont l'empreinte a changé.
+REVIEW_FILE = 'review.json'
+REVIEW_FORMAT = 'learnai-ci-screenshots-review/1'
+CAPTURE_TOKEN = re.compile(r'\{capture:([a-z0-9][a-z0-9-]*\.png):([0-9a-f]{64})\}')
+CHECKBOX = re.compile(r'^- \[( |x|X)\] ')
+AI_MENTION = re.compile(r'\b(IA|AI|assist[ée]e?|assisted|LLM|GPT|Claude)\b', re.IGNORECASE)
+SPEC = os.path.join(ROOT, 'e2e', 'tests', 'charter.spec.mjs')
+SPEC_SCREEN = re.compile(r"checkScreen\(page, testInfo, '([a-z0-9-]+)'")
+LANGS = ('en', 'fr')
+PROJECTS = ('desktop', 'mobile')
+CAPTURE_NAME = re.compile(r'^(?P<screen>.+)-(?P<lang>[a-z]{2})-(?P<project>[a-z]+)\.png$')
 
 
 class Refused(Exception):
@@ -64,6 +85,170 @@ def status(root):
     return expected, present, sorted(expected - present), sorted(present - expected), rendering
 
 
+def screen_of(name):
+    """Écran d'une capture `<écran>-<langue>-<projet>.png` (pur) ; nom hors format = nom sans extension."""
+    match = CAPTURE_NAME.match(name)
+    return match.group('screen') if match else name[:-4]
+
+
+def by_screen(names):
+    """{écran: nombre de captures} trié (pur) : « review-quiz (4), glossary (4) » plutôt qu'un simple compte."""
+    grouped = {}
+    for name in names:
+        grouped[screen_of(name)] = grouped.get(screen_of(name), 0) + 1
+    return dict(sorted(grouped.items()))
+
+
+def describe(names):
+    return ', '.join(f'{screen} ({count})' for screen, count in by_screen(names).items())
+
+
+def spec_captures(spec_text):
+    """Captures attendues d'après charter.spec.mjs (pur) : chaque écran x langues x projets Playwright."""
+    return {f'{screen}-{lang}-{project}.png' for screen in SPEC_SCREEN.findall(spec_text)
+            for lang in LANGS for project in PROJECTS}
+
+
+def local_gaps(root, spec_path):
+    """(absentes du jeu local, en trop dans le jeu local) par rapport aux écrans du scénario charter."""
+    if not os.path.isfile(spec_path):
+        return [], []
+    with open(spec_path, encoding='utf-8') as f:
+        wanted = spec_captures(f.read())
+    if not wanted:
+        return [], []
+    local = pngs(local_dir(root))
+    return sorted(wanted - local), sorted(local - wanted)
+
+
+def sha256_file(path):
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def fingerprints(root):
+    """{capture: sha256} du jeu CI présent sur disque."""
+    return {name: sha256_file(os.path.join(ci_dir(root), name)) for name in sorted(pngs(ci_dir(root)))}
+
+
+def review_path(root):
+    return os.path.join(root, 'ci', REVIEW_FILE)
+
+
+def read_review(root):
+    path = review_path(root)
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding='utf-8') as f:
+            review = json.load(f)
+    except (OSError, ValueError):
+        raise Refused(f'{path} illisible')
+    if not isinstance(review, dict) or review.get('format') != REVIEW_FORMAT or not isinstance(
+            review.get('captures'), dict):
+        raise Refused(f'{path} : format inattendu (attendu {REVIEW_FORMAT})')
+    return review
+
+
+def unreviewed(current, review):
+    """Captures du jeu CI sans relecture humaine À JOUR (absentes du registre ou empreinte changée) (pur)."""
+    reviewed = (review or {}).get('captures', {})
+    return sorted(name for name, sha in current.items() if reviewed.get(name) != sha)
+
+
+def render_sheet(current, rendering_sha):
+    lines = ['# Relecture du jeu de captures de référence de la CI', '',
+             f'Empreinte de rendu (`ci/charter/rendering.json`) : `{rendering_sha}`', '',
+             'Pour chaque capture : ouvrir `e2e/tests/__screenshots__/ci/charter/<nom>` et la comparer à',
+             '`e2e/tests/__screenshots__/charter/<nom>` (jeu local) : même écran, même langue, même taille, aucun',
+             'texte coupé ou superposé, aucune clé brute, polices lisibles. Cocher « [x] » seulement si elle est juste.',
+             '']
+    for screen in by_screen(current):
+        lines += [f'## {screen}', '']
+        lines += [f'- [ ] {{capture:{name}:{sha}}} `ci/charter/{name}`'
+                  for name, sha in current.items() if screen_of(name) == screen]
+        lines.append('')
+    lines += ['Puis : `python3 scripts/ci-screenshots.py review --sheet <cette fiche> --reviewer "Nom" '
+              '--notes "..."` et committer `e2e/tests/__screenshots__/ci/`.', '']
+    return '\n'.join(lines)
+
+
+def read_sheet(text, current):
+    """Captures confirmées par une fiche cochée de la version ACTUELLE (pur) ; Refused sinon."""
+    tokens = {}
+    for line in text.splitlines():
+        match = CAPTURE_TOKEN.search(line)
+        if not match:
+            continue
+        box = CHECKBOX.match(line)
+        if not box:
+            raise Refused(f'ligne de capture sans case à cocher : {line.strip()}')
+        tokens[match.group(1)] = (match.group(2), box.group(1) != ' ')
+    stale = sorted(n for n, (sha, _) in tokens.items() if current.get(n) != sha)
+    if stale:
+        raise Refused(f"la fiche n'est pas celle du jeu CI actuel (relancer sheet) : {', '.join(stale)}")
+    removed = sorted(set(current) - set(tokens))
+    if removed:
+        raise Refused(f"capture(s) retirée(s) de la fiche : {', '.join(removed)}")
+    unchecked = sorted(n for n, (_, checked) in tokens.items() if not checked)
+    if unchecked:
+        raise Refused(f"capture(s) non cochée(s) : {', '.join(unchecked)}")
+    return {n: sha for n, (sha, _) in sorted(tokens.items())}
+
+
+def record_review(root, sheet_text, reviewer, notes, date):
+    expected, present, missing, extra, rendering = status(root)
+    if missing or extra or not rendering or not present:
+        raise Refused('jeu CI incomplet : importer d\'abord l\'artefact (fetch ou import --zip)')
+    if not reviewer.strip() or AI_MENTION.search(reviewer):
+        raise Refused('relecture HUMAINE : --reviewer = nom de la personne, sans mention d\'IA')
+    current = fingerprints(root)
+    captures = read_sheet(sheet_text, current)
+    review = {'format': REVIEW_FORMAT, 'reviewer': reviewer.strip(), 'reviewedAt': date, 'notes': notes,
+              'renderingSha256': sha256_file(os.path.join(ci_dir(root), 'rendering.json')), 'captures': captures}
+    with open(review_path(root), 'w', encoding='utf-8') as f:
+        json.dump(review, f, indent=2, ensure_ascii=False)
+        f.write('\n')
+    print(f'ci-screenshots: relecture de {len(captures)} capture(s) inscrite dans {review_path(root)} '
+          '(à committer avec le jeu)')
+
+
+def check_set(root, strict, spec_path=SPEC):
+    """Code de sortie de `check` ; affiche les captures manquantes par écran puis l'état de la relecture."""
+    label = 'ERREUR' if strict else 'ATTENTION'
+    absent, orphan = local_gaps(root, spec_path)
+    if absent or orphan:
+        # Le jeu local sert de liste de référence au jeu CI : il doit suivre exactement les écrans du scénario.
+        print(f'ci-screenshots: ERREUR jeu local charter/ différent des écrans de charter.spec.mjs'
+              f"{' ; absentes : ' + describe(absent) if absent else ''}"
+              f"{' ; en trop : ' + describe(orphan) if orphan else ''} : lancer E2E_GREP=charter scripts/e2e.sh "
+              'puis committer le jeu local (ou retirer les captures orphelines).')
+        return 1
+    expected, present, missing, extra, rendering = status(root)
+    if missing or extra or not rendering:
+        details = []
+        if missing:
+            details.append(f'manquantes : {describe(missing)}')
+        if extra:
+            details.append('en trop : ' + ', '.join(extra))
+        if not rendering:
+            details.append('rendering.json absent')
+        print(f'ci-screenshots: {label} jeu de captures de la CI incomplet ({len(present)}/{len(expected)} ; '
+              f"{' ; '.join(details)}) : le job e2e de la CI échouera. Récupérer l'artefact {ARTIFACT} "
+              '(scripts/ci-screenshots.py fetch, ou import --zip), le relire (sheet puis review) puis le committer.')
+        return 1 if strict else 0
+    pending = unreviewed(fingerprints(root), read_review(root))
+    if pending:
+        print(f'ci-screenshots: {label} jeu CI complet ({len(present)} captures) mais {len(pending)} capture(s) '
+              f'sans relecture humaine à jour : {describe(pending)}. scripts/ci-screenshots.py sheet, cocher, puis '
+              'review --sheet ... --reviewer "Nom".')
+        return 1 if strict else 0
+    review = read_review(root)
+    print(f"ci-screenshots: jeu CI complet ({len(present)} captures + rendering.json), relu par "
+          f"{review.get('reviewer')} le {review.get('reviewedAt')}")
+    return 0
+
+
 def validate_archive(data, expected):
     """Contenu de l'artefact {nom: octets} après contrôles ; Refused sinon (pur)."""
     if len(data) > MAX_ARCHIVE_BYTES:
@@ -77,6 +262,9 @@ def validate_archive(data, expected):
         if info.is_dir():
             continue
         parts = info.filename.split('/')
+        if info.filename == REVIEW_FILE:
+            # L'artefact = dossier ci/ entier : le registre de relecture committé y figure ; celui du dépôt fait foi.
+            continue
         if len(parts) != 2 or parts[0] != GROUP or info.filename.startswith('/') or '..' in parts:
             raise Refused(f'entrée inattendue : {info.filename!r} (seulement {GROUP}/<nom>)')
         name = parts[1]
@@ -129,8 +317,13 @@ def import_archive(root, data):
     print(f'ci-screenshots: {len(files) - 1} capture(s) importée(s) dans {ci_dir(root)} :')
     for name in sorted(n for n in files if n.endswith('.png')):
         print(f'  - {name}')
-    print('À RELIRE une à une (comparer au jeu local charter/) avant : '
-          'git add e2e/tests/__screenshots__/ci && git commit')
+    try:
+        pending = unreviewed(fingerprints(root), read_review(root))
+    except Refused:
+        pending = sorted(pngs(ci_dir(root)))
+    print(f'À RELIRE ({len(pending)} capture(s) sans relecture à jour : {describe(pending) or "aucune"}) : '
+          'scripts/ci-screenshots.py sheet, comparer au jeu local charter/, cocher, review --sheet ... '
+          '--reviewer "Nom", puis git add e2e/tests/__screenshots__/ci && git commit')
 
 
 def repository():
@@ -187,6 +380,7 @@ def fetch(run_id):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--screenshots', default=SCREENSHOTS, help=argparse.SUPPRESS)
+    parser.add_argument('--spec', default=SPEC, help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest='command', required=True)
     check = sub.add_parser('check')
     check.add_argument('--strict', action='store_true')
@@ -194,21 +388,32 @@ def main(argv=None):
     imp.add_argument('--zip', required=True)
     fet = sub.add_parser('fetch')
     fet.add_argument('--run-id', type=int)
+    sht = sub.add_parser('sheet')
+    sht.add_argument('--out', default=os.path.join(ROOT, 'review-sheets', 'ci-screenshots.md'))
+    rev = sub.add_parser('review')
+    rev.add_argument('--sheet', required=True)
+    rev.add_argument('--reviewer', required=True)
+    rev.add_argument('--notes', default='')
+    rev.add_argument('--date', default=datetime.date.today().isoformat())
     args = parser.parse_args(argv)
     root = args.screenshots
     try:
         if args.command == 'check':
+            return check_set(root, args.strict, args.spec)
+        if args.command == 'sheet':
             expected, present, missing, extra, rendering = status(root)
-            if not missing and not extra and rendering:
-                print(f'ci-screenshots: jeu CI complet ({len(present)} captures + rendering.json)')
-                return 0
-            label = 'ERREUR' if args.strict else 'ATTENTION'
-            print(f'ci-screenshots: {label} jeu de captures de la CI incomplet ({len(present)}/{len(expected)}'
-                  f"{', rendering.json absent' if not rendering else ''}"
-                  f"{', en trop : ' + ', '.join(extra) if extra else ''}) : le job e2e de la CI échouera. "
-                  f'Récupérer l\'artefact {ARTIFACT} (scripts/ci-screenshots.py fetch, ou import --zip), le relire '
-                  'puis le committer.')
-            return 1 if args.strict else 0
+            if missing or extra or not rendering or not present:
+                raise Refused("jeu CI incomplet : importer d'abord l'artefact (fetch ou import --zip)")
+            text = render_sheet(fingerprints(root), sha256_file(os.path.join(ci_dir(root), 'rendering.json')))
+            os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+            with open(args.out, 'w', encoding='utf-8') as out:
+                out.write(text)
+            print(f'ci-screenshots: fiche de {len(present)} capture(s) écrite dans {args.out}')
+            return 0
+        if args.command == 'review':
+            with open(args.sheet, encoding='utf-8') as f:
+                record_review(root, f.read(), args.reviewer, args.notes, args.date)
+            return 0
         data = open(args.zip, 'rb').read() if args.command == 'import' else fetch(args.run_id)
         import_archive(root, data)
         return 0
