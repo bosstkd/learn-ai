@@ -1,0 +1,292 @@
+{
+  "courseId": "mlops-model-serving",
+  "questions": [
+    {
+      "id": "online",
+      "prompt": "Quel schéma convient à des prédictions nécessaires en temps réel pour chaque requête d'utilisateur ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un calcul par lots une fois par mois sur tous les clients"
+        },
+        {
+          "id": "b",
+          "label": "Une mise en service en ligne derrière une API"
+        },
+        {
+          "id": "c",
+          "label": "Des prédictions manuelles faites par un analyste"
+        },
+        {
+          "id": "d",
+          "label": "Le réentraînement du modèle à chaque requête"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La mise en service en ligne répond à chaque requête avec une faible latence.",
+      "section": 1
+    },
+    {
+      "id": "container",
+      "prompt": "Pourquoi empaqueter un modèle dans un conteneur ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour rendre le modèle plus rapide que sur un simple serveur"
+        },
+        {
+          "id": "b",
+          "label": "Pour livrer le même environnement partout"
+        },
+        {
+          "id": "c",
+          "label": "Pour cacher les prédictions aux utilisateurs"
+        },
+        {
+          "id": "d",
+          "label": "Pour éviter d'écrire des tests"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les conteneurs regroupent le code, le modèle et les dépendances pour des déploiements cohérents.",
+      "section": 3
+    },
+    {
+      "id": "canary",
+      "prompt": "Qu'est-ce qu'un déploiement canari ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Envoyer d'abord une petite part du trafic au nouveau modèle"
+        },
+        {
+          "id": "b",
+          "label": "Supprimer l'ancien modèle dès que le nouveau est prêt"
+        },
+        {
+          "id": "c",
+          "label": "Entraîner le nouveau modèle sur les données réelles de production"
+        },
+        {
+          "id": "d",
+          "label": "Un format de journal qui enregistre chaque requête de prédiction et sa réponse"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les problèmes sont détectés sur une petite part du trafic avant un déploiement complet.",
+      "section": 4
+    },
+    {
+      "id": "batch",
+      "prompt": "Quand la prédiction par lots est-elle un bon choix ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Quand chaque résultat est nécessaire instantanément, pour chaque requête"
+        },
+        {
+          "id": "b",
+          "label": "Quand les prédictions peuvent être calculées à l'avance"
+        },
+        {
+          "id": "c",
+          "label": "Jamais : la mise en service en ligne est toujours meilleure"
+        },
+        {
+          "id": "d",
+          "label": "Seulement quand les entrées sont des images"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les tâches par lots sont simples et peu coûteuses quand la latence n'a pas d'importance.",
+      "section": 1
+    },
+    {
+      "id": "skew",
+      "prompt": "Qu'est-ce que le décalage entraînement-service (training-serving skew) ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un modèle qui reçoit plus de trafic que son serveur ne peut en absorber"
+        },
+        {
+          "id": "b",
+          "label": "Un écart entre la date d'entraînement et celle du premier déploiement"
+        },
+        {
+          "id": "c",
+          "label": "Un prétraitement en production différent de celui utilisé à l'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "Un déploiement canari qui envoie trop de trafic à la nouvelle version"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Le décalage fait baisser la qualité en silence, car le modèle reçoit des caractéristiques sur lesquelles il n'a pas été entraîné. Empaqueter le prétraitement avec le modèle, en un seul pipeline, l'évite.",
+      "section": 1
+    },
+    {
+      "id": "startup",
+      "prompt": "Pourquoi un service doit-il charger le modèle une seule fois au démarrage plutôt que dans le gestionnaire de requête ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Parce que le fichier du modèle est supprimé après la première prédiction"
+        },
+        {
+          "id": "b",
+          "label": "Parce que le chargement au démarrage rend les prédictions plus exactes"
+        },
+        {
+          "id": "c",
+          "label": "Parce que FastAPI interdit de lire des fichiers pendant une requête"
+        },
+        {
+          "id": "d",
+          "label": "Parce que le charger à chaque requête rendrait chaque appel très lent"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Lire et désérialiser un modèle prend bien plus de temps qu'une seule prédiction. Le charger une fois garde une latence faible pour toutes les requêtes suivantes.",
+      "section": 2
+    },
+    {
+      "id": "shadow",
+      "prompt": "Dans un déploiement fantôme, que deviennent les réponses du nouveau modèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elles sont journalisées et comparées, mais jamais renvoyées aux utilisateurs"
+        },
+        {
+          "id": "b",
+          "label": "Elles sont renvoyées à une petite part des utilisateurs, par exemple 5 %"
+        },
+        {
+          "id": "c",
+          "label": "Elles remplacent les anciennes réponses dès que le nouveau modèle démarre"
+        },
+        {
+          "id": "d",
+          "label": "Elles sont montrées à la moitié des utilisateurs pour mesurer l'impact métier"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le nouveau modèle reçoit une copie du trafic réel sans aucun risque pour les utilisateurs. Ses sorties peuvent être comparées à celles du modèle actuel avant tout vrai déploiement.",
+      "section": 4
+    },
+    {
+      "id": "idempotent",
+      "prompt": "Que signifie, pour une tâche d'inférence par lots, être idempotente ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle traite tout le jeu de données d'un coup pour économiser la mémoire"
+        },
+        {
+          "id": "b",
+          "label": "La lancer deux fois pour la même date donne la même sortie, sans doublons"
+        },
+        {
+          "id": "c",
+          "label": "Elle ne s'exécute que lorsqu'un utilisateur demande explicitement de nouvelles prédictions"
+        },
+        {
+          "id": "d",
+          "label": "Elle écrit un nouveau fichier de résultats à côté de l'ancien à chaque exécution"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Une tâche peut être relancée après un échec ou par erreur. Écraser les résultats de cette date, plutôt que les ajouter, garde les tables en aval correctes.",
+      "section": 4
+    },
+    {
+      "id": "fastapi",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel framework web Python la leçon utilise-t-elle pour envelopper un modèle dans un service HTTP qui valide les entrées grâce aux annotations de type ?",
+      "acceptedAnswers": [
+        "FastAPI",
+        "Fast API"
+      ],
+      "explanation": "FastAPI valide les requêtes d'après les annotations de type et génère la documentation automatiquement : les mauvaises entrées échouent avec une erreur 422 claire.",
+      "section": 2
+    },
+    {
+      "id": "blue-green",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle stratégie de déploiement garde l'ancienne version en marche à côté de la nouvelle, pour qu'un retour arrière soit une bascule instantanée ?",
+      "acceptedAnswers": [
+        "déploiement bleu-vert",
+        "le déploiement bleu-vert",
+        "bleu-vert",
+        "bleu/vert",
+        "blue-green deployment",
+        "blue-green",
+        "blue/green"
+      ],
+      "explanation": "Dans un déploiement bleu-vert, les deux versions restent prêtes : le trafic peut être rebasculé immédiatement si le nouveau modèle se comporte mal.",
+      "section": 4
+    },
+    {
+      "id": "tf-health-endpoint",
+      "type": "TRUE_FALSE",
+      "prompt": "Un point de terminaison de santé permet à la plateforme de vérifier qu'un service de modèle est en vie.",
+      "correctOptionId": "true",
+      "explanation": "La plateforme l'appelle régulièrement, puis redémarre une instance qui ne répond pas ou cesse de lui envoyer du trafic.",
+      "section": 2
+    },
+    {
+      "id": "tf-skip-validation",
+      "type": "TRUE_FALSE",
+      "prompt": "Valider l'entrée d'une API de prédiction est inutile, car le modèle peut traiter n'importe quelle valeur.",
+      "correctOptionId": "false",
+      "explanation": "Des champs invalides ou manquants peuvent produire en silence des prédictions absurdes ou des plantages ; l'API doit les refuser avec une erreur claire avant d'appeler le modèle.",
+      "section": 2
+    },
+    {
+      "id": "secrets",
+      "prompt": "Comment les secrets doivent-ils parvenir à un service de modèle qui tourne dans un conteneur ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "En variables d'environnement à l'exécution"
+        },
+        {
+          "id": "b",
+          "label": "Écrits dans l'image pendant la construction"
+        },
+        {
+          "id": "c",
+          "label": "Stockés dans le fichier `requirements.txt` du projet, à côté des dépendances figées"
+        },
+        {
+          "id": "d",
+          "label": "Codés en dur dans le fichier du modèle"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les secrets intégrés à une image fuient vers quiconque peut la télécharger : transmettez-les au démarrage du conteneur.",
+      "section": 3
+    },
+    {
+      "id": "tf-batch-simpler",
+      "type": "TRUE_FALSE",
+      "prompt": "Quand personne n'a besoin de la réponse en quelques secondes, l'inférence par lots est généralement plus simple et moins chère que la mise en service en ligne.",
+      "correctOptionId": "true",
+      "explanation": "Le calcul par lots s'exécute selon un calendrier, ce qui évite de maintenir un service à faible latence et facilite le débogage.",
+      "section": 1
+    },
+    {
+      "id": "kubernetes",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel orchestrateur, cité dans la leçon, gère la mise à l'échelle, les redémarrages et les mises à jour progressives des conteneurs ?",
+      "acceptedAnswers": [
+        "Kubernetes",
+        "k8s"
+      ],
+      "explanation": "Kubernetes fait tourner de nombreuses copies d'un conteneur, redémarre celles qui échouent et remplace les versions progressivement.",
+      "section": 3
+    }
+  ]
+}

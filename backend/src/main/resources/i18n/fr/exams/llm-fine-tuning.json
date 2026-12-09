@@ -1,0 +1,301 @@
+{
+  "courseId": "llm-fine-tuning",
+  "questions": [
+    {
+      "id": "when",
+      "prompt": "Quand l'affinage est-il un meilleur choix que le prompting ou le RAG ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour enseigner des faits qui changent tous les jours"
+        },
+        {
+          "id": "b",
+          "label": "Pour qu'un modèle suive un style ou un format constant sur une tâche"
+        },
+        {
+          "id": "c",
+          "label": "Quand vous n'avez aucun exemple de données"
+        },
+        {
+          "id": "d",
+          "label": "Pour donner au modèle une fenêtre de contexte bien plus grande pour les longs documents"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'affinage façonne le comportement ; le RAG convient mieux aux connaissances qui changent.",
+      "section": 1
+    },
+    {
+      "id": "data",
+      "prompt": "Qu'est-ce qui compte le plus dans un jeu de données d'affinage ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sa taille : plus d'exemples, c'est toujours mieux"
+        },
+        {
+          "id": "b",
+          "label": "La qualité et la cohérence des exemples"
+        },
+        {
+          "id": "c",
+          "label": "La variété : du texte aléatoire venant de nombreuses sources"
+        },
+        {
+          "id": "d",
+          "label": "Y inclure le jeu de test, pour ne rien gaspiller"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Quelques centaines d'exemples propres et cohérents battent beaucoup d'exemples bruités.",
+      "section": 2
+    },
+    {
+      "id": "lora",
+      "prompt": "Que fait LoRA ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il entraîne de petites matrices ajoutées pendant que le modèle de base reste gelé"
+        },
+        {
+          "id": "b",
+          "label": "Il réentraîne chaque poids du modèle avec un taux d'apprentissage plus faible"
+        },
+        {
+          "id": "c",
+          "label": "Il retire les couches qui contribuent le moins à la sortie"
+        },
+        {
+          "id": "d",
+          "label": "Il réduit le vocabulaire pour accélérer la génération"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les méthodes économes en paramètres comme LoRA coûtent moins cher que l'affinage complet.",
+      "section": 3
+    },
+    {
+      "id": "eval",
+      "prompt": "Comment faut-il évaluer un modèle affiné ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sur les mêmes exemples d'entraînement que ceux de l'affinage"
+        },
+        {
+          "id": "b",
+          "label": "Sur un jeu mis de côté, en comparaison avec le modèle de base"
+        },
+        {
+          "id": "c",
+          "label": "D'après la taille du fichier du modèle enregistré"
+        },
+        {
+          "id": "d",
+          "label": "D'après la seule perte d'entraînement à la dernière étape"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Un jeu d'évaluation séparé montre si l'affinage a vraiment aidé.",
+      "section": 4
+    },
+    {
+      "id": "overfitting",
+      "prompt": "Quel signe dans les courbes d'entraînement suggère un surapprentissage ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La perte d'entraînement continue de baisser tandis que la perte de validation commence à remonter"
+        },
+        {
+          "id": "b",
+          "label": "Les pertes d'entraînement et de validation baissent toutes deux régulièrement au même rythme"
+        },
+        {
+          "id": "c",
+          "label": "La perte d'entraînement reste élevée de la première à la dernière époque"
+        },
+        {
+          "id": "d",
+          "label": "La perte de validation baisse plus vite que la perte d'entraînement pendant une époque"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le modèle mémorise les exemples d'entraînement au lieu d'apprendre la tâche. Moins d'époques, plus de données ou un taux d'apprentissage plus faible aident généralement.",
+      "section": 4
+    },
+    {
+      "id": "forgetting",
+      "prompt": "Qu'est-ce que l'oubli catastrophique après un affinage ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le modèle oublie les exemples du jeu de test sur lequel il a été évalué"
+        },
+        {
+          "id": "b",
+          "label": "Le modèle perd son comportement affiné après quelques jours en production"
+        },
+        {
+          "id": "c",
+          "label": "Le modèle progresse sur la tâche mais se dégrade sur ses capacités générales"
+        },
+        {
+          "id": "d",
+          "label": "Le modèle ne peut plus lire des prompts plus longs que ses exemples d'entraînement"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "S'entraîner sur une tâche étroite peut abîmer des compétences générales ou un comportement de sécurité appris auparavant. Tester quelques prompts généraux en plus des métriques de la tâche le révèle.",
+      "section": 4
+    },
+    {
+      "id": "qlora",
+      "prompt": "Qu'est-ce que QLoRA ajoute à LoRA ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il entraîne chaque poids, mais en précision 4 bits pour économiser la mémoire"
+        },
+        {
+          "id": "b",
+          "label": "Il charge le modèle de base gelé en précision 4 bits"
+        },
+        {
+          "id": "c",
+          "label": "Il quantifie l'adaptateur, qui finit par être plus gros que le modèle de base"
+        },
+        {
+          "id": "d",
+          "label": "Il remplace la mise à jour de faible rang par une mise à jour de rang plein"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Seul le petit adaptateur de faible rang est entraîné, comme avec LoRA, tandis que la base quantifiée reste gelée. La mémoire baisse encore, si bien que de grands modèles tiennent sur des GPU modestes.",
+      "section": 3
+    },
+    {
+      "id": "leakage",
+      "prompt": "Pourquoi une fuite de données peut-elle faire paraître un modèle affiné meilleur qu'il ne l'est ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les données personnelles des données d'entraînement font répondre le modèle avec plus d'assurance"
+        },
+        {
+          "id": "b",
+          "label": "Un taux d'apprentissage plus faible masque les erreurs commises sur le jeu de validation"
+        },
+        {
+          "id": "c",
+          "label": "Les exemples synthétiques obtiennent toujours de meilleurs scores que les exemples écrits par des personnes"
+        },
+        {
+          "id": "d",
+          "label": "Des exemples de test présents aussi dans l'entraînement permettent au modèle de se souvenir des réponses"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Le score mesure alors la mémoire plutôt que la vraie capacité sur de nouvelles entrées. Garder le jeu de test mis de côté strictement séparé des données d'entraînement l'évite.",
+      "section": 4
+    },
+    {
+      "id": "jsonl-format",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle le format de fichier, à un enregistrement par ligne, dans lequel on stocke couramment les jeux de données d'affinage ?",
+      "acceptedAnswers": [
+        "JSONL",
+        "JSON Lines",
+        ".jsonl",
+        "format JSONL",
+        "le format JSONL"
+      ],
+      "explanation": "Un fichier JSONL contient un objet JSON par ligne : chaque ligne est donc un exemple d'entraînement complet au format conversation.",
+      "section": 2
+    },
+    {
+      "id": "adapter-files",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on les petits fichiers produits par un entraînement LoRA, que l'on peut interchanger au-dessus d'un même modèle de base partagé ?",
+      "acceptedAnswers": [
+        "des adaptateurs",
+        "adaptateurs",
+        "adaptateur",
+        "un adaptateur",
+        "adaptateurs LoRA",
+        "adaptateur LoRA",
+        "adapters",
+        "adapter",
+        "LoRA adapters",
+        "LoRA adapter"
+      ],
+      "explanation": "LoRA garde le modèle de base gelé et ne stocke que la mise à jour de faible rang : chaque tâche demande un minuscule adaptateur au lieu d'une copie complète du modèle.",
+      "section": 3
+    },
+    {
+      "id": "tf-less-than-pretraining",
+      "type": "TRUE_FALSE",
+      "prompt": "L'affinage demande généralement beaucoup moins de données et de calcul que le pré-entraînement d'un modèle à partir de zéro.",
+      "correctOptionId": "true",
+      "explanation": "L'affinage part d'un modèle pré-entraîné et l'adapte avec des centaines ou des milliers d'exemples, au lieu de l'immense corpus utilisé pour le pré-entraînement.",
+      "section": 1
+    },
+    {
+      "id": "tf-weekly-facts",
+      "type": "TRUE_FALSE",
+      "prompt": "L'affinage est le meilleur moyen de tenir un modèle à jour de faits qui changent chaque semaine.",
+      "correctOptionId": "false",
+      "explanation": "Les connaissances qui changent souvent ont leur place dans un index de RAG, que l'on peut mettre à jour immédiatement ; l'affinage convient à un style, un format ou une tâche stables.",
+      "section": 1
+    },
+    {
+      "id": "lora-share",
+      "prompt": "Avec `d = k = 4096` et un rang `r = 8`, quelle part environ des paramètres de la matrice complète LoRA entraîne-t-il ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Environ 0,39 %"
+        },
+        {
+          "id": "b",
+          "label": "Environ 39 %"
+        },
+        {
+          "id": "c",
+          "label": "Environ 3,9 %"
+        },
+        {
+          "id": "d",
+          "label": "Exactement la moitié, une moitié pour chacune des deux petites matrices"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "LoRA entraîne `r(d + k) = 65,536` valeurs au lieu de `d * k`, soit environ 16,8 millions, ce qui fait environ 0,39 %.",
+      "section": 3
+    },
+    {
+      "id": "tf-imitates-errors",
+      "type": "TRUE_FALSE",
+      "prompt": "Un modèle affiné imite les erreurs et le ton de ses sorties d'entraînement autant que leurs qualités.",
+      "correctOptionId": "true",
+      "explanation": "Le modèle apprend à reproduire exactement ses sorties d'entraînement : chaque défaut du jeu de données devient un défaut du modèle.",
+      "section": 2
+    },
+    {
+      "id": "rag-instead",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle approche faut-il utiliser à la place de l'affinage pour tenir un modèle informé de faits qui changent souvent ?",
+      "acceptedAnswers": [
+        "le RAG",
+        "RAG",
+        "génération augmentée par récupération",
+        "la génération augmentée par récupération",
+        "retrieval-augmented generation"
+      ],
+      "explanation": "Le RAG va chercher les documents les plus récents au moment de la requête : mettre à jour un fait revient simplement à réindexer un document.",
+      "section": 1
+    }
+  ]
+}

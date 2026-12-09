@@ -1,0 +1,291 @@
+{
+  "courseId": "ml-model-evaluation",
+  "questions": [
+    {
+      "id": "test",
+      "prompt": "À quoi sert le jeu de test ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "À régler les hyperparamètres du modèle"
+        },
+        {
+          "id": "b",
+          "label": "À une estimation finale et sans biais des performances"
+        },
+        {
+          "id": "c",
+          "label": "À entraîner le modèle sur davantage d'exemples"
+        },
+        {
+          "id": "d",
+          "label": "À choisir les variables à garder après chaque expérience"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le jeu de test est utilisé une seule fois, à la fin, pour estimer les performances sur des données jamais vues.",
+      "section": 2
+    },
+    {
+      "id": "cv",
+      "prompt": "Que fait la validation croisée à k blocs ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle entraîne k fois, en validant à chaque fois sur un bloc différent"
+        },
+        {
+          "id": "b",
+          "label": "Elle entraîne k fois sur le jeu de test pour lisser le bruit"
+        },
+        {
+          "id": "c",
+          "label": "Elle répartit les variables en k groupes et entraîne un modèle par groupe"
+        },
+        {
+          "id": "d",
+          "label": "Elle répète k fois le même découpage"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Chaque bloc sert une fois de données de validation.",
+      "section": 3
+    },
+    {
+      "id": "imbalanced",
+      "prompt": "Avec 99 % d'exemples négatifs, pourquoi l'exactitude est-elle trompeuse ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle ne peut pas être calculée quand les classes sont déséquilibrées"
+        },
+        {
+          "id": "b",
+          "label": "Toujours prédire négatif obtient déjà 99 %"
+        },
+        {
+          "id": "c",
+          "label": "Elle favorise la classe positive"
+        },
+        {
+          "id": "d",
+          "label": "Elle ignore le jeu d'entraînement"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Sur des données déséquilibrées, la précision, le rappel ou le F1 en disent plus que l'exactitude.",
+      "section": 4
+    },
+    {
+      "id": "recall",
+      "prompt": "Le rappel mesure :",
+      "options": [
+        {
+          "id": "a",
+          "label": "La part des positifs prédits qui sont corrects"
+        },
+        {
+          "id": "b",
+          "label": "La part des vrais positifs qui sont retrouvés"
+        },
+        {
+          "id": "c",
+          "label": "La vitesse d'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "La part des négatifs"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Rappel = vrais positifs / ensemble des positifs réels.",
+      "section": 4
+    },
+    {
+      "id": "leakage",
+      "prompt": "Pourquoi faut-il ajuster un normaliseur sur le jeu d'entraînement seulement ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Normaliser le jeu de test changerait les étiquettes des exemples de test"
+        },
+        {
+          "id": "b",
+          "label": "L'ajuster sur toutes les données fait fuiter des informations du test dans l'entraînement"
+        },
+        {
+          "id": "c",
+          "label": "Un normaliseur ajusté sur plus de données rend l'entraînement beaucoup plus lent"
+        },
+        {
+          "id": "d",
+          "label": "Le jeu de test doit rester dans ses unités d'origine pour être lisible"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Des statistiques comme la moyenne et la dispersion des lignes de test façonneraient le prétraitement et gonfleraient le score en silence ; un `Pipeline` scikit-learn l'ajuste sur les blocs d'entraînement seulement.",
+      "section": 2
+    },
+    {
+      "id": "time-split",
+      "prompt": "Quelle stratégie de découpage convient à un modèle qui prévoit les ventes du mois prochain ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Entraîner sur les périodes passées et tester sur les suivantes"
+        },
+        {
+          "id": "b",
+          "label": "Mélanger toutes les lignes au hasard, puis les découper en 80/20"
+        },
+        {
+          "id": "c",
+          "label": "Utiliser des k blocs stratifiés pour garder des proportions de classes égales"
+        },
+        {
+          "id": "d",
+          "label": "Grouper les lignes par produit et garder chaque groupe à part"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Mélanger des séries temporelles laisse le modèle voir le futur : découper selon le temps (ou utiliser `TimeSeriesSplit`) reproduit la façon dont la prévision sera réellement utilisée.",
+      "section": 2
+    },
+    {
+      "id": "precision",
+      "prompt": "Un filtre antispam doit rarement envoyer de vrais emails dans le dossier spam. Quelle métrique compte le plus ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le rappel"
+        },
+        {
+          "id": "b",
+          "label": "L'exactitude"
+        },
+        {
+          "id": "c",
+          "label": "Le R carré"
+        },
+        {
+          "id": "d",
+          "label": "La précision"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "La précision vaut TP / (TP + FP) : parmi les emails signalés comme spam, combien le sont vraiment ; c'est donc la métrique à surveiller quand les fausses alertes coûtent cher.",
+      "section": 4
+    },
+    {
+      "id": "rmse",
+      "prompt": "Quelle métrique de régression pénalise le plus fortement les grandes erreurs ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La MAE"
+        },
+        {
+          "id": "b",
+          "label": "Le R carré"
+        },
+        {
+          "id": "c",
+          "label": "La RMSE"
+        },
+        {
+          "id": "d",
+          "label": "L'erreur moyenne"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "La RMSE met chaque erreur au carré avant d'en faire la moyenne : une grosse erreur pèse donc bien plus que dans la MAE, qui est moins sensible aux valeurs aberrantes.",
+      "section": 4
+    },
+    {
+      "id": "stratify-argument",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel argument de `train_test_split` garde des proportions de classes identiques dans chaque découpage ?",
+      "acceptedAnswers": [
+        "stratify",
+        "stratify=y"
+      ],
+      "explanation": "Passer `stratify=y` préserve la part de chaque classe dans chaque partie, ce qui compte quand une classe est rare.",
+      "section": 2
+    },
+    {
+      "id": "f1-score",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle la moyenne harmonique de la précision et du rappel ?",
+      "acceptedAnswers": [
+        "score F1",
+        "le score F1",
+        "F1",
+        "F1 score",
+        "F-mesure"
+      ],
+      "explanation": "Le score F1 combine précision et rappel en un seul nombre, et il reste bas si l'un des deux est mauvais.",
+      "section": 4
+    },
+    {
+      "id": "tf-small-data-cv",
+      "type": "TRUE_FALSE",
+      "prompt": "Sur un petit jeu de données, la validation croisée donne une estimation plus fiable qu'un découpage de validation unique.",
+      "correctOptionId": "true",
+      "explanation": "Faire la moyenne des scores de plusieurs découpages lisse la chance d'un découpage unique, ce qui compte surtout quand il y a peu de données.",
+      "section": 3
+    },
+    {
+      "id": "tf-tune-on-test",
+      "type": "TRUE_FALSE",
+      "prompt": "Régler les hyperparamètres sur le jeu de test donne une estimation honnête des performances sur de nouvelles données.",
+      "correctOptionId": "false",
+      "explanation": "Choisir des réglages en regardant le score de test fait fuiter de l'information dans le modèle : ce score devient optimiste ; réglez plutôt sur un jeu de validation.",
+      "section": 2
+    },
+    {
+      "id": "fold-spread",
+      "prompt": "En plus du score moyen, que faut-il indiquer d'une validation croisée à k blocs pour montrer à quel point le modèle est stable ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'écart type des scores des blocs"
+        },
+        {
+          "id": "b",
+          "label": "Le meilleur score de bloc uniquement"
+        },
+        {
+          "id": "c",
+          "label": "Le temps d'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "Le score sur le jeu de test, calculé une fois pour chaque bloc puis moyenné"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Une grande dispersion entre les blocs signifie que l'estimation dépend fortement des exemples qui tombent dans le bloc de validation.",
+      "section": 3
+    },
+    {
+      "id": "tf-baseline",
+      "type": "TRUE_FALSE",
+      "prompt": "Un nouveau modèle doit toujours être comparé à une référence simple, comme prédire la classe majoritaire.",
+      "correctOptionId": "true",
+      "explanation": "Une référence montre si un score est réellement bon : 99 % d'exactitude ne veut pas dire grand-chose si toujours prédire la classe majoritaire obtient aussi 99 %.",
+      "section": 4
+    },
+    {
+      "id": "pipeline",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel objet scikit-learn enchaîne des étapes de prétraitement et un modèle de sorte que le prétraitement soit ajusté sur les données d'entraînement seulement ?",
+      "acceptedAnswers": [
+        "Pipeline",
+        "un Pipeline",
+        "sklearn.pipeline.Pipeline"
+      ],
+      "explanation": "Dans un `Pipeline`, chaque étape de prétraitement est réajustée sur la partie entraînement de chaque découpage, ce qui empêche les fuites.",
+      "section": 2
+    }
+  ]
+}

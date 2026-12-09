@@ -13,12 +13,28 @@ public final class ContentAdmin {
      * Création ({@code id} obligatoire, slug) ou modification d'un cours ; {@code roadmapId} absent = roadmap de
      * l'étape ; {@code markdown} absent à la modification = contenu inchangé.
      */
-    public record CourseRequest(String id, String stepId, String title, String summary, String markdown) {
+    public record CourseRequest(String id, String stepId, String title, String summary, String markdown,
+                                String titleFr, String summaryFr, String markdownFr) {
+
+        /**
+         * Sans variante française (story #131 : {@code titleFr}/{@code summaryFr}/{@code markdownFr} absents =
+         * variante française INCHANGÉE ; chaîne vide = variante retirée).
+         */
+        public CourseRequest(String id, String stepId, String title, String summary, String markdown) {
+            this(id, stepId, title, summary, markdown, null, null, null);
+        }
     }
 
-    /** Création ou modification d'une étape ; {@code prerequisites} absent = étape précédente, {@code []} = aucun. */
+    /**
+     * Création ou modification d'une étape ; {@code prerequisites} absent = étape précédente, {@code []} = aucun ;
+     * story #131 : {@code titleFr}/{@code descriptionFr} comme pour les cours (absent = inchangé, vide = retiré).
+     */
     public record StepRequest(String id, String roadmapId, String title, String description,
-                              List<String> prerequisites) {
+                              List<String> prerequisites, String titleFr, String descriptionFr) {
+
+        public StepRequest(String id, String roadmapId, String title, String description, List<String> prerequisites) {
+            this(id, roadmapId, title, description, prerequisites, null, null);
+        }
     }
 
     /** {@code courseId} facultatif (story #115) : exceptions de langue du cours édité. */
@@ -60,7 +76,16 @@ public final class ContentAdmin {
      */
     public record StepItem(String id, int order, String title, String description, List<String> prerequisites,
                            boolean createdOnline, boolean editedOnline, boolean hiddenFromLearners,
-                           List<CourseItem> courses, boolean fileUpdatePending, boolean revertible) {
+                           List<CourseItem> courses, boolean fileUpdatePending, boolean revertible,
+                           String titleFr, String descriptionFr) {
+
+        /** Sans variantes françaises (story #131 : {@code titleFr}/{@code descriptionFr}, {@code null} = absente). */
+        public StepItem(String id, int order, String title, String description, List<String> prerequisites,
+                        boolean createdOnline, boolean editedOnline, boolean hiddenFromLearners,
+                        List<CourseItem> courses, boolean fileUpdatePending, boolean revertible) {
+            this(id, order, title, description, prerequisites, createdOnline, editedOnline, hiddenFromLearners,
+                    courses, fileUpdatePending, revertible, null, null);
+        }
     }
 
     /**
@@ -69,7 +94,15 @@ public final class ContentAdmin {
      */
     public record CourseItem(String id, int order, String title, String summary, boolean published,
                              boolean createdOnline, boolean editedOnline, boolean hasExam, boolean fileUpdatePending,
-                             boolean revertible) {
+                             boolean revertible, int missingTranslations) {
+
+        /** Story #131 : {@code missingTranslations} = nombre de textes français absents du cours (0 = traduit). */
+        public CourseItem(String id, int order, String title, String summary, boolean published,
+                          boolean createdOnline, boolean editedOnline, boolean hasExam, boolean fileUpdatePending,
+                          boolean revertible) {
+            this(id, order, title, summary, published, createdOnline, editedOnline, hasExam, fileUpdatePending,
+                    revertible, 0);
+        }
     }
 
     /**
@@ -85,7 +118,20 @@ public final class ContentAdmin {
                                boolean hasContent, boolean hasExam, List<String> publicationBlockers,
                                boolean fileUpdatePending, boolean revertible, String contentSha256,
                                ReviewView review, boolean reviewRequired, List<String> languageIssues,
-                               List<Blocker> blockers, List<String> missingTranslations) {
+                               List<Blocker> blockers, List<String> missingTranslations, String titleFr,
+                               String summaryFr, String markdownFr) {
+
+        /** Sans variantes françaises saisies (story #131 : {@code titleFr}/{@code summaryFr}/{@code markdownFr}). */
+        public CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,
+                            boolean published, boolean createdOnline, boolean editedOnline, String markdown,
+                            boolean hasContent, boolean hasExam, List<String> publicationBlockers,
+                            boolean fileUpdatePending, boolean revertible, String contentSha256,
+                            ReviewView review, boolean reviewRequired, List<String> languageIssues,
+                            List<Blocker> blockers, List<String> missingTranslations) {
+            this(id, roadmapId, stepId, order, title, summary, published, createdOnline, editedOnline, markdown,
+                    hasContent, hasExam, publicationBlockers, fileUpdatePending, revertible, contentSha256, review,
+                    reviewRequired, languageIssues, blockers, missingTranslations, null, null, null);
+        }
 
         /** Sans rapport de traduction (story #128 : {@code missingTranslations} = textes français absents). */
         public CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,

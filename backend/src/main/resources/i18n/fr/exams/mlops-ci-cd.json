@@ -1,0 +1,299 @@
+{
+  "courseId": "mlops-ci-cd",
+  "questions": [
+    {
+      "id": "why",
+      "prompt": "Qu'apporte la CI/CD aux projets de ML ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des déploiements manuels avec une liste de contrôle"
+        },
+        {
+          "id": "b",
+          "label": "Des tests automatisés et des déploiements reproductibles"
+        },
+        {
+          "id": "c",
+          "label": "Des modèles plus gros entraînés sur plus de GPU"
+        },
+        {
+          "id": "d",
+          "label": "La garantie que les modèles ne se dégradent jamais en production"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'automatisation détecte les problèmes tôt et rend les livraisons fiables.",
+      "section": 1
+    },
+    {
+      "id": "datatest",
+      "prompt": "Quel test est propre aux pipelines de ML ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Vérifier le schéma et les plages de valeurs des données d'entrée"
+        },
+        {
+          "id": "b",
+          "label": "Vérifier que chaque fonction a une docstring"
+        },
+        {
+          "id": "c",
+          "label": "Compter les lignes de code modifiées dans chaque commit"
+        },
+        {
+          "id": "d",
+          "label": "Mesurer le temps de réponse des pages web après chaque livraison"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La validation des données arrête les mauvaises données avant qu'elles n'atteignent l'entraînement ou la mise en service.",
+      "section": 2
+    },
+    {
+      "id": "gate",
+      "prompt": "Qu'est-ce qu'un portail qualité ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une règle qui bloque une livraison si les métriques passent sous un seuil"
+        },
+        {
+          "id": "b",
+          "label": "Un pare-feu qui filtre les requêtes envoyées au modèle en production"
+        },
+        {
+          "id": "c",
+          "label": "Un type de GPU"
+        },
+        {
+          "id": "d",
+          "label": "Un outil de formatage du code lancé avant chaque commit"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Un nouveau modèle n'est promu que s'il atteint les métriques convenues.",
+      "section": 4
+    },
+    {
+      "id": "auto",
+      "prompt": "Qu'est-ce qui peut déclencher un pipeline de réentraînement automatisé ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Uniquement un clic manuel de l'équipe de data science"
+        },
+        {
+          "id": "b",
+          "label": "Un calendrier, de nouvelles données ou une dérive détectée"
+        },
+        {
+          "id": "c",
+          "label": "Un changement de bureau"
+        },
+        {
+          "id": "d",
+          "label": "Rien"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les pipelines peuvent réentraîner selon un calendrier ou sur des événements.",
+      "section": 1
+    },
+    {
+      "id": "invariance",
+      "prompt": "Que vérifie un test d'invariance pour un modèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Que le modèle donne le même score à chaque exécution, quelle que soit la graine"
+        },
+        {
+          "id": "b",
+          "label": "Qu'un changement significatif fait évoluer la prédiction dans le bon sens"
+        },
+        {
+          "id": "c",
+          "label": "Que les données d'entraînement ne contiennent ni valeurs manquantes ni mauvais types"
+        },
+        {
+          "id": "d",
+          "label": "Qu'un changement sans rapport, comme le nom d'un client, laisse la prédiction inchangée"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Les tests d'invariance repèrent les modèles qui s'appuient sur des caractéristiques qui ne devraient pas compter. Ce sont des tests comportementaux, lancés sur des exemples connus plutôt que sur un jeu de test complet.",
+      "section": 2
+    },
+    {
+      "id": "directional",
+      "prompt": "Quel contrôle est un test directionnel pour un modèle de défaut de paiement sur un prêt ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Changer le nom du demandeur ne doit pas modifier le risque prédit"
+        },
+        {
+          "id": "b",
+          "label": "Le modèle doit atteindre une AUC supérieure à 0,80 sur le jeu de test fixe"
+        },
+        {
+          "id": "c",
+          "label": "Augmenter la dette du demandeur ne doit pas réduire le risque de défaut prédit"
+        },
+        {
+          "id": "d",
+          "label": "L'API de service doit répondre en moins de 150 millisecondes au p95"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un test directionnel modifie une entrée significative et vérifie que la prédiction évolue dans le sens attendu. Il traduit une connaissance du métier qu'un simple score d'exactitude peut masquer.",
+      "section": 2
+    },
+    {
+      "id": "champion",
+      "prompt": "Pourquoi un portail qualité doit-il comparer le candidat au champion au lieu d'utiliser seulement un seuil fixe ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Parce qu'un seuil fixe ne peut pas s'écrire dans un pipeline de CI"
+        },
+        {
+          "id": "b",
+          "label": "Parce qu'un candidat peut franchir le seuil tout en étant moins bon que le modèle en production"
+        },
+        {
+          "id": "c",
+          "label": "Parce que le champion est toujours réentraîné avant chaque comparaison"
+        },
+        {
+          "id": "d",
+          "label": "Parce que la comparaison avec le champion accélère l'entraînement"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "« Assez bon » n'est pas l'objectif : le candidat doit être au moins aussi bon que le modèle actuel sur le même jeu de test. Sinon, chaque livraison pourrait faire baisser lentement la qualité.",
+      "section": 4
+    },
+    {
+      "id": "fastci",
+      "prompt": "Comment traiter l'entraînement dans les contrôles lancés à chaque pull request ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Utiliser de petits échantillons et des graines fixes, et laisser l'entraînement complet à un pipeline planifié"
+        },
+        {
+          "id": "b",
+          "label": "Lancer l'entraînement complet sur toutes les données pour que chaque résultat soit définitif"
+        },
+        {
+          "id": "c",
+          "label": "Sauter tous les tests du modèle et ne vérifier que le formatage du code"
+        },
+        {
+          "id": "d",
+          "label": "Réentraîner le modèle de production et le déployer si les tests passent"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Des contrôles rapides sur les pull requests donnent un retour immédiat sans bloquer les développeurs. L'entraînement complet, coûteux, a sa place dans un pipeline d'entraînement continu séparé et planifié.",
+      "section": 2
+    },
+    {
+      "id": "continuous-training",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle la boucle automatisée qui réentraîne le modèle selon un calendrier ou à l'arrivée de nouvelles données ?",
+      "acceptedAnswers": [
+        "entraînement continu",
+        "l'entraînement continu",
+        "continuous training",
+        "CT"
+      ],
+      "explanation": "L'entraînement continu se situe entre la CI et la CD : il récupère des données fraîches, réentraîne, évalue et inscrit un modèle candidat.",
+      "section": 1
+    },
+    {
+      "id": "staging",
+      "type": "SHORT_ANSWER",
+      "prompt": "Dans quel environnement la partie CD déploie-t-elle d'abord une nouvelle image de service, pour lancer les tests d'intégration et de fumée avant la production ?",
+      "acceptedAnswers": [
+        "préproduction",
+        "la préproduction",
+        "environnement de préproduction",
+        "pré-production",
+        "staging",
+        "environnement de staging"
+      ],
+      "explanation": "La préproduction reproduit la production d'assez près pour détecter les problèmes avant que les utilisateurs ne les voient ; ce n'est qu'ensuite que la version est promue.",
+      "section": 3
+    },
+    {
+      "id": "tf-pinned-versions",
+      "type": "TRUE_FALSE",
+      "prompt": "Figer les versions des dépendances rend un pipeline d'entraînement plus facile à reproduire en CI.",
+      "correctOptionId": "true",
+      "explanation": "Avec des versions fixes, la CI installe toujours les mêmes bibliothèques : un résultat ne change pas simplement parce qu'un paquet a été mis à jour.",
+      "section": 4
+    },
+    {
+      "id": "tf-untestable",
+      "type": "TRUE_FALSE",
+      "prompt": "Comme les modèles de ML sont statistiques, leur code ne peut pas être testé automatiquement.",
+      "correctOptionId": "false",
+      "explanation": "Le traitement des données, le code des caractéristiques et le comportement du modèle peuvent tous être testés : tests unitaires, contrôles des données et tests comportementaux tournent en CI.",
+      "section": 2
+    },
+    {
+      "id": "three-loops",
+      "prompt": "Un système de ML mature fait tourner trois boucles. Lesquelles ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La CI, l'entraînement continu et la CD"
+        },
+        {
+          "id": "b",
+          "label": "Des tests unitaires, de fumée et de charge lancés avant chaque déploiement"
+        },
+        {
+          "id": "c",
+          "label": "L'entraînement, les tests et la suppression"
+        },
+        {
+          "id": "d",
+          "label": "Les données, le code et les modèles"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La CI teste chaque modification, l'entraînement continu produit de nouveaux modèles candidats et la CD livre ceux qui passent les contrôles.",
+      "section": 1
+    },
+    {
+      "id": "tf-pipeline-file",
+      "type": "TRUE_FALSE",
+      "prompt": "Un pipeline de CI est généralement défini dans un fichier versionné avec le code, comme un workflow GitHub Actions.",
+      "correctOptionId": "true",
+      "explanation": "Garder le pipeline à côté du code signifie qu'il est relu, versionné et reproduit comme n'importe quelle autre modification.",
+      "section": 3
+    },
+    {
+      "id": "manual-approval",
+      "type": "SHORT_ANSWER",
+      "prompt": "Pour un modèle à fort impact, quelle étape humaine peut être exigée avant la promotion, avec le rapport d'évaluation joint ?",
+      "acceptedAnswers": [
+        "approbation manuelle",
+        "une approbation manuelle",
+        "approbation humaine",
+        "validation manuelle",
+        "validation humaine",
+        "approbation",
+        "manual approval",
+        "sign-off"
+      ],
+      "explanation": "Une approbation manuelle ajoute le jugement humain là où un portail qualité automatique ne suffit pas à lui seul.",
+      "section": 4
+    }
+  ]
+}

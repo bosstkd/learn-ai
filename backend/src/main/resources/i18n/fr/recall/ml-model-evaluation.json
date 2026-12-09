@@ -1,0 +1,137 @@
+{
+  "courseId": "ml-model-evaluation",
+  "questions": [
+    {
+      "id": "s1-high-variance-model",
+      "section": 1,
+      "prompt": "Quel type de modèle est trop sensible à l'échantillon d'entraînement particulier, comme un arbre de décision très profond ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un modèle à biais élevé"
+        },
+        {
+          "id": "b",
+          "label": "Un modèle en sous-apprentissage"
+        },
+        {
+          "id": "c",
+          "label": "Un modèle à variance élevée"
+        },
+        {
+          "id": "d",
+          "label": "Un modèle de référence"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un modèle à variance élevée dépend fortement de l'échantillon d'entraînement qu'on lui a fourni, alors qu'un modèle à biais élevé fait des hypothèses fortes et fausses."
+    },
+    {
+      "id": "s1-choices-leak-information",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Chaque décision prise en regardant un jeu de données, comme le choix des variables, en laisse fuiter un peu d'information.",
+      "correctOptionId": "true",
+      "explanation": "Des données qui ont influencé vos choix ne peuvent plus fournir un score sans biais : c'est pourquoi un modèle ne doit jamais être jugé sur elles."
+    },
+    {
+      "id": "s2-grouped-rows",
+      "section": 2,
+      "prompt": "Plusieurs lignes d'un jeu de données proviennent du même patient. Comment découper les données ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Garder toutes les lignes d'un patient dans un même découpage"
+        },
+        {
+          "id": "b",
+          "label": "Mélanger les lignes pour que chaque patient apparaisse partout"
+        },
+        {
+          "id": "c",
+          "label": "Stratifier le découpage selon l'âge de chaque patient"
+        },
+        {
+          "id": "d",
+          "label": "Mettre la ligne la plus récente de chaque patient dans le jeu de test"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les lignes d'un même patient doivent rester dans le même découpage, par exemple avec `GroupShuffleSplit`, sinon le modèle reconnaît la personne au lieu d'apprendre la régularité."
+    },
+    {
+      "id": "s2-validation-fits-parameters",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Le jeu de validation sert à ajuster les paramètres du modèle, tandis que le jeu d'entraînement sert à régler les hyperparamètres.",
+      "correctOptionId": "false",
+      "explanation": "C'est l'inverse : le jeu d'entraînement ajuste les paramètres et le jeu de validation sert à comparer des modèles et à régler les hyperparamètres."
+    },
+    {
+      "id": "s3-deep-learning-single-split",
+      "section": 3,
+      "prompt": "Pourquoi les grands modèles d'apprentissage profond s'appuient-ils en général sur un seul jeu de validation plutôt que sur la validation croisée ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La validation croisée ne fonctionne pas avec les réseaux de neurones"
+        },
+        {
+          "id": "b",
+          "label": "La validation croisée exige un jeu de test distinct dans chaque bloc"
+        },
+        {
+          "id": "c",
+          "label": "Un découpage unique donne toujours un score moins bruité"
+        },
+        {
+          "id": "d",
+          "label": "Elle coûte `k` entraînements, ce qui est trop cher"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "La validation croisée entraîne le modèle `k` fois, ce qui est trop coûteux pour les grands modèles d'apprentissage profond : on préfère donc un seul jeu de validation mis de côté."
+    },
+    {
+      "id": "s3-gridsearch-uses-test-set",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Comme `GridSearchCV` effectue la validation croisée en interne, le jeu de test peut sans risque servir de l'un de ses blocs.",
+      "correctOptionId": "false",
+      "explanation": "`GridSearchCV` effectue la validation croisée sur les données d'entraînement seulement ; le jeu de test reste toujours à l'écart jusqu'à la toute fin."
+    },
+    {
+      "id": "s4-r-squared-zero",
+      "section": 4,
+      "prompt": "Que signifie un `R^2` de `0` pour un modèle de régression ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il prédit parfaitement chaque valeur cible"
+        },
+        {
+          "id": "b",
+          "label": "Il ne fait pas mieux que prédire la moyenne"
+        },
+        {
+          "id": "c",
+          "label": "Ses erreurs sont toutes exactement nulles"
+        },
+        {
+          "id": "d",
+          "label": "Il explique toute la variance des données"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "`R^2` est la part de la variance expliquée : `1` est parfait et `0` revient à toujours prédire la moyenne."
+    },
+    {
+      "id": "s4-roc-auc-ranking",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Le ROC AUC est la probabilité qu'un exemple positif tiré au hasard soit classé au-dessus d'un exemple négatif tiré au hasard.",
+      "correctOptionId": "true",
+      "explanation": "Le ROC AUC mesure la qualité du classement et ne dépend pas du seuil de décision ; en cas de fort déséquilibre, la courbe précision-rappel est plus informative."
+    }
+  ]
+}

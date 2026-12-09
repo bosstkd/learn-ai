@@ -118,6 +118,10 @@ public class ContentAdminService {
         Map<String, List<Course>> byStep = courseList.stream().collect(Collectors.groupingBy(Course::getStepId));
         Set<String> pendingContents = contents.findByPendingFileSha256IsNotNull().stream()
                 .map(CourseContentRepository.IdOnly::getId).collect(Collectors.toSet());
+        // Story #131 : indicateur de traduction par cours (nombre de textes français absents).
+        Map<String, CourseContent> contentById = new java.util.HashMap<>();
+        contents.findAllById(courseList.stream().map(Course::getId).toList())
+                .forEach(c -> contentById.put(c.getId(), c));
         List<ContentAdmin.StepItem> items = stepList.stream().map(s -> new ContentAdmin.StepItem(s.getId(),
                 s.getOrder(), s.getTitle(), s.getDescription(), s.getPrerequisites(), s.isCreatedOnline(),
                 s.isEditedOnline(), !visible.contains(s.getId()),
@@ -126,8 +130,10 @@ public class ContentAdminService {
                         .map(c -> new ContentAdmin.CourseItem(c.getId(), c.getOrder(), c.getTitle(), c.getSummary(),
                                 c.isPublished(), c.isCreatedOnline(), c.isEditedOnline(), exams.hasExam(c.getId()),
                                 c.getPendingFileSha256() != null || pendingContents.contains(c.getId()),
-                                !c.isCreatedOnline() && (c.isEditedOnline() || pendingContents.contains(c.getId()))))
-                        .toList(), s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline()))
+                                !c.isCreatedOnline() && (c.isEditedOnline() || pendingContents.contains(c.getId())),
+                                translationReport(c, contentById.get(c.getId())).missing().size()))
+                        .toList(), s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline(),
+                french(s.getTitleText()), french(s.getDescriptionText())))
                 .toList();
         List<ContentAdmin.RoadmapRef> all = roadmaps.findAll().stream()
                 .sorted(Comparator.comparing((Roadmap r) -> !RoadmapService.DEFAULT_ROADMAP_ID.equals(r.getId()))
@@ -194,10 +200,13 @@ public class ContentAdminService {
         if (markdown == null || markdown.isBlank()) {
             errors.putIfAbsent("markdown", ErrorCode.CONTENT_MARKDOWN_REQUIRED);
         }
+        validateFrench(request, errors);
         failIfAny(ErrorCode.CONTENT_INVALID_COURSE, errors);
         CourseContent content = content(id, markdown);
+        content.attachFrench(request.markdownFr());
         Course course = Course.online(id, step.getRoadmapId(), step.getId(), nextOrder(step),
-                request.title().trim(), summaryOf(request), false, true);
+                request.title().trim(), summaryOf(request), false, true)
+                .withFrench(optional(request.titleFr()), optional(request.summaryFr()));
         courses.save(course);
         contents.save(content);
         catalog.evict();
@@ -215,13 +224,21 @@ public class ContentAdminService {
         if (step != null && !step.getRoadmapId().equals(current.getRoadmapId())) {
             errors.put("stepId", ErrorCode.CONTENT_STEP_SAME_ROADMAP);
         }
+        validateFrench(request, errors);
         failIfAny(ErrorCode.CONTENT_INVALID_COURSE, errors);
         CourseContent content = null;
-        if (request.markdown() != null) {
-            CourseContent stored = contents.findById(courseId).orElse(null);
-            if (!request.markdown().equals(stored == null ? null : stored.source())) {
-                content = content(courseId, request.markdown()).keepingFileVersions(stored);
-            }
+        boolean frenchConsistent = true;
+        CourseContent stored = contents.findById(courseId).orElse(null);
+        String storedFrench = stored == null ? null : stored.getMarkdownText().fr();
+        // Story #131 : variante française absente de la requête = inchangée ; anglais seul modifié = français gardé.
+        String english = request.markdown() != null ? request.markdown() : stored == null ? null : stored.source();
+        String french = request.markdownFr() != null ? blankToNull(request.markdownFr()) : storedFrench;
+        boolean englishChanged = request.markdown() != null
+                && !request.markdown().equals(stored == null ? null : stored.source());
+        boolean frenchChanged = english != null && !java.util.Objects.equals(french, storedFrench);
+        if (englishChanged || frenchChanged) {
+            content = content(courseId, english).keepingFileVersions(stored);
+            frenchConsistent = content.attachFrench(french);
         }
         if (content != null && current.isPublished() && onlineReviews.required()) {
             throw new ContentAdminException(409, ErrorCode.CONTENT_PUBLISHED_NEEDS_REVIEW,
@@ -240,11 +257,19 @@ public class ContentAdminService {
             if (!body.isEmpty()) {
                 language.put("markdown", ErrorCode.CONTENT_ENGLISH_REQUIRED, Map.of("detail", String.join("; ", body)));
             }
+            // Story #131 : un cours publié ne reçoit pas de variante française divergente (elle ne serait pas servie).
+            if (!frenchConsistent) {
+                language.put("markdownFr", ErrorCode.CONTENT_TRANSLATION_INCONSISTENT,
+                        Map.of("detail", String.join("; ", content.frenchDivergences())));
+            }
             failIfAny(ErrorCode.CONTENT_INVALID_COURSE, language);
         }
         int order = step.getId().equals(current.getStepId()) ? current.getOrder() : nextOrder(step);
-        Course course = Course.online(courseId, current.getRoadmapId(), step.getId(), order, request.title().trim(),
+        Course built = Course.online(courseId, current.getRoadmapId(), step.getId(), order, request.title().trim(),
                 summaryOf(request), current.isPublished(), current.isCreatedOnline()).keepingFileVersions(current);
+        Course course = built.withFrench(
+                request.titleFr() != null ? optional(request.titleFr()) : french(built.getTitleText()),
+                request.summaryFr() != null ? optional(request.summaryFr()) : french(built.getSummaryText()));
         courses.save(course);
         if (content != null) {
             contents.save(content);
@@ -302,7 +327,7 @@ public class ContentAdminService {
     private ContentAdmin.CourseDetail setPublished(Course current, boolean published) {
         Course course = Course.online(current.getId(), current.getRoadmapId(), current.getStepId(),
                 current.getOrder(), current.getTitle(), current.getSummary(), published, current.isCreatedOnline())
-                .keepingFileVersions(current);
+                .keepingFileVersions(current); // story #128 : variantes françaises gardées
         courses.save(course);
         catalog.evict();
         return detail(course);
@@ -358,9 +383,12 @@ public class ContentAdminService {
                         course.getSummaryText() == null ? null : course.getSummaryText().fr()));
         if (content != null) {
             report = report.plus(com.learnai.i18n.TranslationConsistency.text(key + ".content", content.source(),
-                    content.getMarkdownText().fr()));
+                    content.getMarkdownText().fr()))
+                    // Story #131 : variante française saisie en ligne divergente (sections, points, code)
+                    .plus(new com.learnai.i18n.TranslationConsistency.Report(content.frenchDivergences(), List.of()));
         }
-        return report.plus(exams.translationReport(course.getId())).plus(recall.translationReport(course.getId()));
+        return report.plus(exams.translationReport(course.getId())).plus(recall.translationReport(course.getId()))
+                .plus(flashcards.translationReport(course.getId()));
     }
 
     private ContentAdmin.CourseDetail detail(Course course) {
@@ -378,7 +406,9 @@ public class ContentAdminService {
                 blockers.stream().map(ContentAdmin.Blocker::message).toList(), pending,
                 !course.isCreatedOnline() && (course.isEditedOnline() || contentOnline),
                 content == null ? null : OnlineCourseReviews.fingerprint(content), reviewOf(course, content),
-                onlineReviews.required(), languageIssues, blockers, translationReport(course, content).missing());
+                onlineReviews.required(), languageIssues, blockers, translationReport(course, content).missing(),
+                french(course.getTitleText()), french(course.getSummaryText()),
+                content == null ? null : content.getMarkdownText().fr());
     }
 
     /** Relecture de la version actuelle : en ligne pour un contenu géré en ligne, sinon registre des fichiers. */
@@ -528,6 +558,30 @@ public class ContentAdminService {
                 .filter(c -> step.getId().equals(c.getStepId())).mapToInt(Course::getOrder).max().orElse(0) + 1;
     }
 
+    /** Variantes françaises d'un cours : mêmes limites que l'anglais (story #131). */
+    private static void validateFrench(ContentAdmin.CourseRequest request, FieldErrors errors) {
+        if (request.titleFr() != null && request.titleFr().trim().length() > MAX_TITLE_LENGTH) {
+            errors.put("titleFr", ErrorCode.CONTENT_TITLE_LENGTH, Map.of("max", MAX_TITLE_LENGTH));
+        }
+        if (request.summaryFr() != null && request.summaryFr().length() > MAX_TEXT_LENGTH) {
+            errors.put("summaryFr", ErrorCode.CONTENT_TEXT_TOO_LONG, Map.of("max", MAX_TEXT_LENGTH));
+        }
+    }
+
+    private static String french(com.learnai.i18n.LocalizedText text) {
+        return text == null ? null : text.fr();
+    }
+
+    /** Markdown saisi tel quel ; vide = absent. */
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    /** Variante saisie : espaces retirés, vide = absente. */
+    private static String optional(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private static String summaryOf(ContentAdmin.CourseRequest request) {
         return request.summary() == null ? "" : request.summary().trim();
     }
@@ -556,7 +610,8 @@ public class ContentAdminService {
         List<Step> existing = steps.findByRoadmapIdOrderByOrderAsc(roadmapId);
         int order = existing.stream().mapToInt(Step::getOrder).max().orElse(0) + 1;
         Step step = Step.online(id, roadmapId, order, request.title().trim(), descriptionOf(request),
-                request.prerequisites(), true);
+                request.prerequisites(), true)
+                .withFrench(optional(request.titleFr()), optional(request.descriptionFr()));
         List<Step> all = new ArrayList<>(existing);
         all.add(step);
         checkGraph(all);
@@ -575,9 +630,12 @@ public class ContentAdminService {
         FieldErrors errors = new FieldErrors();
         validateStepText(request, errors);
         failIfAny(ErrorCode.CONTENT_INVALID_STEP, errors);
-        Step step = Step.online(stepId, current.getRoadmapId(), current.getOrder(), request.title().trim(),
+        Step built = Step.online(stepId, current.getRoadmapId(), current.getOrder(), request.title().trim(),
                 descriptionOf(request), request.prerequisites(), current.isCreatedOnline())
                 .keepingFileVersions(current);
+        Step step = built.withFrench(
+                request.titleFr() != null ? optional(request.titleFr()) : french(built.getTitleText()),
+                request.descriptionFr() != null ? optional(request.descriptionFr()) : french(built.getDescriptionText()));
         List<Step> all = new ArrayList<>(steps.findByRoadmapIdOrderByOrderAsc(current.getRoadmapId()).stream()
                 .map(s -> s.getId().equals(stepId) ? step : s).toList());
         checkGraph(all);
@@ -609,7 +667,8 @@ public class ContentAdminService {
     private ContentAdmin.StepItem item(Step s) {
         return new ContentAdmin.StepItem(s.getId(), s.getOrder(), s.getTitle(), s.getDescription(),
                 s.getPrerequisites(), s.isCreatedOnline(), s.isEditedOnline(), false, List.of(),
-                s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline());
+                s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline(),
+                french(s.getTitleText()), french(s.getDescriptionText()));
     }
 
     private static void validateStepText(ContentAdmin.StepRequest request, FieldErrors errors) {
@@ -618,6 +677,12 @@ public class ContentAdminService {
         }
         if (request.description() != null && request.description().length() > MAX_TEXT_LENGTH) {
             errors.put("description", ErrorCode.CONTENT_TEXT_TOO_LONG, Map.of("max", MAX_TEXT_LENGTH));
+        }
+        if (request.titleFr() != null && request.titleFr().trim().length() > MAX_TITLE_LENGTH) {
+            errors.put("titleFr", ErrorCode.CONTENT_TITLE_LENGTH, Map.of("max", MAX_TITLE_LENGTH));
+        }
+        if (request.descriptionFr() != null && request.descriptionFr().length() > MAX_TEXT_LENGTH) {
+            errors.put("descriptionFr", ErrorCode.CONTENT_TEXT_TOO_LONG, Map.of("max", MAX_TEXT_LENGTH));
         }
         if (request.prerequisites() != null && new HashSet<>(request.prerequisites()).size()
                 != request.prerequisites().size()) {

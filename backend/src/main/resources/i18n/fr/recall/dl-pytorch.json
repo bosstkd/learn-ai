@@ -1,0 +1,137 @@
+{
+  "courseId": "dl-pytorch",
+  "questions": [
+    {
+      "id": "s1-label-dtype",
+      "section": 1,
+      "prompt": "Quel dtype les étiquettes de classe pour la classification doivent-elles généralement avoir dans PyTorch ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`float32`"
+        },
+        {
+          "id": "b",
+          "label": "`int64`"
+        },
+        {
+          "id": "c",
+          "label": "`bool`"
+        },
+        {
+          "id": "d",
+          "label": "`float16`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les modèles utilisent généralement `float32` pour les entrées et les poids, alors que les étiquettes de classe pour la classification sont en `int64` (`long`)."
+    },
+    {
+      "id": "s1-broadcasting",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Ajouter un tenseur de forme `(10,)` à un tenseur de forme `(64, 10)` ajoute le vecteur à chaque ligne.",
+      "correctOptionId": "true",
+      "explanation": "Les tenseurs prennent en charge la diffusion (broadcasting) comme NumPy : le vecteur de forme `(10,)` est ajouté à chacune des 64 lignes."
+    },
+    {
+      "id": "s2-record-graph",
+      "section": 2,
+      "prompt": "Qu'est-ce qui amène PyTorch à enregistrer dans un graphe de calcul les opérations appliquées à un tenseur ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le déplacer sur le GPU avec `.to(device)`"
+        },
+        {
+          "id": "b",
+          "label": "Appeler `.detach()` dessus"
+        },
+        {
+          "id": "c",
+          "label": "Le créer avec `requires_grad=True`"
+        },
+        {
+          "id": "d",
+          "label": "Le convertir avec `torch.from_numpy`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Quand un tenseur est créé avec `requires_grad=True`, autograd enregistre chaque opération qui lui est appliquée pour que `.backward()` puisse calculer les gradients."
+    },
+    {
+      "id": "s2-parameter-requires-grad",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Les poids rangés dans des objets `nn.Parameter` exigent de régler `requires_grad=True` à la main avant l'entraînement.",
+      "correctOptionId": "false",
+      "explanation": "Un `nn.Parameter` est un tenseur avec `requires_grad=True` par défaut : appeler `loss.backward()` donne donc son gradient à chaque paramètre."
+    },
+    {
+      "id": "s3-adam-state",
+      "section": 3,
+      "prompt": "Que garde Adam en mémoire pour que chaque paramètre ait son propre pas adaptatif ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une copie des meilleurs poids vus pendant l'entraînement"
+        },
+        {
+          "id": "b",
+          "label": "Une liste fixe de taux d'apprentissage, un par époque"
+        },
+        {
+          "id": "c",
+          "label": "Les valeurs de la perte enregistrées à chaque étape précédente"
+        },
+        {
+          "id": "d",
+          "label": "Des moyennes mobiles des gradients et de leurs carrés"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Adam tient des moyennes mobiles des gradients et de leurs carrés, ce qui donne à chaque paramètre son propre pas adaptatif."
+    },
+    {
+      "id": "s3-module-structure",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans une sous-classe de `nn.Module`, les couches sont déclarées dans `__init__` et le calcul est écrit dans `forward`.",
+      "correctOptionId": "true",
+      "explanation": "Les réseaux héritent de `nn.Module` : les couches sont créées dans `__init__` et `forward` décrit comment l'entrée les traverse."
+    },
+    {
+      "id": "s4-early-stopping",
+      "section": 4,
+      "prompt": "Avec l'arrêt précoce, quels poids faut-il garder à la fin de l'entraînement ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ceux de la meilleure époque de validation"
+        },
+        {
+          "id": "b",
+          "label": "Ceux de la toute dernière époque"
+        },
+        {
+          "id": "c",
+          "label": "Ceux qui ont la plus faible perte d'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "Ceux de la première époque d'entraînement"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "L'arrêt précoce garde les poids de la meilleure époque de validation, enregistrés avec `torch.save(model.state_dict(), ...)`, et arrête quand le score stagne."
+    },
+    {
+      "id": "s4-step-before-backward",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans la boucle d'entraînement, `optimizer.step()` est appelé avant `loss.backward()`.",
+      "correctOptionId": "false",
+      "explanation": "Les cinq étapes sont forward, loss, `zero_grad`, `backward`, `step` : la mise à jour a besoin des gradients que `loss.backward()` calcule d'abord."
+    }
+  ]
+}

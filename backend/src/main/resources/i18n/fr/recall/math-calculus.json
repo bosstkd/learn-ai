@@ -1,0 +1,137 @@
+{
+  "courseId": "math-calculus",
+  "questions": [
+    {
+      "id": "s1-derivative-of-log",
+      "section": 1,
+      "prompt": "Quelle est la dérivée de `ln x` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`ln x / x`"
+        },
+        {
+          "id": "b",
+          "label": "`e^x`"
+        },
+        {
+          "id": "c",
+          "label": "`x ln x`"
+        },
+        {
+          "id": "d",
+          "label": "`1 / x`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "La règle du logarithme donne `d/dx ln x = 1/x`, tandis que l'exponentielle `e^x` est sa propre dérivée."
+    },
+    {
+      "id": "s1-negative-derivative",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Une dérivée négative en un point signifie qu'en ce point la fonction diminue quand son entrée augmente.",
+      "correctOptionId": "true",
+      "explanation": "Le signe de la dérivée donne le sens de variation : positive signifie croissante, négative signifie décroissante."
+    },
+    {
+      "id": "s2-treat-as-constant",
+      "section": 2,
+      "prompt": "Quand vous calculez la dérivée partielle de `f(x, y)` par rapport à `x`, comment traitez-vous `y` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Comme une seconde variable à dériver"
+        },
+        {
+          "id": "b",
+          "label": "Comme égal à `x`"
+        },
+        {
+          "id": "c",
+          "label": "Comme une constante"
+        },
+        {
+          "id": "d",
+          "label": "Comme zéro"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Une dérivée partielle fait varier une seule variable et garde les autres fixes : `y` est traité comme une constante et les règles habituelles s'appliquent."
+    },
+    {
+      "id": "s2-gradient-length",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "La longueur du gradient indique à quel point la pente est raide.",
+      "correctOptionId": "true",
+      "explanation": "Le gradient donne à la fois une direction, celle de la plus forte montée, et, par sa longueur, la raideur de la pente."
+    },
+    {
+      "id": "s3-sigmoid-derivative",
+      "section": 3,
+      "prompt": "Quelle expression est la dérivée de la sigmoïde `sigma(z) = 1 / (1 + e^(-z))` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(1 - sigma(z)) / (1 + sigma(z))`"
+        },
+        {
+          "id": "b",
+          "label": "`sigma(z) * (1 - sigma(z))`"
+        },
+        {
+          "id": "c",
+          "label": "`sigma(z)^2`"
+        },
+        {
+          "id": "d",
+          "label": "`e^(-z)`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La sigmoïde a une dérivée élégante, `sigma(z) * (1 - sigma(z))`, que la règle de dérivation en chaîne multiplie ensuite par la dérivée intérieure."
+    },
+    {
+      "id": "s3-chain-example",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "D'après la règle de dérivation en chaîne, la dérivée de `(3x + 1)^2` est `2(3x + 1)`.",
+      "correctOptionId": "false",
+      "explanation": "Avec `u = 3x + 1`, il faut multiplier `dy/du = 2u` par `du/dx = 3`, ce qui donne `6(3x + 1)`."
+    },
+    {
+      "id": "s4-optimisers",
+      "section": 4,
+      "prompt": "Qu'apportent des optimiseurs comme momentum et Adam à la descente de gradient de base ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des pas lissés et un taux d'apprentissage par paramètre"
+        },
+        {
+          "id": "b",
+          "label": "La garantie d'atteindre le minimum global"
+        },
+        {
+          "id": "c",
+          "label": "Des gradients calculés sur tout le jeu de données à chaque pas"
+        },
+        {
+          "id": "d",
+          "label": "Un taux d'apprentissage fixe, commun à tous les poids"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Momentum et Adam affinent la règle de mise à jour de base en lissant les pas et en adaptant le taux d'apprentissage à chaque paramètre."
+    },
+    {
+      "id": "s4-global-minimum",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Sur les surfaces de perte non convexes des réseaux profonds, la descente de gradient atteint à coup sûr le minimum global.",
+      "correctOptionId": "false",
+      "explanation": "Les surfaces de perte des réseaux profonds ne sont pas convexes : la descente de gradient trouve un bon minimum local plutôt qu'un minimum global garanti."
+    }
+  ]
+}

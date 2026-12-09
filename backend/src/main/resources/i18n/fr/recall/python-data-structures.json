@@ -1,0 +1,104 @@
+{
+  "courseId": "python-data-structures",
+  "questions": [
+    {
+      "id": "s1-negative-index",
+      "section": 1,
+      "prompt": "Avec `scores = [0.75, 0.84, 0.925, 0.88]`, quel élément `scores[-1]` renvoie-t-il ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`0.75`"
+        },
+        {
+          "id": "b",
+          "label": "`0.84`"
+        },
+        {
+          "id": "c",
+          "label": "`0.925`"
+        },
+        {
+          "id": "d",
+          "label": "`0.88`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Les indices négatifs comptent à partir de la fin de la liste : `scores[-1]` est donc le dernier élément, `0.88`."
+    },
+    {
+      "id": "s1-reversed-slice",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "La tranche `scores[::-1]` inverse la liste d'origine sur place.",
+      "correctOptionId": "false",
+      "explanation": "Un découpage avec un pas de `-1` renvoie une copie inversée ; la liste d'origine garde son ordre."
+    },
+    {
+      "id": "s2-lookup-by-name",
+      "section": 2,
+      "prompt": "Vous devez retrouver la valeur d'un hyperparamètre à partir de son nom. Quelle structure convient le mieux ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une `list`"
+        },
+        {
+          "id": "b",
+          "label": "Un `tuple`"
+        },
+        {
+          "id": "c",
+          "label": "Un `dict`"
+        },
+        {
+          "id": "d",
+          "label": "Un `set`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un dictionnaire associe des clés uniques à des valeurs, et les recherches par clé sont très rapides quelle que soit sa taille."
+    },
+    {
+      "id": "s2-set-union",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Pour deux ensembles, `a | b` renvoie leur union : toutes les valeurs présentes dans l'un ou l'autre.",
+      "correctOptionId": "true",
+      "explanation": "L'opérateur `|` est l'union d'ensembles ; `&` donne l'intersection et `-` la différence."
+    },
+    {
+      "id": "s3-dict-comprehension",
+      "section": 3,
+      "prompt": "Que construit `{w: len(w) for w in words}` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une liste des longueurs des mots"
+        },
+        {
+          "id": "b",
+          "label": "Un dictionnaire de chaque mot vers sa longueur"
+        },
+        {
+          "id": "c",
+          "label": "Un ensemble des longueurs des mots"
+        },
+        {
+          "id": "d",
+          "label": "Un tuple associant chaque mot à sa longueur"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Des accolades avec une expression `key: value` forment une compréhension de dictionnaire, qui associe ici chaque mot à sa longueur."
+    },
+    {
+      "id": "s3-regular-loop",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Quand une compréhension a besoin de conditions imbriquées et ne tient plus sur une ligne, une boucle `for` classique est le choix le plus clair.",
+      "correctOptionId": "true",
+      "explanation": "La règle empirique de cette section est que la clarté l'emporte sur l'astuce : les compréhensions longues ou imbriquées deviennent des boucles classiques."
+    }
+  ]
+}

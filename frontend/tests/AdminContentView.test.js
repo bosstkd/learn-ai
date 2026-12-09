@@ -132,7 +132,8 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="course-editor"] form').trigger('submit')
     await flushPromises()
     expect(bodyOf(fetchMock, 'POST admin/courses')).toEqual({
-      id: 'vector-db', stepId: 'vectors', title: 'Vector databases', summary: '', markdown: MARKDOWN
+      id: 'vector-db', stepId: 'vectors', title: 'Vector databases', summary: '', markdown: MARKDOWN,
+      titleFr: '', summaryFr: '', markdownFr: ''
     })
     expect(wrapper.get('[data-test="course-saved"]').text()).toBe('Saved.')
     expect(wrapper.find('[data-test="content-error"]').exists()).toBe(false)
@@ -244,7 +245,9 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="card-back"]').setValue('Back.')
     await wrapper.get('[data-test="card-form"]').trigger('submit')
     await flushPromises()
-    expect(bodyOf(fetchMock, 'POST admin/flashcards')).toEqual({ courseId: 'vector-db', front: 'Front?', back: 'Back.', explanation: '' })
+    expect(bodyOf(fetchMock, 'POST admin/flashcards')).toEqual({
+      courseId: 'vector-db', front: 'Front?', back: 'Back.', explanation: '', frontFr: '', backFr: '', explanationFr: ''
+    })
     expect(wrapper.get('[data-test="card-abc"]').text()).toContain('written here')
 
     await wrapper.get('[data-test="card-edit-abc"]').trigger('click')
@@ -252,7 +255,9 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="card-back"]').setValue('Better back.')
     await wrapper.get('[data-test="card-form"]').trigger('submit')
     await flushPromises()
-    expect(bodyOf(fetchMock, 'PUT admin/flashcards/vector-db/abc')).toEqual({ front: 'Front?', back: 'Better back.', explanation: '' })
+    expect(bodyOf(fetchMock, 'PUT admin/flashcards/vector-db/abc')).toEqual({
+      front: 'Front?', back: 'Better back.', explanation: '', frontFr: '', backFr: '', explanationFr: ''
+    })
 
     await wrapper.get('[data-test="card-delete-abc"]').trigger('click')
     await flushPromises()
@@ -279,7 +284,9 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="step-form"] form').trigger('submit')
     await flushPromises()
     const bodies = fetchMock.mock.calls.filter(([url, o = {}]) => o.method === 'POST' && String(url).endsWith('admin/steps')).map(([, o]) => JSON.parse(o.body))
-    expect(bodies[1]).toEqual({ id: 'agents', roadmapId: 'ai-engineer', title: 'Agents', description: '', prerequisites: ['python'] })
+    expect(bodies[1]).toEqual({
+      id: 'agents', roadmapId: 'ai-engineer', title: 'Agents', description: '', titleFr: '', descriptionFr: '', prerequisites: ['python']
+    })
     expect(wrapper.find('[data-test="step-form"]').exists()).toBe(false)
     expect(calls(fetchMock).filter((c) => c.startsWith('GET admin/courses?roadmapId=ai-engineer'))).toHaveLength(1)
     expect(wrapper.find('[data-test="content-error"]').exists()).toBe(false)

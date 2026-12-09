@@ -1,0 +1,302 @@
+{
+  "courseId": "mlops-monitoring",
+  "questions": [
+    {
+      "id": "degrade",
+      "prompt": "Pourquoi les modèles se dégradent-ils en production ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le code change tout seul après le déploiement"
+        },
+        {
+          "id": "b",
+          "label": "Les données réelles s'éloignent des données d'entraînement"
+        },
+        {
+          "id": "c",
+          "label": "Le GPU s'use et calcule de façon moins précise"
+        },
+        {
+          "id": "d",
+          "label": "Le modèle oublie ce qu'il a appris après de nombreuses prédictions"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Quand le monde change, les motifs appris auparavant deviennent moins justes.",
+      "section": 1
+    },
+    {
+      "id": "drift",
+      "prompt": "Qu'est-ce que la dérive des données ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un changement de la distribution des données d'entrée"
+        },
+        {
+          "id": "b",
+          "label": "Une fuite de mémoire qui ralentit le serveur au fil du temps"
+        },
+        {
+          "id": "c",
+          "label": "Un réseau lent entre les utilisateurs et le modèle"
+        },
+        {
+          "id": "d",
+          "label": "Un bogue dans le tokeniseur"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La dérive se détecte en comparant les entrées actuelles avec la distribution d'entraînement.",
+      "section": 1
+    },
+    {
+      "id": "labels",
+      "prompt": "Pourquoi la qualité est-elle difficile à mesurer en production ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les vraies étiquettes arrivent souvent tard, voire jamais"
+        },
+        {
+          "id": "b",
+          "label": "Les prédictions sont chiffrées et illisibles"
+        },
+        {
+          "id": "c",
+          "label": "Les modèles ne renvoient aucune sortie en production"
+        },
+        {
+          "id": "d",
+          "label": "La loi interdit de journaliser les prédictions"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "On utilise des métriques indirectes et des étiquettes différées en attendant la vérité terrain.",
+      "section": 3
+    },
+    {
+      "id": "alert",
+      "prompt": "Que doit faire une bonne alerte ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Se déclencher au moindre petit changement, par précaution"
+        },
+        {
+          "id": "b",
+          "label": "Signaler un problème sur lequel agir, avec un seuil clair"
+        },
+        {
+          "id": "c",
+          "label": "Être envoyée à toute l'entreprise, pour que quelqu'un réagisse toujours"
+        },
+        {
+          "id": "d",
+          "label": "Remplacer entièrement les tableaux de bord de surveillance"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Des alertes qui appellent une action évitent la lassitude et entraînent une réponse.",
+      "section": 4
+    },
+    {
+      "id": "concept",
+      "prompt": "Les fraudeurs adaptent leurs tactiques, si bien que des motifs qui signalaient autrefois une fraude ne le font plus. Comment appelle-t-on cela ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La dérive des données, car les entrées suivent une nouvelle distribution"
+        },
+        {
+          "id": "b",
+          "label": "Le décalage entraînement-service, car les caractéristiques sont construites différemment"
+        },
+        {
+          "id": "c",
+          "label": "La dérive de concept, car le lien entre les entrées et la cible change"
+        },
+        {
+          "id": "d",
+          "label": "Un problème de qualité des données, car un pipeline en amont est cassé"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Dans la dérive de concept, les entrées peuvent sembler identiques alors que leur signification pour la cible change. Les seuls contrôles de dérive des entrées peuvent donc la manquer : il faut aussi mesurer la qualité.",
+      "section": 1
+    },
+    {
+      "id": "psi",
+      "prompt": "Une caractéristique a un indice de stabilité de la population (PSI) de 0,3. Comment la règle empirique courante interprète-t-elle cette valeur ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La distribution est stable et ne demande aucune attention"
+        },
+        {
+          "id": "b",
+          "label": "Il y a un glissement modéré qui mérite d'être surveillé"
+        },
+        {
+          "id": "c",
+          "label": "La valeur est invalide, car le PSI doit rester sous 0,25"
+        },
+        {
+          "id": "d",
+          "label": "Il y a un glissement important qui doit faire l'objet d'une enquête"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Selon la règle habituelle, en dessous de 0,1 c'est stable, de 0,1 à 0,25 c'est modéré et au-dessus de 0,25 c'est important. La dérive reste un signal : enquêtez avant de réentraîner.",
+      "section": 2
+    },
+    {
+      "id": "outputs",
+      "prompt": "Pourquoi surveiller la distribution des prédictions quand les vraies étiquettes ne sont pas encore disponibles ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Parce qu'elle remplace le besoin d'étiquettes dans toutes les évaluations futures"
+        },
+        {
+          "id": "b",
+          "label": "Parce qu'un changement soudain, comme 30 % de clients signalés au lieu de 8 %, révèle tôt un problème"
+        },
+        {
+          "id": "c",
+          "label": "Parce que la distribution des prédictions donne directement l'exactitude du modèle"
+        },
+        {
+          "id": "d",
+          "label": "Parce qu'elle mesure la latence du service pour chaque utilisateur"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Des étiquettes comme l'attrition ou le défaut de paiement peuvent mettre des semaines ou des mois à arriver. Un glissement des sorties est un avertissement précoce : quelque chose a changé en amont ou dans le monde.",
+      "section": 3
+    },
+    {
+      "id": "cost",
+      "prompt": "Quel levier réduit le coût d'une fonctionnalité de LLM sans trop modifier sa qualité ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Router les requêtes faciles vers un modèle plus petit et les difficiles vers un modèle plus grand"
+        },
+        {
+          "id": "b",
+          "label": "Envoyer chaque requête au plus grand modèle disponible pour éviter les erreurs"
+        },
+        {
+          "id": "c",
+          "label": "Supprimer les journaux des prédictions pour utiliser moins de stockage"
+        },
+        {
+          "id": "d",
+          "label": "Augmenter la longueur maximale de sortie pour que les réponses ne soient jamais coupées"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La plupart des requêtes sont faciles et n'ont pas besoin du plus grand modèle. La mise en cache, le regroupement par lots et des prompts plus courts sont d'autres leviers cités dans la leçon.",
+      "section": 4
+    },
+    {
+      "id": "ks-test",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel test statistique mesure le plus grand écart entre deux fonctions de répartition ?",
+      "acceptedAnswers": [
+        "test de Kolmogorov-Smirnov",
+        "le test de Kolmogorov-Smirnov",
+        "Kolmogorov-Smirnov",
+        "test KS",
+        "test K-S",
+        "Kolmogorov-Smirnov test",
+        "KS test",
+        "K-S test"
+      ],
+      "explanation": "Le test de Kolmogorov-Smirnov compare une fenêtre de référence avec une fenêtre de production pour détecter une dérive sur une caractéristique numérique.",
+      "section": 2
+    },
+    {
+      "id": "alert-fatigue",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on le problème qui survient quand tant d'alertes se déclenchent pour des choses qui ne demandent aucune action que les gens finissent par les ignorer ?",
+      "acceptedAnswers": [
+        "lassitude face aux alertes",
+        "la lassitude face aux alertes",
+        "fatigue des alertes",
+        "la fatigue des alertes",
+        "fatigue d'alerte",
+        "lassitude des alertes",
+        "alert fatigue"
+      ],
+      "explanation": "Pour éviter la lassitude face aux alertes, n'alertez que sur ce qui exige une action et envoyez le reste vers les tableaux de bord.",
+      "section": 4
+    },
+    {
+      "id": "tf-log-predictions",
+      "type": "TRUE_FALSE",
+      "prompt": "Journaliser les entrées et les prédictions d'un modèle permet d'analyser les problèmes plus tard.",
+      "correctOptionId": "true",
+      "explanation": "Sans ces journaux, vous ne pouvez ni mesurer la dérive, ni rejouer un cas en échec, ni constituer de nouvelles données d'entraînement à partir de la production.",
+      "section": 3
+    },
+    {
+      "id": "tf-drift-accuracy",
+      "type": "TRUE_FALSE",
+      "prompt": "Une dérive des données signifie toujours que l'exactitude du modèle a baissé.",
+      "correctOptionId": "false",
+      "explanation": "La dérive est un changement de la distribution des entrées ; c'est un avertissement qui invite à enquêter, et le modèle peut encore bien fonctionner sur les nouvelles données.",
+      "section": 3
+    },
+    {
+      "id": "feedback-loop",
+      "prompt": "Après un incident de qualité en production, en quoi consiste le fait de boucler la boucle de rétroaction ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Réparer le pipeline, réentraîner ou revenir en arrière, puis améliorer les tests et les alertes"
+        },
+        {
+          "id": "b",
+          "label": "Supprimer les journaux de l'incident pour que les tableaux de bord reviennent à la normale le plus vite possible"
+        },
+        {
+          "id": "c",
+          "label": "Relever tous les seuils d'alerte"
+        },
+        {
+          "id": "d",
+          "label": "Couper la surveillance jusqu'à la prochaine livraison"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Chaque incident doit rendre le système plus robuste : la cause est corrigée, et de nouveaux contrôles détectent plus tôt le même problème.",
+      "section": 4
+    },
+    {
+      "id": "tf-psi-stable",
+      "type": "TRUE_FALSE",
+      "prompt": "Un indice de stabilité de la population (PSI) inférieur à 0,1 s'interprète généralement comme une caractéristique stable.",
+      "correctOptionId": "true",
+      "explanation": "Selon la règle empirique courante, un PSI inférieur à 0,1 est stable, tandis qu'une valeur supérieure à 0,25 signale un glissement important.",
+      "section": 2
+    },
+    {
+      "id": "llm-judge",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle technique utilise un autre modèle, muni d'une grille d'évaluation, pour noter les sorties d'une application de LLM ?",
+      "acceptedAnswers": [
+        "LLM juge",
+        "un LLM juge",
+        "LLM comme juge",
+        "LLM-juge",
+        "LLM-as-a-judge",
+        "LLM judge"
+      ],
+      "explanation": "Un LLM juge permet d'évaluer un grand nombre de sorties, mais ses notes doivent être vérifiées par rapport à des notes humaines.",
+      "section": 3
+    }
+  ]
+}

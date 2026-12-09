@@ -1,0 +1,104 @@
+{
+  "courseId": "python-numpy-pandas",
+  "questions": [
+    {
+      "id": "s1-create-zeros",
+      "section": 1,
+      "prompt": "Quel appel crée un tableau de zéros de 2 lignes et 3 colonnes ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`np.zeros((2, 3))`"
+        },
+        {
+          "id": "b",
+          "label": "`np.ones((2, 3))`"
+        },
+        {
+          "id": "c",
+          "label": "`np.arange(2, 3)`"
+        },
+        {
+          "id": "d",
+          "label": "`np.zeros(2) + np.zeros(3)`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "`np.zeros` prend la forme sous forme de tuple : `np.zeros((2, 3))` donne 2 lignes et 3 colonnes de zéros."
+    },
+    {
+      "id": "s1-vector-shape",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Le tableau `np.array([1.0, 2.0, 3.0])` a la forme `(1, 3)`.",
+      "correctOptionId": "false",
+      "explanation": "Un tableau à une dimension de trois nombres a la forme `(3,)`, comme le montre `x.shape`."
+    },
+    {
+      "id": "s2-standardise",
+      "section": 2,
+      "prompt": "Comment standardiser la valeur `x` d'une variable de moyenne `mu` et d'écart type `sigma` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(x - sigma) / mu`"
+        },
+        {
+          "id": "b",
+          "label": "`(x - mu) / sigma^2`"
+        },
+        {
+          "id": "c",
+          "label": "`(x - mu) / sigma`"
+        },
+        {
+          "id": "d",
+          "label": "`(x + mu) * sigma`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Standardiser consiste à soustraire la moyenne puis à diviser par l'écart type, ce qui donne `z = (x - mu) / sigma`."
+    },
+    {
+      "id": "s2-centre-columns",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Soustraire `X.mean(axis=0)` à `X` utilise le broadcasting pour centrer chaque colonne.",
+      "correctOptionId": "true",
+      "explanation": "La ligne des moyennes de colonnes est virtuellement étirée sur chaque ligne de `X` : chaque colonne finit donc avec une moyenne nulle."
+    },
+    {
+      "id": "s3-sort-rows",
+      "section": 3,
+      "prompt": "Quel appel ordonne les lignes de `df` selon la colonne `params_m` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`df.head(\"params_m\")`"
+        },
+        {
+          "id": "b",
+          "label": "`df.describe(\"params_m\")`"
+        },
+        {
+          "id": "c",
+          "label": "`df.groupby(\"params_m\").mean()`"
+        },
+        {
+          "id": "d",
+          "label": "`df.sort_values(\"params_m\")`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "`df.sort_values` trie les lignes selon la colonne donnée ; `head` affiche les premières lignes et `groupby` les regroupe."
+    },
+    {
+      "id": "s3-describe",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "`df.describe()` renvoie les premières lignes du DataFrame.",
+      "correctOptionId": "false",
+      "explanation": "`df.describe()` résume les données par des statistiques ; c'est `df.head()` qui affiche les premières lignes."
+    }
+  ]
+}

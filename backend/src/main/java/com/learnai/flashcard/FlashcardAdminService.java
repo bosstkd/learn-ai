@@ -44,13 +44,29 @@ public class FlashcardAdminService {
         this.clock = clock;
     }
 
-    /** Corps de création / modification. */
-    public record CardRequest(String courseId, String id, String front, String back, String explanation) {
+    /**
+     * Corps de création / modification ; story #131 : variantes françaises {@code frontFr}/{@code backFr}/
+     * {@code explanationFr} facultatives (absentes ou vides = pas de variante).
+     */
+    public record CardRequest(String courseId, String id, String front, String back, String explanation,
+                              String frontFr, String backFr, String explanationFr) {
+
+        public CardRequest(String courseId, String id, String front, String back, String explanation) {
+            this(courseId, id, front, back, explanation, null, null, null);
+        }
     }
 
-    /** Carte du cours : {@code source} = ONLINE (modifiable), EXAM, FILE ou RECALL (lecture seule). */
+    /**
+     * Carte du cours : {@code source} = ONLINE (modifiable), EXAM, FILE ou RECALL (lecture seule) ; story #131 :
+     * variantes françaises ({@code null} = absente).
+     */
     public record CardView(String id, String flashcardId, String source, boolean editable, String front, String back,
-                           String explanation) {
+                           String explanation, String frontFr, String backFr, String explanationFr) {
+
+        public CardView(String id, String flashcardId, String source, boolean editable, String front, String back,
+                        String explanation) {
+            this(id, flashcardId, source, editable, front, back, explanation, null, null, null);
+        }
     }
 
     /** Cartes d'un cours ; {@code served} = faux si le cours n'a pas d'examen (aucune carte servie). */
@@ -61,13 +77,13 @@ public class FlashcardAdminService {
         requireCourse(courseId);
         List<CardView> cards = new java.util.ArrayList<>(onlineCards(courseId).stream()
                 .map(c -> new CardView(c.cardId(), Flashcard.onlineIdOf(courseId, c.cardId()), "ONLINE", true,
-                        c.front(), c.back(), c.explanation()))
+                        c.front(), c.back(), c.explanation(), c.frontFr(), c.backFr(), c.explanationFr()))
                 .toList());
         List<Flashcard> served = flashcards.findByCourseIdInAndRetiredAtIsNull(List.of(courseId)).stream()
                 .sorted(Comparator.comparingInt(Flashcard::position)).toList();
         served.stream().filter(f -> sourceOf(f) != null)
                 .forEach(f -> cards.add(new CardView(f.id(), f.id(), sourceOf(f), false, f.front(), f.back(),
-                        f.explanation())));
+                        f.explanation(), french(f.frontText()), french(f.backText()), french(f.explanationText()))));
         return new Deck(courseId, !served.isEmpty(), cards);
     }
 
@@ -104,7 +120,8 @@ public class FlashcardAdminService {
         validate(courseId, null, request);
         Instant now = clock.instant();
         OnlineFlashcard card = new OnlineFlashcard(OnlineFlashcard.idOf(courseId, cardId), courseId, cardId,
-                request.front().trim(), request.back().trim(), explanation(request), now, now);
+                request.front().trim(), request.back().trim(), explanation(request), now, now,
+                optional(request.frontFr()), optional(request.backFr()), optional(request.explanationFr()));
         mongo.insert(card);
         seeder.load();
         return view(card);
@@ -118,7 +135,8 @@ public class FlashcardAdminService {
         }
         validate(courseId, cardId, request);
         OnlineFlashcard card = new OnlineFlashcard(current.id(), courseId, cardId, request.front().trim(),
-                request.back().trim(), explanation(request), current.createdAt(), clock.instant());
+                request.back().trim(), explanation(request), current.createdAt(), clock.instant(),
+                optional(request.frontFr()), optional(request.backFr()), optional(request.explanationFr()));
         mongo.save(card);
         seeder.load();
         return view(card);
@@ -153,6 +171,12 @@ public class FlashcardAdminService {
         }
         if (request.explanation() != null && request.explanation().length() > AuthoredFlashcards.MAX_TEXT_LENGTH) {
             errors.put("explanation", ErrorCode.CONTENT_TEXT_TOO_LONG, Map.of("max", AuthoredFlashcards.MAX_TEXT_LENGTH));
+        }
+        for (Map.Entry<String, String> fr : Map.of("frontFr", String.valueOf(request.frontFr()), "backFr",
+                String.valueOf(request.backFr()), "explanationFr", String.valueOf(request.explanationFr())).entrySet()) {
+            if (fr.getValue().length() > AuthoredFlashcards.MAX_TEXT_LENGTH) {
+                errors.put(fr.getKey(), ErrorCode.CONTENT_TEXT_TOO_LONG, Map.of("max", AuthoredFlashcards.MAX_TEXT_LENGTH));
+            }
         }
         if (!errors.has("front")) {
             String front = request.front().trim();
@@ -189,6 +213,40 @@ public class FlashcardAdminService {
         return issues;
     }
 
+    /**
+     * Story #131 : textes français absents des cartes RÉDIGÉES du cours (en ligne et fichiers ; les cartes tirées des
+     * questions sont comptées avec leurs questions), clés {@code card:<id>.front|back|explanation}.
+     */
+    public com.learnai.i18n.TranslationConsistency.Report translationReport(String courseId) {
+        com.learnai.i18n.TranslationConsistency.Report report = com.learnai.i18n.TranslationConsistency.Report.empty();
+        for (OnlineFlashcard c : onlineCards(courseId)) {
+            String key = "card:" + Flashcard.onlineIdOf(courseId, c.cardId());
+            report = report.plus(com.learnai.i18n.TranslationConsistency.text(key + ".front", c.front(), c.frontFr()))
+                    .plus(com.learnai.i18n.TranslationConsistency.text(key + ".back", c.back(), c.backFr()))
+                    .plus(com.learnai.i18n.TranslationConsistency.text(key + ".explanation", c.explanation(),
+                            c.explanationFr()));
+        }
+        for (Flashcard f : flashcards.findByCourseIdInAndRetiredAtIsNull(List.of(courseId))) {
+            if ("FILE".equals(sourceOf(f))) {
+                String key = "card:" + f.id();
+                report = report.plus(com.learnai.i18n.TranslationConsistency.text(key + ".front", f.front(),
+                                french(f.frontText())))
+                        .plus(com.learnai.i18n.TranslationConsistency.text(key + ".back", f.back(), french(f.backText())))
+                        .plus(com.learnai.i18n.TranslationConsistency.text(key + ".explanation", f.explanation(),
+                                french(f.explanationText())));
+            }
+        }
+        return report;
+    }
+
+    private static String french(com.learnai.i18n.LocalizedText text) {
+        return text == null ? null : text.fr();
+    }
+
+    private static String optional(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private static String textOf(String front, String back, String explanation) {
         return front + "\n" + back + "\n" + (explanation == null ? "" : explanation);
     }
@@ -206,7 +264,7 @@ public class FlashcardAdminService {
 
     private static CardView view(OnlineFlashcard c) {
         return new CardView(c.cardId(), Flashcard.onlineIdOf(c.courseId(), c.cardId()), "ONLINE", true, c.front(),
-                c.back(), c.explanation());
+                c.back(), c.explanation(), c.frontFr(), c.backFr(), c.explanationFr());
     }
 
     private static String explanation(CardRequest request) {

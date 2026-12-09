@@ -1,0 +1,29 @@
+{
+  "courseId": "math-linear-algebra",
+  "cards": [
+    {
+      "id": "vector-addition",
+      "front": "Comment additionne-t-on deux vecteurs de même taille ?",
+      "back": "Composante par composante",
+      "explanation": "Géométriquement, additionner deux vecteurs revient à les placer bout à bout."
+    },
+    {
+      "id": "dense-layer",
+      "front": "Quelle formule calcule la sortie d'une couche dense à partir de son vecteur d'entrée ?",
+      "back": "$\\mathbf{y} = W\\mathbf{x} + \\mathbf{b}$",
+      "explanation": "Les poids forment une matrice, l'entrée et le biais sont des vecteurs."
+    },
+    {
+      "id": "product-entry",
+      "front": "Comment calcule-t-on le coefficient $(i, j)$ du produit matriciel $AB$ ?",
+      "back": "Comme le produit scalaire de la ligne $i$ de $A$ par la colonne $j$ de $B$",
+      "explanation": "C'est pourquoi le nombre de colonnes de $A$ doit être égal au nombre de lignes de $B$."
+    },
+    {
+      "id": "cosine-range",
+      "front": "Quel est l'intervalle de valeurs de la similarité cosinus ?",
+      "back": "De $-1$ à $1$",
+      "explanation": "Elle vaut $-1$ pour des directions opposées, $0$ pour des vecteurs perpendiculaires et $1$ pour une même direction."
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "courseId": "ml-regression-classification",
+  "questions": [
+    {
+      "id": "s1-weight-meaning",
+      "section": 1,
+      "prompt": "Dans une régression linéaire, que vous apprend le poids `w_j` d'une variable ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La fréquence à laquelle cette variable prend une valeur non nulle dans tout le jeu d'entraînement"
+        },
+        {
+          "id": "b",
+          "label": "La variation de la prédiction quand cette variable augmente d'une unité, les autres fixées"
+        },
+        {
+          "id": "c",
+          "label": "La part de la variance de la cible que cette variable explique à elle seule"
+        },
+        {
+          "id": "d",
+          "label": "La probabilité que cette variable influence réellement la valeur de la cible"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chaque poids indique de combien la prédiction change quand sa variable augmente d'une unité alors que toutes les autres restent fixes, ce qui rend le modèle facile à interpréter."
+    },
+    {
+      "id": "s1-multicollinearity",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Des variables fortement corrélées rendent les poids individuels d'une régression linéaire plus stables.",
+      "correctOptionId": "false",
+      "explanation": "La multicolinéarité rend les poids individuels instables ; la régularisation Ridge (L2) ou Lasso (L1) aide à les maîtriser."
+    },
+    {
+      "id": "s2-training-loss",
+      "section": 2,
+      "prompt": "Quelle perte minimise-t-on pour entraîner une régression logistique ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'erreur absolue moyenne"
+        },
+        {
+          "id": "b",
+          "label": "L'impureté de Gini"
+        },
+        {
+          "id": "c",
+          "label": "L'entropie croisée binaire"
+        },
+        {
+          "id": "d",
+          "label": "L'erreur quadratique moyenne sur les étiquettes"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "La régression logistique s'entraîne en minimisant l'entropie croisée binaire, aussi appelée log loss, qui pénalise lourdement les mauvaises prédictions faites avec assurance."
+    },
+    {
+      "id": "s2-decision-boundary",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "La frontière de décision d'une régression logistique est l'ensemble des points où son score linéaire `z` vaut `0`.",
+      "correctOptionId": "true",
+      "explanation": "Là où `z = 0`, la sigmoïde donne exactement `0.5` : ces points séparent donc les deux classes prédites ; ils forment une droite ou un hyperplan."
+    },
+    {
+      "id": "s3-regression-leaf",
+      "section": 3,
+      "prompt": "Que prédit une feuille d'un arbre de régression ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La classe majoritaire des exemples qu'elle contient"
+        },
+        {
+          "id": "b",
+          "label": "La plus grande valeur de la cible vue pendant l'entraînement"
+        },
+        {
+          "id": "c",
+          "label": "Une somme pondérée des variables de l'entrée"
+        },
+        {
+          "id": "d",
+          "label": "La valeur moyenne de la cible sur ses exemples"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "En régression, une feuille prédit la valeur moyenne de la cible sur ses exemples d'entraînement ; la classe majoritaire est ce que prédit une feuille de classification."
+    },
+    {
+      "id": "s3-greedy-build",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "On construit un arbre de décision en comparant tous les arbres complets possibles et en gardant le meilleur.",
+      "correctOptionId": "false",
+      "explanation": "L'arbre est construit de manière gloutonne depuis le sommet : à chaque nœud, l'algorithme choisit le découpage qui rend les nœuds enfants les plus purs."
+    },
+    {
+      "id": "s4-forest-feature-subset",
+      "section": 4,
+      "prompt": "Pourquoi une forêt aléatoire ne laisse-t-elle chaque découpage considérer qu'un sous-ensemble aléatoire de variables ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour rendre ses arbres moins corrélés entre eux"
+        },
+        {
+          "id": "b",
+          "label": "Pour raccourcir le temps de prédiction à chaque feuille"
+        },
+        {
+          "id": "c",
+          "label": "Pour écarter les variables qui ne portent aucun signal utile"
+        },
+        {
+          "id": "d",
+          "label": "Pour laisser chaque arbre grandir sans limite de profondeur"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Choisir parmi un sous-ensemble aléatoire de variables à chaque découpage rend les arbres moins corrélés : leur moyenne compense alors davantage leurs erreurs individuelles."
+    },
+    {
+      "id": "s4-boosting-early-stopping",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Le gradient boosting peut surapprendre s'il tourne trop longtemps : un arrêt précoce sur un jeu de validation est donc recommandé.",
+      "correctOptionId": "true",
+      "explanation": "Le boosting ajoute sans cesse des arbres qui corrigent les erreurs courantes : trop d'arbres surapprennent ; l'arrêt précoce sur un jeu de validation l'évite."
+    }
+  ]
+}

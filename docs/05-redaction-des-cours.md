@@ -132,7 +132,9 @@ Règles de rédaction d'une leçon française (`courses/<courseId>.md`) :
 - chaque terme technique de l'IA est suivi du terme anglais entre parenthèses à sa PREMIÈRE occurrence dans le corps de la leçon, et seulement là : « un réseau de neurones (neural network) … les réseaux de neurones ». Les termes contrôlés sont ceux du glossaire `backend/src/main/resources/i18n/glossary-fr.txt` (une ligne `forme française|autre forme = terme anglais|autre forme`, pluriel régulier en s/x accepté) : complétez-le quand une leçon introduit un nouveau terme. Le contrôle (`TechnicalTermsTest`) ignore les titres, le code, le code en ligne et le résumé de leçon du préambule ; une parenthèse peut passer à la ligne ;
 - un terme identique dans les deux langues (module, instance, script) n'a pas besoin de parenthèse.
 
-Variantes livrées : roadmap `ai-engineer`, questionnaire de positionnement `ai-engineer`, cours `python-oop-and-modules` et son examen.
+Variantes livrées : TOUT le contenu (roadmap et questionnaire de positionnement `ai-engineer`, les 25 leçons avec leurs examens et questions de rappel, les cartes rédigées). Toute modification d'un fichier anglais doit être reportée dans sa variante française (même structure, mêmes blocs de code), sinon le démarrage est refusé ; les traductions ont été produites avec assistance et attendent une relecture humaine, notamment des termes techniques et des réponses acceptées.
+
+Glossaire : le terme anglais reste la RÉFÉRENCE (c'est lui qui est cité entre parenthèses) ; seule la forme française est saisie. Il couvre les termes de l'IA, des mathématiques et du MLOps des leçons (apprentissage automatique, surapprentissage, fonction de perte, produit scalaire, validation… ; voir le fichier). Pièges relevés à la traduction : un mot courant du glossaire (« modèle », « méthode », « classe », « objet », « époque »…) compte dès sa première apparition, même dans un autre sens (« classe » verbe) : reformulez ou annotez ; un terme précédé d'un trait d'union (« encodeur-décodeur ») n'est pas reconnu.
 
 ## Contrôles automatiques
 

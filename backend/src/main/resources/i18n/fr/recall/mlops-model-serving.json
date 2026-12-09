@@ -1,0 +1,137 @@
+{
+  "courseId": "mlops-model-serving",
+  "questions": [
+    {
+      "id": "s1-streaming-inference",
+      "section": 1,
+      "prompt": "Sur quoi l'inférence en flux fait-elle ses prédictions ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sur une table entière évaluée par une tâche nocturne"
+        },
+        {
+          "id": "b",
+          "label": "Sur des requêtes HTTP pendant que chaque appelant attend une réponse"
+        },
+        {
+          "id": "c",
+          "label": "Sur des événements à mesure qu'ils traversent une file de messages"
+        },
+        {
+          "id": "d",
+          "label": "Sur les données d'entraînement avant l'enregistrement du modèle"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'inférence en flux évalue des événements qui traversent une file de messages, un compromis entre le temps réel et les lots."
+    },
+    {
+      "id": "s1-start-online-first",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Beaucoup d'équipes commencent par la mise en service en ligne et ne passent à l'inférence par lots que lorsque le produit l'exige.",
+      "correctOptionId": "false",
+      "explanation": "C'est l'inverse : beaucoup d'équipes commencent par les lots, plus simples et moins chers, et passent à la mise en service en ligne quand c'est nécessaire."
+    },
+    {
+      "id": "s2-inference-servers",
+      "section": 2,
+      "prompt": "Quelles fonctionnalités les serveurs d'inférence comme Triton ou vLLM ajoutent-ils pour les gros modèles ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le réentraînement automatique sur de nouvelles étiquettes"
+        },
+        {
+          "id": "b",
+          "label": "La validation des entrées grâce aux annotations de type"
+        },
+        {
+          "id": "c",
+          "label": "La détection de dérive sur les données réelles de production"
+        },
+        {
+          "id": "d",
+          "label": "La gestion des GPU et le regroupement dynamique"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Les serveurs d'inférence ajoutent la gestion des GPU, le regroupement dynamique des requêtes simultanées et des moteurs d'exécution optimisés, tandis que le contrat de l'API reste le même."
+    },
+    {
+      "id": "s2-return-model-version",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Renvoyer la version du modèle avec chaque prédiction facilite le débogage et l'audit.",
+      "correctOptionId": "true",
+      "explanation": "La section cite le renvoi de la version du modèle parmi les habitudes de production qui rendent possibles le débogage et l'audit."
+    },
+    {
+      "id": "s3-copy-requirements-first",
+      "section": 3,
+      "prompt": "Pourquoi copier `requirements.txt` dans l'image avant de copier le code ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour que le conteneur s'exécute avec un utilisateur non root"
+        },
+        {
+          "id": "b",
+          "label": "Pour que Docker puisse mettre en cache la couche des dépendances"
+        },
+        {
+          "id": "c",
+          "label": "Pour garder les secrets hors de l'image"
+        },
+        {
+          "id": "d",
+          "label": "Pour que l'image soit étiquetée avec la version Git"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Copier d'abord les dépendances permet à Docker de réutiliser la couche des dépendances en cache quand seul le code change."
+    },
+    {
+      "id": "s3-latest-tag-only",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Étiqueter les images de conteneur uniquement avec `latest` est une bonne pratique, car cette étiquette désigne toujours le modèle le plus récent.",
+      "correctOptionId": "false",
+      "explanation": "Les images doivent être étiquetées avec la version du modèle ou de Git, jamais seulement avec `latest`, pour que chaque déploiement soit identifiable."
+    },
+    {
+      "id": "s4-ab-testing",
+      "section": 4,
+      "prompt": "Quelle stratégie de déploiement répartit les utilisateurs entre les versions pour mesurer l'impact métier avec rigueur statistique ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le test A/B"
+        },
+        {
+          "id": "b",
+          "label": "Le déploiement fantôme"
+        },
+        {
+          "id": "c",
+          "label": "Le déploiement canari"
+        },
+        {
+          "id": "d",
+          "label": "Le déploiement bleu-vert"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le test A/B répartit les utilisateurs entre les versions pour mesurer l'impact métier réel avec rigueur statistique."
+    },
+    {
+      "id": "s4-chunks-memory",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Les grosses tâches par lots doivent traiter leurs données par morceaux pour maîtriser l'utilisation de la mémoire.",
+      "correctOptionId": "true",
+      "explanation": "La section conseille de traiter les gros volumes de données par morceaux pour maîtriser la mémoire."
+    }
+  ]
+}

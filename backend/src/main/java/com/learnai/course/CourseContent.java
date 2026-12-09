@@ -134,6 +134,36 @@ public class CourseContent {
         return this;
     }
 
+    /**
+     * Story #131 : variante française SAISIE EN LIGNE : rattachée section par section si elle est cohérente avec
+     * l'anglais ({@link #withFrench}) ; sinon (divergence) gardée telle quelle dans {@code markdown.fr} sans être
+     * servie (sections en anglais) : le validateur de la publication cite l'identifiant fautif. {@code null}/blanc
+     * = pas de variante. Modifie l'objet.
+     *
+     * @return {@code true} si la variante est rattachée (ou absente), {@code false} si elle diverge
+     */
+    public boolean attachFrench(String frenchMarkdown) {
+        if (frenchMarkdown == null || frenchMarkdown.isBlank()) {
+            return true;
+        }
+        try {
+            withFrench(frenchMarkdown);
+            return true;
+        } catch (com.learnai.i18n.TranslationConsistency.TranslationMismatchException e) {
+            this.markdown = com.learnai.i18n.LocalizedText.of(source(), frenchMarkdown);
+            return false;
+        }
+    }
+
+    /** Story #131 : divergences de la variante française du Markdown (vide = cohérente ou absente ; pur). */
+    public List<String> frenchDivergences() {
+        String fr = getMarkdownText().fr();
+        if (fr == null) {
+            return List.of();
+        }
+        return CourseTranslations.parse(id, getSections(), getLessonSummary(), fr).report().errors();
+    }
+
     /** Markdown source par langue (story #128). */
     public com.learnai.i18n.LocalizedText getMarkdownText() {
         return markdown == null ? com.learnai.i18n.LocalizedText.of(source()) : markdown;

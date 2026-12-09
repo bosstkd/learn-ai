@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-agents-tools",
+  "questions": [
+    {
+      "id": "s1-body-of-agent",
+      "section": 1,
+      "prompt": "Dans l'image d'un agent où le modèle est le cerveau, qu'est-ce qui joue le rôle du corps ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les poids du modèle chargés en mémoire"
+        },
+        {
+          "id": "b",
+          "label": "Le prompt système donné au modèle"
+        },
+        {
+          "id": "c",
+          "label": "Les descriptions des outils dans le schéma"
+        },
+        {
+          "id": "d",
+          "label": "Votre code, qui agit sur le monde"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Le modèle décide quoi faire, mais votre code est le corps qui agit réellement sur le monde en exécutant les actions."
+    },
+    {
+      "id": "s1-structured-request",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Quand un modèle a besoin d'un outil, il émet une requête structurée au lieu d'une réponse finale.",
+      "correctOptionId": "true",
+      "explanation": "Avec l'utilisation d'outils, on indique au modèle quels outils existent, et il en demande un par une requête structurée que votre code exécute ensuite."
+    },
+    {
+      "id": "s2-error-output",
+      "section": 2,
+      "prompt": "Quel type de sortie d'outil aide le modèle à se rattraper après un appel en échec ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une chaîne vide, pour que la conversation reste courte"
+        },
+        {
+          "id": "b",
+          "label": "La trace d'appels brute et complète du serveur"
+        },
+        {
+          "id": "c",
+          "label": "Un message lisible qui explique ce qui s'est mal passé"
+        },
+        {
+          "id": "d",
+          "label": "Un simple code numérique comme `500`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Les bons outils renvoient des messages d'erreur lisibles comme `No order found with id 42` : le modèle comprend le problème et peut essayer autre chose."
+    },
+    {
+      "id": "s2-enums-reduce-invalid",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Utiliser des énumérations et des champs obligatoires dans le schéma d'un outil aide à réduire les appels invalides.",
+      "correctOptionId": "true",
+      "explanation": "Des entrées petites et typées, avec des énumérations et des champs obligatoires, laissent moins de place à des arguments que l'outil ne peut pas accepter."
+    },
+    {
+      "id": "s3-routing-pattern",
+      "section": 3,
+      "prompt": "Quel schéma utilise un premier appel pour catégoriser la demande et l'envoyer vers un prompt ou un agent spécialisé ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La planification"
+        },
+        {
+          "id": "b",
+          "label": "Le routage"
+        },
+        {
+          "id": "c",
+          "label": "La mémoire"
+        },
+        {
+          "id": "d",
+          "label": "La réflexion"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le routage catégorise d'abord la demande entrante, puis la confie au prompt ou à l'agent spécialisé dans ce type de demande."
+    },
+    {
+      "id": "s3-tool-exception-stops",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans l'exemple de boucle d'agent, une exception levée par un outil arrête immédiatement l'agent.",
+      "correctOptionId": "false",
+      "explanation": "La boucle intercepte l'exception et ajoute un message d'erreur comme résultat de l'outil : le modèle voit l'erreur et décide de la suite."
+    },
+    {
+      "id": "s4-human-confirmation",
+      "section": 4,
+      "prompt": "Quelle action doit exiger une confirmation humaine avant qu'un agent ne l'effectue ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Lire une page web publique"
+        },
+        {
+          "id": "b",
+          "label": "Chercher dans la base de données des commandes"
+        },
+        {
+          "id": "c",
+          "label": "Résumer un long email"
+        },
+        {
+          "id": "d",
+          "label": "Supprimer le compte d'un client"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Les actions irréversibles comme les paiements, les suppressions ou l'envoi de messages doivent garder un humain dans la boucle."
+    },
+    {
+      "id": "s4-predictable-worse-product",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Un agent un peu moins malin mais prévisible et bon marché est généralement le moins bon produit.",
+      "correctOptionId": "false",
+      "explanation": "La leçon dit le contraire : un agent prévisible et bon marché est généralement le meilleur produit, même s'il est un peu moins malin."
+    }
+  ]
+}

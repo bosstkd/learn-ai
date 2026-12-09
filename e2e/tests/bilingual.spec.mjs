@@ -145,15 +145,10 @@ for (const lang of ['fr', 'en']) {
       await page.goto(`courses/${COURSE}?section=1`)
       await expect(page.locator('[data-test="course-heading"]')).toBeVisible()
       await expect(page.locator('[data-test="course-section"] [data-test="markdown"]').first()).toBeVisible()
-      await expect(page.locator('[data-test="english-content-badge"]')).toHaveCount(lang === 'fr' ? 1 : 0)
-      if (lang === 'fr') await expect(page.locator('[data-test="english-content-badge"]')).toHaveText('Contenu en anglais')
-      // Story #129 : leçon non traduite => repli anglais signalé à l'endroit du bloc ; titre (roadmap traduite) en français
-      if (lang === 'fr') {
-        await expect(page.locator('[data-test="course-section"] [data-test="content-fallback"]').first()).toHaveText('Contenu disponible en anglais uniquement')
-        await expect(page.locator('[data-test="course-heading"]')).toHaveAttribute('lang', 'fr')
-      } else {
-        await expect(page.locator('[data-test="content-fallback"]')).toHaveCount(0)
-      }
+      // Story #131 : tout le contenu livré est traduit : leçon servie dans la langue choisie, sans repli
+      await expect(page.locator('[data-test="english-content-badge"]')).toHaveCount(0)
+      await expect(page.locator('[data-test="content-fallback"]')).toHaveCount(0)
+      await expect(page.locator('[data-test="course-heading"]')).toHaveAttribute('lang', lang)
       const recall = page.locator('[data-test="section-recall"]')
       await expect(recall).toBeVisible()
       await expect(recall.locator('h2, h3').first()).toHaveText(tr('recall.title'))
@@ -169,14 +164,14 @@ for (const lang of ['fr', 'en']) {
       // --- points clés du cours
       await page.goto(`courses/${COURSE}/takeaways`)
       await expect(page.locator('[data-test="takeaways-section-1"]')).toBeVisible()
-      await expect(page.locator('[data-test="english-content-badge"]')).toHaveCount(lang === 'fr' ? 1 : 0)
+      await expect(page.locator('[data-test="english-content-badge"]')).toHaveCount(0)
       expect(await checkScreen(page, lang, 'takeaways')).toBeGreaterThan(0)
 
-      // --- examen : consignes dans la langue, questions en anglais ; puis correction
+      // --- examen : consignes et questions dans la langue choisie ; puis correction
       await page.goto(`courses/${COURSE}/exam`)
       const slides = page.locator('[data-test^="exam-slide-"]')
       await expect(slides.first()).toBeVisible({ timeout: 15_000 })
-      await expect(page.locator('[data-test="english-content-badge"]')).toHaveCount(lang === 'fr' ? 1 : 0)
+      await expect(page.locator('[data-test="english-content-badge"]')).toHaveCount(0)
       expect(await checkScreen(page, lang, 'exam')).toBeGreaterThan(5)
       const count = await slides.count()
       for (let i = 1; i <= count; i++) {

@@ -33,14 +33,15 @@ import org.springframework.test.context.DynamicPropertySource;
  * Story #128 : migration {@code 014-localized-content} sur une base à l'ANCIEN format (chaînes) : textes convertis en
  * {@code {en}}, empreintes et journal migrés dans le même traitement ; rejouée, elle ne change rien ; l'import qui
  * suit (redémarrage) n'écrit rien, n'inscrit aucune révision et ne signale aucun conflit ({@code overwrittenEdits}) ;
- * les données des apprenants (progressions, tentatives, cartes, jours, échéances) sont intactes.
+ * les données des apprenants (progressions, tentatives, cartes, jours, échéances) sont intactes. Story #131 : sans les
+ * traductions livrées (base d'AVANT la story #128 : contenu anglais seul, aucun fichier {@code i18n/fr}).
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.content.translations-dir=classpath*:i18n-none")
 class LocalizedContentMigrationIntegrationTest {
 
     @DynamicPropertySource
     static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
+        InMemoryMongo.register(registry, "learnai-test-without-translations"); // base propre : contenu anglais seul
     }
 
     private static final List<String> CONTENT = List.of("roadmaps", "steps", "courses", "course_contents",

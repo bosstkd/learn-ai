@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-how-llms-work",
+  "questions": [
+    {
+      "id": "s1-words-per-token",
+      "section": 1,
+      "prompt": "Pour un texte en anglais, combien de mots un jeton représente-t-il à peu près en moyenne ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Environ `0.1` mot"
+        },
+        {
+          "id": "b",
+          "label": "Environ `0.75` mot"
+        },
+        {
+          "id": "c",
+          "label": "Environ `3` mots"
+        },
+        {
+          "id": "d",
+          "label": "Environ `10` mots entiers"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Une règle empirique utile pour l'anglais est d'environ 4 caractères ou `0.75` mot par jeton, tandis que le code, les nombres et les autres langues utilisent plus de jetons."
+    },
+    {
+      "id": "s1-unknown-words-fail",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Le découpage en sous-mots échoue sur les mots absents de son vocabulaire.",
+      "correctOptionId": "false",
+      "explanation": "Le découpage en sous-mots n'échoue jamais sur un mot inconnu, car il peut toujours se rabattre sur des octets isolés."
+    },
+    {
+      "id": "s2-no-annotation",
+      "section": 2,
+      "prompt": "Pourquoi le pré-entraînement n'a-t-il besoin d'aucune annotation humaine ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des humains notent ensuite un échantillon des sorties"
+        },
+        {
+          "id": "b",
+          "label": "Le modèle est entraîné uniquement sur des jeux de données étiquetés"
+        },
+        {
+          "id": "c",
+          "label": "Le corpus est assez petit pour être vérifié automatiquement"
+        },
+        {
+          "id": "d",
+          "label": "Les étiquettes sont les jetons suivants du texte lui-même"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Le pré-entraînement est auto-supervisé : chaque cible est simplement le jeton suivant du texte, donc des milliers de milliards de jetons peuvent être utilisés sans annotateurs."
+    },
+    {
+      "id": "s2-implicit-learning",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Pour bien prédire le jeton suivant, un modèle doit apprendre implicitement la grammaire, des faits et des schémas de raisonnement.",
+      "correctOptionId": "true",
+      "explanation": "La prédiction du jeton suivant sur d'immenses corpus oblige le modèle à acquérir la grammaire, des faits, des schémas de raisonnement et des conventions de code."
+    },
+    {
+      "id": "s3-key-instructions-place",
+      "section": 3,
+      "prompt": "Où la leçon conseille-t-elle de placer les instructions clés dans une très longue entrée ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Au début ou à la fin"
+        },
+        {
+          "id": "b",
+          "label": "Exactement au milieu"
+        },
+        {
+          "id": "c",
+          "label": "Répétées après chaque paragraphe"
+        },
+        {
+          "id": "d",
+          "label": "Dans un appel d'API séparé"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les modèles peuvent manquer des détails enfouis au milieu d'une longue entrée, donc les instructions clés fonctionnent mieux au début ou à la fin."
+    },
+    {
+      "id": "s3-window-fits-answer",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Un prompt de `120_000` jetons laisse encore la place à une réponse de `4_000` jetons dans une fenêtre de `128_000` jetons.",
+      "correctOptionId": "true",
+      "explanation": "La fenêtre doit contenir l'entrée et la sortie ensemble, et `120_000 + 4_000` est inférieur à `128_000`."
+    },
+    {
+      "id": "s4-temperature-for-code",
+      "section": 4,
+      "prompt": "Quelle température la leçon recommande-t-elle pour l'extraction, la classification ou le code ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une température bien supérieure à 1"
+        },
+        {
+          "id": "b",
+          "label": "Une température basse"
+        },
+        {
+          "id": "c",
+          "label": "Une température choisie au hasard"
+        },
+        {
+          "id": "d",
+          "label": "Une température qui augmente à chaque jeton"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Une température basse garde la sortie ciblée, ce qui convient à l'extraction et au code, tandis qu'une température plus élevée convient au brainstorming."
+    },
+    {
+      "id": "s4-same-prompt-same-answer",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Avec l'échantillonnage, le même prompt produit toujours la même réponse.",
+      "correctOptionId": "false",
+      "explanation": "Comme les sorties sont échantillonnées, le même prompt peut donner des réponses différentes : les applications et les tests doivent tenir compte de ce non-déterminisme."
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "courseId": "python-oop-and-modules",
+  "questions": [
+    {
+      "id": "s1-import-runs-code",
+      "section": 1,
+      "prompt": "Que devient le code placé au niveau principal d'un module quand un autre fichier l'importe ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il est ignoré jusqu'à ce qu'on l'appelle"
+        },
+        {
+          "id": "b",
+          "label": "Il s'exécute au moment de l'import"
+        },
+        {
+          "id": "c",
+          "label": "Il ne s'exécute qu'en tant que script"
+        },
+        {
+          "id": "d",
+          "label": "Il est copié mais jamais exécuté"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le code du niveau principal s'exécute à l'import : c'est pourquoi le code réservé au script est protégé par la garde `__name__`."
+    },
+    {
+      "id": "s1-from-import",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "L'instruction `from data.loaders import load_csv` prend le nom `load_csv` dans le module `loaders` du paquet `data`.",
+      "correctOptionId": "true",
+      "explanation": "`data` est un dossier de paquet et `loaders.py` un module qu'il contient : cet import emprunte donc `load_csv` à ce module."
+    },
+    {
+      "id": "s2-what-to-commit",
+      "section": 2,
+      "prompt": "Lequel de ces éléments faut-il committer dans le gestionnaire de versions d'un projet Python ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Tout le dossier `.venv`"
+        },
+        {
+          "id": "b",
+          "label": "Une copie des bibliothèques installées"
+        },
+        {
+          "id": "c",
+          "label": "Le fichier `requirements.txt`"
+        },
+        {
+          "id": "d",
+          "label": "Les scripts de `.venv/bin`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Committez `requirements.txt` ou `pyproject.toml` pour que n'importe qui puisse reconstruire l'environnement, jamais le dossier `.venv` lui-même."
+    },
+    {
+      "id": "s2-global-environment",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Partager un seul environnement global entre plusieurs projets d'apprentissage profond est une façon de travailler sans risque.",
+      "correctOptionId": "false",
+      "explanation": "Les bibliothèques d'apprentissage profond fixent des versions précises de CUDA et de NumPy : mélanger des projets dans un même environnement peut casser un modèle qui fonctionnait. Un projet, un environnement."
+    },
+    {
+      "id": "s3-attributes",
+      "section": 3,
+      "prompt": "Dans la classe `Model`, que sont `self.name`, `self.layers` et `self.trained` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des attributs qui contiennent les données de l'objet"
+        },
+        {
+          "id": "b",
+          "label": "Des méthodes qui décrivent le comportement de l'objet"
+        },
+        {
+          "id": "c",
+          "label": "Des modules importés par la classe"
+        },
+        {
+          "id": "d",
+          "label": "Des paramètres de la méthode `train`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Une classe regroupe les données dans des attributs et le comportement dans des méthodes ; les valeurs stockées sur `self` sont les attributs de chaque objet."
+    },
+    {
+      "id": "s3-many-objects",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Plusieurs objets peuvent être créés à partir de la même classe, chacun avec ses propres valeurs d'attributs.",
+      "correctOptionId": "true",
+      "explanation": "Une classe est l'emporte-pièce et chaque objet est un biscuit : chaque instance garde ses propres valeurs, comme son `name`."
+    }
+  ]
+}

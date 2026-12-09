@@ -1,0 +1,299 @@
+{
+  "courseId": "dl-cnn",
+  "questions": [
+    {
+      "id": "why",
+      "prompt": "Pourquoi les convolutions conviennent-elles bien aux images ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elles ignorent où apparaît un motif en aplatissant d'abord l'image"
+        },
+        {
+          "id": "b",
+          "label": "Elles partagent leurs poids et détectent des motifs locaux partout"
+        },
+        {
+          "id": "c",
+          "label": "Elles relient chaque pixel à chaque neurone de la couche suivante"
+        },
+        {
+          "id": "d",
+          "label": "Elles demandent moins d'images d'entraînement que tout autre modèle"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Un petit filtre glisse sur l'image : le même motif est donc détecté partout.",
+      "section": 1
+    },
+    {
+      "id": "pooling",
+      "prompt": "Que fait le max pooling ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il double la résolution de chaque carte de caractéristiques par interpolation"
+        },
+        {
+          "id": "b",
+          "label": "Il garde la plus grande valeur de chaque région, ce qui réduit la taille"
+        },
+        {
+          "id": "c",
+          "label": "Il ajoute un biais appris à chaque pixel de la carte de caractéristiques"
+        },
+        {
+          "id": "d",
+          "label": "Il choisit le filtre au poids le plus élevé et abandonne les autres"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le pooling sous-échantillonne les cartes de caractéristiques.",
+      "section": 3
+    },
+    {
+      "id": "filter",
+      "prompt": "Un filtre de convolution est :",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une petite matrice de poids appris"
+        },
+        {
+          "id": "b",
+          "label": "Un détecteur de contours fixe choisi à la main avant l'entraînement"
+        },
+        {
+          "id": "c",
+          "label": "La couche qui produit les probabilités des classes"
+        },
+        {
+          "id": "d",
+          "label": "Un recadrage aléatoire appliqué pour augmenter les données"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Ses poids sont appris pendant l'entraînement.",
+      "section": 1
+    },
+    {
+      "id": "transfer",
+      "prompt": "Qu'est-ce que l'apprentissage par transfert ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Réentraîner le même modèle à partir de poids aléatoires sur plus de données"
+        },
+        {
+          "id": "b",
+          "label": "Réutiliser un modèle pré-entraîné sur un grand jeu de données"
+        },
+        {
+          "id": "c",
+          "label": "Copier les données d'entraînement sur un serveur plus rapide"
+        },
+        {
+          "id": "d",
+          "label": "Faire la moyenne des prédictions de plusieurs modèles indépendants"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Un modèle pré-entraîné est adapté à une nouvelle tâche avec moins de données.",
+      "section": 4
+    },
+    {
+      "id": "size",
+      "prompt": "Quelle est la largeur de sortie d'une convolution sur une entrée de 32 pixels de large, avec un noyau 5 x 5, sans remplissage et avec un pas de 1 ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "32"
+        },
+        {
+          "id": "b",
+          "label": "28"
+        },
+        {
+          "id": "c",
+          "label": "27"
+        },
+        {
+          "id": "d",
+          "label": "30"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La formule donne `(32 - 5 + 0) / 1 + 1 = 28`. Garder une largeur de 32 demanderait un remplissage de 2 de chaque côté.",
+      "section": 2
+    },
+    {
+      "id": "params",
+      "prompt": "Combien de paramètres possède `nn.Conv2d(3, 16, 3)`, biais compris ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "448"
+        },
+        {
+          "id": "b",
+          "label": "432"
+        },
+        {
+          "id": "c",
+          "label": "144"
+        },
+        {
+          "id": "d",
+          "label": "Cela dépend de la taille de l'image d'entrée"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Chacun des 16 noyaux a 3 x 3 x 3 = 27 poids plus un biais, soit 16 x 28 = 448. Grâce au partage des poids, ce nombre ne dépend pas de la taille de l'image.",
+      "section": 2
+    },
+    {
+      "id": "skip",
+      "prompt": "Pourquoi les connexions résiduelles aident-elles ResNet à entraîner des réseaux de plus de 100 couches ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elles sautent au hasard la moitié des couches à chaque étape d'entraînement pour gagner du temps"
+        },
+        {
+          "id": "b",
+          "label": "Elles remplacent chaque convolution par une opération de pooling moins coûteuse"
+        },
+        {
+          "id": "c",
+          "label": "Elles copient les poids des premières couches dans les couches plus profondes"
+        },
+        {
+          "id": "d",
+          "label": "Ajouter l'entrée à la sortie du bloc laisse les gradients remonter facilement"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Avec une sortie F(x) + x, le gradient a un chemin direct à travers l'addition : il ne s'évanouit donc pas sur de nombreuses couches. Chaque bloc n'a qu'à apprendre une correction de son entrée.",
+      "section": 3
+    },
+    {
+      "id": "augment",
+      "prompt": "Pourquoi l'augmentation de données aléatoire ne doit-elle être appliquée qu'au jeu d'entraînement ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les images augmentées ne peuvent plus passer dans un réseau pré-entraîné sur ImageNet"
+        },
+        {
+          "id": "b",
+          "label": "Le jeu de test est trop petit pour calculer des recadrages aléatoires"
+        },
+        {
+          "id": "c",
+          "label": "Des modifications aléatoires des images de test rendraient la performance mesurée bruitée"
+        },
+        {
+          "id": "d",
+          "label": "Augmenter le jeu de test ferait fuiter ses étiquettes dans les données d'entraînement"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'augmentation crée de nouvelles variantes d'entraînement pour réduire le surapprentissage. Le jeu de test doit rester fixe pour que le score mesure le modèle sur de vraies images, inchangées.",
+      "section": 4
+    },
+    {
+      "id": "weight-sharing",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on le fait de réutiliser les mêmes poids du noyau à chaque position de l'image ?",
+      "acceptedAnswers": [
+        "partage des poids",
+        "le partage des poids",
+        "partage de poids",
+        "partage des paramètres",
+        "weight sharing",
+        "parameter sharing"
+      ],
+      "explanation": "Comme un seul petit noyau glisse sur toute l'image, une couche de convolution a le même nombre de paramètres quelle que soit la taille de l'image.",
+      "section": 2
+    },
+    {
+      "id": "receptive-field",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle la région de l'entrée que regarde un seul neurone d'un réseau convolutif ?",
+      "acceptedAnswers": [
+        "champ récepteur",
+        "le champ récepteur",
+        "champs récepteurs",
+        "receptive field",
+        "receptive fields"
+      ],
+      "explanation": "Chaque neurone ne voit d'abord qu'une petite zone ; à mesure que les couches s'empilent, le champ récepteur grandit jusqu'à ce que les couches profondes réagissent à des objets entiers.",
+      "section": 1
+    },
+    {
+      "id": "tf-pooling-weights",
+      "type": "TRUE_FALSE",
+      "prompt": "Une couche de max pooling n'a aucun poids à apprendre.",
+      "correctOptionId": "true",
+      "explanation": "Le max pooling ne garde que la plus grande valeur de chaque fenêtre : il n'y a donc rien à entraîner ; il réduit les cartes de caractéristiques.",
+      "section": 3
+    },
+    {
+      "id": "tf-stacked-receptive-field",
+      "type": "TRUE_FALSE",
+      "prompt": "Empiler deux convolutions 3 x 3 donne un champ récepteur plus petit qu'une seule convolution 3 x 3.",
+      "correctOptionId": "false",
+      "explanation": "Chaque couche élargit la vue : deux convolutions 3 x 3 empilées voient une région 5 x 5 de l'entrée, avec moins de poids qu'un noyau 5 x 5.",
+      "section": 1
+    },
+    {
+      "id": "padding",
+      "prompt": "Quel remplissage garde la sortie d'une convolution 3 x 3 de pas 1 à la même taille que son entrée ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un remplissage de 0"
+        },
+        {
+          "id": "b",
+          "label": "Un remplissage de 1"
+        },
+        {
+          "id": "c",
+          "label": "Un remplissage de 3"
+        },
+        {
+          "id": "d",
+          "label": "Un remplissage de 2 sur le côté gauche de l'image seulement"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Avec un noyau de 3, un remplissage de 1 et un pas de 1, la largeur de sortie vaut `(W - 3 + 2) / 1 + 1 = W`.",
+      "section": 2
+    },
+    {
+      "id": "tf-normalise-channels",
+      "type": "TRUE_FALSE",
+      "prompt": "Les images d'entrée sont généralement normalisées avec la moyenne et l'écart type de chaque canal de couleur du jeu de données.",
+      "correctOptionId": "true",
+      "explanation": "Soustraire la moyenne du canal et diviser par son écart type met toutes les entrées à une échelle comparable, ce qui stabilise l'entraînement.",
+      "section": 4
+    },
+    {
+      "id": "cross-entropy",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle fonction de perte entraîne un classifieur d'images qui produit un logit par classe ?",
+      "acceptedAnswers": [
+        "entropie croisée",
+        "l'entropie croisée",
+        "perte d'entropie croisée",
+        "entropie croisée catégorielle",
+        "cross-entropy",
+        "cross-entropy loss",
+        "categorical cross-entropy"
+      ],
+      "explanation": "L'entropie croisée compare le softmax des logits à la vraie classe et pénalise fortement les erreurs commises avec assurance.",
+      "section": 4
+    }
+  ]
+}

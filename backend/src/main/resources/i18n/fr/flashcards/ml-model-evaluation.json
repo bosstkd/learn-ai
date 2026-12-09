@@ -1,0 +1,29 @@
+{
+  "courseId": "ml-model-evaluation",
+  "cards": [
+    {
+      "id": "overfitting-signs",
+      "front": "Quel couple d'erreurs est le signe typique du surapprentissage ?",
+      "back": "Une erreur d'entraînement faible et une erreur de test élevée",
+      "explanation": "Le modèle a mémorisé le bruit du jeu d'entraînement au lieu d'un motif qui se généralise."
+    },
+    {
+      "id": "validation-set",
+      "front": "Quel sous-ensemble sert à comparer des modèles et à régler les hyperparamètres ?",
+      "back": "Le jeu de validation",
+      "explanation": "On ne touche au jeu de test qu'une seule fois, tout à la fin, pour rapporter le score final."
+    },
+    {
+      "id": "grouped-rows",
+      "front": "Où doivent aller les lignes d'un même patient ou utilisateur lors du découpage des données ?",
+      "back": "Toutes dans le même sous-ensemble",
+      "explanation": "Sinon, le modèle voit cette personne pendant l'entraînement et le score est trop optimiste ; `GroupKFold` garde les groupes ensemble."
+    },
+    {
+      "id": "precision-cost",
+      "front": "Quand la précision compte-t-elle le plus ?",
+      "back": "Quand les fausses alertes coûtent cher",
+      "explanation": "La précision vaut $TP / (TP + FP)$ : parmi les éléments signalés positifs, la part qui l'est vraiment."
+    }
+  ]
+}

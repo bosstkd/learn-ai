@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-fine-tuning",
+  "questions": [
+    {
+      "id": "s1-ladder-first-step",
+      "section": 1,
+      "prompt": "Sur l'échelle décrite dans la leçon, quelle approche faut-il essayer en premier ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'affinage"
+        },
+        {
+          "id": "b",
+          "label": "La génération augmentée par récupération"
+        },
+        {
+          "id": "c",
+          "label": "Le prompt engineering"
+        },
+        {
+          "id": "d",
+          "label": "Le pré-entraînement d'un nouveau modèle"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Le prompt engineering est bon marché et rapide à itérer : on l'essaie d'abord et on ne passe au RAG ou à l'affinage que si la qualité reste insuffisante."
+    },
+    {
+      "id": "s1-small-model-narrow-task",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Sur une tâche étroite et répétitive, un petit modèle affiné peut égaler un grand modèle généraliste pour une fraction du coût.",
+      "correctOptionId": "true",
+      "explanation": "Les tâches de classification ou d'extraction sont de bonnes raisons d'affiner : un petit modèle peut atteindre une qualité proche avec un coût et une latence plus faibles."
+    },
+    {
+      "id": "s2-review-synthetic",
+      "section": 2,
+      "prompt": "Pourquoi faut-il relire à la main les données d'entraînement synthétiques produites par un modèle plus grand ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elles sont toujours enregistrées dans un format que l'outil d'entraînement refuse"
+        },
+        {
+          "id": "b",
+          "label": "Elles héritent des erreurs et des biais de leur générateur"
+        },
+        {
+          "id": "c",
+          "label": "Elles ne peuvent pas être écrites au format conversation"
+        },
+        {
+          "id": "d",
+          "label": "Elles ne peuvent contenir aucun cas limite issu de la production"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les données synthétiques peuvent amorcer un jeu de données, mais elles recopient les erreurs et les biais du modèle qui les a produites : il faut donc en vérifier un échantillon."
+    },
+    {
+      "id": "s2-reuse-test-set",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Les exemples du jeu de test mis de côté peuvent servir à l'entraînement une fois la première évaluation terminée.",
+      "correctOptionId": "false",
+      "explanation": "Le jeu de test mis de côté ne doit jamais servir à l'entraînement, sinon il ne peut plus mesurer le vrai progrès."
+    },
+    {
+      "id": "s3-full-memory",
+      "section": 3,
+      "prompt": "En plus des poids eux-mêmes, pour quoi l'affinage complet a-t-il besoin de mémoire GPU ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les gradients et les états de l'optimiseur"
+        },
+        {
+          "id": "b",
+          "label": "Les fichiers du tokeniseur et du vocabulaire"
+        },
+        {
+          "id": "c",
+          "label": "Les fichiers d'adaptateur et leurs copies"
+        },
+        {
+          "id": "d",
+          "label": "Les fragments récupérés et leurs citations"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "L'affinage complet met à jour chaque poids : il doit donc garder en mémoire les poids, leurs gradients et les états de l'optimiseur."
+    },
+    {
+      "id": "s3-few-epochs",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "L'affinage ne dure couramment que 1 à 3 époques sur les données d'entraînement.",
+      "correctOptionId": "true",
+      "explanation": "La leçon range le nombre d'époques, souvent 1 à 3, parmi les principaux hyperparamètres, avec un petit taux d'apprentissage."
+    },
+    {
+      "id": "s4-preference-pairs",
+      "section": 4,
+      "prompt": "Sur quoi s'entraînent les méthodes d'ajustement par préférences comme l'optimisation directe des préférences ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des réponses isolées accompagnées d'une note chiffrée"
+        },
+        {
+          "id": "b",
+          "label": "Du texte brut du web sans aucune étiquette"
+        },
+        {
+          "id": "c",
+          "label": "Des paires formées d'une réponse préférée et d'une réponse rejetée"
+        },
+        {
+          "id": "d",
+          "label": "Des documents récupérés dans une base de données vectorielle"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'ajustement par préférences va au-delà du SFT en apprenant à partir de paires formées d'une réponse préférée et d'une réponse rejetée, pour affiner le ton ou la sécurité."
+    },
+    {
+      "id": "s4-never-retrain",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Un modèle affiné en production n'a jamais besoin d'être réentraîné, même quand son modèle de base change.",
+      "correctOptionId": "false",
+      "explanation": "Il faut prévoir de réentraîner quand le modèle de base ou la tâche change, et versionner le jeu de données, la configuration et les poids ou l'adaptateur."
+    }
+  ]
+}

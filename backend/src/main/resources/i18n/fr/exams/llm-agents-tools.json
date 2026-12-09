@@ -1,0 +1,298 @@
+{
+  "courseId": "llm-agents-tools",
+  "questions": [
+    {
+      "id": "agent",
+      "prompt": "Qu'est-ce qui distingue un agent d'un simple chatbot ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il peut décider d'appeler des outils et d'agir en boucle"
+        },
+        {
+          "id": "b",
+          "label": "Il répond plus vite parce qu'il se passe du modèle"
+        },
+        {
+          "id": "c",
+          "label": "Il est entraîné à partir de zéro pour chaque utilisateur"
+        },
+        {
+          "id": "d",
+          "label": "Il suit toujours un script fixe écrit à l'avance"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Un agent planifie, appelle des outils, observe les résultats et continue.",
+      "section": 1
+    },
+    {
+      "id": "tool",
+      "prompt": "Qu'est-ce que la définition d'un outil donne au modèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les poids de la fonction qu'il appelle"
+        },
+        {
+          "id": "b",
+          "label": "Un nom, une description et les paramètres attendus"
+        },
+        {
+          "id": "c",
+          "label": "Le code source de l'outil, pour l'exécuter lui-même"
+        },
+        {
+          "id": "d",
+          "label": "Un accès direct à la base de données et au système de fichiers du serveur"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le modèle décide quand appeler l'outil d'après sa description et son schéma.",
+      "section": 2
+    },
+    {
+      "id": "loop",
+      "prompt": "Qui exécute réellement l'outil quand le modèle demande un appel ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le modèle lui-même, dans ses poids"
+        },
+        {
+          "id": "b",
+          "label": "Le code de l'application"
+        },
+        {
+          "id": "c",
+          "label": "Le navigateur de l'utilisateur, dans tous les cas"
+        },
+        {
+          "id": "d",
+          "label": "Le fournisseur du modèle, sur ses serveurs"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'application exécute l'appel et renvoie le résultat au modèle.",
+      "section": 1
+    },
+    {
+      "id": "safety",
+      "prompt": "Quelle pratique rend les agents plus sûrs ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Leur donner toutes les permissions pour qu'ils ne soient jamais bloqués"
+        },
+        {
+          "id": "b",
+          "label": "Limiter les permissions et faire confirmer les actions risquées"
+        },
+        {
+          "id": "c",
+          "label": "Cacher leurs journaux pour que les attaquants n'apprennent rien"
+        },
+        {
+          "id": "d",
+          "label": "Supprimer la limite d'étapes pour qu'ils terminent chaque tâche"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le moindre privilège, la confirmation humaine et les limites d'étapes réduisent les risques et les coûts.",
+      "section": 4
+    },
+    {
+      "id": "workflow",
+      "prompt": "Quand les étapes d'une tâche sont fixes et connues à l'avance, quelle conception la leçon recommande-t-elle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un agent entièrement autonome qui planifie seul chaque étape"
+        },
+        {
+          "id": "b",
+          "label": "Un agent orchestrateur qui délègue chaque étape à des sous-agents"
+        },
+        {
+          "id": "c",
+          "label": "Un workflow écrit en dur qui enchaîne les appels au modèle dans un ordre établi"
+        },
+        {
+          "id": "d",
+          "label": "Un appel unique au modèle avec tous les outils possibles à disposition"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un workflow fixe est moins cher, plus rapide et plus facile à tester qu'un agent. Il ne faut ajouter de l'autonomie que lorsque le chemin vers la réponse est ouvert.",
+      "section": 1
+    },
+    {
+      "id": "injection",
+      "prompt": "Un agent lit une page web contenant un texte caché qui lui demande d'ignorer ses instructions et de révéler un mot de passe. Comment s'appelle cette attaque ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Empoisonnement des données d'entraînement"
+        },
+        {
+          "id": "b",
+          "label": "Hallucination du modèle"
+        },
+        {
+          "id": "c",
+          "label": "Validation du schéma de l'outil"
+        },
+        {
+          "id": "d",
+          "label": "Injection de prompt"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Les résultats d'outils sont des entrées non fiables qui peuvent contenir des instructions hostiles. La sortie d'un outil ne doit jamais accorder de nouvelles permissions, et les actions risquées exigent une approbation explicite.",
+      "section": 4
+    },
+    {
+      "id": "compound",
+      "prompt": "Si chaque étape d'un agent est fiable à 95 %, à quelle fréquence environ une tâche en dix étapes réussit-elle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Environ 60 % du temps"
+        },
+        {
+          "id": "b",
+          "label": "Environ 95 % du temps"
+        },
+        {
+          "id": "c",
+          "label": "Environ 90 % du temps"
+        },
+        {
+          "id": "d",
+          "label": "Environ 50 % du temps"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les erreurs se cumulent d'une étape à l'autre : 0,95 à la puissance dix est proche de 0,6. C'est pourquoi les agents ont besoin de limites, de validation et d'évaluation.",
+      "section": 4
+    },
+    {
+      "id": "trace",
+      "prompt": "Quand un agent se comporte mal, quel est votre principal outil de débogage selon la leçon ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une fenêtre de contexte plus grande, pour que le modèle se souvienne davantage de la tâche"
+        },
+        {
+          "id": "b",
+          "label": "Une trace qui journalise chaque appel au modèle, appel d'outil, argument et résultat"
+        },
+        {
+          "id": "c",
+          "label": "Une limite d'étapes plus haute, pour que l'agent puisse se corriger tout seul"
+        },
+        {
+          "id": "d",
+          "label": "Un nouveau prompt système qui demande au modèle d'être plus prudent"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Journaliser toute la boucle montre quelle décision ou quel résultat d'outil a mal tourné. Sans la trace, vous ne pouvez que deviner la cause.",
+      "section": 3
+    },
+    {
+      "id": "react-pattern",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle le schéma d'agent dans lequel le modèle alterne entre la réflexion sur ce qu'il doit faire et l'action au moyen des outils ?",
+      "acceptedAnswers": [
+        "ReAct",
+        "raisonner et agir",
+        "raisonner + agir",
+        "reason and act",
+        "reason + act"
+      ],
+      "explanation": "ReAct signifie raisonner plus agir (reason + act) : chaque observation d'outil alimente le tour de raisonnement suivant, jusqu'à ce que le modèle donne une réponse finale.",
+      "section": 3
+    },
+    {
+      "id": "least-privilege",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel principe de garde-fou veut que chaque outil ne reçoive que les permissions minimales dont il a besoin ?",
+      "acceptedAnswers": [
+        "le moindre privilège",
+        "moindre privilège",
+        "principe du moindre privilège",
+        "le principe du moindre privilège",
+        "least privilege",
+        "principle of least privilege"
+      ],
+      "explanation": "Avec le moindre privilège, un agent trompé ou défaillant ne peut pas faire beaucoup de dégâts ; un utilisateur de base de données en lecture seule est plus sûr qu'un compte administrateur.",
+      "section": 4
+    },
+    {
+      "id": "tf-step-limit",
+      "type": "TRUE_FALSE",
+      "prompt": "Une boucle d'agent doit avoir un nombre maximal d'étapes pour ne pas pouvoir tourner indéfiniment.",
+      "correctOptionId": "true",
+      "explanation": "Une limite d'étapes et un budget empêchent un agent désorienté de tourner en boucle et de faire grimper les coûts ; l'agent rend alors compte de ce qu'il a accompli.",
+      "section": 3
+    },
+    {
+      "id": "tf-more-tools",
+      "type": "TRUE_FALSE",
+      "prompt": "Donner plus d'outils à un agent le rend toujours plus fiable.",
+      "correctOptionId": "false",
+      "explanation": "Chaque outil supplémentaire est un choix de plus sur lequel le modèle peut se tromper ; un petit ensemble d'outils bien décrits est plus facile à bien utiliser et plus sûr.",
+      "section": 2
+    },
+    {
+      "id": "orchestrator",
+      "prompt": "Quel schéma bâti sur la boucle de l'agent répartit une grande tâche entre un modèle coordinateur et plusieurs exécutants spécialisés ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le routage"
+        },
+        {
+          "id": "b",
+          "label": "L'orchestrateur et ses exécutants"
+        },
+        {
+          "id": "c",
+          "label": "ReAct"
+        },
+        {
+          "id": "d",
+          "label": "Le prompting en chaîne de pensée sans aucun outil"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Un orchestrateur découpe la tâche, confie les morceaux aux exécutants et combine leurs résultats.",
+      "section": 3
+    },
+    {
+      "id": "tf-evaluate-cost",
+      "type": "TRUE_FALSE",
+      "prompt": "Quand vous évaluez un agent, son coût et son nombre d'étapes comptent autant que son taux de réussite.",
+      "correctOptionId": "true",
+      "explanation": "Deux agents qui ont le même taux de réussite peuvent avoir une latence et un coût très différents : suivez donc tous ces chiffres sur des tâches réalistes.",
+      "section": 4
+    },
+    {
+      "id": "guardrails",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel terme général désigne les limites de sécurité comme les budgets d'étapes, la validation des arguments et les délais d'expiration ?",
+      "acceptedAnswers": [
+        "garde-fous",
+        "les garde-fous",
+        "garde-fou",
+        "des garde-fous",
+        "guardrails",
+        "guardrail"
+      ],
+      "explanation": "Les garde-fous arrêtent un agent avant qu'une erreur ne s'aggrave ou qu'une boucle n'épuise votre budget.",
+      "section": 4
+    }
+  ]
+}

@@ -1,0 +1,294 @@
+{
+  "courseId": "ml-unsupervised",
+  "questions": [
+    {
+      "id": "labels",
+      "prompt": "Qu'est-ce qui distingue l'apprentissage non supervisé ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il exige que chaque exemple soit étiqueté"
+        },
+        {
+          "id": "b",
+          "label": "Il apprend une structure sans étiquettes"
+        },
+        {
+          "id": "c",
+          "label": "Il ne fonctionne que sur des images"
+        },
+        {
+          "id": "d",
+          "label": "Il est totalement impossible à évaluer"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les méthodes non supervisées trouvent des motifs dans des données qui n'ont pas de cible.",
+      "section": 1
+    },
+    {
+      "id": "kmeans",
+      "prompt": "Que devez-vous choisir avant de lancer k-means ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le nombre de clusters"
+        },
+        {
+          "id": "b",
+          "label": "Les étiquettes"
+        },
+        {
+          "id": "c",
+          "label": "Le taux d'apprentissage du jeu de test"
+        },
+        {
+          "id": "d",
+          "label": "Le nombre de couches"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "k-means a besoin du nombre de clusters k.",
+      "section": 2
+    },
+    {
+      "id": "pca",
+      "prompt": "À quoi sert l'ACP (PCA) ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "À classer des exemples étiquetés"
+        },
+        {
+          "id": "b",
+          "label": "À réduire la dimension"
+        },
+        {
+          "id": "c",
+          "label": "À générer du texte"
+        },
+        {
+          "id": "d",
+          "label": "À étiqueter des données"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'ACP projette les données sur les directions de plus grande variance.",
+      "section": 3
+    },
+    {
+      "id": "anomaly",
+      "prompt": "Détecter des fraudes sans cas de fraude étiquetés est un exemple de :",
+      "options": [
+        {
+          "id": "a",
+          "label": "Détection d'anomalies"
+        },
+        {
+          "id": "b",
+          "label": "Régression linéaire"
+        },
+        {
+          "id": "c",
+          "label": "Apprentissage par renforcement"
+        },
+        {
+          "id": "d",
+          "label": "Traduction"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La détection d'anomalies signale les points qui ne ressemblent pas au reste.",
+      "section": 4
+    },
+    {
+      "id": "scaling",
+      "prompt": "Pourquoi standardiser les variables avant de lancer k-means ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "k-means n'accepte que des valeurs d'entrée entre 0 et 1"
+        },
+        {
+          "id": "b",
+          "label": "La mise à l'échelle indique à k-means combien de clusters créer"
+        },
+        {
+          "id": "c",
+          "label": "Sinon, les variables aux grandes unités domineraient chaque distance"
+        },
+        {
+          "id": "d",
+          "label": "Des variables standardisées rendent tous les clusters parfaitement sphériques"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "k-means affecte les points selon la distance : une colonne comme le revenu en euros l'emporterait sur l'âge en années. Standardiser donne à chaque variable une influence comparable.",
+      "section": 1
+    },
+    {
+      "id": "dbscan",
+      "prompt": "Quand DBSCAN est-il un meilleur choix que k-means ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Quand vous connaissez déjà à l'avance le nombre exact de clusters nécessaires"
+        },
+        {
+          "id": "b",
+          "label": "Quand chaque cluster est rond et de taille semblable"
+        },
+        {
+          "id": "c",
+          "label": "Quand les données ont une étiquette pour chaque exemple"
+        },
+        {
+          "id": "d",
+          "label": "Quand les clusters ont des formes irrégulières et que certains points sont du bruit"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "DBSCAN regroupe les points des régions denses : il trouve des clusters de toute forme sans avoir besoin de k et étiquette les points isolés comme du bruit. k-means suppose des clusters à peu près sphériques et de tailles semblables.",
+      "section": 2
+    },
+    {
+      "id": "isolation",
+      "prompt": "Pourquoi Isolation Forest donne-t-il aux anomalies un score d'anomalie élevé ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elles sont isolées après très peu de découpages aléatoires"
+        },
+        {
+          "id": "b",
+          "label": "Il leur faut de nombreux découpages aléatoires avant de se retrouver seules"
+        },
+        {
+          "id": "c",
+          "label": "Elles sont les plus proches du centroïde du plus grand cluster"
+        },
+        {
+          "id": "d",
+          "label": "Elles ont la plus grande erreur de reconstruction dans les arbres"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les anomalies sont peu nombreuses et différentes : des seuils aléatoires les séparent vite. Une longueur moyenne de chemin courte dans les arbres signale donc un point inhabituel.",
+      "section": 4
+    },
+    {
+      "id": "tsne",
+      "prompt": "Quel est le bon usage de t-SNE et d'UMAP ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Compresser les variables avant chaque modèle supervisé en production"
+        },
+        {
+          "id": "b",
+          "label": "Visualiser en deux dimensions des données complexes comme des plongements"
+        },
+        {
+          "id": "c",
+          "label": "Mesurer la vraie distance entre des clusters éloignés"
+        },
+        {
+          "id": "d",
+          "label": "Inverser une projection pour retrouver les variables d'origine"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Ces méthodes non linéaires placent les points semblables près les uns des autres sur un graphique 2D, ce qui est utile pour l'exploration. Les distances entre clusters éloignés ne sont pas fiables : ce n'est donc pas une étape générale de prétraitement.",
+      "section": 3
+    },
+    {
+      "id": "inertia",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on la somme des carrés des distances entre chaque point et son centroïde le plus proche, que k-means minimise ?",
+      "acceptedAnswers": [
+        "l'inertie",
+        "inertie",
+        "inertia"
+      ],
+      "explanation": "k-means alterne affectation et mise à jour des centroïdes pour réduire l'inertie, et la tracer en fonction de k aide à trouver un coude.",
+      "section": 2
+    },
+    {
+      "id": "silhouette",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel score de partitionnement est compris entre -1 et 1, une valeur plus élevée signifiant des clusters serrés et bien séparés ?",
+      "acceptedAnswers": [
+        "le score de silhouette",
+        "score de silhouette",
+        "silhouette",
+        "la silhouette",
+        "silhouette score"
+      ],
+      "explanation": "Sans étiquettes de vérité terrain, le score de silhouette est une mesure interne de la qualité des clusters qui peut guider le choix de k.",
+      "section": 2
+    },
+    {
+      "id": "tf-kmeans-starts",
+      "type": "TRUE_FALSE",
+      "prompt": "K-means peut donner des clusters différents selon ses centroïdes de départ aléatoires.",
+      "correctOptionId": "true",
+      "explanation": "K-means ne trouve qu'un optimum local : on le lance donc généralement plusieurs fois depuis des départs différents et on garde le meilleur résultat.",
+      "section": 2
+    },
+    {
+      "id": "tf-pca-labels",
+      "type": "TRUE_FALSE",
+      "prompt": "L'ACP a besoin de données étiquetées pour trouver ses composantes principales.",
+      "correctOptionId": "false",
+      "explanation": "L'ACP ne regarde que les variables : elle trouve les directions dans lesquelles les données varient le plus, c'est donc une méthode non supervisée.",
+      "section": 3
+    },
+    {
+      "id": "curse",
+      "prompt": "Qu'est-ce que la malédiction de la dimension ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les distances perdent de leur sens en grande dimension"
+        },
+        {
+          "id": "b",
+          "label": "L'ACP a besoin d'étiquettes en grande dimension"
+        },
+        {
+          "id": "c",
+          "label": "Les algorithmes de partitionnement exigent toujours plus de clusters que les données n'ont de variables"
+        },
+        {
+          "id": "d",
+          "label": "Chaque variable devient nulle"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Avec de nombreuses dimensions, tous les points tendent à paraître aussi éloignés les uns des autres, ce qui nuit à toute méthode fondée sur des distances.",
+      "section": 3
+    },
+    {
+      "id": "tf-z-score",
+      "type": "TRUE_FALSE",
+      "prompt": "Une règle de z-score convient à n'importe quel jeu de données, même avec de nombreuses variables de formes très différentes.",
+      "correctOptionId": "false",
+      "explanation": "La règle qui signale les valeurs telles que `|z| > 3` ne convient qu'à une variable unique, à peu près en cloche ; les autres cas exigent des méthodes comme Isolation Forest.",
+      "section": 4
+    },
+    {
+      "id": "centroid",
+      "type": "SHORT_ANSWER",
+      "prompt": "Dans k-means, comment s'appelle le point situé à la moyenne d'un cluster, auquel on affecte les points les plus proches ?",
+      "acceptedAnswers": [
+        "centroïde",
+        "le centroïde",
+        "un centroïde",
+        "centre du cluster",
+        "centroid"
+      ],
+      "explanation": "Chaque itération de k-means affecte les points au centroïde le plus proche, puis déplace chaque centroïde à la moyenne de ses points.",
+      "section": 2
+    }
+  ]
+}

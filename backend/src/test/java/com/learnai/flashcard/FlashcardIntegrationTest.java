@@ -511,7 +511,9 @@ class FlashcardIntegrationTest {
 
     private AuthoredFlashcards shippedAuthored() {
         try {
-            return new AuthoredFlashcards(objectMapper, resolver, exams, "classpath*:flashcards/*.json");
+            // story #131 : avec leurs traductions livrées, comme le seeder de l'application
+            return new AuthoredFlashcards(objectMapper, resolver, exams, "classpath*:flashcards/*.json",
+                    new com.learnai.i18n.ContentTranslations(resolver, "classpath*:i18n/fr"));
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

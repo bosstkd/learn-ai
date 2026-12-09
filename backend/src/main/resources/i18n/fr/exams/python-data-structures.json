@@ -1,0 +1,292 @@
+{
+  "courseId": "python-data-structures",
+  "questions": [
+    {
+      "id": "tuple",
+      "prompt": "Quelle est la principale différence entre une liste et un tuple ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un tuple est immuable"
+        },
+        {
+          "id": "b",
+          "label": "Une liste ne peut pas contenir de nombres"
+        },
+        {
+          "id": "c",
+          "label": "Un tuple est toujours trié"
+        },
+        {
+          "id": "d",
+          "label": "Il n'y a aucune différence"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les tuples ne peuvent pas être modifiés après leur création, les listes si.",
+      "section": 1
+    },
+    {
+      "id": "dict",
+      "prompt": "Comment lire la valeur stockée sous la clé 'name' dans un dictionnaire d ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "d.name"
+        },
+        {
+          "id": "b",
+          "label": "d['name']"
+        },
+        {
+          "id": "c",
+          "label": "d.get[name]"
+        },
+        {
+          "id": "d",
+          "label": "d[0]"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "On lit les valeurs d'un dictionnaire avec des crochets et la clé.",
+      "section": 2
+    },
+    {
+      "id": "set",
+      "prompt": "Quelle structure supprime automatiquement les doublons ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "list"
+        },
+        {
+          "id": "b",
+          "label": "tuple"
+        },
+        {
+          "id": "c",
+          "label": "set"
+        },
+        {
+          "id": "d",
+          "label": "str"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un ensemble (set) ne garde chaque élément qu'une seule fois.",
+      "section": 2
+    },
+    {
+      "id": "comprehension",
+      "prompt": "Que renvoie [x * 2 for x in [1, 2, 3]] ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[1, 2, 3, 1, 2, 3]"
+        },
+        {
+          "id": "b",
+          "label": "[2, 4, 6]"
+        },
+        {
+          "id": "c",
+          "label": "6"
+        },
+        {
+          "id": "d",
+          "label": "[3, 4, 5]"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Une compréhension de liste applique l'expression à chaque élément.",
+      "section": 3
+    },
+    {
+      "id": "slicing",
+      "prompt": "Si `scores = [0.75, 0.84, 0.92, 0.88]`, que renvoie `scores[1:3]` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`[0.75, 0.84, 0.92]`"
+        },
+        {
+          "id": "b",
+          "label": "`[0.84, 0.92, 0.88]`"
+        },
+        {
+          "id": "c",
+          "label": "`[0.84, 0.92]`"
+        },
+        {
+          "id": "d",
+          "label": "`[0.92, 0.88]`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Une tranche commence à l'indice `1` et s'arrête avant l'indice `3` : elle garde donc les éléments aux positions 1 et 2.",
+      "section": 1
+    },
+    {
+      "id": "get-default",
+      "prompt": "Que renvoie `config.get('lr', 0.01)` quand la clé `'lr'` est absente de `config` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`0.01`"
+        },
+        {
+          "id": "b",
+          "label": "`None`"
+        },
+        {
+          "id": "c",
+          "label": "Une `KeyError` est levée"
+        },
+        {
+          "id": "d",
+          "label": "Une chaîne vide"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le second argument de `get` est la valeur de repli ; un simple accès `config['lr']` lèverait au contraire une `KeyError`.",
+      "section": 2
+    },
+    {
+      "id": "intersection",
+      "prompt": "Avec `a = {1, 2, 3}` et `b = {2, 3, 4}`, que vaut `a & b` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`{1, 2, 3, 4}`"
+        },
+        {
+          "id": "b",
+          "label": "`{1}`"
+        },
+        {
+          "id": "c",
+          "label": "`{1, 4}`"
+        },
+        {
+          "id": "d",
+          "label": "`{2, 3}`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "L'opérateur `&` garde les valeurs présentes dans les deux ensembles ; `|` donnerait l'union et `a - b` la différence `{1}`.",
+      "section": 2
+    },
+    {
+      "id": "unpacking",
+      "prompt": "Après `height, width = (28, 32)`, quelle est la valeur de `width` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`28`"
+        },
+        {
+          "id": "b",
+          "label": "`32`"
+        },
+        {
+          "id": "c",
+          "label": "`(28, 32)`"
+        },
+        {
+          "id": "d",
+          "label": "Une `ValueError` est levée"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le déballage affecte les éléments du tuple aux noms dans l'ordre : `height` reçoit `28` et `width` reçoit `32`.",
+      "section": 1
+    },
+    {
+      "id": "len",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle fonction native renvoie le nombre d'éléments d'une liste ?",
+      "acceptedAnswers": [
+        "len",
+        "la fonction len",
+        "len()"
+      ],
+      "explanation": "`len(scores)` compte les éléments d'une liste ; elle fonctionne aussi sur les tuples, les dictionnaires et les ensembles.",
+      "section": 1
+    },
+    {
+      "id": "dict-items",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle méthode de dictionnaire permet à une boucle `for` de lire chaque clé avec sa valeur ?",
+      "acceptedAnswers": [
+        "items",
+        "dict.items",
+        "la méthode items",
+        "items()"
+      ],
+      "explanation": "`for key, value in config.items():` fournit chaque clé et sa valeur sous forme de paire, que l'on déballe dans l'en-tête de la boucle.",
+      "section": 2
+    },
+    {
+      "id": "tf-unique-keys",
+      "type": "TRUE_FALSE",
+      "prompt": "Deux entrées d'un même dictionnaire ne peuvent pas avoir la même clé.",
+      "correctOptionId": "true",
+      "explanation": "Affecter une valeur à une clé existante remplace sa valeur au lieu d'ajouter une seconde entrée.",
+      "section": 2
+    },
+    {
+      "id": "tf-index-one",
+      "type": "TRUE_FALSE",
+      "prompt": "En Python, le premier élément d'une liste a l'indice 1.",
+      "correctOptionId": "false",
+      "explanation": "L'indexation commence à 0 : `items[0]` est le premier élément et `items[-1]` le dernier.",
+      "section": 1
+    },
+    {
+      "id": "membership",
+      "prompt": "Quelle structure convient à des tests d'appartenance rapides sur une grande collection de noms d'utilisateur uniques ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une liste triée par ordre d'insertion"
+        },
+        {
+          "id": "b",
+          "label": "Un ensemble (set)"
+        },
+        {
+          "id": "c",
+          "label": "Un tuple"
+        },
+        {
+          "id": "d",
+          "label": "Un dictionnaire qui associe à chaque nom d'utilisateur la liste de tous ses anciens noms"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Un ensemble stocke des valeurs uniques et vérifie très rapidement si une valeur est présente, quelle que soit sa taille.",
+      "section": 2
+    },
+    {
+      "id": "tf-comprehension-kinds",
+      "type": "TRUE_FALSE",
+      "prompt": "La syntaxe des compréhensions peut aussi construire des ensembles et des dictionnaires, pas seulement des listes.",
+      "correctOptionId": "true",
+      "explanation": "Des accolades donnent une compréhension d'ensemble, et une paire `key: value` entre accolades donne une compréhension de dictionnaire.",
+      "section": 3
+    },
+    {
+      "id": "append",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle méthode de liste ajoute un élément à la fin d'une liste ?",
+      "acceptedAnswers": [
+        "append",
+        "list.append",
+        "la méthode append",
+        "append()"
+      ],
+      "explanation": "`scores.append(x)` modifie la liste sur place en ajoutant `x` après le dernier élément.",
+      "section": 1
+    }
+  ]
+}

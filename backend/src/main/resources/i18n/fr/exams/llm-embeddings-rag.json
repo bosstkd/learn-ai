@@ -1,0 +1,302 @@
+{
+  "courseId": "llm-embeddings-rag",
+  "questions": [
+    {
+      "id": "embedding",
+      "prompt": "Qu'est-ce qu'un plongement ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un vecteur qui représente le sens d'un texte"
+        },
+        {
+          "id": "b",
+          "label": "Une copie compressée du texte, utilisée pour gagner de la place"
+        },
+        {
+          "id": "c",
+          "label": "Un type d'index de base de données trié par ordre alphabétique"
+        },
+        {
+          "id": "d",
+          "label": "Un modèle de prompt avec des emplacements pour les données de l'utilisateur"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Des textes de sens voisin obtiennent des vecteurs proches les uns des autres.",
+      "section": 1
+    },
+    {
+      "id": "search",
+      "prompt": "Comment la recherche vectorielle trouve-t-elle les documents pertinents ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Par une correspondance exacte des mots-clés sur chaque mot de la requête"
+        },
+        {
+          "id": "b",
+          "label": "En trouvant les vecteurs les plus proches du vecteur de la requête"
+        },
+        {
+          "id": "c",
+          "label": "En triant les documents par date, du plus récent au plus ancien"
+        },
+        {
+          "id": "d",
+          "label": "En demandant au LLM de lire chaque document"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les plus proches voisins dans l'espace des plongements sont sémantiquement similaires.",
+      "section": 2
+    },
+    {
+      "id": "rag",
+      "prompt": "Qu'apporte la génération augmentée par récupération à un LLM ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Davantage de paramètres, entraînés sur les documents"
+        },
+        {
+          "id": "b",
+          "label": "Des documents pertinents récupérés au moment de la requête et placés dans le prompt"
+        },
+        {
+          "id": "c",
+          "label": "Un vocabulaire plus grand construit à partir des documents"
+        },
+        {
+          "id": "d",
+          "label": "Un second modèle qui vérifie l'orthographe de chaque réponse"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le RAG ancre la réponse dans des sources récupérées et à jour.",
+      "section": 3
+    },
+    {
+      "id": "chunk",
+      "prompt": "Pourquoi découper les documents en fragments avant l'indexation ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour récupérer des passages ciblés qui tiennent dans la fenêtre de contexte"
+        },
+        {
+          "id": "b",
+          "label": "Pour supprimer les parties des documents qui sont périmées"
+        },
+        {
+          "id": "c",
+          "label": "Pour ne plus avoir à calculer le moindre plongement"
+        },
+        {
+          "id": "d",
+          "label": "Pour traduire chaque partie des documents en anglais avant l'indexation"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Des fragments plus petits donnent une récupération plus précise et tiennent dans le prompt.",
+      "section": 3
+    },
+    {
+      "id": "same-model",
+      "prompt": "Pourquoi les plongements des documents et des requêtes doivent-ils être calculés avec le même modèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les vecteurs issus de modèles différents ne sont pas comparables entre eux"
+        },
+        {
+          "id": "b",
+          "label": "Utiliser deux modèles doublerait la taille de la base de données vectorielle"
+        },
+        {
+          "id": "c",
+          "label": "La similarité cosinus ne fonctionne que sur des vecteurs normalisés par un seul modèle"
+        },
+        {
+          "id": "d",
+          "label": "Un second modèle ferait fuiter des documents privés dans les résultats de recherche"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Chaque modèle construit son propre espace vectoriel, donc les distances entre deux espaces n'ont aucun sens. Changer de modèle oblige donc à recalculer le plongement de chaque document.",
+      "section": 1
+    },
+    {
+      "id": "ann",
+      "prompt": "Quel compromis font les index de plus proches voisins approchés comme HNSW ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ils renvoient des résultats exacts mais ont besoin d'un GPU quelle que soit l'échelle"
+        },
+        {
+          "id": "b",
+          "label": "Ils sacrifient un peu de rappel en échange d'une forte accélération"
+        },
+        {
+          "id": "c",
+          "label": "Ils économisent de la mémoire en stockant le texte sans aucun vecteur"
+        },
+        {
+          "id": "d",
+          "label": "Ils accélèrent la recherche en ignorant les filtres de métadonnées de chaque requête"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La recherche exhaustive est exacte mais trop lente pour des millions de vecteurs. HNSW parcourt un graphe à plusieurs niveaux vers les vecteurs proches, ce qui est rapide mais consomme beaucoup de mémoire.",
+      "section": 2
+    },
+    {
+      "id": "hybrid",
+      "prompt": "Pourquoi combiner la recherche vectorielle avec un score par mots-clés comme BM25 ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le score par mots-clés dispense de calculer le moindre plongement"
+        },
+        {
+          "id": "b",
+          "label": "Le score par mots-clés est nécessaire pour faire respecter les droits d'accès aux documents"
+        },
+        {
+          "id": "c",
+          "label": "BM25 réduit la mémoire utilisée par l'index vectoriel sur de très grandes collections"
+        },
+        {
+          "id": "d",
+          "label": "La recherche vectorielle seule peut manquer des correspondances exactes comme des codes produits"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Les noms rares, les messages d'erreur et les codes portent peu de sens pour un plongement mais se retrouvent facilement par mots-clés. Les deux classements sont fusionnés, puis un modèle de reclassement peut réordonner les meilleurs candidats.",
+      "section": 2
+    },
+    {
+      "id": "recall-at-k",
+      "prompt": "Que mesure la métrique recall@k dans un système RAG ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Si chaque affirmation de la réponse est étayée par les sources"
+        },
+        {
+          "id": "b",
+          "label": "Combien des k fragments ont réellement été cités dans la réponse finale"
+        },
+        {
+          "id": "c",
+          "label": "Si un fragment pertinent figure parmi les k premiers résultats récupérés"
+        },
+        {
+          "id": "d",
+          "label": "La fréquence à laquelle le modèle donne une bonne réponse dans ses k premières tentatives"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Le recall@k évalue l'étape de récupération seule, ce qui compte, car la plupart des échecs d'un RAG viennent de la récupération. Le fait que les affirmations soient étayées par les sources se mesure par la fidélité.",
+      "section": 4
+    },
+    {
+      "id": "cosine-similarity",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle mesure, fondée sur l'angle entre deux vecteurs, sert généralement à comparer des plongements ?",
+      "acceptedAnswers": [
+        "la similarité cosinus",
+        "similarité cosinus",
+        "similarité cosinusoïdale",
+        "cosinus",
+        "le cosinus",
+        "cosine similarity",
+        "cosine"
+      ],
+      "explanation": "La similarité cosinus est élevée quand deux vecteurs pointent dans des directions voisines ; pour des vecteurs normalisés à une longueur de 1, c'est simplement le produit scalaire.",
+      "section": 1
+    },
+    {
+      "id": "reranker",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle le modèle, plus lent mais plus précis, qui note chaque paire requête-document pour réordonner les meilleurs candidats d'une recherche ?",
+      "acceptedAnswers": [
+        "un modèle de reclassement",
+        "modèle de reclassement",
+        "reclasseur",
+        "reranker",
+        "re-ranker",
+        "rerankers",
+        "reranking model"
+      ],
+      "explanation": "Un modèle de reclassement est trop lent pour noter toute une collection, donc il ne réordonne que les quelques candidats renvoyés par une première recherche rapide.",
+      "section": 2
+    },
+    {
+      "id": "tf-close-meanings",
+      "type": "TRUE_FALSE",
+      "prompt": "Deux textes de sens voisin obtiennent des plongements proches l'un de l'autre.",
+      "correctOptionId": "true",
+      "explanation": "Un modèle de plongement place les textes dans un espace vectoriel où la distance reflète le sens, ce qui rend possible la recherche sémantique.",
+      "section": 1
+    },
+    {
+      "id": "tf-rag-weights",
+      "type": "TRUE_FALSE",
+      "prompt": "Le RAG modifie les poids du modèle pour qu'il retienne les documents indexés.",
+      "correctOptionId": "false",
+      "explanation": "Le RAG laisse le modèle inchangé : il récupère les fragments pertinents au moment de la question et les ajoute au prompt.",
+      "section": 3
+    },
+    {
+      "id": "answer-quality",
+      "prompt": "Quelles qualités servent à évaluer les réponses d'un système RAG, par opposition à sa récupération ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La fidélité et la pertinence"
+        },
+        {
+          "id": "b",
+          "label": "Le recall@k uniquement"
+        },
+        {
+          "id": "c",
+          "label": "Le nombre de fragments stockés dans l'index vectoriel"
+        },
+        {
+          "id": "d",
+          "label": "La taille du modèle"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La fidélité vérifie que la réponse s'en tient au contexte récupéré, et la pertinence vérifie qu'elle répond à la question.",
+      "section": 4
+    },
+    {
+      "id": "tf-hnsw-exact",
+      "type": "TRUE_FALSE",
+      "prompt": "Un index HNSW garantit les k plus proches voisins exacts de chaque requête.",
+      "correctOptionId": "false",
+      "explanation": "HNSW est un index approché : il sacrifie un peu de rappel en échange d'une forte accélération.",
+      "section": 2
+    },
+    {
+      "id": "citations",
+      "type": "SHORT_ANSWER",
+      "prompt": "Que demande un prompt RAG au modèle d'ajouter à sa réponse pour que chaque affirmation puisse être rattachée à un fragment récupéré ?",
+      "acceptedAnswers": [
+        "des citations",
+        "citations",
+        "citation",
+        "des références",
+        "références",
+        "sources",
+        "references"
+      ],
+      "explanation": "Les citations permettent aux utilisateurs de vérifier la source de chaque affirmation et rendent les hallucinations plus faciles à repérer.",
+      "section": 3
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "courseId": "math-linear-algebra",
+  "questions": [
+    {
+      "id": "s1-vector-addition",
+      "section": 1,
+      "prompt": "Comment additionne-t-on deux vecteurs `u` et `v` de même taille ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "On multiplie les composantes correspondantes et on additionne les produits"
+        },
+        {
+          "id": "b",
+          "label": "On additionne les composantes correspondantes pour obtenir un nouveau vecteur"
+        },
+        {
+          "id": "c",
+          "label": "On additionne les normes des deux vecteurs"
+        },
+        {
+          "id": "d",
+          "label": "On écrit les composantes de `v` à la suite de celles de `u`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les vecteurs s'additionnent composante par composante : `u + v` est le vecteur des sommes `u_i + v_i` ; géométriquement, les deux vecteurs sont placés bout à bout."
+    },
+    {
+      "id": "s1-data-point-as-vector",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "En apprentissage automatique, un point de données isolé, comme un client, est représenté par un vecteur de caractéristiques.",
+      "correctOptionId": "true",
+      "explanation": "Un vecteur est une liste ordonnée de nombres, et chaque point de données (une image, le plongement d'une phrase, un client) est décrit par son vecteur de caractéristiques."
+    },
+    {
+      "id": "s2-large-positive-dot-product",
+      "section": 2,
+      "prompt": "Que vous apprend un produit scalaire grand et positif entre deux vecteurs ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ils sont perpendiculaires l'un à l'autre"
+        },
+        {
+          "id": "b",
+          "label": "Ils pointent dans des sens opposés"
+        },
+        {
+          "id": "c",
+          "label": "Ils pointent à peu près dans le même sens"
+        },
+        {
+          "id": "d",
+          "label": "Ils ont exactement la même longueur"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Le produit scalaire mesure l'alignement : une valeur grande et positive signifie que les vecteurs pointent dans le même sens, une valeur négative qu'ils pointent dans des sens opposés."
+    },
+    {
+      "id": "s2-cosine-multiplies-norms",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "La similarité cosinus s'obtient en multipliant le produit scalaire par les normes des deux vecteurs.",
+      "correctOptionId": "false",
+      "explanation": "La similarité cosinus divise le produit scalaire par le produit des normes, ce qui supprime l'effet de la longueur et donne une valeur entre `-1` et `1`."
+    },
+    {
+      "id": "s3-product-entry",
+      "section": 3,
+      "prompt": "Dans le produit matriciel `AB`, comment calcule-t-on le coefficient `(i, j)` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Produit scalaire de la colonne `i` de `A` par la ligne `j` de `B`"
+        },
+        {
+          "id": "b",
+          "label": "Produit du coefficient `(i, j)` de `A` et du coefficient `(i, j)` de `B`"
+        },
+        {
+          "id": "c",
+          "label": "Somme de la ligne `i` de `A` et de la colonne `j` de `B`"
+        },
+        {
+          "id": "d",
+          "label": "Produit scalaire de la ligne `i` de `A` par la colonne `j` de `B`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Chaque coefficient `(i, j)` de `AB` est le produit scalaire de la ligne `i` de `A` par la colonne `j` de `B` : c'est pourquoi les dimensions intérieures doivent coïncider."
+    },
+    {
+      "id": "s3-layer-transforms-vector",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Une couche de réseau de neurones qui calcule `y = Wx + b` transforme le vecteur d'entrée `x` en le multipliant par la matrice `W`.",
+      "correctOptionId": "true",
+      "explanation": "Multiplier une matrice par un vecteur transforme ce vecteur, et c'est exactement ce que fait une couche avant d'ajouter le biais `b`."
+    }
+  ]
+}

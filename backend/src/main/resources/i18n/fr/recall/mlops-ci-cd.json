@@ -1,0 +1,137 @@
+{
+  "courseId": "mlops-ci-cd",
+  "questions": [
+    {
+      "id": "s1-three-moving-parts",
+      "section": 1,
+      "prompt": "Quelles sont les trois choses qui changent dans un système d'apprentissage automatique et que sa CI/CD doit gérer ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le code, les tests et les serveurs"
+        },
+        {
+          "id": "b",
+          "label": "Les données, les utilisateurs et les tableaux de bord"
+        },
+        {
+          "id": "c",
+          "label": "Les modèles, les notebooks et les journaux"
+        },
+        {
+          "id": "d",
+          "label": "Le code, les données et les modèles"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Un logiciel classique ne change que par son code, alors qu'un système de ML change aussi par ses données et ses modèles."
+    },
+    {
+      "id": "s1-all-loops-day-one",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Les équipes devraient mettre en place la CI, l'entraînement continu et la CD tous ensemble dès le premier jour.",
+      "correctOptionId": "false",
+      "explanation": "La section conseille de commencer par la CI sur le code, puis d'automatiser l'entraînement, puis le déploiement."
+    },
+    {
+      "id": "s2-tiny-dataset-model-test",
+      "section": 2,
+      "prompt": "Que vérifie principalement un test du modèle qui entraîne sur un minuscule jeu de données ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Que les données entrantes n'ont pas de valeurs manquantes"
+        },
+        {
+          "id": "b",
+          "label": "Que le pipeline s'exécute de bout en bout"
+        },
+        {
+          "id": "c",
+          "label": "Que l'API de service répond à de vraies requêtes"
+        },
+        {
+          "id": "d",
+          "label": "Que le modèle fait mieux que le modèle de production"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Entraîner sur un minuscule jeu de données est un test du modèle rapide qui vérifie que tout le pipeline s'exécute de bout en bout."
+    },
+    {
+      "id": "s2-tools-required-validation",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "La validation des données exige un outil comme Great Expectations, car de simples assertions ne peuvent pas contrôler des données.",
+      "correctOptionId": "false",
+      "explanation": "Des outils comme Great Expectations ou Pandera aident, mais la section précise que de simples assertions fonctionnent aussi."
+    },
+    {
+      "id": "s3-after-evaluation-registry",
+      "section": 3,
+      "prompt": "Dans un pipeline d'entraînement continu, que devient le modèle candidat une fois évalué et consigné ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il est déployé directement en production"
+        },
+        {
+          "id": "b",
+          "label": "Il est supprimé pour libérer de l'espace de stockage"
+        },
+        {
+          "id": "c",
+          "label": "Il est inscrit dans le registre de modèles"
+        },
+        {
+          "id": "d",
+          "label": "Il est ajouté au jeu de test fixe"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "La dernière étape d'un pipeline d'entraînement type inscrit le candidat dans le registre de modèles, avant que la CD ne prenne le relais."
+    },
+    {
+      "id": "s3-tag-artefacts-commit",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Étiqueter chaque artefact avec le commit Git et la version du modèle permet de retracer et d'annuler n'importe quel déploiement.",
+      "correctOptionId": "true",
+      "explanation": "La section étiquette chaque artefact avec le commit et la version du modèle précisément pour que les déploiements puissent être retracés et annulés."
+    },
+    {
+      "id": "s4-slice-checks",
+      "section": 4,
+      "prompt": "Pourquoi les contrôles par segment sont-ils utiles comme portail qualité ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ils repèrent les baisses sur des segments importants"
+        },
+        {
+          "id": "b",
+          "label": "Ils accélèrent l'exécution du pipeline de CI"
+        },
+        {
+          "id": "c",
+          "label": "Ils mesurent la taille du modèle et sa mémoire"
+        },
+        {
+          "id": "d",
+          "label": "Ils remplacent l'étape d'approbation manuelle"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les contrôles par segment garantissent que les performances ne baissent pas pour des segments comme les régions ou les groupes d'utilisateurs, ce qui aide aussi à détecter un comportement inéquitable."
+    },
+    {
+      "id": "s4-secrets-manager",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Les secrets du pipeline doivent être stockés dans le gestionnaire de secrets du système de CI plutôt que dans le dépôt.",
+      "correctOptionId": "true",
+      "explanation": "Une bonne gouvernance garde les secrets dans le gestionnaire de secrets de la CI, jamais dans le dépôt."
+    }
+  ]
+}

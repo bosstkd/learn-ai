@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-prompt-engineering",
+  "questions": [
+    {
+      "id": "s1-system-message-role",
+      "section": 1,
+      "prompt": "Quel rôle de message doit porter des règles durables comme le personnage, le ton et le format de sortie ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le message user"
+        },
+        {
+          "id": "b",
+          "label": "Le message assistant"
+        },
+        {
+          "id": "c",
+          "label": "Le message system"
+        },
+        {
+          "id": "d",
+          "label": "Une balise de délimitation"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Le message system fixe des règles durables ; les messages user portent la demande et les messages assistant contiennent les réponses précédentes."
+    },
+    {
+      "id": "s1-important-instructions-middle",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans un long prompt, mieux vaut placer les instructions les plus importantes au milieu.",
+      "correctOptionId": "false",
+      "explanation": "La section conseille de placer les instructions les plus importantes au début ou à la fin des longs prompts."
+    },
+    {
+      "id": "s2-diverse-examples",
+      "section": 2,
+      "prompt": "Pourquoi les exemples few-shot doivent-ils couvrir à la fois des cas typiques et des cas limites délicats ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour que le modèle ne recopie pas des caractéristiques superficielles"
+        },
+        {
+          "id": "b",
+          "label": "Pour que le prompt utilise moins de jetons à chaque appel"
+        },
+        {
+          "id": "c",
+          "label": "Pour que le modèle mette à jour ses poids plus vite"
+        },
+        {
+          "id": "d",
+          "label": "Pour que le format de sortie puisse varier d'un appel à l'autre"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Sans exemples variés, le modèle recopie des caractéristiques superficielles, par exemple en répondant toujours avec la même étiquette."
+    },
+    {
+      "id": "s2-examples-cost-tokens",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Ajouter des exemples few-shot à un prompt augmente le coût en jetons de chaque appel.",
+      "correctOptionId": "true",
+      "explanation": "Les exemples sont envoyés dans le prompt, donc chaque exemple supplémentaire coûte des jetons à chaque appel ; deux à cinq suffisent souvent."
+    },
+    {
+      "id": "s3-function-calling-executes",
+      "section": 3,
+      "prompt": "Avec l'appel de fonctions, qui exécute la fonction choisie par le modèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le fournisseur du modèle pendant le décodage"
+        },
+        {
+          "id": "b",
+          "label": "Le code de votre propre application"
+        },
+        {
+          "id": "c",
+          "label": "Le schéma JSON de la fonction"
+        },
+        {
+          "id": "d",
+          "label": "L'utilisateur, en collant les arguments"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le modèle renvoie seulement le nom et les arguments de la fonction à appeler ; c'est votre code qui l'exécute."
+    },
+    {
+      "id": "s3-low-temperature-extraction",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Une température basse est recommandée pour l'extraction et la classification, car elle rend les sorties plus stables.",
+      "correctOptionId": "true",
+      "explanation": "La section recommande une température basse pour l'extraction et la classification afin de rendre les sorties plus stables."
+    },
+    {
+      "id": "s4-llm-judge-grading",
+      "section": 4,
+      "prompt": "Quelle méthode de notation évalue les sorties d'un prompt en demandant à un autre modèle d'appliquer une grille claire ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une correspondance exacte sur le JSON"
+        },
+        {
+          "id": "b",
+          "label": "Une vérification de l'étiquette fondée sur des règles"
+        },
+        {
+          "id": "c",
+          "label": "Un seul exemple chanceux"
+        },
+        {
+          "id": "d",
+          "label": "Un LLM qui joue le rôle de juge"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "La notation peut être exacte, fondée sur des règles ou confiée à un autre LLM qui joue le rôle de juge avec une grille claire."
+    },
+    {
+      "id": "s4-prompts-outside-version-control",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Les prompts doivent être gardés hors de la gestion de versions pour pouvoir être modifiés sans relancer d'évaluation.",
+      "correctOptionId": "false",
+      "explanation": "Les prompts ont leur place dans la gestion de versions, à côté du code, et l'évaluation est relancée chaque fois que le prompt ou le modèle change."
+    }
+  ]
+}

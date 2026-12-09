@@ -1,0 +1,137 @@
+{
+  "courseId": "dl-neural-networks",
+  "questions": [
+    {
+      "id": "s1-bias-role",
+      "section": 1,
+      "prompt": "Dans un perceptron, quel est le rôle du biais `b` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il comprime la sortie dans `(0, 1)`"
+        },
+        {
+          "id": "b",
+          "label": "Il décale la frontière de décision"
+        },
+        {
+          "id": "c",
+          "label": "Il fixe la taille de chaque pas d'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "Il fixe le nombre d'entrées que lit le neurone"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les poids indiquent l'importance de chaque entrée, tandis que le biais décale la droite que le perceptron trace dans l'espace des entrées."
+    },
+    {
+      "id": "s1-perceptron-and",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Un perceptron seul, avec des poids et un biais adaptés, peut calculer le ET logique de deux entrées binaires.",
+      "correctOptionId": "true",
+      "explanation": "Le ET est linéairement séparable : avec des poids `1` et `1` et un biais de `-1.5`, seule l'entrée `(1, 1)` donne un score positif."
+    },
+    {
+      "id": "s2-regression-output",
+      "section": 2,
+      "prompt": "Quelle activation de sortie convient à un réseau qui prédit une température, qui peut être négative ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sigmoïde"
+        },
+        {
+          "id": "b",
+          "label": "Softmax"
+        },
+        {
+          "id": "c",
+          "label": "ReLU"
+        },
+        {
+          "id": "d",
+          "label": "Aucune activation"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Une sortie de régression n'utilise aucune activation, pour pouvoir prédire n'importe quelle valeur réelle ; la sigmoïde, softmax et ReLU restreindraient l'intervalle."
+    },
+    {
+      "id": "s2-tanh-range",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "L'activation tanh envoie son entrée dans l'intervalle de `0` à `1`.",
+      "correctOptionId": "false",
+      "explanation": "Tanh envoie dans l'intervalle de `-1` à `1` et est centrée sur zéro ; c'est la sigmoïde qui envoie dans `(0, 1)`."
+    },
+    {
+      "id": "s3-mini-batch",
+      "section": 3,
+      "prompt": "Pourquoi la descente de gradient stochastique par mini-batch estime-t-elle le gradient sur de petits batchs ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle donne le gradient exact à chaque pas"
+        },
+        {
+          "id": "b",
+          "label": "Elle évite d'avoir à choisir un taux d'apprentissage"
+        },
+        {
+          "id": "c",
+          "label": "C'est bien plus rapide et cela ajoute un bruit utile"
+        },
+        {
+          "id": "d",
+          "label": "Elle garantit d'atteindre le minimum global"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Estimer le gradient sur 32 à 512 exemples plutôt que sur tout le jeu de données est bien plus rapide, et le bruit ajouté est utile."
+    },
+    {
+      "id": "s3-tiny-learning-rate",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Un taux d'apprentissage beaucoup trop petit fait progresser l'entraînement très lentement.",
+      "correctOptionId": "true",
+      "explanation": "Le taux d'apprentissage règle la taille du pas : trop grand, l'entraînement diverge ou oscille ; trop petit, il se traîne."
+    },
+    {
+      "id": "s4-backward-cost",
+      "section": 4,
+      "prompt": "Combien coûte à peu près la passe arrière par rapport à la passe avant ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Environ le double"
+        },
+        {
+          "id": "b",
+          "label": "Environ mille fois plus"
+        },
+        {
+          "id": "c",
+          "label": "Une passe avant par poids"
+        },
+        {
+          "id": "d",
+          "label": "Rien, elle est gratuite"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Chaque gradient est réutilisé : la passe arrière ne coûte qu'un petit facteur constant de plus que la passe avant, environ le double."
+    },
+    {
+      "id": "s4-one-pass-per-weight",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "La rétropropagation a besoin d'une passe avant distincte pour chaque poids afin de calculer son gradient.",
+      "correctOptionId": "false",
+      "explanation": "La rétropropagation applique la règle de dérivation en chaîne en un seul balayage arrière, qui donne d'un coup le gradient de chaque poids."
+    }
+  ]
+}

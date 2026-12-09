@@ -27,8 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * Story #129 : variantes françaises LIVRÉES (i18n/fr : roadmap, questionnaire de positionnement, leçon
- * python-oop-and-modules) servies selon la langue affichée par l'interface (X-Content-Language), code des blocs
+ * Story #129 : variantes françaises LIVRÉES (i18n/fr : roadmap, questionnaire de positionnement, leçons ; story #131 :
+ * tout le contenu) servies selon la langue affichée par l'interface (X-Content-Language), code des blocs
  * identique dans les deux langues.
  */
 @SpringBootTest
@@ -120,12 +120,15 @@ class ShippedFrenchContentIntegrationTest {
         assertThat(takeaways.at("/sections/1/title").asText()).isEqualTo("Environnements virtuels et pip");
     }
 
+    /** Story #131 : TOUT le contenu livré est traduit (le repli champ par champ : ContentLanguageIntegrationTest). */
     @Test
-    void anUntranslatedLessonFallsBackToEnglishFieldByField() throws Exception {
+    void theFirstLessonOfTheRoadmapIsServedInFrenchWithoutAnyFallback() throws Exception {
         JsonNode fr = getJson("/api/courses/python-basics", "fr");
-        assertThat(fr.get("title").asText()).isEqualTo("Les bases de Python"); // roadmap traduite
-        assertThat(fallbacks(fr, "course:python-basics.section:1.markdown")).hasSize(1);
-        assertThat(fr.at("/sections/0/markdown").asText()).isNotBlank();
+        JsonNode en = getJson("/api/courses/python-basics", "en");
+        assertThat(fr.get("title").asText()).isEqualTo("Les bases de Python");
+        assertThat(fallbacks(fr, "course:python-basics")).isEmpty();
+        assertThat(fr.at("/sections/0/title").asText()).isNotEqualTo(en.at("/sections/0/title").asText());
+        assertThat(codeBlocks(fr)).isNotEmpty().isEqualTo(codeBlocks(en));
     }
 
     @Test

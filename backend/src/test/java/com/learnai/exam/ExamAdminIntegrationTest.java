@@ -194,7 +194,8 @@ class ExamAdminIntegrationTest {
         assertThat(list.at("/0/questionId").asText()).isEqualTo(file.questionId());
         assertThat(list.at("/0/current").asBoolean()).isTrue();
         assertThat(list.at("/0/fields/0/name").asText()).isEqualTo("explanation");
-        assertThat(list.at("/0/fields/0/file").asText()).isEqualTo(file.explanation());
+        // story #131 : la version du fichier a sa variante française ({en, fr}) ; la base, l'anglais seul
+        assertThat(list.at("/0/fields/0/file/en").asText()).isEqualTo(file.explanation());
         assertThat(list.at("/0/fields/0/database").asText()).isEqualTo("Database explanation.");
 
         String url = "/api/admin/exams/conflicts/" + COURSE + "/" + file.questionId();

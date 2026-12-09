@@ -17,8 +17,12 @@
           <li v-for="issue in bank.languageIssues" :key="issue">{{ issue }}</li>
         </ul>
       </UiAlert>
-      <UiField v-model="draft" class="admin-code-field" :label="t('content.recall.json')" multiline :rows="16" :spellcheck="false"
-               code test-id="recall-json" />
+      <AdminQuestionsForm v-if="parsed" :questions="parsed" prefix="recall" @update:questions="edited" />
+      <details class="admin-questions-json" data-test="recall-json-details" :open="!parsed">
+        <summary>{{ t('content.questions.json') }}</summary>
+        <UiField v-model="draft" class="admin-code-field" :label="t('content.recall.json')" multiline :rows="16" :spellcheck="false"
+                 code test-id="recall-json" />
+      </details>
       <UiAlert v-if="saved" tone="success"><span data-test="recall-saved">{{ t('content.recall.saved') }}</span></UiAlert>
       <div class="admin-actions">
         <UiButton :disabled="busy" data-test="recall-save" @click="save">{{ t('content.save') }}</UiButton>
@@ -44,7 +48,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getAdminRecall, getAdminRecallRevisions, revertAdminRecall, saveAdminRecall } from '../services/adminContentApi'
 import { adminErrorMessage } from './adminContent'
 import { formatDateTime } from './statuses'
@@ -53,6 +57,8 @@ import '../adminMessages'
 import UiAlert from './ui/UiAlert.vue'
 import UiButton from './ui/UiButton.vue'
 import UiField from './ui/UiField.vue'
+import AdminQuestionsForm from './AdminQuestionsForm.vue'
+import { parsedQuestions } from './adminQuestions'
 
 const props = defineProps({
   courseId: { type: String, required: true }
@@ -65,6 +71,13 @@ const error = ref('')
 const saved = ref(false)
 const busy = ref(false)
 const revisions = ref(null)
+// Story #131 : saisie bilingue question par question ; le JSON reste la source (structure : ajout, retrait).
+const parsed = computed(() => parsedQuestions(draft.value))
+
+function edited(questions) {
+  draft.value = JSON.stringify(questions, null, 2)
+  saved.value = false
+}
 
 function show(loaded) {
   bank.value = loaded

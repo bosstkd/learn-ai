@@ -63,6 +63,8 @@ class CourseContentIntegrationTest {
 
     @Autowired
     private CourseContentSeeder seeder;
+    @Autowired
+    private com.learnai.i18n.ContentTranslations translations;
 
     @Autowired
     private RoadmapSeeder roadmapSeeder;
@@ -268,6 +270,9 @@ class CourseContentIntegrationTest {
     @Test
     void seedingIsIdempotentAndRemovesDeletedContent() throws Exception {
         Map<String, String> defaults = seeder.readDefault();
+        // story #131 : contenu anglais de test sans sa traduction livrée (qui ne lui correspond pas)
+        org.springframework.test.util.ReflectionTestUtils.setField(seeder, "translations",
+                com.learnai.i18n.ContentTranslations.none());
         try {
             seeder.load(Map.of("python-basics", "### Lesson summary\n- A.\n- B.\n- C.\n"
                     + "## Only\nShort text.\n### Key takeaways\n- One.\n- Two.\n- Three.\n"));
@@ -281,6 +286,7 @@ class CourseContentIntegrationTest {
             mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
                     .andExpect(jsonPath("$.steps[0].courses[0].durationMinutes").value(1 + com.learnai.exam.ExamDefinition.QUESTIONS_PER_ATTEMPT * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION));
         } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(seeder, "translations", translations);
             seeder.load(defaults);
         }
         seeder.load(defaults);

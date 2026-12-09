@@ -1,0 +1,137 @@
+{
+  "courseId": "math-statistics",
+  "questions": [
+    {
+      "id": "s1-interquartile-range",
+      "section": 1,
+      "prompt": "Que mesure l'écart interquartile (IQR) ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La distance entre la plus petite et la plus grande valeur"
+        },
+        {
+          "id": "b",
+          "label": "La distance entre les 25e et 75e centiles"
+        },
+        {
+          "id": "c",
+          "label": "La distance moyenne des valeurs à la moyenne"
+        },
+        {
+          "id": "d",
+          "label": "L'écart entre la moyenne et la médiane"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'IQR est la distance entre les 25e et 75e centiles ; il est robuste aux valeurs extrêmes et sert souvent à repérer les valeurs aberrantes."
+    },
+    {
+      "id": "s1-pearson-any-association",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Le coefficient de Pearson `r` capte tout type d'association entre deux variables, linéaire ou non.",
+      "correctOptionId": "false",
+      "explanation": "Le coefficient de Pearson est compris entre -1 et 1 et ne mesure que l'association linéaire : une relation courbe peut donc donner une valeur proche de zéro."
+    },
+    {
+      "id": "s2-survivorship-bias",
+      "section": 2,
+      "prompt": "N'étudier que les entreprises qui ont réussi cache pourquoi les autres ont échoué. De quel piège s'agit-il ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le décalage de distribution"
+        },
+        {
+          "id": "b",
+          "label": "Le biais de confirmation"
+        },
+        {
+          "id": "c",
+          "label": "Le biais du survivant"
+        },
+        {
+          "id": "d",
+          "label": "L'erreur de mesure"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Le biais du survivant vient du fait de ne regarder que les cas qui ont survécu : l'échantillon n'est alors pas représentatif de l'ensemble de la population."
+    },
+    {
+      "id": "s2-sample-mean-is-parameter",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Une quantité calculée sur un échantillon, comme la moyenne de l'échantillon, s'appelle un paramètre.",
+      "correctOptionId": "false",
+      "explanation": "Une quantité calculée sur l'échantillon est une statistique ou un estimateur ; un paramètre, comme la vraie moyenne `mu`, décrit la population."
+    },
+    {
+      "id": "s3-ninety-five-multiplier",
+      "section": 3,
+      "prompt": "Pour une moyenne avec un grand échantillon, quel multiple de l'erreur type donne un intervalle de confiance approximatif à 95 % ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`1.00`"
+        },
+        {
+          "id": "b",
+          "label": "`1.64`"
+        },
+        {
+          "id": "c",
+          "label": "`2.58`"
+        },
+        {
+          "id": "d",
+          "label": "`1.96`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "L'intervalle approximatif à 95 % pour une moyenne est la moyenne de l'échantillon plus ou moins `1.96` fois `s / sqrt(n)`."
+    },
+    {
+      "id": "s3-overlapping-intervals",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Quand deux modèles ont des intervalles de confiance qui se chevauchent sur un petit jeu de test, l'écart entre leurs scores n'est peut-être que du bruit.",
+      "correctOptionId": "true",
+      "explanation": "Si le modèle A obtient 0,84 et le modèle B 0,85 sur un petit jeu de test, des intervalles qui se chevauchent avertissent que la différence n'est peut-être pas réelle."
+    },
+    {
+      "id": "s4-bonferroni",
+      "section": 4,
+      "prompt": "Que fait la correction de Bonferroni quand vous effectuez plusieurs tests ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle divise `alpha` par le nombre de tests"
+        },
+        {
+          "id": "b",
+          "label": "Elle multiplie chaque p-value par la taille de l'échantillon"
+        },
+        {
+          "id": "c",
+          "label": "Elle retire le test qui a la plus petite p-value"
+        },
+        {
+          "id": "d",
+          "label": "Elle fait la moyenne des p-values de tous les tests effectués"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Bonferroni divise `alpha` par le nombre de tests, ce qui limite les faux positifs que le p-hacking produirait sinon."
+    },
+    {
+      "id": "s4-fail-to-reject",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Quand la p-value est supérieure au seuil de signification, on ne rejette pas l'hypothèse nulle, ce qui ne prouve pas qu'elle est vraie.",
+      "correctOptionId": "true",
+      "explanation": "Une p-value supérieure à `alpha` signifie seulement que les données ne sont pas assez inhabituelles pour rejeter `H0` ; ne pas la rejeter ne prouve pas que `H0` est vraie."
+    }
+  ]
+}

@@ -22,10 +22,12 @@
       <UiField v-if="isNew" v-model.trim="id" :label="t('content.course.id')" :hint="t('content.idHint')" required test-id="course-id" />
       <UiField v-model="stepId" :label="t('content.course.step')" :options="steps.map((s) => ({ value: s.id, label: s.title }))"
                test-id="course-step" />
-      <UiField v-model="title" :label="t('content.course.title')" required test-id="course-title" />
-      <UiField v-model="summary" :label="t('content.course.summary')" multiline :rows="2" test-id="course-summary" />
-      <UiField v-model="markdown" :label="t('content.course.markdown')" :hint="t('content.course.markdownHint')" multiline
-               :rows="18" :spellcheck="false" code test-id="course-markdown" />
+      <LocalizedTextField v-model:en="title" v-model:fr="titleFr" :label="t('content.course.title')" required test-id="course-title" />
+      <LocalizedTextField v-model:en="summary" v-model:fr="summaryFr" :label="t('content.course.summary')" multiline :rows="2"
+                          test-id="course-summary" />
+      <LocalizedTextField v-model:en="markdown" v-model:fr="markdownFr" :label="t('content.course.markdown')"
+                          :hint="t('content.course.markdownHint')" multiline :rows="18" :spellcheck="false" code
+                          test-id="course-markdown" />
       <UiAlert v-if="error" tone="error"><span data-test="course-error">{{ error }}</span></UiAlert>
       <UiAlert v-if="savedMessage" tone="success"><span data-test="course-saved">{{ savedMessage }}</span></UiAlert>
       <div class="admin-actions">
@@ -43,6 +45,11 @@
       <ul v-if="!isNew && !published && blockers.length" class="admin-list" data-test="course-blockers">
         <li v-for="b in blockers" :key="b">{{ b }}</li>
       </ul>
+      <p v-if="!isNew" data-test="course-translation-count" :data-count="missingTranslations.length">
+        <UiBadge :tone="missingTranslations.length ? 'warning' : 'success'">
+          {{ missingTranslations.length ? tn('content.missingFrench', missingTranslations.length) : t('content.translated') }}
+        </UiBadge>
+      </p>
       <UiAlert v-if="!isNew && missingTranslations.length" tone="info" data-test="course-missing-translations">
         <p>{{ t('content.course.missingTranslations', { count: missingTranslations.length }) }}</p>
         <ul>
@@ -98,12 +105,13 @@ import LessonSummary from './LessonSummary.vue'
 import AdminExamEditor from './AdminExamEditor.vue'
 import AdminFlashcards from './AdminFlashcards.vue'
 import AdminRecallEditor from './AdminRecallEditor.vue'
+import LocalizedTextField from './LocalizedTextField.vue'
 import UiAlert from './ui/UiAlert.vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiButton from './ui/UiButton.vue'
 import UiField from './ui/UiField.vue'
 import { adminErrorMessage, blockerLabels } from './adminContent'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import '../adminMessages'
 
 const props = defineProps({
@@ -119,6 +127,10 @@ const title = ref(props.initial.title || '')
 const savedTitle = ref(props.initial.title || '')
 const summary = ref(props.initial.summary || '')
 const markdown = ref(props.initial.markdown || '')
+// Story #131 : variantes françaises saisies à côté de l'anglais
+const titleFr = ref(props.initial.titleFr || '')
+const summaryFr = ref(props.initial.summaryFr || '')
+const markdownFr = ref(props.initial.markdownFr || '')
 const published = ref(Boolean(props.initial.published))
 const createdOnline = ref(Boolean(props.initial.createdOnline))
 // Story #127 : motifs par code, traduits dans la langue de l'interface (recalculés si elle change).
@@ -148,6 +160,9 @@ function apply(course) {
   savedTitle.value = course.title
   summary.value = course.summary || ''
   markdown.value = course.markdown || ''
+  titleFr.value = course.titleFr || ''
+  summaryFr.value = course.summaryFr || ''
+  markdownFr.value = course.markdownFr || ''
   published.value = course.published
   createdOnline.value = course.createdOnline
   blockerSource.value = course
@@ -192,7 +207,15 @@ async function showPreview() {
 }
 
 function save() {
-  const body = { stepId: stepId.value, title: title.value, summary: summary.value, markdown: markdown.value }
+  const body = {
+    stepId: stepId.value,
+    title: title.value,
+    summary: summary.value,
+    markdown: markdown.value,
+    titleFr: titleFr.value,
+    summaryFr: summaryFr.value,
+    markdownFr: markdownFr.value
+  }
   return run(() => isNew.value ? createAdminCourse({ ...body, id: id.value }) : updateAdminCourse(id.value, body),
     t('content.course.saved'))
 }
@@ -220,7 +243,7 @@ async function refresh() {
     const course = await getAdminCourse(id.value)
     blockerSource.value = course
     languageIssues.value = course.languageIssues || []
-  missingTranslations.value = course.missingTranslations || []
+    missingTranslations.value = course.missingTranslations || []
     review.value = course.review || null
     emit('changed')
   } catch (e) {

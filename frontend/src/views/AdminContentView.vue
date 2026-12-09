@@ -27,6 +27,10 @@
               {{ course.published ? t('content.published') : t('content.draft') }}
             </UiBadge>
             <UiBadge v-if="course.fileUpdatePending" tone="warning" :data-test="`course-file-update-${course.id}`">{{ t('content.fileUpdateBadge') }}</UiBadge>
+            <UiBadge :tone="course.missingTranslations ? 'warning' : 'success'" :data-test="`course-translations-${course.id}`"
+                     :data-count="course.missingTranslations ?? 0">
+              {{ course.missingTranslations ? tn('content.missingFrench', course.missingTranslations) : t('content.translated') }}
+            </UiBadge>
             <span v-if="!course.hasExam" class="muted" :data-test="`course-no-exam-${course.id}`">{{ t('content.noExam') }}</span>
             <UiButton variant="ghost" :data-test="`content-edit-${course.id}`"
                       @click="openCourse(course.id)">{{ t('content.edit') }}</UiButton>
@@ -57,7 +61,7 @@ import UiAlert from '../components/ui/UiAlert.vue'
 import UiBadge from '../components/ui/UiBadge.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiField from '../components/ui/UiField.vue'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 
 const structure = ref(null)
 const roadmapId = ref(null)

@@ -1,0 +1,137 @@
+{
+  "courseId": "mlops-experiment-tracking",
+  "questions": [
+    {
+      "id": "s1-auditability-benefit",
+      "section": 1,
+      "prompt": "Les domaines réglementés exigent souvent de prouver quelles données ont entraîné quel modèle. De quel bénéfice de la reproductibilité s'agit-il ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le débogage"
+        },
+        {
+          "id": "b",
+          "label": "La collaboration"
+        },
+        {
+          "id": "c",
+          "label": "L'auditabilité"
+        },
+        {
+          "id": "d",
+          "label": "La rapidité"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'auditabilité est le bénéfice qui permet à une équipe de prouver quelles données ont servi à entraîner quel modèle."
+    },
+    {
+      "id": "s1-only-author-rebuilds",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "La reproductibilité signifie que seul l'auteur d'origine d'un modèle est capable de le reconstruire.",
+      "correctOptionId": "false",
+      "explanation": "La reproductibilité signifie que n'importe qui dans l'équipe peut reconstruire un modèle donné, ou expliquer exactement comment il a été construit."
+    },
+    {
+      "id": "s2-immutable-snapshots",
+      "section": 2,
+      "prompt": "Comment les instantanés immuables versionnent-ils un jeu de données ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le jeu de données entier est commité directement dans l'historique Git"
+        },
+        {
+          "id": "b",
+          "label": "Chaque version reçoit un chemin unique et n'est jamais écrasée"
+        },
+        {
+          "id": "c",
+          "label": "Les nouvelles données écrasent la version précédente au même emplacement de stockage"
+        },
+        {
+          "id": "d",
+          "label": "Seul un échantillon aléatoire de lignes est conservé pour chaque version"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chaque version du jeu de données est stockée dans un stockage d'objets sous un chemin unique, comme `v3`, et n'est jamais écrasée."
+    },
+    {
+      "id": "s2-content-hash-change",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Si l'empreinte du contenu journalisée pour les fichiers de données change, les données elles-mêmes ont changé.",
+      "correctOptionId": "true",
+      "explanation": "Une empreinte du contenu est calculée à partir des fichiers : une empreinte différente signifie que les données ont changé."
+    },
+    {
+      "id": "s3-artefact-example",
+      "section": 3,
+      "prompt": "Quel élément est journalisé comme artefact d'une exécution d'entraînement plutôt que comme paramètre ou métrique ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le taux d'apprentissage"
+        },
+        {
+          "id": "b",
+          "label": "L'AUC de validation finale"
+        },
+        {
+          "id": "c",
+          "label": "La version du jeu de données"
+        },
+        {
+          "id": "d",
+          "label": "Le graphique d'une matrice de confusion"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Les artefacts sont des fichiers comme le modèle entraîné, les graphiques et les matrices de confusion ; le taux d'apprentissage et la version du jeu de données sont des paramètres, l'AUC est une métrique."
+    },
+    {
+      "id": "s3-skip-failed-runs",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Les exécutions d'entraînement en échec doivent être écartées de l'outil de suivi des expériences pour ne garder que les résultats utiles.",
+      "correctOptionId": "false",
+      "explanation": "Les bonnes habitudes de suivi consistent à enregistrer aussi les exécutions en échec, pour que l'historique reste complet."
+    },
+    {
+      "id": "s4-archived-stage",
+      "section": 4,
+      "prompt": "Dans le cycle de vie typique d'un registre, que devient une version une fois qu'une meilleure la remplace ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle est archivée et conservée pour l'audit et le retour arrière"
+        },
+        {
+          "id": "b",
+          "label": "Elle est immédiatement supprimée du registre"
+        },
+        {
+          "id": "c",
+          "label": "Elle repasse en préproduction pour d'autres tests"
+        },
+        {
+          "id": "d",
+          "label": "Elle est réentraînée sur les données les plus récentes"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Une version remplacée passe à l'étape archivée, où elle est conservée pour l'audit et un éventuel retour arrière."
+    },
+    {
+      "id": "s4-staging-validation",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "À l'étape de préproduction, une version de modèle est validée sur des données fraîches et testée avec le code de mise en service.",
+      "correctOptionId": "true",
+      "explanation": "La préproduction est l'étape où une version enregistrée est validée sur des données fraîches, contrôlée pour les biais et testée avec le code de mise en service."
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "courseId": "ml-fundamentals",
+  "questions": [
+    {
+      "id": "s1-inference",
+      "section": 1,
+      "prompt": "Que signifie l'inférence en apprentissage automatique ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ajuster les paramètres pour minimiser la perte"
+        },
+        {
+          "id": "b",
+          "label": "Choisir des réglages comme le taux d'apprentissage"
+        },
+        {
+          "id": "c",
+          "label": "Recueillir et étiqueter les exemples d'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "Utiliser le modèle entraîné sur de nouvelles données"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "L'inférence est l'utilisation d'un modèle entraîné sur de nouvelles données ; ajuster les paramètres pour minimiser la perte, c'est l'entraînement."
+    },
+    {
+      "id": "s1-good-fit-simple-rule",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "L'apprentissage automatique convient bien quand une règle simple écrite à la main résout déjà le problème.",
+      "correctOptionId": "false",
+      "explanation": "L'apprentissage automatique convient mal quand une règle simple fonctionne ; il excelle quand les règles sont trop complexes pour être écrites à la main ou quand l'environnement change."
+    },
+    {
+      "id": "s2-clustering",
+      "section": 2,
+      "prompt": "Quelle tâche non supervisée regroupe les exemples semblables, par exemple pour constituer des segments de clientèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La réduction de dimension"
+        },
+        {
+          "id": "b",
+          "label": "Le partitionnement"
+        },
+        {
+          "id": "c",
+          "label": "La régression"
+        },
+        {
+          "id": "d",
+          "label": "La détection d'anomalies"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le partitionnement regroupe des exemples non étiquetés semblables, comme des segments de clientèle ; la réduction de dimension compresse les variables et la détection d'anomalies trouve les exemples inhabituels."
+    },
+    {
+      "id": "s2-kmeans-without-labels",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans scikit-learn, un modèle de partitionnement comme `KMeans` est entraîné sans les étiquettes `y`.",
+      "correctOptionId": "true",
+      "explanation": "`KMeans` est un modèle non supervisé : `fit` ne reçoit que les variables explicatives, alors qu'un modèle supervisé comme `LinearRegression` a besoin de `y`."
+    },
+    {
+      "id": "s3-irreducible-noise",
+      "section": 3,
+      "prompt": "Quelle partie de l'erreur de test attendue ne peut être supprimée par aucun modèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le biais au carré"
+        },
+        {
+          "id": "b",
+          "label": "La variance"
+        },
+        {
+          "id": "c",
+          "label": "Le bruit irréductible"
+        },
+        {
+          "id": "d",
+          "label": "La complexité du modèle"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Pour l'erreur quadratique, l'erreur attendue est le biais au carré plus la variance plus le bruit irréductible, et aucun modèle ne peut supprimer le bruit."
+    },
+    {
+      "id": "s3-complexity-trade-off",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Augmenter la complexité du modèle, par exemple avec des arbres plus profonds, réduit en général le biais mais augmente la variance.",
+      "correctOptionId": "true",
+      "explanation": "C'est le compromis biais-variance : plus de complexité abaisse le biais mais augmente la variance, et le meilleur modèle minimise leur somme."
+    },
+    {
+      "id": "s4-lasso-zero-weights",
+      "section": 4,
+      "prompt": "Quelle régularisation peut ramener certains poids exactement à zéro et donc aussi sélectionner des variables ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L1 (Lasso)"
+        },
+        {
+          "id": "b",
+          "label": "L2 (Ridge)"
+        },
+        {
+          "id": "c",
+          "label": "L'arrêt précoce"
+        },
+        {
+          "id": "d",
+          "label": "L'augmentation de données"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La pénalité L1 de Lasso peut ramener des poids exactement à zéro, ce qui retire des variables ; la pénalité L2 de Ridge ne fait que les réduire."
+    },
+    {
+      "id": "s4-underfit-more-regularisation",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Quand un modèle est en sous-apprentissage, ajouter de la régularisation est le remède habituel.",
+      "correctOptionId": "false",
+      "explanation": "Contre le sous-apprentissage, on réduit la régularisation, on utilise un modèle plus expressif et on ajoute de meilleures variables ; plus de régularisation combat le surapprentissage."
+    }
+  ]
+}

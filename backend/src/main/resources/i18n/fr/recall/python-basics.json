@@ -1,0 +1,137 @@
+{
+  "courseId": "python-basics",
+  "questions": [
+    {
+      "id": "s1-exploring-data",
+      "section": 1,
+      "prompt": "Quelle façon d'exécuter Python convient le mieux à l'exploration d'un nouveau jeu de données ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un script lancé avec `python train.py`"
+        },
+        {
+          "id": "b",
+          "label": "Un binaire compilé construit à partir d'un script"
+        },
+        {
+          "id": "c",
+          "label": "Un notebook Jupyter ou le REPL"
+        },
+        {
+          "id": "d",
+          "label": "Un traitement par lots planifié sur un serveur"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Les sessions interactives comme le REPL ou un notebook Jupyter sont idéales pour explorer des données, alors que les scripts conviennent au travail répétable."
+    },
+    {
+      "id": "s1-top-to-bottom",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Python lit un script de haut en bas, une instruction par ligne.",
+      "correctOptionId": "true",
+      "explanation": "Python exécute les instructions d'un fichier dans l'ordre, en commençant par le haut, avec une instruction par ligne."
+    },
+    {
+      "id": "s2-dynamic-typing",
+      "section": 2,
+      "prompt": "Que signifie le fait que Python soit typé dynamiquement ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Chaque variable est déclarée avec son type"
+        },
+        {
+          "id": "b",
+          "label": "Le type appartient à la valeur, pas au nom"
+        },
+        {
+          "id": "c",
+          "label": "Tous les types sont vérifiés avant l'exécution du code"
+        },
+        {
+          "id": "d",
+          "label": "Une variable ne peut jamais contenir qu'un seul type"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Dans un langage typé dynamiquement, le type appartient à la valeur ; le même nom peut plus tard désigner une valeur d'un autre type, et `type()` l'inspecte."
+    },
+    {
+      "id": "s2-declaration-keyword",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Python exige un mot-clé de déclaration avant de pouvoir créer une nouvelle variable.",
+      "correctOptionId": "false",
+      "explanation": "Une variable se crée simplement en affectant une valeur avec `=` ; Python n'a pas de mot-clé de déclaration."
+    },
+    {
+      "id": "s3-while-loop",
+      "section": 3,
+      "prompt": "Quelle construction répète son corps tant qu'une condition reste vraie ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une boucle `for` sur `range(n)`"
+        },
+        {
+          "id": "b",
+          "label": "Une chaîne `if` et `elif`"
+        },
+        {
+          "id": "c",
+          "label": "Une clause `else`"
+        },
+        {
+          "id": "d",
+          "label": "Une boucle `while`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Une boucle `while` s'exécute tant que sa condition est vraie, alors qu'une boucle `for` parcourt une séquence et que `if` ne décide qu'une fois."
+    },
+    {
+      "id": "s3-elif-branches",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans une chaîne `if`, `elif` et `else`, Python exécute chaque branche dont la condition est vraie.",
+      "correctOptionId": "false",
+      "explanation": "Python n'exécute que la première branche dont la condition est vraie et ignore les autres ; avec `accuracy = 0.87`, seule la branche `elif accuracy >= 0.8` s'exécute."
+    },
+    {
+      "id": "s4-return-annotation",
+      "section": 4,
+      "prompt": "Dans `def accuracy(correct: int, total: int) -> float:`, qu'indique `-> float` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le type de la valeur renvoyée par la fonction"
+        },
+        {
+          "id": "b",
+          "label": "Le type du premier paramètre seulement"
+        },
+        {
+          "id": "c",
+          "label": "Une conversion appliquée à chaque argument"
+        },
+        {
+          "id": "d",
+          "label": "Une valeur par défaut pour le paramètre `total`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La flèche après les paramètres donne le type de retour : `accuracy` renvoie un float comme `0.87`."
+    },
+    {
+      "id": "s4-small-functions",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Les petites fonctions qui font une seule chose sont plus faciles à tester que les longues.",
+      "correctOptionId": "true",
+      "explanation": "La section recommande de petites fonctions ayant une seule tâche, car chacune peut être testée séparément."
+    }
+  ]
+}

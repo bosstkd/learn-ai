@@ -1,0 +1,297 @@
+{
+  "courseId": "python-basics",
+  "questions": [
+    {
+      "id": "types",
+      "prompt": "Quel est le type de la valeur 3.0 en Python ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "int"
+        },
+        {
+          "id": "b",
+          "label": "float"
+        },
+        {
+          "id": "c",
+          "label": "complex"
+        },
+        {
+          "id": "d",
+          "label": "bool"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Un nombre écrit avec un point décimal est un float, même quand sa partie fractionnaire est nulle.",
+      "section": 2
+    },
+    {
+      "id": "range",
+      "prompt": "Quelles valeurs range(3) produit-il ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "1, 2, 3"
+        },
+        {
+          "id": "b",
+          "label": "0, 1, 2, 3"
+        },
+        {
+          "id": "c",
+          "label": "0, 1, 2"
+        },
+        {
+          "id": "d",
+          "label": "1, 2"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "range(n) commence à 0 et s'arrête avant n.",
+      "section": 3
+    },
+    {
+      "id": "return",
+      "prompt": "Que renvoie une fonction Python qui n'a pas d'instruction return ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "0"
+        },
+        {
+          "id": "b",
+          "label": "Une chaîne vide"
+        },
+        {
+          "id": "c",
+          "label": "None"
+        },
+        {
+          "id": "d",
+          "label": "Elle lève une erreur"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Sans return explicite, une fonction renvoie None.",
+      "section": 4
+    },
+    {
+      "id": "why",
+      "prompt": "Pourquoi Python est-il le principal langage de l'ingénierie de l'IA ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "C'est le langage le plus rapide pour toutes les tâches"
+        },
+        {
+          "id": "b",
+          "label": "Ses bibliothèques, comme NumPy, pandas et PyTorch"
+        },
+        {
+          "id": "c",
+          "label": "C'est le seul langage qui tourne sur les GPU"
+        },
+        {
+          "id": "d",
+          "label": "Ses programmes sont compilés en code machine avant de s'exécuter"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Python est choisi pour son riche écosystème scientifique et d'apprentissage automatique, pas pour sa vitesse brute.",
+      "section": 1
+    },
+    {
+      "id": "floor-division",
+      "prompt": "Que vaut `7 // 2` en Python ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`3`"
+        },
+        {
+          "id": "b",
+          "label": "`3.5`"
+        },
+        {
+          "id": "c",
+          "label": "`4`"
+        },
+        {
+          "id": "d",
+          "label": "`1`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "L'opérateur `//` effectue une division entière et supprime la partie fractionnaire, alors que `/` donnerait `3.5` et `%` le reste `1`.",
+      "section": 2
+    },
+    {
+      "id": "type-hints",
+      "prompt": "Que se passe-t-il à l'exécution quand une variable annotée d'un type reçoit une valeur d'un autre type ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Python lève immédiatement une `TypeError`"
+        },
+        {
+          "id": "b",
+          "label": "La valeur est convertie en silence vers le type annoté"
+        },
+        {
+          "id": "c",
+          "label": "L'interpréteur refuse de lancer le programme"
+        },
+        {
+          "id": "d",
+          "label": "Rien, car les annotations ne sont pas imposées"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Les annotations de type documentent l'intention et aident les éditeurs et les vérificateurs à repérer les erreurs, mais l'interpréteur lui-même les ignore.",
+      "section": 2
+    },
+    {
+      "id": "break",
+      "prompt": "Que fait l'instruction `break` dans une boucle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle passe à l'itération suivante de la boucle"
+        },
+        {
+          "id": "b",
+          "label": "Elle quitte la fonction englobante et renvoie `None`"
+        },
+        {
+          "id": "c",
+          "label": "Elle quitte la boucle immédiatement"
+        },
+        {
+          "id": "d",
+          "label": "Elle relance la boucle depuis sa première itération"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Après `break`, l'exécution reprend à la première instruction qui suit la boucle ; sauter une seule itération est le rôle de `continue`.",
+      "section": 3
+    },
+    {
+      "id": "defaults",
+      "prompt": "Une fonction est définie par `def train(epochs=10, lr=1e-3)`. Quelles valeurs l'appel `train(lr=0.01)` utilise-t-il ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`epochs=0` et `lr=0.01`"
+        },
+        {
+          "id": "b",
+          "label": "`epochs=10` et `lr=0.01`"
+        },
+        {
+          "id": "c",
+          "label": "`epochs=0.01` et `lr=1e-3`"
+        },
+        {
+          "id": "d",
+          "label": "Il lève une erreur car `epochs` manque"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les paramètres non passés à l'appel gardent leur valeur par défaut, et un argument nommé ne fixe que le paramètre qu'il nomme.",
+      "section": 4
+    },
+    {
+      "id": "docstring",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on le texte entre triples guillemets en tête du corps d'une fonction, que `help()` affiche ?",
+      "acceptedAnswers": [
+        "docstring",
+        "une docstring",
+        "docstrings",
+        "doc string",
+        "chaîne de documentation",
+        "une chaîne de documentation"
+      ],
+      "explanation": "Une docstring documente ce que fait une fonction ; les outils et `help()` l'affichent, alors écrivez-en une pour chaque fonction que vous partagez.",
+      "section": 4
+    },
+    {
+      "id": "continue",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel mot-clé Python saute le reste de l'itération en cours d'une boucle et passe à la suivante ?",
+      "acceptedAnswers": [
+        "continue",
+        "le mot-clé continue",
+        "instruction continue"
+      ],
+      "explanation": "`continue` passe directement à l'itération suivante, alors que `break` quitte entièrement la boucle.",
+      "section": 3
+    },
+    {
+      "id": "tf-true-division",
+      "type": "TRUE_FALSE",
+      "prompt": "En Python, l'expression `10 / 4` vaut `2.5`.",
+      "correctOptionId": "true",
+      "explanation": "L'opérateur `/` effectue toujours une vraie division et renvoie un float, même quand les deux opérandes sont des entiers.",
+      "section": 2
+    },
+    {
+      "id": "tf-curly-braces",
+      "type": "TRUE_FALSE",
+      "prompt": "Python détermine quelles lignes appartiennent à un bloc `if` en cherchant des accolades.",
+      "correctOptionId": "false",
+      "explanation": "Python utilise l'indentation : les lignes indentées sous la ligne `if` forment son bloc, et le bloc se termine là où l'indentation revient.",
+      "section": 1
+    },
+    {
+      "id": "remainder",
+      "prompt": "Quelle valeur l'expression de reste `17 % 5` calcule-t-elle en Python ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2"
+        },
+        {
+          "id": "b",
+          "label": "3"
+        },
+        {
+          "id": "c",
+          "label": "3.4"
+        },
+        {
+          "id": "d",
+          "label": "12"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "`17 // 5` vaut 3 et `3 * 5` vaut 15, donc le reste est 2.",
+      "section": 2
+    },
+    {
+      "id": "tf-and",
+      "type": "TRUE_FALSE",
+      "prompt": "L'opérateur `and` ne donne `True` que lorsque ses deux conditions sont vraies.",
+      "correctOptionId": "true",
+      "explanation": "Avec `and`, une seule condition fausse suffit à rendre toute l'expression fausse ; `or` n'a besoin que d'une condition vraie.",
+      "section": 3
+    },
+    {
+      "id": "f-string",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle une chaîne littérale préfixée par `f` qui insère des valeurs écrites entre accolades ?",
+      "acceptedAnswers": [
+        "f-string",
+        "une f-string",
+        "f-strings",
+        "formatted string literal",
+        "chaîne formatée",
+        "chaîne de caractères formatée",
+        "chaîne littérale formatée"
+      ],
+      "explanation": "Une f-string comme `f\"{name} has {layers} layers\"` construit un message lisible à partir de variables.",
+      "section": 2
+    }
+  ]
+}

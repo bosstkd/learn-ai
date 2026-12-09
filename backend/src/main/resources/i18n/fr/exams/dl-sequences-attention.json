@@ -1,0 +1,295 @@
+{
+  "courseId": "dl-sequences-attention",
+  "questions": [
+    {
+      "id": "rnn",
+      "prompt": "Quelle est une faiblesse majeure des réseaux récurrents ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ils ne peuvent pas traiter des séquences de longueurs différentes"
+        },
+        {
+          "id": "b",
+          "label": "Ils peinent avec les dépendances à longue distance et l'entraînement en parallèle"
+        },
+        {
+          "id": "c",
+          "label": "Ils ont besoin d'un ensemble de poids distinct pour chaque position de la séquence"
+        },
+        {
+          "id": "d",
+          "label": "Ils ne savent lire que du texte, jamais de l'audio ni des séries temporelles"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'information doit circuler pas à pas, ce qui est lent et fait perdre le contexte lointain.",
+      "section": 1
+    },
+    {
+      "id": "attention",
+      "prompt": "Que permet l'attention à chaque jeton ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ignorer tous les jetons sauf le précédent"
+        },
+        {
+          "id": "b",
+          "label": "Pondérer la pertinence de tous les autres jetons"
+        },
+        {
+          "id": "c",
+          "label": "Remplacer son plongement par un vecteur aléatoire"
+        },
+        {
+          "id": "d",
+          "label": "Chercher son sens dans un dictionnaire fixe de synonymes"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'attention calcule un mélange pondéré de toutes les positions.",
+      "section": 2
+    },
+    {
+      "id": "qkv",
+      "prompt": "Dans l'attention, les poids viennent de la comparaison :",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des requêtes avec les clés"
+        },
+        {
+          "id": "b",
+          "label": "Des valeurs avec les étiquettes"
+        },
+        {
+          "id": "c",
+          "label": "Des clés avec la perte"
+        },
+        {
+          "id": "d",
+          "label": "Des valeurs avec la position de chaque jeton"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les scores requête-clé, après un softmax, pondèrent les valeurs.",
+      "section": 2
+    },
+    {
+      "id": "won",
+      "prompt": "Pourquoi les Transformers ont-ils remplacé les réseaux récurrents ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ils traitent tous les jetons en parallèle et passent bien à l'échelle"
+        },
+        {
+          "id": "b",
+          "label": "Ils ont bien moins de paramètres que les réseaux récurrents"
+        },
+        {
+          "id": "c",
+          "label": "Ils n'ont plus besoin de grands jeux de données d'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "Ils ne peuvent pas surapprendre, quelles que soient les données"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "L'entraînement en parallèle sur de grands jeux de données a rendu les Transformers bien plus efficaces.",
+      "section": 4
+    },
+    {
+      "id": "scaling",
+      "prompt": "Pourquoi divise-t-on les scores d'attention par la racine carrée de la dimension des clés ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour garder les scores assez petits afin que le softmax ne sature pas"
+        },
+        {
+          "id": "b",
+          "label": "Pour que les poids d'attention de chaque ligne fassent exactement un au total"
+        },
+        {
+          "id": "c",
+          "label": "Pour faire passer le coût mémoire de l'attention de quadratique à linéaire"
+        },
+        {
+          "id": "d",
+          "label": "Pour donner aux jetons proches un score plus élevé qu'aux jetons éloignés"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "De grands produits scalaires poussent le softmax vers un poids unique de 1, où les gradients s'évanouissent. Faire en sorte que les poids somment à un est le rôle du softmax lui-même.",
+      "section": 2
+    },
+    {
+      "id": "causal-mask",
+      "prompt": "Que fait le masque causal dans un Transformer à décodeur seul ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il retire les jetons de remplissage pour pouvoir mélanger des batchs de longueurs différentes"
+        },
+        {
+          "id": "b",
+          "label": "Il cache la sortie de l'encodeur au décodeur pendant la génération de texte"
+        },
+        {
+          "id": "c",
+          "label": "Il empêche chaque jeton de prêter attention aux jetons qui le suivent"
+        },
+        {
+          "id": "d",
+          "label": "Il supprime au hasard certains poids d'attention pour réduire le surapprentissage"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Les scores des positions futures sont fixés à moins l'infini avant le softmax : ils reçoivent donc un poids de 0. Cela permet au modèle d'apprendre à générer le texte un jeton à la fois.",
+      "section": 3
+    },
+    {
+      "id": "positions",
+      "prompt": "Pourquoi les Transformers ajoutent-ils une information de position aux plongements des jetons ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sans elle, le softmax donnerait exactement le même poids à chaque jeton"
+        },
+        {
+          "id": "b",
+          "label": "Elle permet au modèle de lire des séquences plus longues que sa fenêtre de contexte"
+        },
+        {
+          "id": "c",
+          "label": "Elle indique à chaque tête d'attention dans quel motif se spécialiser"
+        },
+        {
+          "id": "d",
+          "label": "L'attention traite son entrée comme un ensemble, sans notion intégrée de l'ordre"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Sans les positions, mélanger les jetons donnerait le même résultat. Des motifs sinusoïdaux fixes ou des encodages appris et rotatifs rétablissent la notion d'ordre.",
+      "section": 3
+    },
+    {
+      "id": "quadratic",
+      "prompt": "Comment le coût de l'auto-attention évolue-t-il avec la longueur de la séquence ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il croît linéairement : doubler la longueur double le coût"
+        },
+        {
+          "id": "b",
+          "label": "Il croît quadratiquement : doubler la longueur le multiplie à peu près par quatre"
+        },
+        {
+          "id": "c",
+          "label": "Il reste constant, puisque toutes les positions sont traitées en parallèle"
+        },
+        {
+          "id": "d",
+          "label": "Il croît exponentiellement : chaque jeton supplémentaire double le coût total"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chaque jeton est comparé à tous les autres, ce qui donne un coût proportionnel au carré de la longueur. C'est pourquoi les longs prompts sont plus lents et les fenêtres de contexte limitées.",
+      "section": 4
+    },
+    {
+      "id": "hidden-state",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle le vecteur qu'un réseau récurrent transporte d'un pas au suivant pour résumer tout ce qui a été vu jusque-là ?",
+      "acceptedAnswers": [
+        "état caché",
+        "l'état caché",
+        "états cachés",
+        "hidden state",
+        "hidden states"
+      ],
+      "explanation": "À chaque pas, le RNN combine l'état caché précédent avec l'entrée courante : c'est pourquoi le calcul ne peut pas être parallélisé dans le temps.",
+      "section": 1
+    },
+    {
+      "id": "self-attention",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on l'attention dans laquelle les requêtes, les clés et les valeurs viennent toutes de la même séquence ?",
+      "acceptedAnswers": [
+        "auto-attention",
+        "l'auto-attention",
+        "self-attention"
+      ],
+      "explanation": "Avec l'auto-attention, chaque jeton peut directement voir tous les autres : le chemin entre deux mots éloignés fait donc un seul pas.",
+      "section": 2
+    },
+    {
+      "id": "tf-parallel-tokens",
+      "type": "TRUE_FALSE",
+      "prompt": "Pendant l'entraînement, un Transformer traite tous les jetons d'une séquence en parallèle.",
+      "correctOptionId": "true",
+      "explanation": "Contrairement à un réseau récurrent, qui doit avancer pas à pas, l'auto-attention compare chaque jeton à tous les autres en une fois, ce qui convient aux GPU.",
+      "section": 4
+    },
+    {
+      "id": "tf-heads-share-projections",
+      "type": "TRUE_FALSE",
+      "prompt": "Dans l'attention multi-têtes, toutes les têtes utilisent les mêmes projections de requête, de clé et de valeur.",
+      "correctOptionId": "false",
+      "explanation": "Chaque tête a ses propres projections : des têtes différentes peuvent ainsi s'intéresser à des relations différentes entre jetons ; leurs sorties sont ensuite combinées.",
+      "section": 3
+    },
+    {
+      "id": "stable-stacks",
+      "prompt": "Qu'est-ce qui garde stables pendant l'entraînement les empilements profonds de blocs Transformer ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les connexions résiduelles et la normalisation de couche"
+        },
+        {
+          "id": "b",
+          "label": "Le retrait de tous les réseaux feed-forward des blocs pour ne garder que l'attention"
+        },
+        {
+          "id": "c",
+          "label": "Un masque causal sur chaque couche"
+        },
+        {
+          "id": "d",
+          "label": "Un vocabulaire plus grand"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les connexions résiduelles offrent aux gradients un chemin direct, et la normalisation de couche maintient les activations à une échelle stable.",
+      "section": 3
+    },
+    {
+      "id": "tf-bottleneck",
+      "type": "TRUE_FALSE",
+      "prompt": "Un encodeur-décodeur récurrent comprime toute la séquence d'entrée dans un seul vecteur.",
+      "correctOptionId": "true",
+      "explanation": "Ce vecteur de taille fixe est un goulot d'étranglement pour les longues entrées : c'est le problème que l'attention a été introduite pour supprimer.",
+      "section": 1
+    },
+    {
+      "id": "scaled-dot-product",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle la formule d'attention `softmax(QK^T / sqrt(d_k)) V` ?",
+      "acceptedAnswers": [
+        "attention par produit scalaire normalisé",
+        "l'attention par produit scalaire normalisé",
+        "produit scalaire normalisé",
+        "attention par produit scalaire mis à l'échelle",
+        "scaled dot-product attention",
+        "scaled dot-product"
+      ],
+      "explanation": "L'attention par produit scalaire normalisé compare les requêtes aux clés, met les scores à l'échelle, applique un softmax et fait la moyenne des valeurs.",
+      "section": 2
+    }
+  ]
+}
