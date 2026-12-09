@@ -26,6 +26,7 @@ const ResetPasswordView = () => import('../views/ResetPasswordView.vue')
 const ExamView = () => import('../views/ExamView.vue')
 const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
 const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
+const ReviewQuizView = () => import('../views/ReviewQuizView.vue')
 const AdminView = () => import('../views/AdminView.vue')
 const AdminContentView = () => import('../views/AdminContentView.vue')
 
@@ -68,6 +69,7 @@ export const routes = [
   { path: '/courses/:courseId/exam', name: 'exam', component: ExamView, meta: { requiresAuth: true } },
   // Révision du jour des flashcards (répétition espacée SM-2) de la roadmap choisie.
   { path: '/reviews', name: 'reviews', component: FlashcardReviewView, meta: { requiresAuth: true } },
+  { path: '/reviews/quiz', name: 'review-quiz', component: ReviewQuizView, meta: { requiresAuth: true } },
   // Administration de la banque d'examen (story #102) : comptes administrateurs seulement (le serveur vérifie aussi).
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
   // Gestion du contenu pédagogique (story #30) : étapes, cours (éditeur Markdown + aperçu), examens, flashcards.

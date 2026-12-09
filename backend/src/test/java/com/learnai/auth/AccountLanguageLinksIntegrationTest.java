@@ -110,4 +110,22 @@ class AccountLanguageLinksIntegrationTest {
             }
         }
     }
+
+    @Test
+    void theExistingAccountNoticeLinksCarryTheLanguageOfTheAccount() throws Exception {
+        for (String locale : new String[] {"fr", "en"}) {
+            String email = "again-" + locale + "@example.com";
+            registerWith(email, locale);
+            Accounts.verify(mvc, mailer, email);
+            // nouvelle inscription avec le même email, depuis un navigateur dans l'AUTRE langue
+            String other = locale.equals("fr") ? "en" : "fr";
+            mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("email", email, "password", "secret123456",
+                            "locale", other)))).andExpect(status().isCreated());
+            String home = mailer.accountNotices(email).get(0).link();
+            assertThat(home).isEqualTo("http://localhost/?lang=" + locale);
+            assertThat(com.learnai.mail.EmailTemplates.accountExistsLinks(home)).containsExactly(
+                    "http://localhost/login?lang=" + locale, "http://localhost/forgot-password?lang=" + locale);
+        }
+    }
 }

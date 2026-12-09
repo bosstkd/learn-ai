@@ -116,6 +116,12 @@ public enum ErrorCode {
     FLASHCARD_INVALID_RATING("Invalid rating."),
     FLASHCARD_RATING_CHOICES("Choose AGAIN, HARD, GOOD or EASY."),
 
+    // --- Glossaire et quiz de révision mixte (story #140)
+    GLOSSARY_TERM_NOT_FOUND("Glossary term not found."),
+    REVIEW_QUIZ_EMPTY("Validate a course to practise with the mixed review quiz."),
+    REVIEW_QUIZ_QUESTION_NOT_FOUND("This quiz question is not part of your reviews."),
+    REVIEW_QUIZ_INVALID_ANSWER("Invalid quiz answer."),
+
     // --- Rappel de fin de section
     RECALL_QUESTION_NOT_FOUND("No recall question for this section."),
     RECALL_STALE("This recall question is no longer current, please reload it."),

@@ -313,6 +313,22 @@
     "message" : "Choose AGAIN, HARD, GOOD or EASY.",
     "params" : [ ]
   }, {
+    "code" : "GLOSSARY_TERM_NOT_FOUND",
+    "message" : "Glossary term not found.",
+    "params" : [ ]
+  }, {
+    "code" : "REVIEW_QUIZ_EMPTY",
+    "message" : "Validate a course to practise with the mixed review quiz.",
+    "params" : [ ]
+  }, {
+    "code" : "REVIEW_QUIZ_QUESTION_NOT_FOUND",
+    "message" : "This quiz question is not part of your reviews.",
+    "params" : [ ]
+  }, {
+    "code" : "REVIEW_QUIZ_INVALID_ANSWER",
+    "message" : "Invalid quiz answer.",
+    "params" : [ ]
+  }, {
     "code" : "RECALL_QUESTION_NOT_FOUND",
     "message" : "No recall question for this section.",
     "params" : [ ]

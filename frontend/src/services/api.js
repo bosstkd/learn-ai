@@ -492,6 +492,32 @@ export function getFlashcardTexts(ids, roadmapId) {
   return request(`${path}${path.includes('?') ? '&' : '?'}${query}`, { method: 'GET' })
 }
 
+/**
+ * Story #140 : quiz de révision MIXTE (questions des examens de tous les cours validés, alternées) :
+ * {roadmapId, validatedCourses, countsTowardsExam, questions[{id: courseId:questionId, courseId, courseTitle,
+ * question: {id, prompt, options, type, maxAnswerLength}}], localization}. 404 REVIEW_QUIZ_EMPTY sans cours validé.
+ */
+export function getReviewQuiz(roadmapId) {
+  return request(withRoadmap('reviews/quiz', roadmapId), { method: 'GET' })
+}
+
+/** Story #140 : textes des questions `ids` du quiz mixte dans la langue affichée (rien écrit). */
+export function getReviewQuizTexts(ids, roadmapId) {
+  const query = `ids=${(ids ?? []).map(encodeURIComponent).join(',')}`
+  const path = withRoadmap('reviews/quiz/questions', roadmapId)
+  return request(`${path}${path.includes('?') ? '&' : '?'}${query}`, { method: 'GET' })
+}
+
+/**
+ * Story #140 : correction d'une question du quiz mixte ({id, courseId, questionId, givenAnswer, correct,
+ * expectedAnswer, expectedLabel, explanation, section}) ; `reread` = correction relue dans une autre langue.
+ */
+export function answerReviewQuiz(questionId, answer, reread = false) {
+  return request('reviews/quiz/answers', {
+    method: 'POST', body: JSON.stringify(reread ? { questionId, answer, reread: true } : { questionId, answer })
+  })
+}
+
 export function reviewFlashcard(cardId, rating) {
   return request(`reviews/${encodeURIComponent(cardId)}`, {
     method: 'POST', body: JSON.stringify({ rating }), headers: timeZoneHeaders()

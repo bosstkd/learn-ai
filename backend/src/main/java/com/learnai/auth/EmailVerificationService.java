@@ -123,7 +123,10 @@ public class EmailVerificationService {
         }
         user.markAccountNoticeSent(now);
         users.save(user);
-        return mail.enqueue(AccountEmails.of(EmailKind.ACCOUNT_EXISTS, user, baseUrl(), now.plus(tokenTtl),
+        // Story #140 : le lien porté (accueil) a la langue du compte ; le texte en dérive connexion et mot de passe
+        // oublié, chacun avec la même langue (EmailTemplates.accountExists).
+        String home = com.learnai.mail.EmailLinks.of(baseUrl(), "", java.util.Map.of(), user.getLocale());
+        return mail.enqueue(AccountEmails.of(EmailKind.ACCOUNT_EXISTS, user, home, now.plus(tokenTtl),
                 timeZones));
     }
 

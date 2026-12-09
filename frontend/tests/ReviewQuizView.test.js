@@ -1,0 +1,167 @@
+// Story #140 : quiz de révision mixte (questions des cours validés, alternées) : affichage, correction une à une,
+// score final, état vide, textes dans la langue affichée et changement de langue sans perte des réponses.
+// Serveur simulé : textes selon l'en-tête X-Content-Language.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { jsonResponse, loginAs, mountAt, sampleRoadmap, settle } from './helpers'
+import { CONTENT_LANGUAGE_HEADER } from '../src/services/api'
+import { quizIds, quizScore, withQuizTexts } from '../src/reviewQuizLanguage'
+import { setLocale } from '../src/i18n'
+
+const TEXTS = {
+  en: { basics: 'Python Basics', data: 'Data Structures', types: 'Which type does `3.0` have?', float: 'A float', int: 'An integer',
+    why: 'A decimal point makes a float.', list: 'Lists keep their order.', listWhy: 'A list is ordered.' },
+  fr: { basics: 'Les bases de Python', data: 'Structures de données', types: 'Quel est le type de `3.0` ?', float: 'Un flottant',
+    int: 'Un entier', why: 'Un point décimal donne un flottant.', list: 'Les listes gardent leur ordre.', listWhy: 'Une liste est ordonnée.' }
+}
+const languageOf = (options = {}) => options.headers?.[CONTENT_LANGUAGE_HEADER] ?? 'en'
+const report = (language) => ({ language, fields: 6, fallbackFields: [], fallback: false })
+
+function questionsIn(lang) {
+  const t = TEXTS[lang]
+  return [
+    { id: 'python-basics:types', courseId: 'python-basics', courseTitle: t.basics,
+      question: { id: 'types', prompt: t.types, type: 'CHOICE', options: [{ id: 'b', label: t.int }, { id: 'a', label: t.float }] } },
+    { id: 'python-data:order', courseId: 'python-data', courseTitle: t.data,
+      question: { id: 'order', prompt: t.list, type: 'TRUE_FALSE', options: [{ id: 'true', label: lang === 'fr' ? 'Vrai' : 'True' }, { id: 'false', label: lang === 'fr' ? 'Faux' : 'False' }] } }
+  ]
+}
+
+function resultIn(lang, body) {
+  const t = TEXTS[lang]
+  const types = body.questionId === 'python-basics:types'
+  const expected = types ? 'a' : 'true'
+  return {
+    id: body.questionId, questionId: types ? 'types' : 'order', givenAnswer: body.answer, correct: body.answer === expected,
+    expectedAnswer: expected, expectedLabel: types ? t.float : (lang === 'fr' ? 'Vrai' : 'True'),
+    explanation: types ? t.why : t.listWhy, section: 1, localization: report(lang)
+  }
+}
+
+function serve(fetchMock, { empty = false } = {}) {
+  fetchMock.mockImplementation((url, options = {}) => {
+    const lang = languageOf(options)
+    if (url === '/api/me/locale') return jsonResponse(200, { id: 'u1', email: 'ada@example.com', locale: JSON.parse(options.body).locale })
+    if (url === '/api/reviews/quiz') {
+      if (empty) return jsonResponse(404, { code: 'REVIEW_QUIZ_EMPTY', message: 'x', errors: {} })
+      return jsonResponse(200, { roadmapId: 'ai-engineer', validatedCourses: 2, countsTowardsExam: false, questions: questionsIn(lang), localization: report(lang) })
+    }
+    if (url.startsWith('/api/reviews/quiz/questions?')) {
+      const ids = decodeURIComponent(url.split('ids=')[1]).split(',')
+      return jsonResponse(200, { roadmapId: 'ai-engineer', questions: questionsIn(lang).filter((q) => ids.includes(q.id)), localization: report(lang) })
+    }
+    if (url === '/api/reviews/quiz/answers') return jsonResponse(200, resultIn(lang, JSON.parse(options.body)))
+    if (url.startsWith('/api/roadmap')) return jsonResponse(200, sampleRoadmap())
+    return jsonResponse(404, { code: 'NOT_FOUND', errors: {} })
+  })
+}
+
+const calls = (fetchMock, prefix) => fetchMock.mock.calls.filter(([u]) => u.startsWith(prefix))
+const draws = (fetchMock) => fetchMock.mock.calls.filter(([u]) => u === '/api/reviews/quiz')
+const mounted = []
+
+async function open() {
+  const m = await mountAt('/reviews/quiz')
+  mounted.push(m.wrapper)
+  await flushPromises()
+  await settle()
+  return m
+}
+
+async function answer(wrapper, qid, option) {
+  await wrapper.get(`[data-test="recall-option-${qid}-${option}"]`).setValue(true)
+  await wrapper.get(`[data-test="recall-form-${qid}"]`).trigger('submit')
+  await flushPromises()
+}
+
+describe('reviewQuizLanguage (pure)', () => {
+  it('replaces the texts only, keeping ids, displayed option order and the rest', () => {
+    const shown = questionsIn('en')
+    const next = withQuizTexts(shown, [questionsIn('fr')[0]])
+    expect(next[0].question.prompt).toBe(TEXTS.fr.types)
+    expect(next[0].question.options.map((o) => o.id)).toEqual(['b', 'a'])
+    expect(next[0].question.options.map((o) => o.label)).toEqual([TEXTS.fr.int, TEXTS.fr.float])
+    expect(next[0].courseTitle).toBe(TEXTS.fr.basics)
+    expect(next[1]).toBe(shown[1])
+    expect(quizIds(shown)).toEqual(['python-basics:types', 'python-data:order'])
+    expect(quizScore({ a: { correct: true }, b: { correct: false } })).toEqual({ answered: 2, correct: 1 })
+  })
+})
+
+describe('ReviewQuizView', () => {
+  let fetchMock
+
+  beforeEach(() => {
+    localStorage.clear()
+    loginAs()
+    fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    mounted.splice(0).forEach((w) => w.unmount())
+    vi.unstubAllGlobals()
+  })
+
+  it('shows mixed questions with their course, grades them one by one and ends with the score', async () => {
+    serve(fetchMock)
+    const { wrapper } = await open()
+    expect(wrapper.get('[data-test="quiz-heading"]').text()).toBe('Mixed review quiz')
+    expect(wrapper.get('[data-test="quiz-not-scored"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="quiz-course-0"]').text()).toContain('Python Basics')
+    expect(wrapper.get('[data-test="quiz-course-1"]').text()).toContain('Data Structures')
+    expect(wrapper.find('[data-test="quiz-summary"]').exists()).toBe(false)
+
+    await answer(wrapper, 'types', 'a')
+    expect(wrapper.get('[data-test="recall-status-types"]').text()).toBe('Correct!')
+    expect(wrapper.get('[data-test="quiz-progress"]').text()).toContain('1 of 2')
+    await answer(wrapper, 'order', 'false')
+    expect(wrapper.get('[data-test="recall-expected-order"]').text()).toContain('True')
+
+    const posts = calls(fetchMock, '/api/reviews/quiz/answers')
+    expect(posts.map(([, o]) => JSON.parse(o.body))).toEqual([
+      { questionId: 'python-basics:types', answer: 'a' }, { questionId: 'python-data:order', answer: 'false' }])
+    expect(wrapper.get('[data-test="quiz-score"]').text()).toBe('You got 1 of 2 right.')
+
+    await wrapper.get('[data-test="quiz-again"]').trigger('click')
+    await flushPromises()
+    expect(draws(fetchMock)).toHaveLength(2)
+    expect(wrapper.find('[data-test="quiz-summary"]').exists()).toBe(false)
+  })
+
+  it('explains that a course must be validated first when there is no quiz', async () => {
+    serve(fetchMock, { empty: true })
+    const { wrapper } = await open()
+    expect(wrapper.get('[data-test="quiz-empty"]').text()).toContain('pass a course exam first')
+    expect(wrapper.find('[data-test="quiz-error"]').exists()).toBe(false)
+  })
+
+  it('serves the questions in the displayed language and switching language keeps the answers', async () => {
+    serve(fetchMock)
+    setLocale('fr')
+    const { wrapper } = await open()
+    expect(languageOf(draws(fetchMock)[0][1])).toBe('fr')
+    expect(wrapper.get('[data-test="recall-prompt-types"]').text()).toContain('Quel est le type de')
+    expect(wrapper.get('[data-test="quiz-course-0"] [lang]').attributes('lang')).toBe('fr')
+    await answer(wrapper, 'types', 'b')
+    expect(wrapper.get('[data-test="recall-explanation-types"]').text()).toContain('Un point décimal')
+
+    await wrapper.get('[data-test="language-en"]').trigger('click')
+    await flushPromises()
+    await settle()
+
+    expect(draws(fetchMock)).toHaveLength(1) // aucun nouveau tirage
+    const texts = calls(fetchMock, '/api/reviews/quiz/questions?')
+    expect(texts).toHaveLength(1)
+    expect(languageOf(texts[0][1])).toBe('en')
+    expect(wrapper.get('[data-test="recall-prompt-types"]').text()).toContain('Which type does')
+    expect(wrapper.get('[data-test="quiz-course-0"]').text()).toContain('Python Basics')
+    // réponse et correction gardées, textes de la correction relus (sans compter une nouvelle réponse)
+    expect(wrapper.get('[data-test="recall-status-types"]').text()).toBe('Not quite.')
+    expect(wrapper.get('[data-test="recall-explanation-types"]').text()).toContain('A decimal point')
+    const posts = calls(fetchMock, '/api/reviews/quiz/answers').map(([, o]) => JSON.parse(o.body))
+    expect(posts).toEqual([{ questionId: 'python-basics:types', answer: 'b' },
+      { questionId: 'python-basics:types', answer: 'b', reread: true }])
+    expect(wrapper.get('[data-test="quiz-progress"]').text()).toContain('1 of 2')
+  })
+})

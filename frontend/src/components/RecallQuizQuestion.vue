@@ -83,8 +83,8 @@ import { t, tn } from '../i18n'
 import '../learningMessages'
 
 const props = defineProps({
-  courseId: { type: String, required: true },
-  section: { type: Number, required: true },
+  courseId: { type: String, default: '' },
+  section: { type: Number, default: 0 },
   question: { type: Object, required: true },
   index: { type: Number, required: true },
   total: { type: Number, required: true },
@@ -93,7 +93,9 @@ const props = defineProps({
   localization: { type: Object, default: null },
   // Story #139 : textes de la correction relus dans la langue affichée ({expectedLabel, explanation}) et leur rapport
   correction: { type: Object, default: null },
-  correctionLocalization: { type: Object, default: null }
+  correctionLocalization: { type: Object, default: null },
+  // Story #140 : envoi de la réponse remplacé (quiz de révision mixte) : (questionId, answer) => Promise<résultat>
+  submitAnswer: { type: Function, default: null }
 })
 const emit = defineEmits(['answered', 'stale'])
 
@@ -127,7 +129,9 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    result.value = await api.answerSectionRecall(props.courseId, props.section, props.question.id, answer.value)
+    result.value = props.submitAnswer
+      ? await props.submitAnswer(props.question.id, answer.value)
+      : await api.answerSectionRecall(props.courseId, props.section, props.question.id, answer.value)
     emit('answered', result.value)
   } catch (e) {
     if (e.status === 409) emit('stale')

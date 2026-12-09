@@ -22,13 +22,14 @@ Les écrans de l'apprenant sont tous traduits (français et anglais). Les routes
 | `/courses/:courseId/takeaways` | `course-takeaways` | Points clés du cours (`CourseTakeawaysView`) | connecté | `takeaways.*` |
 | `/courses/:courseId/exam` | `exam` | Examen et correction (`ExamView`) | connecté | `exam.*` |
 | `/reviews` | `reviews` | Révisions espacées des flashcards (`FlashcardReviewView`) | connecté | `reviews.*` |
+| `/reviews/quiz` | `review-quiz` | Quiz de révision mixte des cours validés (`ReviewQuizView` + `RecallQuizQuestion`) | connecté | `reviewQuiz.*`, `recall.*` |
 | `/profile` | `profile` | Profil (`ProfileView`) | connecté | `profile.*` |
 | `/admin` | `admin` | Administration des examens (`AdminView`) | administrateur | `admin.*` |
 | `/admin/content` | `admin-content` | Gestion du contenu (`AdminContentView`) | administrateur | `content.*` |
 | `/styleguide` | `styleguide` | Page de référence de la charte : tokens et composants de base (`StyleguideView`) ; builds de test seulement (`STYLEGUIDE=true`) | libre | `styleguide.*`, `ui.*` |
 | toute autre adresse | — | redirige vers `/` | — | — |
 
-Il n'existe ni écran « glossaire » ni « quiz de révision mixte » : ces termes du backlog ne correspondent à aucune route ni API. La révision des flashcards (`/reviews`) et le quiz de rappel de fin de section suivent la langue affichée, avec la mention de repli par carte ou par question ; la correction d'une question de rappel déjà répondue est relue dans la nouvelle langue (`GET .../recall/corrections`). Un lien d'email `…?lang=fr|en` ouvre la page dans la langue du compte (paramètre retiré de l'adresse ; ignoré par `/styleguide`, qui a son propre `?lang=`). Les textes partagés (navigation, boutons Précédent/Suivant, durées, badge « Contenu en anglais ») sont sous `common.*`, `nav.*`, `duration.*`.
+Le quiz de révision mixte (`/reviews/quiz`) suit la langue affichée : énoncés, options, titres des cours et corrections relus en place au changement de langue (`GET /api/reviews/quiz/questions`, correction relue avec `reread`), réponses et score conservés, mention de repli par question. Le glossaire n'a pas encore d'écran : il est exposé par l'API (`GET /api/glossary`, définitions dans la langue résolue). La révision des flashcards (`/reviews`) et le quiz de rappel de fin de section suivent la langue affichée, avec la mention de repli par carte ou par question ; la correction d'une question de rappel déjà répondue est relue dans la nouvelle langue (`GET .../recall/corrections`). Un lien d'email `…?lang=fr|en` ouvre la page dans la langue du compte (paramètre retiré de l'adresse ; ignoré par `/styleguide`, qui a son propre `?lang=`). Les textes partagés (navigation, boutons Précédent/Suivant, durées, badge « Contenu en anglais ») sont sous `common.*`, `nav.*`, `duration.*`.
 
 ## Ce qui est traduit et ce qui reste en anglais
 

@@ -92,7 +92,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler({InvalidPasswordException.class, InvalidExamAnswersException.class,
             InvalidPlacementAnswersException.class, InvalidRegistrationProofException.class,
             com.learnai.exam.InvalidExamQuestionException.class,
-            com.learnai.recall.InvalidRecallAnswerException.class})
+            com.learnai.recall.InvalidRecallAnswerException.class,
+            com.learnai.quiz.InvalidQuizAnswerException.class})
     public ResponseEntity<ApiError> handleBadRequest(CodedException e) {
         return respond(HttpStatus.BAD_REQUEST, e);
     }
@@ -181,7 +182,9 @@ public class ApiExceptionHandler {
             PlacementQuestionnaireNotFoundException.class, PlacementNotFoundException.class,
             com.learnai.flashcard.FlashcardNotFoundException.class,
             com.learnai.flashcard.ReviewSessionNotFoundException.class,
-            com.learnai.recall.RecallQuestionNotFoundException.class})
+            com.learnai.recall.RecallQuestionNotFoundException.class,
+            com.learnai.glossary.GlossaryTermNotFoundException.class,
+            com.learnai.quiz.QuizQuestionNotFoundException.class, com.learnai.quiz.EmptyReviewQuizException.class})
     public ResponseEntity<ApiError> handleNotFound(CodedException e) {
         return respond(HttpStatus.NOT_FOUND, e);
     }

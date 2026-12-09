@@ -85,6 +85,23 @@ class EmailTemplatesTest {
     }
 
     @Test
+    void theAccountExistsNoticeCarriesTheLanguageOfItsHomeLinkToBothLinks() {
+        EmailContext fr = EmailContext.of("fr", "Europe/Paris", null);
+        String body = TEMPLATES.accountExists("https://x.org/app/?lang=fr", fr).body();
+        assertThat(body).contains("https://x.org/app/login?lang=fr\n")
+                .contains("https://x.org/app/forgot-password?lang=fr\n");
+        assertThat(EmailTemplates.accountExistsLinks("https://x.org/?lang=en"))
+                .containsExactly("https://x.org/login?lang=en", "https://x.org/forgot-password?lang=en");
+        // sans langue, ancien lien « /login », langue inconnue : aucun paramètre
+        assertThat(EmailTemplates.accountExistsLinks("https://x.org/"))
+                .containsExactly("https://x.org/login", "https://x.org/forgot-password");
+        assertThat(EmailTemplates.accountExistsLinks("https://x.org/login"))
+                .containsExactly("https://x.org/login", "https://x.org/forgot-password");
+        assertThat(EmailTemplates.accountExistsLinks("https://x.org/?lang=de"))
+                .containsExactly("https://x.org/login", "https://x.org/forgot-password");
+    }
+
+    @Test
     void theAccountExistsNoticeAndThePasswordResetAreBilingual() {
         EmailContext fr = EmailContext.of("fr", "Europe/Paris", null);
         EmailTemplates.RenderedEmail notice = TEMPLATES.accountExists("https://x.org/", fr);

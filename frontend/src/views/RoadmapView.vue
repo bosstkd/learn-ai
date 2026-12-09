@@ -63,6 +63,7 @@
         <p data-test="flashcards-count">{{ tn('roadmap.flashcards.due', roadmap.flashcardsDue) }}</p>
         <RouterLink v-if="roadmap.flashcardsDue > 0" :to="{ name: 'reviews' }" class="course-link" data-test="start-flashcards">{{ t('roadmap.flashcards.start') }}</RouterLink>
         <p v-else class="roadmap-hint" data-test="flashcards-none">{{ t('roadmap.flashcards.none') }}</p>
+        <RouterLink v-if="roadmap.progress.validatedCourses > 0" :to="{ name: 'review-quiz' }" class="course-link" data-test="start-review-quiz">{{ t('roadmap.flashcards.quiz') }}</RouterLink>
       </UiCard>
 
       <UiCard v-if="roadmap.reviews?.length" class="roadmap-banner reviews-due" tone="warning" :level="2" :title="t('roadmap.reviews.title')" data-test="reviews-due">

@@ -28,3 +28,7 @@
 .rating-buttons .ui-button.rating--easy:hover:not(:disabled) { background: var(--color-primary-hover); }
 .rating-interval { color: inherit; font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); }
 @media (max-width: 480px) { .rating-buttons { grid-template-columns: repeat(2, 1fr); } }
+
+/* Story #140 : quiz de révision mixte (questions alternées des cours validés). */
+.review-quiz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
+.review-quiz-item > .hint { margin: 0 0 var(--space-2); }

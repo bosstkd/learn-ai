@@ -198,6 +198,18 @@ for (const lang of ['fr', 'en']) {
       await expect(page.locator('[data-test="card-back"]')).toBeVisible()
       expect(await checkScreen(page, lang, 'reviews')).toBeGreaterThan(1)
 
+      // --- story #140 : quiz de révision mixte (cours validés par le positionnement), corrigé dans la langue choisie
+      await page.goto('reviews/quiz')
+      await expect(page.locator('[data-test="quiz-heading"]')).toHaveText(tr('reviewQuiz.title'))
+      const quizForm = page.locator('form[data-test^="recall-form-"]').first()
+      await expect(quizForm).toBeVisible()
+      const quizRadio = quizForm.locator('input[type="radio"]').first()
+      if (await quizRadio.count()) await quizRadio.check()
+      else await quizForm.locator('input.exam-answer').fill('my answer')
+      await quizForm.locator('[data-test^="recall-submit-"]').click()
+      await expect(page.locator('[data-test^="recall-feedback-"]').first()).toBeVisible()
+      expect(await checkScreen(page, lang, 'mixed review quiz')).toBeGreaterThan(1)
+
       await context.close()
     })
 }

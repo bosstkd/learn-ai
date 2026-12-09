@@ -356,6 +356,9 @@ describe('RoadmapView — roadmap selector and refused session', () => {
     expect(wrapper.get('[data-test="flashcards-count"]').text()).toBe('0 cards to review today')
     expect(wrapper.get('[data-test="flashcards-none"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="start-flashcards"]').exists()).toBe(false)
+    // story #140 : quiz de révision mixte proposé dès qu'un cours est validé, même sans carte due
+    expect(wrapper.get('[data-test="start-review-quiz"]').attributes('href')).toBe('/reviews/quiz')
+    expect(wrapper.get('[data-test="start-review-quiz"]').text()).toBe('Practise with a mixed quiz')
   })
 
   it('hides the flashcards while no course of the roadmap is validated', async () => {

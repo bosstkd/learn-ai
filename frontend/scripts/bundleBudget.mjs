@@ -9,7 +9,7 @@ export const LIMITS = { courseViewGzipKb: 72, entryGzipKb: 100 }
 // Story #125 : TOUTES les pages sont chargées à la demande, y compris le tableau de bord (page d'accueil) : le
 // bundle d'entrée ne contient que la coque (App, routeur, stores, i18n, composants de base).
 export const LAZY_PAGES = ['DashboardView', 'RoadmapView', 'LoginView', 'RegisterView', 'CourseView', 'ExamView',
-  'FlashcardReviewView', 'ProfileView']
+  'FlashcardReviewView', 'ReviewQuizView', 'ProfileView']
 
 // Composants de base dont le CSS doit rester dans l'entrée, AVANT les feuilles d'écran (src/style.css) : chargé plus
 // tard avec une page, il écraserait les règles d'écran de même spécificité (ex. marges de .auth-card).

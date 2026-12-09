@@ -52,7 +52,7 @@ Créer un compte permet de sauvegarder sa progression dans la roadmap AI enginee
 6. Ouvrez cet email et cliquez sur le lien qu'il contient (valable 24 heures par défaut — la durée exacte, réglée par l'exploitant, est écrite dans l'email —, utilisable une seule fois). La page **Email confirmation** s'ouvre, confirme votre adresse, vous connecte automatiquement et vous redirige vers l'évaluation initiale (questionnaire de positionnement, voir ci-dessous). Vous pouvez l'ignorer (bouton **Skip and start with the first module**) et la passer plus tard.
 7. Si le lien ne s'ouvre pas (par exemple parce qu'il pointe vers une autre adresse que celle où vous utilisez l'application, cas d'un environnement de test), l'email contient aussi un **code**. Sur la page **Check your inbox**, cliquez sur **The link does not open? Enter the code from the email** : la page **Email confirmation** s'ouvre ; collez le code dans **Code from the email** puis cliquez sur **Confirm my email**. Le résultat est le même qu'avec le lien.
 
-Si un compte existe déjà avec cette adresse, la page affiche le même écran **Check your inbox** (l'application ne révèle à personne quelles adresses ont un compte) : le titulaire de l'adresse reçoit soit un nouveau lien de confirmation (compte pas encore confirmé), soit un email **You already have a learn AI account** contenant le lien de connexion et le lien **mot de passe oublié** (page **Forgot your password?**, voir « Mot de passe oublié »). Le compte existant et son mot de passe ne sont pas modifiés.
+Si un compte existe déjà avec cette adresse, la page affiche le même écran **Check your inbox** (l'application ne révèle à personne quelles adresses ont un compte) : le titulaire de l'adresse reçoit soit un nouveau lien de confirmation (compte pas encore confirmé), soit un email **You already have a learn AI account** contenant le lien de connexion et le lien **mot de passe oublié** (page **Forgot your password?**, voir « Mot de passe oublié ») ; ces liens ouvrent l'application dans la langue de votre compte. Le compte existant et son mot de passe ne sont pas modifiés.
 
 Tant que l'adresse n'est pas confirmée, la connexion est refusée. Vérifier l'adresse email garantit qu'elle vous appartient bien (personne ne peut créer de compte à votre nom) et qu'elle pourra servir à vous contacter.
 
@@ -287,6 +287,16 @@ Les cartes et les questions du **Quick quiz** s'affichent dans la langue choisie
 Quand l'équipe pédagogique réorganise ses questions d'examen (identifiant interne d'une question renommé), la carte correspondante garde votre historique de révision ; une carte retirée du programme disparaît simplement de vos séances.
 
 Les intervalles suivent l'algorithme SM-2 : 1 jour après la première bonne réponse, 6 jours après la deuxième, puis l'intervalle précédent multiplié par un facteur de facilité propre à chaque carte (2,5 au départ, augmenté par **Easy**, diminué par **Hard** et **Again**). Une carte devient à réviser à minuit le jour prévu, à l'heure de votre navigateur (son fuseau horaire est envoyé automatiquement ; tant qu'il n'est pas connu, le fuseau réglé par l'exploitant, UTC par défaut). Si vous changez de fuseau (voyage), le nouveau ne s'applique qu'à partir de minuit dans l'ancien : la journée en cours se termine normalement et le nombre de nouvelles cartes du jour n'est pas remis à zéro plus tôt. La page de révision vous en prévient : un message indique le fuseau de votre appareil, le fuseau encore suivi et la date et l'heure (à votre heure) à partir desquelles le nouveau s'appliquera. Seules les cartes du jour sont présentées : une carte déjà révisée aujourd'hui (par exemple dans un autre onglet) est simplement passée. Les cartes proposées sont celles de la roadmap affichée.
+
+## S'entraîner avec le quiz de révision mixte
+
+Dès qu'un cours est validé, l'encadré des flashcards de la roadmap propose le lien **Practise with a mixed quiz** (« S'entraîner avec un quiz mixte »).
+
+1. Cliquez sur le lien : le quiz réunit 10 questions prises dans les examens de tous les cours que vous avez validés, en alternant les cours (passer d'un sujet à l'autre aide à retenir plus longtemps). Le nom du cours d'origine est indiqué au-dessus de chaque question.
+2. Répondez à une question puis cliquez sur **Check my answer** : la correction s'affiche aussitôt (bonne réponse et explication).
+3. Une fois toutes les questions répondues, votre score s'affiche ; **New quiz** tire de nouvelles questions.
+
+Ce quiz est un entraînement : il ne compte ni pour vos examens ni pour vos flashcards, mais une réponse compte comme un jour d'apprentissage dans votre série. Si vous changez la langue de l'interface pendant le quiz, les questions et les corrections sont réaffichées dans la nouvelle langue sans perdre vos réponses. Sans cours validé, la page vous invite d'abord à réussir l'examen d'un cours.
 
 ## Administrer la banque d'examen (administrateurs)
 

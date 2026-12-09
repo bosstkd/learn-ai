@@ -920,6 +920,64 @@ Textes de cartes déjà affichées, relus dans la langue résolue (en-tête `X-C
 
 Une carte a UN identifiant quelle que soit la langue : seuls ses textes changent. Un texte sans variante française est servi en anglais et listé dans `localization.fallbackFields` (`card:<id>.front|back|explanation`), comme pour `GET /api/reviews/due`.
 
+## GET /api/reviews/quiz
+
+Quiz de révision MIXTE : questions des banques d'examen de TOUS les cours validés de la roadmap (`roadmapId` facultatif, défaut = roadmap par défaut), prises à tour de rôle d'un cours à l'autre (un cours ne revient qu'après les autres, sauf s'ils sont épuisés), questions et options mélangées. Paramètre `count` facultatif (défaut 10, borné à 1..20). Le quiz ne compte ni pour les examens ni pour la répétition espacée ; rien n'est écrit au tirage. Textes (énoncés, options, titres des cours) dans la langue résolue, repli anglais noté dans `localization.fallbackFields` (`question:<id>.*`, `course:<id>.title`) ; deux questions de même identifiant (dans deux cours) ne sont jamais tirées ensemble. Cookie de session requis.
+
+```json
+{
+  "roadmapId": "ai-engineer",
+  "validatedCourses": 2,
+  "countsTowardsExam": false,
+  "questions": [
+    { "id": "python-basics:types", "courseId": "python-basics", "courseTitle": "Python Basics",
+      "question": { "id": "types", "prompt": "…", "options": [{ "id": "a", "label": "…" }], "type": "CHOICE", "maxAnswerLength": null } }
+  ],
+  "localization": { "language": "en", "fallback": false, "fallbackFields": [], "fields": 12 }
+}
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Quiz tiré | voir ci-dessus |
+| 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+| 404 | Aucun cours validé (avec examen) dans la roadmap | `{ "code": "REVIEW_QUIZ_EMPTY", … }` |
+| 404 | Roadmap inconnue | `{ "code": "ROADMAP_NOT_FOUND", … }` |
+
+## GET /api/reviews/quiz/questions
+
+Textes des questions `ids` (identifiants `courseId:questionId` séparés par des virgules, 20 au plus) dans la langue résolue : utilisé par l'interface quand l'apprenant change de langue pendant le quiz (seuls les textes changent ; options repérées par leur identifiant). Questions des cours non validés ignorées. Rien n'est écrit. Réponse `{ "roadmapId", "questions": [même format que ci-dessus], "localization" }`.
+
+## POST /api/reviews/quiz/answers
+
+Corrige UNE question du quiz mixte. Corps : `{ "questionId": "python-basics:types", "answer": "a" }` (identifiant d'option, `true`/`false`, ou texte de 200 caractères au plus pour une réponse courte, acceptée dans les deux langues, accents et casse ignorés). `"reread": true` = même réponse corrigée à nouveau pour relire la correction dans une autre langue (rien écrit). Sinon, seule écriture : le jour d'apprentissage (série du tableau de bord). Cookie de session et jeton CSRF requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Correction | `{ "id": "python-basics:types", "courseId": "python-basics", "questionId": "types", "givenAnswer": "a", "correct": true, "expectedAnswer": "a", "expectedLabel": "…", "explanation": "…", "section": 2, "localization": {…} }` |
+| 400 | `questionId` absent, réponse vide, trop longue ou option inconnue | `{ "code": "REVIEW_QUIZ_INVALID_ANSWER", "errors": { "answer": "…" }, "fieldCodes": { "answer": "RECALL_ANSWER_REQUIRED" } }` |
+| 404 | Question inconnue ou d'un cours non validé | `{ "code": "REVIEW_QUIZ_QUESTION_NOT_FOUND", … }` |
+
+## GET /api/glossary
+
+Glossaire des termes techniques (lecture seule, rien écrit). Paramètre `q` facultatif : recherche par terme ANGLAIS (casse, accents, tirets et pluriel régulier ignorés ; « regularization » trouve « regularisation ») : correspondance exacte d'abord, puis termes qui commencent par `q`, puis termes qui le contiennent ; `q` absent ou vide = tout le glossaire par ordre alphabétique ; 50 résultats au plus. Le terme anglais reste la référence (`term`) ; `frenchTerm` = son équivalent français (fichier `i18n/glossary-fr.txt`) ; `definition` = définition dans la langue résolue (`X-Content-Language`, sinon langue du compte, sinon `Accept-Language`, sinon anglais ; repli anglais noté `glossary:<id>.definition`). Cookie de session requis.
+
+```json
+{
+  "query": "neural networks",
+  "total": 1,
+  "terms": [
+    { "id": "neural-network", "term": "neural network", "englishForms": ["neural network"],
+      "frenchTerm": "réseau de neurones", "definition": "A model made of layers of simple connected units whose weights are learnt from data." }
+  ],
+  "localization": { "language": "en", "fallback": false, "fallbackFields": [], "fields": 1 }
+}
+```
+
+## GET /api/glossary/{term}
+
+Un terme du glossaire, désigné par une forme anglaise (pluriel accepté) ou son `id` : même objet qu'une entrée de `terms` ci-dessus, avec `localization`. 404 `{ "code": "GLOSSARY_TERM_NOT_FOUND", "message": "Glossary term not found." }` si aucun terme ne correspond ; 401 sans session.
+
 ## POST /api/reviews/sessions
 
 Enregistre une séance de révision TERMINÉE. Corps : `{ "sessionId": "…" }` (obtenu de `GET /api/reviews/due` ; tout autre champ est ignoré). Durée et nombre de notes sont MESURÉS PAR LE SERVEUR : du démarrage de la séance à la dernière révision enregistrée, notes enregistrées pendant la séance (répétitions du jour comprises) ; `verifiedCards` = cartes distinctes révisées pendant la séance. La séance est consommée (une seule fois). Séance sans note : rien d'enregistré (`reviewedCards` 0). Collection `flashcard_review_sessions`. Cookie de session et jeton CSRF requis.

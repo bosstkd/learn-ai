@@ -1,0 +1,431 @@
+{
+  "terms": [
+    {
+      "term": "machine learning",
+      "definition": {
+        "en": "A field of computing in which programs learn patterns from data instead of following rules written by hand.",
+        "fr": "Domaine de l'informatique où les programmes apprennent des régularités à partir de données au lieu de suivre des règles écrites à la main."
+      }
+    },
+    {
+      "term": "deep learning",
+      "definition": {
+        "en": "Machine learning with neural networks made of many layers, which learn useful representations directly from raw data.",
+        "fr": "Apprentissage automatique fondé sur des réseaux de neurones à nombreuses couches, qui apprennent des représentations utiles directement à partir des données brutes."
+      }
+    },
+    {
+      "term": "supervised learning",
+      "definition": {
+        "en": "Learning from examples that come with the expected answer (a label), so that the model can predict the answer for new examples.",
+        "fr": "Apprentissage à partir d'exemples accompagnés de la réponse attendue (une étiquette), afin que le modèle prédise la réponse pour de nouveaux exemples."
+      }
+    },
+    {
+      "term": "unsupervised learning",
+      "definition": {
+        "en": "Learning from examples without labels, to discover structure such as groups or a simpler representation of the data.",
+        "fr": "Apprentissage à partir d'exemples sans étiquette, pour découvrir une structure comme des groupes ou une représentation plus simple des données."
+      }
+    },
+    {
+      "term": "attribute",
+      "definition": {
+        "en": "A named value stored on an object, read with the dot notation, such as the name of a user.",
+        "fr": "Valeur nommée stockée dans un objet et lue avec la notation pointée, comme le nom d'un utilisateur."
+      }
+    },
+    {
+      "term": "library",
+      "definition": {
+        "en": "A collection of ready-made code that a program imports to reuse its functions and classes.",
+        "fr": "Ensemble de code prêt à l'emploi qu'un programme importe pour réutiliser ses fonctions et ses classes."
+      }
+    },
+    {
+      "term": "class",
+      "definition": {
+        "en": "A blueprint that describes the data and the behaviour shared by a family of objects.",
+        "fr": "Modèle qui décrit les données et le comportement communs à une famille d'objets."
+      }
+    },
+    {
+      "term": "constructor",
+      "definition": {
+        "en": "The special method that runs when an object is created and sets its first values.",
+        "fr": "Méthode spéciale exécutée à la création d'un objet, qui lui donne ses premières valeurs."
+      }
+    },
+    {
+      "term": "gradient descent",
+      "definition": {
+        "en": "An optimisation method that repeatedly moves the parameters a small step in the direction that lowers the loss the most.",
+        "fr": "Méthode d'optimisation qui déplace les paramètres, pas à pas, dans la direction qui fait le plus baisser la perte."
+      }
+    },
+    {
+      "term": "virtual environment",
+      "definition": {
+        "en": "An isolated folder of Python packages kept for one project, so that its versions do not clash with other projects.",
+        "fr": "Dossier isolé de paquets Python propre à un projet, pour que ses versions n'entrent pas en conflit avec celles d'autres projets."
+      }
+    },
+    {
+      "term": "epoch",
+      "definition": {
+        "en": "One complete pass of the training algorithm over the whole training set.",
+        "fr": "Un passage complet de l'algorithme d'entraînement sur tout le jeu d'entraînement."
+      }
+    },
+    {
+      "term": "activation function",
+      "definition": {
+        "en": "A non-linear function applied to the output of a neuron, which lets a network learn more than straight lines.",
+        "fr": "Fonction non linéaire appliquée à la sortie d'un neurone, qui permet au réseau d'apprendre autre chose que des droites."
+      }
+    },
+    {
+      "term": "inheritance",
+      "definition": {
+        "en": "A way for a class to reuse and extend the attributes and methods of another class.",
+        "fr": "Mécanisme par lequel une classe réutilise et étend les attributs et les méthodes d'une autre classe."
+      }
+    },
+    {
+      "term": "token",
+      "definition": {
+        "en": "A small piece of text, such as a word or part of a word, that a language model reads and writes.",
+        "fr": "Petit morceau de texte, comme un mot ou une partie de mot, qu'un modèle de langage lit et produit."
+      }
+    },
+    {
+      "term": "method",
+      "definition": {
+        "en": "A function defined inside a class and called on one of its objects.",
+        "fr": "Fonction définie dans une classe et appelée sur l'un de ses objets."
+      }
+    },
+    {
+      "term": "model",
+      "definition": {
+        "en": "A function with parameters learnt from data, used to make predictions on new inputs.",
+        "fr": "Fonction dont les paramètres sont appris à partir des données, utilisée pour faire des prédictions sur de nouvelles entrées."
+      }
+    },
+    {
+      "term": "object",
+      "definition": {
+        "en": "A value in a program that bundles data and the methods that work on it.",
+        "fr": "Valeur d'un programme qui regroupe des données et les méthodes qui les manipulent."
+      }
+    },
+    {
+      "term": "package",
+      "definition": {
+        "en": "A folder of Python modules that can be installed and imported as one unit.",
+        "fr": "Dossier de modules Python qui s'installe et s'importe comme un tout."
+      }
+    },
+    {
+      "term": "embedding",
+      "definition": {
+        "en": "A list of numbers that represents a word, a sentence or an image, so that similar items get close vectors.",
+        "fr": "Liste de nombres qui représente un mot, une phrase ou une image, de sorte que des éléments proches aient des vecteurs proches."
+      }
+    },
+    {
+      "term": "neural network",
+      "definition": {
+        "en": "A model made of layers of simple connected units whose weights are learnt from data.",
+        "fr": "Modèle composé de couches d'unités simples connectées, dont les poids sont appris à partir des données."
+      }
+    },
+    {
+      "term": "backpropagation",
+      "definition": {
+        "en": "The algorithm that computes the gradient of the loss with respect to every weight of a network, from the output back to the input.",
+        "fr": "Algorithme qui calcule le gradient de la perte par rapport à chaque poids d'un réseau, de la sortie vers l'entrée."
+      }
+    },
+    {
+      "term": "overfitting",
+      "definition": {
+        "en": "When a model learns the training data too closely, noise included, and performs poorly on new data.",
+        "fr": "Situation où un modèle apprend trop fidèlement les données d'entraînement, bruit compris, et se comporte mal sur de nouvelles données."
+      }
+    },
+    {
+      "term": "underfitting",
+      "definition": {
+        "en": "When a model is too simple to capture the patterns of the data, so it performs poorly even on the training set.",
+        "fr": "Situation où un modèle est trop simple pour saisir les régularités des données et se comporte mal, même sur le jeu d'entraînement."
+      }
+    },
+    {
+      "term": "learning rate",
+      "definition": {
+        "en": "The size of the step taken at each update of the parameters during training.",
+        "fr": "Taille du pas effectué à chaque mise à jour des paramètres pendant l'entraînement."
+      }
+    },
+    {
+      "term": "fine-tuning",
+      "definition": {
+        "en": "Training a model that was already trained on a large dataset a little more, on data for a specific task.",
+        "fr": "Poursuite de l'entraînement d'un modèle déjà entraîné sur un grand jeu de données, avec les données d'une tâche précise."
+      }
+    },
+    {
+      "term": "principal component analysis",
+      "definition": {
+        "en": "A method that finds the directions along which the data varies the most, to describe it with fewer dimensions.",
+        "fr": "Méthode qui trouve les directions selon lesquelles les données varient le plus, pour les décrire avec moins de dimensions."
+      }
+    },
+    {
+      "term": "decision tree",
+      "definition": {
+        "en": "A model that predicts by asking a sequence of yes or no questions about the features of an example.",
+        "fr": "Modèle qui prédit en posant une suite de questions fermées sur les caractéristiques d'un exemple."
+      }
+    },
+    {
+      "term": "self-attention",
+      "definition": {
+        "en": "An attention mechanism in which every token of a sequence looks at every other token of the same sequence.",
+        "fr": "Mécanisme d'attention dans lequel chaque jeton d'une séquence regarde tous les autres jetons de la même séquence."
+      }
+    },
+    {
+      "term": "vector database",
+      "definition": {
+        "en": "A database that stores embeddings and quickly finds the vectors closest to a query vector.",
+        "fr": "Base de données qui stocke des plongements et retrouve rapidement les vecteurs les plus proches d'un vecteur de requête."
+      }
+    },
+    {
+      "term": "container",
+      "definition": {
+        "en": "A packaged application with everything it needs to run, isolated from the other programs of the machine.",
+        "fr": "Application empaquetée avec tout ce dont elle a besoin pour s'exécuter, isolée des autres programmes de la machine."
+      }
+    },
+    {
+      "term": "decoder",
+      "definition": {
+        "en": "The part of a model that produces an output sequence, one token at a time, from a representation.",
+        "fr": "Partie d'un modèle qui produit une séquence de sortie, jeton après jeton, à partir d'une représentation."
+      }
+    },
+    {
+      "term": "data drift",
+      "definition": {
+        "en": "A change over time in the data a deployed model receives, compared with the data it was trained on.",
+        "fr": "Évolution, au fil du temps, des données reçues par un modèle déployé par rapport à celles de son entraînement."
+      }
+    },
+    {
+      "term": "derivative",
+      "definition": {
+        "en": "The rate at which a function changes when its input changes a little; it gives the slope of the curve.",
+        "fr": "Vitesse à laquelle une fonction varie quand son entrée varie un peu ; elle donne la pente de la courbe."
+      }
+    },
+    {
+      "term": "standard deviation",
+      "definition": {
+        "en": "A measure of how far the values of a dataset typically lie from their mean.",
+        "fr": "Mesure de l'écart habituel entre les valeurs d'un jeu de données et leur moyenne."
+      }
+    },
+    {
+      "term": "encoder",
+      "definition": {
+        "en": "The part of a model that turns an input, such as a sentence, into a numerical representation.",
+        "fr": "Partie d'un modèle qui transforme une entrée, comme une phrase, en une représentation numérique."
+      }
+    },
+    {
+      "term": "context window",
+      "definition": {
+        "en": "The maximum number of tokens that a language model can read at once, prompt and answer included.",
+        "fr": "Nombre maximal de jetons qu'un modèle de langage peut lire en une fois, consigne et réponse comprises."
+      }
+    },
+    {
+      "term": "loss function",
+      "definition": {
+        "en": "A function that measures how wrong the predictions of a model are; training tries to make it as small as possible.",
+        "fr": "Fonction qui mesure l'erreur des prédictions d'un modèle ; l'entraînement cherche à la rendre la plus petite possible."
+      }
+    },
+    {
+      "term": "random forest",
+      "definition": {
+        "en": "A model that combines the votes of many decision trees, each trained on a random part of the data.",
+        "fr": "Modèle qui combine les votes de nombreux arbres de décision, chacun entraîné sur une partie aléatoire des données."
+      }
+    },
+    {
+      "term": "retrieval-augmented generation",
+      "definition": {
+        "en": "A technique in which relevant documents are retrieved first and given to a language model, so that its answer is based on them.",
+        "fr": "Technique qui retrouve d'abord des documents pertinents et les fournit à un modèle de langage, pour que sa réponse s'appuie sur eux."
+      }
+    },
+    {
+      "term": "hyperparameter",
+      "definition": {
+        "en": "A setting chosen before training, such as the learning rate, rather than learnt from the data.",
+        "fr": "Réglage choisi avant l'entraînement, comme le taux d'apprentissage, au lieu d'être appris à partir des données."
+      }
+    },
+    {
+      "term": "inference",
+      "definition": {
+        "en": "Using a trained model to make predictions on new inputs.",
+        "fr": "Utilisation d'un modèle entraîné pour faire des prédictions sur de nouvelles entrées."
+      }
+    },
+    {
+      "term": "continuous integration",
+      "definition": {
+        "en": "The practice of building and testing the code automatically every time a change is shared.",
+        "fr": "Pratique qui consiste à construire et tester le code automatiquement à chaque modification partagée."
+      }
+    },
+    {
+      "term": "confidence interval",
+      "definition": {
+        "en": "A range of values that is likely to contain the true value of a quantity estimated from a sample.",
+        "fr": "Intervalle de valeurs qui a de fortes chances de contenir la vraie valeur d'une quantité estimée sur un échantillon."
+      }
+    },
+    {
+      "term": "training set",
+      "definition": {
+        "en": "The examples a model learns from.",
+        "fr": "Exemples à partir desquels un modèle apprend."
+      }
+    },
+    {
+      "term": "test set",
+      "definition": {
+        "en": "Examples kept aside until the end, to measure how well the final model works on data it has never seen.",
+        "fr": "Exemples mis de côté jusqu'à la fin, pour mesurer la qualité du modèle final sur des données qu'il n'a jamais vues."
+      }
+    },
+    {
+      "term": "validation set",
+      "definition": {
+        "en": "Examples kept aside from training and used to compare models and choose hyperparameters.",
+        "fr": "Exemples écartés de l'entraînement, utilisés pour comparer des modèles et choisir les hyperparamètres."
+      }
+    },
+    {
+      "term": "normal distribution",
+      "definition": {
+        "en": "The bell-shaped distribution described by its mean and its standard deviation.",
+        "fr": "Loi en forme de cloche, décrite par sa moyenne et son écart type."
+      }
+    },
+    {
+      "term": "confusion matrix",
+      "definition": {
+        "en": "A table that counts, for each true class, how many examples the model predicted in each class.",
+        "fr": "Tableau qui compte, pour chaque vraie classe, combien d'exemples le modèle a prédits dans chaque classe."
+      }
+    },
+    {
+      "term": "attention mechanism",
+      "definition": {
+        "en": "A way for a model to weigh the parts of its input that matter most for each part of its output.",
+        "fr": "Moyen pour un modèle de pondérer les parties de son entrée qui comptent le plus pour chaque partie de sa sortie."
+      }
+    },
+    {
+      "term": "clustering",
+      "definition": {
+        "en": "Grouping examples so that those in the same group are more similar to each other than to the others.",
+        "fr": "Regroupement d'exemples de sorte que ceux d'un même groupe se ressemblent plus entre eux qu'aux autres."
+      }
+    },
+    {
+      "term": "endpoint",
+      "definition": {
+        "en": "An address of a web service that receives requests, such as the route that returns the predictions of a model.",
+        "fr": "Adresse d'un service web qui reçoit des requêtes, comme la route qui renvoie les prédictions d'un modèle."
+      }
+    },
+    {
+      "term": "dot product",
+      "definition": {
+        "en": "The sum of the products of the matching components of two vectors; it is large when the vectors point the same way.",
+        "fr": "Somme des produits des composantes correspondantes de deux vecteurs ; elle est grande quand les vecteurs vont dans le même sens."
+      }
+    },
+    {
+      "term": "dimensionality reduction",
+      "definition": {
+        "en": "Describing data with fewer features while keeping as much of its useful information as possible.",
+        "fr": "Description des données avec moins de caractéristiques en gardant le plus possible de leur information utile."
+      }
+    },
+    {
+      "term": "linear regression",
+      "definition": {
+        "en": "A model that predicts a number as a weighted sum of the features plus a constant.",
+        "fr": "Modèle qui prédit un nombre comme une somme pondérée des caractéristiques plus une constante."
+      }
+    },
+    {
+      "term": "logistic regression",
+      "definition": {
+        "en": "A model that predicts the probability of a class by passing a weighted sum of the features through the sigmoid function.",
+        "fr": "Modèle qui prédit la probabilité d'une classe en appliquant la fonction sigmoïde à une somme pondérée des caractéristiques."
+      }
+    },
+    {
+      "term": "regularisation",
+      "definition": {
+        "en": "Adding a penalty or a constraint during training to keep a model simple and limit overfitting.",
+        "fr": "Ajout d'une pénalité ou d'une contrainte pendant l'entraînement pour garder un modèle simple et limiter le surapprentissage."
+      }
+    },
+    {
+      "term": "cosine similarity",
+      "definition": {
+        "en": "A measure of how close two vectors are in direction, between minus one and one, whatever their length.",
+        "fr": "Mesure de la proximité de direction de deux vecteurs, entre moins un et un, quelle que soit leur longueur."
+      }
+    },
+    {
+      "term": "experiment tracking",
+      "definition": {
+        "en": "Recording the parameters, data, code version and results of each training run, so that runs can be compared and repeated.",
+        "fr": "Enregistrement des paramètres, des données, de la version du code et des résultats de chaque entraînement, pour pouvoir les comparer et les refaire."
+      }
+    },
+    {
+      "term": "tensor",
+      "definition": {
+        "en": "An array of numbers with any number of dimensions, the basic data structure of deep learning libraries.",
+        "fr": "Tableau de nombres à un nombre quelconque de dimensions, structure de données de base des bibliothèques d'apprentissage profond."
+      }
+    },
+    {
+      "term": "eigenvalue",
+      "definition": {
+        "en": "A number that tells how much a matrix stretches a vector whose direction it does not change (an eigenvector).",
+        "fr": "Nombre qui indique de combien une matrice étire un vecteur dont elle ne change pas la direction (un vecteur propre)."
+      }
+    },
+    {
+      "term": "likelihood",
+      "definition": {
+        "en": "How probable the observed data is under a model with given parameters; training often tries to make it as large as possible.",
+        "fr": "Probabilité des données observées selon un modèle aux paramètres donnés ; l'entraînement cherche souvent à la rendre la plus grande possible."
+      }
+    }
+  ]
+}

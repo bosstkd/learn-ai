@@ -1,0 +1,131 @@
+<!-- Story #140 : quiz de révision MIXTE : questions des examens de tous les cours validés, alternées d'un cours à
+     l'autre (pratique entrelacée), corrigées une à une (POST reviews/quiz/answers) ; ne compte ni pour les examens ni
+     pour les flashcards. Textes dans la langue affichée (attribut lang, mention de repli par question) ; changement de
+     langue => énoncés relus en place (GET reviews/quiz/questions) et corrections relues (reread), réponses gardées. -->
+<template>
+  <section class="flashcards review-quiz">
+    <h1 data-test="quiz-heading">{{ t('reviewQuiz.title') }}</h1>
+    <p class="hint">{{ t('reviewQuiz.intro') }}</p>
+
+    <p v-if="loading" data-test="quiz-loading">{{ t('reviewQuiz.loading') }}</p>
+
+    <UiCard v-else-if="empty" tone="primary" data-test="quiz-empty">
+      <p>{{ t('reviewQuiz.empty') }}</p>
+      <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
+    </UiCard>
+
+    <UiAlert v-else-if="error" tone="error" data-test="quiz-error">
+      {{ error }}
+      <template #actions>
+        <UiButton variant="secondary" data-test="quiz-retry" @click="load">{{ t('common.retry') }}</UiButton>
+      </template>
+    </UiAlert>
+
+    <template v-else-if="quiz">
+      <p class="hint" data-test="quiz-not-scored">{{ t('reviewQuiz.notScored') }}</p>
+      <p class="hint" role="status" data-test="quiz-progress">{{ t('reviewQuiz.progress', { answered: score.answered, total: questions.length }) }}</p>
+      <ol class="review-quiz-list">
+        <li v-for="(item, i) in questions" :key="item.id" class="review-quiz-item" :data-test="`quiz-item-${i}`">
+          <p class="hint" :data-test="`quiz-course-${i}`">
+            {{ t('reviewQuiz.from') }}{{ ' ' }}<span :lang="contentLang(quiz.localization, `course:${item.courseId}.title`)">{{ item.courseTitle }}</span>
+          </p>
+          <RecallQuizQuestion
+            :question="item.question"
+            :course-id="item.courseId"
+            :index="i"
+            :total="questions.length"
+            :localization="quiz.localization"
+            :correction="corrections[item.id] ?? null"
+            :correction-localization="correctionLocalizations[item.id] ?? null"
+            :submit-answer="(_, answer) => submit(item, answer)"
+          />
+        </li>
+      </ol>
+      <UiCard v-if="finished" tone="primary" data-test="quiz-summary">
+        <p data-test="quiz-score">{{ t('reviewQuiz.summary', { correct: score.correct, total: questions.length }) }}</p>
+        <UiButton data-test="quiz-again" @click="load">{{ t('reviewQuiz.again') }}</UiButton>
+        <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
+      </UiCard>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import RecallQuizQuestion from '../components/RecallQuizQuestion.vue'
+import UiAlert from '../components/ui/UiAlert.vue'
+import UiButton from '../components/ui/UiButton.vue'
+import UiCard from '../components/ui/UiCard.vue'
+import * as api from '../services/api'
+import { useRoadmapStore } from '../stores/roadmap'
+import { t } from '../i18n'
+import '../examMessages'
+import { contentLang, watchContentLanguage } from '../contentLanguage'
+import { quizIds, quizScore, withQuizTexts } from '../reviewQuizLanguage'
+
+const roadmapStore = useRoadmapStore()
+const quiz = ref(null)
+const loading = ref(true)
+const empty = ref(false)
+const error = ref(null)
+// résultats par identifiant de quiz (courseId:questionId) et réponses données (pour relire la correction)
+const results = ref({})
+const answers = ref({})
+const corrections = ref({})
+const correctionLocalizations = ref({})
+
+const questions = computed(() => quiz.value?.questions ?? [])
+const score = computed(() => quizScore(results.value))
+const finished = computed(() => questions.value.length > 0 && score.value.answered === questions.value.length)
+
+// 401 : interception globale ; 404 REVIEW_QUIZ_EMPTY : aucun cours validé.
+async function load() {
+  loading.value = true
+  error.value = null
+  empty.value = false
+  results.value = {}
+  answers.value = {}
+  corrections.value = {}
+  correctionLocalizations.value = {}
+  try {
+    quiz.value = await api.getReviewQuiz(roadmapStore.roadmapId || undefined)
+  } catch (e) {
+    quiz.value = null
+    if (e.code === 'REVIEW_QUIZ_EMPTY') empty.value = true
+    else if (e.status !== 401) error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submit(item, answer) {
+  const result = await api.answerReviewQuiz(item.id, answer)
+  results.value = { ...results.value, [item.id]: result }
+  answers.value = { ...answers.value, [item.id]: answer }
+  return result
+}
+
+// Langue changée : énoncés et corrections relus ; échec => textes précédents gardés.
+let textsRequest = 0
+async function reloadTexts() {
+  if (!quiz.value || !questions.value.length) return
+  const requestId = ++textsRequest
+  try {
+    const texts = await api.getReviewQuizTexts(quizIds(questions.value), quiz.value.roadmapId || undefined)
+    if (requestId !== textsRequest || !quiz.value) return
+    quiz.value = { ...quiz.value, questions: withQuizTexts(quiz.value.questions, texts?.questions),
+      localization: texts?.localization ?? null }
+    for (const [id, answer] of Object.entries(answers.value)) {
+      const reread = await api.answerReviewQuiz(id, answer, true)
+      if (requestId !== textsRequest) return
+      corrections.value = { ...corrections.value, [id]: { expectedLabel: reread.expectedLabel, explanation: reread.explanation } }
+      correctionLocalizations.value = { ...correctionLocalizations.value, [id]: reread.localization ?? null }
+    }
+  } catch {
+    // 401 : interception globale ; autre erreur : textes de l'autre langue conservés
+  }
+}
+watchContentLanguage(reloadTexts)
+
+onMounted(load)
+</script>

@@ -106,8 +106,33 @@ public class EmailTemplates {
      *               mis en file avant l'ajout de la réinitialisation) est accepté
      */
     public RenderedEmail accountExists(String appUrl, EmailContext context) {
-        String base = appUrl.endsWith("login") ? appUrl.substring(0, appUrl.length() - "login".length()) : appUrl;
+        String[] links = accountExistsLinks(appUrl);
+        return compose("accountExists", context, links[0], links[1]);
+    }
+
+    /**
+     * Story #140 : liens de connexion et « mot de passe oublié » recomposés à partir du lien d'accueil porté par
+     * l'email ; sa langue ({@code ?lang=fr|en}, {@link EmailLinks}) est reportée sur les deux. Ancien lien
+     * {@code .../login} ou adresse sans langue acceptés (liens sans langue). Pur.
+     */
+    public static String[] accountExistsLinks(String appUrl) {
+        String url = appUrl == null ? "/" : appUrl;
+        String query = "";
+        int q = url.indexOf('?');
+        if (q >= 0) {
+            query = url.substring(q + 1);
+            url = url.substring(0, q);
+        }
+        String base = url.endsWith("login") ? url.substring(0, url.length() - "login".length()) : url;
         base = base.endsWith("/") ? base : base + "/";
-        return compose("accountExists", context, base + "login", base + "forgot-password");
+        String language = null;
+        for (String pair : query.split("&")) {
+            if (pair.startsWith(EmailLinks.LANGUAGE_PARAM + "=")) {
+                language = EmailLinks.language(pair.substring(EmailLinks.LANGUAGE_PARAM.length() + 1));
+            }
+        }
+        return new String[] {
+                EmailLinks.of(base, "login", java.util.Map.of(), language),
+                EmailLinks.of(base, "forgot-password", java.util.Map.of(), language)};
     }
 }

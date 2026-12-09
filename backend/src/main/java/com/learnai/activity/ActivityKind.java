@@ -6,5 +6,7 @@ public enum ActivityKind {
     EXAM_ATTEMPT,
     FLASHCARD_REVIEW,
     RECALL_ANSWER,
-    RECALL_SKIP
+    RECALL_SKIP,
+    /** Story #140 : réponse au quiz de révision mixte. */
+    REVIEW_QUIZ_ANSWER
 }
