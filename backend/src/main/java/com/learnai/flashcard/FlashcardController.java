@@ -43,6 +43,17 @@ public class FlashcardController {
         return service.review(userId, cardId, request == null ? null : request.rating(), timeZone);
     }
 
+    /**
+     * Story #132 : textes des cartes {@code ids} (séparés par des virgules) dans la langue de la requête, sans
+     * nouvelle séance ni écriture (changement de langue pendant une révision).
+     */
+    @GetMapping("/api/reviews/cards")
+    public CardTexts texts(@AuthenticationPrincipal String userId,
+                           @RequestParam(required = false) String roadmapId,
+                           @RequestParam(required = false) java.util.List<String> ids) {
+        return service.texts(userId, roadmapId, ids);
+    }
+
     public record ReviewRequest(String rating) {
     }
 }

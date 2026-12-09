@@ -482,6 +482,16 @@ export function recordReviewSession(sessionId) {
   return request('reviews/sessions', { method: 'POST', body: JSON.stringify({ sessionId }) })
 }
 
+/**
+ * Story #132 : textes des cartes `ids` dans la langue affichée (en-tête X-Content-Language), sans nouvelle séance ni
+ * écriture : {roadmapId, cards [{id, courseId, courseTitle, front, back, explanation}], localization}.
+ */
+export function getFlashcardTexts(ids, roadmapId) {
+  const query = `ids=${(ids ?? []).map(encodeURIComponent).join(',')}`
+  const path = withRoadmap('reviews/cards', roadmapId)
+  return request(`${path}${path.includes('?') ? '&' : '?'}${query}`, { method: 'GET' })
+}
+
 export function reviewFlashcard(cardId, rating) {
   return request(`reviews/${encodeURIComponent(cardId)}`, {
     method: 'POST', body: JSON.stringify({ rating }), headers: timeZoneHeaders()

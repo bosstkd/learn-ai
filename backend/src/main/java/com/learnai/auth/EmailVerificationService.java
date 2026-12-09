@@ -84,7 +84,7 @@ public class EmailVerificationService {
         Instant expiresAt = now.plus(tokenTtl);
         user.requireVerification(hash(token), now, expiresAt);
         users.save(user);
-        return mail.enqueue(AccountEmails.of(EmailKind.VERIFICATION, user, link(token), expiresAt, timeZones));
+        return mail.enqueue(AccountEmails.of(EmailKind.VERIFICATION, user, link(token, user.getLocale()), expiresAt, timeZones));
     }
 
     /**
@@ -147,7 +147,13 @@ public class EmailVerificationService {
 
     /** Lien absolu fondé sur APP_PUBLIC_URL (jamais sur la requête en cours). */
     String link(String token) {
-        return baseUrl() + "verify-email?token=" + token;
+        return link(token, null);
+    }
+
+    /** Story #132 : lien portant la langue du compte ({@link com.learnai.mail.EmailLinks}). */
+    String link(String token, String accountLocale) {
+        return com.learnai.mail.EmailLinks.of(baseUrl(), "verify-email", java.util.Map.of("token", token),
+                accountLocale);
     }
 
     /** Adresse publique actuelle ({@link PublicAddress} : réglage administrateur, sinon APP_PUBLIC_URL). */

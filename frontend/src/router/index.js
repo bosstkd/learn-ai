@@ -139,6 +139,15 @@ export function installGuards(router, pinia) {
   })
   // Chaque navigation (y compris retour arrière/avant du navigateur) repasse par cette garde :
   // après déconnexion, aucune page protégée n'est réaffichée.
+  // Story #132 : lien d'email portant la langue du compte (`?lang=fr|en`) : langue appliquée (avant la connexion
+  // comprise) puis paramètre retiré de l'adresse (jeton et autres paramètres gardés). La page de référence garde
+  // son propre `?lang=fr|en|pseudo`.
+  router.beforeEach(async (to) => {
+    if (typeof to.query.lang !== 'string' || to.name === 'styleguide') return true
+    const { lang, ...query } = to.query
+    await useLocaleStore(pinia).fromLink(lang)
+    return { path: to.path, query, hash: to.hash, replace: true }
+  })
   router.beforeEach((to) => {
     const auth = useAuthStore(pinia)
     if (to.meta.requiresAuth && !auth.isAuthenticated) {

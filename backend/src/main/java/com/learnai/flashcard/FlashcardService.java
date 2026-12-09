@@ -93,6 +93,35 @@ public class FlashcardService {
                 deck.newPerDay(), DueFlashcards.TimeZoneView.of(zoneStatus));
     }
 
+    /** Story #132 : nombre maximal de cartes dont les textes sont relus en une requête. */
+    public static final int MAX_TEXTS = 200;
+
+    /**
+     * Story #132 : textes (recto, verso, explication, titre du cours) des cartes {@code ids} dans la langue de la
+     * requête, pour relire une séance commencée après un changement de langue SANS en ouvrir une nouvelle : rien
+     * n'est écrit (ni état SM-2, ni séance, ni quota, ni jour d'apprentissage) ; même identifiant dans toutes les
+     * langues. Seules les cartes en service des cours validés de la roadmap sont renvoyées (les autres sont
+     * ignorées) ; au plus {@link #MAX_TEXTS} identifiants distincts lus.
+     */
+    public CardTexts texts(String userId, String roadmapId, List<String> ids) {
+        String id = RoadmapService.roadmapIdOrDefault(roadmapId);
+        List<String> wanted = ids == null ? List.of()
+                : ids.stream().filter(s -> s != null && !s.isBlank()).distinct().limit(MAX_TEXTS).toList();
+        if (wanted.isEmpty()) {
+            return new CardTexts(id, List.of());
+        }
+        RoadmapResponse roadmap = roadmaps.progressOf(userId, id);
+        java.util.Set<String> validated = new java.util.HashSet<>(RoadmapService.validatedCourseIds(roadmap));
+        Map<String, Flashcard> found = new HashMap<>();
+        cards.findAllById(wanted).forEach(c -> found.put(c.id(), c));
+        List<CardTexts.CardText> texts = wanted.stream().map(found::get)
+                .filter(c -> c != null && c.active() && validated.contains(c.courseId()))
+                .map(c -> new CardTexts.CardText(c.id(), c.courseId(), courseTitle(roadmap, c.courseId()),
+                        c.servedFront(), c.servedBack(), c.servedExplanation()))
+                .toList();
+        return new CardTexts(id, texts);
+    }
+
     public ReviewOutcome review(String userId, String cardId, String ratingValue) {
         return review(userId, cardId, ratingValue, null);
     }

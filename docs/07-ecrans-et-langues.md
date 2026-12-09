@@ -28,7 +28,7 @@ Les écrans de l'apprenant sont tous traduits (français et anglais). Les routes
 | `/styleguide` | `styleguide` | Page de référence de la charte : tokens et composants de base (`StyleguideView`) ; builds de test seulement (`STYLEGUIDE=true`) | libre | `styleguide.*`, `ui.*` |
 | toute autre adresse | — | redirige vers `/` | — | — |
 
-Il n'existe pas d'écran « glossaire » : ce terme du backlog ne correspond à aucune route. Les textes partagés (navigation, boutons Précédent/Suivant, durées, badge « Contenu en anglais ») sont sous `common.*`, `nav.*`, `duration.*`.
+Il n'existe ni écran « glossaire » ni « quiz de révision mixte » : ces termes du backlog ne correspondent à aucune route ni API. La révision des flashcards (`/reviews`) et le quiz de rappel de fin de section suivent la langue affichée, avec la mention de repli par carte ou par question. Un lien d'email `…?lang=fr|en` ouvre la page dans la langue du compte (paramètre retiré de l'adresse ; ignoré par `/styleguide`, qui a son propre `?lang=`). Les textes partagés (navigation, boutons Précédent/Suivant, durées, badge « Contenu en anglais ») sont sous `common.*`, `nav.*`, `duration.*`.
 
 ## Ce qui est traduit et ce qui reste en anglais
 

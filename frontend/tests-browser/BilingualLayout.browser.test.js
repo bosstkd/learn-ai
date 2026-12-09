@@ -98,6 +98,10 @@ function frenchExamResult() {
 
 function api(url, options = {}) {
   const path = String(url)
+  if (path.includes('/api/reviews/due')) return jsonResponse(200, frenchFlashcards())
+  if (path.includes('/api/reviews/') && options.method === 'POST') return jsonResponse(200, { cardId: 'python-basics:modules', rating: 'GOOD', repetitions: 1, intervalDays: 1, repeatToday: false, card: null })
+  if (path.endsWith('/recall/start')) return jsonResponse(200, { courseId: 'python-basics', section: 1, startedAt: '2026-12-08T10:00:00Z', closedBook: true, openElsewhere: false })
+  if (path.includes('/sections/1/recall') && recallServed) return jsonResponse(200, frenchRecall())
   if (path.endsWith('/api/exams/python-basics/attempts') && options.method === 'POST') return jsonResponse(200, frenchExamResult())
   if (path.includes('/api/exams/python-basics')) return jsonResponse(200, frenchExam())
   if (path.includes('/recall')) return jsonResponse(404, { code: 'RECALL_NOT_FOUND', errors: {} })
@@ -112,7 +116,10 @@ function api(url, options = {}) {
 }
 
 let wrapper
+// Story #132 : quiz de rappel servi seulement par le test qui le vérifie (les autres leçons restent sans quiz).
+let recallServed = false
 beforeEach(async () => {
+  recallServed = false
   localStorage.clear()
   vi.stubGlobal('fetch', vi.fn(api))
   await changeLocale('fr')
@@ -249,5 +256,65 @@ describe.each(WIDTHS)('French content layout at %i px (story #129)', (width) => 
     await vi.waitFor(() => expect(root.querySelector('[data-test="question-goal"]')).not.toBeNull())
     expect(root.querySelector('[data-test="content-fallback"]')).not.toBeNull()
     await expectNoOverflow(root, 'placement', width)
+  })
+})
+
+// Story #132 : révision des flashcards et quiz éclair de rappel en français (une carte sans variante : mention).
+function frenchFlashcards() {
+  const intervals = { AGAIN: 1, HARD: 15, GOOD: 15, EASY: 15 }
+  return {
+    roadmapId: 'ai-engineer', dueCount: 2, newCount: 1, validatedCourses: 1, secondsPerCard: 25, sessionId: 'session-1',
+    newLaterCount: 0, newPerDay: 20,
+    localization: { language: 'fr', fallback: true, fields: 6, fallbackFields: ['card:python-basics:range.front', 'card:python-basics:range.back', 'card:python-basics:range.explanation'] },
+    cards: [
+      { id: 'python-basics:modules', courseId: 'python-basics', courseTitle: 'Les bases de Python', isNew: false, state: null, nextIntervals: intervals, repeat: false,
+        front: 'Quelle instruction rend les fonctions d’un module (module) réutilisables dans un autre fichier de votre environnement virtuel ?',
+        back: 'L’instruction `import`, suivie du nom du module ou du paquet installé',
+        explanation: 'Un environnement virtuel (virtual environment) isole les dépendances : les paquets installés dans un projet n’affectent jamais les autres projets de la machine.' },
+      { id: 'python-basics:range', courseId: 'python-basics', courseTitle: 'Les bases de Python', isNew: true, state: null, nextIntervals: intervals, repeat: false,
+        front: 'Which values does `range(3)` produce?', back: '0, 1, 2', explanation: 'range(n) stops before n.' }
+    ]
+  }
+}
+
+function frenchRecall() {
+  return {
+    courseId: 'python-basics', section: 1, sectionTitle: 'Modules, paquets et environnements virtuels',
+    answeredBefore: false, skippedBefore: false, questionsInSection: 2, countsTowardsExam: false,
+    localization: { language: 'fr', fallback: true, fields: 5, fallbackFields: ['question:braces.prompt'] },
+    questions: [
+      { id: 'why', type: 'CHOICE', prompt: 'Pourquoi isoler les dépendances de chaque projet dans un environnement virtuel distinct ?',
+        options: [{ id: 'a', label: 'Pour accélérer l’exécution de l’interpréteur Python' }, { id: 'b', label: 'Pour que les versions installées d’un projet n’en cassent jamais un autre' }] },
+      { id: 'braces', type: 'TRUE_FALSE', prompt: 'Python uses braces to delimit blocks.', options: [{ id: 'true', label: 'Vrai' }, { id: 'false', label: 'Faux' }] }
+    ]
+  }
+}
+
+describe.each(WIDTHS)('French reviews and recall quiz at %i px (story #132)', (width) => {
+  it('flashcard review: translated card, then a card served in English with its mention', async () => {
+    const root = await open('/reviews', width)
+    await vi.waitFor(() => expect(root.querySelector('[data-test="card-front"]')).not.toBeNull(), { timeout: 10000 })
+    expect(root.querySelector('[data-test="card-front"] .inline-text').getAttribute('lang')).toBe('fr')
+    await expectNoOverflow(root, 'reviews', width)
+    root.querySelector('[data-test="show-answer"]').click()
+    await flushPromises()
+    await vi.waitFor(() => expect(root.querySelector('[data-test="card-back"]')).not.toBeNull())
+    await expectNoOverflow(root, 'reviews-back', width)
+    root.querySelector('[data-test="rate-good"]').click()
+    await vi.waitFor(() => expect(root.querySelector('[data-test="card-front"]')?.textContent).toContain('range(3)'), { timeout: 10000 })
+    const notice = root.querySelector('[data-test="content-fallback"]')
+    expect(notice.textContent).toBe('Contenu disponible en anglais uniquement')
+    expect(notice.getBoundingClientRect().width).toBeGreaterThan(0)
+    await expectNoOverflow(root, 'reviews-fallback', width)
+  })
+
+  it('end-of-section recall quiz', async () => {
+    recallServed = true
+    const root = await open('/courses/python-basics?section=1', width)
+    await vi.waitFor(() => expect(root.querySelector('[data-test="recall-start"]')).not.toBeNull(), { timeout: 10000 })
+    root.querySelector('[data-test="recall-start"]').click()
+    await vi.waitFor(() => expect(root.querySelector('[data-test="recall-question-why"]')).not.toBeNull(), { timeout: 10000 })
+    expect(root.querySelector('[data-test="recall-question-braces"] [data-test="content-fallback"]')).not.toBeNull()
+    await expectNoOverflow(root, 'recall', width)
   })
 })

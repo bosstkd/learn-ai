@@ -19,7 +19,9 @@ public class RecordingMailer implements VerificationMailer {
     public record Sent(String to, String link) {
 
         public String token() {
-            return link.substring(link.indexOf("token=") + "token=".length());
+            String rest = link.substring(link.indexOf("token=") + "token=".length());
+            int end = rest.indexOf('&'); // story #132 : « &lang=fr » après le jeton
+            return end < 0 ? rest : rest.substring(0, end);
         }
     }
 

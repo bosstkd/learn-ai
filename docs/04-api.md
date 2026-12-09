@@ -79,7 +79,7 @@ Le client cherche un `nonce` (entier décimal, 32 caractères au plus) tel que l
 
 ## POST /api/auth/register
 
-Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email contenant le lien de vérification `<APP_PUBLIC_URL>verify-email?token=…`. Aucune session n'est ouverte (pas de cookie). Accès public.
+Crée un compte apprenant **inactif** et envoie à l'adresse saisie un email contenant le lien de vérification `<APP_PUBLIC_URL>verify-email?token=…&lang=fr|en` (`lang` = langue du compte, absente si le compte n'en a pas ; l'interface s'ouvre dans cette langue). Aucune session n'est ouverte (pas de cookie). Accès public.
 
 Corps de la requête :
 
@@ -189,7 +189,7 @@ Change le mot de passe à partir des identifiants actuels, ferme toutes les sess
 
 ## POST /api/auth/forgot-password
 
-Mot de passe oublié : envoie un lien de réinitialisation `<APP_PUBLIC_URL>reset-password?token=…` (valable `PASSWORD_RESET_TTL`, 1 h par défaut, durée écrite dans l'email, usage unique ; un nouveau lien périme le précédent). Accès public.
+Mot de passe oublié : envoie un lien de réinitialisation `<APP_PUBLIC_URL>reset-password?token=…&lang=fr|en` (langue du compte) (valable `PASSWORD_RESET_TTL`, 1 h par défaut, durée écrite dans l'email, usage unique ; un nouveau lien périme le précédent). Accès public.
 
 ```json
 { "email": "ada@example.com" }
@@ -892,6 +892,23 @@ Paramètre facultatif : `roadmapId` (vide ou absent : roadmap par défaut). En-t
 - `secondsPerCard` / `secondsPerCardMeasured` : budget de temps par carte utilisé pour estimer la durée de la séance. Tant que les séances enregistrées (`POST /api/reviews/sessions`) sont trop peu nombreuses (moins de 20 séances prouvées de 5 apprenants, sur `REVIEW_TIMING_WINDOW`), c'est l'hypothèse de 25 s (`secondsPerCardMeasured: false`) ; ensuite la médiane mesurée, arrondie à la seconde supérieure.
 
 - `sessionId` : séance de révision OUVERTE par le serveur avec ce paquet (null si le paquet est vide) : à renvoyer à `POST /api/reviews/sessions` en fin de séance. Heure de début = heure du serveur ; chaque révision enregistrée ensuite (`POST /api/reviews/{cardId}`) y est comptée. Séance oubliée après `REVIEW_SESSION_MAX_DURATION` (4 h).
+
+## GET /api/reviews/cards
+
+Textes de cartes déjà affichées, relus dans la langue résolue (en-tête `X-Content-Language`, sinon langue du compte…) : utilisé par l'interface quand l'apprenant change de langue en pleine séance. Paramètres : `ids` (identifiants de cartes séparés par des virgules, 200 au plus) et `roadmapId` facultatif. N'ouvre AUCUNE séance et n'écrit rien (ni état de répétition espacée, ni plafond de nouvelles cartes, ni jour d'apprentissage). Seules les cartes en service des cours validés de la roadmap sont renvoyées, dans l'ordre demandé (identifiants inconnus ignorés). Cookie de session requis.
+
+```json
+{
+  "roadmapId": "ai-engineer",
+  "cards": [
+    { "id": "python-basics:q1", "courseId": "python-basics", "courseTitle": "Les bases de Python",
+      "front": "…", "back": "…", "explanation": "…" }
+  ],
+  "localization": { "language": "fr", "fallback": false, "fallbackFields": [], "fields": 4 }
+}
+```
+
+Une carte a UN identifiant quelle que soit la langue : seuls ses textes changent. Un texte sans variante française est servi en anglais et listé dans `localization.fallbackFields` (`card:<id>.front|back|explanation`), comme pour `GET /api/reviews/due`.
 
 ## POST /api/reviews/sessions
 
