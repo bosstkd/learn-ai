@@ -17,8 +17,8 @@ $$
 \hat{y} = \begin{cases} 1 & \text{if } \mathbf{w} \cdot \mathbf{x} + b > 0 \\ 0 & \text{otherwise} \end{cases}
 $$
 
-Les **poids (weights)** $\mathbf{w}$ indiquent l'importance de chaque entrée ; le biais $b$ décale la frontière
-de décision (decision boundary). Géométriquement, un perceptron trace une droite (un hyperplan en dimension
+Les **poids (weights)** $\mathbf{w}$ indiquent l'importance de chaque entrée ; le biais $b$ décale la **frontière
+de décision (decision boundary)**. Géométriquement, un perceptron trace une droite (un hyperplan en dimension
 supérieure) et répartit les points selon le côté où ils tombent.
 
 ```python
@@ -68,7 +68,7 @@ Choix courants :
   gradient vaut 1 pour les entrées positives, si bien que les signaux traversent bien de nombreuses couches. Des
   unités peuvent « mourir » si elles reçoivent toujours des entrées négatives ; **Leaky ReLU** (faible pente pour
   les valeurs négatives) et **GELU** (une variante lisse utilisée dans les Transformers) l'évitent.
-- **Softmax** transforme un vecteur de scores (logits) en distribution de probabilité pour une sortie
+- **Softmax** transforme un vecteur de **scores bruts (logits)** en distribution de probabilité pour une sortie
   multiclasse :
 
 $$
@@ -98,7 +98,7 @@ sortie multiclasse, et aucune activation pour une sortie de régression.
 
 ## Fonctions de perte et descente de gradient
 
-Entraîner, c'est trouver des poids qui rapprochent les prédictions des cibles. Une **fonction de perte (loss
+Entraîner, c'est trouver des poids qui rapprochent les prédictions des cibles. Une **fonction de **perte (loss)** (loss
 function)** mesure l'erreur sur un batch de données :
 
 - L'**erreur quadratique moyenne (mean squared error)** pour la régression :
@@ -118,7 +118,7 @@ $$
 Le **taux d'apprentissage (learning rate)** $\eta$ règle la taille du pas. Trop grand, l'entraînement diverge ou
 oscille ; trop petit, il se traîne. En pratique, on utilise la **descente de gradient stochastique par
 mini-batch (mini-batch stochastic gradient descent)** : le gradient est estimé sur un petit batch (32 à 512
-exemples) plutôt que sur tout le jeu de données, ce qui est bien plus rapide et ajoute un bruit utile. Un
+exemples) plutôt que sur tout le **jeu de données (dataset)**, ce qui est bien plus rapide et ajoute un bruit utile. Un
 passage complet sur les données d'entraînement s'appelle une **époque (epoch)**.
 
 Reste à savoir comment calculer $\nabla_\theta L$ efficacement pour des millions de poids. C'est le rôle de la
@@ -172,7 +172,7 @@ b -= lr * dL_dz
 Cela explique aussi la disparition du gradient : multiplier de nombreuses petites dérivées (derivatives)
 $f'(z)$ fait tendre vers zéro les gradients des premières couches. ReLU, une initialisation soignée et les
 couches de normalisation combattent ce phénomène. Vous écrirez rarement la rétropropagation à la main : des
-frameworks comme PyTorch la font automatiquement (autograd).
+frameworks comme PyTorch la font automatiquement : c'est la **différentiation automatique (autograd)**.
 
 ### Auto-évaluation
 

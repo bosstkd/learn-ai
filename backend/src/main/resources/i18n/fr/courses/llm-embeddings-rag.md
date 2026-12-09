@@ -63,15 +63,15 @@ voisins (k nearest neighbours)**, c'est-à-dire les vecteurs les plus similaires
 Une recherche **exhaustive (brute-force)** compare la requête à chaque vecteur. Elle est exacte et convient
 parfaitement à quelques dizaines de milliers d'éléments avec NumPy. Pour des millions de vecteurs, elle devient
 trop lente : les systèmes utilisent alors des index de **plus proches voisins approchés (approximate nearest
-neighbour, ANN)**, qui sacrifient un peu de justesse (le **rappel**, recall) en échange d'une forte
+neighbour, ANN)**, qui sacrifient un peu de justesse (le **rappel (recall)**, recall) en échange d'une forte
 accélération :
 
 - **HNSW** (Hierarchical Navigable Small World) construit un graphe à plusieurs niveaux et le parcourt de façon
   gloutonne vers les vecteurs les plus proches. Rapide et précis, mais gourmand en mémoire.
-- **IVF** (inverted file, fichier inversé) regroupe les vecteurs en groupes (clusters) et ne cherche que dans
+- **IVF** (inverted file, fichier inversé) regroupe les vecteurs en **groupes (clusters)** et ne cherche que dans
   les groupes les plus proches de la requête.
 - La **quantification (quantisation)** compresse les vecteurs pour réduire la mémoire, au prix d'une certaine
-  perte de précision.
+  perte de **précision (precision)**.
 
 Une **base de données vectorielle (vector database)**, ou une extension vectorielle d'une base de données
 classique, stocke les vecteurs avec le texte d'origine et des **métadonnées (metadata)** : source, date, auteur,
@@ -150,7 +150,7 @@ n'est pas récupéré, le modèle ne peut pas répondre correctement. Points de 
   récupération.
 - **Contrôle d'accès** : filtrez sur les métadonnées pour que les utilisateurs ne récupèrent jamais des
   documents qu'ils n'ont pas le droit de voir. Le texte récupéré est aussi une entrée non fiable (risque
-  d'injection de prompt).
+  d'**injection de prompt (prompt injection)**).
 
 **Évaluez** les deux étapes séparément avec un ensemble de questions et de documents pertinents connus :
 

@@ -10,8 +10,8 @@
 ## Régression linéaire
 
 La **régression linéaire (linear regression)** est le modèle (model) supervisé le plus simple et le fondement de
-nombreux autres. Elle prédit une cible continue comme une somme pondérée des variables (features) plus un biais
-(bias) :
+nombreux autres. Elle prédit une cible continue comme une somme pondérée des **variables (features)** plus un **biais
+(bias)** :
 
 $$
 \hat{y} = w_1 x_1 + w_2 x_2 + \dots + w_d x_d + b = \mathbf{w}^\top \mathbf{x} + b
@@ -26,7 +26,7 @@ $$
 \text{MSE} = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2
 $$
 
-La régression linéaire admet une solution analytique (l'équation normale (normal equation)), mais les grands
+La régression linéaire admet une solution analytique (l'**équation normale (normal equation)**), mais les grands
 problèmes utilisent la descente de gradient (gradient descent). Les deux aboutissent à la même réponse, car la MSE
 d'un modèle linéaire est **convexe** : tout minimum local est un minimum global.
 
@@ -180,7 +180,7 @@ l'**importance des variables (feature importances)**.
 
 Le **boosting** entraîne les modèles séquentiellement, chaque nouveau modèle se concentrant sur les erreurs des
 précédents. Dans le **gradient boosting**, chaque petit arbre est ajusté aux résidus (plus précisément, à
-l'opposé du gradient de la perte) de l'ensemble courant, et sa contribution est pondérée par un **taux
+l'opposé du gradient de la **perte (loss)**) de l'ensemble courant, et sa contribution est pondérée par un **taux
 d'apprentissage (learning rate)** :
 
 $$

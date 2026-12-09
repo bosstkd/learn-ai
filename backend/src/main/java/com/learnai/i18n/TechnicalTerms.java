@@ -89,11 +89,17 @@ public final class TechnicalTerms {
         return forms;
     }
 
+    /** {@code **terme (english)**} ou (story #141) {@code **terme** (english)} : groupe 1 = français, 2 ou 3 = anglais. */
     private static final Pattern ANNOTATION = Pattern.compile(
-            "\\*\\*([^*()]+?)\\s+\\(([a-z][a-z0-9' -]*[a-z0-9])\\)\\*\\*");
+            "\\*\\*([^*()]+?)(?:\\s+\\(([a-z][a-z0-9' -]*[a-z0-9])\\)\\*\\*|\\*\\*\\s*\\(([a-z][a-z0-9' -]*[a-z0-9])\\))");
+    /** Story #141 : parenthèse qui ressemble à une annotation (anglais en minuscules), en gras ou non. */
+    private static final Pattern PARENTHESIS = Pattern.compile(
+            "(?<=\\p{L} )\\(([a-z]{2,}(?:[ '-][a-z]{2,})*)\\)");
     private static final Pattern LEADING_ARTICLE = Pattern.compile(
             "^(?:(?:le|la|les|un|une|des|du|de la|de l'|au|aux)\\s+|l'|d')");
     private static final int MAX_TERM_WORDS = 6;
+    /** Story #141 : terme annoté en gras dans au moins autant de leçons = terme du domaine, vérifié partout. */
+    public static final int MIN_LESSONS_TO_SHARE = 2;
     /** Annotation d'un seul mot plus courte = sigle (« (CT) ») : rappel, pas un terme traduit. */
     private static final int MIN_ENGLISH_LETTERS = 4;
 
@@ -109,16 +115,98 @@ public final class TechnicalTerms {
         Matcher m = ANNOTATION.matcher(body(frenchMarkdown));
         while (m.find()) {
             String fr = LEADING_ARTICLE.matcher(m.group(1).strip()).replaceFirst("").strip();
-            String en = m.group(2).strip();
+            String en = (m.group(2) != null ? m.group(2) : m.group(3)).strip();
             if (fr.isEmpty() || !fr.matches(".*\\p{L}.*") || fr.equals(en) || fr.split("\\s+").length > MAX_TERM_WORDS
-                    || (en.length() < MIN_ENGLISH_LETTERS && !en.contains(" "))
-                    || !Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(en) + "(?![\\p{L}\\p{N}])")
-                    .matcher(english).find()) {
+                    || isAcronym(en) || !mentions(english, en)) {
                 continue;
             }
             found.putIfAbsent(fr, new Term(List.of(fr), List.of(en)));
         }
         return List.copyOf(found.values());
+    }
+
+    private static boolean isAcronym(String en) {
+        return en.length() < MIN_ENGLISH_LETTERS && !en.contains(" ");
+    }
+
+    /** {@code text} (corps normalisé, minuscules) contient le terme anglais {@code en} en mots entiers. */
+    private static boolean mentions(String text, String en) {
+        return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(en.toLowerCase(Locale.ROOT))
+                + "(?![\\p{L}\\p{N}])").matcher(text).find();
+    }
+
+    /** Leçon française et sa leçon anglaise (Markdown complet). */
+    public record Lesson(String french, String english) {
+    }
+
+    /**
+     * Story #141 (pur) : annotations SANS GRAS, {@code terme (english)} (parenthèse précédée d'un mot, mots anglais
+     * en minuscules d'au moins 2 lettres : ni formule « (x - h) » ni code), dont le terme anglais figure dans la leçon
+     * anglaise mais n'est couvert par aucun terme connu ({@code known} : glossaire, exclusions, termes récoltés) :
+     * l'étendue du terme français n'étant pas marquée, la règle ne pourrait pas s'y appliquer. Un sigle est ignoré.
+     * Renvoie les termes anglais concernés, dans l'ordre de la leçon, sans doublon.
+     */
+    public static List<String> unbolded(String frenchMarkdown, String englishMarkdown, TechnicalTerms known) {
+        String english = body(englishMarkdown);
+        String french = ANNOTATION.matcher(body(frenchMarkdown)).replaceAll(" ");
+        Set<String> found = new java.util.LinkedHashSet<>();
+        Matcher m = PARENTHESIS.matcher(french);
+        while (m.find()) {
+            String en = m.group(1).strip();
+            if (!isAcronym(en) && mentions(english, en) && !known.knowsEnglish(en)) {
+                found.add(en);
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    /** Une forme anglaise (pluriel en s toléré) d'un terme ou d'une exclusion vaut {@code en}. */
+    boolean knowsEnglish(String en) {
+        String e = en.toLowerCase(Locale.ROOT);
+        return concat(terms, excluded).stream().flatMap(t -> t.english().stream())
+                .map(f -> f.toLowerCase(Locale.ROOT))
+                .anyMatch(f -> e.equals(f) || e.equals(f + "s") || f.equals(e + "s"));
+    }
+
+    /**
+     * Story #141 (pur) : écarts de TOUTES les leçons {@code lessons} (id -> leçon), par id. Chaque leçon est contrôlée
+     * pour le glossaire, puis ses propres termes annotés en gras, puis les termes annotés dans les AUTRES leçons dont
+     * le terme anglais figure dans SA leçon anglaise (un terme récolté vaut pour toute leçon qui l'emploie ; à
+     * terme français différent, l'annotation de la leçon l'emporte) ; enfin toute annotation sans gras d'un terme
+     * inconnu est signalée ({@link #unbolded}).
+     */
+    public Map<String, List<String>> issues(Map<String, Lesson> lessons) {
+        Map<String, List<Term>> harvested = new LinkedHashMap<>();
+        lessons.forEach((id, l) -> harvested.put(id, annotated(l.french(), l.english())));
+        Map<String, Set<String>> annotatedIn = new LinkedHashMap<>();
+        harvested.forEach((id, list) -> list.forEach(t ->
+                annotatedIn.computeIfAbsent(t.english().get(0), k -> new HashSet<>()).add(id)));
+        Set<String> sharedEnglish = new HashSet<>();
+        annotatedIn.forEach((en, ids) -> {
+            if (ids.size() >= MIN_LESSONS_TO_SHARE) {
+                sharedEnglish.add(en);
+            }
+        });
+        Map<String, List<String>> issues = new LinkedHashMap<>();
+        lessons.forEach((id, lesson) -> {
+            String english = body(lesson.english());
+            List<Term> shared = new ArrayList<>();
+            harvested.forEach((other, list) -> {
+                if (!other.equals(id)) {
+                    list.stream().filter(t -> sharedEnglish.contains(t.english().get(0)))
+                            .filter(t -> mentions(english, t.english().get(0))).forEach(shared::add);
+                }
+            });
+            TechnicalTerms own = with(harvested.get(id));
+            TechnicalTerms all = own.with(shared);
+            List<String> found = new ArrayList<>(all.issues(id, lesson.french()));
+            for (String en : unbolded(lesson.french(), lesson.english(), all)) {
+                found.add("course:" + id + ": \"(" + en + ")\" annotates a term that is neither in bold nor in the "
+                        + "glossary: write **terme (" + en + ")** (or add it to the glossary)");
+            }
+            issues.put(id, found);
+        });
+        return issues;
     }
 
     /**

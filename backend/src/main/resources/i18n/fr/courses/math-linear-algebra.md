@@ -9,8 +9,8 @@
 ## Vecteurs
 
 Un **vecteur (vector)** est une liste ordonnée de nombres. En apprentissage automatique (machine learning), un point
-de données (une image, le plongement (embedding) d'une phrase, un client) est représenté par un vecteur de
-caractéristiques (features) :
+de données (une image, le plongement (embedding) d'une phrase, un client) est représenté par un **vecteur de
+caractéristiques (features)** :
 
 $$
 \mathbf{v} = \begin{bmatrix} v_1 \\ v_2 \\ \vdots \\ v_n \end{bmatrix} \in \mathbb{R}^n
@@ -27,7 +27,7 @@ Géométriquement, additionner deux vecteurs revient à les placer bout à bout 
 
 ![Vector addition: u + v drawn tip to tail](assets/vector-addition.svg)
 
-La **longueur** (ou norme (norm)) d'un vecteur est $\lVert \mathbf{v} \rVert = \sqrt{v_1^2 + \dots + v_n^2}$.
+La **longueur** (ou **norme (norm)**) d'un vecteur est $\lVert \mathbf{v} \rVert = \sqrt{v_1^2 + \dots + v_n^2}$.
 
 ### Key takeaways
 
@@ -68,7 +68,7 @@ print(cosine_similarity(np.array([1, 0]), np.array([1, 1])))  # 0.707...
 ## Matrices
 
 Une **matrice (matrix)** est une grille rectangulaire de nombres à $m$ lignes et $n$ colonnes : $A \in \mathbb{R}^{m \times n}$.
-Multiplier une matrice par un vecteur transforme ce vecteur : c'est exactement ce que fait une couche (layer) de
+Multiplier une matrice par un vecteur transforme ce vecteur : c'est exactement ce que fait une **couche (layer)** de
 réseau de neurones (neural network) :
 
 $$

@@ -10,7 +10,7 @@
 ## Événements et règles de base
 
 L'apprentissage automatique (machine learning) consiste à faire des prédictions dans l'**incertitude**. Les
-probabilités sont le langage qui sert à décrire cette incertitude : un classifieur (classifier) qui répond
+probabilités sont le langage qui sert à décrire cette incertitude : un **classifieur (classifier)** qui répond
 « spam avec une probabilité de 0,92 » parle le langage des probabilités.
 
 Une **expérience** (lancer un dé, observer un client) produit une **issue** (outcome). Un **événement** est un
@@ -32,7 +32,7 @@ $$
   $B$ ne vous apprend rien sur $A$.
 
 Le conditionnement est au cœur de l'apprentissage automatique. Un modèle (model) supervisé estime une quantité
-comme $P(y \mid \mathbf{x})$ : la probabilité d'une étiquette (label) sachant les caractéristiques (features)
+comme $P(y \mid \mathbf{x})$ : la probabilité d'une **étiquette (label)** sachant les **caractéristiques (features)**
 d'entrée.
 
 Vous pouvez développer votre intuition par simulation. Estimer une probabilité en comptant la fréquence d'un
@@ -81,7 +81,7 @@ $$
 \mathrm{Var}(X) = \mathbb{E}\left[(X - \mathbb{E}[X])^2\right], \qquad \sigma = \sqrt{\mathrm{Var}(X)}
 $$
 
-En apprentissage automatique, la perte (loss) d'entraînement est elle-même une espérance : la perte moyenne sur
+En apprentissage automatique, la **perte (loss)** d'entraînement est elle-même une espérance : la perte moyenne sur
 la loi des données, que l'on approche par la moyenne sur nos exemples d'entraînement.
 
 ### Key takeaways
@@ -100,8 +100,8 @@ variable aléatoire. Un petit nombre de lois reviennent sans cesse :
 - **Bernoulli** : une seule épreuve oui/non, de probabilité de succès $p$. Les étiquettes de classification
   binaire la suivent ; la régression logistique (logistic regression) prédit son paramètre $p$.
 - **Binomiale** : le nombre de succès en $n$ épreuves de Bernoulli indépendantes ; moyenne $np$.
-- **Catégorielle** : une issue parmi $K$ catégories. Une couche de sortie softmax produit les paramètres d'une
-  loi catégorielle (categorical distribution).
+- **Catégorielle** : une issue parmi $K$ catégories. Une couche de sortie softmax produit les **paramètres (parameters)** d'une
+  **loi catégorielle (categorical distribution)**.
 - **Uniforme** : toutes les valeurs d'un intervalle sont également probables ; souvent utilisée pour
   l'initialisation aléatoire.
 - **Poisson** : des nombres d'événements sur un intervalle fixe (requêtes par seconde), de moyenne $\lambda$.
@@ -126,7 +126,7 @@ print(np.mean(np.abs(samples - 170) < 20))    # about 0.95
 ```
 
 Choisir une perte revient souvent à choisir une loi : l'erreur quadratique moyenne (mean squared error)
-correspond à l'hypothèse d'un bruit gaussien, et l'entropie croisée (cross-entropy) à des étiquettes de
+correspond à l'hypothèse d'un bruit gaussien, et l'**entropie croisée (cross-entropy)** à des étiquettes de
 Bernoulli ou catégorielles.
 
 ### Key takeaways
@@ -154,7 +154,7 @@ $$
   $P(E \mid H)P(H) + P(E \mid \text{not } H)P(\text{not } H)$.
 
 Exemple classique : une maladie touche 1 % de la population. Un test la détecte dans 99 % des cas, mais donne
-aussi un faux positif (false positive) chez 5 % des personnes saines. Si votre test est positif, quelle est la
+aussi un **faux positif (false positive)** chez 5 % des personnes saines. Si votre test est positif, quelle est la
 probabilité que vous soyez malade ?
 
 ```python
@@ -169,7 +169,7 @@ print(round(posterior, 3))  # 0.167
 
 Environ 17 % seulement : comme la maladie est rare, la plupart des résultats positifs sont de fausses alertes.
 Ignorer la probabilité a priori s'appelle l'**oubli du taux de base** (base rate fallacy), et c'est pour la même
-raison que l'exactitude (accuracy) est trompeuse sur des jeux de données déséquilibrés (imbalanced datasets).
+raison que l'**exactitude (accuracy)** est trompeuse sur des **jeux de données déséquilibrés (imbalanced datasets)**.
 
 Le théorème de Bayes est le moteur du classifieur **Bayes naïf** (Naive Bayes), utilisé pour filtrer le spam,
 qui suppose les caractéristiques indépendantes sachant la classe (class), et il fonde tout le domaine de

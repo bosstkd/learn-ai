@@ -8,7 +8,7 @@
 
 ## Listes et tuples
 
-Une **liste** (list) est une collection ordonnée et modifiable (mutable). C'est la bête de somme du Python de tous
+Une **liste** (list) est une collection ordonnée et **modifiable (mutable)**. C'est la bête de somme du Python de tous
 les jours.
 
 ```python

@@ -8,6 +8,10 @@
 # « **terme (english term)** » dont le terme anglais figure dans la leçon anglaise (récolte automatique) : ce
 # glossaire ne liste que les termes à vérifier dans TOUTES les leçons. Une ligne « !français = anglais » exclut une
 # annotation de la récolte (mot courant employé ailleurs dans la leçon dans un autre sens).
+# Story #141 : « **terme** (english) » est aussi récolté ; une annotation SANS gras d'un terme absent de ce glossaire
+# est refusée (l'étendue du terme français doit être marquée) ; un terme annoté en gras dans au moins 2 leçons vaut
+# dans TOUTE leçon dont la leçon anglaise emploie le terme anglais (à forme française différente, celle de la leçon
+# l'emporte).
 !statistique = statistic
 !enregistrée = registered
 apprentissage automatique = machine learning

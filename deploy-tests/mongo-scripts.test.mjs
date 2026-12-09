@@ -92,7 +92,7 @@ describe('scripts/deploy.sh', () => {
     assert.equal(required.calls.length, warned.calls.length, 'pile non démarrée (aucun appel à docker)')
 
     // diffusion publique : pas de compte de recette attendu
-    const pub = run('deploy.sh', { CPUINFO: avx, ENV_FILE: envFile, COURSE_REVIEW_CHECK: 'true' }, ['--public'])
+    const pub = run('deploy.sh', { CPUINFO: avx, ENV_FILE: envFile, COURSE_REVIEW_CHECK: 'true', TRANSLATION_REVIEW_CHECK: 'true' }, ['--public'])
     assert.equal(pub.status, 0, pub.stderr)
     assert.doesNotMatch(pub.stdout, /compte de recette/)
   }))
@@ -195,7 +195,7 @@ describe('scripts/deploy.sh', () => {
 
   test('--public avec relecture humaine : backend démarré avec CONTENT_REQUIRE_HUMAN_REVIEW=true', () =>
     withBox(({ run, avx, dir }) => {
-      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true' },
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true', TRANSLATION_REVIEW_CHECK: 'true' },
         ['--public', '--build-arg-ignored'])
       assert.equal(r.status, 0, r.stderr)
       assert.ok(r.calls.includes('docker compose up -d --build --build-arg-ignored'), r.calls.join('\n'))
@@ -215,8 +215,34 @@ describe('scripts/deploy.sh', () => {
       assert.equal(r.status === 0, check.status === 0, r.stdout + r.stderr)
     }))
 
+  // Story #141 : la diffusion publique exige AUSSI la relecture humaine de chaque traduction française.
+  test('--public refuse de déployer sans relecture humaine des traductions : code 3, rien n\'est démarré', () =>
+    withBox(({ run, avx }) => {
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true',
+        TRANSLATION_REVIEW_CHECK: 'false' }, ['--public'])
+      assert.equal(r.status, 3)
+      assert.match(r.stderr, /traduction française/)
+      assert.match(r.stderr, /translation-review\.py sheet --pending/)
+      assert.match(r.stderr, /record <unité> --kind human/)
+      assert.deepEqual(r.calls, [])
+    }))
+
+  test('--public par défaut : contrôle réel du registre des traductions (translation-review.py --require-human)', () =>
+    withBox(({ run, avx }) => {
+      const check = spawnSync('python3', [script('translation-review.py'), 'check', '--require-human'],
+        { encoding: 'utf8' })
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true' },
+        ['--public'])
+      // Même verdict que le registre (aujourd'hui : traductions seulement « ai-assisted » => refus).
+      assert.equal(r.status === 0, check.status === 0, r.stdout + r.stderr)
+      if (check.status !== 0) {
+        assert.equal(r.status, 3)
+        assert.deepEqual(r.calls, [])
+      }
+    }))
+
   test('--public et --upgrade-mongo se combinent dans n\'importe quel ordre', () => withBox(({ run, avx }) => {
-    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true' },
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true', TRANSLATION_REVIEW_CHECK: 'true' },
       ['--upgrade-mongo', '--public'])
     assert.equal(r.status, 0, r.stderr)
     assert.ok(r.calls.includes('docker compose up -d --build'), r.calls.join('\n'))

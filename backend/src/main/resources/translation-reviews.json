@@ -1,7 +1,7 @@
 {
   "translations": {
     "course:dl-cnn": {
-      "translationSha256": "2164dbe8f0626ba7ce3da70ac34d7fcc99dab23d1a6f6f4a1cd3b2248716d3ee",
+      "translationSha256": "9da7a8f3ab003e2790bcd5b2880c7e5a9c1d3d0ba9b28dbc73a39d60e2418eb9",
       "files": [
         "i18n/fr/courses/dl-cnn.md",
         "courses/dl-cnn.md",
@@ -20,10 +20,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:dl-neural-networks": {
-      "translationSha256": "09ad99dcf677b48faed25a41ecea188a057b84f87e291fb82bccf1014c542295",
+      "translationSha256": "c59e9431af7e9b5b7a776caaf856125e2fe28b2b09d02ec44fe0e9f0c24e80ec",
       "files": [
         "i18n/fr/courses/dl-neural-networks.md",
         "courses/dl-neural-networks.md",
@@ -42,10 +42,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:dl-pytorch": {
-      "translationSha256": "9d551ff50c84b0d6e359f2301d79beec062a3450bcda0a8176eade5630736752",
+      "translationSha256": "4fe409b67d807ed881b03e7350fbbabf7c3c18820939561c400b258245b7c42a",
       "files": [
         "i18n/fr/courses/dl-pytorch.md",
         "courses/dl-pytorch.md",
@@ -64,10 +64,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:dl-sequences-attention": {
-      "translationSha256": "10823ecc02bc7ed2d4da1a2734cb4212cf538186a9639a241c04b824e05c5648",
+      "translationSha256": "b0075309c0790bc4e29ce44d9b87178fafe6df6296f36be19e67e3a6b6655029",
       "files": [
         "i18n/fr/courses/dl-sequences-attention.md",
         "courses/dl-sequences-attention.md",
@@ -86,10 +86,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:llm-agents-tools": {
-      "translationSha256": "b42e3800d6e6b30b05e692a6f7a4967e15828e0154d2fb6d723fddc60ab3cfbb",
+      "translationSha256": "4e81b7e453282dc4bbc02f50a1591d49a7f0e7874f6cb3b9cf53e25c9db12209",
       "files": [
         "i18n/fr/courses/llm-agents-tools.md",
         "courses/llm-agents-tools.md",
@@ -108,10 +108,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:llm-embeddings-rag": {
-      "translationSha256": "e7634c3e6ef3d06c3f0732df31516e2d3ccf0c9decfbce9414a83b99a74c31d7",
+      "translationSha256": "0c2239fdc6ca9a91f374132e04cf2368c59f39d8866fb8b13a67821498cff399",
       "files": [
         "i18n/fr/courses/llm-embeddings-rag.md",
         "courses/llm-embeddings-rag.md",
@@ -132,10 +132,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:llm-fine-tuning": {
-      "translationSha256": "bbe2618f81977261a887657ef1430ce46549a8a71a863a90106acb6ab6c2d2a8",
+      "translationSha256": "4dc6a141a356558b4ac743758d9b5011b11d600c525a0ca12d40a2d8f5623361",
       "files": [
         "i18n/fr/courses/llm-fine-tuning.md",
         "courses/llm-fine-tuning.md",
@@ -154,10 +154,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:llm-how-llms-work": {
-      "translationSha256": "42e47e1636a7ed4baf6c8670c7cb2b338294cf761d81e1a433391dc282391b7b",
+      "translationSha256": "c706449c6f453a85dd0db0c621c124066b2713373ac93bf11170db55a6380c39",
       "files": [
         "i18n/fr/courses/llm-how-llms-work.md",
         "courses/llm-how-llms-work.md",
@@ -176,10 +176,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:llm-prompt-engineering": {
-      "translationSha256": "9759228896dc3c15d8638d50999b979b1786389c170f5e814ae18b9a27e33e1b",
+      "translationSha256": "be8c45dbe0533d066428073e9097cb2d0b08196231979c070fae437d6d526e9b",
       "files": [
         "i18n/fr/courses/llm-prompt-engineering.md",
         "courses/llm-prompt-engineering.md",
@@ -198,10 +198,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:math-calculus": {
-      "translationSha256": "3bc4c22aa0c0b7eeacc5519fe1eb3be08d540c3aba65d94dd810f76dc769b84f",
+      "translationSha256": "148df2fa4ed5200eefc2b289a20e962de2914280d6d555e27974786c318d9dec",
       "files": [
         "i18n/fr/courses/math-calculus.md",
         "courses/math-calculus.md",
@@ -220,10 +220,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:math-linear-algebra": {
-      "translationSha256": "6059db1d1b03ae073351c4949fa7e6eab0c5d2431e5162b292ed5622e86b0ee3",
+      "translationSha256": "88916d7c60d5fd1bd8f8d973faba34dd53d34426a0f85f112de7f55851038946",
       "files": [
         "i18n/fr/courses/math-linear-algebra.md",
         "courses/math-linear-algebra.md",
@@ -244,10 +244,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:math-probability": {
-      "translationSha256": "a67de4dbd1faabd2010602baaa3e8103c2b394e25049f4e7f499c1b309688660",
+      "translationSha256": "0cc94999520d0908b0402a14ecefb284e6e073ca54bd57daa66a422a27411de8",
       "files": [
         "i18n/fr/courses/math-probability.md",
         "courses/math-probability.md",
@@ -266,10 +266,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:math-statistics": {
-      "translationSha256": "07e44be6b2344bfd089f9c5b7af442a75d3f6191969015c4cd1041948af85265",
+      "translationSha256": "9af0313dc26ed7b5e69e47b65917bb655d9613fee56f7eb7638d5d216cd2b0b2",
       "files": [
         "i18n/fr/courses/math-statistics.md",
         "courses/math-statistics.md",
@@ -288,10 +288,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:ml-fundamentals": {
-      "translationSha256": "42cc0bcc46e9bec0bf39bbd9d594846c4faca18ec02d2e66faff72aedef3b25a",
+      "translationSha256": "30afdd3a025b5659825be50960ffb4a5505cbbe10c28229e351c525513463ecb",
       "files": [
         "i18n/fr/courses/ml-fundamentals.md",
         "courses/ml-fundamentals.md",
@@ -310,10 +310,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:ml-model-evaluation": {
-      "translationSha256": "034ba9d5c96ac6b735f8d777ba03b83e71c17dddefd26f88fc456565c2903c80",
+      "translationSha256": "152bb320b6628726656009f045afb20f2455d55a0e372e119c18d2290981a5eb",
       "files": [
         "i18n/fr/courses/ml-model-evaluation.md",
         "courses/ml-model-evaluation.md",
@@ -334,10 +334,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:ml-regression-classification": {
-      "translationSha256": "54ae27b79cb7899664471650b831720b7e4f5c25378c1c734fb49deee0063470",
+      "translationSha256": "96f54cd71996565bb1ffee4499593014f0277b9f62e1a959ec33ad050cc6909f",
       "files": [
         "i18n/fr/courses/ml-regression-classification.md",
         "courses/ml-regression-classification.md",
@@ -356,10 +356,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:ml-unsupervised": {
-      "translationSha256": "4de85b22dbdd26dacd1644e5f32df607407db59275a5315955233fb1669e31a5",
+      "translationSha256": "9a566f979c57316edc0aca902fcc12292077f6fb9744949339c2cc6b8c223386",
       "files": [
         "i18n/fr/courses/ml-unsupervised.md",
         "courses/ml-unsupervised.md",
@@ -378,10 +378,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:mlops-ci-cd": {
-      "translationSha256": "ed5e7bc004aa4002275d9205349642176ef6f061ba9a05c775b40f4306680c6d",
+      "translationSha256": "74d4055c54a972d6c3001661b0ad99ad9a80e6fae79c2f9ff58e523695badfe8",
       "files": [
         "i18n/fr/courses/mlops-ci-cd.md",
         "courses/mlops-ci-cd.md",
@@ -400,10 +400,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:mlops-experiment-tracking": {
-      "translationSha256": "15b925ae7771fb3fc7fdf9f229fe1dd9ed143a829dd0c2b89eecb1a87c58d8dc",
+      "translationSha256": "456f3b395542fb176912efe1e38938ed2a3d71c9af9b84e550724687fa570ec1",
       "files": [
         "i18n/fr/courses/mlops-experiment-tracking.md",
         "courses/mlops-experiment-tracking.md",
@@ -422,10 +422,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:mlops-model-serving": {
-      "translationSha256": "3a30273f43d92dfddc2f6141035d908c2a82f933d736bb4ddee72baf3b57e2c1",
+      "translationSha256": "dcf25c1925ffa7a3001f938737aadbd2fb14489ccdd524330255d12a523a4a69",
       "files": [
         "i18n/fr/courses/mlops-model-serving.md",
         "courses/mlops-model-serving.md",
@@ -444,10 +444,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:mlops-monitoring": {
-      "translationSha256": "3860bee6166b2ae0a4a17065b931fc66ef40df433dbe990c9c0b520ca57881f5",
+      "translationSha256": "40d3a8c82a08483562d8ab2e91166c142c3aac1b38bf7ce4c7553c64171ab0f8",
       "files": [
         "i18n/fr/courses/mlops-monitoring.md",
         "courses/mlops-monitoring.md",
@@ -466,10 +466,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:python-basics": {
-      "translationSha256": "5824197927ee2625c2b62e2ddfc1d2fe13698e9af71bec74992cbc95ad01bac7",
+      "translationSha256": "d14b61fa2d7d2dc603817aa55e6c2e93b1daf37d8e8b30575ab599b90b3a64e7",
       "files": [
         "i18n/fr/courses/python-basics.md",
         "courses/python-basics.md",
@@ -488,10 +488,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:python-data-structures": {
-      "translationSha256": "b4e340db82b77a6820993c20c8ca65d2de8f54208b6a45204b58e6d028b0d749",
+      "translationSha256": "35cc68103f23c28db95490e2273c32c91f9c1bd32e035be711c56a1414eb1f92",
       "files": [
         "i18n/fr/courses/python-data-structures.md",
         "courses/python-data-structures.md",
@@ -510,10 +510,10 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:python-numpy-pandas": {
-      "translationSha256": "3df32705c6cec4d7da81920154d64fc690e3a087a0095810848354e87e81eb19",
+      "translationSha256": "b5d41fbb30cf4eea01df8d8dad1a27e4678e326161c4dd537989e092d63f8461",
       "files": [
         "i18n/fr/courses/python-numpy-pandas.md",
         "courses/python-numpy-pandas.md",
@@ -532,7 +532,7 @@
         "accepted-answers",
         "code-unchanged"
       ],
-      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
     },
     "course:python-oop-and-modules": {
       "translationSha256": "082056b4ee96b1092718edff7e5ec482a82330b4a4af3481a16215f959667445",

@@ -12,7 +12,7 @@
 En programmation traditionnelle, un développeur écrit des règles explicites : « si l'email contient ces
 mots, marque-le comme spam ». En **apprentissage automatique (machine learning)** (ML), on donne à
 l'ordinateur des **exemples** et on laisse un algorithme en déduire les règles. Le résultat de
-l'entraînement (training) est un **modèle (model)** : une fonction aux **paramètres (parameters)** appris qui fait correspondre
+l'**entraînement (training)** est un **modèle (model)** : une fonction aux **paramètres (parameters)** appris qui fait correspondre
 des entrées à des sorties.
 
 Un peu de vocabulaire que vous utiliserez tous les jours :
@@ -21,7 +21,7 @@ Un peu de vocabulaire que vous utiliserez tous les jours :
   l'emplacement et l'âge d'une maison.
 - **Étiquette (label)** ou **cible (target)** ($y$) : la valeur à prédire, comme le prix.
 - **Jeu de données (dataset)** : un tableau d'exemples, une ligne par exemple et une colonne par variable.
-- **Entraînement** : ajuster les paramètres pour minimiser une **fonction de perte (loss
+- **Entraînement** : ajuster les paramètres pour minimiser une **fonction de **perte (loss)** (loss
   function)** qui mesure les erreurs de prédiction.
 - **Inférence (inference)** : utiliser le modèle entraîné sur de nouvelles données.
 - **Hyperparamètres (hyperparameters)** : réglages choisis *avant* l'entraînement (profondeur d'un arbre,
@@ -72,8 +72,8 @@ D'autres paradigmes méritent d'être connus :
 - **Apprentissage semi-supervisé (semi-supervised learning)** : quelques étiquettes et beaucoup d'exemples
   non étiquetés.
 - **Apprentissage auto-supervisé (self-supervised learning)** : les étiquettes sont créées à partir des
-  données elles-mêmes, par exemple en prédisant le mot suivant d'une phrase. C'est ainsi que les grands
-  modèles de langage (large language models) sont pré-entraînés.
+  données elles-mêmes, par exemple en prédisant le mot suivant d'une phrase. C'est ainsi que les **grands
+  modèles de langage (large language models)** sont pré-entraînés.
 - **Apprentissage par renforcement (reinforcement learning)** : un agent apprend par essais et erreurs à
   partir de récompenses.
 
@@ -128,7 +128,7 @@ $$
 $$
 
 Augmenter la **complexité** du modèle (plus de variables, des arbres plus profonds, plus de termes
-polynomiaux) réduit en général le biais mais augmente la variance. C'est le **compromis biais-variance
+polynomiaux) réduit en général le **biais (bias)** mais augmente la variance. C'est le **compromis biais-variance
 (bias-variance trade-off)** : le meilleur modèle se situe au point d'équilibre où la somme est la plus
 basse. Le bruit irréductible ne peut être supprimé par aucun modèle.
 
@@ -170,14 +170,14 @@ d'entraînement, rend la situation visible.
 Si le modèle est en **sous-apprentissage** (les deux scores sont mauvais) :
 
 - Utilisez un modèle plus expressif (variables polynomiales, arbres, réseaux de neurones (neural networks)).
-- Ajoutez de meilleures **variables** grâce à l'ingénierie des variables (feature engineering).
+- Ajoutez de meilleures **variables** grâce à l'**ingénierie des variables (feature engineering)**.
 - Réduisez la régularisation (regularization) et entraînez plus longtemps.
 
 Si le modèle est en **surapprentissage** (grand écart entre entraînement et validation) :
 
 - Obtenez **plus de données** : c'est le remède le plus fiable, car le bruit se compense.
 - Simplifiez le modèle : moins de variables, des arbres moins profonds, moins de couches.
-- Ajoutez de la **régularisation**, qui pénalise les poids élevés. La régression ridge (ridge regression)
+- Ajoutez de la **régularisation**, qui pénalise les **poids (weights)** élevés. La **régression ridge (ridge regression)**
   ajoute une pénalité L2 :
 
 $$
@@ -192,7 +192,7 @@ $$
   nombreux modèles pour réduire la variance.
 
 Les hyperparamètres comme $\lambda$ doivent être réglés sur un **jeu de validation (validation set)** ou
-par validation croisée (cross-validation), jamais sur le jeu de test (test set).
+par **validation croisée (cross-validation)**, jamais sur le jeu de test (test set).
 
 ```python
 from sklearn.datasets import make_regression
@@ -209,7 +209,7 @@ for alpha in [0.01, 1, 100]:
 ### Auto-évaluation
 
 1. Prédire la température de demain est-il une tâche de régression ou de classification ?
-2. L'exactitude d'entraînement est de 99 % et l'exactitude de validation de 70 %. Que se passe-t-il, et
+2. L'**exactitude (accuracy)** d'entraînement est de 99 % et l'exactitude de validation de 70 %. Que se passe-t-il, et
    qu'essaieriez-vous ?
 3. Que deviennent le biais et la variance quand vous augmentez la force de régularisation $\lambda$ ?
 4. Pourquoi le jeu de test doit-il rester intact jusqu'à la toute fin d'un projet ?

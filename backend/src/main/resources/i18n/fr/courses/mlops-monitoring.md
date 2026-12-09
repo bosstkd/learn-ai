@@ -53,10 +53,10 @@ Pour les caractéristiques numériques, les mesures courantes sont :
 
 - **Les statistiques descriptives** : moyenne, écart type (standard deviation), centiles, part de valeurs
   manquantes.
-- **Le test de Kolmogorov-Smirnov** : un test statistique qui mesure le plus grand écart entre deux fonctions
-  de répartition (cumulative distributions).
+- **Le test de Kolmogorov-Smirnov** : un test statistique qui mesure le plus grand écart entre deux **fonctions
+  de répartition (cumulative distributions)**.
 - **L'indice de stabilité de la population (Population Stability Index, PSI)** : découpe les deux
-  distributions en tranches (bins) et additionne $(c_i - r_i)\ln(c_i / r_i)$ sur les tranches, où $r_i$ et
+  distributions en **tranches (bins)** et additionne $(c_i - r_i)\ln(c_i / r_i)$ sur les tranches, où $r_i$ et
   $c_i$ sont les parts de référence et actuelle de la tranche $i$. Règle empirique courante : en dessous de
   0,1, c'est stable ; de 0,1 à 0,25, c'est un glissement modéré ; au-dessus de 0,25, un glissement important.
 
@@ -76,9 +76,9 @@ def psi(reference, current, bins=10):
     return float(np.sum((cur_share - ref_share) * np.log(cur_share / ref_share)))
 ```
 
-Surveillez aussi la **distribution des prédictions**. Si un modèle d'attrition (churn) qui signale
+Surveillez aussi la **distribution des prédictions**. Si un modèle d'**attrition (churn)** qui signale
 d'habitude 8 % des clients en signale soudain 30 %, quelque chose a changé, avant même que vous ne
-connaissiez les vraies étiquettes.
+connaissiez les vraies **étiquettes (label)**.
 
 Souvenez-vous que la dérive est un signal, pas un verdict. Les variations saisonnières sont normales ; fixez
 les seuils à partir des données historiques et enquêtez avant de réentraîner automatiquement.
@@ -100,17 +100,17 @@ d'attrition n'est connue qu'une fois le client parti ; un défaut de paiement su
 Stratégies pour mesurer la qualité :
 
 - **Évaluation différée (delayed evaluation)** : joindre les prédictions aux étiquettes quand elles arrivent
-  et calculer les mêmes métriques qu'à l'entraînement (exactitude, AUC, erreur), suivies dans le temps et par
+  et calculer les mêmes métriques qu'à l'entraînement (**exactitude (accuracy)**, AUC, erreur), suivies dans le temps et par
   segment.
-- **Métriques indirectes (proxy metrics)** : utiliser des signaux plus rapides comme le taux de clics
-  (click-through rate), les corrections des utilisateurs ou le taux de réclamations.
+- **Métriques indirectes (proxy metrics)** : utiliser des signaux plus rapides comme le **taux de clics
+  (click-through rate)**, les corrections des utilisateurs ou le taux de réclamations.
 - **Revue humaine** : échantillonner régulièrement des prédictions et les faire étiqueter par des experts.
 - **Expériences en ligne** : les tests A/B mesurent l'impact métier réel d'un nouveau modèle.
 
 Pour les **applications de LLM**, il existe rarement une seule bonne réponse, si bien que l'évaluation combine
 plusieurs outils : un **jeu d'évaluation (evaluation set)** fixe de prompts représentatifs, lancé après chaque
 modification, des contrôles automatiques (format, longueur, présence de citations), une notation par un **LLM
-juge (LLM-as-a-judge)** selon une grille d'évaluation (rubric), étalonnée sur des notes humaines, et les retours
+juge (LLM-as-a-judge)** selon une **grille d'évaluation (rubric)**, étalonnée sur des notes humaines, et les retours
 des utilisateurs comme les pouces levés ou baissés. Surveillez aussi la sécurité : refus, sorties toxiques et
 tentatives d'injection de prompt (prompt injection).
 
@@ -135,7 +135,7 @@ bord (dashboards)** et en **alertes** avec des seuils et des responsables clairs
   prédictions.
 - **Qualité** : exactitude ou AUC différées, métriques indirectes, retours des utilisateurs.
 
-Évitez la lassitude face aux alertes (alert fatigue) : alertez sur ce qui exige une action et envoyez le reste
+Évitez la **lassitude face aux alertes (alert fatigue)** : alertez sur ce qui exige une action et envoyez le reste
 vers les tableaux de bord.
 
 Le **coût** est une métrique de production comme une autre, surtout avec de gros modèles. Suivez le coût par
@@ -145,8 +145,8 @@ de sortie**. Leviers courants pour maîtriser les coûts :
 - **La mise en cache (caching)** des requêtes identiques ou similaires.
 - **Le routage (routing)** des requêtes faciles vers un modèle plus petit et moins cher, et des requêtes
   difficiles vers un modèle plus grand.
-- **Le regroupement** des requêtes par lots (batching) et un matériel ou des limites de mise à l'échelle
-  automatique (autoscaling) dimensionnés au plus juste.
+- **Le regroupement** des requêtes **par lots (batching)** et un matériel ou des limites de **mise à l'échelle
+  automatique (autoscaling)** dimensionnés au plus juste.
 - **Des prompts plus courts** et une longueur de sortie plafonnée.
 
 Enfin, bouclez la **boucle de rétroaction (feedback loop)**. Quand la surveillance détecte une dérive ou une

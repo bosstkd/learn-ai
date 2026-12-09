@@ -11,7 +11,7 @@
 
 Une image est une grille de pixels : une image couleur de 224 x 224 est un tenseur (tensor) de forme (3, 224, 224),
 soit environ 150 000 nombres. La donner à une couche entièrement connectée de 1 000 unités demanderait déjà
-150 millions de poids, et le modèle (model) ignorerait la structure spatiale : un chat dans le coin supérieur
+150 millions de **poids (weights)**, et le modèle (model) ignorerait la structure spatiale : un chat dans le coin supérieur
 gauche devrait être appris séparément d'un chat dans le coin inférieur droit.
 
 Les **réseaux de neurones (neural networks) convolutifs (Convolutional Neural Networks, CNN)** exploitent deux
@@ -23,7 +23,7 @@ propriétés des images :
   apparaisse. Le même petit ensemble de poids, un **filtre (filter)** ou **noyau (kernel)**, peut être réutilisé à
   chaque position. C'est le **partage des poids (weight sharing)**.
 
-Ces deux idées réduisent le nombre de paramètres de plusieurs ordres de grandeur et donnent au modèle un a priori
+Ces deux idées réduisent le nombre de **paramètres (parameters)** de plusieurs ordres de grandeur et donnent au modèle un a priori
 fort et pertinent pour les données visuelles. À mesure que les couches s'empilent, le champ récepteur grandit : les
 premières couches détectent des contours, les couches intermédiaires les combinent en textures et en parties (yeux,
 roues), et les couches profondes réagissent à des objets (objects) entiers. Cette **hiérarchie de caractéristiques
@@ -127,12 +127,12 @@ réseaux de plus de 100 couches.
 
 ## La classification d'images en pratique
 
-La classification d'images attribue une étiquette à une image. Le modèle produit un logit par classe (class) et
-s'entraîne avec l'entropie croisée (cross-entropy), exactement comme n'importe quel autre classifieur PyTorch.
+La classification d'images attribue une **étiquette (label)** à une image. Le modèle produit un logit par classe (class) et
+s'entraîne avec l'**entropie croisée (cross-entropy)**, exactement comme n'importe quel autre classifieur PyTorch.
 Quelques pratiques font une grande différence :
 
 - **Normaliser les entrées** : ramenez les pixels dans $[0, 1]$, puis standardisez chaque canal avec la moyenne et
-  l'écart type (standard deviation) du jeu de données.
+  l'écart type (standard deviation) du **jeu de données (dataset)**.
 - **Augmentation de données (data augmentation)** : recadrages aléatoires, retournements horizontaux, petites
   rotations et variations de couleur créent de nouvelles variantes d'entraînement de chaque image et réduisent le
   surapprentissage (overfitting). N'appliquez l'augmentation qu'au jeu d'entraînement (training set).
@@ -157,7 +157,7 @@ model.fc = nn.Linear(model.fc.in_features, 5)      # new head for 5 classes
 ```
 
 Entraînez d'abord la nouvelle tête, puis faites éventuellement un **affinage (fine-tuning)** de tout le réseau avec
-un faible taux d'apprentissage (learning rate). Évaluez avec l'exactitude (accuracy) et une matrice de confusion
+un faible taux d'apprentissage (learning rate). Évaluez avec l'**exactitude (accuracy)** et une matrice de confusion
 (confusion matrix) par classe pour repérer les classes confondues. Les Vision Transformers rivalisent désormais avec
 les CNN sur les grands jeux de données, mais les CNN restent des choix par défaut efficaces et robustes.
 

@@ -18,12 +18,12 @@ Trois familles de tâches couvrent la plupart des cas d'usage :
 
 - **Partitionnement (clustering)** : regrouper les exemples semblables, par exemple pour segmenter une clientèle
   ou classer des tickets de support par sujet.
-- **Réduction de dimension (dimensionality reduction)** : condenser de nombreuses variables (features) en
+- **Réduction de dimension (dimensionality reduction)** : condenser de nombreuses **variables (features)** en
   quelques-unes, pour visualiser les données, éliminer du bruit ou accélérer les modèles (models) suivants.
 - **Détection d'anomalies (anomaly detection)** : trouver les exemples rares qui ne ressemblent pas au reste,
   comme des paiements frauduleux ou des capteurs défaillants.
 
-Les résultats non supervisés sont plus difficiles à évaluer, car il n'y a pas de vérité terrain (ground truth).
+Les résultats non supervisés sont plus difficiles à évaluer, car il n'y a pas de **vérité terrain (ground truth)**.
 Vous vous appuyez sur des scores internes (les clusters sont-ils compacts et bien séparés ?), sur l'inspection
 visuelle et, surtout, sur des experts du domaine qui vérifient si la structure découverte est utile.
 
@@ -99,8 +99,8 @@ plus lents et les graphiques deviennent impossibles.
 L'**analyse en composantes principales (principal component analysis)** (ACP, ou PCA en anglais) trouve de
 nouveaux axes, les **composantes principales (principal components)**, orthogonaux et ordonnés selon la variance
 qu'ils capturent. Projeter sur les $d$ premières composantes conserve le plus d'information possible en $d$
-dimensions. Mathématiquement, les composantes sont les vecteurs propres (eigenvectors) de la matrice de
-covariance (covariance matrix), et chaque valeur propre (eigenvalue) donne la variance le long de sa composante.
+dimensions. Mathématiquement, les composantes sont les **vecteurs propres (eigenvectors)** de la **matrice de
+covariance (covariance matrix)**, et chaque valeur propre (eigenvalue) donne la variance le long de sa composante.
 
 ```python
 from sklearn.decomposition import PCA

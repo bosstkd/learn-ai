@@ -9,7 +9,7 @@
 ## Tableaux NumPy
 
 NumPy fournit le **ndarray** : une grille de nombres d'un seul type, stockée de façon contiguë en mémoire. Les
-opérations sur des tableaux (arrays) entiers s'exécutent en code C optimisé, souvent 100 fois plus vite que des
+opérations sur des **tableaux (arrays)** entiers s'exécutent en code C optimisé, souvent 100 fois plus vite que des
 boucles Python.
 
 ```python

@@ -21,8 +21,8 @@ code est le « corps » qui agit réellement sur le monde.
 Trois ingrédients composent presque tous les agents :
 
 - **Un modèle** capable de raisonner sur un objectif et de choisir des actions.
-- **Des outils** : des fonctions avec un nom, une description et des paramètres typés.
-- **Une boucle** avec une mémoire (memory) : la conversation qui s'allonge et enregistre chaque action et chaque observation.
+- **Des outils** : des fonctions avec un nom, une description et des **paramètres (parameters)** typés.
+- **Une boucle** avec une **mémoire (memory)** : la conversation qui s'allonge et enregistre chaque action et chaque observation.
 
 Les agents sont utiles quand le chemin vers la réponse n'est pas connu à l'avance : tâches de recherche, débogage,
 analyse de données sur plusieurs sources, ou processus en plusieurs étapes comme « trouver la commande en échec, la

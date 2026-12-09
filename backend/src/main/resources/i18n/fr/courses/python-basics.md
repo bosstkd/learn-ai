@@ -55,7 +55,7 @@ ratio = float(layers) / 4 # 3.0
 label = str(42)           # "42"
 ```
 
-Les annotations de type (type hints) rendent votre intention explicite et aident les éditeurs à repérer les erreurs.
+Les **annotations de type (type hints)** rendent votre intention explicite et aident les éditeurs à repérer les erreurs.
 Elles ne sont pas imposées à l'exécution :
 
 ```python
@@ -137,7 +137,7 @@ Les opérateurs de comparaison sont `==`, `!=`, `<`, `<=`, `>`, `>=` ; combinez 
 
 ## Fonctions
 
-Une fonction regroupe une logique réutilisable. Définissez-la avec `def`, donnez-lui des paramètres et renvoyez un
+Une fonction regroupe une logique réutilisable. Définissez-la avec `def`, donnez-lui des **paramètres (parameters)** et renvoyez un
 résultat avec `return` :
 
 ```python

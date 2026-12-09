@@ -10,7 +10,7 @@
 ## Dérivées : mesurer le changement
 
 Entraîner un modèle (model) d'apprentissage automatique (machine learning), c'est ajuster des nombres (les
-**paramètres**) pour qu'une mesure d'erreur (la **perte (loss)**) diminue. Pour savoir dans quel sens déplacer
+**paramètres (parameters)**) pour qu'une mesure d'erreur (la **perte (loss)**) diminue. Pour savoir dans quel sens déplacer
 chaque paramètre, il faut savoir comment la perte varie quand ce paramètre change un peu. C'est exactement ce
 que nous indique une **dérivée (derivative)**.
 
@@ -22,7 +22,7 @@ $$
 
 Une dérivée positive signifie que $f$ augmente quand $x$ augmente ; une dérivée négative, qu'elle diminue ;
 une dérivée nulle, que la fonction est localement plate, ce qui arrive en un **minimum**, en un **maximum** ou
-en un point selle (saddle point).
+en un **point selle (saddle point)**.
 
 Quelques règles couvrent l'essentiel de ce que vous rencontrerez :
 
@@ -78,7 +78,7 @@ montée** (steepest ascent), et sa longueur indique à quel point la pente est r
 pointe dans la direction de la plus forte descente. En un minimum d'une fonction lisse, le gradient est le
 vecteur nul.
 
-Pour un modèle à un million de poids (weights), le gradient de la perte est un vecteur d'un million de nombres,
+Pour un modèle à un million de **poids (weights)**, le gradient de la perte est un vecteur d'un million de nombres,
 un par poids. Chaque nombre répond à la question : « si j'augmente très légèrement ce poids, la perte
 monte-t-elle ou descend-elle, et de combien ? »
 
@@ -113,7 +113,7 @@ dérivation en chaîne donne $\frac{\partial \sigma}{\partial w} = \sigma(z)(1 -
 
 La **rétropropagation (backpropagation)** n'est rien d'autre que la règle de dérivation en chaîne appliquée
 systématiquement de la perte jusqu'à chaque poids, en réutilisant les résultats intermédiaires pour que le
-gradient complet coûte à peu près autant qu'une passe avant (forward pass). Les frameworks comme PyTorch le font
+gradient complet coûte à peu près autant qu'une **passe avant (forward pass)**. Les frameworks comme PyTorch le font
 automatiquement grâce à la **différentiation automatique (automatic differentiation)** :
 
 ```python
@@ -161,13 +161,13 @@ for step in range(50):
 print(round(w, 3))  # close to 4.0, the minimum
 ```
 
-En pratique, calculer le gradient sur tout le jeu de données coûte cher : on utilise donc la **descente de
+En pratique, calculer le gradient sur tout le **jeu de données (dataset)** coûte cher : on utilise donc la **descente de
 gradient stochastique** (stochastic gradient descent, SGD), où chaque pas utilise un petit **mini-batch**
 d'exemples tirés au hasard. Le gradient est plus bruité mais bien moins coûteux, et le bruit peut même aider à
-sortir de régions médiocres. Des optimiseurs (optimisers) comme **momentum** et **Adam** affinent cette règle
+sortir de régions médiocres. Des **optimiseurs (optimisers)** comme **momentum** et **Adam** affinent cette règle
 de base en lissant les pas et en adaptant le taux d'apprentissage à chaque paramètre.
 
-Les surfaces de perte (loss surfaces) des réseaux profonds ne sont pas convexes : la descente de gradient trouve
+Les **surfaces de perte (loss surfaces)** des réseaux profonds ne sont pas convexes : la descente de gradient trouve
 donc un bon **minimum local (local minimum)** plutôt qu'un minimum global garanti. En pratique, ces solutions
 fonctionnent très bien.
 

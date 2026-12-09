@@ -44,12 +44,12 @@ et `tensor.numpy()` (pour un tenseur sur CPU qui n'exige pas de gradients) parta
 
 - Un tenseur PyTorch est un tableau à n dimensions qui peut résider sur un GPU et suivre les gradients.
 - Quand quelque chose casse, vérifiez la **shape**, le **dtype** et le **device** de chaque tenseur.
-- Les étiquettes de classification sont en `int64`, alors que les entrées et les poids du modèle sont généralement en `float32`.
+- Les étiquettes de classification sont en `int64`, alors que les entrées et les **poids (weights)** du modèle sont généralement en `float32`.
 - Les tenseurs d'une même opération doivent être sur le même périphérique, par exemple après `.to(device)`.
 
 ## Autograd
 
-**Autograd** est le moteur de différentiation automatique (automatic differentiation) de PyTorch. Quand un tenseur
+**Autograd** est le moteur de **différentiation automatique (automatic differentiation)** de PyTorch. Quand un tenseur
 est créé avec `requires_grad=True`, PyTorch enregistre chaque opération qui lui est appliquée dans un **graphe de
 calcul (computational graph)**. Appeler `.backward()` sur un résultat scalaire exécute la rétropropagation
 (backpropagation) à travers ce graphe et range les gradients dans l'attribut `.grad` de chaque tenseur feuille.
@@ -74,7 +74,7 @@ Trois règles à retenir :
 
 Les poids d'un modèle sont des objets (objects) `torch.nn.Parameter`, c'est-à-dire des tenseurs avec
 `requires_grad=True` par défaut. En pratique, vous n'appelez donc jamais autograd directement sur les poids : vous
-calculez une perte (loss) et appelez `loss.backward()`, et chaque paramètre reçoit son gradient.
+calculez une **perte (loss)** et appelez `loss.backward()`, et chaque paramètre reçoit son gradient.
 
 ### Key takeaways
 
@@ -113,15 +113,15 @@ Un **optimiseur (optimiser)** applique la règle de mise à jour à l'aide des g
 - **SGD** applique $\theta \leftarrow \theta - \eta \nabla_\theta L$, souvent avec un **momentum** pour lisser la
   direction du déplacement.
 - **Adam** tient des moyennes mobiles des gradients et de leurs carrés, ce qui donne à chaque paramètre son propre
-  pas adaptatif. **AdamW** corrige la façon dont la décroissance des poids (weight decay) est appliquée et c'est le
+  pas adaptatif. **AdamW** corrige la façon dont la **décroissance des poids (weight decay)** est appliquée et c'est le
   choix par défaut habituel des réseaux modernes, Transformers compris.
 
 Le taux d'apprentissage (learning rate) reste l'hyperparamètre (hyperparameter) le plus important. Un
 **planificateur du taux d'apprentissage (learning rate scheduler)** (`torch.optim.lr_scheduler`) peut le diminuer
-pendant l'entraînement, par exemple avec une décroissance cosinus ou après une phase d'échauffement (warm-up).
+pendant l'entraînement, par exemple avec une décroissance cosinus ou après une phase d'**échauffement (warm-up)**.
 
 Pour inspecter un modèle, `print(model)` liste ses couches, et `sum(p.numel() for p in model.parameters())` compte
-ses paramètres. Un contrôle rapide avant tout long entraînement consiste à provoquer volontairement le
+ses **paramètres (parameters)**. Un contrôle rapide avant tout long entraînement consiste à provoquer volontairement le
 **surapprentissage (overfitting) d'un seul petit batch** : si la perte ne descend pas près de zéro après quelques
 centaines d'étapes, il y a un bug dans le modèle, la perte ou le pipeline de données, et entraîner plus longtemps ne
 le corrigera pas.
@@ -165,15 +165,15 @@ for epoch in range(20):
 
 Mémorisez les cinq étapes : **forward, loss, zero_grad, backward, step**.
 
-`model.train()` et `model.eval()` changent le comportement de couches comme le dropout et la normalisation par batch
-(batch normalisation) ; oublier `eval()` donne des scores de validation bruités. Suivez les métriques de validation
+`model.train()` et `model.eval()` changent le comportement de couches comme le dropout et la **normalisation par batch
+(batch normalisation)** ; oublier `eval()` donne des scores de validation bruités. Suivez les métriques de validation
 à chaque époque (epoch) et utilisez l'**arrêt précoce (early stopping)** : gardez les poids de la meilleure époque de
 validation, enregistrés avec `torch.save(model.state_dict(), "best.pt")`, et arrêtez quand le score ne s'est pas
 amélioré depuis quelques époques.
 
 Pour réutiliser le modèle plus tard, reconstruisez la même classe, appelez
 `model.load_state_dict(torch.load("best.pt"))` et passez en `model.eval()` avant de faire des prédictions. Pour
-gagner en vitesse sur les GPU modernes, la précision mixte (mixed precision, `torch.autocast`) exécute la plupart des
+gagner en vitesse sur les GPU modernes, la **précision (precision)** mixte (mixed precision, `torch.autocast`) exécute la plupart des
 opérations en flottants 16 bits et peut presque diviser par deux le temps d'entraînement.
 
 ### Auto-évaluation

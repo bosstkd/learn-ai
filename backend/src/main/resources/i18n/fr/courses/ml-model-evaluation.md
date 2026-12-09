@@ -22,14 +22,14 @@ Deux modes d'échec dominent :
 - **Surapprentissage (overfitting)** : le modèle mémorise le bruit des données d'entraînement. L'erreur
   d'entraînement est faible, mais l'erreur de test est bien plus élevée.
 
-Ce compromis est souvent décrit comme **biais contre variance (bias versus variance)**. Un modèle à biais
+Ce compromis est souvent décrit comme **biais contre variance (bias versus variance)**. Un modèle à **biais (bias)**
 élevé fait des hypothèses fortes et fausses (une droite pour une relation courbe). Un modèle à variance
 élevée est trop sensible à l'échantillon d'entraînement particulier (un arbre de décision (decision tree)
 très profond). Une bonne évaluation vous montre quel problème vous avez, pour savoir s'il faut ajouter de
 la capacité, des données ou de la régularisation (regularization).
 
 La règle d'or : **ne jugez jamais un modèle sur les données utilisées pour l'ajuster**. Chaque décision
-prise en regardant un jeu de données (choisir des variables, régler des hyperparamètres (hyperparameters),
+prise en regardant un **jeu de données (dataset)** (choisir des variables, régler des hyperparamètres (hyperparameters),
 fixer un seuil) en laisse fuiter un peu d'information. Des données qui ont influencé vos choix ne peuvent
 plus fournir un score sans biais.
 
@@ -44,7 +44,7 @@ plus fournir un score sans biais.
 
 Le protocole le plus simple découpe les données en trois parties disjointes :
 
-- **Jeu d'entraînement (training set)** (souvent de 60 à 80 %) : sert à ajuster les paramètres du modèle.
+- **Jeu d'entraînement (training set)** (souvent de 60 à 80 %) : sert à ajuster les **paramètres (parameters)** du modèle.
 - **Jeu de validation (validation set)** : sert à comparer des modèles et à régler les hyperparamètres.
 - **Jeu de test (test set)** : utilisé une seule fois, tout à la fin, pour annoncer le score final.
 
@@ -68,7 +68,7 @@ Méfiez-vous de la **fuite de données (data leakage)**, qui gonfle les scores e
 
 - Ajuster un normaliseur ou un encodeur (encoder) sur tout le jeu de données avant le découpage. Ajustez le
   prétraitement sur le jeu d'entraînement seulement (un `Pipeline` scikit-learn le fait pour vous).
-- Séries temporelles (time series) : mélanger les données laisse le modèle voir le futur. Découpez plutôt
+- **Séries temporelles (time series)** : mélanger les données laisse le modèle voir le futur. Découpez plutôt
   selon le temps, en entraînant sur le passé et en testant sur des périodes ultérieures.
 - Données groupées : plusieurs lignes d'un même patient ou utilisateur doivent rester dans le même
   découpage, sinon le modèle reconnaît la personne au lieu d'apprendre la régularité (`GroupShuffleSplit`).
@@ -139,8 +139,8 @@ faux positifs (FP), vrais négatifs (TN) et faux négatifs (FN).
 - **Score F1 (F1 score)** : la moyenne harmonique $F_1 = 2 \cdot \frac{P \cdot R}{P + R}$, un nombre
   unique qui équilibre les deux.
 - **ROC AUC** : probabilité qu'un positif tiré au hasard soit classé au-dessus d'un négatif tiré au
-  hasard ; indépendante du seuil de décision. En cas de fort déséquilibre, la courbe précision-rappel
-  (precision-recall curve) est plus informative.
+  hasard ; indépendante du seuil de décision. En cas de fort déséquilibre, la **courbe précision-rappel
+  (precision-recall curve)** est plus informative.
 
 En **régression** :
 

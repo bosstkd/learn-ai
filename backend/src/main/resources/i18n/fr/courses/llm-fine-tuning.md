@@ -9,8 +9,8 @@
 
 ## Ce qu'est l'affinage, et quand l'utiliser
 
-L'**affinage (fine-tuning)** consiste à poursuivre l'entraînement d'un modèle (model) pré-entraîné sur votre propre jeu de
-données, plus petit, pour que ses poids s'adaptent à une tâche, un style ou un domaine précis. Contrairement au prompting
+L'**affinage (fine-tuning)** consiste à poursuivre l'entraînement d'un modèle (model) pré-entraîné sur votre propre **jeu de
+données (dataset)**, plus petit, pour que ses **poids (weights)** s'adaptent à une tâche, un style ou un domaine précis. Contrairement au prompting
 ou au RAG, le changement est stocké **dans le modèle lui-même**.
 
 L'affinage est puissant mais coûteux : il faut des données, de la puissance de calcul, une évaluation et un moyen de
@@ -82,7 +82,7 @@ pré-entraînement, mais elle n'est généralement calculée que sur les jetons 
 hyperparamètres (hyperparameters) sont le **taux d'apprentissage (learning rate)** (bien plus petit qu'en
 pré-entraînement), le nombre d'**époques (epochs)** (souvent 1 à 3) et la taille du batch.
 
-L'**affinage complet (full fine-tuning)** met à jour chaque poids. Pour un modèle de plusieurs milliards de paramètres,
+L'**affinage complet (full fine-tuning)** met à jour chaque poids. Pour un modèle de plusieurs milliards de **paramètres (parameters)**,
 cela exige beaucoup de mémoire GPU (poids, gradients et états de l'optimiseur) et produit une copie complète du modèle
 par tâche.
 
@@ -106,7 +106,7 @@ print(f"LoRA trains {lora / full:.2%} of the matrix")  # ~0.39%
 
 Avantages : beaucoup moins de mémoire, un entraînement rapide, et de minuscules fichiers d'**adaptateur (adapter)** que
 l'on peut interchanger au-dessus d'un même modèle de base partagé. **QLoRA** va plus loin en chargeant le modèle de base
-gelé en précision 4 bits.
+gelé en **précision (precision)** 4 bits.
 
 ### Key takeaways
 
@@ -118,13 +118,13 @@ gelé en précision 4 bits.
 
 ## Évaluer et déployer
 
-Un modèle affiné doit prouver qu'il fait mieux que la référence (le modèle de base avec un bon prompt) sur votre **jeu de
-test mis de côté**. Suivez des métriques de tâche (exactitude, correspondance exacte, validité du format) et, pour la
+Un modèle affiné doit prouver qu'il fait mieux que la **référence (baseline)** (le modèle de base avec un bon prompt) sur votre **jeu de
+test mis de côté**. Suivez des métriques de tâche (**exactitude (accuracy)**, correspondance exacte, validité du format) et, pour la
 génération ouverte, des notes données par des humains ou par un LLM juge.
 
 Méfiez-vous des problèmes classiques :
 
-- **Surapprentissage (overfitting)** : la perte d'entraînement continue de baisser tandis que la perte de validation
+- **Surapprentissage (overfitting)** : la **perte (loss)** d'entraînement continue de baisser tandis que la perte de validation
   remonte ; le modèle mémorise les exemples. Réduisez le nombre d'époques, ajoutez des données ou baissez le taux
   d'apprentissage.
 - **Oubli catastrophique (catastrophic forgetting)** : le modèle s'améliore sur votre tâche mais se dégrade sur ses

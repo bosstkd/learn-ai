@@ -11,8 +11,8 @@
 
 L'**intégration continue (continuous integration)** (CI) construit et teste automatiquement chaque modification
 poussée dans un dépôt. La **livraison ou le déploiement continus (continuous delivery or deployment)** (CD)
-envoient automatiquement les modifications qui passent ces contrôles vers un environnement, de la préproduction
-(staging) jusqu'à la production. Dans un logiciel classique, seul le code change. En apprentissage automatique
+envoient automatiquement les modifications qui passent ces contrôles vers un environnement, de la **préproduction
+(staging)** jusqu'à la production. Dans un logiciel classique, seul le code change. En apprentissage automatique
 (machine learning), trois choses changent : le **code**, les **données** et les **modèles (models)**. Un
 pipeline qui ne teste que le code passe à côté de la plupart des façons dont un système de ML peut tomber en panne.
 
@@ -47,12 +47,12 @@ l'entraînement, puis le déploiement.
 
 Une suite de tests de ML comporte plusieurs couches, des plus rapides aux plus lentes :
 
-- **Tests unitaires (unit tests)** des fonctions d'ingénierie des caractéristiques (feature engineering) et de
+- **Tests unitaires (unit tests)** des fonctions d'**ingénierie des caractéristiques (feature engineering)** et de
   prétraitement : pour cette ligne d'entrée, obtient-on ces caractéristiques ?
 - **Validation des données (data validation)** : vérifier que les données entrantes correspondent aux attentes
   (schéma, types, plages de valeurs, valeurs manquantes, nombre de lignes). Des outils comme Great Expectations
   ou Pandera aident, mais de simples assertions fonctionnent aussi.
-- **Tests du modèle** : entraîner sur un minuscule jeu de données (dataset) pour vérifier que le pipeline
+- **Tests du modèle** : entraîner sur un minuscule **jeu de données (dataset)** pour vérifier que le pipeline
   s'exécute de bout en bout, et contrôler le comportement sur des exemples connus.
 - **Tests d'intégration (integration tests)** : démarrer l'API de service et lui envoyer de vraies requêtes.
 
@@ -76,7 +76,7 @@ d'invariance (invariance tests)** vérifient que des changements sans rapport (l
 pas la prédiction. Les **tests directionnels (directional tests)** vérifient qu'un changement significatif fait
 évoluer la prédiction dans le bon sens (une dette plus élevée ne doit pas réduire le risque de défaut).
 
-Gardez la CI rapide : utilisez de petits échantillons et des graines aléatoires fixes (fixed seeds) sur les pull
+Gardez la CI rapide : utilisez de petits échantillons et des **graines aléatoires fixes (fixed seeds)** sur les pull
 requests, et lancez l'entraînement complet, coûteux, dans un pipeline séparé et planifié.
 
 ### Key takeaways
@@ -89,7 +89,7 @@ requests, et lancez l'entraînement complet, coûteux, dans un pipeline séparé
 
 ## Automatiser l'entraînement et le déploiement
 
-Un système de CI comme GitHub Actions, GitLab CI ou Jenkins exécute un **pipeline** de tâches (jobs) définies
+Un système de CI comme GitHub Actions, GitLab CI ou Jenkins exécute un **pipeline** de **tâches (jobs)** définies
 dans un fichier versionné avec le code. Voici un exemple simplifié pour GitHub Actions :
 
 ```yaml
@@ -124,11 +124,11 @@ Kubeflow Pipelines, Prefect, ou le système de CI lui-même). Un pipeline d'entr
 2. Entraîner le modèle avec un code et une configuration versionnés.
 3. L'évaluer sur un jeu de test (test set) fixe et tout consigner dans l'outil de suivi des expériences
    (experiment tracking).
-4. Inscrire le modèle candidat dans le registre de modèles (model registry).
+4. Inscrire le modèle candidat dans le **registre de modèles (model registry)**.
 
 La partie CD prend alors le relais : construire l'image de service, la déployer en **préproduction**, lancer
-les tests d'intégration et les tests de fumée (smoke tests), puis la promouvoir en **production**, souvent avec
-un déploiement canari (canary rollout). Chaque artefact est étiqueté avec le commit Git et la version du modèle,
+les tests d'intégration et les **tests de fumée (smoke tests)**, puis la promouvoir en **production**, souvent avec
+un **déploiement canari (canary rollout)**. Chaque artefact est étiqueté avec le commit Git et la version du modèle,
 pour que tout déploiement puisse être retracé et annulé.
 
 ### Key takeaways
@@ -159,9 +159,9 @@ if candidate_auc < champion_auc - 0.005 or candidate_p95_ms > 150:
 Certaines décisions méritent encore un humain. Beaucoup d'équipes exigent une **approbation manuelle (manual
 approval)** avant la production pour les modèles à fort impact, avec le rapport d'évaluation joint à la demande.
 
-Une bonne gouvernance, c'est aussi : des secrets stockés dans le gestionnaire de secrets (secret manager) du
-système de CI (jamais dans le dépôt), des environnements reproductibles figés dans des fichiers de verrouillage
-(lock files) ou des images, et une piste d'audit (audit trail) qui relie chaque modèle en production à ses
+Une bonne gouvernance, c'est aussi : des secrets stockés dans le **gestionnaire de secrets (secret manager)** du
+système de CI (jamais dans le dépôt), des environnements reproductibles figés dans des **fichiers de verrouillage
+(lock files)** ou des images, et une **piste d'audit (audit trail)** qui relie chaque modèle en production à ses
 données, à son code, à son exécution de pipeline et à la personne qui l'a approuvé.
 
 ### Auto-évaluation

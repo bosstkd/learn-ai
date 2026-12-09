@@ -10,6 +10,9 @@
 #   scripts/deploy.sh --public : diffusion PUBLIQUE. Refuse de déployer (code 3, rien n'est démarré) tant que
 #   chaque cours n'a pas, dans sa version actuelle, une relecture HUMAINE complète inscrite au registre
 #   (python3 scripts/course-review.py check --require-human ; COURSE_REVIEW_CHECK remplace la commande, tests),
+#   puis (story #141) chaque UNITÉ de traduction française livrée a, dans sa version actuelle, une relecture HUMAINE
+#   complète (python3 scripts/translation-review.py check --require-human ; TRANSLATION_REVIEW_CHECK remplace la
+#   commande, tests) : sinon code 3, rien n'est démarré ;
 #   puis démarre le backend avec CONTENT_REQUIRE_HUMAN_REVIEW=true (il refuserait lui aussi un cours non relu).
 #   Les deux options se combinent, dans n'importe quel ordre.
 #   Story #111 : déploiement de RECETTE (sans --public) : vérifie que le compte de recette est déclaré
@@ -41,6 +44,14 @@ if [ "$PUBLIC" = "1" ]; then
     echo "deploy: diffusion publique refusée : au moins un cours n'a pas de relecture HUMAINE complète de sa" >&2
     echo "deploy: version actuelle. Un expert doit le relire (python3 scripts/course-review.py sheet --pending)" >&2
     echo "deploy: puis l'inscrire (record --kind human --sheet <fiche cochée>). Rien n'a été démarré." >&2
+    exit 3
+  fi
+  echo "deploy: diffusion publique : contrôle de la relecture humaine de chaque traduction française"
+  if ! ${TRANSLATION_REVIEW_CHECK:-python3 "$ROOT/scripts/translation-review.py" check --require-human}; then
+    echo "deploy: diffusion publique refusée : au moins une traduction française n'a pas de relecture HUMAINE" >&2
+    echo "deploy: complète de sa version actuelle. Un expert doit remplir la fiche" >&2
+    echo "deploy: (python3 scripts/translation-review.py sheet --pending) puis l'inscrire" >&2
+    echo "deploy: (record <unité> --kind human --sheet <fiche cochée>). Rien n'a été démarré." >&2
     exit 3
   fi
   export CONTENT_REQUIRE_HUMAN_REVIEW=true

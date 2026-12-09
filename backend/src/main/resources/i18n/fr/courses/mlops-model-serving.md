@@ -18,11 +18,11 @@ grands schémas d'inférence (inference), et choisir le bon est la première dé
   conversationnels, classement des résultats de recherche. La contrainte principale est la **latence**,
   souvent de quelques centaines de millisecondes ou moins.
 - **Inférence par lots (batch inference)** : une tâche planifiée évalue d'un coup un grand jeu de données
-  (dataset) et écrit les résultats dans une table ou un fichier. Exemples : scores d'attrition (churn) calculés
+  (dataset) et écrit les résultats dans une table ou un fichier. Exemples : scores d'**attrition (churn)** calculés
   chaque nuit, recommandations de produits hebdomadaires. La contrainte principale est le **débit
   (throughput)** et le coût, pas la latence.
 - **Inférence en flux (streaming inference)** : les prédictions sont faites sur des événements à mesure qu'ils
-  traversent une file de messages (message queue), un compromis entre les deux.
+  traversent une **file de messages (message queue)**, un compromis entre les deux.
 
 Une question utile à se poser : *quelqu'un a-t-il besoin de la réponse en quelques secondes ?* Sinon, le
 traitement par lots est plus simple, moins cher et plus facile à déboguer. Beaucoup d'équipes commencent par
@@ -30,7 +30,7 @@ les lots et ne passent à la mise en service en ligne que lorsque le produit l'e
 
 Quel que soit le schéma, le code de mise en service doit appliquer **exactement le même prétraitement** que
 l'entraînement. Un écart entre les deux, appelé **décalage entraînement-service (training-serving skew)**, est
-l'une des causes les plus fréquentes de perte de qualité silencieuse. Empaquetez le prétraitement avec le
+l'une des causes les plus fréquentes de **perte (loss)** de qualité silencieuse. Empaquetez le prétraitement avec le
 modèle (par exemple sous la forme d'un seul pipeline) au lieu de le réécrire dans le code de mise en service.
 
 ### Key takeaways
@@ -43,7 +43,7 @@ modèle (par exemple sous la forme d'un seul pipeline) au lieu de le réécrire 
 ## Exposer un modèle derrière une API
 
 Pour l'inférence en ligne, l'approche classique consiste à envelopper le modèle dans un petit service web. En
-Python, **FastAPI** est un choix populaire, car il valide les entrées grâce aux annotations de type (type hints)
+Python, **FastAPI** est un choix populaire, car il valide les entrées grâce aux **annotations de type (type hints)**
 et génère la documentation automatiquement.
 
 ```python
@@ -124,7 +124,7 @@ Quelques bonnes pratiques :
 
 Les conteneurs sont ensuite déployés sur un orchestrateur comme Kubernetes ou un service de conteneurs géré,
 qui s'occupe de la **mise à l'échelle (scaling)** (plus de répliques quand le trafic augmente), des
-redémarrages et des mises à jour progressives (rolling updates).
+redémarrages et des **mises à jour progressives (rolling updates)**.
 
 ### Key takeaways
 
@@ -151,7 +151,7 @@ customers[["customer_id", "churn_probability"]].to_parquet("scores_2026_12_01.pa
 ```
 
 Rendez les tâches par lots **idempotentes** : les lancer deux fois pour la même date doit produire la même
-sortie et écraser les résultats, pas les dupliquer. Traitez les gros volumes de données par morceaux (chunks)
+sortie et écraser les résultats, pas les dupliquer. Traitez les gros volumes de données par **morceaux (chunks)**
 pour maîtriser la mémoire.
 
 Pour les services en ligne, ne remplacez jamais un modèle à l'aveugle. Des **stratégies de déploiement
@@ -163,8 +163,8 @@ Pour les services en ligne, ne remplacez jamais un modèle à l'aveugle. Des **s
   version, surveillez les métriques, puis augmentez progressivement.
 - **Test A/B (A/B testing)** : répartissez les utilisateurs entre les versions pour mesurer l'impact métier avec
   rigueur statistique.
-- **Déploiement bleu-vert (blue-green deployment)** : gardez l'ancienne version en marche pour qu'un retour
-  arrière (rollback) soit une bascule instantanée.
+- **Déploiement bleu-vert (blue-green deployment)** : gardez l'ancienne version en marche pour qu'un **retour
+  arrière (rollback)** soit une bascule instantanée.
 
 Enfin, mesurez ce qui compte pour la mise en service : les **centiles de latence (latency percentiles)** (p50,
 p95, p99), le débit, le taux d'erreur et le coût pour mille prédictions.

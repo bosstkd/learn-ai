@@ -69,8 +69,8 @@ assistant utile. Deux étapes supplémentaires sont généralement appliquées :
 1. L'**ajustement aux instructions (instruction tuning)** : un affinage (fine-tuning) supervisé sur des
    exemples d'instructions associées à de bonnes réponses.
 2. L'**ajustement aux préférences (preference tuning)** : des techniques comme le **RLHF** (apprentissage par
-   renforcement à partir de retours humains, reinforcement learning from human feedback) ou l'optimisation
-   directe des préférences (direct preference optimisation) apprennent au modèle quelles réponses les gens
+   renforcement à partir de retours humains, reinforcement learning from human feedback) ou l'**optimisation
+   directe des préférences (direct preference optimisation)** apprennent au modèle quelles réponses les gens
    préfèrent (utiles, honnêtes, inoffensives).
 
 Retenez qu'un LLM a une **date limite de connaissances (knowledge cutoff)** : il ne sait que ce qui figurait
@@ -97,7 +97,7 @@ Conséquences pratiques pour un AI engineer :
   conversations doivent être tronquées ou résumées.
 - **Le coût et la latence augmentent avec la longueur** : le coût de l'attention croît avec le nombre de
   jetons, et vous payez chaque jeton d'entrée à chaque appel.
-- **Un long contexte n'est pas un rappel parfait** : les modèles peuvent manquer des détails enfouis au milieu
+- **Un long contexte n'est pas un **rappel (recall)** parfait** : les modèles peuvent manquer des détails enfouis au milieu
   d'une très longue entrée. Placer les instructions clés au début ou à la fin, et n'envoyer que le contenu
   pertinent, fonctionne généralement mieux que de tout déverser.
 

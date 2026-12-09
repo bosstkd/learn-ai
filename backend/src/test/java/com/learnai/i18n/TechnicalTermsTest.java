@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -36,18 +38,19 @@ class TechnicalTermsTest {
     void everyShippedFrenchLessonFollowsTheTechnicalTermsRule() throws IOException {
         TechnicalTerms terms = glossary();
         assertThat(terms.terms()).isNotEmpty();
-        List<String> issues = new ArrayList<>();
-        int lessons = 0;
+        Map<String, TechnicalTerms.Lesson> lessons = new TreeMap<>();
         try (Stream<Path> files = Files.list(FRENCH_COURSES)) {
             for (Path file : files.filter(f -> f.toString().endsWith(".md")).sorted().toList()) {
                 String id = file.getFileName().toString().replaceAll("\\.md$", "");
-                // Story #139 : glossaire + termes annotés par le traducteur dans cette leçon
-                issues.addAll(terms.lessonIssues(id, Files.readString(file, StandardCharsets.UTF_8),
+                lessons.put(id, new TechnicalTerms.Lesson(Files.readString(file, StandardCharsets.UTF_8),
                         Files.readString(ENGLISH_COURSES.resolve(id + ".md"), StandardCharsets.UTF_8)));
-                lessons++;
             }
         }
-        assertThat(lessons).as("at least one French lesson is shipped").isPositive();
+        assertThat(lessons).as("at least one French lesson is shipped").isNotEmpty();
+        // Story #139/#141 : glossaire + termes annotés en gras (de la leçon et des autres leçons qui emploient le
+        // terme anglais) + aucune annotation sans gras d'un terme inconnu
+        List<String> issues = new ArrayList<>();
+        terms.issues(lessons).values().forEach(issues::addAll);
         assertThat(issues).isEmpty();
     }
 
@@ -153,5 +156,69 @@ class TechnicalTermsTest {
         String en = "## PCA\n\nPrincipal component analysis finds principal components. The stride.\n";
         assertThat(terms.excluded()).hasSize(1);
         assertThat(terms.lessonIssues("c", fr, en)).isEmpty();
+    }
+
+    // Story #141 : récolte élargie
+
+    @Test
+    void anAnnotationWithTheBoldOnTheFrenchTermOnlyIsHarvestedToo() {
+        String fr = "# T\n\n## S\n\nLe **pas** (stride) avance ; le pas suivant aussi.\n";
+        assertThat(TechnicalTerms.annotated(fr, ENGLISH)).extracting(TechnicalTerms.Term::english)
+                .containsExactly(List.of("stride"));
+        assertThat(SAMPLE.lessonIssues("c", fr, ENGLISH)).isEmpty();
+    }
+
+    @Test
+    void anAnnotationWithoutBoldOfAnUnknownTermIsReported() {
+        String fr = """
+                # Titre
+
+                ## Couches
+
+                Un réseau de neurones (neural network) empile des couches (layers) ; les **poids (weights)** sont
+                appris. Le filtre (CT) et la formule (x - h) ne sont pas des annotations : 0 (filter) non plus.
+                """;
+        TechnicalTerms known = SAMPLE.with(TechnicalTerms.annotated(fr, ENGLISH));
+        // glossaire (neural network) et terme en gras (weights) couverts ; sigle, formule, code ignorés
+        assertThat(TechnicalTerms.unbolded(fr, ENGLISH, known)).containsExactly("layers");
+        assertThat(SAMPLE.issues(Map.of("c", new TechnicalTerms.Lesson(fr, ENGLISH)))).containsEntry("c", List.of(
+                "course:c: \"(layers)\" annotates a term that is neither in bold nor in the glossary: write "
+                        + "**terme (layers)** (or add it to the glossary)"));
+    }
+
+    @Test
+    void aTermAnnotatedInSeveralLessonsIsCheckedInEveryLessonThatUsesItsEnglishTerm() {
+        String annotatedA = "# A\n\n## S\n\nLes **poids (weights)** sont appris.\n";
+        String annotatedB = "# B\n\n## S\n\nDes **poids (weights)** partagés.\n";
+        String plain = "# C\n\n## S\n\nLes poids changent.\n";
+        String english = "## S\n\nThe weights are learned.\n";
+        Map<String, List<String>> shared = SAMPLE.issues(new TreeMap<>(Map.of(
+                "a", new TechnicalTerms.Lesson(annotatedA, english),
+                "b", new TechnicalTerms.Lesson(annotatedB, english),
+                "c", new TechnicalTerms.Lesson(plain, english),
+                // leçon anglaise sans « weights » : le terme ne s'y impose pas
+                "d", new TechnicalTerms.Lesson(plain, "## S\n\nThe values change.\n"))));
+        assertThat(shared.get("a")).isEmpty();
+        assertThat(shared.get("b")).isEmpty();
+        assertThat(shared.get("c")).containsExactly("course:c: first \"poids\" must be followed by (weights)");
+        assertThat(shared.get("d")).isEmpty();
+
+        // annoté dans UNE seule leçon : la règle ne vaut que pour elle
+        Map<String, List<String>> single = SAMPLE.issues(new TreeMap<>(Map.of(
+                "a", new TechnicalTerms.Lesson(annotatedA, english),
+                "c", new TechnicalTerms.Lesson(plain, english))));
+        assertThat(single.get("c")).isEmpty();
+    }
+
+    @Test
+    void theLessonsOwnAnnotationWinsOverASharedTermWithTheSameEnglishTerm() {
+        String english = "## S\n\nScaling matters.\n";
+        String a = "# A\n\n## S\n\nLa **mise à l'échelle (scaling)** compte.\n";
+        String b = "# B\n\n## S\n\nLa **mise à l'échelle (scaling)** aussi.\n";
+        String own = "# C\n\n## S\n\nLe **passage à l'échelle (scaling)** ; la mise à l'échelle ensuite.\n";
+        Map<String, List<String>> issues = SAMPLE.issues(new TreeMap<>(Map.of(
+                "a", new TechnicalTerms.Lesson(a, english), "b", new TechnicalTerms.Lesson(b, english),
+                "c", new TechnicalTerms.Lesson(own, english))));
+        assertThat(issues.get("c")).isEmpty();
     }
 }

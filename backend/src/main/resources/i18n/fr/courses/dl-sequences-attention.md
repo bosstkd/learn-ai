@@ -22,7 +22,7 @@ $$
 \mathbf{h}_t = \tanh(W_h \mathbf{h}_{t-1} + W_x \mathbf{x}_t + \mathbf{b})
 $$
 
-Les mêmes poids $W_h$ et $W_x$ sont réutilisés à chaque pas : un seul petit ensemble de paramètres gère ainsi des
+Les mêmes **poids (weights)** $W_h$ et $W_x$ sont réutilisés à chaque pas : un seul petit ensemble de **paramètres (parameters)** gère ainsi des
 séquences de n'importe quelle longueur.
 
 ```python
@@ -53,7 +53,7 @@ a été inventée pour supprimer.
 - Un RNN lit une séquence pas à pas, en transportant un état caché qui résume le passé.
 - Les RNN réutilisent les mêmes poids à chaque pas : ils gèrent donc des séquences de n'importe quelle longueur.
 - Les RNN souffrent de l'évanouissement des gradients et ne peuvent pas être parallélisés le long de la séquence.
-- Les RNN encodeur-décodeur compriment toute l'entrée dans un seul vecteur, un goulot d'étranglement que l'attention supprime.
+- Les RNN **encodeur-décodeur (encoder-decoder)** compriment toute l'entrée dans un seul vecteur, un goulot d'étranglement que l'attention supprime.
 
 ## Le mécanisme d'attention
 
@@ -118,16 +118,16 @@ récurrence et construit un réseau à partir de blocs d'attention. Chaque bloc 
 
 Comme l'attention traite son entrée comme un ensemble, le modèle n'a aucune notion intégrée de l'ordre. Les
 Transformers ajoutent donc une **information de position (positional information)** aux plongements (embeddings)
-des jetons, soit des motifs sinusoïdaux fixes, soit des encodages de position appris ou rotatifs (rotary).
+des jetons, soit des motifs sinusoïdaux fixes, soit des encodages de position appris ou **rotatifs (rotary)**.
 
 Il existe trois familles de Transformers :
 
 - Les modèles **à encodeur seul** (encoder-only) lisent tout le texte dans les deux sens ; ils conviennent à la
   classification et aux plongements.
 - Les modèles **à décodeur seul** (decoder-only) utilisent un **masque causal (causal mask)** pour que chaque jeton
-  ne prête attention qu'aux jetons précédents ; ils génèrent le texte un jeton à la fois. La plupart des grands
-  modèles de langage (large language models) appartiennent à cette famille.
-- Les modèles **encodeur-décodeur** (encoder-decoder) encodent une entrée puis génèrent une sortie (traduction,
+  ne prête attention qu'aux jetons précédents ; ils génèrent le texte un jeton à la fois. La plupart des **grands
+  modèles de langage (large language models)** appartiennent à cette famille.
+- Les modèles **encodeur-décodeur** encodent une entrée puis génèrent une sortie (traduction,
   résumé).
 
 Le masque causal fixe simplement à $-\infty$ les scores des positions futures avant le softmax :
@@ -147,8 +147,8 @@ scores[mask] = -np.inf                              # future tokens get weight 0
 
 ## Pourquoi les Transformers l'ont emporté
 
-Les Transformers ont remplacé les RNN dans la plupart des tâches de traitement automatique du langage naturel
-(natural language processing), puis en vision et en audio, pour des raisons pratiques :
+Les Transformers ont remplacé les RNN dans la plupart des tâches de **traitement automatique du langage naturel
+(natural language processing)**, puis en vision et en audio, pour des raisons pratiques :
 
 - **Le parallélisme** : toutes les positions d'une séquence sont traitées en même temps pendant l'entraînement, ce
   qui convient parfaitement aux GPU. Entraîner sur des milliards de jetons est devenu possible.

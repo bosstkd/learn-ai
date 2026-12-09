@@ -58,7 +58,7 @@ longs prompts.
 Les instructions décrivent la tâche ; les **exemples** la montrent. Fournir quelques paires entrée/sortie
 dans le prompt s'appelle le **few-shot prompting** (sans aucun exemple, c'est du **zero-shot**). Le modèle
 déduit des exemples la structure, le format et le niveau de détail, une capacité appelée **apprentissage en
-contexte (in-context learning)** : aucun poids n'est mis à jour.
+contexte (in-context learning)** : aucun **poids (weights)** n'est mis à jour.
 
 ```python fragment
 messages = [
@@ -74,7 +74,7 @@ messages = [
 Conseils pour de bons exemples :
 
 - **Variés** : couvrez les cas typiques et les cas limites délicats, sinon le modèle recopie des
-  caractéristiques superficielles (par exemple, répondre toujours avec la même étiquette).
+  caractéristiques superficielles (par exemple, répondre toujours avec la même **étiquette (label)**).
 - **Cohérents** : chaque exemple doit suivre exactement le format que vous attendez.
 - **Peu nombreux** : deux à cinq exemples suffisent souvent ; davantage d'exemples coûte des jetons (tokens)
   à chaque appel.
@@ -120,7 +120,7 @@ Bonnes pratiques :
 - Utilisez la fonctionnalité de **sortie structurée (structured output)** du fournisseur quand elle existe :
   le décodage est contraint pour que la sortie corresponde à votre schéma. Un simple **mode JSON (JSON mode)**
   garantit seulement un JSON syntaxiquement valide.
-- L'**appel de fonctions (function calling)**, ou utilisation d'outils (tool use), est une fonctionnalité
+- L'**appel de fonctions (function calling)**, ou **utilisation d'outils (tool use)**, est une fonctionnalité
   voisine : vous décrivez des fonctions avec un schéma JSON, et le modèle renvoie le nom et les arguments de la
   fonction à appeler. C'est votre code qui l'exécute.
 - Validez toujours, et prévoyez une stratégie en cas d'échec : réessayer avec le message d'erreur, ou se

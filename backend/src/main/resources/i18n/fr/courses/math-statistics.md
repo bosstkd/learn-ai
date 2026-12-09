@@ -23,7 +23,7 @@ Les mesures de **dispersion (spread)** décrivent la façon dont les valeurs var
 
 - **Variance** et **écart type (standard deviation)** :
   $s^2 = \frac{1}{n-1} \sum_{i=1}^{n} (x_i - \bar{x})^2$. Diviser par $n - 1$ au lieu de $n$ en fait une
-  estimation sans biais de la variance de la population.
+  estimation sans **biais (bias)** de la variance de la population.
 - **Étendue (range)** et **écart interquartile (interquartile range)** (IQR, la distance entre les 25e et
   75e centiles). L'IQR est robuste et sert souvent à repérer les valeurs aberrantes.
 
@@ -80,7 +80,7 @@ $$
 $$
 
 Deux leçons en découlent. D'abord, des échantillons plus grands donnent des estimations plus précises.
-Ensuite, la précision ne croît qu'avec $\sqrt{n}$ : pour diviser l'erreur par deux, il faut quatre fois
+Ensuite, la **précision (precision)** ne croît qu'avec $\sqrt{n}$ : pour diviser l'erreur par deux, il faut quatre fois
 plus de données. Grâce au **théorème central limite (central limit theorem)**, la moyenne de l'échantillon
 suit approximativement une loi normale (normal distribution) pour $n$ grand, ce qui fait fonctionner les
 intervalles de confiance (confidence intervals) et les tests.

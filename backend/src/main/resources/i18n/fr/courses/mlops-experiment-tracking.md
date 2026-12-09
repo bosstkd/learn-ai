@@ -10,9 +10,9 @@
 ## Pourquoi la reproductibilité compte
 
 Un modèle (model) d'apprentissage automatique (machine learning) est le produit de trois choses : le **code**, les
-**données** et la **configuration** (hyperparamètres (hyperparameters), graines aléatoires (random seeds), versions des bibliothèques
+**données** et la **configuration** (hyperparamètres (hyperparameters), **graines aléatoires (random seeds)**, versions des bibliothèques
 (libraries)). Changez l'une d'elles et vous risquez d'obtenir un modèle différent. Sans discipline, les équipes s'y
-perdent vite : « Quel jeu de données avons-nous utilisé pour le modèle en production ? Pourquoi l'exécution (run) de la semaine
+perdent vite : « Quel **jeu de données (dataset)** avons-nous utilisé pour le modèle en production ? Pourquoi l'exécution (run) de la semaine
 dernière était-elle meilleure ? »
 
 La **reproductibilité (reproducibility)** signifie que n'importe qui dans l'équipe peut reconstruire un modèle donné, ou du
@@ -21,7 +21,7 @@ moins expliquer exactement comment il a été construit. Elle apporte des béné
 - **Débogage** : quand la qualité baisse, vous pouvez comparer l'exécution actuelle avec une exécution connue comme bonne.
 - **Collaboration** : vos collègues peuvent relancer et prolonger votre travail sans deviner.
 - **Auditabilité** : les domaines réglementés exigent souvent de prouver quelles données ont entraîné quel modèle.
-- **Rapidité** : vous cessez de refaire des expériences (experiments) déjà menées.
+- **Rapidité** : vous cessez de refaire des **expériences (experiments)** déjà menées.
 
 L'objectif de ce cours est de placer chaque ingrédient d'un modèle sous gestion de versions et d'enregistrer chaque
 exécution d'entraînement comme une **expérience** consultable. Voyez-le comme l'application des habitudes du
@@ -42,8 +42,8 @@ exécution d'entraînement. N'entraînez jamais à partir de modifications non c
 Les **données** sont plus difficiles, car les jeux de données sont volumineux et Git n'est pas conçu pour les gros
 fichiers binaires. Approches courantes :
 
-- **Instantanés immuables (immutable snapshots)** : stockez chaque version du jeu de données dans un stockage cloud
-  (object storage) sous un chemin unique (`s3://datasets/churn/v3/`) et ne l'écrasez jamais.
+- **Instantanés immuables (immutable snapshots)** : stockez chaque version du jeu de données dans un **stockage cloud
+  (object storage)** sous un chemin unique (`s3://datasets/churn/v3/`) et ne l'écrasez jamais.
 - **Empreintes du contenu (content hashes)** : calculez une empreinte des fichiers et journalisez-la ; si l'empreinte
   change, les données ont changé.
 - **Les outils de versionnage des données** (par exemple DVC ou lakeFS) gardent de petits fichiers pointeurs dans Git
@@ -79,14 +79,14 @@ Une fois le code, les données et la configuration versionnés, un modèle devie
 
 ## Suivre les expériences
 
-Un **outil de suivi des expériences (experiment tracking)** enregistre chaque exécution d'entraînement : ses paramètres,
+Un **outil de suivi des expériences (experiment tracking)** enregistre chaque exécution d'entraînement : ses **paramètres (parameters)**,
 ses métriques, ses artefacts et son contexte. Parmi les options open source et hébergées les plus répandues figurent
 MLflow, Weights & Biases et Neptune ; les concepts sont les mêmes d'un outil à l'autre.
 
 Pour chaque **exécution**, on journalise généralement :
 
 - **Les paramètres** : taux d'apprentissage (learning rate), type de modèle, version du jeu de données, commit Git.
-- **Les métriques** : perte et exactitude par époque (epoch), scores de validation finaux.
+- **Les métriques** : **perte (loss)** et **exactitude (accuracy)** par époque (epoch), scores de validation finaux.
 - **Les artefacts** : le fichier du modèle entraîné, des graphiques, une matrice de confusion (confusion matrix), des
   exemples de prédictions.
 - **L'environnement** : versions des bibliothèques, matériel, durée.
@@ -132,7 +132,7 @@ Un cycle de vie typique ressemble à ceci :
 
 1. **Enregistrée (registered)** : une nouvelle version est ajoutée à partir d'une exécution d'entraînement (`churn-model`
    version 7).
-2. **Préproduction (staging)** : elle est validée sur des données fraîches, contrôlée pour les biais et testée avec le code
+2. **Préproduction (staging)** : elle est validée sur des données fraîches, contrôlée pour les **biais (bias)** et testée avec le code
    de mise en service.
 3. **Production** : elle est promue et servie aux utilisateurs.
 4. **Archivée (archived)** : elle est remplacée par une meilleure version mais conservée pour l'audit et le retour
