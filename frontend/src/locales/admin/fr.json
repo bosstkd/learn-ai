@@ -296,5 +296,7 @@
   "admin.reviewTiming.useSuggested": "Reprendre le plafond suggéré",
   "admin.reviewTiming.save": "Appliquer ces règles",
   "admin.reviewTiming.reset": "Revenir aux règles de la configuration ({sessions} séances, {learners} apprenants, {max} s)",
-  "admin.reviewTiming.saved": "Règles appliquées : le temps prévu affiché aux apprenants en tient compte dès maintenant."
+  "admin.reviewTiming.saved": "Règles appliquées : le temps prévu affiché aux apprenants en tient compte dès maintenant.",
+  "errors.CONTENT_TRANSLATION_INCONSISTENT": "La traduction française ne correspond pas au contenu anglais : {detail}",
+  "content.course.missingTranslations": "Textes français manquants : {count} (l'anglais est servi à la place ; la publication n'est pas bloquée)."
 }

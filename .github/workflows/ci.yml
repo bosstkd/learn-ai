@@ -175,6 +175,17 @@ jobs:
       - name: Montée de version réelle et contrôle des données
         run: bash scripts/mongo-upgrade-test.sh
 
+  # Story #128 : migration 014-localized-content jouée deux fois sur une copie restaurée par mongorestore (image backend
+  # construite depuis backend/Dockerfile, vrai MongoDB) : nombres et échéances des apprenants identiques.
+  localized-migration:
+    name: Migration des contenus localisés (copie restaurée)
+    needs: [deployment]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migration jouée deux fois et comparaison des données
+        run: bash scripts/localized-migration-test.sh
+
   # Critère « tableau de bord en moins de 2 s avec 100 modules » dans un vrai navigateur (Chromium), sur la pile
   # complète (Nginx HTTPS, backend, vrai MongoDB 7) : roadmap de 100 modules chargée par e2e/docker-compose.e2e.yml.
   e2e:

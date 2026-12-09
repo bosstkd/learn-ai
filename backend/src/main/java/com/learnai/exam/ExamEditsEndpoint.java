@@ -73,10 +73,10 @@ public class ExamEditsEndpoint {
         if (q.type() != null && q.type() != ExamDefinition.QuestionType.CHOICE) {
             json.put("type", q.type().name());
         }
-        json.put("prompt", q.prompt());
+        json.put("prompt", q.promptEn());
         if (q.type() == null || q.type() == ExamDefinition.QuestionType.CHOICE) {
             List<Map<String, String>> options = new ArrayList<>();
-            q.options().forEach(o -> {
+            q.englishOptions().forEach(o -> {
                 Map<String, String> option = new LinkedHashMap<>();
                 option.put("id", o.id());
                 option.put("label", o.label());
@@ -90,12 +90,15 @@ public class ExamEditsEndpoint {
         if (!q.acceptedAnswers().isEmpty()) {
             json.put("acceptedAnswers", q.acceptedAnswers());
         }
-        json.put("explanation", q.explanation());
+        json.put("explanation", q.explanationEn());
         if (q.section() != null) {
             json.put("section", q.section());
         }
         if (!q.formerIds().isEmpty()) {
             json.put("formerIds", q.formerIds());
+        }
+        if (q.french() != null) {
+            json.put("fr", q.french()); // story #128 : variante française (fichier i18n/fr/exams/<courseId>.json)
         }
         return json;
     }

@@ -185,8 +185,12 @@ public class ExamService {
         requireRetryAllowed(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 clock.instant());
         // Story #39 : titres des sections du cours, pour renvoyer chaque question vers la section à relire.
-        ExamResult graded = grade(exam, drawn.questionIds(), answers, readings.sectionTitles(courseId),
-                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order, title));
+        // Story #128 : titres affichés dans la langue du contenu, relecture vérifiée sur les titres anglais.
+        CourseReadingService.SectionTitles sectionTitles = readings.localizedSectionTitles(courseId);
+        Map<Integer, String> englishTitles = sectionTitles.english();
+        ExamResult graded = grade(exam, drawn.questionIds(), answers, sectionTitles.served(),
+                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order,
+                        englishTitles.get(order)));
         // Validation d'abord : une tentative réussie n'est enregistrée que si le cours a bien été validé
         // (403 si un nouveau positionnement vient de le verrouiller).
         CourseValidation validation = graded.passed()
@@ -233,9 +237,11 @@ public class ExamService {
             throw new ExamCorrectionNotFoundException();
         }
         ExamAttempt last = all.get(all.size() - 1).withCurrentIds(exam.currentIdsByFormerId());
-        Map<Integer, String> titles = readings.sectionTitles(courseId);
-        List<ExamResult.Correction> corrections = replay(exam, last, titles,
-                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order, title));
+        CourseReadingService.SectionTitles sectionTitles = readings.localizedSectionTitles(courseId);
+        Map<Integer, String> englishTitles = sectionTitles.english();
+        List<ExamResult.Correction> corrections = replay(exam, last, sectionTitles.served(),
+                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order,
+                        englishTitles.get(order)));
         Map<String, ExamDefinition.Question> byId = new HashMap<>();
         exam.questions().forEach(q -> byId.put(q.id(), q));
         List<ExamResponse.QuestionView> questions = corrections.stream()
@@ -272,7 +278,7 @@ public class ExamService {
                     ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section()),
                             confirmations.confirmed(q, q.section(), sectionTitles.get(q.section()))) : null;
             corrections.add(new ExamResult.Correction(q.id(), answer, q.correctOptionId(), q.accepts(answer),
-                    q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null, section));
+                    q.servedExplanation(), q.isShortAnswer() ? q.servedExpectedAnswer() : null, section));
         }
         return corrections;
     }
@@ -487,7 +493,7 @@ public class ExamService {
                     ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section()),
                             confirmations.confirmed(q, q.section(), sectionTitles.get(q.section()))) : null;
             corrections.add(new ExamResult.Correction(q.id(), q.isShortAnswer() ? answer.strip() : answer,
-                    q.correctOptionId(), ok, q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null,
+                    q.correctOptionId(), ok, q.servedExplanation(), q.isShortAnswer() ? q.servedExpectedAnswer() : null,
                     section));
         }
         for (String id : given.keySet()) {

@@ -1,0 +1,265 @@
+{
+  "courseId": "python-basics",
+  "questions": [
+    {
+      "id": "types",
+      "prompt": "[FR] What is the type of the value 3.0 in Python?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] int"
+        },
+        {
+          "id": "b",
+          "label": "[FR] float"
+        },
+        {
+          "id": "c",
+          "label": "[FR] complex"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "[FR] A number written with a decimal point is a float, even when its fractional part is zero."
+    },
+    {
+      "id": "range",
+      "prompt": "[FR] Which values does range(3) produce?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] 1, 2, 3"
+        },
+        {
+          "id": "b",
+          "label": "[FR] 0, 1, 2, 3"
+        },
+        {
+          "id": "c",
+          "label": "[FR] 0, 1, 2"
+        },
+        {
+          "id": "d",
+          "label": "[FR] 1, 2"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "[FR] range(n) starts at 0 and stops before n."
+    },
+    {
+      "id": "return",
+      "prompt": "[FR] What does a Python function return when it has no return statement?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] 0"
+        },
+        {
+          "id": "b",
+          "label": "[FR] An empty string"
+        },
+        {
+          "id": "c",
+          "label": "[FR] None"
+        },
+        {
+          "id": "d",
+          "label": "[FR] It raises an error"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "[FR] Without an explicit return, a function returns None."
+    },
+    {
+      "id": "why",
+      "prompt": "[FR] Why is Python the main language of AI engineering?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] It is the fastest language for every task"
+        },
+        {
+          "id": "b",
+          "label": "[FR] Its libraries, such as NumPy, pandas and PyTorch"
+        },
+        {
+          "id": "c",
+          "label": "[FR] It is the only language that runs on GPUs"
+        },
+        {
+          "id": "d",
+          "label": "[FR] Its programs are compiled to machine code before they run"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "[FR] Python is chosen for its rich scientific and machine learning ecosystem, not for raw speed."
+    },
+    {
+      "id": "floor-division",
+      "prompt": "[FR] What does `7 // 2` evaluate to in Python?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] `3`"
+        },
+        {
+          "id": "b",
+          "label": "[FR] `3.5`"
+        },
+        {
+          "id": "c",
+          "label": "[FR] `4`"
+        },
+        {
+          "id": "d",
+          "label": "[FR] `1`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "[FR] The `//` operator performs integer division and drops the fractional part, whereas `/` would give `3.5` and `%` the remainder `1`."
+    },
+    {
+      "id": "type-hints",
+      "prompt": "[FR] What happens at runtime when a variable with a type hint receives a value of another type?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] Python raises a `TypeError` straight away"
+        },
+        {
+          "id": "b",
+          "label": "[FR] The value is silently converted to the hinted type"
+        },
+        {
+          "id": "c",
+          "label": "[FR] The interpreter refuses to start the program"
+        },
+        {
+          "id": "d",
+          "label": "[FR] Nothing, because hints are not enforced"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "[FR] Type hints document intent and help editors and checkers spot mistakes, but the interpreter itself ignores them."
+    },
+    {
+      "id": "break",
+      "prompt": "[FR] What does the `break` statement do inside a loop?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] It skips to the next iteration of the loop"
+        },
+        {
+          "id": "b",
+          "label": "[FR] It exits the enclosing function and returns `None`"
+        },
+        {
+          "id": "c",
+          "label": "[FR] It leaves the loop immediately"
+        },
+        {
+          "id": "d",
+          "label": "[FR] It restarts the loop from its first iteration"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "[FR] After `break`, execution continues with the first statement after the loop; skipping a single iteration is the job of `continue`."
+    },
+    {
+      "id": "defaults",
+      "prompt": "[FR] A function is defined as `def train(epochs=10, lr=1e-3)`. Which values are used by the call `train(lr=0.01)`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] `epochs=0` and `lr=0.01`"
+        },
+        {
+          "id": "b",
+          "label": "[FR] `epochs=10` and `lr=0.01`"
+        },
+        {
+          "id": "c",
+          "label": "[FR] `epochs=0.01` and `lr=1e-3`"
+        },
+        {
+          "id": "d",
+          "label": "[FR] It raises an error because `epochs` is missing"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "[FR] Parameters not passed in the call keep their default values, and a keyword argument sets only the parameter it names."
+    },
+    {
+      "id": "docstring",
+      "type": "SHORT_ANSWER",
+      "prompt": "[FR] What is the term for the text in triple quotes at the top of a function body, which `help()` displays?",
+      "acceptedAnswers": [],
+      "explanation": "[FR] A docstring documents what a function does; tools and `help()` show it, so write one for every function you share."
+    },
+    {
+      "id": "continue",
+      "type": "SHORT_ANSWER",
+      "prompt": "[FR] Which Python keyword skips the rest of the current loop iteration and jumps to the next one?",
+      "acceptedAnswers": [
+        "continue"
+      ],
+      "explanation": "[FR] `continue` moves straight to the next iteration, whereas `break` leaves the loop entirely."
+    },
+    {
+      "id": "tf-true-division",
+      "type": "TRUE_FALSE",
+      "prompt": "[FR] In Python, the expression `10 / 4` evaluates to `2.5`.",
+      "correctOptionId": "true",
+      "explanation": "[FR] The `/` operator always performs true division and returns a float, even when both operands are integers."
+    },
+    {
+      "id": "tf-curly-braces",
+      "type": "TRUE_FALSE",
+      "prompt": "[FR] Python decides which lines belong to an `if` block by looking for curly braces.",
+      "correctOptionId": "false",
+      "explanation": "[FR] Python uses indentation: the lines indented under the `if` line form its block, and the block ends where the indentation returns."
+    },
+    {
+      "id": "remainder",
+      "prompt": "[FR] Which value does the remainder expression `17 % 5` compute in Python?",
+      "options": [
+        {
+          "id": "a",
+          "label": "[FR] 2"
+        },
+        {
+          "id": "b",
+          "label": "[FR] 3"
+        },
+        {
+          "id": "c",
+          "label": "[FR] 3.4"
+        },
+        {
+          "id": "d",
+          "label": "[FR] 12"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "[FR] `17 // 5` is 3 and `3 * 5` is 15, so the remainder left over is 2."
+    },
+    {
+      "id": "tf-and",
+      "type": "TRUE_FALSE",
+      "prompt": "[FR] The `and` operator gives `True` only when both of its conditions are true.",
+      "correctOptionId": "true",
+      "explanation": "[FR] With `and`, one false condition is enough to make the whole expression false; `or` needs only one true condition."
+    },
+    {
+      "id": "f-string",
+      "type": "SHORT_ANSWER",
+      "prompt": "[FR] What is the name of a string literal prefixed with `f` that inserts values written between braces?",
+      "acceptedAnswers": [
+        "f-string",
+        "f-strings",
+        "formatted string literal"
+      ],
+      "explanation": "[FR] An f-string such as `f\"{name} has {layers} layers\"` builds a readable message from variables."
+    }
+  ]
+}

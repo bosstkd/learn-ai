@@ -162,7 +162,7 @@ public class SectionRecallService {
     /** Statistiques des mini-quiz du cours pour l'apprenant (story #28) : mêmes 403/404 que le cours, 2 lectures. */
     public RecallStats stats(String userId, String courseId) {
         CourseService.requireAccessible(roadmaps.roadmapForCourse(userId, courseId), courseId);
-        return stats(courseId, readings.sectionTitles(courseId), answers.findByUserIdAndCourseId(userId, courseId),
+        return stats(courseId, readings.localizedSectionTitles(courseId).served(), answers.findByUserIdAndCourseId(userId, courseId),
                 skips.findByUserIdAndCourseId(userId, courseId));
     }
 
@@ -218,14 +218,14 @@ public class SectionRecallService {
                 ? FlashcardService.RecallScheduling.notScheduled(cardId)
                 : flashcards.recordRecall(userId, cardId, correct, timeZone);
         activity.record(userId, ActivityKind.RECALL_ANSWER); // story #29 : jour d'apprentissage
-        return new RecallResult(courseId, order, q.id(), given, correct, q.expectedAnswer(), expectedLabel(q),
-                q.explanation(), review, hidden);
+        return new RecallResult(courseId, order, q.id(), given, correct, q.expectedAnswer(), q.servedExpectedLabel(),
+                q.servedExplanation(), review, hidden);
     }
 
     /** Contrôle d'accès au cours puis existence de la section ; renvoie son titre. */
     private String requireSection(String userId, String courseId, int order) {
         CourseService.requireAccessible(roadmaps.roadmapForCourse(userId, courseId), courseId);
-        String title = readings.sectionTitles(courseId).get(order);
+        String title = readings.localizedSectionTitles(courseId).served().get(order);
         if (title == null) {
             throw new SectionNotFoundException();
         }

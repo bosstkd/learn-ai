@@ -296,5 +296,7 @@
   "admin.reviewTiming.useSuggested": "Use the suggested ceiling",
   "admin.reviewTiming.save": "Apply these rules",
   "admin.reviewTiming.reset": "Back to the configured rules ({sessions} sessions, {learners} learners, {max} s)",
-  "admin.reviewTiming.saved": "Rules applied: the time budget shown to learners uses them now."
+  "admin.reviewTiming.saved": "Rules applied: the time budget shown to learners uses them now.",
+  "errors.CONTENT_TRANSLATION_INCONSISTENT": "The French translation does not match the English content: {detail}",
+  "content.course.missingTranslations": "French texts missing: {count} (English is served instead; publication is not blocked)."
 }

@@ -83,9 +83,10 @@ public final class ExamQuestionMerge {
     @SuppressWarnings("unchecked")
     private static ExamQuestion build(ExamQuestion file, Map<String, Object> v) {
         return new ExamQuestion(file.id(), file.courseId(), file.questionId(), file.position(),
-                (ExamDefinition.QuestionType) v.get("type"), (String) v.get("prompt"),
-                (List<ExamDefinition.Option>) v.get("options"), (String) v.get("correctOptionId"),
-                (List<String>) v.get("acceptedAnswers"), (String) v.get("explanation"), (Integer) v.get("section"),
+                (ExamDefinition.QuestionType) v.get("type"), (com.learnai.i18n.LocalizedText) v.get("prompt"),
+                (List<ExamQuestion.Choice>) v.get("options"), (String) v.get("correctOptionId"),
+                (com.learnai.i18n.LocalizedList) v.get("acceptedAnswers"),
+                (com.learnai.i18n.LocalizedText) v.get("explanation"), (Integer) v.get("section"),
                 (List<String>) v.get("formerIds"), file.sourceSha256());
     }
 
@@ -99,14 +100,36 @@ public final class ExamQuestionMerge {
         }
     }
 
+    /**
+     * Valeur d'un champ au FORMAT DU FICHIER (affichage de l'arbitrage, story #128) : texte anglais seul tant qu'il
+     * n'a pas de variante française, sinon {@code {en, fr}} ; options en {@code {id, label}} anglais (+ {@code fr}).
+     */
+    public static Object displayed(String name, ExamQuestion q) {
+        if (q == null) {
+            return null;
+        }
+        Object value = FIELDS.get(name).apply(q);
+        if (value instanceof com.learnai.i18n.LocalizedText text) {
+            return text.fr() == null ? text.en() : text;
+        }
+        if (value instanceof com.learnai.i18n.LocalizedList list) {
+            return list.fr() == null ? list.en() : list;
+        }
+        if ("options".equals(name)) {
+            return q.choices().stream().map(c -> c.label() == null || c.label().fr() == null
+                    ? (Object) c.english() : c).toList();
+        }
+        return value;
+    }
+
     private static Map<String, Function<ExamQuestion, Object>> fields() {
         Map<String, Function<ExamQuestion, Object>> f = new LinkedHashMap<>();
         f.put("type", ExamQuestion::type);
-        f.put("prompt", ExamQuestion::prompt);
-        f.put("options", ExamQuestion::options);
+        f.put("prompt", ExamQuestion::promptText); // story #128 : texte par langue (variante française comprise)
+        f.put("options", ExamQuestion::choices);
         f.put("correctOptionId", ExamQuestion::correctOptionId);
-        f.put("acceptedAnswers", ExamQuestion::acceptedAnswers);
-        f.put("explanation", ExamQuestion::explanation);
+        f.put("acceptedAnswers", ExamQuestion::acceptedAnswersText);
+        f.put("explanation", ExamQuestion::explanationText);
         f.put("section", ExamQuestion::section);
         f.put("formerIds", ExamQuestion::formerIds);
         return java.util.Collections.unmodifiableMap(f);

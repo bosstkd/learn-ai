@@ -85,7 +85,19 @@ public final class ContentAdmin {
                                boolean hasContent, boolean hasExam, List<String> publicationBlockers,
                                boolean fileUpdatePending, boolean revertible, String contentSha256,
                                ReviewView review, boolean reviewRequired, List<String> languageIssues,
-                               List<Blocker> blockers) {
+                               List<Blocker> blockers, List<String> missingTranslations) {
+
+        /** Sans rapport de traduction (story #128 : {@code missingTranslations} = textes français absents). */
+        public CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,
+                            boolean published, boolean createdOnline, boolean editedOnline, String markdown,
+                            boolean hasContent, boolean hasExam, List<String> publicationBlockers,
+                            boolean fileUpdatePending, boolean revertible, String contentSha256,
+                            ReviewView review, boolean reviewRequired, List<String> languageIssues,
+                            List<Blocker> blockers) {
+            this(id, roadmapId, stepId, order, title, summary, published, createdOnline, editedOnline, markdown,
+                    hasContent, hasExam, publicationBlockers, fileUpdatePending, revertible, contentSha256, review,
+                    reviewRequired, languageIssues, blockers, List.of());
+        }
     }
 
     /**

@@ -22,7 +22,7 @@
         <p class="course-step" lang="en">{{ course.stepTitle }}</p>
         <div class="course-title-row">
           <h1 data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
-          <EnglishContentBadge />
+          <EnglishContentBadge :localization="course.localization" :scope="[`course:${course.id}`]" />
         </div>
         <p class="course-hint">{{ t('takeaways.intro') }}</p>
       </header>

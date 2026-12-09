@@ -43,7 +43,7 @@ public record ExamResponse(String courseId, String courseTitle, int passThreshol
         }
 
         public static QuestionView of(ExamDefinition.Question q, List<ExamDefinition.Option> options) {
-            return new QuestionView(q.id(), q.prompt(), options, q.type(),
+            return new QuestionView(q.id(), q.servedPrompt(), q.servedOptions(options), q.type(),
                     q.isShortAnswer() ? ExamDefinition.MAX_SHORT_ANSWER_LENGTH : null);
         }
     }

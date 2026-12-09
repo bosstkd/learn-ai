@@ -210,7 +210,7 @@ public class RoadmapService {
     /** Identifiants, titres et descriptions des roadmaps disponibles (tri par id). */
     public List<RoadmapSummary> roadmaps() {
         return roadmapRepository.findAll().stream()
-                .map(r -> new RoadmapSummary(r.getId(), r.getTitle(), r.getDescription(),
+                .map(r -> new RoadmapSummary(r.getId(), r.servedTitle(), r.servedDescription(),
                         DEFAULT_ROADMAP_ID.equals(r.getId())))
                 .sorted(Comparator.comparing(RoadmapSummary::id))
                 .toList();
@@ -360,7 +360,7 @@ public class RoadmapService {
             statusById.put(step.getId(), status);
 
             List<CourseView> courseViews = courses.stream()
-                    .map(c -> new CourseView(c.getId(), c.getOrder(), c.getTitle(), c.getSummary(),
+                    .map(c -> new CourseView(c.getId(), c.getOrder(), c.servedTitle(), c.servedSummary(),
                             c.getDurationMinutes(), courseStatus(progress.get(c.getId()), status),
                             progress.get(c.getId()) == ProgressStatus.VALIDATED
                                     && validatedByPlacement.contains(c.getId()), c.getDuration()))
@@ -375,21 +375,21 @@ public class RoadmapService {
                         .sorted(Comparator.comparingInt(p -> rank.get(p.key()))).toList();
             }
             List<RequiredStep> requiredSteps = required.stream()
-                    .map(id -> new RequiredStep(id, stepsById.get(id).getTitle(),
+                    .map(id -> new RequiredStep(id, stepsById.get(id).servedTitle(),
                             statusById.get(id) == Status.VALIDATED))
                     .toList();
-            views.add(new StepView(step.getId(), step.getOrder(), step.getTitle(), step.getDescription(), status,
+            views.add(new StepView(step.getId(), step.getOrder(), step.servedTitle(), step.servedDescription(), status,
                     Progress.of(validated, courses.size()), courseViews, missing, requiredSteps));
 
             if (status != Status.VALIDATED) {
                 List<Prerequisite> blocking = new ArrayList<>(missing);
                 courses.stream()
                         .filter(c -> progress.get(c.getId()) != ProgressStatus.VALIDATED)
-                        .map(c -> new Prerequisite(step.getId(), step.getTitle(), c.getId(), c.getTitle()))
+                        .map(c -> new Prerequisite(step.getId(), step.servedTitle(), c.getId(), c.servedTitle()))
                         .forEach(blocking::add);
                 if (courses.isEmpty()) {
                     // Module sans cours : il bloque ses suivants, il doit donc figurer parmi les manquants.
-                    blocking.add(Prerequisite.emptyStep(step.getId(), step.getTitle()));
+                    blocking.add(Prerequisite.emptyStep(step.getId(), step.servedTitle()));
                 }
                 blockingById.put(step.getId(), List.copyOf(blocking));
             }
@@ -397,7 +397,7 @@ public class RoadmapService {
             validatedTotal += validated;
             coursesTotal += courses.size();
         }
-        return new RoadmapResponse(roadmap.getId(), roadmap.getTitle(), roadmap.getDescription(),
+        return new RoadmapResponse(roadmap.getId(), roadmap.servedTitle(), roadmap.servedDescription(),
                 Progress.of(validatedTotal, coursesTotal), views, null);
     }
 

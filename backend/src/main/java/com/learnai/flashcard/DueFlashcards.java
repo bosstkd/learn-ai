@@ -82,7 +82,8 @@ public record DueFlashcards(String roadmapId, int dueCount, int newCount, int va
                             s.lastRating());
             boolean repeat = s != null && s.isRepeat(now);
             Sm2.State sm2 = s == null ? Sm2.State.NEW : s.sm2();
-            return new CardView(c.id(), c.courseId(), courseTitle, c.front(), c.back(), c.explanation(), s == null,
+            return new CardView(c.id(), c.courseId(), courseTitle, c.servedFront(), c.servedBack(), c.servedExplanation(),
+                    s == null,
                     state, repeat ? Sm2.previewRepeatIntervals(sm2) : Sm2.previewIntervals(sm2), repeat);
         }
     }

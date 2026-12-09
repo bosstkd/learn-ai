@@ -80,6 +80,8 @@ public class RecallBank {
         require(file != null && fileCourseId.equals(file.courseId()), where + "courseId must match the file name");
         require(exam != null, where + "unknown course (no exam for " + fileCourseId + ")");
         require(file.questions() != null && !file.questions().isEmpty(), where + "at least one question is required");
+        // story #128 : variantes françaises rattachées cohérentes avec l'anglais (choix, bonne réponse…)
+        ExamTranslations.check("recall:" + fileCourseId, file.questions()).requireConsistent();
         Set<String> examPrompts = new HashSet<>();
         exam.questions().forEach(q -> examPrompts.add(normalizedPrompt(q.prompt())));
         Set<String> ids = new HashSet<>();

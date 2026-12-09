@@ -9,6 +9,9 @@
 # MONGO_UPGRADE_TEST=auto (défaut) : montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh),
 #                  exécutée dès que la machine le permet (Docker accessible + AVX), sinon sautée avec la raison ;
 #                  1 : exigée ; 0 : sautée. Toujours exécutée par la CI.
+# LOCALIZED_MIGRATION_TEST=auto (défaut) : story #128, migration 014-localized-content jouée DEUX FOIS sur une copie
+#                  restaurée par mongorestore (scripts/localized-migration-test.sh, Docker), nombres et échéances
+#                  comparés ; exécutée si Docker est accessible, sinon sautée avec la raison ; 1 : exigée ; 0 : sautée.
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
 #                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py).
 # E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
@@ -116,6 +119,20 @@ case "${MONGO_UPGRADE_TEST:-auto}" in
     fi ;;
   0) echo "(MONGO_UPGRADE_TEST=0 : montée de version MongoDB réelle SAUTÉE)" ;;
   *) echo "MONGO_UPGRADE_TEST doit valoir auto, 1 ou 0 (reçu : $MONGO_UPGRADE_TEST)" >&2; exit 2 ;;
+esac
+
+case "${LOCALIZED_MIGRATION_TEST:-auto}" in
+  1) echo "== Migration des contenus localisés sur une copie restaurée (Docker) (LOCALIZED_MIGRATION_TEST=1) =="
+    bash "$ROOT/scripts/localized-migration-test.sh" ;;
+  auto)
+    if L10N_REASON="$(bash "$ROOT/scripts/localized-migration-test.sh" --supported 2>&1)"; then
+      echo "== Migration des contenus localisés sur une copie restaurée (Docker) (LOCALIZED_MIGRATION_TEST=auto) =="
+      bash "$ROOT/scripts/localized-migration-test.sh"
+    else
+      echo "(migration sur copie restaurée SAUTÉE : $L10N_REASON ; elle tourne dans la CI)"
+    fi ;;
+  0) echo "(LOCALIZED_MIGRATION_TEST=0 : migration sur copie restaurée SAUTÉE)" ;;
+  *) echo "LOCALIZED_MIGRATION_TEST doit valoir auto, 1 ou 0 (reçu : $LOCALIZED_MIGRATION_TEST)" >&2; exit 2 ;;
 esac
 
 case "${E2E:-auto}" in

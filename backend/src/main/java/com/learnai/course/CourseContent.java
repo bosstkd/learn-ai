@@ -16,7 +16,8 @@ public class CourseContent {
     @Id
     private String id;
 
-    private List<CourseSection> sections;
+    /** Story #128 : sections stockées par langue ({@link StoredSection}) ; {@link #getSections()} les rend. */
+    private List<StoredSection> sections;
 
     /** Absent ({@code null}) dans un document écrit avant son introduction : recalculé à la lecture. */
     private Integer durationMinutes;
@@ -28,13 +29,13 @@ public class CourseContent {
      * Story #30 : Markdown SOURCE du cours (tel que rédigé, points clés compris), relu par l'éditeur de
      * l'administration ; {@code null} dans un document écrit avant la story (reconstitué par {@link #source()}).
      */
-    private String markdown;
+    private com.learnai.i18n.LocalizedText markdown;
 
     /**
      * Story #41 : résumé de la leçon ({@link CourseMarkdown#lessonSummary}, 3 à 5 points) ; {@code null} dans un
      * document écrit avant la story (liste vide à la lecture).
      */
-    private List<String> lessonSummary;
+    private List<com.learnai.i18n.LocalizedText> lessonSummary;
 
     /** Story #30 : contenu modifié en ligne : le chargement des fichiers ne le remplace ni ne le supprime plus. */
     private boolean editedOnline;
@@ -54,8 +55,9 @@ public class CourseContent {
      */
     public static CourseContent of(String id, String markdown, boolean editedOnline) {
         CourseContent content = new CourseContent(id, CourseMarkdown.split(id, markdown));
-        content.lessonSummary = CourseMarkdown.lessonSummary(id, markdown);
-        content.markdown = markdown;
+        content.lessonSummary = CourseMarkdown.lessonSummary(id, markdown).stream()
+                .map(com.learnai.i18n.LocalizedText::of).toList();
+        content.markdown = com.learnai.i18n.LocalizedText.of(markdown);
         content.editedOnline = editedOnline;
         return content;
     }
@@ -74,6 +76,82 @@ public class CourseContent {
             this.pendingFileSha256 = previous.pendingFileSha256;
         }
         return this;
+    }
+
+    /**
+     * Section stockée (story #128) : textes par langue ({@code {en, fr}}), structure (numéro, compte de mots, temps
+     * de lecture) commune. Une ancienne section (chaînes) est lue comme {@code {en}}.
+     */
+    public record StoredSection(int order, com.learnai.i18n.LocalizedText title,
+                                com.learnai.i18n.LocalizedText markdown, int wordCount, int readingMinutes,
+                                List<com.learnai.i18n.LocalizedText> keyTakeaways) {
+
+        public StoredSection {
+            keyTakeaways = keyTakeaways == null ? List.of() : List.copyOf(keyTakeaways);
+        }
+
+        static StoredSection of(CourseSection s) {
+            return new StoredSection(s.order(), s.titleText(), s.markdownText(), s.wordCount(), s.readingMinutes(),
+                    s.keyTakeawaysText());
+        }
+
+        CourseSection section() {
+            List<String> english = keyTakeaways.stream().map(com.learnai.i18n.LocalizedText::en).toList();
+            List<String> french = keyTakeaways.stream().map(t -> t == null ? null : t.fr()).toList();
+            boolean anyFrench = (title != null && title.fr() != null) || (markdown != null && markdown.fr() != null)
+                    || french.stream().anyMatch(java.util.Objects::nonNull);
+            return new CourseSection(order, com.learnai.i18n.LocalizedText.englishOf(title),
+                    com.learnai.i18n.LocalizedText.englishOf(markdown), wordCount, readingMinutes, english,
+                    anyFrench ? new CourseSection.Translation(title == null ? null : title.fr(),
+                            markdown == null ? null : markdown.fr(),
+                            french.stream().allMatch(java.util.Objects::nonNull) ? french : List.of()) : null);
+        }
+    }
+
+    /**
+     * Story #128 : rattache la variante FRANÇAISE {@code frenchMarkdown} (même format, titres de blocs
+     * {@code ### Lesson summary}/{@code ### Key takeaways} inchangés) après le contrôle de cohérence
+     * ({@link CourseTranslations#check}) ; modifie l'objet.
+     *
+     * @throws com.learnai.i18n.TranslationConsistency.TranslationMismatchException structure divergente
+     */
+    public CourseContent withFrench(String frenchMarkdown) {
+        CourseTranslations.French fr = CourseTranslations.parse(id, getSections(), getLessonSummary(), frenchMarkdown);
+        fr.report().requireConsistent();
+        List<CourseSection> english = getSections();
+        List<StoredSection> stored = new java.util.ArrayList<>();
+        for (int i = 0; i < english.size(); i++) {
+            stored.add(StoredSection.of(english.get(i).withFr(fr.sections().get(i))));
+        }
+        this.sections = List.copyOf(stored);
+        List<String> en = getLessonSummary();
+        List<com.learnai.i18n.LocalizedText> summary = new java.util.ArrayList<>();
+        for (int i = 0; i < en.size(); i++) {
+            summary.add(com.learnai.i18n.LocalizedText.of(en.get(i), fr.lessonSummary().get(i)));
+        }
+        this.lessonSummary = List.copyOf(summary);
+        this.markdown = com.learnai.i18n.LocalizedText.of(source(), frenchMarkdown);
+        return this;
+    }
+
+    /** Markdown source par langue (story #128). */
+    public com.learnai.i18n.LocalizedText getMarkdownText() {
+        return markdown == null ? com.learnai.i18n.LocalizedText.of(source()) : markdown;
+    }
+
+    /** Résumé de la leçon par langue (story #128). */
+    public List<com.learnai.i18n.LocalizedText> getLessonSummaryText() {
+        return lessonSummary == null ? List.of() : lessonSummary;
+    }
+
+    /** Résumé de la leçon SERVI (story #128). */
+    public List<String> servedLessonSummary() {
+        return com.learnai.i18n.ContentLocale.texts("course:" + id + ".lessonSummary", getLessonSummaryText());
+    }
+
+    /** Sections SERVIES (story #128). */
+    public List<CourseSection> servedSections() {
+        return getSections().stream().map(s -> s.served(id)).toList();
     }
 
     /** Story #115 : ce contenu avec ce suivi de fichier ({@code FileVersions.track}) ; modifie l'objet. */
@@ -99,8 +177,8 @@ public class CourseContent {
 
     /** Markdown source ; reconstitué à partir des sections pour un document ancien. */
     public String source() {
-        if (markdown != null) {
-            return markdown;
+        if (markdown != null && markdown.en() != null) {
+            return markdown.en();
         }
         StringBuilder md = new StringBuilder();
         if (!getLessonSummary().isEmpty()) {
@@ -121,7 +199,8 @@ public class CourseContent {
 
     /** Résumé de la leçon (story #41) ; vide pour un document antérieur. */
     public List<String> getLessonSummary() {
-        return lessonSummary == null ? List.of() : lessonSummary;
+        return lessonSummary == null ? List.of()
+                : lessonSummary.stream().map(com.learnai.i18n.LocalizedText::en).toList();
     }
 
     public boolean isEditedOnline() {
@@ -130,17 +209,18 @@ public class CourseContent {
 
     public CourseContent(String id, List<CourseSection> sections) {
         this.id = id;
-        this.sections = List.copyOf(sections);
-        this.durationMinutes = CourseMarkdown.totalMinutes(this.sections);
-        this.practiceMinutes = CourseMarkdown.practiceMinutes(this.sections);
+        this.sections = sections.stream().map(StoredSection::of).toList();
+        this.durationMinutes = CourseMarkdown.totalMinutes(sections);
+        this.practiceMinutes = CourseMarkdown.practiceMinutes(sections);
     }
 
     public String getId() {
         return id;
     }
 
+    /** Sections (anglais + variante française rattachée). */
     public List<CourseSection> getSections() {
-        return sections == null ? List.of() : sections;
+        return sections == null ? List.of() : sections.stream().map(StoredSection::section).toList();
     }
 
     /** Temps de lecture (minutes). */

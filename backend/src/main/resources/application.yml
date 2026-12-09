@@ -173,6 +173,11 @@ app:
     # Diffusion publique : true => démarrage refusé si un cours livré n'a pas de relecture HUMAINE de sa version
     # actuelle (registre classpath:course-reviews.json, scripts/course-review.py record --kind human).
     require-human-review: ${CONTENT_REQUIRE_HUMAN_REVIEW:false}
+    # Story #128 : langue du contenu = langue du compte, puis Accept-Language, puis anglais ; la langue du compte
+    # est réutilisée pendant ce délai par chaque instance (PT0S = lecture à chaque requête de contenu).
+    locale-cache-ttl: ${CONTENT_LOCALE_CACHE_TTL:PT30S}
+    # Story #128 : variantes françaises du contenu (mêmes formats que les fichiers anglais), contrôlées au démarrage.
+    translations-dir: ${CONTENT_TRANSLATIONS_DIR:classpath*:i18n/fr}
   exams:
     # Un fichier JSON d'examen par cours (nom = identifiant du cours), validé au démarrage.
     pattern: ${EXAM_PATTERN:classpath*:exams/*.json}

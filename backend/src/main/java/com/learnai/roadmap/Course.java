@@ -25,9 +25,9 @@ public class Course {
     /** Position du cours dans son étape (1, 2, 3...). */
     private int order;
 
-    private String title;
+    private com.learnai.i18n.LocalizedText title;
 
-    private String summary;
+    private com.learnai.i18n.LocalizedText summary;
 
     /**
      * Story #30 : cours publié ? {@code null} (cours des fichiers, document ancien) = publié. Un cours NON publié est
@@ -78,8 +78,8 @@ public class Course {
         this.roadmapId = roadmapId;
         this.stepId = stepId;
         this.order = order;
-        this.title = title;
-        this.summary = summary;
+        this.title = com.learnai.i18n.LocalizedText.of(title);
+        this.summary = com.learnai.i18n.LocalizedText.of(summary);
         this.duration = duration == null ? CourseDuration.NONE : duration;
     }
 
@@ -101,13 +101,34 @@ public class Course {
         return course;
     }
 
-    /** Ce cours (nouvellement construit) reprend le suivi de fichier de {@code previous} (story #114). */
+    /**
+     * Ce cours (nouvellement construit) reprend le suivi de fichier de {@code previous} (story #114) et ses
+     * variantes FRANÇAISES (story #128 : l'administration modifie l'anglais, la traduction n'est pas perdue).
+     */
     public Course keepingFileVersions(Course previous) {
         if (previous != null) {
             this.fileSha256 = previous.fileSha256;
             this.pendingFileSha256 = previous.pendingFileSha256;
+            this.title = keepFrench(title, previous.title);
+            this.summary = keepFrench(summary, previous.summary);
         }
         return this;
+    }
+
+    static com.learnai.i18n.LocalizedText keepFrench(com.learnai.i18n.LocalizedText now,
+                                                    com.learnai.i18n.LocalizedText previous) {
+        if (now == null || now.fr() != null || previous == null || previous.fr() == null) {
+            return now;
+        }
+        return now.withFr(previous.fr());
+    }
+
+    /** Story #128 : même cours avec les variantes françaises {@code frTitle}/{@code frSummary} ({@code null} = absente). */
+    public Course withFrench(String frTitle, String frSummary) {
+        Course copy = copy();
+        copy.title = title == null ? null : title.withFr(frTitle);
+        copy.summary = summary == null ? null : summary.withFr(frSummary);
+        return copy;
     }
 
     /** Même cours à un autre rang dans son étape. */
@@ -153,7 +174,9 @@ public class Course {
     }
 
     private Course copy() {
-        Course copy = new Course(id, roadmapId, stepId, order, title, summary, duration);
+        Course copy = new Course(id, roadmapId, stepId, order, null, null, duration);
+        copy.title = title;
+        copy.summary = summary;
         copy.published = published;
         copy.createdOnline = createdOnline;
         copy.editedOnline = editedOnline;
@@ -192,10 +215,20 @@ public class Course {
     }
 
     public String getTitle() {
+        return com.learnai.i18n.LocalizedText.englishOf(title);
+    }
+
+    /** Title par langue (story #128). */
+    public com.learnai.i18n.LocalizedText getTitleText() {
         return title;
     }
 
     public String getSummary() {
+        return com.learnai.i18n.LocalizedText.englishOf(summary);
+    }
+
+    /** Summary par langue (story #128). */
+    public com.learnai.i18n.LocalizedText getSummaryText() {
         return summary;
     }
 
@@ -216,5 +249,15 @@ public class Course {
         Course copy = copy();
         copy.duration = value == null ? CourseDuration.NONE : value;
         return copy;
+    }
+
+    /** Title SERVI dans la langue du contenu de la requête (story #128, repli noté). */
+    public String servedTitle() {
+        return com.learnai.i18n.ContentLocale.text("course:" + id + ".title", title);
+    }
+
+    /** Summary SERVI dans la langue du contenu de la requête (story #128, repli noté). */
+    public String servedSummary() {
+        return com.learnai.i18n.ContentLocale.text("course:" + id + ".summary", summary);
     }
 }

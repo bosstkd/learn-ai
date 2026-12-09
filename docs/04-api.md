@@ -22,6 +22,27 @@ La liste des codes (erreurs et succès) est exportée dans `frontend/src/locales
 
 Les messages de SUCCÈS renvoyés par l'API suivent le même principe : corps `{ "code": "AUTH_PASSWORD_RESET_REQUESTED", "message": "…" }` (énumération `SuccessCode`, traduction `success.<code>`).
 
+## Langue du contenu
+
+Les routes qui servent du contenu pédagogique (roadmap, tableau de bord, cours et points clés, examen et correction, rappel de section, flashcards, questionnaire de positionnement) le servent dans la langue résolue ainsi : langue du compte (`PATCH /api/me/locale`), sinon premier `Accept-Language` pris en charge (`fr`, `en`, poids `q` respectés), sinon anglais. Chaque texte absent dans cette langue est servi en anglais (jamais vide, jamais d'erreur), et la réponse le signale :
+
+```json
+{
+  "title": "Python : les bases",
+  "sections": [ { "order": 1, "title": "Why Python for AI engineering", "markdown": "…" } ],
+  "localization": {
+    "language": "fr",
+    "fallback": true,
+    "fallbackFields": ["course:python-basics.section:1.title", "course:python-basics.section:1.markdown"],
+    "fields": 14
+  }
+}
+```
+
+- `localization` (réponses objets seulement) : `language` = langue demandée, `fallback` = au moins un champ servi en anglais, `fallbackFields` = clé de chaque champ servi en anglais faute de variante (indicateur par champ : `course:<id>.title|summary|lessonSummary[i]`, `course:<id>.section:<n>.title|markdown|keyTakeaways[i]`, `step:<id>.title|description`, `roadmap:<id>.title|description`, `question:<id>.prompt|explanation|options.<optionId>|acceptedAnswers`, `card:<id>.front|back|explanation`, `placement:<id>.<clé>`), `fields` = nombre de champs de contenu servis. Une clé peut viser un élément voisin de la page (par exemple les autres cours de la roadmap utilisée pour le contrôle d'accès) : filtrer sur l'identifiant affiché.
+- En-têtes `Content-Language` (langue demandée) et `X-Content-Fallback` (`true`/`false`), aussi sur les réponses tableaux.
+- Identifiants, options (identifiants), `correctOptionId` et code ne changent pas avec la langue ; une réponse courte est acceptée dans l'une ou l'autre langue.
+
 ## Jeton CSRF (requêtes POST, PUT, PATCH, DELETE)
 
 Toute requête qui modifie l'état, y compris les routes publiques (`register`, `login`, `logout`…), doit porter l'en-tête `X-XSRF-TOKEN` égal à la valeur du cookie `XSRF-TOKEN` (protection « double submit » : un autre site ne peut ni lire ce cookie ni poser cet en-tête). Le jeton est **signé et lié à la session** (`aléa.HMAC(clé serveur, identifiant de session|aléa)`, ou liaison « anonyme » sans session) : un cookie `XSRF-TOKEN` posé par un autre domaine (sous-domaine compromis) ou le jeton d'une autre session est refusé. Chaque ouverture de session (`login`, `verify-email`, `change-password`, `reset-password`) pose un nouveau cookie `XSRF-TOKEN` lié à la nouvelle session, et chaque déconnexion (`logout`, `logout-all`) un cookie anonyme : la requête suivante n'est pas refusée. Le jeton ne change QUE dans ces cas (pas à chaque requête) : des requêtes parallèles utilisent toutes le même. Un jeton qui ne correspond pas à la session (cookie effacé, session expirée, autre domaine) est refusé (403 avec `X-CSRF-Rejected: true` et un nouveau cookie) : la requête doit être rejouée avec le nouveau jeton. Le cookie est posé par la première réponse de l'API qui n'en reçoit pas (n'importe quelle requête, par exemple `GET /api/auth/csrf`) ; il est lisible par JavaScript, `SameSite=Strict`, même chemin (`SESSION_COOKIE_PATH`) et même attribut `Secure` que le cookie de session. Les requêtes GET n'en ont pas besoin.

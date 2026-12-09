@@ -267,7 +267,8 @@ public class ContentAdminService {
             ErrorCode first = ErrorCode.valueOf(blocker.code());
             String field = first == ErrorCode.CONTENT_NO_EXAM || first == ErrorCode.CONTENT_EXAM_TOO_SMALL ? "exam"
                     : first == ErrorCode.CONTENT_NOT_REVIEWED ? "review"
-                    : first == ErrorCode.CONTENT_NOT_ENGLISH ? "language" : "markdown";
+                    : first == ErrorCode.CONTENT_NOT_ENGLISH ? "language"
+                    : first == ErrorCode.CONTENT_TRANSLATION_INCONSISTENT ? "translation" : "markdown";
             throw new ContentAdminException(409, first, blocker.params(),
                     FieldErrors.of(field, first, blocker.params()));
         }
@@ -331,11 +332,35 @@ public class ContentAdminService {
         if (!languageIssues.isEmpty()) {
             blockers.add(ContentAdmin.Blocker.of(ErrorCode.CONTENT_NOT_ENGLISH, Map.of()));
         }
+        // Story #128 : variante française divergente (choix, bonne réponse…) = bloquant ; texte absent = signalé.
+        List<String> divergences = translationReport(course, content).errors();
+        if (!divergences.isEmpty()) {
+            blockers.add(ContentAdmin.Blocker.of(ErrorCode.CONTENT_TRANSLATION_INCONSISTENT,
+                    Map.of("detail", String.join("; ", divergences))));
+        }
         if (onlineReviews.required() && content != null && content.isEditedOnline()
                 && onlineReviews.current(content).isEmpty()) {
             blockers.add(ContentAdmin.Blocker.of(ErrorCode.CONTENT_NOT_REVIEWED, Map.of()));
         }
         return blockers;
+    }
+
+    /**
+     * Story #128 : VALIDATEUR de cohérence à la publication : examen et rappel EN BASE (choix, bonnes réponses,
+     * réponses acceptées des variantes françaises) ; textes français absents du cours, du contenu, de l'examen et
+     * du rappel signalés (jamais bloquants).
+     */
+    com.learnai.i18n.TranslationConsistency.Report translationReport(Course course, CourseContent content) {
+        String key = "course:" + course.getId();
+        com.learnai.i18n.TranslationConsistency.Report report = com.learnai.i18n.TranslationConsistency
+                .text(key + ".title", course.getTitle(), course.getTitleText() == null ? null : course.getTitleText().fr())
+                .plus(com.learnai.i18n.TranslationConsistency.text(key + ".summary", course.getSummary(),
+                        course.getSummaryText() == null ? null : course.getSummaryText().fr()));
+        if (content != null) {
+            report = report.plus(com.learnai.i18n.TranslationConsistency.text(key + ".content", content.source(),
+                    content.getMarkdownText().fr()));
+        }
+        return report.plus(exams.translationReport(course.getId())).plus(recall.translationReport(course.getId()));
     }
 
     private ContentAdmin.CourseDetail detail(Course course) {
@@ -353,7 +378,7 @@ public class ContentAdminService {
                 blockers.stream().map(ContentAdmin.Blocker::message).toList(), pending,
                 !course.isCreatedOnline() && (course.isEditedOnline() || contentOnline),
                 content == null ? null : OnlineCourseReviews.fingerprint(content), reviewOf(course, content),
-                onlineReviews.required(), languageIssues, blockers);
+                onlineReviews.required(), languageIssues, blockers, translationReport(course, content).missing());
     }
 
     /** Relecture de la version actuelle : en ligne pour un contenu géré en ligne, sinon registre des fichiers. */

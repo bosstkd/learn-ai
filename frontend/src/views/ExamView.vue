@@ -43,7 +43,7 @@
         <p class="course-step">{{ t('exam.kicker') }}</p>
         <div class="course-title-row">
           <h1 data-test="exam-heading" lang="en">{{ exam.courseTitle }}</h1>
-          <EnglishContentBadge />
+          <EnglishContentBadge :localization="exam.localization" :scope="['question:']" />
         </div>
         <p class="hint">
           {{ tn('exam.intro', exam.questions.length, { threshold: formatPercent(exam.passThresholdPercent) }) }}

@@ -70,7 +70,8 @@ public class PlacementService {
      * @throws PlacementQuestionnaireNotFoundException roadmap sans questionnaire (404)
      */
     public QuestionnaireResponse questionnaire(String roadmapId) {
-        return QuestionnaireResponse.of(questionnaires.require(roadmapId).definition());
+        return QuestionnaireResponse.of(questionnaires.require(roadmapId).definition(),
+                questionnaires.french(roadmapId));
     }
 
     /** Dernier résultat sur cette roadmap ; 404 (questionnaire ou résultat absent). */
@@ -127,7 +128,7 @@ public class PlacementService {
         Map<String, Course> courseById = courses.stream().collect(Collectors.toMap(Course::getId, Function.identity()));
         List<CourseRef> validated = assessment.coursesToValidate().stream()
                 .filter(courseId -> !validatedByExam.contains(courseId))
-                .map(courseId -> new CourseRef(courseId, courseById.get(courseId).getTitle()))
+                .map(courseId -> new CourseRef(courseId, courseById.get(courseId).servedTitle()))
                 .toList();
         Set<String> validatedIds = validated.stream().map(CourseRef::id).collect(Collectors.toSet());
 

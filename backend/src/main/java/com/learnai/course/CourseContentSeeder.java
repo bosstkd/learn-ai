@@ -51,6 +51,21 @@ public class CourseContentSeeder implements ApplicationRunner {
         this.enabled = enabled;
     }
 
+    /** Story #128 : Markdown français ({@code i18n/fr/courses/<courseId>.md}) ; aucun sans ce bean. */
+    private com.learnai.i18n.ContentTranslations translations = com.learnai.i18n.ContentTranslations.none();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTranslations(com.learnai.i18n.ContentTranslations translations) {
+        this.translations = translations;
+    }
+
+    /** Contenu du fichier {@code md} avec sa variante française éventuelle (contrôlée : divergence => exception). */
+    private CourseContent fromFiles(String id, String md, Map<String, String> french) {
+        CourseContent content = CourseContent.fromFile(id, md);
+        String fr = french.get(id);
+        return fr == null ? content : content.withFrench(fr);
+    }
+
     @Override
     public void run(ApplicationArguments args) throws IOException {
         if (!enabled) {
@@ -58,6 +73,12 @@ public class CourseContentSeeder implements ApplicationRunner {
             return;
         }
         Map<String, String> markdown = readDefault();
+        List<String> orphans = translations.texts("courses", "md").keySet().stream()
+                .filter(id -> !markdown.containsKey(id))
+                .map(id -> "course:" + id + ": no English course content for this French file").toList();
+        if (!orphans.isEmpty()) {
+            throw new com.learnai.i18n.TranslationConsistency.TranslationMismatchException(orphans);
+        }
         load(markdown);
         log.info("Course content loaded for {} courses.", markdown.size());
     }
@@ -71,7 +92,7 @@ public class CourseContentSeeder implements ApplicationRunner {
         if (markdown == null) {
             return false;
         }
-        contentRepository.save(CourseContent.fromFile(courseId, markdown));
+        contentRepository.save(fromFiles(courseId, markdown, translations.texts("courses", "md")));
         catalog.evict();
         return true;
     }
@@ -102,9 +123,14 @@ public class CourseContentSeeder implements ApplicationRunner {
         List<CourseContent> contents = new ArrayList<>();
         List<String> ignored = new ArrayList<>();
         List<String> adopted = new ArrayList<>();
+        Map<String, String> french = translations.texts("courses", "md");
+        List<String> untranslated = markdownByCourse.keySet().stream().filter(id -> !french.containsKey(id)).toList();
+        if (!french.isEmpty() && !untranslated.isEmpty()) {
+            log.warn("{} course(s) have no French content (English served): {}", untranslated.size(), untranslated);
+        }
         markdownByCourse.forEach((id, md) -> {
             if (!online.contains(id)) {
-                contents.add(CourseContent.fromFile(id, md));
+                contents.add(fromFiles(id, md, french)); // divergence : exception AVANT toute écriture
                 return;
             }
             String sha = com.learnai.roadmap.FileVersions.markdown(md);

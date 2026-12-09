@@ -22,12 +22,12 @@
 
     <template v-else-if="course">
       <header class="course-header" data-test="course-header">
-        <p class="course-step" lang="en">{{ course.stepTitle }}</p>
+        <p class="course-step" :lang="contentLang(course.localization, `step:${course.stepId}.title`)">{{ course.stepTitle }}</p>
         <div class="course-title-row">
-          <h1 data-test="course-heading" lang="en">{{ course.title }}</h1>
-          <EnglishContentBadge />
+          <h1 data-test="course-heading" :lang="contentLang(course.localization, `course:${course.id}.title`)">{{ course.title }}</h1>
+          <EnglishContentBadge :localization="course.localization" :scope="[`course:${course.id}`]" />
         </div>
-        <p class="course-summary-text" lang="en">{{ course.summary }}</p>
+        <p class="course-summary-text" :lang="contentLang(course.localization, `course:${course.id}.summary`)">{{ course.summary }}</p>
         <p class="course-facts">
           <!-- Durée = lecture + pratique (contenu) + examen : la même que dans la roadmap, détaillée ici. -->
           <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ {{ t('course.duration', { duration: formatDuration(course.durationMinutes) }) }}<span
@@ -67,7 +67,7 @@
                 :data-test="`toc-${s.order}`"
                 @click="goTo(i)"
               >
-                <span class="toc-title" lang="en">{{ s.title }}</span>
+                <span class="toc-title" :lang="contentLang(course.localization, `course:${course.id}.section:${s.order}.title`)">{{ s.title }}</span>
                 <span class="toc-time">{{ t('duration.minutes', { minutes: s.readingMinutes }) }}<span
                   v-if="readSet.has(s.order)" class="toc-read" :data-test="`toc-read-${s.order}`"> · {{ t('course.sectionRead') }}</span></span>
               </button>
@@ -80,11 +80,11 @@
           <div class="section-progress" aria-hidden="true">
             <div class="section-progress-fill" :style="{ width: `${((index + 1) * 100) / sections.length}%` }"></div>
           </div>
-          <h2 :id="`section-title-${current.order}`" data-test="section-title" lang="en">{{ current.title }}</h2>
+          <h2 :id="`section-title-${current.order}`" data-test="section-title" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.title`)">{{ current.title }}</h2>
           <!-- Story #43 : quiz de rappel commencé => section masquée (réponse de mémoire) jusqu'à la dernière réponse. -->
           <p v-if="recallClosedBook" class="course-notice" role="status" data-test="section-hidden">{{ t('course.sectionHidden') }}</p>
           <template v-else>
-            <MarkdownContent :source="current.markdown" @rendered="restoreScroll" />
+            <MarkdownContent :source="current.markdown" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.markdown`)" @rendered="restoreScroll" />
             <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
           </template>
           <!-- Mini-quiz de rappel (story #56/#28), après les points clés et avant de passer à la section suivante. -->
@@ -135,6 +135,7 @@ import MarkdownContent from '../components/MarkdownContent.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
 import LessonSummary from '../components/LessonSummary.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
+import { contentLang } from '../contentLanguage'
 import SectionRecall from '../components/SectionRecall.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'

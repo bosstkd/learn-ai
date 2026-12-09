@@ -151,6 +151,8 @@ public enum ErrorCode {
     CONTENT_REVIEW_FROM_FILES("This course uses its delivered file: its review is recorded with "
             + "scripts/course-review.py."),
     CONTENT_REVIEW_STALE("The course changed since it was displayed: reload it and review it again."),
+    /** Story #128 : variante française divergente de l'anglais (identifiants fautifs dans {@code detail}). */
+    CONTENT_TRANSLATION_INCONSISTENT("The French translation does not match the English content: {detail}"),
     CONTENT_NOT_ENGLISH("A course cannot be published until its texts pass the English check."),
     CONTENT_NOT_REVIEWED("A human review of the current version is required before publishing "
             + "(CONTENT_REQUIRE_HUMAN_REVIEW)."),

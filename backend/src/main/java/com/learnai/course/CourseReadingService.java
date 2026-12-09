@@ -110,6 +110,30 @@ public class CourseReadingService {
         return titles;
     }
 
+    /**
+     * Story #128 : titres des sections par langue (1 lecture) : {@link SectionTitles#english()} pour les contrôles
+     * (relectures, empreintes), {@link SectionTitles#served()} pour l'affichage (langue du contenu, repli noté).
+     */
+    public SectionTitles localizedSectionTitles(String courseId) {
+        return new SectionTitles(courseId, sectionsOf(courseId));
+    }
+
+    /** Titres de sections d'un cours, en anglais ou servis. */
+    public record SectionTitles(String courseId, List<CourseSection> sections) {
+
+        public Map<Integer, String> english() {
+            Map<Integer, String> titles = new LinkedHashMap<>();
+            sections.forEach(s -> titles.put(s.order(), s.title()));
+            return titles;
+        }
+
+        public Map<Integer, String> served() {
+            Map<Integer, String> titles = new LinkedHashMap<>();
+            sections.forEach(s -> titles.put(s.order(), s.servedTitle(courseId)));
+            return titles;
+        }
+    }
+
     /** Sections non lues (fonction pure), dans l'ordre du cours. */
     static List<CourseNotReadException.UnreadSection> unread(List<CourseSection> sections, Collection<Integer> read) {
         Set<Integer> done = Set.copyOf(read);

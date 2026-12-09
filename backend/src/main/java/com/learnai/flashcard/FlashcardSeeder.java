@@ -298,15 +298,23 @@ public class FlashcardSeeder implements ApplicationRunner {
         int position = first;
         for (ExamDefinition.Question q : questions) {
             cards.add(new Flashcard(Flashcard.recallIdOf(courseId, q.id()), courseId, null, position++,
-                    q.prompt(), back(q), q.explanation()));
+                    q.promptText(), back(q), q.explanationText(), null));
         }
         return cards;
     }
 
-    private static String back(ExamDefinition.Question q) {
-        return q.isShortAnswer() ? q.acceptedAnswers().get(0)
-                : q.options().stream().filter(o -> o.id().equals(q.correctOptionId()))
-                        .map(ExamDefinition.Option::label).findFirst().orElseThrow();
+    /** Verso par langue (story #128) : première réponse acceptée de chaque langue, ou libellé de la bonne option. */
+    private static com.learnai.i18n.LocalizedText back(ExamDefinition.Question q) {
+        if (q.isShortAnswer()) {
+            com.learnai.i18n.LocalizedList accepted = q.acceptedAnswersText();
+            List<String> fr = accepted.get(com.learnai.i18n.ContentLanguage.FR);
+            return com.learnai.i18n.LocalizedText.of(q.acceptedAnswers().get(0), fr == null ? null : fr.get(0));
+        }
+        com.learnai.i18n.LocalizedText label = q.optionLabel(q.correctOptionId());
+        if (label == null) {
+            throw new java.util.NoSuchElementException("No correct option for question " + q.id());
+        }
+        return label;
     }
 
     public static List<Flashcard> cardsOf(ExamDefinition exam) {
@@ -314,7 +322,7 @@ public class FlashcardSeeder implements ApplicationRunner {
         int position = 0;
         for (ExamDefinition.Question q : exam.questions()) {
             cards.add(new Flashcard(Flashcard.idOf(exam.courseId(), q.id()), exam.courseId(), q.id(), position++,
-                    q.prompt(), back(q), q.explanation()));
+                    q.promptText(), back(q), q.explanationText(), null));
         }
         return cards;
     }

@@ -43,6 +43,12 @@
       <ul v-if="!isNew && !published && blockers.length" class="admin-list" data-test="course-blockers">
         <li v-for="b in blockers" :key="b">{{ b }}</li>
       </ul>
+      <UiAlert v-if="!isNew && missingTranslations.length" tone="info" data-test="course-missing-translations">
+        <p>{{ t('content.course.missingTranslations', { count: missingTranslations.length }) }}</p>
+        <ul>
+          <li v-for="field in missingTranslations.slice(0, 10)" :key="field">{{ field }}</li>
+        </ul>
+      </UiAlert>
       <UiAlert v-if="!isNew && languageIssues.length" tone="warning" data-test="course-language-issues">
         <p>{{ t('content.course.languageIssues') }}</p>
         <ul class="admin-list">
@@ -120,6 +126,8 @@ const blockerSource = ref(props.initial)
 const blockers = computed(() => blockerLabels(blockerSource.value))
 // Story #115 : contrôle d'anglais des fichiers livrés appliqué au cours tel qu'il est en base.
 const languageIssues = ref(props.initial.languageIssues || [])
+// Story #128 : textes français manquants (signalés, jamais bloquants)
+const missingTranslations = ref(props.initial.missingTranslations || [])
 // Story #114 : version plus récente du fichier livré ignorée, reprise du fichier, relecture.
 const fileUpdatePending = ref(Boolean(props.initial.fileUpdatePending))
 const revertible = ref(Boolean(props.initial.revertible))
@@ -144,6 +152,7 @@ function apply(course) {
   createdOnline.value = course.createdOnline
   blockerSource.value = course
   languageIssues.value = course.languageIssues || []
+  missingTranslations.value = course.missingTranslations || []
   fileUpdatePending.value = Boolean(course.fileUpdatePending)
   revertible.value = Boolean(course.revertible)
   review.value = course.review || null
@@ -211,6 +220,7 @@ async function refresh() {
     const course = await getAdminCourse(id.value)
     blockerSource.value = course
     languageIssues.value = course.languageIssues || []
+  missingTranslations.value = course.missingTranslations || []
     review.value = course.review || null
     emit('changed')
   } catch (e) {

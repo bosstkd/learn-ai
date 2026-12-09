@@ -178,6 +178,12 @@ public class ExamBankAdmin {
         return text.toString();
     }
 
+    /** Story #128 : cohérence des variantes françaises de l'examen EN BASE (publication). */
+    public com.learnai.i18n.TranslationConsistency.Report translationReport(String courseId) {
+        return ExamTranslations.check("exam:" + courseId, questions.findByCourseIdOrderByPositionAsc(courseId).stream()
+                .map(ExamQuestion::toQuestion).toList());
+    }
+
     /** Story #115 : problèmes de langue de l'examen EN BASE du cours (vide = anglais correct ou pas d'examen). */
     public List<String> englishIssues(String courseId) {
         List<ExamDefinition.Question> bank = questions.findByCourseIdOrderByPositionAsc(courseId).stream()
@@ -212,9 +218,7 @@ public class ExamBankAdmin {
         for (int i = 0; i < proposed.size(); i++) {
             ExamDefinition.Question q = proposed.get(i);
             ExamQuestion before = existing.get(q.id());
-            wanted.add(new ExamQuestion(ExamQuestion.idOf(courseId, q.id()), courseId, q.id(), i, q.type(),
-                    q.prompt(), q.options(), q.correctOptionId(), q.acceptedAnswers(), q.explanation(), q.section(),
-                    q.formerIds(), before == null ? null : before.sourceSha256()));
+            wanted.add(ExamQuestion.from(courseId, q.id(), i, q, before == null ? null : before.sourceSha256()));
         }
         return wanted;
     }

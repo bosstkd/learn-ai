@@ -1,10 +1,13 @@
 package com.learnai.flashcard;
 
+import com.learnai.i18n.ContentLocale;
+import com.learnai.i18n.LocalizedText;
 import java.time.Instant;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.PersistenceCreator;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 /**
  * Flashcard d'un cours (collection {@code flashcards}), tirée d'une question de la banque d'examen du cours
@@ -21,13 +24,51 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * paquets et des révisions, mais gardée avec les états de révision qui la visent pendant
  * {@code app.flashcards.retired-retention} (une version plus récente peut la remettre en service lors d'un
  * déploiement progressif) ; null = en service (constructeur 7 arguments).
+ * <p>
+ * Story #128 : recto, verso et explication stockés par langue ({@link LocalizedText} {@code {en, fr}}).
  */
 @Document(collection = "flashcards")
 public record Flashcard(@Id String id, @Indexed(name = "ix_flashcards_course") String courseId, String questionId,
-                        int position, String front, String back, String explanation, Instant retiredAt) {
+                        int position, @Field("front") LocalizedText frontText, @Field("back") LocalizedText backText,
+                        @Field("explanation") LocalizedText explanationText, Instant retiredAt) {
 
     @PersistenceCreator
     public Flashcard {
+    }
+
+    /** Carte aux textes anglais seuls (story #128 : variante française avec le constructeur canonique). */
+    public Flashcard(String id, String courseId, String questionId, int position, String front, String back,
+                     String explanation, Instant retiredAt) {
+        this(id, courseId, questionId, position, LocalizedText.of(front), LocalizedText.of(back),
+                LocalizedText.of(explanation), retiredAt);
+    }
+
+    /** Recto anglais (référence ; par langue : {@link #frontText}). */
+    public String front() {
+        return LocalizedText.englishOf(frontText);
+    }
+
+    /** Verso anglais. */
+    public String back() {
+        return LocalizedText.englishOf(backText);
+    }
+
+    /** Explication anglaise. */
+    public String explanation() {
+        return LocalizedText.englishOf(explanationText);
+    }
+
+    /** Recto servi (langue du contenu de la requête, story #128). */
+    public String servedFront() {
+        return ContentLocale.text("card:" + id + ".front", frontText);
+    }
+
+    public String servedBack() {
+        return ContentLocale.text("card:" + id + ".back", backText);
+    }
+
+    public String servedExplanation() {
+        return ContentLocale.text("card:" + id + ".explanation", explanationText);
     }
 
     /** Carte d'une question de rappel : {@code courseId:recall-<id>} (story #110). */
@@ -69,7 +110,7 @@ public record Flashcard(@Id String id, @Indexed(name = "ix_flashcards_course") S
 
     /** Même carte, retirée à {@code at}. */
     public Flashcard retired(Instant at) {
-        return new Flashcard(id, courseId, questionId, position, front, back, explanation, at);
+        return new Flashcard(id, courseId, questionId, position, frontText, backText, explanationText, at);
     }
 
     /** Carte rédigée (et non tirée d'une question d'examen) ? */

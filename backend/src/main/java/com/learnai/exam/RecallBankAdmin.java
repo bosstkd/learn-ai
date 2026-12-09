@@ -97,6 +97,13 @@ public class RecallBankAdmin {
                 questions, englishIssues(courseId, safeQuestions(questions)));
     }
 
+    /** Story #128 : cohérence des variantes françaises de la banque de rappel EN BASE (publication). */
+    public com.learnai.i18n.TranslationConsistency.Report translationReport(String courseId) {
+        return banks.findById(courseId)
+                .map(e -> ExamTranslations.check("recall:" + courseId, safeQuestions(e.questions())))
+                .orElse(com.learnai.i18n.TranslationConsistency.Report.empty());
+    }
+
     /** Problèmes de langue de la banque de rappel EN BASE du cours (vide = anglais correct ou pas de banque). */
     public List<String> englishIssues(String courseId) {
         return banks.findById(courseId).map(e -> englishIssues(courseId, safeQuestions(e.questions())))

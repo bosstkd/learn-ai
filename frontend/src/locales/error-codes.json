@@ -421,6 +421,10 @@
     "message" : "The course changed since it was displayed: reload it and review it again.",
     "params" : [ ]
   }, {
+    "code" : "CONTENT_TRANSLATION_INCONSISTENT",
+    "message" : "The French translation does not match the English content: {detail}",
+    "params" : [ "detail" ]
+  }, {
     "code" : "CONTENT_NOT_ENGLISH",
     "message" : "A course cannot be published until its texts pass the English check.",
     "params" : [ ]

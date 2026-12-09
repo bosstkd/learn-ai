@@ -89,8 +89,8 @@ public class ExamAdminService {
         List<FieldChoice> fields = conflict.fields().stream()
                 .filter(ExamQuestionMerge.FIELDS::containsKey)
                 .map(name -> new FieldChoice(name,
-                        current.map(q -> ExamQuestionMerge.FIELDS.get(name).apply(q)).orElse(null),
-                        database.map(q -> ExamQuestionMerge.FIELDS.get(name).apply(q)).orElse(null)))
+                        current.map(q -> ExamQuestionMerge.displayed(name, q)).orElse(null),
+                        database.map(q -> ExamQuestionMerge.displayed(name, q)).orElse(null)))
                 .toList();
         return new ConflictView(conflict.courseId(), conflict.questionId(), conflict.detectedAt(), upToDate, fields);
     }
@@ -165,9 +165,7 @@ public class ExamAdminService {
             throw new InvalidExamQuestionException("id", ErrorCode.EXAM_QUESTION_ID_FIXED);
         }
         ExamDefinition.Question proposed = body.toQuestion(questionId);
-        ExamQuestion edited = new ExamQuestion(current.id(), courseId, questionId, current.position(),
-                proposed.type(), proposed.prompt(), proposed.options(), proposed.correctOptionId(),
-                proposed.acceptedAnswers(), proposed.explanation(), proposed.section(), proposed.formerIds(),
+        ExamQuestion edited = ExamQuestion.from(courseId, questionId, current.position(), proposed,
                 current.sourceSha256());
         write(current, edited);
         return question(courseId, questionId);
