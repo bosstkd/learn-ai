@@ -88,7 +88,11 @@ class GlossaryIntegrationTest {
     @Test
     void anEmptySearchListsTheGlossaryAndAnUnknownTermIsA404() throws Exception {
         JsonNode all = read(get("/api/glossary"));
-        assertThat(all.get("total").asInt()).isEqualTo(all.get("terms").size()).isGreaterThanOrEqualTo(50);
+        // story #142 : la liste de l'écran Glossaire = TOUT le glossaire (plus de limite à 50 sans recherche)
+        assertThat(all.get("total").asInt()).isEqualTo(all.get("terms").size()).isEqualTo(61);
+        JsonNode fr = read(get("/api/glossary").header(ContentLanguage.HEADER, "fr"));
+        assertThat(fr.get("terms")).hasSize(61);
+        assertThat(fr.at("/localization/fallback").asBoolean()).as("61 définitions traduites").isFalse();
         assertThat(read(get("/api/glossary").param("q", "zzz-unknown")).get("terms")).isEmpty();
         String body = mvc.perform(get("/api/glossary/quantum-banana").cookie(session))
                 .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();

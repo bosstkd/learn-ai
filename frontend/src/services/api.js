@@ -493,6 +493,14 @@ export function getFlashcardTexts(ids, roadmapId) {
 }
 
 /**
+ * Story #142 : glossaire complet ({query, total, terms[{id, term, englishForms, frenchTerm, definition}],
+ * localization}) : terme anglais de référence, définition dans la langue affichée (X-Content-Language).
+ */
+export function getGlossary() {
+  return request('glossary', { method: 'GET' })
+}
+
+/**
  * Story #140 : quiz de révision MIXTE (questions des examens de tous les cours validés, alternées) :
  * {roadmapId, validatedCourses, countsTowardsExam, questions[{id: courseId:questionId, courseId, courseTitle,
  * question: {id, prompt, options, type, maxAnswerLength}}], localization}. 404 REVIEW_QUIZ_EMPTY sans cours validé.

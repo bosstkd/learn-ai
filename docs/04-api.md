@@ -960,7 +960,7 @@ Corrige UNE question du quiz mixte. Corps : `{ "questionId": "python-basics:type
 
 ## GET /api/glossary
 
-Glossaire des termes techniques (lecture seule, rien écrit). Paramètre `q` facultatif : recherche par terme ANGLAIS (casse, accents, tirets et pluriel régulier ignorés ; « regularization » trouve « regularisation ») : correspondance exacte d'abord, puis termes qui commencent par `q`, puis termes qui le contiennent ; `q` absent ou vide = tout le glossaire par ordre alphabétique ; 50 résultats au plus. Le terme anglais reste la référence (`term`) ; `frenchTerm` = son équivalent français (fichier `i18n/glossary-fr.txt`) ; `definition` = définition dans la langue résolue (`X-Content-Language`, sinon langue du compte, sinon `Accept-Language`, sinon anglais ; repli anglais noté `glossary:<id>.definition`). Cookie de session requis.
+Glossaire des termes techniques (lecture seule, rien écrit). Paramètre `q` facultatif : recherche par terme ANGLAIS (casse, accents, tirets et pluriel régulier ignorés ; « regularization » trouve « regularisation ») : correspondance exacte d'abord, puis termes qui commencent par `q`, puis termes qui le contiennent ; `q` absent ou vide = TOUT le glossaire par ordre alphabétique (sans limite : liste de l'écran Glossaire) ; recherche : 50 résultats au plus. Le terme anglais reste la référence (`term`) ; `frenchTerm` = son équivalent français (fichier `i18n/glossary-fr.txt`) ; `definition` = définition dans la langue résolue (`X-Content-Language`, sinon langue du compte, sinon `Accept-Language`, sinon anglais ; repli anglais noté `glossary:<id>.definition`). Cookie de session requis.
 
 ```json
 {

@@ -1,0 +1,12 @@
+/* Story #142 : écran Glossaire (terme anglais de référence, équivalent français, définition). */
+.glossary-list { margin: var(--space-4) 0 0; padding: 0; display: grid; gap: var(--space-3); }
+.glossary-entry {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.glossary-term { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-weight: var(--font-weight-semibold); }
+.glossary-french { color: var(--color-text-muted); font-weight: var(--font-weight-regular); }
+.glossary-definition { margin: var(--space-2) 0 0; }
+.glossary-definition p { margin: 0; overflow-wrap: anywhere; }

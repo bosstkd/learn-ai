@@ -101,6 +101,41 @@ describe('translation-review.py', () => {
     assert.match(run(dir, ...human, '--sheet', sheetFile).stderr, /not the one of the current version/)
   }))
 
+  // Story #142 : les définitions du glossaire (EN + FR) et ses équivalences forment l'unité glossary:definitions.
+  test('the glossary definitions are a unit whose human review confirms every definition', () => withRepo((dir) => {
+    mkdirSync(join(dir, RES, 'glossary'), { recursive: true })
+    const defs = { terms: [{ term: 'neural network', definition: { en: 'A model made of layers.', fr: 'Modèle en couches.' } },
+      { term: 'token', definition: { en: 'A piece of text.', fr: 'Morceau de texte.' } }] }
+    writeFileSync(join(dir, RES, 'glossary/definitions.json'), JSON.stringify(defs))
+    writeFileSync(join(dir, RES, 'i18n/glossary-fr.txt'), '# commentaire\n!statistique = statistic\nréseau de neurones = neural network\njeton|jetons = token\n')
+    const before = run(dir, 'check')
+    assert.match(before.stderr, /glossary:definitions: review missing/)
+    assert.equal(run(dir, ...AI).status, 0)
+    const entry = register(dir)['glossary:definitions']
+    assert.deepEqual(entry.files, ['glossary/definitions.json', 'i18n/glossary-fr.txt'])
+    assert.deepEqual(entry.checked, ['french', 'meaning', 'technical-terms', 'english'])
+    assert.equal(run(dir, 'check').status, 0)
+
+    const out = join(dir, 'sheets')
+    assert.equal(run(dir, 'sheet', 'glossary:definitions', '--out', out).status, 0)
+    const sheetFile = join(out, 'glossary_definitions.md')
+    const sheet = readFileSync(sheetFile, 'utf8')
+    assert.match(sheet, /\{definition:neural-network\} neural network = réseau de neurones — EN: A model made of layers\. — FR: Modèle en couches\./)
+    assert.match(sheet, /\{definition:token\} token = jeton/)
+    assert.doesNotMatch(sheet, /accepted-answers/)
+    // une case retirée (définition non confirmée) est refusée
+    writeFileSync(sheetFile, sheet.replaceAll('- [ ]', '- [x]').replace(/^.*\{definition:token\}.*$/m, ''))
+    const human = ['record', 'glossary:definitions', '--kind', 'human', '--reviewer', 'Dr Expert', '--notes', 'ok', '--sheet', sheetFile]
+    assert.match(run(dir, ...human).stderr, /removed from the sheet, e\.g\. definition:token/)
+    writeFileSync(sheetFile, sheet.replaceAll('- [ ]', '- [x]'))
+    assert.equal(run(dir, ...human).status, 0)
+    assert.deepEqual(register(dir)['glossary:definitions'].humanConfirmations, ['definition:neural-network', 'definition:token'])
+
+    // une équivalence modifiée rend le glossaire « à relire »
+    writeFileSync(join(dir, RES, 'i18n/glossary-fr.txt'), 'réseau neuronal = neural network\njeton = token\n')
+    assert.match(run(dir, 'check').stderr, /glossary:definitions: review outdated/)
+  }))
+
   test('an entry left for a removed translation fails the check', () => withRepo((dir) => {
     run(dir, ...AI)
     rmSync(join(dir, RES, 'i18n/fr/roadmap/r.json'))

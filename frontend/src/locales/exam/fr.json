@@ -91,7 +91,7 @@
   "reviewQuiz.loading": "Chargement de votre quiz…",
   "reviewQuiz.empty": "Le quiz mélange les questions des cours que vous avez validés : réussissez d'abord l'examen d'un cours, puis revenez.",
   "reviewQuiz.notScored": "Ce quiz ne compte ni pour vos examens ni pour vos flashcards.",
-  "reviewQuiz.progress": "{answered} questions répondues sur {total}.",
+  "reviewQuiz.progress": "Questions répondues : {answered} sur {total}.",
   "reviewQuiz.from": "Cours :",
   "reviewQuiz.summary": "Vous avez {correct} bonnes réponses sur {total}.",
   "reviewQuiz.again": "Nouveau quiz",

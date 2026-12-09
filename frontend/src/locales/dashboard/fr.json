@@ -47,5 +47,6 @@
   "dashboard.flashcards.due.other": "{count} cartes à réviser aujourd'hui",
   "dashboard.flashcards.start": "Commencer la révision",
   "dashboard.examReviews.one": "{count} examen est à repasser sur le parcours.",
-  "dashboard.examReviews.other": "{count} examens sont à repasser sur le parcours."
+  "dashboard.examReviews.other": "{count} examens sont à repasser sur le parcours.",
+  "dashboard.openGlossary": "Ouvrir le glossaire"
 }

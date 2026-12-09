@@ -556,6 +556,23 @@
       ],
       "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
     },
+    "glossary:definitions": {
+      "translationSha256": "362c614bda835f73ba1243447f95724fb8534e07baa880ec5695570cfe34ba9a",
+      "files": [
+        "glossary/definitions.json",
+        "i18n/glossary-fr.txt"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "english"
+      ],
+      "notes": "Story #142 : les 61 définitions EN/FR du glossaire (rédigées avec l'IA, story #140) et les équivalences de glossary-fr.txt entrent dans le registre. Contrôles automatiques : GlossaryTest (anglais britannique, une définition par terme), TranslationReviewRegisterTest. Relecture humaine en attente : fiche « sheet glossary:definitions » (une case par définition) puis « record --kind human »."
+    },
     "placement:ai-engineer": {
       "translationSha256": "f649d4e94b6870612ea4cef05bc73aeac4a651fe429fe4496d4fefc61ba65b4a",
       "files": [

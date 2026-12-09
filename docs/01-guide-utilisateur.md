@@ -298,6 +298,15 @@ Dès qu'un cours est validé, l'encadré des flashcards de la roadmap propose le
 
 Ce quiz est un entraînement : il ne compte ni pour vos examens ni pour vos flashcards, mais une réponse compte comme un jour d'apprentissage dans votre série. Si vous changez la langue de l'interface pendant le quiz, les questions et les corrections sont réaffichées dans la nouvelle langue sans perdre vos réponses. Sans cours validé, la page vous invite d'abord à réussir l'examen d'un cours.
 
+## Consulter le glossaire
+
+Le glossaire rassemble les termes techniques employés dans les cours.
+
+1. Depuis le tableau de bord, cliquez sur « Ouvrir le glossaire ».
+2. La liste complète s'affiche par ordre alphabétique : pour chaque terme, le terme anglais (celui que vous retrouverez dans la documentation technique), son équivalent français et une courte définition dans la langue de l'interface.
+3. Tapez quelques lettres dans « Rechercher un terme », en anglais ou en français (« gradient », « réseau de neurones ») : la liste se réduit au fur et à mesure ; majuscules et accents n'ont pas d'importance.
+4. Si vous changez de langue (FR | EN), les définitions sont rechargées dans la nouvelle langue et votre recherche est conservée. Une définition qui n'existe qu'en anglais porte la mention « Contenu disponible en anglais uniquement ».
+
 ## Administrer la banque d'examen (administrateurs)
 
 Cette partie ne concerne que les administrateurs : les comptes désignés par l'exploitant (variable `ADMIN_EMAILS`) et ceux à qui un administrateur a accordé le rôle depuis cette page. Pour eux, un lien **Admin** apparaît dans la barre du haut (après une nouvelle connexion si le droit vient d'être accordé). La page comporte six parties.

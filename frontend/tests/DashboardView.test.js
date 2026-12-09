@@ -72,6 +72,8 @@ describe('DashboardView', () => {
     expect(wrapper.get('[data-test="dashboard-start-flashcards"]').attributes('href')).toBe('/reviews')
     expect(wrapper.get('[data-test="dashboard-exam-reviews"]').text()).toBe('1 exam is due for review on the roadmap.')
     expect(wrapper.get('[data-test="dashboard-open-roadmap"]').attributes('href')).toBe('/roadmap')
+    // story #142 : le glossaire est ouvert depuis le tableau de bord
+    expect(wrapper.get('[data-test="dashboard-open-glossary"]').attributes('href')).toBe('/glossary')
   })
 
   // Story #44 : pourcentage de modules validés et action principale.

@@ -35,6 +35,8 @@ class GlossaryTest {
         assertThat(SMALL.search("tok")).extracting(Glossary.Entry::frenchTerm).containsExactly("jeton");
         assertThat(SMALL.search("network")).extracting(Glossary.Entry::id).containsExactly("neural-network");
         assertThat(SMALL.search("")).hasSize(3);
+        assertThat(SMALL.search(null)).extracting(Glossary.Entry::term)
+                .as("story #142 : vide = tout, ordre alphabétique").containsExactly("neural network", "regularisation", "token");
         assertThat(SMALL.search("réseau")).as("recherche par terme ANGLAIS seulement").isEmpty();
         assertThat(SMALL.find("tokens")).map(Glossary.Entry::term).contains("token");
         assertThat(SMALL.find("neural-network")).isPresent();

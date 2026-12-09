@@ -7,6 +7,9 @@ chaque UNITÉ de traduction livrée sous backend/src/main/resources/i18n/fr/ :
                   i18n/fr/flashcards/<id>.json (ceux qui existent) + leurs sources anglaises
   roadmap:<id>    i18n/fr/roadmap/<id>.json + roadmap/<id>.json
   placement:<id>  i18n/fr/placement/<id>.json + placement/<id>.json
+  glossary:definitions
+                  glossary/definitions.json (définitions {en, fr} de chaque terme) + i18n/glossary-fr.txt
+                  (équivalences français = anglais) : story #142, une case par définition dans la fiche
 Empreinte d'une unité (« translationSha256 ») = SHA-256 des lignes « <chemin relatif à resources>:<sha256 du
 fichier, fins de ligne normalisées> » triées : modifier la traduction OU sa source anglaise la rend « à relire ».
 Calcul identique en Java : com.learnai.i18n.TranslationReviewRegisterTest.
@@ -44,6 +47,16 @@ CHECKLIST_LABELS = {
     "accepted-answers": "Accepted short answers cover the usual French AND English wordings, and only them",
     "code-unchanged": "Code, formulas, identifiers and numbers are unchanged",
 }
+# Story #142 : le glossaire a sa propre liste (ni réponses acceptées ni code ; l'anglais y est aussi rédigé).
+GLOSSARY_CHECKLIST = ["french", "meaning", "technical-terms", "english"]
+GLOSSARY_LABELS = {
+    "french": "French definitions are correct and natural (spelling, grammar, typography)",
+    "meaning": "Each French definition says exactly what its English definition says, and both are accurate",
+    "technical-terms": "Each French equivalent (glossary-fr.txt) is the established French term",
+    "english": "English definitions are correct British English, short and understandable by a beginner",
+}
+GLOSSARY_UNIT = "glossary:definitions"
+GLOSSARY_FILES = [Path("glossary/definitions.json"), Path("i18n/glossary-fr.txt")]
 KINDS = ["human", "ai-assisted"]
 RESOURCES = Path("backend/src/main/resources")
 REGISTER = RESOURCES / "translation-reviews.json"
@@ -75,6 +88,43 @@ def units(root):
         if (fr / kind).is_dir():
             for js in sorted((fr / kind).glob("*.json")):
                 found[kind + ":" + js.stem] = [Path("i18n/fr") / kind / js.name, Path(kind) / js.name]
+    if (res / GLOSSARY_FILES[0]).exists():
+        found[GLOSSARY_UNIT] = list(GLOSSARY_FILES)
+    return found
+
+
+def checklist(unit):
+    return GLOSSARY_CHECKLIST if unit.startswith("glossary:") else CHECKLIST
+
+
+def checklist_labels(unit):
+    return GLOSSARY_LABELS if unit.startswith("glossary:") else CHECKLIST_LABELS
+
+
+def term_slug(term):
+    """Identifiant d'un terme du glossaire (comme Glossary.slug en Java pour les termes anglais ASCII)."""
+    return re.sub(r"(^-|-$)", "", re.sub(r"[^a-z0-9]+", "-", term.strip().lower()))
+
+
+def glossary_items(root):
+    """Une case par définition : {definition:<id>: « terme anglais = terme français — EN: … — FR: … »}."""
+    res = root / RESOURCES
+    french = {}
+    eq = res / GLOSSARY_FILES[1]
+    if eq.exists():
+        for line in eq.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or line.startswith("!") or "=" not in line:
+                continue
+            fr, en = (part.strip() for part in line.split("=", 1))
+            french[en.split("|")[0].strip().lower()] = fr.split("|")[0].strip()
+    found = {}
+    data = json.loads((res / GLOSSARY_FILES[0]).read_text(encoding="utf-8"))
+    for t in sorted(data.get("terms", []), key=lambda t: t["term"].lower()):
+        d = t.get("definition") or {}
+        fr_term = french.get(t["term"].lower(), "?")
+        found["definition:" + term_slug(t["term"])] = (f"{t['term']} = {fr_term} — EN: {d.get('en', '')} — FR: "
+                                                       f"{d.get('fr') or '(missing)'}")
     return found
 
 
@@ -114,6 +164,8 @@ def items(root, unit):
     """Éléments à confirmer un par un : {jeton: texte affiché} (ordre du contenu)."""
     res = root / RESOURCES
     kind, ident = unit.split(":", 1)
+    if kind == "glossary":
+        return glossary_items(root)
     found = {}
     if kind != "course":
         return found
@@ -159,7 +211,7 @@ def state(root, register, unit, files):
         return "missing", None
     if entry.get("translationSha256") != unit_sha256(root, files):
         return "outdated", entry
-    if sorted(entry.get("checked", [])) != sorted(CHECKLIST):
+    if sorted(entry.get("checked", [])) != sorted(checklist(unit)):
         return "incomplete", entry
     return "up-to-date", entry
 
@@ -180,10 +232,15 @@ def render_sheet(root, unit, files):
     lines = [f"# Translation review: {unit}", "", f"Translation fingerprint: {sha}", "", "Files:"]
     lines += [f"- {RESOURCES / f}" for f in files]
     lines += ["", "## Checklist", ""]
-    lines += [f"- [ ] {{check:{c}}} {CHECKLIST_LABELS[c]}" for c in CHECKLIST]
+    labels = checklist_labels(unit)
+    lines += [f"- [ ] {{check:{c}}} {labels[c]}" for c in checklist(unit)]
     found = items(root, unit)
     terms = {k: v for k, v in found.items() if k.startswith("term:")}
     answers = {k: v for k, v in found.items() if k.startswith("answers:")}
+    definitions = {k: v for k, v in found.items() if k.startswith("definition:")}
+    if definitions:
+        lines += ["", "## Glossary definitions (English term = French term, both definitions)", ""]
+        lines += [f"- [ ] {{{k}}} {v}" for k, v in definitions.items()]
     if terms:
         lines += ["", "## Technical terms (French term, English term in parentheses)", ""]
         lines += [f"- [ ] {{{k}}} {v}" for k, v in terms.items()]
@@ -210,7 +267,7 @@ def read_sheet(root, unit, files, path):
             unticked.append(m.group(2))
     if unticked:
         raise SystemExit(f"{path}: {len(unticked)} box(es) not ticked, e.g. {unticked[0]}")
-    expected = {"check:" + c for c in CHECKLIST} | set(items(root, unit))
+    expected = {"check:" + c for c in checklist(unit)} | set(items(root, unit))
     missing = sorted(expected - ticked)
     if missing:
         raise SystemExit(f"{path}: {len(missing)} item(s) removed from the sheet, e.g. {missing[0]}")
@@ -255,7 +312,7 @@ def selected(root, names):
     unknown = [n for n in names if n not in shipped]
     if unknown:
         raise SystemExit(f"unknown translation unit(s): {', '.join(unknown)} (known: course:<id>, roadmap:<id>, "
-                         f"placement:<id>)")
+                         f"placement:<id>, {GLOSSARY_UNIT})")
     return {n: shipped[n] for n in names}
 
 
@@ -275,7 +332,7 @@ def cmd_record(root, args):
             "reviewedAt": date,
             "reviewer": args.reviewer,
             "reviewerKind": args.kind,
-            "checked": list(CHECKLIST),
+            "checked": list(checklist(unit)),
             "notes": args.notes,
         }
         if args.kind == "human":

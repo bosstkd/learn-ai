@@ -33,6 +33,10 @@ class TranslationReviewRegisterTest {
     static final Path REGISTER = RESOURCES.resolve("translation-reviews.json");
     static final List<String> CHECKLIST =
             List.of("french", "meaning", "technical-terms", "accepted-answers", "code-unchanged");
+    /** Story #142 : liste propre au glossaire (définitions anglaises ET françaises, équivalences). */
+    static final List<String> GLOSSARY_CHECKLIST = List.of("french", "meaning", "technical-terms", "english");
+    static final String GLOSSARY_UNIT = "glossary:definitions";
+    static final List<String> GLOSSARY_FILES = List.of("glossary/definitions.json", "i18n/glossary-fr.txt");
     private static final List<String[]> COURSE_PARTS = List.of(new String[] {"courses", ".md"},
             new String[] {"exams", ".json"}, new String[] {"recall", ".json"}, new String[] {"flashcards", ".json"});
 
@@ -55,6 +59,9 @@ class TranslationReviewRegisterTest {
             for (String id : names(fr.resolve(kind), ".json")) {
                 units.put(kind + ":" + id, List.of("i18n/fr/" + kind + "/" + id + ".json", kind + "/" + id + ".json"));
             }
+        }
+        if (Files.exists(resources.resolve(GLOSSARY_FILES.get(0)))) {
+            units.put(GLOSSARY_UNIT, GLOSSARY_FILES);
         }
         return units;
     }
@@ -96,7 +103,8 @@ class TranslationReviewRegisterTest {
     @Test
     void everyShippedFrenchTranslationHasAnUpToDateReview() throws IOException {
         Map<String, List<String>> units = units(RESOURCES);
-        assertThat(units).containsKeys("course:python-oop-and-modules", "roadmap:ai-engineer", "placement:ai-engineer");
+        assertThat(units).containsKeys("course:python-oop-and-modules", "roadmap:ai-engineer", "placement:ai-engineer",
+                GLOSSARY_UNIT);
         JsonNode register = register();
         List<String> problems = new ArrayList<>();
         for (Map.Entry<String, List<String>> unit : units.entrySet()) {
@@ -111,7 +119,7 @@ class TranslationReviewRegisterTest {
             }
             List<String> checked = new ArrayList<>();
             entry.path("checked").forEach(c -> checked.add(c.asText()));
-            if (!checked.containsAll(CHECKLIST)) {
+            if (!checked.containsAll(unit.getKey().equals(GLOSSARY_UNIT) ? GLOSSARY_CHECKLIST : CHECKLIST)) {
                 problems.add(unit.getKey() + ": checklist incomplete " + checked);
             }
             if (!List.of("human", "ai-assisted").contains(entry.path("reviewerKind").asText())
@@ -169,6 +177,40 @@ class TranslationReviewRegisterTest {
         }
         assertThat(checked).isGreaterThanOrEqualTo(25 * 3 + 2);
         assertThat(missing).as("English content without French translation").isEmpty();
+    }
+
+    /**
+     * Story #142 : les définitions du glossaire (anglais ET français, rédigées avec l'IA) sont dans le registre :
+     * modifier une définition ou une équivalence rend l'unité « à relire » ; une relecture humaine doit confirmer
+     * CHAQUE définition (jeton {@code definition:<id du terme>}, comme la fiche du script).
+     */
+    @Test
+    void theGlossaryDefinitionsAreTrackedAndAHumanReviewConfirmsEachOfThem(@org.junit.jupiter.api.io.TempDir Path dir)
+            throws IOException {
+        JsonNode definitions = new ObjectMapper().readTree(RESOURCES.resolve(GLOSSARY_FILES.get(0)).toFile());
+        List<String> ids = new ArrayList<>();
+        definitions.get("terms").forEach(t -> ids.add(com.learnai.glossary.Glossary.slug(t.get("term").asText())));
+        assertThat(ids).hasSize(61).doesNotHaveDuplicates();
+        definitions.get("terms").forEach(t -> assertThat(t.at("/definition/fr").asText())
+                .as("French definition of %s", t.get("term").asText()).isNotBlank());
+        JsonNode entry = register().get(GLOSSARY_UNIT);
+        assertThat(entry).as("glossary review entry").isNotNull();
+        if ("human".equals(entry.path("reviewerKind").asText())) {
+            List<String> confirmed = new ArrayList<>();
+            entry.path("humanConfirmations").forEach(c -> confirmed.add(c.asText()));
+            assertThat(confirmed).containsAll(ids.stream().map(id -> "definition:" + id).toList());
+        }
+
+        // modifier une définition OU une équivalence change l'empreinte
+        Files.createDirectories(dir.resolve("glossary"));
+        Files.createDirectories(dir.resolve("i18n"));
+        Files.writeString(dir.resolve("glossary/definitions.json"), "{\"terms\":[]}\n");
+        Files.writeString(dir.resolve("i18n/glossary-fr.txt"), "jeton = token\n");
+        List<String> files = units(dir).get(GLOSSARY_UNIT);
+        assertThat(files).isEqualTo(GLOSSARY_FILES);
+        String before = unitSha256(dir, files);
+        Files.writeString(dir.resolve("i18n/glossary-fr.txt"), "unité lexicale = token\n");
+        assertThat(unitSha256(dir, files)).isNotEqualTo(before);
     }
 
     /** Diffusion publique : chaque traduction relue par un expert HUMAIN, chaque élément de sa fiche confirmé. */

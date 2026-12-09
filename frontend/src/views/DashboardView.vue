@@ -16,7 +16,8 @@
     <template v-if="dashboard">
       <p class="hint" data-test="dashboard-roadmap">
         {{ t('dashboard.roadmap', { title: dashboard.roadmapTitle }) }} ·
-        <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="dashboard-open-roadmap">{{ t('dashboard.openRoadmap') }}</RouterLink>
+        <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="dashboard-open-roadmap">{{ t('dashboard.openRoadmap') }}</RouterLink> ·
+        <RouterLink :to="{ name: 'glossary' }" class="course-link" data-test="dashboard-open-glossary">{{ t('dashboard.openGlossary') }}</RouterLink>
       </p>
 
       <UiCard v-if="primary" :title="t('dashboard.next.title')" :level="2" tone="primary" class="dashboard-next" data-test="dashboard-next-action">

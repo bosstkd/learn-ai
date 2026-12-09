@@ -89,11 +89,14 @@ public final class Glossary {
                 .anyMatch(f -> sameTerm(normalize(f), q))).findFirst();
     }
 
-    /** Recherche par terme anglais ; vide = tout le glossaire (ordre alphabétique), au plus {@link #MAX_RESULTS}. */
+    /**
+     * Recherche par terme anglais, au plus {@link #MAX_RESULTS} résultats ; vide = TOUT le glossaire (ordre
+     * alphabétique, sans limite : liste de l'écran Glossaire, story #142 ; le glossaire est borné par son fichier).
+     */
     public List<Entry> search(String query) {
         String q = normalize(query);
         if (q.isEmpty()) {
-            return entries.stream().limit(MAX_RESULTS).toList();
+            return entries;
         }
         List<Entry> found = new ArrayList<>();
         for (int rank = 0; rank < 3; rank++) {
@@ -141,7 +144,8 @@ public final class Glossary {
         return n.toLowerCase(Locale.ROOT).replaceAll("[\\s_-]+", " ").strip();
     }
 
-    static String slug(String term) {
+    /** Identifiant d'un terme (aussi jeton {@code definition:<id>} de la fiche de relecture, story #142). */
+    public static String slug(String term) {
         return normalize(term).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
     }
 }

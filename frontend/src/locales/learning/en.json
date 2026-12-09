@@ -69,5 +69,13 @@
   "lessonSummary.loading": "Loading the summary…",
   "lessonSummary.error": "The summary could not be loaded.",
   "lessonSummary.empty": "This lesson has no summary yet.",
-  "lessonSummary.allTakeaways": "All key takeaways"
+  "lessonSummary.allTakeaways": "All key takeaways",
+  "glossary.title": "Glossary",
+  "glossary.intro": "Technical terms used in the courses: the English term, its French equivalent and a short definition.",
+  "glossary.search": "Search a term",
+  "glossary.searchHint": "In English or in French, for example: gradient descent.",
+  "glossary.loading": "Loading the glossary…",
+  "glossary.count.one": "{count} term",
+  "glossary.count.other": "{count} terms",
+  "glossary.empty": "No term matches your search."
 }

@@ -69,5 +69,13 @@
   "lessonSummary.loading": "Chargement du résumé…",
   "lessonSummary.error": "Le résumé n'a pas pu être chargé.",
   "lessonSummary.empty": "Cette leçon n'a pas encore de résumé.",
-  "lessonSummary.allTakeaways": "Tous les points clés"
+  "lessonSummary.allTakeaways": "Tous les points clés",
+  "glossary.title": "Glossaire",
+  "glossary.intro": "Les termes techniques des cours : le terme anglais, son équivalent français et une courte définition.",
+  "glossary.search": "Rechercher un terme",
+  "glossary.searchHint": "En anglais ou en français, par exemple : réseau de neurones.",
+  "glossary.loading": "Chargement du glossaire…",
+  "glossary.count.one": "{count} terme",
+  "glossary.count.other": "{count} termes",
+  "glossary.empty": "Aucun terme ne correspond à votre recherche."
 }
