@@ -26,6 +26,8 @@
       :total="questions.length"
       :disabled="skipped"
       :localization="quiz.localization ?? null"
+      :correction="corrections[q.id] ?? null"
+      :correction-localization="correctionLocalization"
       @answered="onAnswered"
       @stale="reload"
     />
@@ -76,6 +78,9 @@ const emit = defineEmits(['update:pending', 'update:closedBook', 'answered', 'sk
 const root = ref(null)
 const quiz = ref(null)
 const results = ref({})
+// Story #139 : textes des corrections relus après un changement de langue (par question) et leur rapport de langue
+const corrections = ref({})
+const correctionLocalization = ref(null)
 const skipped = ref(false)
 const skipping = ref(false)
 const error = ref('')
@@ -122,6 +127,8 @@ async function load() {
   const key = `${props.courseId}/${props.section}`
   quiz.value = null
   results.value = {}
+  corrections.value = {}
+  correctionLocalization.value = null
   skipped.value = false
   started.value = false
   openElsewhere.value = false
@@ -142,6 +149,23 @@ async function reload() {
   await load()
   started.value = wasStarted // quiz changé en cours de route : on reste « livre fermé »
   notice.value = t('recall.reloaded')
+}
+
+// Story #139 : corrections déjà affichées relues dans la nouvelle langue (bonne réponse, explication) ; seuls les
+// textes changent (réponse donnée, verdict, programmation gardés). Échec : textes précédents conservés.
+async function reloadCorrections(key) {
+  const ids = Object.keys(results.value)
+  if (!ids.length) return
+  try {
+    const fresh = await api.getRecallCorrections(props.courseId, props.section, ids)
+    if (key !== `${props.courseId}/${props.section}`) return
+    corrections.value = Object.fromEntries((fresh?.corrections ?? [])
+      .filter((c) => results.value[c.questionId])
+      .map((c) => [c.questionId, { expectedLabel: c.expectedLabel, explanation: c.explanation }]))
+    correctionLocalization.value = fresh?.localization ?? null
+  } catch {
+    // corrections précédentes conservées
+  }
 }
 
 // Story #129 : langue changée => questions relues dans la nouvelle langue. Quiz pas encore commencé : simplement
@@ -171,6 +195,7 @@ async function reloadForLanguage() {
         return { ...q, prompt: f.prompt, options: (q.options ?? []).map((o) => ({ ...o, label: labels.get(o.id) ?? o.label })) }
       })
     }
+    await reloadCorrections(key)
   } catch {
     // textes précédents conservés
   }

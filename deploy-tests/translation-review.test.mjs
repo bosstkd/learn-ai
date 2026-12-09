@@ -1,0 +1,111 @@
+// Story #139 : registre de relecture des TRADUCTIONS françaises (scripts/translation-review.py) sur un dépôt
+// factice : inscription de la version actuelle, « à relire » quand la traduction OU sa source anglaise change,
+// fiche de l'expert (termes techniques, réponses acceptées) et barrière de diffusion publique (relecture humaine).
+import { test, describe } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const SCRIPT = join(ROOT, 'scripts', 'translation-review.py')
+const RES = 'backend/src/main/resources'
+
+const exam = (answers) => JSON.stringify({
+  courseId: 'intro',
+  questions: [{ id: 's1', type: 'SHORT_ANSWER', prompt: 'Which?', acceptedAnswers: answers, explanation: 'Since.' }]
+})
+
+function withRepo(fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'learnai-translation-review-'))
+  try {
+    for (const d of ['courses', 'exams', 'roadmap', 'i18n/fr/courses', 'i18n/fr/exams', 'i18n/fr/roadmap']) {
+      mkdirSync(join(dir, RES, d), { recursive: true })
+    }
+    writeFileSync(join(dir, RES, 'courses/intro.md'), '# Intro\n\n## One\n\nA neural network learns.\n')
+    writeFileSync(join(dir, RES, 'i18n/fr/courses/intro.md'),
+      '# Intro\n\n## Un\n\nUn **réseau de neurones (neural network)** apprend.\n')
+    writeFileSync(join(dir, RES, 'exams/intro.json'), exam(['answer']))
+    writeFileSync(join(dir, RES, 'i18n/fr/exams/intro.json'), exam(['réponse', 'answer']))
+    writeFileSync(join(dir, RES, 'roadmap/r.json'), '{"title":"Title"}\n')
+    writeFileSync(join(dir, RES, 'i18n/fr/roadmap/r.json'), '{"title":"Titre"}\n')
+    fn(dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const run = (dir, ...args) => spawnSync('python3', [SCRIPT, '--root', dir, ...args], { encoding: 'utf8' })
+const register = (dir) => JSON.parse(readFileSync(join(dir, RES, 'translation-reviews.json'), 'utf8')).translations
+const sha = (text) => createHash('sha256').update(text).digest('hex')
+const AI = ['record', 'all', '--kind', 'ai-assisted', '--reviewer', 'Bot (IA)', '--notes', 'auto', '--date', '2026-12-09']
+
+describe('translation-review.py', () => {
+  test('a shipped translation without review fails the check, then is recorded with both fingerprints', () => withRepo((dir) => {
+    const before = run(dir, 'check')
+    assert.equal(before.status, 1)
+    assert.match(before.stderr, /course:intro: review missing/)
+    assert.match(before.stderr, /roadmap:r: review missing/)
+
+    assert.equal(run(dir, ...AI).status, 0)
+    assert.equal(run(dir, 'check').status, 0)
+    const roadmap = register(dir)['roadmap:r']
+    assert.deepEqual(roadmap.files, ['i18n/fr/roadmap/r.json', 'roadmap/r.json'])
+    // même calcul que TranslationReviewRegisterTest (Java)
+    const expected = sha(`i18n/fr/roadmap/r.json:${sha('{"title":"Titre"}\n')}\nroadmap/r.json:${sha('{"title":"Title"}\n')}`)
+    assert.equal(roadmap.translationSha256, expected)
+    assert.equal(roadmap.reviewerKind, 'ai-assisted')
+  }))
+
+  test('changing the English source makes the translation to be reviewed again', () => withRepo((dir) => {
+    run(dir, ...AI)
+    writeFileSync(join(dir, RES, 'exams/intro.json'), exam(['answer', 'another']))
+    const r = run(dir, 'check')
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /course:intro: review outdated/)
+    assert.doesNotMatch(r.stderr, /roadmap:r/)
+  }))
+
+  test('a public release requires a human review whose sheet confirms every term and accepted answers', () => withRepo((dir) => {
+    run(dir, ...AI)
+    assert.equal(run(dir, 'check', '--require-human').status, 1)
+    const out = join(dir, 'sheets')
+    assert.equal(run(dir, 'sheet', 'course:intro', '--out', out).status, 0)
+    const sheetFile = join(out, 'course_intro.md')
+    const sheet = readFileSync(sheetFile, 'utf8')
+    assert.match(sheet, /\{term:neural-network\} « Un réseau de neurones \(neural network\) »/)
+    assert.match(sheet, /\{answers:exam:s1\} Which\? — FR: réponse \| answer — EN: answer/)
+
+    const human = ['record', 'course:intro', '--kind', 'human', '--reviewer', 'Dr Expert', '--notes', 'ok']
+    assert.match(run(dir, ...human).stderr, /requires --sheet/)
+    const partial = run(dir, ...human, '--sheet', sheetFile)
+    assert.equal(partial.status, 1)
+    assert.match(partial.stderr, /not ticked/)
+    writeFileSync(sheetFile, sheet.replaceAll('- [ ]', '- [x]'))
+    assert.match(run(dir, 'record', 'course:intro', '--kind', 'human', '--reviewer', 'AI helper', '--notes', 'x',
+      '--sheet', sheetFile).stderr, /human expert/)
+    assert.equal(run(dir, ...human, '--sheet', sheetFile).status, 0)
+    assert.deepEqual(register(dir)['course:intro'].humanConfirmations, ['answers:exam:s1', 'term:neural-network'])
+
+    // la roadmap n'est toujours pas relue par un humain
+    const r = run(dir, 'check', '--require-human')
+    assert.equal(r.status, 1)
+    assert.doesNotMatch(r.stderr, /course:intro/)
+    assert.match(r.stderr, /roadmap:r: not reviewed and confirmed by a human/)
+
+    // fiche d'une version précédente refusée
+    writeFileSync(join(dir, RES, 'i18n/fr/courses/intro.md'), '# Intro\n\n## Un\n\nTexte.\n')
+    assert.match(run(dir, ...human, '--sheet', sheetFile).stderr, /not the one of the current version/)
+  }))
+
+  test('an entry left for a removed translation fails the check', () => withRepo((dir) => {
+    run(dir, ...AI)
+    rmSync(join(dir, RES, 'i18n/fr/roadmap/r.json'))
+    const r = run(dir, 'check')
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /roadmap:r: entry without any shipped translation/)
+  }))
+})

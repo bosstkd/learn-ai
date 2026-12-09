@@ -57,7 +57,7 @@ longs prompts.
 
 Les instructions décrivent la tâche ; les **exemples** la montrent. Fournir quelques paires entrée/sortie
 dans le prompt s'appelle le **few-shot prompting** (sans aucun exemple, c'est du **zero-shot**). Le modèle
-déduit des exemples le schéma, le format et le niveau de détail, une capacité appelée **apprentissage en
+déduit des exemples la structure, le format et le niveau de détail, une capacité appelée **apprentissage en
 contexte (in-context learning)** : aucun poids n'est mis à jour.
 
 ```python fragment
@@ -88,7 +88,7 @@ code puisse extraire la réponse.
 ### Key takeaways
 
 - Le few-shot prompting place des exemples entrée/sortie dans le prompt ; le zero-shot n'en utilise aucun.
-- L'apprentissage en contexte déduit le schéma à partir d'exemples sans mettre à jour le moindre poids.
+- L'apprentissage en contexte déduit la structure à partir d'exemples sans mettre à jour le moindre poids.
 - Gardez des exemples variés, cohérents et peu nombreux, car chaque exemple coûte des jetons à chaque appel.
 - La chaîne de pensée peut améliorer la justesse sur les raisonnements en plusieurs étapes.
 

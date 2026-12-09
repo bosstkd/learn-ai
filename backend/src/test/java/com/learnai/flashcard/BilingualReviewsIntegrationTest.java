@@ -213,6 +213,46 @@ class BilingualReviewsIntegrationTest {
         assertThat(frPrompt).isNotEqualTo(promptOf(en, id));
     }
 
+    /**
+     * Story #139 : après un changement de langue, la correction d'une question DÉJÀ répondue est relue dans la
+     * nouvelle langue ({@code GET .../recall/corrections}) : mêmes identifiants, textes traduits ; une question non
+     * répondue n'est jamais corrigée ; rien n'est écrit.
+     */
+    @Test
+    void theCorrectionOfAnAnsweredRecallQuestionIsReadAgainInTheNewLanguage() throws Exception {
+        String url = "/api/courses/" + COURSE + "/sections/1/recall";
+        JsonNode quiz = read(get(url).header(ContentLanguage.HEADER, "en"));
+        JsonNode answered = quiz.get("questions").get(0);
+        String id = answered.get("id").asText();
+        String other = quiz.get("questions").get(1).get("id").asText();
+        String answer = answered.get("type").asText().equals("SHORT_ANSWER") ? "something"
+                : answered.get("options").get(0).get("id").asText();
+        JsonNode result = json.readTree(mvc.perform(post(url).cookie(session).header(ContentLanguage.HEADER, "en")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("questionId", id, "answer", answer))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long answers = mongo.getCollection("section_recall_answers").countDocuments();
+
+        JsonNode fr = read(get(url + "/corrections").param("ids", id + "," + other)
+                .header(ContentLanguage.HEADER, "fr"));
+        JsonNode en = read(get(url + "/corrections").param("ids", id).header(ContentLanguage.HEADER, "en"));
+
+        assertThat(fr.at("/localization/language").asText()).isEqualTo("fr");
+        assertThat(fr.get("corrections")).hasSize(1); // la question non répondue n'est pas corrigée
+        JsonNode frCorrection = fr.get("corrections").get(0);
+        JsonNode enCorrection = en.get("corrections").get(0);
+        assertThat(frCorrection.get("questionId").asText()).isEqualTo(id);
+        assertThat(frCorrection.get("expectedAnswer")).isEqualTo(result.get("expectedAnswer"));
+        assertThat(enCorrection.get("explanation")).isEqualTo(result.get("explanation"));
+        assertThat(enCorrection.get("expectedLabel")).isEqualTo(result.get("expectedLabel"));
+        assertThat(frCorrection.get("explanation").asText()).isNotEqualTo(result.get("explanation").asText());
+        assertThat(fr.at("/localization/fallbackFields").toString()).doesNotContain("question:" + id);
+        assertThat(mongo.getCollection("section_recall_answers").countDocuments()).isEqualTo(answers);
+
+        mvc.perform(get(url + "/corrections").cookie(session)).andExpect(status().isBadRequest());
+        mvc.perform(get(url + "/corrections").param("ids", "").cookie(session)).andExpect(status().isBadRequest());
+    }
+
     private static String promptOf(JsonNode quiz, String id) {
         for (JsonNode q : quiz.get("questions")) {
             if (q.get("id").asText().equals(id)) {

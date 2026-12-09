@@ -653,6 +653,16 @@ Battement de l'onglet identifié par l'en-tête `X-View-Id`, qui affiche toujour
 
 L'onglet identifié par l'en-tête `X-View-Id` quitte le cours (page fermée ou autre page) : le serveur oublie la section qu'il affichait (collection `section_recall_views`). 204 dans tous les cas (en-tête absent ou invalide : rien n'est fait). Cookie de session et jeton CSRF requis ; envoyé avec `keepalive` par l'interface.
 
+## GET /api/courses/{courseId}/sections/{n}/recall/corrections?ids=a,b
+
+Relit, dans la langue de la requête (`X-Content-Language`, sinon langue du compte), la correction des questions de rappel `ids` (séparées par des virgules, 1 à 20) que l'apprenant a DÉJÀ répondues dans cette section : l'interface l'appelle quand la langue change, pour retraduire les corrections affichées. Une question jamais répondue (ou inconnue) est omise : aucune bonne réponse n'est divulguée. Rien n'est écrit. Mêmes 403/404 que le quiz ; 400 `errors.ids` si la liste est vide ou trop longue. Cookie de session requis.
+
+```json
+{ "courseId": "python-basics", "section": 1,
+  "corrections": [ { "questionId": "s1-speed", "expectedAnswer": "b", "expectedLabel": "Ses bibliothèques", "explanation": "…" } ],
+  "localization": { "language": "fr", "fallback": false, "fallbackFields": [] } }
+```
+
 ## POST /api/courses/{courseId}/sections/{n}/recall/skip
 
 L'apprenant PASSE le mini-quiz de la section. Corps : `{ "questionIds": ["s1-speed"] }` = questions du quiz laissées sans réponse (au moins une). Le choix est ENREGISTRÉ (collection `section_recall_skips`, un document par choix, jamais modifié) pour les statistiques ; aucun effet sur la répétition espacée ni sur l'examen ; les questions passées restent « jamais posées » et reviennent en priorité à la visite suivante. Cookie de session requis.

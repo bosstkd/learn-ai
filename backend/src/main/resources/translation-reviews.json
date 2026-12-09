@@ -1,0 +1,596 @@
+{
+  "translations": {
+    "course:dl-cnn": {
+      "translationSha256": "2164dbe8f0626ba7ce3da70ac34d7fcc99dab23d1a6f6f4a1cd3b2248716d3ee",
+      "files": [
+        "i18n/fr/courses/dl-cnn.md",
+        "courses/dl-cnn.md",
+        "i18n/fr/exams/dl-cnn.json",
+        "exams/dl-cnn.json",
+        "i18n/fr/recall/dl-cnn.json",
+        "recall/dl-cnn.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:dl-neural-networks": {
+      "translationSha256": "09ad99dcf677b48faed25a41ecea188a057b84f87e291fb82bccf1014c542295",
+      "files": [
+        "i18n/fr/courses/dl-neural-networks.md",
+        "courses/dl-neural-networks.md",
+        "i18n/fr/exams/dl-neural-networks.json",
+        "exams/dl-neural-networks.json",
+        "i18n/fr/recall/dl-neural-networks.json",
+        "recall/dl-neural-networks.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:dl-pytorch": {
+      "translationSha256": "9d551ff50c84b0d6e359f2301d79beec062a3450bcda0a8176eade5630736752",
+      "files": [
+        "i18n/fr/courses/dl-pytorch.md",
+        "courses/dl-pytorch.md",
+        "i18n/fr/exams/dl-pytorch.json",
+        "exams/dl-pytorch.json",
+        "i18n/fr/recall/dl-pytorch.json",
+        "recall/dl-pytorch.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:dl-sequences-attention": {
+      "translationSha256": "10823ecc02bc7ed2d4da1a2734cb4212cf538186a9639a241c04b824e05c5648",
+      "files": [
+        "i18n/fr/courses/dl-sequences-attention.md",
+        "courses/dl-sequences-attention.md",
+        "i18n/fr/exams/dl-sequences-attention.json",
+        "exams/dl-sequences-attention.json",
+        "i18n/fr/recall/dl-sequences-attention.json",
+        "recall/dl-sequences-attention.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-agents-tools": {
+      "translationSha256": "b42e3800d6e6b30b05e692a6f7a4967e15828e0154d2fb6d723fddc60ab3cfbb",
+      "files": [
+        "i18n/fr/courses/llm-agents-tools.md",
+        "courses/llm-agents-tools.md",
+        "i18n/fr/exams/llm-agents-tools.json",
+        "exams/llm-agents-tools.json",
+        "i18n/fr/recall/llm-agents-tools.json",
+        "recall/llm-agents-tools.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-embeddings-rag": {
+      "translationSha256": "e7634c3e6ef3d06c3f0732df31516e2d3ccf0c9decfbce9414a83b99a74c31d7",
+      "files": [
+        "i18n/fr/courses/llm-embeddings-rag.md",
+        "courses/llm-embeddings-rag.md",
+        "i18n/fr/exams/llm-embeddings-rag.json",
+        "exams/llm-embeddings-rag.json",
+        "i18n/fr/recall/llm-embeddings-rag.json",
+        "recall/llm-embeddings-rag.json",
+        "i18n/fr/flashcards/llm-embeddings-rag.json",
+        "flashcards/llm-embeddings-rag.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-fine-tuning": {
+      "translationSha256": "bbe2618f81977261a887657ef1430ce46549a8a71a863a90106acb6ab6c2d2a8",
+      "files": [
+        "i18n/fr/courses/llm-fine-tuning.md",
+        "courses/llm-fine-tuning.md",
+        "i18n/fr/exams/llm-fine-tuning.json",
+        "exams/llm-fine-tuning.json",
+        "i18n/fr/recall/llm-fine-tuning.json",
+        "recall/llm-fine-tuning.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-how-llms-work": {
+      "translationSha256": "42e47e1636a7ed4baf6c8670c7cb2b338294cf761d81e1a433391dc282391b7b",
+      "files": [
+        "i18n/fr/courses/llm-how-llms-work.md",
+        "courses/llm-how-llms-work.md",
+        "i18n/fr/exams/llm-how-llms-work.json",
+        "exams/llm-how-llms-work.json",
+        "i18n/fr/recall/llm-how-llms-work.json",
+        "recall/llm-how-llms-work.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-prompt-engineering": {
+      "translationSha256": "9759228896dc3c15d8638d50999b979b1786389c170f5e814ae18b9a27e33e1b",
+      "files": [
+        "i18n/fr/courses/llm-prompt-engineering.md",
+        "courses/llm-prompt-engineering.md",
+        "i18n/fr/exams/llm-prompt-engineering.json",
+        "exams/llm-prompt-engineering.json",
+        "i18n/fr/recall/llm-prompt-engineering.json",
+        "recall/llm-prompt-engineering.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:math-calculus": {
+      "translationSha256": "3bc4c22aa0c0b7eeacc5519fe1eb3be08d540c3aba65d94dd810f76dc769b84f",
+      "files": [
+        "i18n/fr/courses/math-calculus.md",
+        "courses/math-calculus.md",
+        "i18n/fr/exams/math-calculus.json",
+        "exams/math-calculus.json",
+        "i18n/fr/recall/math-calculus.json",
+        "recall/math-calculus.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:math-linear-algebra": {
+      "translationSha256": "6059db1d1b03ae073351c4949fa7e6eab0c5d2431e5162b292ed5622e86b0ee3",
+      "files": [
+        "i18n/fr/courses/math-linear-algebra.md",
+        "courses/math-linear-algebra.md",
+        "i18n/fr/exams/math-linear-algebra.json",
+        "exams/math-linear-algebra.json",
+        "i18n/fr/recall/math-linear-algebra.json",
+        "recall/math-linear-algebra.json",
+        "i18n/fr/flashcards/math-linear-algebra.json",
+        "flashcards/math-linear-algebra.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:math-probability": {
+      "translationSha256": "a67de4dbd1faabd2010602baaa3e8103c2b394e25049f4e7f499c1b309688660",
+      "files": [
+        "i18n/fr/courses/math-probability.md",
+        "courses/math-probability.md",
+        "i18n/fr/exams/math-probability.json",
+        "exams/math-probability.json",
+        "i18n/fr/recall/math-probability.json",
+        "recall/math-probability.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:math-statistics": {
+      "translationSha256": "07e44be6b2344bfd089f9c5b7af442a75d3f6191969015c4cd1041948af85265",
+      "files": [
+        "i18n/fr/courses/math-statistics.md",
+        "courses/math-statistics.md",
+        "i18n/fr/exams/math-statistics.json",
+        "exams/math-statistics.json",
+        "i18n/fr/recall/math-statistics.json",
+        "recall/math-statistics.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:ml-fundamentals": {
+      "translationSha256": "42cc0bcc46e9bec0bf39bbd9d594846c4faca18ec02d2e66faff72aedef3b25a",
+      "files": [
+        "i18n/fr/courses/ml-fundamentals.md",
+        "courses/ml-fundamentals.md",
+        "i18n/fr/exams/ml-fundamentals.json",
+        "exams/ml-fundamentals.json",
+        "i18n/fr/recall/ml-fundamentals.json",
+        "recall/ml-fundamentals.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:ml-model-evaluation": {
+      "translationSha256": "034ba9d5c96ac6b735f8d777ba03b83e71c17dddefd26f88fc456565c2903c80",
+      "files": [
+        "i18n/fr/courses/ml-model-evaluation.md",
+        "courses/ml-model-evaluation.md",
+        "i18n/fr/exams/ml-model-evaluation.json",
+        "exams/ml-model-evaluation.json",
+        "i18n/fr/recall/ml-model-evaluation.json",
+        "recall/ml-model-evaluation.json",
+        "i18n/fr/flashcards/ml-model-evaluation.json",
+        "flashcards/ml-model-evaluation.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:ml-regression-classification": {
+      "translationSha256": "54ae27b79cb7899664471650b831720b7e4f5c25378c1c734fb49deee0063470",
+      "files": [
+        "i18n/fr/courses/ml-regression-classification.md",
+        "courses/ml-regression-classification.md",
+        "i18n/fr/exams/ml-regression-classification.json",
+        "exams/ml-regression-classification.json",
+        "i18n/fr/recall/ml-regression-classification.json",
+        "recall/ml-regression-classification.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:ml-unsupervised": {
+      "translationSha256": "4de85b22dbdd26dacd1644e5f32df607407db59275a5315955233fb1669e31a5",
+      "files": [
+        "i18n/fr/courses/ml-unsupervised.md",
+        "courses/ml-unsupervised.md",
+        "i18n/fr/exams/ml-unsupervised.json",
+        "exams/ml-unsupervised.json",
+        "i18n/fr/recall/ml-unsupervised.json",
+        "recall/ml-unsupervised.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:mlops-ci-cd": {
+      "translationSha256": "ed5e7bc004aa4002275d9205349642176ef6f061ba9a05c775b40f4306680c6d",
+      "files": [
+        "i18n/fr/courses/mlops-ci-cd.md",
+        "courses/mlops-ci-cd.md",
+        "i18n/fr/exams/mlops-ci-cd.json",
+        "exams/mlops-ci-cd.json",
+        "i18n/fr/recall/mlops-ci-cd.json",
+        "recall/mlops-ci-cd.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:mlops-experiment-tracking": {
+      "translationSha256": "15b925ae7771fb3fc7fdf9f229fe1dd9ed143a829dd0c2b89eecb1a87c58d8dc",
+      "files": [
+        "i18n/fr/courses/mlops-experiment-tracking.md",
+        "courses/mlops-experiment-tracking.md",
+        "i18n/fr/exams/mlops-experiment-tracking.json",
+        "exams/mlops-experiment-tracking.json",
+        "i18n/fr/recall/mlops-experiment-tracking.json",
+        "recall/mlops-experiment-tracking.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:mlops-model-serving": {
+      "translationSha256": "3a30273f43d92dfddc2f6141035d908c2a82f933d736bb4ddee72baf3b57e2c1",
+      "files": [
+        "i18n/fr/courses/mlops-model-serving.md",
+        "courses/mlops-model-serving.md",
+        "i18n/fr/exams/mlops-model-serving.json",
+        "exams/mlops-model-serving.json",
+        "i18n/fr/recall/mlops-model-serving.json",
+        "recall/mlops-model-serving.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:mlops-monitoring": {
+      "translationSha256": "3860bee6166b2ae0a4a17065b931fc66ef40df433dbe990c9c0b520ca57881f5",
+      "files": [
+        "i18n/fr/courses/mlops-monitoring.md",
+        "courses/mlops-monitoring.md",
+        "i18n/fr/exams/mlops-monitoring.json",
+        "exams/mlops-monitoring.json",
+        "i18n/fr/recall/mlops-monitoring.json",
+        "recall/mlops-monitoring.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:python-basics": {
+      "translationSha256": "5824197927ee2625c2b62e2ddfc1d2fe13698e9af71bec74992cbc95ad01bac7",
+      "files": [
+        "i18n/fr/courses/python-basics.md",
+        "courses/python-basics.md",
+        "i18n/fr/exams/python-basics.json",
+        "exams/python-basics.json",
+        "i18n/fr/recall/python-basics.json",
+        "recall/python-basics.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:python-data-structures": {
+      "translationSha256": "b4e340db82b77a6820993c20c8ca65d2de8f54208b6a45204b58e6d028b0d749",
+      "files": [
+        "i18n/fr/courses/python-data-structures.md",
+        "courses/python-data-structures.md",
+        "i18n/fr/exams/python-data-structures.json",
+        "exams/python-data-structures.json",
+        "i18n/fr/recall/python-data-structures.json",
+        "recall/python-data-structures.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:python-numpy-pandas": {
+      "translationSha256": "3df32705c6cec4d7da81920154d64fc690e3a087a0095810848354e87e81eb19",
+      "files": [
+        "i18n/fr/courses/python-numpy-pandas.md",
+        "courses/python-numpy-pandas.md",
+        "i18n/fr/exams/python-numpy-pandas.json",
+        "exams/python-numpy-pandas.json",
+        "i18n/fr/recall/python-numpy-pandas.json",
+        "recall/python-numpy-pandas.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:python-oop-and-modules": {
+      "translationSha256": "082056b4ee96b1092718edff7e5ec482a82330b4a4af3481a16215f959667445",
+      "files": [
+        "i18n/fr/courses/python-oop-and-modules.md",
+        "courses/python-oop-and-modules.md",
+        "i18n/fr/exams/python-oop-and-modules.json",
+        "exams/python-oop-and-modules.json",
+        "i18n/fr/recall/python-oop-and-modules.json",
+        "recall/python-oop-and-modules.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "placement:ai-engineer": {
+      "translationSha256": "f649d4e94b6870612ea4cef05bc73aeac4a651fe429fe4496d4fefc61ba65b4a",
+      "files": [
+        "i18n/fr/placement/ai-engineer.json",
+        "placement/ai-engineer.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "roadmap:ai-engineer": {
+      "translationSha256": "7aa4590304f8108b652672a5cd8f2917f965de405dad75839dd19e12bf78c6e2",
+      "files": [
+        "i18n/fr/roadmap/ai-engineer.json",
+        "roadmap/ai-engineer.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    }
+  }
+}

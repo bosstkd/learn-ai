@@ -508,6 +508,15 @@ export function getSectionRecall(courseId, section) {
 }
 
 /**
+ * Story #139 : corrections ({questionId, expectedAnswer, expectedLabel, explanation}) des questions de rappel `ids`
+ * DÉJÀ répondues de la section, dans la langue affichée (après un changement de langue) ; rien n'est écrit.
+ */
+export function getRecallCorrections(courseId, section, ids) {
+  const query = `ids=${(ids ?? []).map(encodeURIComponent).join(',')}`
+  return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall/corrections?${query}`)
+}
+
+/**
  * Réponse à la question de rappel (identifiant d'option ou texte) : {questionId, givenAnswer, correct,
  * expectedAnswer, expectedLabel, explanation, review: {cardId, scheduled, rating, intervalDays, dueAt}} ;
  * enregistrée et reportée dans la répétition espacée. 409 si la question n'est plus celle de la section.

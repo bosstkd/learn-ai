@@ -57,12 +57,13 @@
       </p>
       <p :data-test="`recall-expected-${question.id}`">
         {{ t('recall.correctAnswer') }}
-        <code v-if="isShortAnswer">{{ result.expectedLabel }}</code>
-        <InlineText v-else :text="result.expectedLabel" />
+        <code v-if="isShortAnswer" :lang="correctionLang('acceptedAnswers')">{{ expectedLabel }}</code>
+        <InlineText v-else :text="expectedLabel" :lang="correctionLang(`options.${result.expectedAnswer}`)" />
       </p>
-      <p v-if="result.explanation" class="exam-explanation" :data-test="`recall-explanation-${question.id}`">
-        <span class="exam-explanation-label">{{ t('recall.why') }}</span>{{ ' ' }}<InlineText :text="result.explanation" />
+      <p v-if="explanation" class="exam-explanation" :data-test="`recall-explanation-${question.id}`">
+        <span class="exam-explanation-label">{{ t('recall.why') }}</span>{{ ' ' }}<InlineText :text="explanation" :lang="correctionLang('explanation')" />
       </p>
+      <ContentFallbackNotice v-if="correction" :localization="correctionLocalization" :field="[`question:${question.id}.explanation`, `question:${question.id}.acceptedAnswers`]" />
       <p v-if="result.correct && result.closedBook === false" class="recall-hint" :data-test="`recall-open-book-${question.id}`">{{ t('recall.openBook') }}</p>
       <p v-if="result.review?.scheduled" class="recall-hint" :data-test="`recall-review-${question.id}`">{{ tn('recall.scheduled', result.review.intervalDays) }}</p>
     </div>
@@ -89,7 +90,10 @@ const props = defineProps({
   total: { type: Number, required: true },
   disabled: { type: Boolean, default: false },
   // Story #129 : rapport `localization` du quiz (mention de repli, langue des textes)
-  localization: { type: Object, default: null }
+  localization: { type: Object, default: null },
+  // Story #139 : textes de la correction relus dans la langue affichée ({expectedLabel, explanation}) et leur rapport
+  correction: { type: Object, default: null },
+  correctionLocalization: { type: Object, default: null }
 })
 const emit = defineEmits(['answered', 'stale'])
 
@@ -100,6 +104,9 @@ const error = ref('')
 
 const isShortAnswer = computed(() => props.question.type === 'SHORT_ANSWER')
 const givenLabel = computed(() => props.question.options?.find((o) => o.id === result.value?.givenAnswer)?.label ?? result.value?.givenAnswer ?? '')
+// Story #139 : textes relus après un changement de langue prioritaires sur ceux de la réponse d'origine
+const expectedLabel = computed(() => props.correction?.expectedLabel ?? result.value?.expectedLabel ?? '')
+const explanation = computed(() => props.correction?.explanation ?? result.value?.explanation ?? '')
 const answerClass = computed(() => (result.value ? (result.value.correct ? 'exam-answer--correct' : 'exam-answer--wrong') : null))
 
 function optionClass(optionId) {
@@ -107,6 +114,12 @@ function optionClass(optionId) {
   if (!r) return null
   if (optionId === r.expectedAnswer) return 'exam-option--correct'
   return optionId === r.givenAnswer ? 'exam-option--wrong' : null
+}
+
+/** Langue d'un texte de la correction (rapport de la relecture, sinon celui de la réponse d'origine). */
+function correctionLang(field) {
+  const localization = props.correction ? props.correctionLocalization : result.value?.localization
+  return contentLang(localization ?? null, `question:${props.question.id}.${field}`)
 }
 
 async function submit() {

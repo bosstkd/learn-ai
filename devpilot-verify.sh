@@ -13,7 +13,8 @@
 #                  restaurée par mongorestore (scripts/localized-migration-test.sh, Docker), nombres et échéances
 #                  comparés ; exécutée si Docker est accessible, sinon sautée avec la raison ; 1 : exigée ; 0 : sautée.
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
-#                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py).
+#                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py)
+#                  et que chaque traduction française l'ait été aussi (translation-reviews.json, translation-review.py).
 # E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
 #                  moins de 2 s (médiane, client distant simulé), parcours bilingue, page de référence /styleguide
 #                  (axe-core WCAG AA, pseudo-langue +40 %, focus, cibles 44 px ; story #119), SANS Docker (vrai MongoDB 4.4 local, backend,
@@ -40,12 +41,16 @@ python3 -I "$ROOT/scripts/check-code-blocks.py"
 if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
   echo "== Diffusion publique : relecture humaine de chaque cours exigée (LEARNAI_RELEASE=1) =="
   python3 "$ROOT/scripts/course-review.py" check --require-human
+  echo "== Diffusion publique : relecture humaine de chaque traduction française exigée (story #139) =="
+  python3 -I "$ROOT/scripts/translation-review.py" check --require-human
   echo "== Diffusion publique : vérification manuelle par lecteurs d'écran du bouton Copy exigée =="
   python3 "$ROOT/scripts/screen-reader-check.py" check --strict
   echo "== Diffusion publique : jeu de captures de référence de la CI committé (job e2e) =="
   python3 -I "$ROOT/scripts/ci-screenshots.py" check --strict
 else
   python3 "$ROOT/scripts/course-review.py" check
+  # Story #139 : chaque traduction française (et sa source anglaise) tracée par une relecture à jour.
+  python3 -I "$ROOT/scripts/translation-review.py" check
   # Story #111 : simple avertissement hors diffusion publique (vérification manuelle à consigner).
   python3 "$ROOT/scripts/screen-reader-check.py" check
   # Story #126 : avertit tant que l'artefact e2e-screenshot-references-ci n'est pas relu et committé.

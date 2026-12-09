@@ -12,7 +12,7 @@
 En programmation traditionnelle, un développeur écrit des règles explicites : « si l'email contient ces
 mots, marque-le comme spam ». En **apprentissage automatique (machine learning)** (ML), on donne à
 l'ordinateur des **exemples** et on laisse un algorithme en déduire les règles. Le résultat de
-l'entraînement est un **modèle (model)** : une fonction aux **paramètres (parameters)** appris qui fait correspondre
+l'entraînement (training) est un **modèle (model)** : une fonction aux **paramètres (parameters)** appris qui fait correspondre
 des entrées à des sorties.
 
 Un peu de vocabulaire que vous utiliserez tous les jours :
@@ -21,7 +21,7 @@ Un peu de vocabulaire que vous utiliserez tous les jours :
   l'emplacement et l'âge d'une maison.
 - **Étiquette (label)** ou **cible (target)** ($y$) : la valeur à prédire, comme le prix.
 - **Jeu de données (dataset)** : un tableau d'exemples, une ligne par exemple et une colonne par variable.
-- **Entraînement (training)** : ajuster les paramètres pour minimiser une **fonction de perte (loss
+- **Entraînement** : ajuster les paramètres pour minimiser une **fonction de perte (loss
   function)** qui mesure les erreurs de prédiction.
 - **Inférence (inference)** : utiliser le modèle entraîné sur de nouvelles données.
 - **Hyperparamètres (hyperparameters)** : réglages choisis *avant* l'entraînement (profondeur d'un arbre,

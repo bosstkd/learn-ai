@@ -22,7 +22,7 @@ Trois ingrédients composent presque tous les agents :
 
 - **Un modèle** capable de raisonner sur un objectif et de choisir des actions.
 - **Des outils** : des fonctions avec un nom, une description et des paramètres typés.
-- **Une boucle** avec une mémoire : la conversation qui s'allonge et enregistre chaque action et chaque observation.
+- **Une boucle** avec une mémoire (memory) : la conversation qui s'allonge et enregistre chaque action et chaque observation.
 
 Les agents sont utiles quand le chemin vers la réponse n'est pas connu à l'avance : tâches de recherche, débogage,
 analyse de données sur plusieurs sources, ou processus en plusieurs étapes comme « trouver la commande en échec, la
@@ -107,7 +107,7 @@ Plusieurs schémas s'appuient sur cette boucle :
 - **Routage (routing)** : un premier appel catégorise la demande et l'envoie vers un prompt ou un agent spécialisé.
 - **Orchestrateur et exécutants (orchestrator and workers)** : un agent principal découpe une tâche et délègue des
   sous-tâches à des sous-agents.
-- **Mémoire (memory)** : les longues tâches résument les anciennes étapes ou stockent des faits dans une base de
+- **Mémoire** : les longues tâches résument les anciennes étapes ou stockent des faits dans une base de
   données, car la fenêtre de contexte (context window) est limitée.
 
 Gardez la boucle observable : journalisez chaque appel au modèle, chaque appel d'outil, chaque argument et chaque

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -77,6 +78,17 @@ public class SectionRecallController {
     public RecallSkip skip(@AuthenticationPrincipal String userId, @PathVariable String courseId,
                            @PathVariable int order, @RequestBody(required = false) RecallSkipRequest request) {
         return service.skip(userId, courseId, order, request);
+    }
+
+    /**
+     * Story #139 : corrections (bonne réponse, explication) des questions {@code ids} (séparées par des virgules)
+     * déjà répondues, dans la langue de la requête ; rien n'est écrit.
+     */
+    @GetMapping("/api/courses/{courseId}/sections/{order}/recall/corrections")
+    public RecallCorrections corrections(@AuthenticationPrincipal String userId, @PathVariable String courseId,
+                                         @PathVariable int order,
+                                         @RequestParam(required = false) java.util.List<String> ids) {
+        return service.corrections(userId, courseId, order, ids);
     }
 
     /** Story #28 : statistiques des mini-quiz du cours pour l'apprenant. */

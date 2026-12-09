@@ -222,6 +222,34 @@ public class SectionRecallService {
                 q.servedExplanation(), review, hidden);
     }
 
+    /** Story #139 : nombre maximal de questions demandées par {@link #corrections}. */
+    public static final int MAX_CORRECTIONS = 20;
+
+    /**
+     * Story #139 : textes des corrections des questions {@code questionIds} déjà répondues par l'apprenant dans la
+     * section, dans la langue de la requête (après un changement de langue). Mêmes 403/404 que le quiz ; 400
+     * {@code errors.ids} si la liste est vide ou dépasse {@link #MAX_CORRECTIONS} ; question inconnue ou jamais
+     * répondue : omise. 2 lectures (banque, réponses), aucune écriture.
+     */
+    public RecallCorrections corrections(String userId, String courseId, int order, List<String> questionIds) {
+        List<String> ids = questionIds == null ? List.of()
+                : questionIds.stream().filter(id -> id != null && !id.isBlank()).map(String::strip).distinct().toList();
+        if (ids.isEmpty() || ids.size() > MAX_CORRECTIONS) {
+            throw new InvalidRecallAnswerException("ids");
+        }
+        requireSection(userId, courseId, order);
+        java.util.Set<String> answered = new java.util.HashSet<>();
+        answers.findByUserIdAndCourseIdAndSection(userId, courseId, order).forEach(a -> answered.add(a.questionId()));
+        Map<String, Question> byId = new HashMap<>();
+        candidates(courseId, order).forEach(q -> byId.put(q.id(), q));
+        List<RecallCorrections.Correction> corrections = ids.stream()
+                .filter(answered::contains).map(byId::get).filter(java.util.Objects::nonNull)
+                .map(q -> new RecallCorrections.Correction(q.id(), q.expectedAnswer(), q.servedExpectedLabel(),
+                        q.servedExplanation()))
+                .toList();
+        return new RecallCorrections(courseId, order, corrections);
+    }
+
     /** Contrôle d'accès au cours puis existence de la section ; renvoie son titre. */
     private String requireSection(String userId, String courseId, int order) {
         CourseService.requireAccessible(roadmaps.roadmapForCourse(userId, courseId), courseId);

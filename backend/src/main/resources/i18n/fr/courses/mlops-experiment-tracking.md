@@ -10,9 +10,9 @@
 ## Pourquoi la reproductibilité compte
 
 Un modèle (model) d'apprentissage automatique (machine learning) est le produit de trois choses : le **code**, les
-**données** et la **configuration** (hyperparamètres (hyperparameters), graines aléatoires, versions des bibliothèques
+**données** et la **configuration** (hyperparamètres (hyperparameters), graines aléatoires (random seeds), versions des bibliothèques
 (libraries)). Changez l'une d'elles et vous risquez d'obtenir un modèle différent. Sans discipline, les équipes s'y
-perdent vite : « Quel jeu de données avons-nous utilisé pour le modèle en production ? Pourquoi l'exécution de la semaine
+perdent vite : « Quel jeu de données avons-nous utilisé pour le modèle en production ? Pourquoi l'exécution (run) de la semaine
 dernière était-elle meilleure ? »
 
 La **reproductibilité (reproducibility)** signifie que n'importe qui dans l'équipe peut reconstruire un modèle donné, ou du
@@ -21,10 +21,10 @@ moins expliquer exactement comment il a été construit. Elle apporte des béné
 - **Débogage** : quand la qualité baisse, vous pouvez comparer l'exécution actuelle avec une exécution connue comme bonne.
 - **Collaboration** : vos collègues peuvent relancer et prolonger votre travail sans deviner.
 - **Auditabilité** : les domaines réglementés exigent souvent de prouver quelles données ont entraîné quel modèle.
-- **Rapidité** : vous cessez de refaire des expériences déjà menées.
+- **Rapidité** : vous cessez de refaire des expériences (experiments) déjà menées.
 
 L'objectif de ce cours est de placer chaque ingrédient d'un modèle sous gestion de versions et d'enregistrer chaque
-exécution d'entraînement comme une **expérience (experiment)** consultable. Voyez-le comme l'application des habitudes du
+exécution d'entraînement comme une **expérience** consultable. Voyez-le comme l'application des habitudes du
 génie logiciel (Git, relectures, livraisons) à tout le cycle de vie du ML, et pas seulement au code.
 
 ### Key takeaways
@@ -58,7 +58,7 @@ dvc push                        # uploads the data to remote storage
 
 La **configuration** doit vivre dans des fichiers, pas dans la mémoire de quelqu'un. Gardez les hyperparamètres dans un
 fichier YAML commité à côté du code, figez les dépendances (`requirements.txt` avec des versions exactes, ou un fichier
-de verrouillage) et fixez explicitement les **graines aléatoires (random seeds)**.
+de verrouillage) et fixez explicitement les **graines aléatoires**.
 
 ```yaml
 model: gradient_boosting
@@ -83,7 +83,7 @@ Un **outil de suivi des expériences (experiment tracking)** enregistre chaque e
 ses métriques, ses artefacts et son contexte. Parmi les options open source et hébergées les plus répandues figurent
 MLflow, Weights & Biases et Neptune ; les concepts sont les mêmes d'un outil à l'autre.
 
-Pour chaque **exécution (run)**, on journalise généralement :
+Pour chaque **exécution**, on journalise généralement :
 
 - **Les paramètres** : taux d'apprentissage (learning rate), type de modèle, version du jeu de données, commit Git.
 - **Les métriques** : perte et exactitude par époque (epoch), scores de validation finaux.

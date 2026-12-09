@@ -4,6 +4,12 @@
 # parenthèses, « réseau de neurones (neural network) » ; les suivantes, jamais.
 # Format : formes françaises séparées par | = formes anglaises séparées par | (pluriel régulier en s/x accepté).
 # Un terme identique dans les deux langues (module, instance, script…) n'a pas sa place ici.
+# Story #139 : la règle vaut AUSSI, dans sa leçon, pour tout terme annoté en gras par le traducteur
+# « **terme (english term)** » dont le terme anglais figure dans la leçon anglaise (récolte automatique) : ce
+# glossaire ne liste que les termes à vérifier dans TOUTES les leçons. Une ligne « !français = anglais » exclut une
+# annotation de la récolte (mot courant employé ailleurs dans la leçon dans un autre sens).
+!statistique = statistic
+!enregistrée = registered
 apprentissage automatique = machine learning
 apprentissage profond = deep learning
 apprentissage supervisé = supervised learning
