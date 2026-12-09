@@ -236,3 +236,62 @@ test('switching language mid-lesson reloads the text at the same section, code u
   await expect(title).toHaveText('Virtual environments and pip')
   await context.close()
 })
+
+// Story #130 : examen dont la variante française est livrée (python-oop-and-modules). Énoncés en français, langue
+// changée AVANT l'envoi : mêmes questions (identifiants), réponses conservées, aucun nouveau tirage ; puis correction
+// relue dans l'autre langue avec le même score. Projets desktop et mobile.
+const OOP = 'python-oop-and-modules'
+const OOP_SECTIONS = readFileSync(join(ROOT, 'backend', 'src', 'main', 'resources', 'courses', `${OOP}.md`), 'utf8')
+  .split('\n').filter((l) => /^## /.test(l)).length
+const FR_EXAM = JSON.parse(readFileSync(join(ROOT, 'backend', 'src', 'main', 'resources', 'i18n', 'fr', 'exams', `${OOP}.json`), 'utf8'))
+
+test('switching language mid-exam keeps the same questions, answers and score', async ({ browser, baseURL }, testInfo) => {
+  test.setTimeout(120_000)
+  const context = await browser.newContext({
+    baseURL, ignoreHTTPSErrors: true, locale: 'fr-FR', viewport: testInfo.project.use.viewport
+  })
+  await context.addInitScript(() => localStorage.setItem('learnai.locale', 'fr'))
+  const page = await context.newPage()
+  const email = await registerAccount(page.request)
+  await logIn(page, email)
+  // toutes les sections lues (condition d'accès à l'examen, story #22)
+  const csrf = await (await page.request.get('api/auth/csrf')).json()
+  for (let n = 1; n <= OOP_SECTIONS; n++) {
+    const saved = await page.request.put(`api/progress/${OOP}`, { data: { section: n }, headers: { [csrf.headerName]: csrf.token } })
+    expect(saved.ok()).toBeTruthy()
+  }
+
+  await page.goto(`courses/${OOP}/exam`)
+  const slides = page.locator('[data-test^="exam-slide-"]')
+  await expect(slides.first()).toBeVisible({ timeout: 15_000 })
+  const firstPrompt = page.locator('[data-test="exam-slide-1"] legend .inline-text')
+  await expect(firstPrompt).toHaveAttribute('lang', 'fr')
+  const frPrompts = new Set(FR_EXAM.questions.map((q) => q.prompt.replace(/`/g, '')))
+  expect(frPrompts.has((await firstPrompt.textContent()).trim())).toBeTruthy()
+  await expect(page.locator('[data-test="content-fallback"]')).toHaveCount(0)
+  const ids = await page.locator('fieldset[data-test^="question-"]').evaluateAll((els) => els.map((e) => e.dataset.test))
+
+  const count = await slides.count()
+  for (let i = 1; i <= count; i++) {
+    const slide = page.locator(`[data-test="exam-slide-${i}"]`)
+    const radio = slide.locator('input[type="radio"]').first()
+    if (await radio.count()) await radio.check()
+    else await slide.locator('input.exam-answer').fill('réseau')
+    if (i < count) await page.locator('[data-test="exam-next"]').click()
+  }
+
+  await page.locator('[data-test="language-en"]').click()
+  await expect(firstPrompt).toHaveAttribute('lang', 'en')
+  expect(await page.locator('fieldset[data-test^="question-"]').evaluateAll((els) => els.map((e) => e.dataset.test))).toEqual(ids)
+  expect(await page.locator('input[type="radio"]:checked').count()).toBeGreaterThan(0)
+  await expect(page.locator('[data-test="exam-reloaded"]')).toHaveCount(0)
+  await page.locator('[data-test="exam-submit"]').click()
+  await expect(page.locator('[data-test="exam-result"]')).toBeVisible()
+  const score = await page.locator('[data-test="exam-score"]').textContent()
+
+  await page.locator('[data-test="language-fr"]').click()
+  await expect(page.locator('[data-test^="explanation-"] .inline-text').first()).toHaveAttribute('lang', 'fr')
+  expect((await page.locator('[data-test="exam-score"]').textContent()).replace(/\D+/g, ' ').trim())
+    .toBe(score.replace(/\D+/g, ' ').trim())
+  await context.close()
+})

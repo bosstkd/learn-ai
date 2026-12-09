@@ -1,6 +1,7 @@
 <template>
   <fieldset class="exam-question" :data-test="`question-${question.id}`" :disabled="disabled">
-    <legend>{{ number }}. <InlineText :text="question.prompt" /></legend>
+    <legend>{{ number }}. <InlineText :text="question.prompt" :lang="contentLang(localization, `question:${question.id}.prompt`)" /></legend>
+    <ContentFallbackNotice :localization="localization" :field="[`question:${question.id}.prompt`, `question:${question.id}.options`]" />
     <label class="exam-short-answer">
       <span class="hint">{{ t('exam.shortAnswerLabel') }}</span>
       <input
@@ -16,7 +17,7 @@
         @input="$emit('update:modelValue', $event.target.value)"
       />
     </label>
-    <ExamCorrection v-if="correction" :question="question" :correction="correction" :course-id="courseId" />
+    <ExamCorrection v-if="correction" :question="question" :correction="correction" :course-id="courseId" :localization="correctionLocalization" />
   </fieldset>
 </template>
 
@@ -27,6 +28,8 @@ import { computed } from 'vue'
 import { t } from '../i18n'
 import '../examMessages'
 import InlineText from './InlineText.vue'
+import ContentFallbackNotice from './ContentFallbackNotice.vue'
+import { contentLang } from '../contentLanguage'
 import ExamCorrection from './ExamCorrection.vue'
 
 const props = defineProps({
@@ -37,7 +40,10 @@ const props = defineProps({
   correction: { type: Object, default: null },
   disabled: { type: Boolean, default: false },
   // Cours de l'examen : lien de la correction vers la section à relire (story #39).
-  courseId: { type: String, default: '' }
+  courseId: { type: String, default: '' },
+  // Story #130 : rapport de langue de l'examen (énoncés, options) et de la correction (explications)
+  localization: { type: Object, default: null },
+  correctionLocalization: { type: Object, default: null }
 })
 defineEmits(['update:modelValue'])
 

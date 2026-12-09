@@ -1,7 +1,7 @@
 // Story #129 : écrans de contenu en FRANÇAIS (textes plus longs que l'anglais) dans un VRAI navigateur, sur
 // ordinateur (1280 px) et téléphone (360 px) : leçon (section, points clés, mention de repli, bloc de code et bouton
 // Copier), récapitulatif des points clés, roadmap (titres et descriptions des modules) et questionnaire de
-// positionnement. Aucun débordement horizontal, aucun élément visible hors de l'écran (sauf zone qui défile, comme
+// positionnement, examen et sa correction (story #130). Aucun débordement horizontal, aucun élément visible hors de l'écran (sauf zone qui défile, comme
 // un bloc de code), mention « Contenu disponible en anglais uniquement » visible en entier, bouton Copier toujours
 // dans le coin du bloc. Avec CAPTURES : bilingual-<écran>-<largeur>.png.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -69,8 +69,37 @@ function frenchQuestionnaire() {
   return q
 }
 
-function api(url) {
+// Story #130 : examen et correction en français (question 2 servie en anglais : mention de repli).
+const EXAM_CODE = '```python\nprint(len(["une", "liste", "de", "mots", "assez", "longue", "pour", "déborder", "d’un", "téléphone"]))\n```'
+function frenchExam() {
+  return {
+    courseId: 'python-basics', courseTitle: 'Modules, paquets et programmation orientée objet', passThresholdPercent: 80, questionBankSize: 15,
+    localization: report(['question:q2.prompt', 'question:q2.explanation']),
+    questions: [
+      { id: 'q1', type: 'CHOICE', prompt: 'Quelle commande recrée l’environnement d’un collègue à partir de `requirements.txt` ?', options: [{ id: 'a', label: '`pip install -r requirements.txt`' }, { id: 'b', label: 'Isoler les paquets d’un projet de ceux des autres projets de la même machine' }] },
+      { id: 'q2', type: 'TRUE_FALSE', prompt: 'A subclass cannot replace a method that it inherits from its parent class.', options: [{ id: 'true', label: 'Vrai' }, { id: 'false', label: 'Faux' }] },
+      { id: 's1', type: 'SHORT_ANSWER', prompt: 'Comment appelle-t-on une instance créée à partir d’une classe, comme un biscuit découpé à l’emporte-pièce ?', options: [], maxAnswerLength: 200 }
+    ]
+  }
+}
+function frenchExamResult() {
+  return {
+    courseId: 'python-basics', correct: 2, total: 3, scorePercent: 66, passThresholdPercent: 80, passed: false,
+    localization: report(['question:q2.explanation']),
+    corrections: [
+      { questionId: 'q1', answer: 'a', correctOptionId: 'a', expectedAnswer: null, correct: true, explanation: `L’option \`-r\` demande à pip de lire la liste des paquets dans le fichier.\n\n${EXAM_CODE}`, section: { order: 1, title: 'Environnements virtuels et pip', confirmed: true } },
+      { questionId: 'q2', answer: 'true', correctOptionId: 'false', expectedAnswer: null, correct: false, explanation: 'Defining a method with the same name in the subclass overrides the inherited one.', section: { order: 3, title: 'Classes, héritage et redéfinition de méthodes', confirmed: false } },
+      { questionId: 's1', answer: 'objet', correctOptionId: null, expectedAnswer: 'objet', correct: true, explanation: 'La classe décrit la forme, et chaque objet est une instance concrète.', section: null }
+    ],
+    validation: null,
+    history: { attempts: 1, passedAttempts: 0, retryAvailableAt: null, retryDelaySeconds: 1800 }
+  }
+}
+
+function api(url, options = {}) {
   const path = String(url)
+  if (path.endsWith('/api/exams/python-basics/attempts') && options.method === 'POST') return jsonResponse(200, frenchExamResult())
+  if (path.includes('/api/exams/python-basics')) return jsonResponse(200, frenchExam())
   if (path.includes('/recall')) return jsonResponse(404, { code: 'RECALL_NOT_FOUND', errors: {} })
   if (path.includes('/view')) return jsonResponse(204, null)
   if (path.includes('/api/progress/')) return jsonResponse(200, { courseId: 'python-basics', status: 'IN_PROGRESS', started: false, lastSection: 1, readSections: [1, 2, 3], totalSections: 3, allSectionsRead: true })
@@ -182,6 +211,34 @@ describe.each(WIDTHS)('French content layout at %i px (story #129)', (width) => 
     await vi.waitFor(() => expect(root.querySelector('[data-test="step-python"]')).not.toBeNull(), { timeout: 10000 })
     expect(root.querySelector('[data-test="step-machine-learning"] [data-test="content-fallback"]')).not.toBeNull()
     await expectNoOverflow(root, 'roadmap', width)
+  })
+
+  it('exam then its explained correction (story #130)', async () => {
+    const root = await open('/courses/python-basics/exam', width)
+    await vi.waitFor(() => expect(root.querySelector('[data-test="question-q1"]')).not.toBeNull(), { timeout: 10000 })
+    expect(root.querySelector('[data-test="question-q1"] legend .inline-text').getAttribute('lang')).toBe('fr')
+    await expectNoOverflow(root, 'exam', width)
+    root.querySelector('[data-test="option-q1-a"]').click()
+    root.querySelector('[data-test="exam-goto-2"]').click()
+    await flushPromises()
+    const notice = root.querySelector('[data-test="question-q2"] [data-test="content-fallback"]')
+    expect(notice.textContent).toBe('Contenu disponible en anglais uniquement')
+    expect(notice.getBoundingClientRect().width).toBeGreaterThan(0)
+    await expectNoOverflow(root, 'exam-fallback', width)
+    root.querySelector('[data-test="option-q2-true"]').click()
+    const input = root.querySelector('[data-test="answer-s1"]')
+    input.value = 'objet'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    root.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }))
+    await vi.waitFor(() => expect(root.querySelector('[data-test="exam-result"]')).not.toBeNull(), { timeout: 10000 })
+    await vi.waitFor(() => expect(root.querySelector('[data-test="explanation-q1"] [data-test="code-copy"]')).not.toBeNull())
+    expect(root.querySelector('[data-test="correction-q2"] [data-test="content-fallback"]')).not.toBeNull()
+    const block = root.querySelector('[data-test="explanation-q1"] [data-test="code-block"]').getBoundingClientRect()
+    const button = root.querySelector('[data-test="explanation-q1"] [data-test="code-copy"]').getBoundingClientRect()
+    expect(Math.abs(block.right - button.right)).toBeLessThanOrEqual(16)
+    expect(button.right).toBeLessThanOrEqual(window.innerWidth)
+    await expectNoOverflow(root, 'exam-correction', width)
   })
 
   it('placement questionnaire', async () => {

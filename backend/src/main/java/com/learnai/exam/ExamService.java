@@ -150,6 +150,33 @@ public class ExamService {
                 history, exam.questions().size(), repeated, recalled);
     }
 
+    /**
+     * Story #130 : textes du tirage EN COURS dans la langue du contenu de la requête, SANS nouveau tirage (langue
+     * changée entre le chargement et l'envoi) : mêmes identifiants, questions dans l'ordre du tirage, options dans
+     * l'ordre du fichier (le client garde son ordre et ne remplace que les textes). Rien écrit ; le score ne dépend
+     * que des identifiants. Mêmes 403/404 que l'examen ; 409 {@link StaleExamException} sans tirage en cours.
+     */
+    public ExamResponse currentDraw(String userId, String courseId) {
+        RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
+        CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap.current(), courseId);
+        ExamDefinition exam = bank.find(courseId).orElseThrow(ExamNotFoundException::new);
+        ExamDraw drawn = draws.findById(ExamDraw.key(userId, courseId)).orElseThrow(StaleExamException::new);
+        Map<String, ExamDefinition.Question> byId = new HashMap<>();
+        exam.questions().forEach(q -> byId.put(q.id(), q));
+        List<ExamResponse.QuestionView> questions = new ArrayList<>();
+        for (String id : drawn.questionIds()) {
+            ExamDefinition.Question q = byId.get(id);
+            if (q == null) {
+                throw new StaleExamException();
+            }
+            questions.add(ExamResponse.QuestionView.of(q, q.options()));
+        }
+        ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
+                clock.instant(), retryDelay);
+        return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT, questions, history,
+                exam.questions().size());
+    }
+
     /** Historique des tentatives ; 429 si la dernière est un échec trop récent (story #23). */
     private ExamHistory requireRetryAllowed(List<ExamAttempt> previous, Instant now) {
         ExamHistory history = ExamHistory.of(previous, now, retryDelay);

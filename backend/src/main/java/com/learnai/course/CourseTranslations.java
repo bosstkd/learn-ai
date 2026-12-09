@@ -56,10 +56,13 @@ public final class CourseTranslations {
     }
 
     /** Blocs de code délimités d'un Markdown (ligne d'ouverture comprise), dans l'ordre (pur). */
-    static List<String> codeBlocks(String markdown) {
+    public static List<String> codeBlocks(String markdown) {
         List<String> blocks = new ArrayList<>();
         StringBuilder current = null;
         String fence = null;
+        if (markdown == null) {
+            return blocks;
+        }
         for (String line : markdown.replace("\r\n", "\n").split("\n", -1)) {
             String trimmed = line.strip();
             if (fence == null && (trimmed.startsWith("```") || trimmed.startsWith("~~~"))) {

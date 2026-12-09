@@ -1,6 +1,7 @@
 package com.learnai.exam;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.course.CourseTranslations;
 import com.learnai.i18n.TranslationConsistency;
 import com.learnai.i18n.TranslationConsistency.QuestionShape;
 import com.learnai.i18n.TranslationConsistency.Report;
@@ -68,6 +69,9 @@ public final class ExamTranslations {
         for (ExamDefinition.Question q : questions) {
             TranslationConsistency.compare(scope + "/" + q.id(), shape(q), shapeOfTranslation(q, q.fr()), errors,
                     missing);
+            if (q.fr() != null) {
+                errors.addAll(codeDifferences(scope + "/" + q.id(), q, q.fr().prompt(), q.fr().explanation()));
+            }
         }
         return new Report(errors, missing);
     }
@@ -88,12 +92,34 @@ public final class ExamTranslations {
         }
         Map<String, ExamDefinition.Question> byId = new HashMap<>();
         french.forEach(q -> byId.put(q.id(), q));
+        List<String> codeErrors = new ArrayList<>();
+        english.forEach(q -> codeErrors.addAll(codeDifferences(scope + "/" + q.id(), q, byId.get(q.id()).prompt(),
+                byId.get(q.id()).explanation())));
+        new Report(codeErrors, List.of()).requireConsistent();
         List<ExamDefinition.Question> merged = english.stream().map(q -> {
             ExamDefinition.Question f = byId.get(q.id());
             return q.withFr(new ExamDefinition.Translation(f.prompt(),
                     q.isTrueFalse() ? List.of() : f.options(), f.explanation(), f.acceptedAnswers()));
         }).toList();
         return new Merged(merged, report);
+    }
+
+    /**
+     * Story #130 : le CODE d'une question est le même dans les deux langues (blocs délimités de l'énoncé et de
+     * l'explication ; le bouton Copier copie le même texte octet pour octet). Texte français absent = rien comparé.
+     */
+    static List<String> codeDifferences(String key, ExamDefinition.Question en, String frPrompt,
+                                        String frExplanation) {
+        List<String> errors = new ArrayList<>();
+        if (frPrompt != null && !frPrompt.isBlank()
+                && !CourseTranslations.codeBlocks(en.prompt()).equals(CourseTranslations.codeBlocks(frPrompt))) {
+            errors.add(key + ": code blocks of the prompt differ between English and French");
+        }
+        if (frExplanation != null && !frExplanation.isBlank()
+                && !CourseTranslations.codeBlocks(en.explanation()).equals(CourseTranslations.codeBlocks(frExplanation))) {
+            errors.add(key + ": code blocks of the explanation differ between English and French");
+        }
+        return errors;
     }
 
     /** Questions avec leur variante, et rapport (manquants). */

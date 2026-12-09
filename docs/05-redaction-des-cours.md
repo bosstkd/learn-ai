@@ -38,7 +38,7 @@ Une question vrai/faux est une **affirmation** (terminée par un point, jamais p
 
 Règles vrai/faux : affirmation sans ambiguïté ni piège de formulation, qui ne donne pas la réponse d'une autre question de la banque (elles peuvent être tirées ensemble) ; dans chaque examen, au moins une affirmation vraie et une fausse si la banque en a deux ou plus (contrôlé par `ExamQualityTest`) ; l'explication dit pourquoi, surtout pour une affirmation fausse.
 
-Règles réponse courte : la réponse attendue tient en 1 à 3 mots et est enseignée par le cours ; l'énoncé n'admet qu'une réponse et ne la contient pas (contrôlé) ; la première réponse acceptée est celle montrée après la correction ; les variantes réelles (abréviation, forme longue, pluriel) sont listées, au plus 40 caractères chacune. Inutile de lister les variantes de casse, de guillemets, d'accents graves, de point final, de `()` final ou de trait d'union entre lettres : la comparaison les ignore (`ExamDefinition.normalizeAnswer`). Les réponses acceptées ne sont pas contrôlées par LanguageTool (ce sont des termes) ; l'énoncé et l'explication le sont.
+Règles réponse courte : la réponse attendue tient en 1 à 3 mots et est enseignée par le cours ; l'énoncé n'admet qu'une réponse et ne la contient pas (contrôlé) ; la première réponse acceptée est celle montrée après la correction ; les variantes réelles (abréviation, forme longue, pluriel) sont listées, au plus 40 caractères chacune. Inutile de lister les variantes de casse, d'accents (« réseau » = « reseau »), de guillemets, d'accents graves, de point final, de `()` final ou de trait d'union entre lettres : la comparaison les ignore (`ExamDefinition.normalizeAnswer`). Les réponses acceptées ne sont pas contrôlées par LanguageTool (ce sont des termes) ; l'énoncé et l'explication le sont.
 
 ## Questions de rappel de fin de section
 
@@ -120,7 +120,7 @@ Le contenu de référence est l'anglais. Une variante française se dépose sous
 
 - `roadmap/<roadmapId>.json` : `{id, title, description, steps: [{id, title, description, courses: [{id, title, summary}]}]}` (seuls les textes sont lus ; les identifiants doivent exister en anglais, un élément absent reste en anglais) ;
 - `courses/<courseId>.md` : le cours entier traduit, avec les MÊMES titres de blocs `### Lesson summary` et `### Key takeaways` (reconnus par le découpage), le même nombre de sections, de points clés par section et de points du résumé, et les MÊMES blocs de code ;
-- `exams/<courseId>.json`, `recall/<courseId>.json` : toutes les questions, mêmes identifiants, mêmes types, mêmes identifiants de choix et même `correctOptionId` ; textes traduits (`prompt`, `options[].label`, `explanation`), `acceptedAnswers` non vide pour une réponse courte (réponses françaises acceptées en plus des anglaises) ; un texte omis reste en anglais ;
+- `exams/<courseId>.json`, `recall/<courseId>.json` : toutes les questions, mêmes identifiants, mêmes types, mêmes identifiants de choix et même `correctOptionId` ; textes traduits (`prompt`, `options[].label`, `explanation`), `acceptedAnswers` non vide pour une réponse courte (réponses françaises acceptées en plus des anglaises, inutile de lister les variantes sans accents : la comparaison ignore casse et accents) ; un texte omis reste en anglais ; un bloc de code d'un énoncé ou d'une explication est STRICTEMENT identique à l'anglais (sinon démarrage refusé) ;
 - `flashcards/<courseId>.json` : mêmes identifiants de cartes ;
 - `placement/<roadmapId>.json` : mêmes questions, choix et bonnes réponses, mêmes thèmes et niveaux.
 
@@ -132,7 +132,7 @@ Règles de rédaction d'une leçon française (`courses/<courseId>.md`) :
 - chaque terme technique de l'IA est suivi du terme anglais entre parenthèses à sa PREMIÈRE occurrence dans le corps de la leçon, et seulement là : « un réseau de neurones (neural network) … les réseaux de neurones ». Les termes contrôlés sont ceux du glossaire `backend/src/main/resources/i18n/glossary-fr.txt` (une ligne `forme française|autre forme = terme anglais|autre forme`, pluriel régulier en s/x accepté) : complétez-le quand une leçon introduit un nouveau terme. Le contrôle (`TechnicalTermsTest`) ignore les titres, le code, le code en ligne et le résumé de leçon du préambule ; une parenthèse peut passer à la ligne ;
 - un terme identique dans les deux langues (module, instance, script) n'a pas besoin de parenthèse.
 
-Variantes livrées : roadmap `ai-engineer`, questionnaire de positionnement `ai-engineer`, cours `python-oop-and-modules`.
+Variantes livrées : roadmap `ai-engineer`, questionnaire de positionnement `ai-engineer`, cours `python-oop-and-modules` et son examen.
 
 ## Contrôles automatiques
 

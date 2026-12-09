@@ -291,9 +291,10 @@ public record ExamDefinition(String courseId, List<Question> questions) {
     private static final Pattern WRAPPING = Pattern.compile("^[`'\"\u2018\u2019\u201C\u201D]+|[`'\"\u2018\u2019\u201C\u201D]+$");
     private static final Pattern INNER_HYPHEN = Pattern.compile("(?<=\\p{L})-(?=\\p{L})");
     private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
 
     /**
-     * Forme comparée d'une réponse courte (fonction pure) : NFKC, minuscules, espaces de début/fin, guillemets ou
+     * Forme comparée d'une réponse courte (fonction pure) : NFKC, accents retirés (NFD, story #130), minuscules, espaces de début/fin, guillemets ou
      * accents graves englobants, point final et {@code ()} final ignorés, trait d'union entre lettres = espace,
      * espaces multiples réduits. {@code "`len()`."} et {@code "LEN"} sont équivalents.
      */
@@ -301,7 +302,10 @@ public record ExamDefinition(String courseId, List<Question> questions) {
         if (answer == null) {
             return "";
         }
-        String s = Normalizer.normalize(answer, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).strip();
+        // Story #130 : accents ignorés (NFD puis marques diacritiques retirées) : « réseau » = « reseau ».
+        String s = Normalizer.normalize(answer, Normalizer.Form.NFKC);
+        s = DIACRITICS.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("");
+        s = Normalizer.normalize(s, Normalizer.Form.NFC).toLowerCase(Locale.ROOT).strip();
         String previous;
         do {
             previous = s;

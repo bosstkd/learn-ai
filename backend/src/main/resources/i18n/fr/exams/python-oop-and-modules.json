@@ -1,0 +1,290 @@
+{
+  "courseId": "python-oop-and-modules",
+  "questions": [
+    {
+      "id": "venv",
+      "prompt": "À quoi sert un environnement virtuel ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Exécuter du code Python dans un navigateur web"
+        },
+        {
+          "id": "b",
+          "label": "Isoler les paquets d'un projet de ceux des autres"
+        },
+        {
+          "id": "c",
+          "label": "Accélérer l'interpréteur en compilant le code à l'avance"
+        },
+        {
+          "id": "d",
+          "label": "Chiffrer le code source avant de le partager"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chaque projet a son propre ensemble de paquets installés et de versions.",
+      "section": 2
+    },
+    {
+      "id": "init",
+      "prompt": "Quelle méthode initialise un nouvel objet d'une classe ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "__init__"
+        },
+        {
+          "id": "b",
+          "label": "__new_object__"
+        },
+        {
+          "id": "c",
+          "label": "start"
+        },
+        {
+          "id": "d",
+          "label": "constructor"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Python appelle __init__ juste après avoir créé l'objet.",
+      "section": 3
+    },
+    {
+      "id": "self",
+      "prompt": "À quoi self fait-il référence dans une méthode ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "À la classe elle-même"
+        },
+        {
+          "id": "b",
+          "label": "Au module où la classe est définie"
+        },
+        {
+          "id": "c",
+          "label": "À l'instance courante"
+        },
+        {
+          "id": "d",
+          "label": "À la classe parente"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "self est l'instance sur laquelle la méthode a été appelée.",
+      "section": 3
+    },
+    {
+      "id": "pip",
+      "prompt": "Quelle commande installe le paquet requests ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "python requests"
+        },
+        {
+          "id": "b",
+          "label": "pip install requests"
+        },
+        {
+          "id": "c",
+          "label": "import requests"
+        },
+        {
+          "id": "d",
+          "label": "python -m install requests"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "pip install télécharge et installe un paquet dans l'environnement actif.",
+      "section": 2
+    },
+    {
+      "id": "main-guard",
+      "prompt": "À quoi sert la garde `if __name__ == '__main__':` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le bloc ne s'exécute que lorsque le fichier est lancé directement"
+        },
+        {
+          "id": "b",
+          "label": "Le bloc ne s'exécute qu'au premier import du module"
+        },
+        {
+          "id": "c",
+          "label": "Elle désigne le fichier comme point d'entrée de son paquet"
+        },
+        {
+          "id": "d",
+          "label": "Elle rend les fonctions du fichier privées au module"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le code de premier niveau s'exécute à chaque import, et `__name__` vaut `'__main__'` seulement quand le fichier est exécuté comme un script.",
+      "section": 1
+    },
+    {
+      "id": "package",
+      "prompt": "Quel fichier transforme un dossier de modules en paquet dans l'organisation montrée par la leçon ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`setup.py`"
+        },
+        {
+          "id": "b",
+          "label": "`requirements.txt`"
+        },
+        {
+          "id": "c",
+          "label": "`main.py`"
+        },
+        {
+          "id": "d",
+          "label": "`__init__.py`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Un dossier qui contient un fichier `__init__.py` est un paquet, ce qui permet d'écrire des imports comme `from data.loaders import load_csv`.",
+      "section": 1
+    },
+    {
+      "id": "requirements",
+      "prompt": "Quelle commande recrée l'environnement d'un collègue à partir de `requirements.txt` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`pip freeze > requirements.txt`"
+        },
+        {
+          "id": "b",
+          "label": "`pip install requirements.txt`"
+        },
+        {
+          "id": "c",
+          "label": "`pip install -r requirements.txt`"
+        },
+        {
+          "id": "d",
+          "label": "`python -m venv requirements.txt`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'option `-r` demande à pip de lire la liste des paquets dans le fichier ; `pip freeze` ne fait qu'y écrire les versions actuelles.",
+      "section": 2
+    },
+    {
+      "id": "inheritance",
+      "prompt": "Si `class Classifier(Model)` ne définit que `predict`, que reçoit une instance de `Classifier` de `Model` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Rien, elle doit redéfinir chaque méthode"
+        },
+        {
+          "id": "b",
+          "label": "Ses méthodes `__init__` et `train`"
+        },
+        {
+          "id": "c",
+          "label": "Seulement les attributs, pas les méthodes"
+        },
+        {
+          "id": "d",
+          "label": "Seulement la méthode `__init__`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Une sous-classe hérite de toutes les méthodes de sa classe parente et peut en ajouter ou en redéfinir, comme les réseaux PyTorch réutilisent `torch.nn.Module`.",
+      "section": 3
+    },
+    {
+      "id": "pip-freeze",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle commande `pip` liste les versions exactes des paquets installés pour pouvoir les enregistrer dans `requirements.txt` ?",
+      "acceptedAnswers": [
+        "pip freeze",
+        "freeze"
+      ],
+      "explanation": "`pip freeze > requirements.txt` enregistre les versions précises, et un collègue les rétablit avec `pip install -r requirements.txt`.",
+      "section": 2
+    },
+    {
+      "id": "torch-module",
+      "type": "SHORT_ANSWER",
+      "prompt": "De quelle classe de `torch.nn` vos réseaux PyTorch héritent-ils ?",
+      "acceptedAnswers": [
+        "torch.nn.Module",
+        "nn.Module",
+        "Module"
+      ],
+      "explanation": "Les réseaux PyTorch sont des sous-classes de `torch.nn.Module`, le même principe d'héritage que `Classifier(Model)` dans la leçon.",
+      "section": 3
+    },
+    {
+      "id": "tf-module-file",
+      "type": "TRUE_FALSE",
+      "prompt": "Un module Python est simplement un fichier `.py` que d'autre code peut importer.",
+      "correctOptionId": "true",
+      "explanation": "Tout fichier `.py` est un module : `import utils` charge `utils.py`, et un dossier de modules peut être regroupé en paquet.",
+      "section": 1
+    },
+    {
+      "id": "tf-no-override",
+      "type": "TRUE_FALSE",
+      "prompt": "Une sous-classe ne peut pas remplacer une méthode héritée de sa classe parente.",
+      "correctOptionId": "false",
+      "explanation": "Définir dans la sous-classe une méthode du même nom redéfinit la méthode héritée : c'est ainsi que l'héritage spécialise un comportement.",
+      "section": 3
+    },
+    {
+      "id": "venv-create",
+      "prompt": "Quelle commande crée un environnement virtuel dans un dossier `.venv` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`python -m venv .venv`"
+        },
+        {
+          "id": "b",
+          "label": "`pip install venv`"
+        },
+        {
+          "id": "c",
+          "label": "`pip freeze > .venv`"
+        },
+        {
+          "id": "d",
+          "label": "`git init .venv && git add .venv`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "`python -m venv .venv` crée un environnement isolé pour le projet ; activez-le avant d'installer des paquets.",
+      "section": 2
+    },
+    {
+      "id": "tf-commit-venv",
+      "type": "TRUE_FALSE",
+      "prompt": "Le dossier `.venv` doit être enregistré dans le gestionnaire de versions avec le code.",
+      "correctOptionId": "false",
+      "explanation": "Enregistrez plutôt `requirements.txt` ou `pyproject.toml` : chaque collègue reconstruit son propre environnement à partir de ce fichier.",
+      "section": 2
+    },
+    {
+      "id": "object",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on une instance créée à partir d'une classe, comme un biscuit découpé à l'emporte-pièce ?",
+      "acceptedAnswers": [
+        "objet",
+        "un objet",
+        "instance",
+        "une instance"
+      ],
+      "explanation": "La classe décrit la forme, et chaque objet est une instance concrète avec ses propres valeurs d'attributs.",
+      "section": 3
+    }
+  ]
+}

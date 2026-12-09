@@ -363,6 +363,14 @@ export function getExam(courseId) {
 }
 
 /**
+ * Story #130 : textes du tirage EN COURS dans la langue affichée (langue changée avant l'envoi), sans nouveau tirage :
+ * mêmes identifiants de questions et d'options. 409 s'il n'y a plus de tirage.
+ */
+export function getExamDraw(courseId) {
+  return request(`exams/${encodeURIComponent(courseId)}/draw`, { method: 'GET' })
+}
+
+/**
  * Envoie les réponses ({questionId: optionId ou texte de la réponse courte}) ; renvoie {correct, total,
  * scorePercent, passed, corrections, validation, history} (corrections : {questionId, answer, correctOptionId,
  * expectedAnswer, correct, explanation} ; validation = {stepValidated, unlockedSteps} si l'examen est réussi, sinon

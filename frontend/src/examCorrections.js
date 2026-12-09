@@ -15,10 +15,13 @@ function storage() {
   }
 }
 
-/** Enregistre {exam, answers, result} de la tentative qui vient d'être corrigée (stockage plein => ignoré). */
-export function saveCorrection(userId, courseId, { exam, answers, result }) {
+/**
+ * Enregistre {exam, answers, result} de la tentative qui vient d'être corrigée (stockage plein => ignoré) ; story
+ * #130 : `language` = langue de contenu des textes enregistrés (réaffichés tels quels seulement dans cette langue).
+ */
+export function saveCorrection(userId, courseId, { exam, answers, result, language = null }) {
   try {
-    storage()?.setItem(keyOf(userId, courseId), JSON.stringify({ exam, answers, result }))
+    storage()?.setItem(keyOf(userId, courseId), JSON.stringify({ exam, answers, result, language }))
   } catch {
     // Stockage indisponible ou plein : la correction reste affichée, seul le retour depuis le cours est perdu.
   }
@@ -31,7 +34,9 @@ export function readCorrection(userId, courseId) {
     if (!raw) return null
     const saved = JSON.parse(raw)
     if (!saved?.exam?.questions || !Array.isArray(saved?.result?.corrections)) return null
-    return { exam: saved.exam, answers: saved.answers ?? {}, result: saved.result }
+    const restored = { exam: saved.exam, answers: saved.answers ?? {}, result: saved.result }
+    if (saved.language) restored.language = saved.language
+    return restored
   } catch {
     return null
   }

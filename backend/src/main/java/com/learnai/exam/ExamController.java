@@ -30,6 +30,15 @@ public class ExamController {
         return examService.exam(userId, courseId);
     }
 
+    /**
+     * Story #130 : textes du tirage en cours dans la langue du contenu (changement de langue avant l'envoi), sans
+     * nouveau tirage ; 409 s'il n'y a plus de tirage en cours.
+     */
+    @GetMapping("/api/exams/{courseId}/draw")
+    public ExamResponse currentDraw(@AuthenticationPrincipal String userId, @PathVariable String courseId) {
+        return examService.currentDraw(userId, courseId);
+    }
+
     /** Tentatives précédentes (10 dernières), statistiques et prochaine révision espacée ; 404 examen inconnu. */
     @GetMapping("/api/exams/{courseId}/attempts")
     public ExamHistory history(@AuthenticationPrincipal String userId, @PathVariable String courseId) {
