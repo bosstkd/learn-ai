@@ -31,16 +31,47 @@ public final class TechnicalTerms {
     public record Term(List<String> french, List<String> english) {
     }
 
-    private final List<Term> terms;
-    private final List<Term> excluded;
+    /**
+     * Story #143 : exclusion PROPRE À UNE LEÇON, ligne {@code !<courseId>: français = anglais} : le terme partagé
+     * (annoté en gras dans d'autres leçons) n'est pas imposé à la leçon {@code courseId}, qui emploie le terme
+     * anglais dans un autre sens. Sans effet sur la récolte ni sur les autres leçons.
+     */
+    public record LessonExclusion(String courseId, Term term) {
 
-    private TechnicalTerms(List<Term> terms) {
-        this(terms, List.of());
+        /** Ligne du glossaire qui la déclare. */
+        public String line() {
+            return "!" + courseId + ": " + String.join("|", term.french()) + " = " + String.join("|", term.english());
+        }
+
+        boolean covers(Term shared) {
+            return overlaps(term.english(), shared.english()) && overlaps(term.french(), shared.french());
+        }
+
+        private static boolean overlaps(List<String> a, List<String> b) {
+            return a.stream().anyMatch(x -> b.stream().anyMatch(y -> y.equalsIgnoreCase(x)));
+        }
     }
 
+    /** {@code !<courseId>: …} : identifiant de cours (slug) suivi de deux-points et d'une espace. */
+    private static final Pattern LESSON_SCOPE = Pattern.compile("^([a-z0-9]+(?:-[a-z0-9]+)*):\\s+");
+
+    private final List<Term> terms;
+    private final List<Term> excluded;
+    private final List<LessonExclusion> lessonExclusions;
+
     private TechnicalTerms(List<Term> terms, List<Term> excluded) {
+        this(terms, excluded, List.of());
+    }
+
+    private TechnicalTerms(List<Term> terms, List<Term> excluded, List<LessonExclusion> lessonExclusions) {
         this.terms = List.copyOf(terms);
         this.excluded = List.copyOf(excluded);
+        this.lessonExclusions = List.copyOf(lessonExclusions);
+    }
+
+    /** Lignes {@code !<courseId>: …} (story #143). */
+    public List<LessonExclusion> lessonExclusions() {
+        return lessonExclusions;
     }
 
     /** Lignes {@code !…} : annotations à ne pas récolter (story #139). */
@@ -56,14 +87,21 @@ public final class TechnicalTerms {
     public static TechnicalTerms parse(String glossary) {
         List<Term> terms = new ArrayList<>();
         List<Term> excluded = new ArrayList<>();
+        List<LessonExclusion> lessonExclusions = new ArrayList<>();
         for (String raw : glossary.split("\n")) {
             String line = raw.strip();
             if (line.isEmpty() || line.startsWith("#")) {
                 continue;
             }
             boolean exclusion = line.startsWith("!");
+            String scope = null;
             if (exclusion) {
                 line = line.substring(1).strip();
+                Matcher scoped = LESSON_SCOPE.matcher(line);
+                if (scoped.find()) {
+                    scope = scoped.group(1);
+                    line = line.substring(scoped.end());
+                }
             }
             int eq = line.indexOf(" = ");
             if (eq < 0) {
@@ -74,9 +112,14 @@ public final class TechnicalTerms {
             if (fr.isEmpty() || en.isEmpty()) {
                 throw new IllegalArgumentException("Glossary line without French or English term: " + line);
             }
-            (exclusion ? excluded : terms).add(new Term(fr, en));
+            Term term = new Term(fr, en);
+            if (scope != null) {
+                lessonExclusions.add(new LessonExclusion(scope, term));
+            } else {
+                (exclusion ? excluded : terms).add(term);
+            }
         }
-        return new TechnicalTerms(terms, excluded);
+        return new TechnicalTerms(terms, excluded, lessonExclusions);
     }
 
     private static List<String> forms(String part) {
@@ -174,6 +217,11 @@ public final class TechnicalTerms {
      * le terme anglais figure dans SA leçon anglaise (un terme récolté vaut pour toute leçon qui l'emploie ; à
      * terme français différent, l'annotation de la leçon l'emporte) ; enfin toute annotation sans gras d'un terme
      * inconnu est signalée ({@link #unbolded}).
+     *
+     * <p>Story #143 : l'écart dû à un terme PARTAGÉ nomme les leçons qui l'annotent et l'exclusion à ajouter si la
+     * leçon emploie le terme anglais dans un autre sens ; une exclusion de leçon ({@link LessonExclusion}) retire ce
+     * terme partagé de CETTE leçon ; une exclusion de leçon qui ne retire rien (leçon inconnue, terme non partagé ou
+     * absent de la leçon anglaise) est signalée : à supprimer.
      */
     public Map<String, List<String>> issues(Map<String, Lesson> lessons) {
         Map<String, List<Term>> harvested = new LinkedHashMap<>();
@@ -188,24 +236,44 @@ public final class TechnicalTerms {
             }
         });
         Map<String, List<String>> issues = new LinkedHashMap<>();
+        Set<LessonExclusion> usedExclusions = new HashSet<>();
         lessons.forEach((id, lesson) -> {
             String english = body(lesson.english());
             List<Term> shared = new ArrayList<>();
             harvested.forEach((other, list) -> {
                 if (!other.equals(id)) {
                     list.stream().filter(t -> sharedEnglish.contains(t.english().get(0)))
-                            .filter(t -> mentions(english, t.english().get(0))).forEach(shared::add);
+                            .filter(t -> mentions(english, t.english().get(0)))
+                            .filter(t -> {
+                                List<LessonExclusion> covering = lessonExclusions.stream()
+                                        .filter(x -> x.courseId().equals(id) && x.covers(t)).toList();
+                                usedExclusions.addAll(covering);
+                                return covering.isEmpty();
+                            })
+                            .forEach(shared::add);
                 }
             });
             TechnicalTerms own = with(harvested.get(id));
             TechnicalTerms all = own.with(shared);
-            List<String> found = new ArrayList<>(all.issues(id, lesson.french()));
+            Set<Term> sharedTerms = new HashSet<>(all.terms);
+            sharedTerms.removeAll(own.terms);
+            List<String> found = new ArrayList<>(all.issues(id, lesson.french(), term -> !sharedTerms.contains(term)
+                    ? "" : " (term annotated in bold in " + String.join(", ",
+                            new java.util.TreeSet<>(annotatedIn.get(term.english().get(0)))) + "; if this lesson uses "
+                            + "it in another sense, add \"" + new LessonExclusion(id, term).line()
+                            + "\" to i18n/glossary-fr.txt)"));
             for (String en : unbolded(lesson.french(), lesson.english(), all)) {
                 found.add("course:" + id + ": \"(" + en + ")\" annotates a term that is neither in bold nor in the "
                         + "glossary: write **terme (" + en + ")** (or add it to the glossary)");
             }
             issues.put(id, found);
         });
+        for (LessonExclusion x : lessonExclusions) {
+            if (!usedExclusions.contains(x)) {
+                issues.computeIfAbsent(x.courseId(), k -> new ArrayList<>()).add("course:" + x.courseId()
+                        + ": exclusion \"" + x.line() + "\" excludes no shared term of this lesson: remove it");
+            }
+        }
         return issues;
     }
 
@@ -229,7 +297,7 @@ public final class TechnicalTerms {
                 t.english().forEach(e -> known.add("en:" + e.toLowerCase(Locale.ROOT)));
             }
         }
-        return new TechnicalTerms(all, excluded);
+        return new TechnicalTerms(all, excluded, lessonExclusions);
     }
 
     /**
@@ -248,6 +316,11 @@ public final class TechnicalTerms {
 
     /** Écarts à la règle dans la leçon {@code markdown} (vide = conforme), chacun préfixé par {@code course:<id>}. */
     public List<String> issues(String courseId, String markdown) {
+        return issues(courseId, markdown, term -> "");
+    }
+
+    /** {@link #issues(String, String)} avec un complément de message par terme (story #143). */
+    private List<String> issues(String courseId, String markdown, java.util.function.Function<Term, String> hint) {
         String body = body(markdown);
         List<String> issues = new ArrayList<>();
         List<int[]> spans = spans(body);
@@ -263,10 +336,10 @@ public final class TechnicalTerms {
                 boolean annotated = englishPattern(term).matcher(body.substring(m.end())).lookingAt();
                 if (first && !annotated) {
                     issues.add("course:" + courseId + ": first \"" + m.group() + "\" must be followed by ("
-                            + term.english().get(0) + ")");
+                            + term.english().get(0) + ")" + hint.apply(term));
                 } else if (!first && annotated) {
                     issues.add("course:" + courseId + ": \"" + m.group() + "\" repeats the English term after its "
-                            + "first occurrence");
+                            + "first occurrence" + hint.apply(term));
                 }
                 first = false;
             }

@@ -200,7 +200,9 @@ class TechnicalTermsTest {
                 "d", new TechnicalTerms.Lesson(plain, "## S\n\nThe values change.\n"))));
         assertThat(shared.get("a")).isEmpty();
         assertThat(shared.get("b")).isEmpty();
-        assertThat(shared.get("c")).containsExactly("course:c: first \"poids\" must be followed by (weights)");
+        assertThat(shared.get("c")).containsExactly("course:c: first \"poids\" must be followed by (weights) "
+                + "(term annotated in bold in a, b; if this lesson uses it in another sense, add "
+                + "\"!c: poids = weights\" to i18n/glossary-fr.txt)");
         assertThat(shared.get("d")).isEmpty();
 
         // annoté dans UNE seule leçon : la règle ne vaut que pour elle
@@ -220,5 +222,58 @@ class TechnicalTermsTest {
                 "a", new TechnicalTerms.Lesson(a, english), "b", new TechnicalTerms.Lesson(b, english),
                 "c", new TechnicalTerms.Lesson(own, english))));
         assertThat(issues.get("c")).isEmpty();
+    }
+
+    // Story #143 : terme partagé employé dans un autre sens
+
+    @Test
+    void aLessonExclusionWithdrawsASharedTermFromThatLessonOnly() {
+        String annotatedA = "# A\n\n## S\n\nLes **poids (weights)** sont appris.\n";
+        String annotatedB = "# B\n\n## S\n\nDes **poids (weights)** partagés.\n";
+        // c : « weights » au sens des haltères, « poids » sans annotation ; d : même usage, sans exclusion
+        String plain = "# C\n\n## S\n\nSoulever des poids.\n";
+        String english = "## S\n\nThe weights are learned.\n";
+        TechnicalTerms terms = TechnicalTerms.parse("""
+                classe = class
+                !c: poids = weights
+                """);
+        assertThat(terms.lessonExclusions()).extracting(TechnicalTerms.LessonExclusion::courseId)
+                .containsExactly("c");
+        assertThat(terms.excluded()).isEmpty();
+        assertThat(terms.terms()).hasSize(1);
+        Map<String, List<String>> issues = terms.issues(new TreeMap<>(Map.of(
+                "a", new TechnicalTerms.Lesson(annotatedA, english),
+                "b", new TechnicalTerms.Lesson(annotatedB, english),
+                "c", new TechnicalTerms.Lesson(plain, english),
+                "d", new TechnicalTerms.Lesson(plain, english))));
+        assertThat(issues.get("c")).isEmpty();
+        assertThat(issues.get("d")).hasSize(1).first().asString().contains("!d: poids = weights");
+        assertThat(issues.get("a")).isEmpty();
+    }
+
+    @Test
+    void anUnusedLessonExclusionIsReported() {
+        String english = "## S\n\nThe weights are learned.\n";
+        String a = "# A\n\n## S\n\nLes **poids (weights)** sont appris.\n";
+        TechnicalTerms terms = TechnicalTerms.parse("""
+                !ghost: poids = weights
+                !b: pondération = weights
+                """);
+        Map<String, List<String>> issues = terms.issues(new TreeMap<>(Map.of(
+                "a", new TechnicalTerms.Lesson(a, english),
+                "b", new TechnicalTerms.Lesson("# B\n\n## S\n\nDes **poids (weights)**.\n", english))));
+        // ghost : leçon inconnue ; b : forme française différente du terme partagé
+        assertThat(issues.get("a")).isEmpty();
+        assertThat(issues.get("ghost")).containsExactly("course:ghost: exclusion \"!ghost: poids = weights\" "
+                + "excludes no shared term of this lesson: remove it");
+        assertThat(issues.get("b")).containsExactly("course:b: exclusion \"!b: pondération = weights\" excludes no "
+                + "shared term of this lesson: remove it");
+    }
+
+    @Test
+    void aGlobalExclusionIsNotMistakenForALessonExclusion() {
+        TechnicalTerms terms = TechnicalTerms.parse("!statistique = statistic\n");
+        assertThat(terms.excluded()).hasSize(1);
+        assertThat(terms.lessonExclusions()).isEmpty();
     }
 }

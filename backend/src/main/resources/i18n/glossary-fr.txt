@@ -12,6 +12,8 @@
 # est refusée (l'étendue du terme français doit être marquée) ; un terme annoté en gras dans au moins 2 leçons vaut
 # dans TOUTE leçon dont la leçon anglaise emploie le terme anglais (à forme française différente, celle de la leçon
 # l'emporte).
+# Story #143 : si une leçon emploie un terme partagé dans un AUTRE sens, « !<id du cours>: français = anglais »
+# retire ce terme de CETTE leçon seulement (le message d'erreur donne la ligne exacte) ; exclusion inutile = refusée.
 !statistique = statistic
 !enregistrée = registered
 apprentissage automatique = machine learning
