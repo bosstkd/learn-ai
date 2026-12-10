@@ -49,6 +49,16 @@ public interface VerificationMailer {
     }
 
     /**
+     * Story #32 : rappel de révision des flashcards, dans la langue et le fuseau du destinataire.
+     *
+     * @param link     page de révision ({@link EmailLinks#reviews}) ; le lien du profil (désactiver les rappels,
+     *                 changer l'heure) en est déduit ({@link EmailTemplates#reviewReminderLinks})
+     * @param dueCount cartes dues au moment de la détection
+     * @throws MailDeliveryException si l'email n'a pas pu être remis au serveur SMTP
+     */
+    void sendReviewReminder(String to, String link, int dueCount, EmailContext context);
+
+    /**
      * Alerte à l'exploitant (email perdu, plafond global atteint ; voir {@link MailAlerts}).
      *
      * @throws MailDeliveryException si l'email n'a pas pu être remis au serveur SMTP

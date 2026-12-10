@@ -81,6 +81,14 @@ class EmailOutboxIntegrationTest {
         }
 
         @Override
+        public void sendReviewReminder(String to, String link, int dueCount, EmailContext context) {
+            calls.incrementAndGet();
+            synchronized (sent) {
+                sent.add("reminder:" + to + ":" + dueCount + ":" + link);
+            }
+        }
+
+        @Override
         public void sendAccountExists(String to, String signInLink) {
             calls.incrementAndGet();
             synchronized (sent) {

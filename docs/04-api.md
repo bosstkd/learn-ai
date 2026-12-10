@@ -282,6 +282,33 @@ Enregistre la langue de l'interface sur le compte (champ `User.locale`) : elle e
 | 401 | Session absente, invalide ou compte supprimé | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Jeton CSRF absent ou faux | `{ "message": "Invalid or missing CSRF token.", "errors": {} }` |
 
+## GET /api/me/review-reminders
+
+Préférences de rappel de révision du compte connecté. Cookie de session requis (401 sinon).
+
+```json
+{ "enabled": true, "hour": 18, "timeZone": "Europe/Paris", "lastSentDay": "2026-12-09" }
+```
+
+`enabled` : rappels activés (`false` par défaut) ; `hour` : heure locale (0 à 23, 18 par défaut) à partir de laquelle le rappel part ; `timeZone` : fuseau effectif de l'apprenant dans lequel l'heure s'entend ; `lastSentDay` : jour (`AAAA-MM-JJ`, dans ce fuseau) du dernier rappel envoyé, `null` si jamais.
+
+## PUT /api/me/review-reminders
+
+Enregistre les préférences de rappel. Cookie de session et jeton CSRF requis.
+
+```json
+{ "enabled": true, "hour": 7 }
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Préférences enregistrées | même corps que `GET /api/me/review-reminders` |
+| 400 | `enabled` absent, `hour` absente ou hors de 0..23 | `{ "code": "VALIDATION_FAILED", "errors": { "hour": "…" }, "fieldCodes": { "hour": "FIELD_INVALID" } }` |
+| 401 | Session absente, invalide ou compte supprimé | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Jeton CSRF absent ou faux | `{ "message": "Invalid or missing CSRF token.", "errors": {} }` |
+
+Le rappel lui-même n'est pas une route : une tâche planifiée du backend envoie l'email (voir `03-architecture.md`, « Rappels de révision »).
+
 ## GET /api/roadmap
 
 Renvoie une roadmap avec les statuts et la progression propres à l'apprenant connecté. Sans paramètre, c'est la roadmap AI engineer (`ai-engineer`).

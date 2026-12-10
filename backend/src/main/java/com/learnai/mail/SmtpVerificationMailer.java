@@ -76,6 +76,11 @@ public class SmtpVerificationMailer implements VerificationMailer {
         send(to, templates.passwordReset(link, passwordResetValidity, context));
     }
 
+    @Override
+    public void sendReviewReminder(String to, String link, int dueCount, EmailContext context) {
+        send(to, templates.reviewReminder(link, dueCount, context));
+    }
+
     private void send(String to, EmailTemplates.RenderedEmail email) {
         send(to, email.subject(), email.body());
     }

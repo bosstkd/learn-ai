@@ -102,6 +102,36 @@ public class EmailTemplates {
     }
 
     /**
+     * Story #32 : rappel de révision. {@code reviewsLink} = page de révision (langue du compte comprise) ; le lien
+     * du profil (désactiver, changer l'heure) en est déduit avec la même langue.
+     */
+    public RenderedEmail reviewReminder(String reviewsLink, int dueCount, EmailContext context) {
+        String[] links = reviewReminderLinks(reviewsLink);
+        return new RenderedEmail(text("email.reviewReminder.subject", context, dueCount),
+                text("email.reviewReminder.body", context, dueCount, links[0], links[1]));
+    }
+
+    /**
+     * Liens d'un rappel : page de révision (telle quelle) et page du profil, recomposée à partir de la base du lien
+     * de révision ({@code <base>reviews?…}), langue reportée. Pur.
+     */
+    public static String[] reviewReminderLinks(String reviewsLink) {
+        String url = reviewsLink == null ? "/" : reviewsLink;
+        int q = url.indexOf('?');
+        String path = q >= 0 ? url.substring(0, q) : url;
+        String query = q >= 0 ? url.substring(q + 1) : "";
+        String base = path.endsWith("reviews") ? path.substring(0, path.length() - "reviews".length()) : path;
+        base = base.endsWith("/") ? base : base + "/";
+        String language = null;
+        for (String pair : query.split("&")) {
+            if (pair.startsWith(EmailLinks.LANGUAGE_PARAM + "=")) {
+                language = EmailLinks.language(pair.substring(EmailLinks.LANGUAGE_PARAM.length() + 1));
+            }
+        }
+        return new String[] {url, EmailLinks.of(base, "profile", java.util.Map.of(), language)};
+    }
+
+    /**
      * @param appUrl adresse publique (se termine par « / ») ; un ancien lien de connexion ({@code .../login}, email
      *               mis en file avant l'ajout de la réinitialisation) est accepté
      */

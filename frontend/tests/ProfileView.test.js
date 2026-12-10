@@ -3,13 +3,26 @@ import { flushPromises } from '@vue/test-utils'
 import { loginAs, jsonResponse, mountAt, samplePlacement, samplePlacements, sampleQuestionnaire , settle } from './helpers'
 
 
+function sampleReminders(overrides = {}) {
+  return { enabled: false, hour: 18, timeZone: 'Europe/Paris', lastSentDay: null, ...overrides }
+}
+
 describe('ProfileView', () => {
   let fetchMock
+
+  let remindersMock
 
   beforeEach(() => {
     localStorage.clear()
     fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
+    // Story #32 : les préférences de rappel (carte du profil) ont leur propre faux serveur, routé par URL : les
+    // appels de fetchMock restent ceux des positionnements et de la sécurité.
+    remindersMock = vi.fn((url, options) => jsonResponse(200, options?.method === 'PUT'
+      ? { ...JSON.parse(options.body), timeZone: 'Europe/Paris', lastSentDay: null }
+      : sampleReminders()))
+    vi.stubGlobal('fetch', (url, options) => String(url).includes('me/review-reminders')
+      ? remindersMock(url, options)
+      : fetchMock(url, options))
   })
 
   afterEach(() => vi.unstubAllGlobals())
@@ -203,5 +216,71 @@ describe('ProfileView', () => {
     expect(wrapper.find('[data-test="password-changed"]').exists()).toBe(false)
     expect(auth.user).not.toBeNull()
     expect(router.currentRoute.value.name).toBe('profile')
+  })
+
+  it('shows the review reminder preferences of the account, with the local time zone (story #32)', async () => {
+    loginAs()
+    remindersMock.mockImplementationOnce(() => jsonResponse(200, sampleReminders({ enabled: true, hour: 7, lastSentDay: '2026-12-09' })))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements()))
+    const { wrapper } = await mountAt('/profile')
+    await settle()
+
+    const section = wrapper.get('[data-test="reminders-section"]')
+    expect(section.get('[data-test="reminders-enabled"]').element.checked).toBe(true)
+    expect(section.get('[data-test="reminders-hour"]').element.value).toBe('7')
+    expect(section.get('[data-test="reminders-hour"]').findAll('option')).toHaveLength(24)
+    expect(section.text()).toContain('Europe/Paris')
+    expect(section.get('[data-test="reminders-last-sent"]').text()).toContain('2026')
+    expect(remindersMock.mock.calls[0][0]).toBe('/api/me/review-reminders')
+  })
+
+  it('turns reminders on and chooses their hour', async () => {
+    loginAs()
+    fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements()))
+    const { wrapper } = await mountAt('/profile')
+    await settle()
+
+    const hour = wrapper.get('[data-test="reminders-hour"]')
+    expect(hour.attributes('disabled')).toBeDefined() // désactivés : l'heure ne compte pas
+    await wrapper.get('[data-test="reminders-enabled"]').setValue(true)
+    await hour.setValue('20')
+    await wrapper.get('[data-test="reminders-form"]').trigger('submit')
+    await flushPromises()
+
+    const [url, options] = remindersMock.mock.calls[1]
+    expect(url).toBe('/api/me/review-reminders')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual({ enabled: true, hour: 20 })
+    expect(wrapper.find('[data-test="reminders-saved"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="reminders-hour"]').element.value).toBe('20')
+  })
+
+  it('turns reminders off and explains a failed save', async () => {
+    loginAs()
+    remindersMock.mockImplementationOnce(() => jsonResponse(200, sampleReminders({ enabled: true })))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements()))
+    const { wrapper } = await mountAt('/profile')
+    await settle()
+
+    remindersMock.mockImplementationOnce(() => jsonResponse(500, { message: 'Boom' }))
+    await wrapper.get('[data-test="reminders-enabled"]').setValue(false)
+    await wrapper.get('[data-test="reminders-form"]').trigger('submit')
+    await flushPromises()
+    expect(JSON.parse(remindersMock.mock.calls[1][1].body)).toEqual({ enabled: false, hour: 18 })
+    expect(wrapper.find('[data-test="reminders-saved"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="reminders-save-error"]').text()).toContain('Boom')
+  })
+
+  it('offers to retry when the reminder preferences cannot be loaded', async () => {
+    loginAs()
+    remindersMock.mockImplementationOnce(() => jsonResponse(500, { message: 'Down' }))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, samplePlacements()))
+    const { wrapper } = await mountAt('/profile')
+    await settle()
+    expect(wrapper.find('[data-test="reminders-form"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="reminders-error"]').text()).toContain('Down')
+    await wrapper.get('[data-test="reminders-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="reminders-form"]').exists()).toBe(true)
   })
 })

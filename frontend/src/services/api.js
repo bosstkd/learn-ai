@@ -606,6 +606,19 @@ export function saveLocale(locale) {
   return request('me/locale', { method: 'PATCH', body: JSON.stringify({ locale }) })
 }
 
+/**
+ * Story #32 : préférences de rappel de révision du compte : {enabled, hour (heure locale 0..23), timeZone,
+ * lastSentDay (AAAA-MM-JJ | null)}.
+ */
+export function getReviewReminders() {
+  return request('me/review-reminders', { method: 'GET' })
+}
+
+/** Story #32 : enregistre {enabled, hour} ; renvoie les préférences enregistrées. */
+export function saveReviewReminders(enabled, hour) {
+  return request('me/review-reminders', { method: 'PUT', body: JSON.stringify({ enabled, hour }) })
+}
+
 /** Utilisateur connecté : {id, email, admin, locale} (locale null tant qu'aucune langue n'est enregistrée). */
 export function getMe() {
   return request('me')

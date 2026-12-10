@@ -7,13 +7,19 @@ import java.time.Instant;
  * l'envoi n'a plus de sens (expiration du lien) : l'email est alors abandonné sans être envoyé.
  * Story #117 : {@code locale} ({@code fr}|{@code en} du profil, {@code null} = anglais) et {@code timeZone} (fuseau
  * effectif de l'apprenant, {@code null} = UTC) fixent la langue et les dates du texte ; constructeur 4 arguments =
- * sans (anglais).
+ * sans (anglais). Story #32 : {@code count} = nombre écrit dans l'email (cartes dues d'un rappel de révision),
+ * {@code null} pour les autres ; constructeur 6 arguments = sans.
  */
 public record OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
-                            String timeZone) {
+                            String timeZone, Integer count) {
 
     public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt) {
-        this(kind, to, link, expiresAt, null, null);
+        this(kind, to, link, expiresAt, null, null, null);
+    }
+
+    public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
+                         String timeZone) {
+        this(kind, to, link, expiresAt, locale, timeZone, null);
     }
 
     /** Langue, fuseau et date d'expiration écrits dans l'email. */

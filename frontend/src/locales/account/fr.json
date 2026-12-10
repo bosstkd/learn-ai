@@ -41,5 +41,16 @@
   "placementResult.noCourse": "Aucun cours n'a été validé par le positionnement.",
   "placementResult.goal": "Votre objectif :",
   "placementResult.mastered": "Maîtrisé",
-  "placementResult.toLearn": "À apprendre"
+  "placementResult.toLearn": "À apprendre",
+  "profile.reminders.title": "Rappels de révision",
+  "profile.reminders.intro": "Recevez un e-mail récapitulatif quand des flashcards sont à réviser : au plus une fois par jour, et jamais un jour où vous avez déjà révisé.",
+  "profile.reminders.loading": "Chargement de vos préférences de rappel…",
+  "profile.reminders.error": "Impossible de charger vos préférences de rappel : {message}",
+  "profile.reminders.enabled": "M'envoyer un e-mail quand des flashcards sont à réviser",
+  "profile.reminders.hour": "Envoyer le rappel à partir de",
+  "profile.reminders.hourHint": "Heure locale ({zone}).",
+  "profile.reminders.lastSent": "Dernier rappel envoyé le {date}.",
+  "profile.reminders.save": "Enregistrer mes rappels",
+  "profile.reminders.saved": "Vos préférences de rappel sont enregistrées.",
+  "profile.reminders.saveError": "Impossible d'enregistrer vos préférences de rappel : {message}"
 }

@@ -154,6 +154,16 @@ public class LearningActivity {
         mongo.upsert(query, update, LearningDay.class);
     }
 
+    /**
+     * Story #32 : l'apprenant a-t-il fait l'une des actions {@code kinds} le jour {@code day} (jour civil de son
+     * fuseau, comme à l'écriture) ? 1 lecture par clé.
+     */
+    public boolean didOn(String userId, LocalDate day, java.util.Collection<ActivityKind> kinds) {
+        Query query = Query.query(Criteria.where("_id").is(LearningDay.key(userId, day.toString()))
+                .and("kinds").in(kinds.stream().map(Enum::name).toList()));
+        return mongo.exists(query, LearningDay.COLLECTION);
+    }
+
     /** Jours actifs de l'apprenant, du plus récent au plus ancien (projection sur {@code day}, index). */
     public List<LocalDate> activeDays(String userId) {
         return history(userId).days();

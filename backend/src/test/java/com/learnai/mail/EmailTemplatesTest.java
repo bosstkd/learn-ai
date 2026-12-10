@@ -130,4 +130,34 @@ class EmailTemplatesTest {
         }
         return properties;
     }
+
+    @Test
+    void theReviewReminderIsWrittenInTheLanguageOfTheAccountWithAPluralAndAProfileLink() {
+        String link = EmailLinks.reviews("https://x.org/app/", null, "fr");
+        assertThat(link).isEqualTo("https://x.org/app/reviews?lang=fr");
+        EmailTemplates.RenderedEmail french = TEMPLATES.reviewReminder(link, 12,
+                EmailContext.of("fr", "Europe/Paris", null));
+        assertThat(french.subject()).isEqualTo("12 flashcards à réviser aujourd'hui - learn AI");
+        assertThat(french.body()).contains("12 flashcards sont à réviser aujourd'hui.")
+                .contains(link).contains("https://x.org/app/profile?lang=fr")
+                .contains("au plus un rappel par jour").doesNotContain("''").doesNotContain("{");
+
+        EmailTemplates.RenderedEmail english = TEMPLATES.reviewReminder("https://x.org/reviews", 1,
+                EmailContext.of("en", null, null));
+        assertThat(english.subject()).isEqualTo("1 flashcard to review today - learn AI");
+        assertThat(english.body()).contains("1 flashcard is due for review today.")
+                .contains("https://x.org/reviews\n").contains("https://x.org/profile\n")
+                .contains("at most one reminder a day");
+        assertThat(TEMPLATES.reviewReminder("https://x.org/reviews", 1500, EmailContext.of(null, null, null))
+                .subject()).isEqualTo("1,500 flashcards to review today - learn AI");
+    }
+
+    @Test
+    void theReviewReminderLinksKeepTheLanguageOfTheAccount() {
+        assertThat(EmailTemplates.reviewReminderLinks("https://x.org/test/learn-ai/reviews?lang=en"))
+                .containsExactly("https://x.org/test/learn-ai/reviews?lang=en",
+                        "https://x.org/test/learn-ai/profile?lang=en");
+        assertThat(EmailTemplates.reviewReminderLinks("https://x.org/reviews"))
+                .containsExactly("https://x.org/reviews", "https://x.org/profile");
+    }
 }

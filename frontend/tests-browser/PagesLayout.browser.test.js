@@ -139,6 +139,9 @@ function api(url, options = {}) {
   if (path.endsWith('/roadmaps')) return jsonResponse(200, sampleRoadmaps())
   if (path.includes('/roadmap')) return jsonResponse(200, sampleRoadmap())
   if (path.endsWith('/placement/all')) return jsonResponse(200, samplePlacements())
+  if (path.endsWith('/me/review-reminders')) {
+    return jsonResponse(200, { enabled: true, hour: 18, timeZone: 'America/Argentina/ComodRivadavia', lastSentDay: '2026-12-09' })
+  }
   if (path.includes('/exams/')) return jsonResponse(200, longExam())
   if (path.includes('/reviews/due')) return jsonResponse(200, longFlashcards())
   if (path.endsWith('/admin/exams/edits')) return jsonResponse(200, adminEdits())
@@ -239,6 +242,8 @@ describe.each(WIDTHS)('pages layout at %i px', (width) => {
     const root = await open('/profile', width)
     await vi.waitFor(() => expect(root.querySelector('[data-test="placement-ai-engineer"]')).not.toBeNull(), { timeout: 10000 })
     expect(root.querySelector('[data-test="logout-all"]')).not.toBeNull()
+    // Story #32 : préférences de rappel (fuseau long) lisibles aussi à 375 px.
+    await vi.waitFor(() => expect(root.querySelector('[data-test="reminders-form"]')).not.toBeNull(), { timeout: 10000 })
     await expectReadableLayout(root, 'profile', width)
   })
 

@@ -1,0 +1,281 @@
+package com.learnai.reminder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.activity.LearningActivity;
+import com.learnai.activity.LearningDay;
+import com.learnai.auth.PublicAddress;
+import com.learnai.flashcard.FlashcardRoadmapState;
+import com.learnai.flashcard.FlashcardStateBackups;
+import com.learnai.flashcard.NewCardQuota;
+import com.learnai.flashcard.ReviewStateRepository;
+import com.learnai.mail.MailQueue;
+import com.learnai.mail.OutboxEmail;
+import com.learnai.mail.OutgoingEmail;
+import com.learnai.progress.CourseProgress;
+import com.learnai.progress.CourseProgressRepository;
+import com.learnai.reminder.ReviewReminderPlan.Outcome;
+import com.learnai.roadmap.ProgressStatus;
+import com.learnai.roadmap.RoadmapService;
+import com.learnai.support.Accounts;
+import com.learnai.support.InMemoryMongo;
+import com.learnai.support.MutableClock;
+import com.learnai.support.RecordingMailer;
+import com.learnai.support.Sessions;
+import com.learnai.user.LearnerTimeZones;
+import com.learnai.user.User;
+import com.learnai.user.UserRepository;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+/**
+ * Story #32 : préférences de rappel dans le profil, tâche planifiée de détection des cartes dues, email au plus une
+ * fois par jour, aucun envoi un jour déjà révisé. Horloge de la tâche maîtrisée ({@link MutableClock}) : jour réel
+ * (fuseau UTC par défaut), heure choisie.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class ReviewRemindersIntegrationTest {
+
+    private static final String EMAIL = "reminded@example.com";
+    private static final String COURSE = "python-basics";
+
+    @DynamicPropertySource
+    static void mongoProperties(DynamicPropertyRegistry registry) {
+        InMemoryMongo.register(registry);
+    }
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private RecordingMailer mailer;
+    @Autowired
+    private ObjectMapper json;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private CourseProgressRepository progress;
+    @Autowired
+    private ReviewStateRepository states;
+    @Autowired
+    private MongoTemplate mongo;
+    @Autowired
+    private ReviewReminderPreferences preferences;
+    @Autowired
+    private LearnerTimeZones zones;
+    @Autowired
+    private LearningActivity activity;
+    @Autowired
+    private RoadmapService roadmaps;
+    @Autowired
+    private FlashcardRoadmapState flashcards;
+    @Autowired
+    private MailQueue mail;
+    @Autowired
+    private PublicAddress address;
+
+    private MutableClock clock;
+    private String userId;
+    private String token;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        users.deleteAll();
+        progress.deleteAll();
+        states.deleteAll();
+        mongo.remove(new Query(), FlashcardStateBackups.COLLECTION);
+        mongo.remove(new Query(), NewCardQuota.Counter.class);
+        mongo.remove(new Query(), LearningDay.class);
+        mongo.remove(new Query(), OutboxEmail.class);
+        mailer.clear();
+        MvcResult registered = Accounts.register(mvc, mailer, EMAIL, "secret123456");
+        userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
+        token = Sessions.token(registered);
+        mailer.clear();
+        clock = new MutableClock(today().atTime(19, 0).toInstant(ZoneOffset.UTC));
+    }
+
+    private static LocalDate today() {
+        return LocalDate.now(ZoneOffset.UTC);
+    }
+
+    private ReviewReminders job(MailQueue queue) {
+        return new ReviewReminders(mongo, preferences, zones, activity, roadmaps, flashcards, queue, address, clock,
+                true);
+    }
+
+    private ReviewReminders job() {
+        return job(mail);
+    }
+
+    private JsonNode saveSettings(boolean enabled, int hour) throws Exception {
+        MvcResult r = mvc.perform(put("/api/me/review-reminders").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":" + enabled + ",\"hour\":" + hour + "}"))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(r.getResponse().getContentAsString());
+    }
+
+    private void validateCourse() {
+        progress.save(new CourseProgress(userId, COURSE, ProgressStatus.VALIDATED, Instant.now()));
+    }
+
+    @Test
+    void theLearnerReadsAndChangesTheReminderPreferencesOfTheProfile() throws Exception {
+        mvc.perform(get("/api/me/review-reminders").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.hour").value(ReviewReminderPlan.DEFAULT_HOUR))
+                .andExpect(jsonPath("$.timeZone").value("UTC"))
+                .andExpect(jsonPath("$.lastSentDay").isEmpty());
+
+        JsonNode saved = saveSettings(true, 7);
+        assertThat(saved.get("enabled").asBoolean()).isTrue();
+        assertThat(saved.get("hour").asInt()).isEqualTo(7);
+        User stored = users.findById(userId).orElseThrow();
+        assertThat(stored.getReviewReminders()).isTrue();
+        assertThat(stored.getReviewReminderHour()).isEqualTo(7);
+
+        mvc.perform(put("/api/me/review-reminders").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true,\"hour\":24}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.hour").exists());
+        mvc.perform(put("/api/me/review-reminders").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"hour\":8}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.enabled").exists());
+        mvc.perform(get("/api/me/review-reminders")).andExpect(status().isUnauthorized());
+        assertThat(users.findById(userId).orElseThrow().getReviewReminderHour()).isEqualTo(7);
+    }
+
+    @Test
+    void aSummaryEmailIsSentAtMostOnceADayWhenCardsAreDue() throws Exception {
+        validateCourse();
+        saveSettings(true, 18);
+
+        ReviewReminders.Report first = job().run();
+        assertThat(first.sent()).isEqualTo(1);
+        List<RecordingMailer.Reminder> sent = mailer.reminders(EMAIL);
+        assertThat(sent).hasSize(1);
+        assertThat(sent.get(0).dueCount()).isPositive();
+        assertThat(sent.get(0).link()).isEqualTo("http://localhost/reviews"); // compte sans langue : pas de ?lang=
+        assertThat(sent.get(0).context().zone().getId()).isEqualTo("UTC");
+        assertThat(users.findById(userId).orElseThrow().getReviewReminderSentDay()).isEqualTo(today().toString());
+        mvc.perform(get("/api/me/review-reminders").cookie(Sessions.cookie(token)))
+                .andExpect(jsonPath("$.lastSentDay").value(today().toString()));
+
+        // Plus tard le même jour : rien de plus.
+        clock.advance(Duration.ofHours(2));
+        ReviewReminders.Report again = job().run();
+        assertThat(again.sent()).isZero();
+        assertThat(again.count(Outcome.ALREADY_SENT)).isEqualTo(1);
+        assertThat(mailer.reminders(EMAIL)).hasSize(1);
+
+        // Changer l'heure après l'envoi ne déclenche pas un second rappel le même jour.
+        saveSettings(true, 20);
+        assertThat(job().run().sent()).isZero();
+
+        // Le lendemain, à l'heure choisie : un nouveau rappel.
+        clock.set(today().plusDays(1).atTime(20, 5).toInstant(ZoneOffset.UTC));
+        assertThat(job().run().sent()).isEqualTo(1);
+        assertThat(mailer.reminders(EMAIL)).hasSize(2);
+    }
+
+    @Test
+    void noReminderBeforeTheChosenHourNorWhenDisabledNorWithoutDueCards() throws Exception {
+        validateCourse();
+        saveSettings(true, 21);
+        assertThat(job().run().count(Outcome.TOO_EARLY)).isEqualTo(1);
+
+        saveSettings(false, 18);
+        ReviewReminders.Report disabled = job().run();
+        assertThat(disabled.outcomes()).isEmpty(); // compte hors de la requête (index sur les rappels activés)
+
+        progress.deleteAll();
+        saveSettings(true, 18);
+        assertThat(job().run().count(Outcome.NOTHING_DUE)).isEqualTo(1);
+        assertThat(mailer.reminders(EMAIL)).isEmpty();
+    }
+
+    @Test
+    void noReminderOnADayTheLearnerHasAlreadyReviewed() throws Exception {
+        validateCourse();
+        saveSettings(true, 18);
+        MvcResult due = mvc.perform(get("/api/reviews/due").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn();
+        String cardId = json.readTree(due.getResponse().getContentAsString()).at("/cards/0/id").asText();
+        mvc.perform(post("/api/reviews/" + cardId).cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":\"GOOD\"}"))
+                .andExpect(status().isOk());
+
+        // Jour de la révision = jour réel en UTC (fuseau par défaut), comme l'horloge de la tâche.
+        ReviewReminders.Report report = job().run();
+        assertThat(report.count(Outcome.ALREADY_REVIEWED)).isEqualTo(1);
+        assertThat(mailer.reminders(EMAIL)).isEmpty();
+    }
+
+    @Test
+    void theReminderIsWrittenInTheLanguageOfTheProfile() throws Exception {
+        validateCourse();
+        saveSettings(true, 18);
+        mvc.perform(patch("/api/me/locale").cookie(Sessions.cookie(token))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"locale\":\"fr\"}")).andExpect(status().isOk());
+
+        assertThat(job().run().sent()).isEqualTo(1);
+        RecordingMailer.Reminder reminder = mailer.reminders(EMAIL).get(0);
+        assertThat(reminder.link()).endsWith("reviews?lang=fr");
+        assertThat(reminder.context().language()).isEqualTo("fr");
+    }
+
+    @Test
+    void aReminderThatCouldNotBeQueuedIsRetriedOnTheNextRun() throws Exception {
+        validateCourse();
+        saveSettings(true, 18);
+        MailQueue refusing = new MailQueue() {
+            @Override
+            public boolean enqueue(OutgoingEmail email) {
+                return false;
+            }
+
+            @Override
+            public void cancel(String to) {
+            }
+        };
+        ReviewReminders.Report failed = job(refusing).run();
+        assertThat(failed.failed()).isEqualTo(1);
+        assertThat(users.findById(userId).orElseThrow().getReviewReminderSentDay()).isNull();
+
+        assertThat(job().run().sent()).isEqualTo(1);
+        assertThat(mailer.reminders(EMAIL)).hasSize(1);
+    }
+
+    @Test
+    void anUnverifiedAccountIsNeverReminded() throws Exception {
+        validateCourse();
+        saveSettings(true, 18);
+        mongo.updateFirst(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(userId)),
+                new org.springframework.data.mongodb.core.query.Update().set("emailVerified", false), User.class);
+        assertThat(job().run().outcomes()).isEmpty();
+    }
+}

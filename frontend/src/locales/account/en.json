@@ -41,5 +41,16 @@
   "placementResult.noCourse": "No course was validated by placement.",
   "placementResult.goal": "Your goal:",
   "placementResult.mastered": "Mastered",
-  "placementResult.toLearn": "To learn"
+  "placementResult.toLearn": "To learn",
+  "profile.reminders.title": "Review reminders",
+  "profile.reminders.intro": "Get an email summary when flashcards are due for review: at most once a day, and never on a day you have already reviewed.",
+  "profile.reminders.loading": "Loading your reminder preferences…",
+  "profile.reminders.error": "Could not load your reminder preferences: {message}",
+  "profile.reminders.enabled": "Email me when flashcards are due",
+  "profile.reminders.hour": "Send the reminder from",
+  "profile.reminders.hourHint": "Your local time ({zone}).",
+  "profile.reminders.lastSent": "Last reminder sent on {date}.",
+  "profile.reminders.save": "Save my reminders",
+  "profile.reminders.saved": "Your reminder preferences are saved.",
+  "profile.reminders.saveError": "Could not save your reminder preferences: {message}"
 }

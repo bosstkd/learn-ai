@@ -289,6 +289,23 @@ Quand l'équipe pédagogique réorganise ses questions d'examen (identifiant int
 
 Les intervalles suivent l'algorithme SM-2 : 1 jour après la première bonne réponse, 6 jours après la deuxième, puis l'intervalle précédent multiplié par un facteur de facilité propre à chaque carte (2,5 au départ, augmenté par **Easy**, diminué par **Hard** et **Again**). Une carte devient à réviser à minuit le jour prévu, à l'heure de votre navigateur (son fuseau horaire est envoyé automatiquement ; tant qu'il n'est pas connu, le fuseau réglé par l'exploitant, UTC par défaut). Si vous changez de fuseau (voyage), le nouveau ne s'applique qu'à partir de minuit dans l'ancien : la journée en cours se termine normalement et le nombre de nouvelles cartes du jour n'est pas remis à zéro plus tôt. La page de révision vous en prévient : un message indique le fuseau de votre appareil, le fuseau encore suivi et la date et l'heure (à votre heure) à partir desquelles le nouveau s'appliquera. Seules les cartes du jour sont présentées : une carte déjà révisée aujourd'hui (par exemple dans un autre onglet) est simplement passée. Les cartes proposées sont celles de la roadmap affichée.
 
+### Recevoir un rappel par email quand des cartes sont à réviser
+
+Pour garder une routine quotidienne, l'application peut vous envoyer un email récapitulatif quand des cartes vous attendent.
+
+1. Ouvrez votre profil (lien **Profile** de la barre du haut), section **Review reminders** (**Rappels de révision**).
+2. Cochez **Email me when flashcards are due** (**M'envoyer un e-mail quand des flashcards sont à réviser**).
+3. Choisissez l'heure à partir de laquelle le rappel peut partir (**Send the reminder from**, de 00:00 à 23:00). Elle s'entend dans votre fuseau horaire, rappelé sous la liste (celui de votre navigateur, retenu lors de vos révisions).
+4. Cliquez sur **Save my reminders** : le message **Your reminder preferences are saved.** confirme l'enregistrement. Pour arrêter les rappels, décochez la case puis enregistrez.
+
+L'email indique le nombre de cartes à réviser aujourd'hui et contient un lien vers la page de révision ainsi qu'un lien vers votre profil pour désactiver les rappels ou changer l'heure. Il est rédigé dans la langue de votre compte. Règles d'envoi :
+
+- au plus **un email par jour** ;
+- **aucun email** si vous avez déjà révisé ce jour-là (au moins une carte notée ou une réponse au quiz de révision mixte), ou si aucune carte n'est à réviser ;
+- l'email part dans les minutes qui suivent l'heure choisie (vérification toutes les 10 minutes par défaut) ; s'il n'a pas pu partir à l'heure, il part plus tard dans la journée, jamais le lendemain.
+
+La date du dernier rappel envoyé est affichée dans la section du profil. Les rappels sont désactivés tant que vous ne les avez pas activés.
+
 ## S'entraîner avec le quiz de révision mixte
 
 Dès qu'un cours est validé, l'encadré des flashcards de la roadmap propose le lien **Practise with a mixed quiz** (« S'entraîner avec un quiz mixte »).

@@ -48,6 +48,9 @@ public class OutboxEmail {
     /** Story #117 : fuseau du destinataire (dates de l'email ; absent = UTC). */
     private String timeZone;
 
+    /** Story #32 : nombre écrit dans l'email (cartes dues d'un rappel de révision), absent sinon. */
+    private Integer count;
+
     protected OutboxEmail() {
     }
 
@@ -61,6 +64,7 @@ public class OutboxEmail {
         this.expiresAt = email.expiresAt();
         this.locale = email.locale();
         this.timeZone = email.timeZone();
+        this.count = email.count();
     }
 
     /** Langue, fuseau et date d'expiration du texte (email mis en file avant la story #117 : anglais, UTC). */
@@ -111,6 +115,10 @@ public class OutboxEmail {
 
     public String getLastError() {
         return lastError;
+    }
+
+    public Integer getCount() {
+        return count;
     }
 
     public Instant getExpiresAt() {

@@ -98,6 +98,22 @@ public class User {
      */
     private String locale;
 
+    /**
+     * Story #32 : rappels de révision par email activés ({@code true}) ; {@code null}/{@code false} = désactivés
+     * (choix par défaut). Écrits SEULEMENT par {@code reminder.ReviewReminderPreferences} (mises à jour ciblées).
+     */
+    @Indexed(sparse = true, name = "ix_users_review_reminders")
+    private Boolean reviewReminders;
+
+    /** Story #32 : heure locale (0..23, fuseau de l'apprenant) à partir de laquelle le rappel part ; null = 18. */
+    private Integer reviewReminderHour;
+
+    /** Story #32 : jour civil ({@code AAAA-MM-JJ}, fuseau de l'apprenant) du dernier rappel envoyé. */
+    private String reviewReminderSentDay;
+
+    /** Story #32 : instant du dernier rappel envoyé (intervalle minimal même si le fuseau change). */
+    private Instant reviewReminderSentAt;
+
     protected User() {
     }
 
@@ -253,5 +269,21 @@ public class User {
         if (!isEmailVerified() || emailVerifiedAt == null) {
             markEmailVerified(at);
         }
+    }
+
+    public Boolean getReviewReminders() {
+        return reviewReminders;
+    }
+
+    public Integer getReviewReminderHour() {
+        return reviewReminderHour;
+    }
+
+    public String getReviewReminderSentDay() {
+        return reviewReminderSentDay;
+    }
+
+    public Instant getReviewReminderSentAt() {
+        return reviewReminderSentAt;
     }
 }
