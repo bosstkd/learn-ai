@@ -64,6 +64,7 @@ const SOURCES = {
   ONLINE: () => t('content.cards.sourceOnline'),
   EXAM: () => t('content.cards.sourceExam'),
   RECALL: () => t('content.cards.sourceRecall'),
+  TAKEAWAY: () => t('content.cards.sourceTakeaway'),
   FILE: () => t('content.cards.sourceFile')
 }
 const sourceLabel = (source) => (SOURCES[source] || SOURCES.FILE)()

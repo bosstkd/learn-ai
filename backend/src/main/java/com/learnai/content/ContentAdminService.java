@@ -273,6 +273,7 @@ public class ContentAdminService {
         courses.save(course);
         if (content != null) {
             contents.save(content);
+            flashcardSeeder.load(); // story #59 : cartes des points clés à jour
         }
         catalog.evict();
         return detail(course);

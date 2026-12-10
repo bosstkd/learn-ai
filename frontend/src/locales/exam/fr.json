@@ -70,6 +70,7 @@
   "reviews.progress": "Carte {index} sur {total}",
   "reviews.new": "Nouvelle",
   "reviews.repeat": "À revoir aujourd'hui",
+  "reviews.keyTakeaway": "Point clé",
   "reviews.repeatHint": "« À revoir » et « Difficile » remettent la carte en fin de session, jusqu'à ce que vous la notiez « Bien » ou « Facile ».",
   "reviews.intervalToday": "aujourd'hui",
   "reviews.timeZonePending": "Votre appareil est réglé sur le fuseau horaire {pending}. Votre journée de révision suit encore {zone} jusqu'au {from} (heure locale) : le nouveau fuseau s'applique ensuite, si bien qu'en changer ne saute jamais un jour et n'ajoute pas de nouvelles cartes en avance.",

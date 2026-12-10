@@ -57,7 +57,7 @@ public class FlashcardAdminService {
     }
 
     /**
-     * Carte du cours : {@code source} = ONLINE (modifiable), EXAM, FILE ou RECALL (lecture seule) ; story #131 :
+     * Carte du cours : {@code source} = ONLINE (modifiable), EXAM, FILE, RECALL ou TAKEAWAY (story #59) (lecture seule) ; story #131 :
      * variantes françaises ({@code null} = absente).
      */
     public record CardView(String id, String flashcardId, String source, boolean editable, String front, String back,
@@ -95,6 +95,9 @@ public class FlashcardAdminService {
         String local = card.id().substring(card.id().indexOf(':') + 1);
         if (local.startsWith(Flashcard.ONLINE_PREFIX)) {
             return null;
+        }
+        if (local.startsWith(Flashcard.TAKEAWAY_PREFIX)) {
+            return "TAKEAWAY"; // story #59 : générée à partir d'un point clé du cours
         }
         return local.startsWith(Flashcard.RECALL_PREFIX) ? "RECALL" : "FILE";
     }

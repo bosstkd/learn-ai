@@ -44,6 +44,32 @@ describe('FlashcardReviewView', () => {
     vi.unstubAllGlobals()
   })
 
+  it('story #59: a card generated from a key takeaway is labelled and shows the blank, then the full point', async () => {
+    const takeaway = {
+      id: 'python-basics:takeaway-s3-2', courseId: 'python-basics', courseTitle: 'Python Basics',
+      front: 'Control flow — A _____ loop walks any sequence.', back: 'A `for` loop walks any sequence.',
+      explanation: 'Key takeaway 2 of 4 from section 3, "Control flow".',
+      isNew: true, state: null, keyTakeaway: true, nextIntervals: { AGAIN: 1, HARD: 1, GOOD: 1, EASY: 1 }
+    }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards({ cards: [takeaway, ...sampleFlashcards().cards] })))
+    const { wrapper } = await openReviews()
+
+    expect(wrapper.get('[data-test="card-key-takeaway"]').text()).toBe('Key takeaway')
+    expect(wrapper.get('[data-test="card-front"]').text()).toContain('_____')
+    await reveal(wrapper)
+    expect(wrapper.get('[data-test="card-back"] code').text()).toBe('for')
+    expect(wrapper.get('[data-test="card-explanation"]').text()).toContain('section 3')
+    for (const rating of ['again', 'hard', 'good', 'easy']) {
+      expect(wrapper.find(`[data-test="rate-${rating}"]`).exists()).toBe(true)
+    }
+  })
+
+  it('story #59: an exam card carries no key takeaway label', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards()))
+    const { wrapper } = await openReviews()
+    expect(wrapper.find('[data-test="card-key-takeaway"]').exists()).toBe(false)
+  })
+
   it('shows the front of the first due card, then its back and the rating buttons', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards()))
     const { wrapper } = await openReviews()

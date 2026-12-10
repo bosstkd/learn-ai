@@ -34,7 +34,8 @@ import org.springframework.stereotype.Component;
  * Écrit au démarrage les flashcards de chaque cours dans {@code flashcards} : une carte par question de la banque
  * de son examen EN BASE ({@link ExamBank}, story #99 : après {@code ExamBankSeeder}, une question modifiée en base
  * modifie sa carte), puis les cartes rédigées du cours ({@link AuthoredFlashcards}), puis (story #110) une carte
- * par question de sa banque de RAPPEL ({@link RecallBank}, {@link #recallCardsOf}). Idempotent :
+ * par question de sa banque de RAPPEL ({@link RecallBank}, {@link #recallCardsOf}), puis (story #59) une carte
+ * par POINT CLÉ de ses sections ({@link KeyTakeawayFlashcards}), puis les cartes saisies en ligne. Idempotent :
  * seules les cartes nouvelles, modifiées ou remises en service sont écrites. Story #98 :
  * <ul>
  *   <li>carte RENOMMÉE ({@link FlashcardRenames} : ancien identifiant déclaré dans {@code formerIds} de la
@@ -74,6 +75,7 @@ public class FlashcardSeeder implements ApplicationRunner {
     private final Duration retiredRetention;
     private final FlashcardStateBackups backups;
     private final OnlineFlashcards online;
+    private final KeyTakeawayFlashcards takeaways;
     /** Nombre de cartes (retirées comprises) laissées par le dernier chargement ; -1 avant le premier. */
     private volatile long cardsAfterLoad = -1;
     /** Renommages non déclarés détectés par le dernier chargement. */
@@ -98,12 +100,21 @@ public class FlashcardSeeder implements ApplicationRunner {
         this(exams, authored, recall, repository, mongo, clock, retiredRetention, backups, OnlineFlashcards.none());
     }
 
+    /** Sans cartes de points clés (story #59). */
+    public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, RecallBank recall,
+                           FlashcardRepository repository, MongoTemplate mongo, Clock clock, Duration retiredRetention,
+                           FlashcardStateBackups backups, OnlineFlashcards online) {
+        this(exams, authored, recall, repository, mongo, clock, retiredRetention, backups, online,
+                KeyTakeawayFlashcards.none());
+    }
+
     @Autowired
     public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, RecallBank recall,
                            FlashcardRepository repository, MongoTemplate mongo, Clock clock,
                            @Value("${app.flashcards.retired-retention:P30D}") Duration retiredRetention,
-                           FlashcardStateBackups backups, OnlineFlashcards online) {
+                           FlashcardStateBackups backups, OnlineFlashcards online, KeyTakeawayFlashcards takeaways) {
         this.online = online;
+        this.takeaways = takeaways;
         if (retiredRetention.isNegative()) {
             throw new IllegalArgumentException("app.flashcards.retired-retention (FLASHCARDS_RETIRED_RETENTION) "
                     + "must not be negative.");
@@ -167,11 +178,15 @@ public class FlashcardSeeder implements ApplicationRunner {
         List<ExamDefinition> catalog = exams.all().values().stream()
                 .sorted(Comparator.comparing(ExamDefinition::courseId)).toList();
         Map<String, List<OnlineFlashcard>> onlineCards = online.byCourse();
+        Map<String, List<com.learnai.course.CourseSection>> sections = takeaways.sectionsByCourse();
         List<Flashcard> wanted = catalog.stream()
                 .flatMap(exam -> {
                     List<Flashcard> cards = new ArrayList<>(cardsOf(exam));
                     cards.addAll(authored.cardsOf(exam.courseId(), cards.size()));
                     cards.addAll(recallCardsOf(exam.courseId(), recall.find(exam.courseId()), cards.size()));
+                    // Story #59 : une carte par point clé des sections du cours.
+                    cards.addAll(KeyTakeawayFlashcards.cardsOf(exam.courseId(),
+                            sections.getOrDefault(exam.courseId(), List.of()), cards.size()));
                     // Story #30 : cartes saisies en ligne (cours qui a un examen seulement, comme les autres).
                     cards.addAll(OnlineFlashcards.cardsOf(onlineCards.getOrDefault(exam.courseId(), List.of()),
                             cards.size()));

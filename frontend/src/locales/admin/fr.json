@@ -207,6 +207,7 @@
   "content.cards.sourceExam": "issue de l'examen",
   "content.cards.sourceRecall": "issue des questions de rappel",
   "content.cards.sourceFile": "issue des fichiers de contenu",
+  "content.cards.sourceTakeaway": "issue des points clés",
   "errors.AUTH_PUBLIC_ADDRESS_INVALID": "Adresse publique invalide.",
   "errors.AUTH_PUBLIC_ADDRESS_FORMAT": "Saisissez une adresse absolue http(s):// sans paramètres.",
   "errors.ADMIN_NO_ACCOUNT": "Aucun compte avec cet e-mail.",

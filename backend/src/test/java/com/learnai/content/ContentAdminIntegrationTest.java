@@ -408,6 +408,9 @@ class ContentAdminIntegrationTest {
                         "title", "Python basics (edited)", "summary", detail.get("summary").asText(),
                         "markdown", markdown)).cookie(admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.editedOnline").value(true));
+        // Story #59 : les flashcards des points clés suivent aussitôt le contenu enregistré.
+        assertThat(flashcards.findById(com.learnai.flashcard.Flashcard.takeawayIdOf("python-basics", 1, 1))
+                .orElseThrow().front()).contains("(edited) — ");
 
         // redémarrage : les fichiers ne remplacent pas ce qui a été modifié en ligne
         roadmapSeeder.load(roadmapSeeder.readDefault());

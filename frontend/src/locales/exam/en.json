@@ -70,6 +70,7 @@
   "reviews.progress": "Card {index} of {total}",
   "reviews.new": "New",
   "reviews.repeat": "Again today",
+  "reviews.keyTakeaway": "Key takeaway",
   "reviews.repeatHint": "Again and Hard bring the card back at the end of this session, until you rate it Good or Easy.",
   "reviews.intervalToday": "today",
   "reviews.timeZonePending": "Your device is set to the {pending} time zone. Your review day still follows {zone} until {from} (your time): the new time zone applies from then, so changing time zones never skips a day or adds new cards early.",

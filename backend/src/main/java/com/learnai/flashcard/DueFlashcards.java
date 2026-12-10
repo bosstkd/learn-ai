@@ -70,7 +70,14 @@ public record DueFlashcards(String roadmapId, int dueCount, int newCount, int va
      */
     public record CardView(String id, String courseId, String courseTitle, String front, String back,
                            String explanation, boolean isNew, StateView state, Map<Rating, Integer> nextIntervals,
-                           boolean repeat) {
+                           boolean repeat, boolean keyTakeaway) {
+
+        /** Story #59 : {@code keyTakeaway} = carte générée à partir d'un point clé (constructeur 10 args = false). */
+        public CardView(String id, String courseId, String courseTitle, String front, String back,
+                        String explanation, boolean isNew, StateView state, Map<Rating, Integer> nextIntervals,
+                        boolean repeat) {
+            this(id, courseId, courseTitle, front, back, explanation, isNew, state, nextIntervals, repeat, false);
+        }
 
         static CardView of(FlashcardDeck.DueCard due, String courseTitle, Instant now) {
             return of(due.card(), due.state(), courseTitle, now);
@@ -84,7 +91,8 @@ public record DueFlashcards(String roadmapId, int dueCount, int newCount, int va
             Sm2.State sm2 = s == null ? Sm2.State.NEW : s.sm2();
             return new CardView(c.id(), c.courseId(), courseTitle, c.servedFront(), c.servedBack(), c.servedExplanation(),
                     s == null,
-                    state, repeat ? Sm2.previewRepeatIntervals(sm2) : Sm2.previewIntervals(sm2), repeat);
+                    state, repeat ? Sm2.previewRepeatIntervals(sm2) : Sm2.previewIntervals(sm2), repeat,
+                    c.takeaway());
         }
     }
 

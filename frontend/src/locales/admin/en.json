@@ -207,6 +207,7 @@
   "content.cards.sourceExam": "from the exam",
   "content.cards.sourceRecall": "from the recall questions",
   "content.cards.sourceFile": "from the content files",
+  "content.cards.sourceTakeaway": "from the key takeaways",
   "errors.AUTH_PUBLIC_ADDRESS_INVALID": "Invalid public address.",
   "errors.AUTH_PUBLIC_ADDRESS_FORMAT": "Enter an absolute http(s):// address without query string.",
   "errors.ADMIN_NO_ACCOUNT": "No account with this email.",

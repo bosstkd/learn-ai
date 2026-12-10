@@ -133,7 +133,11 @@ class FlashcardIntegrationTest {
         int authoredCards = shippedAuthored().decks().values().stream().mapToInt(d -> d.cards().size()).sum();
         int recallCards = recallBank.all().values().stream().mapToInt(java.util.List::size).sum();
         assertThat(recallCards).as("story #110: every recall question is a flashcard").isGreaterThanOrEqualTo(192);
-        assertThat(cards.findAll()).filteredOn(Flashcard::active).hasSize(questions + authoredCards + recallCards);
+        // Story #59 : + une carte par point clé de chaque cours qui a un examen.
+        int takeawayCards = exams.all().keySet().stream().mapToInt(this::takeawayCount).sum();
+        assertThat(takeawayCards).as("story #59: every key takeaway is a flashcard").isGreaterThanOrEqualTo(400);
+        assertThat(cards.findAll()).filteredOn(Flashcard::active)
+                .hasSize(questions + authoredCards + recallCards + takeawayCards);
         assertThat(seeder.load()).isZero();
         Flashcard card = cards.findById(Flashcard.idOf(COURSE, "types")).orElseThrow();
         assertThat(card.back()).isEqualTo("float");
@@ -143,6 +147,49 @@ class FlashcardIntegrationTest {
         assertThat(recall.front()).isEqualTo(q.prompt());
         assertThat(recall.questionId()).isNull();
         assertThat(recall.position()).isGreaterThanOrEqualTo(exams.find(COURSE).orElseThrow().questions().size());
+    }
+
+    @Test
+    void storyFiftyNineKeyTakeawaysOfAValidatedCourseBecomeFlashcardsRatedWithSm2() throws Exception {
+        java.util.List<com.learnai.course.CourseSection> sections = keyTakeaways.sectionsByCourse().get(COURSE);
+        com.learnai.course.CourseSection section = sections.get(0);
+        String firstId = Flashcard.takeawayIdOf(COURSE, section.order(), 1);
+        Flashcard card = cards.findById(firstId).orElseThrow();
+        assertThat(card.back()).isEqualTo(section.keyTakeaways().get(0));
+        assertThat(card.front()).startsWith(section.title() + " — ").isNotEqualTo(card.back());
+        assertThat(cards.findAll()).filteredOn(c -> c.courseId().equals(COURSE) && c.takeaway() && c.active())
+                .hasSize(takeawayCount(COURSE));
+
+        // Pas de carte tant que le cours n'est pas validé.
+        rate(firstId, "GOOD").andExpect(status().isForbidden());
+        validate(COURSE);
+
+        // « Facile » / « difficile » / « à revoir » : intervalles SM-2.
+        rate(firstId, "EASY").andExpect(status().isOk())
+                .andExpect(jsonPath("$.repetitions").value(1)).andExpect(jsonPath("$.intervalDays").value(1))
+                .andExpect(jsonPath("$.easeFactor").value(2.6));
+        String second = Flashcard.takeawayIdOf(COURSE, section.order(), 2);
+        rate(second, "AGAIN").andExpect(status().isOk())
+                .andExpect(jsonPath("$.repetitions").value(0)).andExpect(jsonPath("$.repeatToday").value(true));
+
+        // Échéance atteinte : la carte revient en tête de séance, marquée « point clé », et compte au tableau de bord.
+        ReviewState stored = states.findById(ReviewState.key(userId, firstId)).orElseThrow();
+        states.save(new ReviewState(stored.id(), userId, firstId, COURSE, stored.repetitions(), stored.intervalDays(),
+                stored.easeFactor(), Instant.now().minus(Duration.ofMinutes(1)), stored.lastReviewedAt(),
+                stored.lastRating(), stored.reviews(), stored.introducedAt(), null));
+        JsonNode session = due();
+        JsonNode head = session.get("cards").get(0);
+        assertThat(head.get("id").asText()).isEqualTo(firstId);
+        assertThat(head.get("keyTakeaway").asBoolean()).isTrue();
+        assertThat(head.get("back").asText()).isEqualTo(section.keyTakeaways().get(0));
+        assertThat(head.get("nextIntervals").get("GOOD").asInt()).isEqualTo(6);
+        assertThat(session.get("cards").get(session.get("cards").size() - 1).get("keyTakeaway").asBoolean())
+                .as("the AGAIN card is repeated at the end of the session").isTrue();
+        assertThat(dashboardCount()).isEqualTo(session.get("dueCount").asInt());
+        MvcResult dashboard = mvc.perform(get("/api/dashboard").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(dashboard.getResponse().getContentAsString()).get("flashcardsDue").asInt())
+                .isEqualTo(session.get("dueCount").asInt());
     }
 
     @Test
@@ -521,7 +568,7 @@ class FlashcardIntegrationTest {
 
     private FlashcardSeeder seeder(AuthoredFlashcards authored, Duration retention) {
         return new FlashcardSeeder(examBank, authored, recallBank, cards, mongo, java.time.Clock.systemUTC(), retention,
-                new FlashcardStateBackups(mongo));
+                new FlashcardStateBackups(mongo), OnlineFlashcards.none(), keyTakeaways);
     }
 
     /** Plafond par défaut de nouvelles cartes par jour ({@code FLASHCARDS_NEW_PER_DAY}). */
@@ -535,13 +582,26 @@ class FlashcardIntegrationTest {
         return Math.min(newCards, NEW_PER_DAY);
     }
 
-    /** Cartes d'un cours validé : questions de l'examen + questions de rappel (story #110), sans carte rédigée. */
+    /**
+     * Cartes d'un cours validé : questions de l'examen + questions de rappel (story #110) + points clés (story #59),
+     * sans carte rédigée.
+     */
     private int deckSize(String courseId) {
-        return exams.find(courseId).orElseThrow().questions().size() + recallBank.find(courseId).size();
+        return exams.find(courseId).orElseThrow().questions().size() + recallBank.find(courseId).size()
+                + takeawayCount(courseId);
     }
 
     @Autowired
     private com.learnai.exam.RecallBank recallBank;
+
+    @Autowired
+    private KeyTakeawayFlashcards keyTakeaways;
+
+    /** Points clés d'un cours (story #59) = ses cartes générées. */
+    private int takeawayCount(String courseId) {
+        return keyTakeaways.sectionsByCourse().getOrDefault(courseId, java.util.List.of()).stream()
+                .mapToInt(s -> s.keyTakeaways().size()).sum();
+    }
 
     @Test
     void authoredCardsAreSeededAfterTheExamCardsAndRetiredCardsKeepTheirReviewStatesUntilPurged() throws Exception {
@@ -558,7 +618,7 @@ class FlashcardIntegrationTest {
             AuthoredFlashcards shippedCards = shippedAuthored();
             int moved = recallBank.all().entrySet().stream()
                     .filter(e -> fixture.cardsOf(e.getKey(), 0).size() != shippedCards.cardsOf(e.getKey(), 0).size())
-                    .mapToInt(e -> e.getValue().size()).sum();
+                    .mapToInt(e -> e.getValue().size() + takeawayCount(e.getKey())).sum(); // + points clés (story #59)
             assertThat(withAuthored.load()).isEqualTo(2 + shipped + moved);
             Flashcard slicing = cards.findById(slicingId).orElseThrow();
             assertThat(slicing.authored()).isTrue();
@@ -569,7 +629,7 @@ class FlashcardIntegrationTest {
             JsonNode session = due();
             // Cartes de l'examen, 2 cartes rédigées, cartes de rappel (story #110) ; au-delà du plafond quotidien : plus tard.
             assertThat(session.get("dueCount").asInt() + session.get("newLaterCount").asInt())
-                    .isEqualTo(bank + 2 + recallBank.find(COURSE).size());
+                    .isEqualTo(bank + 2 + recallBank.find(COURSE).size() + takeawayCount(COURSE));
             assertThat(session.get("cards").get(bank).get("id").asText()).isEqualTo(slicingId);
             rate(slicingId, "GOOD").andExpect(status().isOk());
             rate(Flashcard.idOf(COURSE, "types"), "GOOD").andExpect(status().isOk());

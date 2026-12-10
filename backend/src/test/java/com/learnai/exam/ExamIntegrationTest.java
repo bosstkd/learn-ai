@@ -893,7 +893,12 @@ class ExamIntegrationTest {
         com.fasterxml.jackson.databind.JsonNode deck = json.readTree(due.getResponse().getContentAsString());
         int newCards = deck.get("newCount").asInt() + deck.get("newLaterCount").asInt();
         assertThat(newCards).isEqualTo(cardsOfCourse - ExamDefinition.QUESTIONS_PER_ATTEMPT);
-        assertThat(newCards).isLessThan(deck.get("newPerDay").asInt());
+        // Story #59 : les cartes des points clés s'y ajoutent (au-delà du plafond : jours suivants, newLaterCount) ;
+        // hors elles, un cours validé reste sous le plafond quotidien.
+        long takeawayCards = flashcards.findByCourseIdInAndRetiredAtIsNull(List.of(course)).stream()
+                .filter(com.learnai.flashcard.Flashcard::takeaway).count();
+        assertThat(takeawayCards).isPositive();
+        assertThat(newCards - takeawayCards).isLessThan(deck.get("newPerDay").asInt());
         deck.get("cards").forEach(c -> {
             if (c.get("isNew").asBoolean()) {
                 assertThat(asked.stream().map(q -> com.learnai.flashcard.Flashcard.idOf(course, q)))

@@ -103,6 +103,19 @@ public record Flashcard(@Id String id, @Indexed(name = "ix_flashcards_course") S
         return idOf(courseId, AUTHORED_PREFIX + cardId);
     }
 
+    /** Préfixe des cartes générées à partir des POINTS CLÉS des sections (story #59, {@link KeyTakeawayFlashcards}). */
+    public static final String TAKEAWAY_PREFIX = "takeaway-";
+
+    /** Carte du point clé {@code n} (à partir de 1) de la section {@code section} : {@code courseId:takeaway-s3-2}. */
+    public static String takeawayIdOf(String courseId, int section, int n) {
+        return idOf(courseId, TAKEAWAY_PREFIX + "s" + section + "-" + n);
+    }
+
+    /** Carte générée à partir d'un point clé (story #59) ? */
+    public boolean takeaway() {
+        return id != null && id.startsWith(courseId + ":" + TAKEAWAY_PREFIX);
+    }
+
     /** Carte en service (non retirée) ? */
     public boolean active() {
         return retiredAt == null;

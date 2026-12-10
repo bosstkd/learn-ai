@@ -40,6 +40,7 @@
           {{ t('reviews.progress', { index: index + 1, total: cards.length }) }}
           <UiBadge v-if="current.isNew" tone="primary" data-test="card-new">{{ t('reviews.new') }}</UiBadge>
           <UiBadge v-if="current.repeat" tone="warning" data-test="card-repeat">{{ t('reviews.repeat') }}</UiBadge>
+          <UiBadge v-if="current.keyTakeaway" tone="success" data-test="card-key-takeaway">{{ t('reviews.keyTakeaway') }}</UiBadge>
         </p>
         <!-- Story #40 : carte retournée (rotation 3D, recto/verso superposés ; sans animation si mouvement réduit). -->
         <div class="flashcard-scene" :data-test="`card-${current.id}`">
