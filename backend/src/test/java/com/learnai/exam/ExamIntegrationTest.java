@@ -623,6 +623,60 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.history.retryAvailableAt").doesNotExist());
     }
 
+    /**
+     * Story #58 (acceptation de bout en bout) : après un échec, chaque question montre la réponse donnée, la bonne
+     * réponse, l'explication et la section du cours ; une nouvelle tentative est refusée jusqu'à la dernière seconde
+     * des 30 minutes puis acceptée avec un NOUVEAU tirage ; l'historique garde les deux scores.
+     */
+    @Test
+    void storyFiftyEightCorrectionThenRetryAfterExactlyThirtyMinutesWithANewDrawAndHistory() throws Exception {
+        List<String> first = load("python-basics");
+        MvcResult graded = submit("python-basics", answersFor("python-basics", first, 2)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(false)).andReturn();
+        com.fasterxml.jackson.databind.JsonNode corrections = json.readTree(graded.getResponse().getContentAsString())
+                .get("corrections");
+        assertThat(corrections).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT);
+        Set<String> missed = new HashSet<>();
+        corrections.forEach(c -> {
+            assertThat(c.get("answer").asText()).isNotBlank();            // ma réponse
+            assertThat(c.get("expectedAnswer").asText()).isNotBlank();    // la bonne réponse
+            assertThat(c.get("explanation").asText()).isNotBlank();       // l'explication
+            assertThat(c.get("section").get("order").asInt()).isPositive(); // la section à relire
+            if (!c.get("correct").asBoolean()) {
+                missed.add(c.get("questionId").asText());
+            }
+        });
+        assertThat(missed).hasSize(3);
+
+        // Une seconde avant la fin des 30 minutes : toujours refusé, aucun tirage.
+        age(ExamHistory.RETRY_DELAY.minusSeconds(1));
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isTooManyRequests());
+        assertThat(draws.findAll()).isEmpty();
+        // 30 minutes pile : nouveau tirage, avec des questions jamais posées.
+        age(java.time.Duration.ofSeconds(1));
+        List<String> second = load("python-basics");
+        assertThat(second).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT).isNotEqualTo(first);
+        assertThat(second.stream().filter(q -> !first.contains(q)).count()).isGreaterThanOrEqualTo(
+                ExamDefinition.QUESTIONS_PER_ATTEMPT - ExamService.immediateRecalls(ExamDefinition.QUESTIONS_PER_ATTEMPT));
+        assertThat(second.stream().filter(first::contains)).allMatch(missed::contains); // seules les ratées reviennent
+
+        submit("python-basics", answersFor("python-basics", second, 5)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(true));
+        mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attempts").value(2))
+                .andExpect(jsonPath("$.recent[0].scorePercent").value(100))
+                .andExpect(jsonPath("$.recent[1].scorePercent").value(40));
+    }
+
+    /** Vieillit les tentatives enregistrées de {@code by}. */
+    private void age(java.time.Duration by) {
+        attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
+                a.attemptedAt().minus(by), a.correct(), a.total(), a.scorePercent(),
+                a.passed(), a.missedQuestionIds(), a.questionIds(), a.answers())).toList());
+    }
+
     @Test
     void aSecondSubmissionOfTheSameDrawRightAfterAFailureIsRefused() throws Exception {
         List<String> drawn = load("python-basics");
