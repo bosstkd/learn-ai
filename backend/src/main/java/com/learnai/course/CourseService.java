@@ -1,5 +1,7 @@
 package com.learnai.course;
 
+import com.learnai.glossary.GlossaryCatalog;
+import com.learnai.glossary.GlossaryResponse;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapResponse.CourseView;
 import com.learnai.roadmap.RoadmapResponse.StepView;
@@ -28,11 +30,13 @@ public class CourseService {
     private final OnlineCourseReviews onlineReviews;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final GlossaryCatalog glossary;
 
     public CourseService(RoadmapService roadmapService, CourseContentRepository contentRepository,
                          CourseReadingService readingService, CourseReviews reviews, MongoTemplate mongo,
                          LearnerCoursePositions positions, OnlineCourseReviews onlineReviews,
-                         ApplicationEventPublisher events, Clock clock) {
+                         ApplicationEventPublisher events, Clock clock, GlossaryCatalog glossary) {
+        this.glossary = glossary;
         this.events = events;
         this.clock = clock;
         this.onlineReviews = onlineReviews;
@@ -65,7 +69,22 @@ public class CourseService {
         return response.withReadSections(readingService.readSections(userId, courseId))
                 .withReview(reviewOf(courseId, content[0]))
                 .withLessonSummary(content[0] == null ? List.of() : content[0].servedLessonSummary())
-                .withPosition(positions.position(userId, courseId));
+                .withPosition(positions.position(userId, courseId))
+                .withGlossary(glossaryTerms(response, content[0]));
+    }
+
+    /** Story #60 : termes du glossaire employés dans le texte servi du cours (définitions anglaises). */
+    private List<GlossaryResponse.Term> glossaryTerms(CourseResponse response, CourseContent content) {
+        if (content == null) {
+            return List.of();
+        }
+        List<String> texts = new java.util.ArrayList<>();
+        response.sections().forEach(s -> {
+            texts.add(s.markdown());
+            texts.addAll(s.keyTakeaways());
+        });
+        texts.addAll(content.servedLessonSummary());
+        return glossary.glossary().termsIn(texts).stream().map(GlossaryResponse.Term::inEnglish).toList();
     }
 
     /**

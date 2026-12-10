@@ -64,6 +64,18 @@ describe('FlashcardReviewView', () => {
     }
   })
 
+  it('story #60: a card added from the glossary is labelled as a glossary term, even without a validated course', async () => {
+    const term = {
+      id: 'glossary:token', courseId: 'glossary', courseTitle: null, front: 'token', back: 'A piece of text.',
+      explanation: 'French equivalent: jeton.', isNew: true, state: null, nextIntervals: { AGAIN: 1, HARD: 1, GOOD: 1, EASY: 1 }
+    }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards({ validatedCourses: 0, dueCount: 1, cards: [term] })))
+    const { wrapper } = await openReviews()
+    expect(wrapper.get('[data-test="card-course"]').text()).toBe('Glossary term')
+    expect(wrapper.get('[data-test="card-front"]').text()).toBe('token')
+    expect(wrapper.find('[data-test="reviews-no-deck"]').exists()).toBe(false)
+  })
+
   it('story #59: an exam card carries no key takeaway label', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards()))
     const { wrapper } = await openReviews()

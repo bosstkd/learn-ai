@@ -80,4 +80,18 @@ class GlossaryTest {
             assertThat(e.definition().en()).as(e.term()).endsWith(".");
         }
     }
+
+    @Test
+    void termsUsedInTheProseOfACourseAreFoundWholeWordsIgnoringCaseAndPluralButNotInCode() {
+        assertThat(SMALL.termsIn(List.of("Each **Token** feeds two Neural Networks.")).stream()
+                .map(Glossary.Entry::term)).containsExactly("neural network", "token");
+        assertThat(SMALL.termsIn(List.of("Tokenizers split text.\n```python\ntoken = 1\n```\nDone.")).stream()
+                .map(Glossary.Entry::term)).as("mot entier, blocs de code ignorés").isEmpty();
+        assertThat(SMALL.termsIn(List.of("Call `token()` here.", "un réseau de neurones (neural network)")).stream()
+                .map(Glossary.Entry::term)).as("code en ligne ignoré ; annotation anglaise d'une leçon française")
+                .containsExactly("neural network");
+        assertThat(SMALL.termsIn(List.of("Use regularization.")).stream().map(Glossary.Entry::term))
+                .as("toutes les formes anglaises").containsExactly("regularisation");
+        assertThat(SMALL.termsIn(null)).isEmpty();
+    }
 }

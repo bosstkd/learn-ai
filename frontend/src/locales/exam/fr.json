@@ -85,7 +85,7 @@
   "reviews.done.one": "Bravo : vous avez révisé {count} carte aujourd'hui.",
   "reviews.done.other": "Bravo : vous avez révisé {count} cartes aujourd'hui.",
   "reviews.empty": "Aucune carte à réviser aujourd'hui : revenez demain.",
-  "reviews.noDeck": "Votre paquet est vide : validez un cours pour y ajouter ses flashcards.",
+  "reviews.noDeck": "Votre paquet est vide : validez un cours ou ajoutez un terme du glossaire pour avoir des flashcards.",
   "reviews.backToRoadmap": "Retour au parcours",
   "reviewQuiz.title": "Quiz de révision mixte",
   "reviewQuiz.intro": "Des questions de tous les cours que vous avez validés, mélangées : alterner les sujets aide à les retenir plus longtemps.",
@@ -106,5 +106,6 @@
   "reviews.duration": "Durée de la séance : {time}.",
   "reviews.elapsed": "{minutes} min {seconds} s",
   "reviews.elapsedSeconds": "{seconds} s",
-  "exam.score": "{outcome} — {correct}/{total} ({score})"
+  "exam.score": "{outcome} — {correct}/{total} ({score})",
+  "reviews.glossaryCard": "Terme du glossaire"
 }

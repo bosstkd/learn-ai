@@ -77,5 +77,13 @@
   "glossary.loading": "Loading the glossary…",
   "glossary.count.one": "{count} term",
   "glossary.count.other": "{count} terms",
-  "glossary.empty": "No term matches your search."
+  "glossary.empty": "No term matches your search.",
+  "glossary.add": "Add to my flashcards",
+  "glossary.addLabel": "Add to my flashcards: {term}",
+  "glossary.adding": "Adding…",
+  "glossary.added": "In my flashcards",
+  "glossary.addFailed": "The term could not be added. Try again.",
+  "glossary.tooltipLabel": "Definition of {term}",
+  "glossary.frenchEquivalent": "French: {term}",
+  "glossary.open": "Open in the glossary"
 }

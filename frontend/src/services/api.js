@@ -500,6 +500,19 @@ export function getGlossary() {
   return request('glossary', { method: 'GET' })
 }
 
+/** Story #60 : ids des termes du glossaire déjà ajoutés aux flashcards de l'apprenant ({termIds}). */
+export function getGlossaryFlashcards() {
+  return request('glossary/flashcards', { method: 'GET' })
+}
+
+/**
+ * Story #60 : ajoute le terme `term` (id ou forme anglaise) aux flashcards de l'apprenant, en un clic (idempotent) :
+ * {termId, cardId, added, addedAt} ; 404 GLOSSARY_TERM_NOT_FOUND.
+ */
+export function addGlossaryFlashcard(term) {
+  return request('glossary/flashcards', { method: 'POST', body: JSON.stringify({ term }) })
+}
+
 /**
  * Story #140 : quiz de révision MIXTE (questions des examens de tous les cours validés, alternées) :
  * {roadmapId, validatedCourses, countsTowardsExam, questions[{id: courseId:questionId, courseId, courseTitle,

@@ -108,6 +108,14 @@ public class FlashcardSeeder implements ApplicationRunner {
                 KeyTakeawayFlashcards.none());
     }
 
+    private GlossaryFlashcards glossaryCards;
+
+    /** Story #60 : cartes du glossaire connues des copies de secours (facultatif : absent dans les tests unitaires). */
+    @Autowired(required = false)
+    public void setGlossaryCards(GlossaryFlashcards glossaryCards) {
+        this.glossaryCards = glossaryCards;
+    }
+
     @Autowired
     public FlashcardSeeder(ExamBank exams, AuthoredFlashcards authored, RecallBank recall,
                            FlashcardRepository repository, MongoTemplate mongo, Clock clock,
@@ -202,6 +210,9 @@ public class FlashcardSeeder implements ApplicationRunner {
         Set<String> known = new java.util.HashSet<>(existing.keySet());
         wanted.forEach(c -> known.add(c.id()));
         declared.values().forEach(known::addAll);
+        if (glossaryCards != null) { // story #60 : cartes personnelles du glossaire
+            known.addAll(glossaryCards.allCardIds());
+        }
         FlashcardStateBackups.Result restored = backups.reconcile(known, now.minus(retiredRetention));
         if (restored.restored() > 0) {
             log.warn("Flashcards: {} review state(s) deleted by an instance of an older version restored from "

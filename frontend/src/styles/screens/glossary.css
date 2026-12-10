@@ -10,3 +10,35 @@
 .glossary-french { color: var(--color-text-muted); font-weight: var(--font-weight-regular); }
 .glossary-definition { margin: var(--space-2) 0 0; }
 .glossary-definition p { margin: 0; overflow-wrap: anywhere; }
+
+/* Story #60 : ajout d'un terme aux flashcards (écran Glossaire et infobulle). */
+.glossary-add { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.glossary-add-done { color: var(--color-success-hover); font-weight: var(--font-weight-semibold); }
+.glossary-add-error { color: var(--color-error); }
+
+/* Story #60 : terme du glossaire mis en évidence dans un cours (survol, focus ou tap => infobulle). */
+.glossary-mark {
+  border-bottom: var(--border-width-medium) dotted var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-sm);
+  cursor: help;
+}
+.glossary-mark:hover, .glossary-mark[aria-expanded="true"] { background: var(--color-info-soft); }
+.glossary-mark:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.glossary-popover {
+  position: fixed;
+  z-index: var(--layer-popover);
+  max-width: min(var(--layout-popover-max), calc(100vw - var(--space-4)));
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-thin) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+  overflow-wrap: anywhere;
+}
+.glossary-popover p { margin: 0; }
+.glossary-popover-term { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.glossary-popover-french { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.glossary-popover-definition { margin-top: var(--space-2); }
+.glossary-popover-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }

@@ -87,8 +87,11 @@
           <p v-if="recallClosedBook" class="course-notice" role="status" data-test="section-hidden">{{ t('course.sectionHidden') }}</p>
           <template v-else>
             <ContentFallbackNotice :localization="course.localization" :field="[`course:${course.id}.section:${current.order}.title`, `course:${course.id}.section:${current.order}.markdown`]" />
-            <MarkdownContent :source="current.markdown" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.markdown`)" @rendered="restoreScroll" />
-            <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" :localization="course.localization" :field="`course:${course.id}.section:${current.order}.keyTakeaways`" />
+            <!-- Story #60 : termes du glossaire mis en évidence (survol, focus ou tap => infobulle GlossaryTooltip). -->
+            <div v-glossary="course.glossary ?? []" class="course-glossary-scope" data-test="course-glossary-scope">
+              <MarkdownContent :source="current.markdown" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.markdown`)" @rendered="restoreScroll" />
+              <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" :localization="course.localization" :field="`course:${course.id}.section:${current.order}.keyTakeaways`" />
+            </div>
           </template>
           <!-- Mini-quiz de rappel (story #56/#28), après les points clés et avant de passer à la section suivante. -->
           <SectionRecall
@@ -127,6 +130,7 @@
           <p v-else-if="recallBlocked && recallPending" class="course-hint recall-required" role="alert" data-test="recall-required">{{ t('recall.required') }}</p>
         </article>
       </div>
+      <GlossaryTooltip />
     </template>
   </section>
 </template>
@@ -141,6 +145,8 @@ import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
 import { contentLang, watchContentLanguage } from '../contentLanguage'
 import SectionRecall from '../components/SectionRecall.vue'
+import GlossaryTooltip from '../components/GlossaryTooltip.vue'
+import { vGlossary } from '../directives/glossary'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import * as api from '../services/api'

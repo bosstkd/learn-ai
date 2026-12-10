@@ -47,7 +47,7 @@
           <div :class="['flashcard-inner', { 'is-flipped': revealed }]" data-test="card-flip" :data-flipped="String(revealed)">
             <UiCard class="flashcard flashcard-face flashcard-face--front" :aria-hidden="revealed ? 'true' : undefined" @click="flip">
               <p class="hint flashcard-side">{{ t('reviews.cardFront') }}</p>
-              <p class="hint" data-test="card-course" :lang="contentLang(localization, `course:${current.courseId}.title`)">{{ current.courseTitle }}</p>
+              <p class="hint" data-test="card-course" :lang="contentLang(localization, `course:${current.courseId}.title`)">{{ current.courseId === 'glossary' ? t('reviews.glossaryCard') : current.courseTitle }}</p>
               <ContentFallbackNotice :localization="localization" :field="[`card:${current.id}.front`, `card:${current.id}.back`, `card:${current.id}.explanation`]" />
               <p class="flashcard-front" data-test="card-front"><InlineText :text="current.front" :lang="contentLang(localization, `card:${current.id}.front`)" /></p>
               <UiButton v-if="!revealed" block data-test="show-answer" @click.stop="flip">{{ t('reviews.showAnswer') }}</UiButton>

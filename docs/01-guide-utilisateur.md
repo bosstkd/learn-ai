@@ -307,6 +307,16 @@ Le glossaire rassemble les termes techniques employés dans les cours.
 2. La liste complète s'affiche par ordre alphabétique : pour chaque terme, le terme anglais (celui que vous retrouverez dans la documentation technique), son équivalent français et une courte définition dans la langue de l'interface.
 3. Tapez quelques lettres dans « Rechercher un terme », en anglais ou en français (« gradient », « réseau de neurones ») : la liste se réduit au fur et à mesure ; majuscules et accents n'ont pas d'importance.
 4. Si vous changez de langue (FR | EN), les définitions sont rechargées dans la nouvelle langue et votre recherche est conservée. Une définition qui n'existe qu'en anglais porte la mention « Contenu disponible en anglais uniquement ».
+5. Pour apprendre un terme, cliquez sur « Ajouter à mes flashcards » sous sa définition : la mention « Dans mes flashcards » le remplace. Le terme apparaît dès votre prochaine séance de révision (recto : le terme anglais ; verso : sa définition en anglais ; explication : l'équivalent français), même si vous n'avez encore validé aucun cours.
+
+### Les termes du glossaire dans les cours
+
+Dans le texte d'un cours, les termes du glossaire sont surlignés (fond bleu clair, soulignement en pointillés) à leur première apparition dans chaque section.
+
+1. Survolez un terme surligné avec la souris, ou touchez-le sur un téléphone ou une tablette : une bulle affiche le terme anglais, son équivalent français et une courte définition en anglais.
+2. Dans la bulle, « Ajouter à mes flashcards » ajoute le terme à vos révisions en un clic ; « Ouvrir dans le glossaire » ouvre la page du glossaire sur ce terme.
+3. Au clavier : la touche Tab atteint les termes surlignés ; Entrée ouvre la bulle et place le curseur sur son bouton ; Échap la ferme et revient au terme.
+4. La bulle se ferme quand la souris la quitte, quand vous touchez ailleurs ou avec Échap. Elle ne vous fait jamais quitter le cours.
 
 ## Administrer la banque d'examen (administrateurs)
 

@@ -10,5 +10,10 @@ import java.util.List;
 public record GlossaryResponse(String query, int total, List<Term> terms) {
 
     public record Term(String id, String term, List<String> englishForms, String frenchTerm, String definition) {
+
+        /** Story #60 : terme avec sa définition ANGLAISE (infobulle des cours : vocabulaire anglais). */
+        public static Term inEnglish(Glossary.Entry e) {
+            return new Term(e.id(), e.term(), e.englishForms(), e.frenchTerm(), e.definition().en());
+        }
     }
 }

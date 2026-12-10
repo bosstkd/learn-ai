@@ -111,6 +111,21 @@ public record Flashcard(@Id String id, @Indexed(name = "ix_flashcards_course") S
         return idOf(courseId, TAKEAWAY_PREFIX + "s" + section + "-" + n);
     }
 
+    /** Story #60 : cours FICTIF des cartes personnelles tirées du glossaire ({@link GlossaryFlashcards}). */
+    public static final String GLOSSARY_COURSE = "glossary";
+
+    /** Carte du terme de glossaire {@code termId} : {@code glossary:<termId>}. */
+    public static String glossaryIdOf(String termId) {
+        return idOf(GLOSSARY_COURSE, termId);
+    }
+
+    /** Id du terme d'une carte de glossaire, null si {@code cardId} n'en est pas une. */
+    public static String glossaryTermOf(String cardId) {
+        String prefix = GLOSSARY_COURSE + ":";
+        return cardId != null && cardId.startsWith(prefix) && cardId.length() > prefix.length()
+                ? cardId.substring(prefix.length()) : null;
+    }
+
     /** Carte générée à partir d'un point clé (story #59) ? */
     public boolean takeaway() {
         return id != null && id.startsWith(courseId + ":" + TAKEAWAY_PREFIX);

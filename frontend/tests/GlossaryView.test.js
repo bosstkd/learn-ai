@@ -7,6 +7,7 @@ import { jsonResponse, loginAs, mountAt, settle } from './helpers'
 import { CONTENT_LANGUAGE_HEADER } from '../src/services/api'
 import { filterGlossary, foldTerm } from '../src/glossarySearch'
 import { setLocale } from '../src/i18n'
+import { resetGlossaryState } from '../src/glossaryTooltip'
 
 const DEFINITIONS = {
   'gradient-descent': { en: 'An optimisation method.', fr: "Méthode d'optimisation." },
@@ -63,6 +64,11 @@ describe('GlossaryView', () => {
     fetchMock = vi.fn((url, options = {}) => {
       if (url === '/api/me/locale') return jsonResponse(200, { id: 'u1', email: 'ada@example.com', locale: JSON.parse(options.body).locale })
       if (url === '/api/glossary') return jsonResponse(200, glossaryIn(languageOf(options)))
+      if (url === '/api/glossary/flashcards' && options.method === 'POST') {
+        const term = JSON.parse(options.body).term
+        return jsonResponse(201, { termId: term, cardId: `glossary:${term}`, added: true })
+      }
+      if (url === '/api/glossary/flashcards') return jsonResponse(200, { termIds: ['token'] })
       return jsonResponse(404, { code: 'NOT_FOUND', errors: {} })
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -70,6 +76,7 @@ describe('GlossaryView', () => {
 
   afterEach(() => {
     mounted.splice(0).forEach((w) => w.unmount())
+    resetGlossaryState()
     vi.unstubAllGlobals()
   })
 
@@ -129,5 +136,20 @@ describe('GlossaryView', () => {
     await flushPromises()
     expect(wrapper.find('[data-test="glossary-error"]').exists()).toBe(false)
     expect(shownIds(wrapper)).toHaveLength(3)
+  })
+
+  // Story #60 : liste alphabétique (ordre du serveur gardé) et ajout d'un terme aux flashcards en un clic.
+  it('keeps the alphabetical order and adds a term to my flashcards in one click', async () => {
+    const { wrapper } = await open()
+    expect(shownIds(wrapper)).toEqual([...shownIds(wrapper)].sort())
+    expect(wrapper.get('[data-test="glossary-added-token"]').text()).toContain('In my flashcards')
+    expect(wrapper.find('[data-test="glossary-add-token"]').exists()).toBe(false)
+    const add = wrapper.get('[data-test="glossary-add-neural-network"]')
+    expect(add.attributes('aria-label')).toBe('Add to my flashcards: neural network')
+    await add.trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([u, o]) => u === '/api/glossary/flashcards' && o.method === 'POST')
+    expect(posts.map(([, o]) => JSON.parse(o.body))).toEqual([{ term: 'neural-network' }])
+    expect(wrapper.get('[data-test="glossary-added-neural-network"]').text()).toContain('In my flashcards')
   })
 })

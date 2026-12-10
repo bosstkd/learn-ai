@@ -1,7 +1,8 @@
 <!-- Story #142 : écran GLOSSAIRE (route `glossary` /glossary, lien depuis le tableau de bord). Liste complète lue une
      fois (GET glossary : terme anglais de référence, équivalent français, définition dans la langue affichée) puis
      filtrée dans le navigateur, en anglais ou en français (src/glossarySearch.js) ; `?q=` pré-remplit la recherche.
-     Changement de langue => définitions relues, recherche gardée. -->
+     Changement de langue => définitions relues, recherche gardée. Ordre ALPHABÉTIQUE du terme anglais (serveur) ;
+     story #60 : bouton « Add to my flashcards » par terme (GlossaryAddButton). -->
 <template>
   <section class="glossary">
     <h1 data-test="glossary-heading">{{ t('glossary.title') }}</h1>
@@ -31,6 +32,8 @@
           <dd class="glossary-definition">
             <ContentFallbackNotice :localization="localization" :field="`glossary:${term.id}.definition`" />
             <p :lang="contentLang(localization, `glossary:${term.id}.definition`)" :data-test="`glossary-definition-${term.id}`">{{ term.definition }}</p>
+            <!-- Story #60 : ajout aux flashcards en un clic. -->
+            <GlossaryAddButton :term-id="term.id" :term="term.term" />
           </dd>
         </div>
       </dl>
@@ -42,6 +45,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
+import GlossaryAddButton from '../components/GlossaryAddButton.vue'
+import { glossaryCards, loadAddedTerms } from '../glossaryTooltip'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiField from '../components/ui/UiField.vue'
@@ -71,6 +76,7 @@ async function load() {
     if (requestId !== latest) return
     terms.value = response?.terms ?? []
     localization.value = response?.localization ?? null
+    if (!glossaryCards.loaded) loadAddedTerms() // story #60 : termes déjà dans mes flashcards
   } catch (e) {
     if (requestId !== latest) return
     if (e.status !== 401 && !terms.value) error.value = e.message

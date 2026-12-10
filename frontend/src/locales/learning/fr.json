@@ -77,5 +77,13 @@
   "glossary.loading": "Chargement du glossaire…",
   "glossary.count.one": "{count} terme",
   "glossary.count.other": "{count} termes",
-  "glossary.empty": "Aucun terme ne correspond à votre recherche."
+  "glossary.empty": "Aucun terme ne correspond à votre recherche.",
+  "glossary.add": "Ajouter à mes flashcards",
+  "glossary.addLabel": "Ajouter à mes flashcards : {term}",
+  "glossary.adding": "Ajout…",
+  "glossary.added": "Dans mes flashcards",
+  "glossary.addFailed": "Le terme n'a pas pu être ajouté. Réessayez.",
+  "glossary.tooltipLabel": "Définition de {term}",
+  "glossary.frenchEquivalent": "En français : {term}",
+  "glossary.open": "Ouvrir dans le glossaire"
 }

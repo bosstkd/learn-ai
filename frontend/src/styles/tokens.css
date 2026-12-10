@@ -154,6 +154,9 @@
      blanc >= 4,5:1 (~7:1). Largeur minimale d'une tuile du tableau de bord. */
   --color-warning-hover: #92400e;
   --layout-tile-min: 14rem;
+  /* Story #60 : infobulle du glossaire (largeur maximale, plan au-dessus du contenu). */
+  --layout-popover-max: 22rem;
+  --layer-popover: 50;
 
   /* Story #122 : page de référence /styleguide (dernier écran passé sous la règle de lint de la charte). */
   --size-swatch: 3rem;

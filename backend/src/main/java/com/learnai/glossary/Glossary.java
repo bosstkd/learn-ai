@@ -135,6 +135,41 @@ public final class Glossary {
         return q.endsWith("s") && q.length() > 3 ? q.substring(0, q.length() - 1) : q;
     }
 
+    /**
+     * Story #60 : entrées du glossaire dont une forme anglaise (au pluriel régulier près, mot entier, casse ignorée)
+     * figure dans le TEXTE PROSE de {@code texts} (blocs de code délimités ``` et code en ligne `…` ignorés), dans
+     * l'ordre alphabétique du glossaire : termes à mettre en évidence dans un cours.
+     */
+    public List<Entry> termsIn(java.util.Collection<String> texts) {
+        StringBuilder prose = new StringBuilder();
+        for (String text : texts == null ? List.<String>of() : texts) {
+            if (text != null) {
+                prose.append(withoutCode(text)).append('\n');
+            }
+        }
+        String folded = " " + normalize(prose.toString().replaceAll("[^\\p{L}\\p{N}\\s'-]", " ")) + " ";
+        return entries.stream().filter(e -> e.englishForms().stream().anyMatch(f -> mentions(folded, normalize(f))))
+                .toList();
+    }
+
+    private static boolean mentions(String folded, String form) {
+        if (form.isEmpty()) {
+            return false;
+        }
+        for (String candidate : List.of(form, form + "s", form + "es")) {
+            if (java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(candidate)
+                    + "(?![\\p{L}\\p{N}])").matcher(folded).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Texte sans blocs de code délimités ni code en ligne. */
+    static String withoutCode(String markdown) {
+        return markdown.replaceAll("(?ms)^\\s*(```|~~~).*?^\\s*\\1\\s*$", " ").replaceAll("`[^`\\n]*`", " ");
+    }
+
     /** Minuscules, accents retirés, tirets et espaces multiples ramenés à une espace. */
     static String normalize(String text) {
         if (text == null) {

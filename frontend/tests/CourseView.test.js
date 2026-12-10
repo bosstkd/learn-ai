@@ -52,6 +52,26 @@ describe('CourseView', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
+  // Story #60 : termes du glossaire du cours (réponse du cours) mis en évidence dans la section et ses points clés ;
+  // survol => infobulle avec la définition anglaise.
+  it('highlights the glossary terms of the course and explains them on hover', async () => {
+    loginAs()
+    const glossary = [
+      { id: 'language', term: 'language', englishForms: ['language'], frenchTerm: 'langage', definition: 'A notation for programs.' },
+      { id: 'indentation', term: 'indentation', englishForms: ['indentation'], frenchTerm: 'indentation', definition: 'Leading spaces of a line.' }
+    ]
+    serveCourse(fetchMock, sampleCourse({ glossary }))
+    const { wrapper } = await openCourse()
+    await vi.waitFor(() => expect(wrapper.find('[data-test="glossary-mark-language"]').exists()).toBe(true))
+    expect(wrapper.get('[data-test="markdown"] [data-test="glossary-mark-language"]').text()).toBe('language')
+    expect(wrapper.get('[data-test="key-takeaways"] [data-test="glossary-mark-indentation"]').text()).toBe('Indentation')
+    expect(wrapper.get('[data-test="section-title"]').find('.glossary-mark').exists()).toBe(false)
+    await wrapper.get('[data-test="glossary-mark-language"]').trigger('mouseover')
+    expect(wrapper.get('[data-test="glossary-tooltip-definition"]').text()).toBe('A notation for programs.')
+    expect(wrapper.get('[data-test="glossary-tooltip-add-language"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('loads the course with the session cookie', async () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(200, sampleCourse()))

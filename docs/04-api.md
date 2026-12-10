@@ -569,6 +569,7 @@ Exemple de réponse 200 :
 - `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté, déclarée ou déduite du code : voir `GET /api/roadmap`), `examMinutes` (1 minute par question posée à un passage de l'examen, soit 5, 0 sans examen).
 - `readSections` : numéros (`order`) des sections déjà lues par l'apprenant ; l'examen s'ouvre quand toutes le sont.
 - `lessonSummary` : résumé de la leçon, 3 à 5 points essentiels du cours entier en anglais (Markdown en ligne), lus dans le bloc `### Lesson summary` du fichier ; l'interface les affiche à la fin du cours, avant le lien vers l'examen. Liste vide si le cours n'a pas de contenu.
+- `glossary` : termes du glossaire employés dans le texte servi du cours (sections, points clés, résumé ; code exclu, mot entier, pluriel régulier accepté), par ordre alphabétique : `[{ "id": "neural-network", "term": "neural network", "englishForms": ["neural network"], "frenchTerm": "réseau de neurones", "definition": "A model made of layers…" }]`. La définition est TOUJOURS l'anglaise (vocabulaire anglais), quelle que soit la langue servie. L'interface met en évidence la première occurrence de chaque terme par section et l'explique dans une infobulle. Liste vide sans contenu.
 - `lastSection` : position de lecture de l'apprenant = dernière section ouverte (enregistrée par `PUT /api/progress/{courseId}`) ; `null` si le cours n'a jamais été ouvert ou si cette section n'existe plus. L'interface rouvre le cours à cette section lorsque l'adresse ne précise pas `?section=`.
 - `lastSectionScroll` : défilement enregistré dans cette section (pourcentage 0 à 100) ; `null` = haut de la section, ou pas de position. Repli de `lastSectionAnchor`.
 - `lastSectionAnchor` : ancre de lecture dans cette section, ou `null` : `block` = index (à partir de 0) du bloc du contenu (paragraphe, titre, liste, bloc de code…) en haut de la fenêtre, `key` = empreinte de son texte (8 hexadécimaux, `null` si inconnue), `offset` = partie de ce bloc déjà passée (0 à 100 % de SA hauteur). L'interface ramène la page au même endroit du même bloc, quelle que soit la largeur de l'écran ; si le contenu a changé, le bloc est retrouvé par son empreinte (le plus proche de l'index), sinon par son index, sinon le pourcentage `lastSectionScroll` sert.
@@ -978,6 +979,23 @@ Glossaire des termes techniques (lecture seule, rien écrit). Paramètre `q` fac
 ## GET /api/glossary/{term}
 
 Un terme du glossaire, désigné par une forme anglaise (pluriel accepté) ou son `id` : même objet qu'une entrée de `terms` ci-dessus, avec `localization`. 404 `{ "code": "GLOSSARY_TERM_NOT_FOUND", "message": "Glossary term not found." }` si aucun terme ne correspond ; 401 sans session.
+
+## GET /api/glossary/flashcards
+
+Identifiants des termes du glossaire que l'apprenant a ajoutés à ses flashcards, dans l'ordre d'ajout : `{ "termIds": ["neural-network", "token"] }`. Cookie de session requis (401 sinon).
+
+## POST /api/glossary/flashcards
+
+Ajoute un terme du glossaire aux flashcards de l'apprenant (un clic). Corps : `{ "term": "neural-network" }` (identifiant ou forme anglaise, pluriel accepté). Idempotent : un deuxième ajout ne crée rien. La carte (`glossary:<id>`, cours fictif `glossary`) entre aussitôt dans le paquet de l'apprenant, QUELLE QUE SOIT la roadmap et sans cours validé : recto = terme anglais, verso = définition anglaise (dans toutes les langues), explication = équivalent français (avec la définition française si le contenu est servi en français). Elle suit la répétition espacée (SM-2) et le plafond de nouvelles cartes par jour comme les autres ; elle est comptée par `flashcardsDue`. Collection `glossary_flashcards` (`_id` = `userId|termId`). Cookie de session et jeton CSRF requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 201 | Terme ajouté | `{ "termId": "neural-network", "cardId": "glossary:neural-network", "added": true, "addedAt": "2026-12-10T09:00:00Z" }` |
+| 200 | Terme déjà dans les flashcards | même corps, `"added": false`, date du premier ajout |
+| 404 | Terme absent ou inconnu | `{ "code": "GLOSSARY_TERM_NOT_FOUND", "message": "Glossary term not found." }` |
+| 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+
+`POST /api/reviews/glossary:<id>` révise la carte comme toute flashcard (404 si l'apprenant n'a pas ajouté ce terme).
 
 ## POST /api/reviews/sessions
 

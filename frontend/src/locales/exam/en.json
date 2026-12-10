@@ -85,7 +85,7 @@
   "reviews.done.one": "Well done: you reviewed {count} card today.",
   "reviews.done.other": "Well done: you reviewed {count} cards today.",
   "reviews.empty": "No card to review today: come back tomorrow.",
-  "reviews.noDeck": "Your deck is empty: validate a course to add its flashcards.",
+  "reviews.noDeck": "Your deck is empty: validate a course or add a glossary term to get flashcards.",
   "reviews.backToRoadmap": "Back to the roadmap",
   "reviewQuiz.title": "Mixed review quiz",
   "reviewQuiz.intro": "Questions from every course you have validated, mixed together: switching between topics helps you remember them for longer.",
@@ -106,5 +106,6 @@
   "reviews.duration": "Session time: {time}.",
   "reviews.elapsed": "{minutes} min {seconds} s",
   "reviews.elapsedSeconds": "{seconds} s",
-  "exam.score": "{outcome} — {correct}/{total} ({score})"
+  "exam.score": "{outcome} — {correct}/{total} ({score})",
+  "reviews.glossaryCard": "Glossary term"
 }
