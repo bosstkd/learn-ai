@@ -217,5 +217,7 @@
   "ui.required": "(obligatoire)",
   "ui.alert.dismiss": "Fermer ce message",
   "ui.badge.remove": "Retirer",
-  "ui.nav.error": "(à vérifier)"
+  "ui.nav.error": "(à vérifier)",
+  "errors.REVIEW_REMINDER_UNSUBSCRIBE_INVALID": "Ce lien de désinscription n'est pas valide. Désactivez les rappels depuis votre profil.",
+  "success.REVIEW_REMINDERS_UNSUBSCRIBED": "Vous ne recevrez plus de rappels de révision."
 }

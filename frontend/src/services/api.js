@@ -219,6 +219,14 @@ export function resetPassword(token, newPassword) {
   return request('auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) })
 }
 
+/**
+ * Story #146 : désactive les rappels de révision avec le jeton signé du lien de l'email (sans session).
+ * 200 {code: REVIEW_REMINDERS_UNSUBSCRIBED}, 400 errors.token (lien invalide).
+ */
+export function unsubscribeReminders(token) {
+  return request(`reminders/unsubscribe?token=${encodeURIComponent(token)}`, { method: 'POST' })
+}
+
 /** Révoque la session côté serveur et efface le cookie. */
 export function logout() {
   return request('auth/logout', { method: 'POST' })

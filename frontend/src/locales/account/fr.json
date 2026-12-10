@@ -43,7 +43,7 @@
   "placementResult.mastered": "Maîtrisé",
   "placementResult.toLearn": "À apprendre",
   "profile.reminders.title": "Rappels de révision",
-  "profile.reminders.intro": "Recevez un e-mail récapitulatif quand des flashcards sont à réviser : au plus une fois par jour, et jamais un jour où vous avez déjà révisé.",
+  "profile.reminders.intro": "Recevez un e-mail récapitulatif quand des flashcards sont à réviser : au plus une fois par jour, et jamais un jour où vous avez déjà travaillé (flashcards, quiz de révision, quiz de fin de section ou examen). Chaque e-mail contient un lien de désinscription en un clic.",
   "profile.reminders.loading": "Chargement de vos préférences de rappel…",
   "profile.reminders.error": "Impossible de charger vos préférences de rappel : {message}",
   "profile.reminders.enabled": "M'envoyer un e-mail quand des flashcards sont à réviser",
@@ -52,5 +52,12 @@
   "profile.reminders.lastSent": "Dernier rappel envoyé le {date}.",
   "profile.reminders.save": "Enregistrer mes rappels",
   "profile.reminders.saved": "Vos préférences de rappel sont enregistrées.",
-  "profile.reminders.saveError": "Impossible d'enregistrer vos préférences de rappel : {message}"
+  "profile.reminders.saveError": "Impossible d'enregistrer vos préférences de rappel : {message}",
+  "unsubscribe.title": "Arrêter les rappels de révision",
+  "unsubscribe.intro": "Confirmez pour ne plus recevoir les e-mails quotidiens qui vous signalent les flashcards à réviser. Vous pourrez les réactiver à tout moment depuis votre profil.",
+  "unsubscribe.confirm": "Arrêter les rappels",
+  "unsubscribe.confirming": "Arrêt en cours…",
+  "unsubscribe.done": "Les rappels de révision sont désactivés.",
+  "unsubscribe.missing": "Ce lien est incomplet : rouvrez le lien de l'e-mail, ou désactivez les rappels depuis votre profil.",
+  "unsubscribe.toProfile": "Ouvrir mon profil"
 }

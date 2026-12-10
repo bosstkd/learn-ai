@@ -5,6 +5,7 @@ import jakarta.mail.internet.MimeMessage;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Map;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -78,11 +79,29 @@ public class SmtpVerificationMailer implements VerificationMailer {
 
     @Override
     public void sendReviewReminder(String to, String link, int dueCount, EmailContext context) {
-        send(to, templates.reviewReminder(link, dueCount, context));
+        sendReviewReminder(to, link, null, dueCount, context);
     }
+
+    @Override
+    public void sendReviewReminder(String to, String link, String unsubscribeLink, int dueCount,
+                                   EmailContext context) {
+        String oneClick = EmailLinks.oneClickUnsubscribe(unsubscribeLink);
+        send(to, templates.reviewReminder(link, unsubscribeLink, dueCount, context), oneClick == null
+                ? Map.of()
+                : Map.of(LIST_UNSUBSCRIBE, "<" + oneClick + ">", LIST_UNSUBSCRIBE_POST, ONE_CLICK));
+    }
+
+    /** Story #146 : en-têtes de désinscription en un clic (RFC 2369 / RFC 8058). */
+    public static final String LIST_UNSUBSCRIBE = "List-Unsubscribe";
+    public static final String LIST_UNSUBSCRIBE_POST = "List-Unsubscribe-Post";
+    public static final String ONE_CLICK = "List-Unsubscribe=One-Click";
 
     private void send(String to, EmailTemplates.RenderedEmail email) {
         send(to, email.subject(), email.body());
+    }
+
+    private void send(String to, EmailTemplates.RenderedEmail email, Map<String, String> headers) {
+        send(to, email.subject(), email.body(), headers);
     }
 
     @Override
@@ -91,6 +110,10 @@ public class SmtpVerificationMailer implements VerificationMailer {
     }
 
     private void send(String to, String subject, String body) {
+        send(to, subject, body, Map.of());
+    }
+
+    private void send(String to, String subject, String body, Map<String, String> headers) {
         try {
             MimeMessage message = sender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
@@ -102,6 +125,9 @@ public class SmtpVerificationMailer implements VerificationMailer {
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(body, false);
+            for (Map.Entry<String, String> header : headers.entrySet()) {
+                message.setHeader(header.getKey(), header.getValue());
+            }
             sender.send(message);
         } catch (MailException | MessagingException | UnsupportedEncodingException e) {
             throw new MailDeliveryException("Email could not be sent.", e);

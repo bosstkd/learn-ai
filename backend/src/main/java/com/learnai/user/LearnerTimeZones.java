@@ -275,6 +275,8 @@ public class LearnerTimeZones {
         setOrUnset(update, SINCE, next.since());
         setOrUnset(update, PENDING, next.pending());
         setOrUnset(update, PENDING_AT, next.pendingAt());
+        // Story #146 : l'heure locale du rappel change avec le fuseau => échéance recalculée au prochain passage.
+        update.unset(User.REVIEW_REMINDER_NEXT_AT);
         mongo.updateFirst(Query.query(unchanged), update, User.class);
         cache.remove(userId);
     }

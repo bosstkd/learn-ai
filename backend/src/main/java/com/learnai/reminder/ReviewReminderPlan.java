@@ -73,4 +73,56 @@ public final class ReviewReminderPlan {
         }
         return dueCount.getAsInt() > 0 ? Outcome.SEND : Outcome.NOTHING_DUE;
     }
+
+    /**
+     * Story #146 : PROCHAINE ÉCHÉANCE du compte ({@code users.reviewReminderNextAt}, indexée) : instant avant lequel
+     * un nouveau passage rendrait forcément la même décision (aucun envoi) ; la tâche ne relit le compte qu'à partir
+     * de là. Pure.
+     * <ul>
+     *   <li>{@code TOO_EARLY} : aujourd'hui à l'heure choisie ;</li>
+     *   <li>{@code SEND} (avec {@code sentDay} = aujourd'hui, {@code sentAt} = now), {@code ALREADY_SENT},
+     *   {@code ALREADY_REVIEWED} : demain à l'heure choisie (ou dès maintenant si le jour n'est pas celui du dernier
+     *   envoi), jamais avant {@code sentAt + MIN_INTERVAL} ;</li>
+     *   <li>{@code NOTHING_DUE} : demain à l'heure choisie, au plus tard dans {@code nothingDueRecheck} (un cours
+     *   validé ou une carte ajoutée dans la journée rend des cartes dues) ;</li>
+     *   <li>{@code DISABLED} : null (le compte sort de la requête).</li>
+     * </ul>
+     *
+     * @param zoneChangeAt entrée en vigueur d'un fuseau en attente (null sinon) : l'échéance ne la dépasse jamais,
+     *                     l'heure locale change avec le fuseau
+     */
+    public static Instant nextCheck(Outcome outcome, Preferences preferences, Instant now, ZoneId zone,
+                                    String sentDay, Instant sentAt, Duration nothingDueRecheck,
+                                    Instant zoneChangeAt) {
+        if (outcome == Outcome.DISABLED) {
+            return null;
+        }
+        LocalDate today = day(now, zone);
+        Instant todayAtHour = today.atTime(preferences.hour(), 0).atZone(zone).toInstant();
+        Instant tomorrowAtHour = today.plusDays(1).atTime(preferences.hour(), 0).atZone(zone).toInstant();
+        Instant next = switch (outcome) {
+            case TOO_EARLY -> todayAtHour;
+            case NOTHING_DUE -> earliest(tomorrowAtHour, now.plus(nothingDueRecheck));
+            case ALREADY_REVIEWED -> latest(tomorrowAtHour, intervalEnd(sentAt));
+            case ALREADY_SENT, SEND -> latest(today.toString().equals(sentDay) ? tomorrowAtHour : now,
+                    intervalEnd(sentAt));
+            default -> throw new IllegalStateException(outcome.name());
+        };
+        if (zoneChangeAt != null && zoneChangeAt.isAfter(now)) {
+            next = earliest(next, zoneChangeAt);
+        }
+        return latest(next, now);
+    }
+
+    private static Instant intervalEnd(Instant sentAt) {
+        return sentAt == null ? null : sentAt.plus(MIN_INTERVAL);
+    }
+
+    private static Instant latest(Instant a, Instant b) {
+        return b == null || a.isAfter(b) ? a : b;
+    }
+
+    private static Instant earliest(Instant a, Instant b) {
+        return a.isBefore(b) ? a : b;
+    }
 }

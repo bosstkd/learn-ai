@@ -23,6 +23,8 @@ const VerifyEmailView = () => import('../views/VerifyEmailView.vue')
 const ChangePasswordView = () => import('../views/ChangePasswordView.vue')
 const ForgotPasswordView = () => import('../views/ForgotPasswordView.vue')
 const ResetPasswordView = () => import('../views/ResetPasswordView.vue')
+// Story #146 : désinscription des rappels de révision en un clic (lien signé de l'email, sans connexion).
+const UnsubscribeView = () => import('../views/UnsubscribeView.vue')
 const ExamView = () => import('../views/ExamView.vue')
 const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
 const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
@@ -59,6 +61,8 @@ export const routes = [
   // Mot de passe oublié : demande du lien (invités), puis page du lien reçu (sans garde : le jeton fait foi).
   { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordView, meta: { guestOnly: true } },
   { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
+  // Story #146 : lien « se désabonner » des rappels : sans garde (le jeton signé fait foi), confirmation par un bouton.
+  { path: '/unsubscribe', name: 'unsubscribe', component: UnsubscribeView },
   { path: '/dashboard', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },

@@ -33,6 +33,13 @@ public class LoggingVerificationMailer implements VerificationMailer {
     }
 
     @Override
+    public void sendReviewReminder(String to, String link, String unsubscribeLink, int dueCount,
+                                   EmailContext context) {
+        LOG.info("MAIL_HOST is not set: review reminder for {} ({} cards due) not sent. Link: {} Unsubscribe: {}",
+                to, dueCount, link, unsubscribeLink);
+    }
+
+    @Override
     public void sendOperatorAlert(String to, String text) {
         LOG.warn("MAIL_HOST is not set: operator alert for {} not sent:\n{}", to, text);
     }

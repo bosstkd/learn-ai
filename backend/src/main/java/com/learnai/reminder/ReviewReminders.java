@@ -14,6 +14,7 @@ import com.learnai.user.LearnerTimeZones;
 import com.learnai.user.LearnerZone;
 import com.learnai.user.User;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -38,9 +40,17 @@ import org.springframework.stereotype.Component;
  * file d'un email {@link EmailKind#REVIEW_REMINDER} (langue du profil, lien {@code reviews?lang=}, expire au début
  * du jour suivant de l'apprenant : jamais envoyé le lendemain). Cartes dues = session du jour de TOUTES les
  * roadmaps (cours validés, cartes du glossaire comprises, plafond de nouvelles cartes appliqué), comme le tableau de
- * bord. « Déjà révisé » = au moins une flashcard notée ou une réponse au quiz de révision ce jour-là
- * ({@link #REVIEW_KINDS}). Erreur sur un compte = WARN, les autres continuent. {@code REVIEW_REMINDERS_ENABLED=false}
- * désactive l'envoi sur l'instance. Tests : appeler {@link #run()} directement (planification coupée).
+ * bord. « Déjà révisé » ({@link #REVIEW_KINDS}, story #146) = au moins une flashcard notée, une réponse au quiz de
+ * révision, une réponse au quiz de fin de section ou un examen passé ce jour-là. Erreur sur un compte = WARN, les
+ * autres continuent. {@code REVIEW_REMINDERS_ENABLED=false} désactive l'envoi sur l'instance. Tests : appeler
+ * {@link #run()} directement (planification coupée).
+ * <p>
+ * Story #146 : ÉCHÉANCE PAR COMPTE : chaque décision enregistre {@code reviewReminderNextAt}
+ * ({@link ReviewReminderPlan#nextCheck}) ; un passage ne lit que les comptes activés dont l'échéance est passée ou
+ * absente (index {@code ix_users_review_reminders_next}) : un compte « trop tôt », déjà rappelé ou ayant déjà révisé
+ * n'est plus relu avant son heure. Sans carte due : relu au plus tard après {@code REVIEW_REMINDERS_NOTHING_DUE_RECHECK}
+ * (PT1H). Préférences, fuseau ou désinscription effacent l'échéance. Chaque rappel porte un lien de désinscription en
+ * un clic signé ({@link UnsubscribeTokens}, {@link ReviewReminderUnsubscribeController}).
  */
 @Component
 public class ReviewReminders {
@@ -49,7 +59,10 @@ public class ReviewReminders {
 
     /** Actions qui comptent comme « déjà révisé aujourd'hui ». */
     public static final Set<ActivityKind> REVIEW_KINDS = Set.of(ActivityKind.FLASHCARD_REVIEW,
-            ActivityKind.REVIEW_QUIZ_ANSWER);
+            ActivityKind.REVIEW_QUIZ_ANSWER, ActivityKind.RECALL_ANSWER, ActivityKind.EXAM_ATTEMPT);
+
+    /** Délai de relecture par défaut d'un compte sans carte due (story #146). */
+    public static final Duration DEFAULT_NOTHING_DUE_RECHECK = Duration.ofHours(1);
 
     private final MongoTemplate mongo;
     private final ReviewReminderPreferences preferences;
@@ -61,11 +74,29 @@ public class ReviewReminders {
     private final PublicAddress address;
     private final Clock clock;
     private final boolean enabled;
+    private final UnsubscribeTokens unsubscribeTokens;
+    private final Duration nothingDueRecheck;
 
+    /** Sans lien de désinscription, relecture par défaut (tests). */
+    public ReviewReminders(MongoTemplate mongo, ReviewReminderPreferences preferences, LearnerTimeZones zones,
+                           LearningActivity activity, RoadmapService roadmaps, FlashcardRoadmapState flashcards,
+                           MailQueue mail, PublicAddress address, Clock clock, boolean enabled) {
+        this(mongo, preferences, zones, activity, roadmaps, flashcards, mail, address, clock, enabled, null,
+                DEFAULT_NOTHING_DUE_RECHECK);
+    }
+
+    @Autowired
     public ReviewReminders(MongoTemplate mongo, ReviewReminderPreferences preferences, LearnerTimeZones zones,
                            LearningActivity activity, RoadmapService roadmaps, FlashcardRoadmapState flashcards,
                            MailQueue mail, PublicAddress address, Clock clock,
-                           @Value("${app.reminders.enabled:true}") boolean enabled) {
+                           @Value("${app.reminders.enabled:true}") boolean enabled,
+                           UnsubscribeTokens unsubscribeTokens,
+                           @Value("${app.reminders.nothing-due-recheck:PT1H}") Duration nothingDueRecheck) {
+        if (nothingDueRecheck.isNegative() || nothingDueRecheck.isZero()) {
+            throw new IllegalStateException("REVIEW_REMINDERS_NOTHING_DUE_RECHECK must be positive.");
+        }
+        this.unsubscribeTokens = unsubscribeTokens;
+        this.nothingDueRecheck = nothingDueRecheck;
         this.mongo = mongo;
         this.preferences = preferences;
         this.zones = zones;
@@ -100,7 +131,7 @@ public class ReviewReminders {
         }
     }
 
-    /** Un passage sur tous les comptes aux rappels activés. */
+    /** Un passage sur les comptes aux rappels activés dont l'échéance est passée ou absente. */
     public Report run() {
         Map<ReviewReminderPlan.Outcome, Integer> outcomes = new EnumMap<>(ReviewReminderPlan.Outcome.class);
         int failed = 0;
@@ -108,10 +139,13 @@ public class ReviewReminders {
             return new Report(outcomes, 0);
         }
         Query query = Query.query(Criteria.where(ReviewReminderPreferences.ENABLED).is(true)
-                .and("emailVerified").ne(false));
+                .and("emailVerified").ne(false)
+                .orOperator(Criteria.where(ReviewReminderPreferences.NEXT_AT).is(null),
+                        Criteria.where(ReviewReminderPreferences.NEXT_AT).lte(clock.instant())));
         query.fields().include("email", "locale", "timeZone", "timeZoneSince", "pendingTimeZone",
                 "pendingTimeZoneAt", ReviewReminderPreferences.ENABLED, ReviewReminderPreferences.HOUR,
-                ReviewReminderPreferences.SENT_DAY, ReviewReminderPreferences.SENT_AT);
+                ReviewReminderPreferences.SENT_DAY, ReviewReminderPreferences.SENT_AT,
+                ReviewReminderPreferences.NEXT_AT);
         List<String> roadmapIds = null;
         try (Stream<User> accounts = mongo.stream(query, User.class)) {
             for (User user : (Iterable<User>) accounts::iterator) {
@@ -140,21 +174,30 @@ public class ReviewReminders {
         LearnerZone zone = LearnerTimeZones.effective(LearnerTimeZones.stateOf(user), now, zones.defaultZone());
         String day = ReviewReminderPlan.day(now, zone.zone()).toString();
         int[] due = {0};
-        ReviewReminderPlan.Outcome outcome = ReviewReminderPlan.decide(
-                ReviewReminderPlan.Preferences.of(user.getReviewReminders(), user.getReviewReminderHour()),
+        ReviewReminderPlan.Preferences prefs = ReviewReminderPlan.Preferences.of(user.getReviewReminders(),
+                user.getReviewReminderHour());
+        ReviewReminderPlan.Outcome outcome = ReviewReminderPlan.decide(prefs,
                 now, zone.zone(), user.getReviewReminderSentDay(), user.getReviewReminderSentAt(),
                 () -> activity.didOn(user.getId(), ReviewReminderPlan.day(now, zone.zone()), REVIEW_KINDS),
                 () -> due[0] = dueCount(user.getId(), roadmapIds, zone));
         if (outcome != ReviewReminderPlan.Outcome.SEND) {
+            preferences.schedule(user, ReviewReminderPlan.nextCheck(outcome, prefs, now, zone.zone(),
+                    user.getReviewReminderSentDay(), user.getReviewReminderSentAt(), nothingDueRecheck,
+                    user.getPendingTimeZoneAt()));
             return outcome;
         }
+        Instant next = ReviewReminderPlan.nextCheck(outcome, prefs, now, zone.zone(), day, now, nothingDueRecheck,
+                user.getPendingTimeZoneAt());
         if (!preferences.claim(user.getId(), user.getReviewReminderSentDay(), user.getReviewReminderSentAt(), day,
-                now)) {
+                now, next)) {
             return ReviewReminderPlan.Outcome.ALREADY_SENT; // autre instance, ou préférences changées entre-temps
         }
-        String link = EmailLinks.reviews(address.current(), null, user.getLocale());
+        String base = address.current();
+        String link = EmailLinks.reviews(base, null, user.getLocale());
+        String unsubscribe = unsubscribeTokens == null ? null
+                : EmailLinks.unsubscribe(base, unsubscribeTokens.issue(user.getId()), user.getLocale());
         boolean queued = mail.enqueue(new OutgoingEmail(EmailKind.REVIEW_REMINDER, user.getEmail(), link,
-                zone.nextDayStart(now), user.getLocale(), zone.zone().getId(), due[0]));
+                zone.nextDayStart(now), user.getLocale(), zone.zone().getId(), due[0], unsubscribe));
         if (!queued) {
             preferences.release(user.getId(), day, now, user.getReviewReminderSentDay(),
                     user.getReviewReminderSentAt());

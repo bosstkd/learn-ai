@@ -19,6 +19,7 @@ import org.springframework.security.web.access.expression.WebExpressionAuthoriza
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 @Configuration
 public class SecurityConfig {
@@ -43,7 +44,11 @@ public class SecurityConfig {
                         // connexion : tableau de bord + langue du compte) envoyait alors l'en-tête lu avant ce
                         // remplacement et le nouveau cookie => 403 puis nouvelle tentative. Le jeton n'est renouvelé
                         // qu'à l'ouverture et à la fermeture de session (AuthController : rotate).
-                        .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
+                        .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
+                        // Story #146 : désinscription en un clic (RFC 8058) : POST envoyé par la messagerie, sans
+                        // cookie ni en-tête ; protégé par le jeton SIGNÉ de l'URL, n'agit que sur les rappels.
+                        .ignoringRequestMatchers(PathPatternRequestMatcher.withDefaults()
+                                .matcher(HttpMethod.POST, UNSUBSCRIBE_PATH)))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -53,6 +58,8 @@ public class SecurityConfig {
                                 "/api/auth/change-password", "/api/auth/forgot-password",
                                 "/api/auth/reset-password").permitAll()
                         .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, UNSUBSCRIBE_PATH).permitAll()
+                        .requestMatchers(HttpMethod.POST, UNSUBSCRIBE_PATH).permitAll()
                         // Métriques (emails abandonnés/refusés…) : depuis le conteneur backend seulement (non relayé
                         // par Nginx) ; ex. docker compose exec backend … /actuator/metrics/learnai.mail.abandoned.
                         // Story #101 : modifications de la banque d'examen faites en base (/actuator/examedits).
@@ -77,6 +84,9 @@ public class SecurityConfig {
      * Jeton brut (comparaison en-tête = cookie), chargé à chaque requête : le cookie est posé dès la première
      * réponse de l'API (sinon via {@code GET /api/auth/csrf}).
      */
+    /** Story #146 : {@code reminder.ReviewReminderUnsubscribeController#PATH} (public, sans CSRF en POST). */
+    static final String UNSUBSCRIBE_PATH = "/api/reminders/unsubscribe";
+
     static final String LOOPBACK_ONLY = "hasIpAddress('127.0.0.1') or hasIpAddress('::1')";
 
     static CsrfTokenRequestAttributeHandler csrfRequestHandler() {

@@ -251,6 +251,9 @@ app:
     # instance. Intervalle de la tâche qui détecte les cartes dues (un rappel part au plus ce délai après l'heure).
     enabled: ${REVIEW_REMINDERS_ENABLED:true}
     interval: ${REVIEW_REMINDERS_INTERVAL:PT10M}
+    # Story #146 : compte sans carte due relu au plus tard après ce délai (cours validé dans la journée) ; les
+    # autres comptes ne sont relus qu'à leur échéance enregistrée (users.reviewReminderNextAt).
+    nothing-due-recheck: ${REVIEW_REMINDERS_NOTHING_DUE_RECHECK:PT1H}
   time-zones:
     # Story #113 : journal des jours d'apprentissage : le fuseau de l'apprenant lu en base est réutilisé pendant
     # ce délai par chaque instance (pas de lecture supplémentaire à chaque action ; PT0S = lecture à chaque fois).

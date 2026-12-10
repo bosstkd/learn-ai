@@ -179,14 +179,16 @@ public class EmailOutbox implements MailQueue, DisposableBean {
         }
         Query mine = Query.query(Criteria.where("_id").is(id).and("claim").is(claim));
         String link;
+        String unsubscribeLink;
         try {
             link = email.link(sealer);
+            unsubscribeLink = email.unsubscribeLink(sealer);
         } catch (LinkSealer.UnreadableLinkException e) {
             abandon(email, mine, email.getAttempts(), e);
             return false;
         }
         try {
-            send(email, link);
+            send(email, link, unsubscribeLink);
         } catch (RuntimeException e) {
             failed(email, mine, e);
             return false;
@@ -195,12 +197,12 @@ public class EmailOutbox implements MailQueue, DisposableBean {
         return true;
     }
 
-    private void send(OutboxEmail email, String link) {
+    private void send(OutboxEmail email, String link, String unsubscribeLink) {
         switch (email.getKind()) {
             case VERIFICATION -> mailer.sendVerification(email.getTo(), link, email.context());
             case ACCOUNT_EXISTS -> mailer.sendAccountExists(email.getTo(), link, email.context());
             case PASSWORD_RESET -> mailer.sendPasswordReset(email.getTo(), link, email.context());
-            case REVIEW_REMINDER -> mailer.sendReviewReminder(email.getTo(), link,
+            case REVIEW_REMINDER -> mailer.sendReviewReminder(email.getTo(), link, unsubscribeLink,
                     email.getCount() == null ? 0 : email.getCount(), email.context());
             case OPERATOR_ALERT -> mailer.sendOperatorAlert(email.getTo(), link);
         }

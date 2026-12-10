@@ -106,9 +106,19 @@ public class EmailTemplates {
      * du profil (désactiver, changer l'heure) en est déduit avec la même langue.
      */
     public RenderedEmail reviewReminder(String reviewsLink, int dueCount, EmailContext context) {
+        return reviewReminder(reviewsLink, null, dueCount, context);
+    }
+
+    /**
+     * Story #146 : avec le lien de désinscription en un clic ({@code {3}} du texte) ; null (rappel mis en file
+     * avant #146) = lien du profil à la place.
+     */
+    public RenderedEmail reviewReminder(String reviewsLink, String unsubscribeLink, int dueCount,
+                                        EmailContext context) {
         String[] links = reviewReminderLinks(reviewsLink);
         return new RenderedEmail(text("email.reviewReminder.subject", context, dueCount),
-                text("email.reviewReminder.body", context, dueCount, links[0], links[1]));
+                text("email.reviewReminder.body", context, dueCount, links[0], links[1],
+                        unsubscribeLink == null ? links[1] : unsubscribeLink));
     }
 
     /**

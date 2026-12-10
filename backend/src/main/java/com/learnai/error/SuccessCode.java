@@ -10,7 +10,9 @@ public enum SuccessCode {
     /** Renvoi du lien de confirmation demandé (réponse identique que le compte existe ou non). */
     AUTH_VERIFICATION_RESENT("If this account still needs to be confirmed, a new link is on its way."),
     /** Lien de réinitialisation demandé (réponse identique que le compte existe ou non). */
-    AUTH_PASSWORD_RESET_REQUESTED("If an account uses this address, a link to choose a new password is on its way.");
+    AUTH_PASSWORD_RESET_REQUESTED("If an account uses this address, a link to choose a new password is on its way."),
+    /** Story #146 : rappels de révision désactivés par le lien de l'email. */
+    REVIEW_REMINDERS_UNSUBSCRIBED("You will no longer receive review reminders.");
 
     private final String message;
 

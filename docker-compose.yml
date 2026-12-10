@@ -108,6 +108,7 @@ services:
       MAIL_ALERT_TO: ${MAIL_ALERT_TO:-}
       REVIEW_REMINDERS_ENABLED: ${REVIEW_REMINDERS_ENABLED:-true}
       REVIEW_REMINDERS_INTERVAL: ${REVIEW_REMINDERS_INTERVAL:-PT10M}
+      REVIEW_REMINDERS_NOTHING_DUE_RECHECK: ${REVIEW_REMINDERS_NOTHING_DUE_RECHECK:-PT1H}
       MAIL_ALERT_INTERVAL: ${MAIL_ALERT_INTERVAL:-PT1H}
       # Canal d'alerte INDÉPENDANT du SMTP (prévient aussi quand le SMTP est en panne) : webhook entrant
       # (Slack, Mattermost, ntfy…) ; l'URL contient souvent un secret : .env uniquement. Vide = pas de webhook.

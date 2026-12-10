@@ -14,6 +14,7 @@ Les écrans de l'apprenant sont tous traduits (français et anglais). Les routes
 | `/verify-email` | `verify-email` | Vérification de l'email, lien ou code (`VerifyEmailView`) | libre | `verify.*` (auth) |
 | `/forgot-password` | `forgot-password` | Mot de passe oublié (`ForgotPasswordView`) | invité | `forgotPassword.*` (auth) |
 | `/reset-password` | `reset-password` | Nouveau mot de passe (`ResetPasswordView`) | libre | `resetPassword.*` (auth) |
+| `/unsubscribe` | `unsubscribe` | Arrêt des rappels de révision par le lien signé de l'email, confirmation par un bouton (`UnsubscribeView`) | libre | `unsubscribe.*` (account) |
 | `/change-password` | `change-password` | Changement obligatoire du mot de passe (`ChangePasswordView`) | libre | `changePassword.*` (auth) |
 | `/placement` | `placement` | Questionnaire de positionnement et résultat (`PlacementView`) | connecté | `placement.*`, `placementResult.*` (onboarding) |
 | `/dashboard` | `dashboard` | Tableau de bord, page d'accueil (`DashboardView`) | connecté | `dashboard.*` |

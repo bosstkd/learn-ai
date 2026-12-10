@@ -313,6 +313,10 @@
     "message" : "Choose AGAIN, HARD, GOOD or EASY.",
     "params" : [ ]
   }, {
+    "code" : "REVIEW_REMINDER_UNSUBSCRIBE_INVALID",
+    "message" : "This unsubscribe link is invalid. Turn reminders off from your profile.",
+    "params" : [ ]
+  }, {
     "code" : "GLOSSARY_TERM_NOT_FOUND",
     "message" : "Glossary term not found.",
     "params" : [ ]
@@ -576,6 +580,10 @@
   }, {
     "code" : "AUTH_PASSWORD_RESET_REQUESTED",
     "message" : "If an account uses this address, a link to choose a new password is on its way.",
+    "params" : [ ]
+  }, {
+    "code" : "REVIEW_REMINDERS_UNSUBSCRIBED",
+    "message" : "You will no longer receive review reminders.",
     "params" : [ ]
   } ]
 }

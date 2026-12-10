@@ -51,6 +51,9 @@ public class OutboxEmail {
     /** Story #32 : nombre écrit dans l'email (cartes dues d'un rappel de révision), absent sinon. */
     private Integer count;
 
+    /** Story #146 : page de désinscription d'un rappel, chiffrée (données associées = {@code _id|unsubscribe}). */
+    private String sealedUnsubscribeLink;
+
     protected OutboxEmail() {
     }
 
@@ -65,6 +68,8 @@ public class OutboxEmail {
         this.locale = email.locale();
         this.timeZone = email.timeZone();
         this.count = email.count();
+        this.sealedUnsubscribeLink = email.unsubscribeLink() == null ? null
+                : sealer.seal(email.unsubscribeLink(), id + "|unsubscribe");
     }
 
     /** Langue, fuseau et date d'expiration du texte (email mis en file avant la story #117 : anglais, UTC). */
@@ -95,6 +100,15 @@ public class OutboxEmail {
     /** Lien en clair, déchiffré au moment de l'envoi. */
     String link(LinkSealer sealer) {
         return sealer.open(sealedLink, id);
+    }
+
+    /** Story #146 : page de désinscription en clair (null : autre type, ou rappel mis en file avant #146). */
+    String unsubscribeLink(LinkSealer sealer) {
+        return sealedUnsubscribeLink == null ? null : sealer.open(sealedUnsubscribeLink, id + "|unsubscribe");
+    }
+
+    public String getSealedUnsubscribeLink() {
+        return sealedUnsubscribeLink;
     }
 
     public Instant getCreatedAt() {

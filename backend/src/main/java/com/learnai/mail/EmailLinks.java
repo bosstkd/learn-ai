@@ -60,6 +60,38 @@ public final class EmailLinks {
         return of(base, "reviews", params, accountLocale);
     }
 
+    /** Chemin de la page de désinscription (front) et préfixe de l'API qui la traite (story #146). */
+    public static final String UNSUBSCRIBE_PAGE = "unsubscribe";
+    public static final String UNSUBSCRIBE_API = "api/reminders/unsubscribe";
+
+    /**
+     * Story #146 : page de désinscription en un clic des rappels : {@code unsubscribe?token=<jeton signé>[&lang=]}
+     * (confirmation par un bouton : un GET ne désinscrit jamais).
+     */
+    public static String unsubscribe(String base, String token, String accountLocale) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("token", token);
+        return of(base, UNSUBSCRIBE_PAGE, params, accountLocale);
+    }
+
+    /**
+     * Story #146 : adresse de l'en-tête {@code List-Unsubscribe} déduite de la page ({@link #unsubscribe}) : même
+     * base et mêmes paramètres, chemin de l'API ({@code POST} = désinscription RFC 8058, {@code GET} = redirection
+     * vers la page). Null si le lien est null ou n'est pas une page de désinscription. Pur.
+     */
+    public static String oneClickUnsubscribe(String unsubscribeLink) {
+        if (unsubscribeLink == null) {
+            return null;
+        }
+        int q = unsubscribeLink.indexOf('?');
+        String path = q >= 0 ? unsubscribeLink.substring(0, q) : unsubscribeLink;
+        if (!path.endsWith("/" + UNSUBSCRIBE_PAGE)) {
+            return null;
+        }
+        return path.substring(0, path.length() - UNSUBSCRIBE_PAGE.length()) + UNSUBSCRIBE_API
+                + (q >= 0 ? unsubscribeLink.substring(q) : "");
+    }
+
     /** Lien de rappel vers un cours (#32/#62) : {@code courses/<id>}, section facultative. */
     public static String course(String base, String courseId, Integer section, String accountLocale) {
         Map<String, String> params = new LinkedHashMap<>();

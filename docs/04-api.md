@@ -309,6 +309,19 @@ Enregistre les préférences de rappel. Cookie de session et jeton CSRF requis.
 
 Le rappel lui-même n'est pas une route : une tâche planifiée du backend envoie l'email (voir `03-architecture.md`, « Rappels de révision »).
 
+## POST /api/reminders/unsubscribe?token=
+
+Désinscription des rappels de révision en un clic, SANS session : `token` = jeton signé du lien de l'email. Route publique et dispensée de jeton CSRF : c'est aussi la cible de l'en-tête `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), que la messagerie poste avec le corps `List-Unsubscribe=One-Click` (ignoré). Idempotent ; l'heure choisie est conservée.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Rappels désactivés (ou compte disparu) | `{ "code": "REVIEW_REMINDERS_UNSUBSCRIBED", "message": "You will no longer receive review reminders." }` |
+| 400 | Jeton absent, malformé ou mal signé | `{ "code": "REVIEW_REMINDER_UNSUBSCRIBE_INVALID", "errors": { "token": "…" }, "fieldCodes": { "token": "REVIEW_REMINDER_UNSUBSCRIBE_INVALID" } }` |
+
+## GET /api/reminders/unsubscribe?token=[&lang=]
+
+Adresse de l'en-tête `List-Unsubscribe` ouverte dans un navigateur : 302 vers la page de confirmation `<adresse publique>unsubscribe?token=…[&lang=]`. Ne désinscrit JAMAIS (les analyseurs de liens ouvrent les URL).
+
 ## GET /api/roadmap
 
 Renvoie une roadmap avec les statuts et la progression propres à l'apprenant connecté. Sans paramètre, c'est la roadmap AI engineer (`ai-engineer`).

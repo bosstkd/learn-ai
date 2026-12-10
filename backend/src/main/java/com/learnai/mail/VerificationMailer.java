@@ -59,6 +59,17 @@ public interface VerificationMailer {
     void sendReviewReminder(String to, String link, int dueCount, EmailContext context);
 
     /**
+     * Story #146 : rappel avec désinscription EN UN CLIC : {@code unsubscribeLink} = page de confirmation
+     * ({@link EmailLinks#unsubscribe}) écrite dans le texte ; l'envoi SMTP ajoute les en-têtes {@code List-Unsubscribe}
+     * (adresse de l'API, {@link EmailLinks#oneClickUnsubscribe}) et {@code List-Unsubscribe-Post} (RFC 8058).
+     * {@code null} (rappel mis en file avant #146) = sans. Par défaut : version sans lien.
+     */
+    default void sendReviewReminder(String to, String link, String unsubscribeLink, int dueCount,
+                                    EmailContext context) {
+        sendReviewReminder(to, link, dueCount, context);
+    }
+
+    /**
      * Alerte à l'exploitant (email perdu, plafond global atteint ; voir {@link MailAlerts}).
      *
      * @throws MailDeliveryException si l'email n'a pas pu être remis au serveur SMTP

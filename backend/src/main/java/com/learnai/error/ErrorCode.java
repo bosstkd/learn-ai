@@ -115,6 +115,8 @@ public enum ErrorCode {
     REVIEW_SESSION_NOT_FOUND("No review session to record."),
     FLASHCARD_INVALID_RATING("Invalid rating."),
     FLASHCARD_RATING_CHOICES("Choose AGAIN, HARD, GOOD or EASY."),
+    /** Story #146 : lien de désinscription des rappels de révision inconnu ou altéré. */
+    REVIEW_REMINDER_UNSUBSCRIBE_INVALID("This unsubscribe link is invalid. Turn reminders off from your profile."),
 
     // --- Glossaire et quiz de révision mixte (story #140)
     GLOSSARY_TERM_NOT_FOUND("Glossary term not found."),

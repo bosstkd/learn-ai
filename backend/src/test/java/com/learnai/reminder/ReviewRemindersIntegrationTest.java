@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnai.activity.ActivityKind;
 import com.learnai.activity.LearningActivity;
 import com.learnai.activity.LearningDay;
 import com.learnai.auth.PublicAddress;
@@ -96,6 +97,8 @@ class ReviewRemindersIntegrationTest {
     private MailQueue mail;
     @Autowired
     private PublicAddress address;
+    @Autowired
+    private UnsubscribeTokens unsubscribeTokens;
 
     private MutableClock clock;
     private String userId;
@@ -124,7 +127,7 @@ class ReviewRemindersIntegrationTest {
 
     private ReviewReminders job(MailQueue queue) {
         return new ReviewReminders(mongo, preferences, zones, activity, roadmaps, flashcards, queue, address, clock,
-                true);
+                true, unsubscribeTokens, ReviewReminders.DEFAULT_NOTHING_DUE_RECHECK);
     }
 
     private ReviewReminders job() {
@@ -185,16 +188,18 @@ class ReviewRemindersIntegrationTest {
         mvc.perform(get("/api/me/review-reminders").cookie(Sessions.cookie(token)))
                 .andExpect(jsonPath("$.lastSentDay").value(today().toString()));
 
-        // Plus tard le même jour : rien de plus.
+        // Plus tard le même jour : rien de plus (story #146 : compte même pas relu avant son échéance).
         clock.advance(Duration.ofHours(2));
         ReviewReminders.Report again = job().run();
         assertThat(again.sent()).isZero();
-        assertThat(again.count(Outcome.ALREADY_SENT)).isEqualTo(1);
+        assertThat(again.outcomes()).isEmpty();
         assertThat(mailer.reminders(EMAIL)).hasSize(1);
 
         // Changer l'heure après l'envoi ne déclenche pas un second rappel le même jour.
         saveSettings(true, 20);
-        assertThat(job().run().sent()).isZero();
+        ReviewReminders.Report afterChange = job().run();
+        assertThat(afterChange.sent()).isZero();
+        assertThat(afterChange.count(Outcome.ALREADY_SENT)).isEqualTo(1);
 
         // Le lendemain, à l'heure choisie : un nouveau rappel.
         clock.set(today().plusDays(1).atTime(20, 5).toInstant(ZoneOffset.UTC));
@@ -277,5 +282,119 @@ class ReviewRemindersIntegrationTest {
         mongo.updateFirst(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(userId)),
                 new org.springframework.data.mongodb.core.query.Update().set("emailVerified", false), User.class);
         assertThat(job().run().outcomes()).isEmpty();
+    }
+
+    // ----- Story #146
+
+    private Instant nextAt() {
+        return users.findById(userId).orElseThrow().getReviewReminderNextAt();
+    }
+
+    @Test
+    void storyOneFortySixAnAccountIsOnlyReadAgainAtItsStoredNextCheck() throws Exception {
+        validateCourse();
+        saveSettings(true, 21);
+        assertThat(nextAt()).isNull();
+        assertThat(job().run().count(Outcome.TOO_EARLY)).isEqualTo(1);
+        Instant at21 = today().atTime(21, 0).toInstant(ZoneOffset.UTC);
+        assertThat(nextAt()).isEqualTo(at21);
+
+        // Avant l'échéance : compte ignoré par la requête (aucune décision, aucune lecture de cartes).
+        clock.set(today().atTime(20, 59).toInstant(ZoneOffset.UTC));
+        assertThat(job().run().outcomes()).isEmpty();
+
+        clock.set(at21);
+        assertThat(job().run().sent()).isEqualTo(1);
+        assertThat(nextAt()).isEqualTo(today().plusDays(1).atTime(21, 0).toInstant(ZoneOffset.UTC));
+        clock.set(today().atTime(23, 50).toInstant(ZoneOffset.UTC));
+        assertThat(job().run().outcomes()).isEmpty();
+
+        // Le lendemain à l'heure : relu et rappelé.
+        clock.set(today().plusDays(1).atTime(21, 0).toInstant(ZoneOffset.UTC));
+        assertThat(job().run().sent()).isEqualTo(1);
+    }
+
+    @Test
+    void storyOneFortySixChangingThePreferencesOrTheTimeZoneClearsTheNextCheck() throws Exception {
+        validateCourse();
+        saveSettings(true, 21);
+        job().run();
+        assertThat(nextAt()).isNotNull();
+        saveSettings(true, 19);
+        assertThat(nextAt()).isNull();
+        assertThat(job().run().sent()).isEqualTo(1); // nouvelle heure prise en compte tout de suite
+
+        mongo.updateFirst(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(userId)),
+                new org.springframework.data.mongodb.core.query.Update().set(User.REVIEW_REMINDER_NEXT_AT,
+                        Instant.now().plus(Duration.ofDays(1))), User.class);
+        zones.remember(userId, "Europe/Paris");
+        assertThat(nextAt()).isNull();
+    }
+
+    @Test
+    void storyOneFortySixWithoutDueCardsTheAccountIsCheckedAgainWithinTheRecheckDelay() throws Exception {
+        saveSettings(true, 18);
+        assertThat(job().run().count(Outcome.NOTHING_DUE)).isEqualTo(1);
+        assertThat(nextAt()).isEqualTo(clock.instant().plus(ReviewReminders.DEFAULT_NOTHING_DUE_RECHECK));
+        validateCourse(); // cours validé dans la soirée
+        clock.advance(Duration.ofMinutes(30));
+        assertThat(job().run().outcomes()).isEmpty();
+        clock.advance(Duration.ofMinutes(30));
+        assertThat(job().run().sent()).isEqualTo(1);
+    }
+
+    @Test
+    void storyOneFortySixAnEndOfSectionQuizAnswerOrAnExamAlsoCountAsReviewedToday() {
+        validateCourse();
+        for (ActivityKind kind : List.of(ActivityKind.RECALL_ANSWER, ActivityKind.EXAM_ATTEMPT)) {
+            mongo.remove(new Query(), LearningDay.class);
+            mongo.updateFirst(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id")
+                            .is(userId)), new org.springframework.data.mongodb.core.query.Update()
+                            .set(ReviewReminderPreferences.ENABLED, true).unset(User.REVIEW_REMINDER_NEXT_AT),
+                    User.class);
+            activity.record(userId, kind);
+            assertThat(job().run().count(Outcome.ALREADY_REVIEWED)).as(kind.name()).isEqualTo(1);
+        }
+        // Passer un quiz de fin de section (ou ouvrir une section) ne compte pas.
+        assertThat(ReviewReminders.REVIEW_KINDS).doesNotContain(ActivityKind.RECALL_SKIP,
+                ActivityKind.SECTION_READ);
+        assertThat(mailer.reminders(EMAIL)).isEmpty();
+    }
+
+    @Test
+    void storyOneFortySixEveryReminderCarriesAOneClickUnsubscribeLinkThatWorksWithoutSigningIn()
+            throws Exception {
+        validateCourse();
+        saveSettings(true, 18);
+        mvc.perform(patch("/api/me/locale").cookie(Sessions.cookie(token))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"locale\":\"fr\"}")).andExpect(status().isOk());
+        assertThat(job().run().sent()).isEqualTo(1);
+        RecordingMailer.Reminder reminder = mailer.reminders(EMAIL).get(0);
+        assertThat(reminder.unsubscribeLink()).startsWith("http://localhost/unsubscribe?token=" + userId + ".")
+                .endsWith("&lang=fr");
+        String unsubscribe = reminder.unsubscribeToken();
+
+        // GET (lien ouvert par la messagerie ou un analyseur) : redirection vers la page, JAMAIS de désinscription.
+        mvc.perform(get("/api/reminders/unsubscribe").param("token", unsubscribe).param("lang", "fr"))
+                .andExpect(status().isFound())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Location", "http://localhost/unsubscribe?token=" + unsubscribe + "&lang=fr"));
+        assertThat(users.findById(userId).orElseThrow().getReviewReminders()).isTrue();
+
+        // POST sans session : désinscrit (idempotent), heure gardée, plus aucun rappel.
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/reminders/unsubscribe").param("token", unsubscribe))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("REVIEW_REMINDERS_UNSUBSCRIBED"));
+        }
+        User stored = users.findById(userId).orElseThrow();
+        assertThat(stored.getReviewReminders()).isFalse();
+        assertThat(stored.getReviewReminderHour()).isEqualTo(18);
+        clock.set(today().plusDays(1).atTime(19, 0).toInstant(ZoneOffset.UTC));
+        assertThat(job().run().outcomes()).isEmpty();
+
+        mvc.perform(post("/api/reminders/unsubscribe").param("token", "x.y"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.token").exists());
+        mvc.perform(post("/api/reminders/unsubscribe")).andExpect(status().isBadRequest());
     }
 }

@@ -160,4 +160,56 @@ class EmailTemplatesTest {
         assertThat(EmailTemplates.reviewReminderLinks("https://x.org/reviews"))
                 .containsExactly("https://x.org/reviews", "https://x.org/profile");
     }
+
+    @Test
+    void storyOneFortySixTheReviewReminderOffersAOneClickUnsubscribeLink() {
+        String unsubscribe = EmailLinks.unsubscribe("https://x.org/app/", "uid.sig", "fr");
+        assertThat(unsubscribe).isEqualTo("https://x.org/app/unsubscribe?token=uid.sig&lang=fr");
+        EmailTemplates.RenderedEmail french = TEMPLATES.reviewReminder("https://x.org/app/reviews?lang=fr",
+                unsubscribe, 3, EmailContext.of("fr", "Europe/Paris", null));
+        assertThat(french.body()).contains("en un clic, sans vous connecter :\n\n" + unsubscribe + "\n")
+                .contains("https://x.org/app/profile?lang=fr").contains("quiz de fin de section ou examen")
+                .doesNotContain("{");
+        EmailTemplates.RenderedEmail english = TEMPLATES.reviewReminder("https://x.org/reviews",
+                "https://x.org/unsubscribe?token=a.b", 3, EmailContext.of("en", null, null));
+        assertThat(english.body()).contains("in one click, without signing in:\n\nhttps://x.org/unsubscribe?token=a.b\n")
+                .contains("end-of-section quiz or exam");
+        // Rappel mis en file avant la désinscription en un clic : lien du profil.
+        assertThat(TEMPLATES.reviewReminder("https://x.org/reviews", null, 3, EmailContext.of("en", null, null))
+                .body()).contains("without signing in:\n\nhttps://x.org/profile\n");
+    }
+
+    @Test
+    void storyOneFortySixTheListUnsubscribeAddressIsTheApiBehindTheSamePage() {
+        assertThat(EmailLinks.oneClickUnsubscribe("https://x.org/test/learn-ai/unsubscribe?token=u.s&lang=en"))
+                .isEqualTo("https://x.org/test/learn-ai/api/reminders/unsubscribe?token=u.s&lang=en");
+        assertThat(EmailLinks.oneClickUnsubscribe("https://x.org/unsubscribe?token=u.s"))
+                .isEqualTo("https://x.org/api/reminders/unsubscribe?token=u.s");
+        assertThat(EmailLinks.oneClickUnsubscribe(null)).isNull();
+        assertThat(EmailLinks.oneClickUnsubscribe("https://x.org/profile")).isNull();
+    }
+
+    @Test
+    void storyOneFortySixTheSmtpReminderCarriesTheOneClickHeaders() throws Exception {
+        java.util.List<jakarta.mail.internet.MimeMessage> sent = new java.util.ArrayList<>();
+        org.springframework.mail.javamail.JavaMailSenderImpl sender =
+                new org.springframework.mail.javamail.JavaMailSenderImpl() {
+                    @Override
+                    public void send(jakarta.mail.internet.MimeMessage message) {
+                        sent.add(message);
+                    }
+                };
+        SmtpVerificationMailer mailer = new SmtpVerificationMailer(sender, "noreply@x.org", "learn AI",
+                java.time.Duration.ofDays(1), java.time.Duration.ofHours(1), TEMPLATES);
+        mailer.sendReviewReminder("ada@x.org", "https://x.org/reviews?lang=fr",
+                "https://x.org/unsubscribe?token=u.s&lang=fr", 2, EmailContext.of("fr", null, null));
+        assertThat(sent).hasSize(1);
+        assertThat(sent.get(0).getHeader("List-Unsubscribe", null))
+                .isEqualTo("<https://x.org/api/reminders/unsubscribe?token=u.s&lang=fr>");
+        assertThat(sent.get(0).getHeader("List-Unsubscribe-Post", null)).isEqualTo("List-Unsubscribe=One-Click");
+        assertThat((String) sent.get(0).getContent()).contains("https://x.org/unsubscribe?token=u.s&lang=fr");
+
+        mailer.sendReviewReminder("ada@x.org", "https://x.org/reviews", 2, EmailContext.of("en", null, null));
+        assertThat(sent.get(1).getHeader("List-Unsubscribe")).isNull();
+    }
 }

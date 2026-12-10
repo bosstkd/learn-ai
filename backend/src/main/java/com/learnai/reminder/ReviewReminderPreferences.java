@@ -21,6 +21,7 @@ public class ReviewReminderPreferences {
     static final String HOUR = "reviewReminderHour";
     static final String SENT_DAY = "reviewReminderSentDay";
     static final String SENT_AT = "reviewReminderSentAt";
+    static final String NEXT_AT = User.REVIEW_REMINDER_NEXT_AT;
 
     private final MongoTemplate mongo;
     private final LearnerTimeZones zones;
@@ -46,8 +47,31 @@ public class ReviewReminderPreferences {
     public boolean update(String userId, boolean enabled, int hour) {
         ReviewReminderPlan.Preferences checked = new ReviewReminderPlan.Preferences(enabled, hour);
         return mongo.updateFirst(Query.query(Criteria.where("_id").is(userId)),
-                new Update().set(ENABLED, checked.enabled()).set(HOUR, checked.hour()), User.class)
+                new Update().set(ENABLED, checked.enabled()).set(HOUR, checked.hour()).unset(NEXT_AT), User.class)
                 .getMatchedCount() > 0;
+    }
+
+    /**
+     * Story #146 : désinscription en un clic (lien signé de l'email) : rappels désactivés, heure gardée.
+     * Idempotent ; {@code false} si le compte n'existe plus.
+     */
+    public boolean unsubscribe(String userId) {
+        return mongo.updateFirst(Query.query(Criteria.where("_id").is(userId)),
+                new Update().set(ENABLED, false).unset(NEXT_AT), User.class).getMatchedCount() > 0;
+    }
+
+    /**
+     * Story #146 : enregistre la prochaine échéance du compte, CONDITIONNÉE par ce qui a servi à la calculer
+     * (rappels activés, heure, trace d'envoi, fuseau) : une modification concurrente (qui efface l'échéance) n'est
+     * jamais recouverte par une échéance périmée.
+     */
+    public void schedule(User read, Instant nextAt) {
+        Criteria unchanged = Criteria.where("_id").is(read.getId()).and(ENABLED).is(true)
+                .and(HOUR).is(read.getReviewReminderHour())
+                .and(SENT_DAY).is(read.getReviewReminderSentDay()).and(SENT_AT).is(read.getReviewReminderSentAt())
+                .and("timeZone").is(read.getTimeZone()).and("pendingTimeZone").is(read.getPendingTimeZone());
+        Update update = nextAt == null ? new Update().unset(NEXT_AT) : new Update().set(NEXT_AT, nextAt);
+        mongo.updateFirst(Query.query(unchanged), update, User.class);
     }
 
     /**
@@ -57,10 +81,21 @@ public class ReviewReminderPreferences {
      * @return {@code true} si la réservation est acquise
      */
     public boolean claim(String userId, String previousDay, Instant previousAt, String day, Instant now) {
+        return claim(userId, previousDay, previousAt, day, now, null);
+    }
+
+    /** Story #146 : réservation + prochaine échéance (null = aucune) dans la même écriture. */
+    public boolean claim(String userId, String previousDay, Instant previousAt, String day, Instant now,
+                         Instant nextAt) {
         Query unchanged = Query.query(Criteria.where("_id").is(userId).and(ENABLED).is(true)
                 .and(SENT_DAY).is(previousDay).and(SENT_AT).is(previousAt));
-        return mongo.updateFirst(unchanged, new Update().set(SENT_DAY, day).set(SENT_AT, now), User.class)
-                .getModifiedCount() > 0;
+        Update update = new Update().set(SENT_DAY, day).set(SENT_AT, now);
+        if (nextAt == null) {
+            update.unset(NEXT_AT);
+        } else {
+            update.set(NEXT_AT, nextAt);
+        }
+        return mongo.updateFirst(unchanged, update, User.class).getModifiedCount() > 0;
     }
 
     /** Annule une réservation dont l'email n'a pas pu être mis en file (trace précédente rétablie). */
@@ -76,6 +111,7 @@ public class ReviewReminderPreferences {
         } else {
             back.set(SENT_AT, previousAt);
         }
+        back.unset(NEXT_AT); // nouvel essai au prochain passage
         mongo.updateFirst(Query.query(Criteria.where("_id").is(userId).and(SENT_DAY).is(day).and(SENT_AT).is(at)),
                 back, User.class);
     }

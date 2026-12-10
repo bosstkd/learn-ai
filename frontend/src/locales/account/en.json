@@ -43,7 +43,7 @@
   "placementResult.mastered": "Mastered",
   "placementResult.toLearn": "To learn",
   "profile.reminders.title": "Review reminders",
-  "profile.reminders.intro": "Get an email summary when flashcards are due for review: at most once a day, and never on a day you have already reviewed.",
+  "profile.reminders.intro": "Get an email summary when flashcards are due for review: at most once a day, and never on a day you have already studied (flashcards, review quiz, end-of-section quiz or exam). Each email has a one-click unsubscribe link.",
   "profile.reminders.loading": "Loading your reminder preferences…",
   "profile.reminders.error": "Could not load your reminder preferences: {message}",
   "profile.reminders.enabled": "Email me when flashcards are due",
@@ -52,5 +52,12 @@
   "profile.reminders.lastSent": "Last reminder sent on {date}.",
   "profile.reminders.save": "Save my reminders",
   "profile.reminders.saved": "Your reminder preferences are saved.",
-  "profile.reminders.saveError": "Could not save your reminder preferences: {message}"
+  "profile.reminders.saveError": "Could not save your reminder preferences: {message}",
+  "unsubscribe.title": "Stop review reminders",
+  "unsubscribe.intro": "Confirm to stop the daily emails that remind you of the flashcards due for review. You can turn them back on at any time from your profile.",
+  "unsubscribe.confirm": "Stop the reminders",
+  "unsubscribe.confirming": "Stopping…",
+  "unsubscribe.done": "Review reminders are now off.",
+  "unsubscribe.missing": "This link is incomplete: open the link of the email again, or turn reminders off from your profile.",
+  "unsubscribe.toProfile": "Open my profile"
 }

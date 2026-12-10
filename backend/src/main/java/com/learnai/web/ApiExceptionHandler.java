@@ -111,6 +111,14 @@ public class ApiExceptionHandler {
                 .body(ApiError.of(e).withFields(FieldErrors.of("token", ErrorCode.AUTH_RESET_TOKEN_INVALID)));
     }
 
+    /** Story #146 : lien de désinscription des rappels invalide. */
+    @ExceptionHandler(com.learnai.reminder.InvalidUnsubscribeTokenException.class)
+    public ResponseEntity<ApiError> handleInvalidUnsubscribeToken(
+            com.learnai.reminder.InvalidUnsubscribeTokenException e) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(e).withFields(FieldErrors.of("token", ErrorCode.REVIEW_REMINDER_UNSUBSCRIBE_INVALID)));
+    }
+
     /** Adresse publique des liens des emails refusée (story #96). */
     @ExceptionHandler(com.learnai.auth.InvalidPublicAddressException.class)
     public ResponseEntity<ApiError> handleInvalidPublicAddress(com.learnai.auth.InvalidPublicAddressException e) {

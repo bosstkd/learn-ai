@@ -76,4 +76,53 @@ class ReviewReminderPlanTest {
         assertThat(Preferences.of(true, 0)).isEqualTo(new Preferences(true, 0));
         assertThatThrownBy(() -> new Preferences(true, 24)).isInstanceOf(IllegalArgumentException.class);
     }
+    // ----- Story #146 : prochaine échéance par compte
+
+    private static final Duration RECHECK = Duration.ofHours(1);
+
+    private static Instant next(Outcome outcome, Instant now, String sentDay, Instant sentAt, Instant zoneChange) {
+        return ReviewReminderPlan.nextCheck(outcome, AT_18, now, PARIS, sentDay, sentAt, RECHECK, zoneChange);
+    }
+
+    @Test
+    void tooEarlyIsCheckedAgainAtTheChosenLocalHourOfTheDay() {
+        Instant afternoon = Instant.parse("2026-12-10T12:00:00Z");
+        assertThat(next(Outcome.TOO_EARLY, afternoon, null, null, null))
+                .isEqualTo(Instant.parse("2026-12-10T17:00:00Z")); // 18 h à Paris
+    }
+
+    @Test
+    void afterASendAReminderOrAReviewTheAccountWaitsForTomorrowsHour() {
+        Instant tomorrow18 = Instant.parse("2026-12-11T17:00:00Z");
+        assertThat(next(Outcome.SEND, EVENING, "2026-12-10", EVENING, null)).isEqualTo(tomorrow18);
+        assertThat(next(Outcome.ALREADY_SENT, EVENING, "2026-12-10", EVENING.minusSeconds(60), null))
+                .isEqualTo(tomorrow18);
+        assertThat(next(Outcome.ALREADY_REVIEWED, EVENING, null, null, null)).isEqualTo(tomorrow18);
+        // Rappel envoyé tard la veille (autre fuseau) : pas avant la fin de l'intervalle minimal.
+        Instant lateSent = Instant.parse("2026-12-10T10:00:00Z");
+        assertThat(next(Outcome.ALREADY_SENT, EVENING, "2026-12-09", lateSent, null))
+                .isEqualTo(lateSent.plus(ReviewReminderPlan.MIN_INTERVAL));
+        // Heure 0 : envoyé à 23 h, l'échéance de minuit est repoussée à l'intervalle minimal.
+        Preferences atMidnight = new Preferences(true, 0);
+        Instant at23 = Instant.parse("2026-12-10T22:00:00Z");
+        assertThat(ReviewReminderPlan.nextCheck(Outcome.SEND, atMidnight, at23, PARIS, "2026-12-10", at23, RECHECK,
+                null)).isEqualTo(at23.plus(ReviewReminderPlan.MIN_INTERVAL));
+    }
+
+    @Test
+    void withoutDueCardsTheAccountIsCheckedAgainSoonButNeverAfterTomorrowsHour() {
+        assertThat(next(Outcome.NOTHING_DUE, EVENING, null, null, null)).isEqualTo(EVENING.plus(RECHECK));
+        assertThat(ReviewReminderPlan.nextCheck(Outcome.NOTHING_DUE, AT_18, EVENING, PARIS, null, null,
+                Duration.ofDays(3), null)).isEqualTo(Instant.parse("2026-12-11T17:00:00Z"));
+        assertThat(next(Outcome.DISABLED, EVENING, null, null, null)).isNull();
+    }
+
+    @Test
+    void aPendingTimeZoneChangeBringsTheNextCheckForward() {
+        Instant midnight = Instant.parse("2026-12-10T23:00:00Z");
+        assertThat(next(Outcome.ALREADY_REVIEWED, EVENING, null, null, midnight)).isEqualTo(midnight);
+        // Changement déjà en vigueur : ignoré.
+        assertThat(next(Outcome.ALREADY_REVIEWED, EVENING, null, null, EVENING.minusSeconds(1)))
+                .isEqualTo(Instant.parse("2026-12-11T17:00:00Z"));
+    }
 }

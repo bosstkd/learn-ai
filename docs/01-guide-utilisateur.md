@@ -298,13 +298,21 @@ Pour garder une routine quotidienne, l'application peut vous envoyer un email r�
 3. Choisissez l'heure à partir de laquelle le rappel peut partir (**Send the reminder from**, de 00:00 à 23:00). Elle s'entend dans votre fuseau horaire, rappelé sous la liste (celui de votre navigateur, retenu lors de vos révisions).
 4. Cliquez sur **Save my reminders** : le message **Your reminder preferences are saved.** confirme l'enregistrement. Pour arrêter les rappels, décochez la case puis enregistrez.
 
-L'email indique le nombre de cartes à réviser aujourd'hui et contient un lien vers la page de révision ainsi qu'un lien vers votre profil pour désactiver les rappels ou changer l'heure. Il est rédigé dans la langue de votre compte. Règles d'envoi :
+L'email indique le nombre de cartes à réviser aujourd'hui et contient un lien vers la page de révision, un lien pour **arrêter les rappels en un clic** et un lien vers votre profil pour changer l'heure. Il est rédigé dans la langue de votre compte. Règles d'envoi :
 
 - au plus **un email par jour** ;
-- **aucun email** si vous avez déjà révisé ce jour-là (au moins une carte notée ou une réponse au quiz de révision mixte), ou si aucune carte n'est à réviser ;
+- **aucun email** si vous avez déjà travaillé ce jour-là (au moins une carte notée, une réponse au quiz de révision mixte, une réponse au quiz de fin de section **Quick quiz** ou un examen passé), ou si aucune carte n'est à réviser ;
 - l'email part dans les minutes qui suivent l'heure choisie (vérification toutes les 10 minutes par défaut) ; s'il n'a pas pu partir à l'heure, il part plus tard dans la journée, jamais le lendemain.
 
 La date du dernier rappel envoyé est affichée dans la section du profil. Les rappels sont désactivés tant que vous ne les avez pas activés.
+
+#### Arrêter les rappels depuis l'email, sans se connecter
+
+1. Dans un email de rappel, cliquez sur le lien sous **To stop these reminders in one click, without signing in** (**Pour ne plus recevoir ces rappels en un clic, sans vous connecter**).
+2. La page **Stop review reminders** (**Arrêter les rappels de révision**) s'ouvre ; rien n'est encore changé. Cliquez sur **Stop the reminders** (**Arrêter les rappels**).
+3. Le message **You will no longer receive review reminders.** confirme l'arrêt. Votre heure de rappel est conservée : pour reprendre les rappels, recochez la case dans votre profil.
+
+Votre messagerie peut aussi proposer son propre bouton **Se désabonner** à côté de l'expéditeur : il a le même effet, immédiatement. Un lien modifié ou incomplet affiche un message d'erreur : désactivez alors les rappels depuis votre profil.
 
 ## S'entraîner avec le quiz de révision mixte
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -80,6 +81,39 @@ class CsrfProtectionIntegrationTest {
         assertThat(cookie).isNotNull();
         assertThat(cookie.getValue()).isEqualTo(body.path("token").asText()).isNotBlank();
         return cookie;
+    }
+
+    @Autowired
+    private com.learnai.reminder.UnsubscribeTokens unsubscribeTokens;
+
+    /**
+     * Story #146 : désinscription en un clic (RFC 8058) : la messagerie poste le formulaire
+     * {@code List-Unsubscribe=One-Click} SANS cookie ni en-tête CSRF ; seule cette adresse en est dispensée.
+     */
+    @Test
+    void theOneClickUnsubscribePostNeedsNoCsrfTokenButASignedLink() throws Exception {
+        User ada = users.findByEmail("ada@example.com").orElseThrow();
+        org.springframework.data.mongodb.core.MongoTemplate mongo =
+                context.getBean(org.springframework.data.mongodb.core.MongoTemplate.class);
+        mongo.updateFirst(org.springframework.data.mongodb.core.query.Query.query(
+                        org.springframework.data.mongodb.core.query.Criteria.where("_id").is(ada.getId())),
+                new org.springframework.data.mongodb.core.query.Update().set("reviewReminders", true), User.class);
+
+        mvc.perform(post("/api/reminders/unsubscribe").param("token", unsubscribeTokens.issue(ada.getId()))
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED).content("List-Unsubscribe=One-Click"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("REVIEW_REMINDERS_UNSUBSCRIBED"));
+        assertThat(users.findById(ada.getId()).orElseThrow().getReviewReminders()).isFalse();
+
+        mvc.perform(post("/api/reminders/unsubscribe").param("token", ada.getId() + ".forged")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED).content("List-Unsubscribe=One-Click"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REVIEW_REMINDER_UNSUBSCRIBE_INVALID"))
+                .andExpect(jsonPath("$.errors.token").exists());
+        // Les autres écritures restent protégées.
+        mvc.perform(put("/api/me/review-reminders").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":true,\"hour\":8}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
