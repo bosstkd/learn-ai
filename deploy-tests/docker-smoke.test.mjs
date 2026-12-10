@@ -22,6 +22,9 @@ case " $* " in
   *" up "*) [ "\${FAKE_UP_FAILS:-0}" = "1" ] && exit 1 ;;
 esac
 case " $* " in
+  *" exec "*"smoke-auth"*) [ "\${FAKE_SCENARIO:-ok}" = "auth-open" ] && echo 'smoke-auth: open' || echo 'smoke-auth: refused' ;;
+  *" exec "*"replaceOne"*) echo 'smoke-persistence: written' ;;
+  *" exec "*"countDocuments({_id: 'marker'"*) [ "\${FAKE_SCENARIO:-ok}" = "data-lost" ] && echo 'smoke-persistence: missing' || echo 'smoke-persistence: found' ;;
   *" exec "*" nginx -t "*) [ "\${FAKE_SCENARIO:-ok}" = "nginx-invalid" ] && exit 1 ;;
   *" exec "*"/api/health"*) echo '{"status":"UP"}' ;;
   *" exec "*"localhost:8080/ "*) echo '<script type="module" src="/test/learn-ai/assets/index-1.js"></script>' ;;
@@ -108,6 +111,35 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     // Volumes de test supprimés pour les deux projets.
     assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml down -v/)
     assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml down -v/)
+  })
+
+  test('story #31 : MongoDB authentifié par identifiants injectés, données conservées après redémarrage', () => {
+    const r = run()
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.stdout, /MongoDB exige les identifiants injectés/)
+    assert.match(r.stdout, /données MongoDB conservées après redémarrage/)
+    const lines = r.calls.split('\n')
+    const write = lines.findIndex((l) => l.includes('replaceOne'))
+    const down = lines.findIndex((l, i) => i > write && /docker-compose\.yml down$/.test(l))
+    const up = lines.findIndex((l, i) => i > down && /docker-compose\.yml up -d --wait/.test(l))
+    const reread = lines.findIndex((l, i) => i > up && l.includes("countDocuments({_id: 'marker'"))
+    assert.ok(write >= 0 && down > write && up > down && reread > up, r.calls)
+    // Identifiants lus dans le conteneur : aucun mot de passe sur la ligne de commande de l'hôte.
+    assert.match(r.calls, /exec -T mongo sh -c [\s\S]*?-p "\$MONGO_INITDB_ROOT_PASSWORD"/)
+    assert.match(read('scripts/docker-smoke-test.sh'), /MONGODB_PASSWORD="\$\(od -An -N24 -tx1 \/dev\/urandom/,
+      'mot de passe aléatoire propre à chaque exécution, jamais écrit dans le dépôt')
+  })
+
+  test('échec si MongoDB accepte un accès sans identifiants', () => {
+    const r = run({ FAKE_SCENARIO: 'auth-open' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /MongoDB accessible sans identifiants/)
+  })
+
+  test('échec si la donnée témoin a disparu après redémarrage', () => {
+    const r = run({ FAKE_SCENARIO: 'data-lost' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /donnée MongoDB perdue après redémarrage/)
   })
 
   test('échec si nginx -t refuse la configuration', () => {

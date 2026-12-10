@@ -8,6 +8,12 @@ services:
     # Sur une machine AVX : MONGO_IMAGE=mongo:7 (cible ; version testée en CI, voir docs/02-installation.md).
     image: ${MONGO_IMAGE:-mongo:4.4}
     restart: unless-stopped
+    environment:
+      # Accès authentifié (story #31) : MONGODB_USERNAME + MONGODB_PASSWORD (.env, jamais versionnés) créent le
+      # compte administrateur au PREMIER démarrage d'un volume vide et activent l'authentification ; vides = sans
+      # authentification (réseau interne). Volume existant : créer le compte d'abord (docs/02-installation.md).
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_USERNAME:-}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD:-}
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -28,6 +34,10 @@ services:
       MONGODB_HOST: mongo
       MONGODB_PORT: "27017"
       MONGODB_DATABASE: ${MONGODB_DATABASE:-learnai}
+      # Identifiants MongoDB injectés par l'environnement (mêmes variables que le service mongo).
+      MONGODB_USERNAME: ${MONGODB_USERNAME:-}
+      MONGODB_PASSWORD: ${MONGODB_PASSWORD:-}
+      MONGODB_AUTH_DATABASE: ${MONGODB_AUTH_DATABASE:-admin}
       # Secret >= 32 caractères (openssl rand -base64 48) dans .env ; sinon secret généré au premier
       # démarrage dans JWT_SECRET_FILE (volume backend-secrets) : sessions conservées au redémarrage.
       # Sans l'un ni l'autre, l'image refuse de démarrer (JWT_SECRET_REQUIRED=true).

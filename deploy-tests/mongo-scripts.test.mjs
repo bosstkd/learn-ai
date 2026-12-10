@@ -27,7 +27,7 @@ case "$*" in
     touch "$FAKE_LOG.inv" ;;
   exec*learnai-upgrade-seed*) echo "learnai-upgrade-seed: 2" ;;
   exec*learnai-upgrade-check*) echo "learnai-upgrade-check: \${FAKE_CHECK:-OK} fcv=7.0 users=2" ;;
-  "compose exec -T mongo mongodump"*) [ "\${FAKE_DUMP_FAILS:-0}" = "1" ] || echo "ARCHIVE-BYTES" ;;
+  "compose exec -T mongo"*mongodump*) [ "\${FAKE_DUMP_FAILS:-0}" = "1" ] || echo "ARCHIVE-BYTES" ;;
   info) [ "\${FAKE_DOCKER_DENIED:-0}" = "1" ] && { echo "permission denied" >&2; exit 1; } ;;
 esac
 exit 0
@@ -159,6 +159,9 @@ describe('scripts/deploy.sh', () => {
     const first = r.calls.findIndex((c) => c.endsWith('mongo:5.0'))
     const last = r.calls.findIndex((c) => c.endsWith('mongo:7.0'))
     assert.ok(dump >= 0 && dump < first && first < last, r.calls.join('\n'))
+    // Story #31 : identifiants MongoDB lus dans le conteneur, jamais sur la ligne de commande de l'hôte.
+    assert.match(r.calls[dump], /MONGO_INITDB_ROOT_USERNAME:\+--username/)
+    assert.match(r.calls[dump], /--archive/)
     assert.equal(r.calls.at(-1), 'docker compose up -d --build')
     assert.match(r.stdout, /image MongoDB mongo:7/)
   }))

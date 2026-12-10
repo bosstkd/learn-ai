@@ -168,6 +168,18 @@ describe('vrai nginx : site HTTPS servi, contrôles de scripts/smoke-checks.sh',
     assert.match(result.stdout, /nginx local : contrôles HTTP passés/)
   })
 
+  test('story #31 : fichiers statiques compressés en gzip si le navigateur l\'accepte, jamais sinon', async () => {
+    writeFileSync(join(site.dir, 'html/assets/app-learnai.js'), 'export const learnai = "' + 'x'.repeat(8000) + '"\n')
+    const url = `https://localhost:${site.ports.https}/assets/app-learnai.js`
+    const gz = await runAsync('curl', ['-sk', '-o', '/dev/null', '-D', '-', '-H', 'Accept-Encoding: gzip', url])
+    ok(gz)
+    assert.match(gz.stdout, /^content-encoding: gzip\r?$/im, gz.stdout)
+    assert.match(gz.stdout, /^vary: Accept-Encoding\r?$/im, gz.stdout)
+    const plain = await runAsync('curl', ['-sk', '-o', '/dev/null', '-D', '-', url])
+    ok(plain)
+    assert.doesNotMatch(plain.stdout, /content-encoding/i, plain.stdout)
+  })
+
   test('X-Forwarded-For forgé par le client ignoré ; défi ACME servi en HTTP', async () => {
     const api = await runAsync('curl', ['-sk', '-H', 'X-Forwarded-For: 203.0.113.7', '-H', 'X-LearnAI-Shared-Address: 1',
       `https://localhost:${site.ports.https}/api/health`])

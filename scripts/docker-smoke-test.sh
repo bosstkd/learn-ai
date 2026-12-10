@@ -6,6 +6,9 @@
 #      réels de scripts/smoke-checks.sh (même script que les tests locaux avec un vrai nginx) : autorité locale
 #      téléchargeable et certificat accepté sans -k une fois installée, /api/health en HTTPS, aucun HSTS, page
 #      d'accueil, redirection HTTP -> HTTPS (301 + Location), cookie CSRF Secure et refus d'un POST sans jeton ;
+#   3a. (story #31) MongoDB démarré AVEC authentification (identifiants aléatoires injectés par MONGODB_USERNAME/
+#       MONGODB_PASSWORD, jamais écrits) : accès anonyme refusé, backend sain (donc authentifié) ; donnée témoin
+#       écrite, pile arrêtée (down SANS -v) puis redémarrée : la donnée est toujours là (volume mongo-data) ;
 #   3b. image du service acme (profil compose « acme ») construite et certbot exécutable ;
 #   4. (SMOKE_DEVPILOT=1, défaut) même chose pour docker-compose.devpilot.yml (HTTP, préfixe /test/learn-ai/,
 #      aucun port publié : contrôles depuis le conteneur web) ;
@@ -74,7 +77,34 @@ compose "$PROJECT" docker-compose.yml --profile acme config --quiet || fail "doc
 
 # --- Recette : HTTPS ---------------------------------------------------------------------------------------
 export HTTP_PORT HTTPS_PORT
+# Story #31 : accès MongoDB authentifié, identifiants aléatoires propres à cette exécution (secrets injectés par
+# l'environnement, comme en production via .env).
+MONGODB_USERNAME="${SMOKE_MONGODB_USERNAME:-learnai-smoke}"
+MONGODB_PASSWORD="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+export MONGODB_USERNAME MONGODB_PASSWORD
 up "$PROJECT" docker-compose.yml
+
+# Shell MongoDB DANS le conteneur mongo (mongosh, ou mongo en 4.4) ; avec auth=1, identifiants lus dans les
+# variables du conteneur (jamais sur la ligne de commande de l'hôte).
+# shellcheck disable=SC2016
+mongo_eval() { # mongo_eval <auth 0|1> <javascript>
+  compose "$PROJECT" docker-compose.yml exec -T mongo sh -c 'c=$(command -v mongosh || command -v mongo)
+    if [ "$1" = 1 ]; then
+      exec "$c" --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin learnai --eval "$2"
+    else exec "$c" --quiet learnai --eval "$2"; fi' mongo-eval "$1" "$2"
+}
+mongo_eval 0 "try { db.users.countDocuments({}); print('smoke-auth: open') } catch (e) { print('smoke-auth: refused') }" \
+  | grep -q 'smoke-auth: refused' || fail "recette : MongoDB accessible sans identifiants (authentification inactive)"
+log "OK  recette : MongoDB exige les identifiants injectés (backend sain = authentifié)"
+MARKER="smoke-$(date +%s)-$RANDOM"
+mongo_eval 1 "db.smoke_persistence.replaceOne({_id: 'marker'}, {_id: 'marker', token: '$MARKER'}, {upsert: true}); print('smoke-persistence: written')" \
+  | grep -q 'smoke-persistence: written' || fail "recette : écriture de la donnée témoin dans MongoDB"
+log "redémarrage de la recette (down sans -v puis up) : les données doivent être conservées"
+compose "$PROJECT" docker-compose.yml down || fail "recette : arrêt"
+compose "$PROJECT" docker-compose.yml up -d --wait --wait-timeout "$WAIT_TIMEOUT" || fail "recette : redémarrage (healthcheck) en échec"
+mongo_eval 1 "print('smoke-persistence: ' + (db.smoke_persistence.countDocuments({_id: 'marker', token: '$MARKER'}) === 1 ? 'found' : 'missing'))" \
+  | grep -q 'smoke-persistence: found' || fail "recette : donnée MongoDB perdue après redémarrage (volume mongo-data)"
+log "OK  recette : données MongoDB conservées après redémarrage (volume mongo-data)"
 BASE="https://localhost:$HTTPS_PORT"
 
 compose "$PROJECT" docker-compose.yml exec -T web nginx -t || fail "recette : nginx -t refuse la configuration générée"

@@ -13,6 +13,11 @@ spring:
       auto-index-creation: true
 
 app:
+  mongodb:
+    # Accès authentifié (story #31) : vide = sans authentification ; utilisateur sans mot de passe => démarrage refusé.
+    username: ${MONGODB_USERNAME:}
+    password: ${MONGODB_PASSWORD:}
+    authentication-database: ${MONGODB_AUTH_DATABASE:admin}
   jwt:
     # Expiration glissante : la session expire après JWT_TTL sans requête authentifiée.
     # Secret HMAC (>= 32 octets) fourni par variable d'environnement (prioritaire).

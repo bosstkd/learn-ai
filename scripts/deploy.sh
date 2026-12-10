@@ -106,7 +106,11 @@ if [ -n "$current" ] && [ "$(major "$current")" = "4" ] && [ "$(major "$IMAGE")"
   MONGO_IMAGE="$current" "$DOCKER" compose up -d mongo
   saved=""
   for _ in $(seq 1 "${DEPLOY_BACKUP_TRIES:-30}"); do
-    if "$DOCKER" compose exec -T mongo mongodump --db "${MONGODB_DATABASE:-learnai}" --archive > "$archive" 2>/dev/null \
+    # Accès authentifié (MONGODB_USERNAME/PASSWORD) : identifiants lus DANS le conteneur (variables
+    # MONGO_INITDB_ROOT_*), jamais passés en ligne de commande sur l'hôte.
+    # shellcheck disable=SC2016
+    if "$DOCKER" compose exec -T mongo sh -c 'exec mongodump --db "$1" --archive ${MONGO_INITDB_ROOT_USERNAME:+--username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin}' \
+        mongodump "${MONGODB_DATABASE:-learnai}" > "$archive" 2>/dev/null \
         && [ -s "$archive" ]; then
       saved=1; break
     fi

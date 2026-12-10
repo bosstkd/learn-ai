@@ -82,6 +82,19 @@ function commonComposeChecks(file) {
   const rawEnv = environmentOf(raw.services.backend)
   assert.equal(rawEnv.JWT_SECRET, '${JWT_SECRET:-}')
   assert.equal(rawEnv.MAIL_PASSWORD, '${MAIL_PASSWORD:-}')
+  // Story #31 : accès MongoDB injecté par l'environnement, mêmes variables pour le serveur et le backend, sans
+  // valeur par défaut (vide = sans authentification) ; jamais de mot de passe écrit dans le fichier.
+  assert.equal(rawEnv.MONGODB_USERNAME, '${MONGODB_USERNAME:-}')
+  assert.equal(rawEnv.MONGODB_PASSWORD, '${MONGODB_PASSWORD:-}')
+  assert.equal(env.MONGODB_AUTH_DATABASE, 'admin')
+  const rawMongoEnv = environmentOf(raw.services.mongo)
+  assert.equal(rawMongoEnv.MONGO_INITDB_ROOT_USERNAME, '${MONGODB_USERNAME:-}')
+  assert.equal(rawMongoEnv.MONGO_INITDB_ROOT_PASSWORD, '${MONGODB_PASSWORD:-}')
+  const secured = compose(file, { MONGODB_USERNAME: 'learnai', MONGODB_PASSWORD: 'from-env' }).config.services
+  assert.equal(environmentOf(secured.mongo).MONGO_INITDB_ROOT_USERNAME, 'learnai')
+  assert.equal(environmentOf(secured.mongo).MONGO_INITDB_ROOT_PASSWORD, 'from-env')
+  assert.equal(environmentOf(secured.backend).MONGODB_USERNAME, 'learnai')
+  assert.equal(environmentOf(secured.backend).MONGODB_PASSWORD, 'from-env')
   for (const name of ['MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_ADDRESS', 'APP_PUBLIC_URL']) {
     assert.match(rawEnv[name], new RegExp(`^\\$\\{${name}:-`), `${name} transmis au backend et surchargeable`)
   }
@@ -365,6 +378,19 @@ describe('Nginx (gabarits)', () => {
     assert.deepEqual(args(location(server, '/'), 'add_header'), ['Cache-Control', 'no-store'])
     assert.deepEqual(args(location(server, '/assets/'), 'expires'), ['1y'])
     assert.deepEqual(args(location(server, '= /nginx-health'), 'return'), ['200', 'ok\n'])
+  })
+
+  test('compression gzip des fichiers statiques et des réponses de l\'API relayées (story #31)', () => {
+    for (const server of [serverOn(http, 8080), serverOn(https, 8443)]) {
+      assert.deepEqual(args(server, 'gzip'), ['on'])
+      assert.deepEqual(args(server, 'gzip_vary'), ['on'])
+      assert.deepEqual(args(server, 'gzip_proxied'), ['any'], 'réponses de /api (relayées) compressées aussi')
+      const types = args(server, 'gzip_types')
+      for (const type of ['text/css', 'application/javascript', 'application/json', 'image/svg+xml']) {
+        assert.ok(types.includes(type), `${type} non compressé`)
+      }
+      assert.ok(!types.some((t) => t.startsWith('image/png') || t.startsWith('font/')), 'formats déjà compressés')
+    }
   })
 
   test('mode HTTP : un seul serveur sur 8080 avec les emplacements communs, sans TLS', () => {

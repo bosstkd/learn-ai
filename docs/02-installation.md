@@ -16,6 +16,9 @@
 | `MONGODB_HOST` | `localhost` | Hôte MongoDB |
 | `MONGODB_PORT` | `27017` | Port MongoDB |
 | `MONGODB_DATABASE` | `learnai` | Nom de la base |
+| `MONGODB_USERNAME` | vide | Utilisateur MongoDB. Vide = connexion sans authentification (MongoDB local, réseau interne). Renseigné sans `MONGODB_PASSWORD` (ou l'inverse) : démarrage refusé |
+| `MONGODB_PASSWORD` | vide | Mot de passe MongoDB (fichier `.env` ou variable de l'hébergeur, jamais versionné) |
+| `MONGODB_AUTH_DATABASE` | `admin` | Base d'authentification de l'utilisateur MongoDB |
 | `SPRING_DATA_MONGODB_URI` | — | Alternative : URI MongoDB complète (remplace hôte/port/base) |
 | `JWT_SECRET` | vide | Secret de signature des jetons de session, au moins 32 caractères. Prioritaire sur `JWT_SECRET_FILE`. |
 | `JWT_SECRET_FILE` | vide | Fichier contenant le secret (au moins 32 caractères). S'il n'existe pas, un secret aléatoire y est généré au premier démarrage (droits 600) puis réutilisé : les sessions survivent aux redémarrages. À placer sur un stockage persistant. |
@@ -164,6 +167,8 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `BASE_HREF` | `/` (recette), `/test/learn-ai/` (test) | Transmis au build de l'interface |
 | `STYLEGUIDE` | `false` (recette), `true` (test) | Transmis au build de l'interface : page de référence de la charte `/styleguide` (dans l'environnement de test : `/test/learn-ai/styleguide`) |
 | `MONGODB_DATABASE` | `learnai` | Recette uniquement : nom de la base |
+| `MONGODB_USERNAME`, `MONGODB_PASSWORD` | vides | Accès authentifié à MongoDB : transmis au backend ET au service `mongo` (`MONGO_INITDB_ROOT_USERNAME`/`_PASSWORD` de l'image officielle), qui crée ce compte administrateur au **premier démarrage d'un volume vide** et active alors l'authentification. Vides = MongoDB sans authentification, joignable seulement par le réseau interne de la pile (aucun port publié) |
+| `MONGODB_AUTH_DATABASE` | `admin` | Base d'authentification transmise au backend |
 | `HTTP_PORT` | `80` | Recette uniquement : port publié en HTTP (redirige vers HTTPS) |
 | `HTTPS_PORT` | `443` | Recette uniquement : port publié en HTTPS (utilisé aussi dans la redirection) |
 | `TLS_SERVER_NAME` | `localhost` | Recette uniquement : nom couvert par le certificat de l'autorité locale (si aucun certificat n'est fourni), et domaine du certificat Let's Encrypt (service `acme`) |
@@ -289,7 +294,7 @@ REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 ```
 
   `scripts/deploy-test-tools.py` télécharge une fois, sans root ni Docker, dans `.cache/deploy-tools` : le **vrai nginx** (paquet nginx.org de la version de l'image `web`), **certbot** (version de l'image `acme`, installé par pip en versions exactes) et **Pebble** (autorité ACME de test de Let's Encrypt) avec son serveur DNS de test ; empreintes SHA-256 épinglées. Couverture : fichiers compose (vrai parseur YAML, interpolation), Dockerfiles, configuration Nginx en arbre de directives ; `nginx -t` du vrai nginx sur les configurations produites par le vrai `40-learnai-site.sh` ; chaque règle de l'analyseur confrontée au vrai nginx ; site HTTPS servi pour de vrai et contrôlé par `scripts/smoke-checks.sh` (même script que le démarrage Docker) ; renouvellement du certificat local avec vrai rechargement ; service `acme` réel (certbot obtient un certificat de Pebble par défi HTTP-01 servi par nginx, crochet, surveillance, certificat servi et reconnu) ; logique de `scripts/docker-smoke-test.sh` avec `docker` simulé. Sans les outils (et sans `REQUIRE_REAL_TOOLS=1`), les tests réels sont sautés ; `DEPLOY_REAL_TOOLS=0 ./devpilot-verify.sh` les saute volontairement.
-- Démarrage réel des conteneurs (Docker et Docker Compose v2 requis, ports 18080 et 18443 libres) : `scripts/docker-smoke-test.sh`, ou `DOCKER_SMOKE=1 ./devpilot-verify.sh` pour l'ajouter à la vérification complète. Le script valide les deux fichiers compose, construit et démarre la pile de recette (projet `learn-ai-smoke`, ports de test, volumes séparés de la recette) jusqu'à ce que tous les services soient « healthy », puis contrôle avec `scripts/smoke-checks.sh` : autorité locale téléchargeable et certificat accepté sans `-k` une fois celle-ci installée, `/api/health` en HTTPS (`{"status":"UP"}`) sans HSTS, la page d'accueil, la redirection HTTP → HTTPS (301 avec la bonne adresse `Location`), le cookie CSRF (`Secure`, `SameSite=Strict`) et le refus d'un POST sans jeton (403) puis son acceptation avec jeton (401 pour un compte inconnu : en-têtes et cookies bien relayés par Nginx). Il démarre ensuite la pile DevPilot (projet `learn-ai-smoke-devpilot`) et vérifie depuis le conteneur `web` la santé et le préfixe `/test/learn-ai/`. Tout est arrêté et les volumes de test supprimés à la fin ; en cas d'échec, les journaux des conteneurs sont affichés et le code de sortie est non nul. Variables : `SMOKE_HTTP_PORT`, `SMOKE_HTTPS_PORT`, `SMOKE_PROJECT`, `SMOKE_DEVPILOT=0` (recette seule), `SMOKE_KEEP=1` (laisser les piles démarrées), `SMOKE_WAIT_TIMEOUT` (300 s), `MONGO_IMAGE`.
+- Démarrage réel des conteneurs (Docker et Docker Compose v2 requis, ports 18080 et 18443 libres) : `scripts/docker-smoke-test.sh`, ou `DOCKER_SMOKE=1 ./devpilot-verify.sh` pour l'ajouter à la vérification complète. Le script valide les deux fichiers compose, construit et démarre la pile de recette (projet `learn-ai-smoke`, ports de test, volumes séparés de la recette) jusqu'à ce que tous les services soient « healthy », puis contrôle avec `scripts/smoke-checks.sh` : autorité locale téléchargeable et certificat accepté sans `-k` une fois celle-ci installée, `/api/health` en HTTPS (`{"status":"UP"}`) sans HSTS, la page d'accueil, la redirection HTTP → HTTPS (301 avec la bonne adresse `Location`), le cookie CSRF (`Secure`, `SameSite=Strict`) et le refus d'un POST sans jeton (403) puis son acceptation avec jeton (401 pour un compte inconnu : en-têtes et cookies bien relayés par Nginx). Il vérifie aussi l'accès MongoDB authentifié (identifiants aléatoires propres à l'exécution, injectés par `MONGODB_USERNAME`/`MONGODB_PASSWORD` : accès anonyme refusé, backend sain donc authentifié) et la conservation des données : une donnée témoin est écrite, la pile arrêtée (`down` sans `-v`) puis redémarrée, et la donnée relue dans le volume `mongo-data`. Il démarre ensuite la pile DevPilot (projet `learn-ai-smoke-devpilot`) et vérifie depuis le conteneur `web` la santé et le préfixe `/test/learn-ai/`. Tout est arrêté et les volumes de test supprimés à la fin ; en cas d'échec, les journaux des conteneurs sont affichés et le code de sortie est non nul. Variables : `SMOKE_HTTP_PORT`, `SMOKE_HTTPS_PORT`, `SMOKE_PROJECT`, `SMOKE_DEVPILOT=0` (recette seule), `SMOKE_KEEP=1` (laisser les piles démarrées), `SMOKE_WAIT_TIMEOUT` (300 s), `MONGO_IMAGE`.
 
 ## Intégration continue
 
@@ -299,7 +304,7 @@ Le pipeline `.github/workflows/ci.yml` (GitHub Actions) s'exécute à chaque pus
 2. `content` : contrôle rédactionnel des cours (`mvn -B -pl content-check -am verify` depuis la racine, LanguageTool) puis `scripts/course-review.py check` (registre de relecture à jour) et `scripts/translation-review.py check` (relecture des traductions françaises à jour) ;
 3. `frontend` : `npm ci`, `npm run check:locales` (catalogues de traduction fr/en), `npm test` (tests Vitest) puis build ; `frontend-browser` : tests de mise en page dans un vrai Chromium (`scripts/browser-tests.sh --captures`, image Docker `mcr.microsoft.com/playwright` de la même version que Playwright ; captures desktop et mobile en artefact `browser-captures`) ; `e2e` : Playwright sur la pile Docker, sur `ubuntu-24.04` (polices figées), captures comparées au jeu de références `ci` en mode strict ; le jeu enregistré par la CI est publié en artefact `e2e-screenshot-references-ci` (tant qu'il n'est pas committé, le job échoue en le signalant au lieu de le réenregistrer sans rien comparer) ; lancement manuel du workflow avec `update_screenshots` pour le réenregistrer (puis relire et committer dans `e2e/tests/__screenshots__/ci/`) ; import contrôlé : `GITHUB_TOKEN=<jeton actions:read> python3 scripts/ci-screenshots.py fetch [--run-id N]` (ou `import --zip <artefact.zip>` téléchargé depuis la page du passage), relecture des images listées, puis `git add e2e/tests/__screenshots__/ci && git commit` ; `python3 scripts/ci-screenshots.py check` dit si le jeu est complet en NOMMANT les écrans manquants (par exemple `review-quiz (4), glossary (4)`), vérifie que le jeu local suit exactement les écrans de `e2e/tests/charter.spec.mjs` et si le jeu CI a été relu par un humain (avertissement de `devpilot-verify.sh`, échec si `LEARNAI_RELEASE=1` ; le même état figure dans le résumé du passage CI) ; relecture humaine : `python3 scripts/ci-screenshots.py sheet` (fiche `review-sheets/ci-screenshots.md`, une case par capture avec son empreinte), comparer chaque capture à celle du jeu local, cocher, puis `python3 scripts/ci-screenshots.py review --sheet review-sheets/ci-screenshots.md --reviewer "Nom" --notes "..."` (registre `e2e/tests/__screenshots__/ci/review.json` à committer avec le jeu ; une capture réimportée et modifiée redevient « à relire ») ;
 4. `deployment` : tests de la configuration de déploiement, avec le vrai nginx, le vrai certbot et Pebble (`scripts/deploy-test-tools.py --acme`, outils exigés) ;
-5. `images` (seulement si les précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : exécution de `scripts/docker-smoke-test.sh` (le même script qu'en local, voir « Tests ») : validation des fichiers compose, construction et démarrage des piles de recette et DevPilot, contrôles HTTPS, redirection, CSRF et préfixe, puis arrêt et suppression des volumes ; la sortie complète est conservée comme artefact `smoke-report-<n>` (trace de chaque exécution réelle, même en échec) ;
+5. `images` (seulement si les précédents réussissent), une fois avec `mongo:4.4` et une fois avec `mongo:7` : exécution de `scripts/docker-smoke-test.sh` (le même script qu'en local, voir « Tests ») : validation des fichiers compose, construction et démarrage des piles de recette et DevPilot, contrôles HTTPS, redirection, CSRF et préfixe, MongoDB authentifié et données conservées après redémarrage, puis arrêt et suppression des volumes ; la sortie complète est conservée comme artefact `smoke-report-<n>` (trace de chaque exécution réelle, même en échec) ;
 6. `mongo-upgrade` : montée de version **réelle** des données 4.4 → 7.0 (`scripts/mongo-upgrade-test.sh`, voir « MongoDB 4.4 ou 7 ») ;
 7. `e2e` (après `backend`, `frontend` et `deployment`) : `E2E_STACK=docker scripts/e2e.sh` (le même script qu'en local) : pile complète avec MongoDB 7 et une roadmap de 100 modules, puis test Playwright dans Chromium : connexion et affichage du tableau de bord en moins de 2 secondes (médiane, client distant simulé).
 
@@ -314,9 +319,23 @@ Prérequis : Docker et Docker Compose v2, ports 80 et 443 libres (ou `HTTP_PORT`
 JWT_SECRET=<résultat de : openssl rand -base64 48>
 TLS_SERVER_NAME=recette.example.org
 APP_PUBLIC_URL=https://recette.example.org/
+# Accès authentifié à MongoDB (recommandé) : compte créé au premier démarrage d'un volume vide
+MONGODB_USERNAME=learnai
+MONGODB_PASSWORD=<résultat de : openssl rand -hex 24>
 # Boîte d'envoi des emails de vérification (hôte, port et adresse IONOS déjà par défaut)
 MAIL_PASSWORD=<mot de passe de la boîte d'envoi>
 ```
+
+Tous les secrets (JWT, accès MongoDB, SMTP, webhook) sont injectés par variables d'environnement : `.env` (lu par Docker Compose) ou variables de l'hébergeur ; aucun n'a de valeur par défaut dans les fichiers versionnés.
+
+Activer l'authentification MongoDB sur un volume `mongo-data` **déjà initialisé** : l'image ne crée le compte qu'au premier démarrage d'un volume vide, et active l'authentification dès que les deux variables sont présentes. Créer donc le compte AVANT d'ajouter les variables au `.env` :
+
+```bash
+docker compose exec mongo mongosh admin --eval 'db.createUser({user: "learnai", pwd: passwordPrompt(), roles: ["root"]})'
+# (mongo:4.4 : remplacer mongosh par mongo)
+```
+
+puis ajouter `MONGODB_USERNAME`/`MONGODB_PASSWORD` au `.env` et relancer `docker compose up -d`. Changer de mot de passe : `db.changeUserPassword("learnai", passwordPrompt())` puis mettre à jour `.env` et relancer.
 
 Sans `MAIL_PASSWORD`, les inscriptions aboutissent mais l'email de vérification n'est pas envoyé (nouvelles tentatives puis abandon, erreurs dans le journal du backend) et les nouveaux comptes ne peuvent pas être activés.
 
@@ -445,7 +464,7 @@ Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (f
 
 ## Sauvegarde et restauration
 
-Sauvegarde de la base :
+Sauvegarde de la base (sans authentification MongoDB) :
 
 ```bash
 docker compose exec -T mongo mongodump --db learnai --archive > learnai-$(date +%F).archive
@@ -456,6 +475,15 @@ Restauration :
 ```bash
 docker compose exec -T mongo mongorestore --drop --archive < learnai-AAAA-MM-JJ.archive
 ```
+
+Avec `MONGODB_USERNAME`/`MONGODB_PASSWORD`, ajouter les identifiants, lus dans le conteneur (jamais sur la ligne de commande de l'hôte) :
+
+```bash
+docker compose exec -T mongo sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db learnai --archive' > learnai-$(date +%F).archive
+docker compose exec -T mongo sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --drop --archive' < learnai-AAAA-MM-JJ.archive
+```
+
+`scripts/deploy.sh` fait de même pour sa sauvegarde automatique avant une montée de version de MongoDB.
 
 Ajouter `-f docker-compose.devpilot.yml` après `docker compose` pour l'environnement de test.
 
