@@ -83,7 +83,7 @@ public class ExamService {
     private final ExamReviewSchedules schedules;
     private final CourseReadingService readings;
     private final CourseReviews reviews;
-    private final Clock clock;
+    private volatile Clock clock;
     private final RandomGenerator random;
     private final Duration retryDelay;
     private final LearningActivity activity;
@@ -97,6 +97,19 @@ public class ExamService {
                        ApplicationEventPublisher events) {
         this(bank, roadmapService, progressService, attempts, draws, schedules, readings, reviews, clock,
                 new Random(), retryDelay, activity, events);
+    }
+
+    /**
+     * Story #145 : remplace l'horloge du service (tests : délai après échec vérifié à la SECONDE près, sans dépendre
+     * du temps réel écoulé entre deux requêtes) ; renvoie la précédente pour la rétablir.
+     */
+    Clock useClock(Clock newClock) {
+        if (newClock == null) {
+            throw new IllegalArgumentException("clock");
+        }
+        Clock previous = clock;
+        clock = newClock;
+        return previous;
     }
 
     ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,

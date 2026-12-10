@@ -513,6 +513,11 @@ export function addGlossaryFlashcard(term) {
   return request('glossary/flashcards', { method: 'POST', body: JSON.stringify({ term }) })
 }
 
+/** Story #145 : retire un terme du glossaire des flashcards de l'apprenant (idempotent ; état de révision gardé). */
+export function removeGlossaryFlashcard(termId) {
+  return request(`glossary/flashcards/${encodeURIComponent(termId)}`, { method: 'DELETE' })
+}
+
 /**
  * Story #140 : quiz de révision MIXTE (questions des examens de tous les cours validés, alternées) :
  * {roadmapId, validatedCourses, countsTowardsExam, questions[{id: courseId:questionId, courseId, courseTitle,

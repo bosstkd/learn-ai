@@ -54,6 +54,31 @@ describe('glossaryHighlight (DOM)', () => {
   })
 })
 
+describe('glossaryHighlight in a French lesson (story #145)', () => {
+  const FRENCH = TERMS.map((t) => ({
+    ...t,
+    frenchForms: t.id === 'neural-network' ? ['réseau de neurones', 'réseaux de neurones'] : [t.frenchTerm]
+  }))
+
+  it('highlights the French term itself (accents and plurals tolerated) with lang="fr"', () => {
+    const root = dom('<p>Un réseau de neurones (neural network) lit des jetons (tokens). Le jeton suivant.</p>')
+    const before = root.textContent
+    expect(highlightGlossary(root, glossaryMatcher(FRENCH))).toBe(2)
+    expect(marks(root)).toEqual([['neural-network', 'réseau de neurones'], ['token', 'jetons']])
+    expect(root.querySelector('[data-test="glossary-mark-neural-network"]').getAttribute('lang')).toBe('fr')
+    expect(root.textContent).toBe(before)
+    const unaccented = glossaryMatcher(FRENCH).match('Deux RESEAUX DE NEURONES.')
+    expect(unaccented.map((m) => [m.term.id, m.lang])).toEqual([['neural-network', 'fr']])
+  })
+
+  it('keeps English forms only when the server sends no French forms (English lesson)', () => {
+    const root = dom('<p>Un jeton puis a token.</p>')
+    highlightGlossary(root, glossaryMatcher(TERMS))
+    expect(marks(root)).toEqual([['token', 'token']])
+    expect(root.querySelector('.glossary-mark').getAttribute('lang')).toBe('en')
+  })
+})
+
 describe('v-glossary directive and tooltip', () => {
   let fetchMock
   let wrapper

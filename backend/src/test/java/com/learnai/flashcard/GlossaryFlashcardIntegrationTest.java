@@ -1,6 +1,7 @@
 package com.learnai.flashcard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -174,5 +175,42 @@ class GlossaryFlashcardIntegrationTest {
         assertThat(due.get("cards")).isEmpty();
         mvc.perform(post("/api/reviews/glossary:token").cookie(other).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"rating\":\"GOOD\"}")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void storyOneFortyFiveAFrenchLessonAlsoListsTheFrenchFormsToHighlight() throws Exception {
+        JsonNode en = read(get("/api/courses/python-basics").header(ContentLanguage.HEADER, "en"));
+        en.get("glossary").forEach(t -> assertThat(t.get("frenchForms")).as("leçon anglaise").isEmpty());
+        JsonNode fr = read(get("/api/courses/python-basics").header(ContentLanguage.HEADER, "fr"));
+        assertThat(fr.get("glossary").size()).isPositive();
+        for (JsonNode t : fr.get("glossary")) {
+            List<String> forms = new ArrayList<>();
+            t.get("frenchForms").forEach(f -> forms.add(f.asText()));
+            assertThat(forms).as(t.get("id").asText())
+                    .isEqualTo(catalog.glossary().find(t.get("id").asText()).orElseThrow().frenchForms());
+        }
+    }
+
+    @Test
+    void storyOneFortyFiveATermIsRemovedFromTheFlashcardsAndItsReviewIsKept() throws Exception {
+        add("token").andExpect(status().isCreated());
+        mvc.perform(post("/api/reviews/glossary:token").cookie(session).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rating\":\"GOOD\"}")).andExpect(status().isOk());
+        JsonNode removed = read(delete("/api/glossary/flashcards/token"));
+        assertThat(removed.get("removed").asBoolean()).isTrue();
+        assertThat(removed.get("cardId").asText()).isEqualTo("glossary:token");
+        assertThat(read(get("/api/glossary/flashcards")).get("termIds")).isEmpty();
+        assertThat(ids(read(get("/api/reviews/due")).get("cards"))).doesNotContain("glossary:token");
+        mvc.perform(post("/api/reviews/glossary:token").cookie(session).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rating\":\"GOOD\"}")).andExpect(status().isNotFound());
+        assertThat(states.findAll()).as("état SM-2 gardé").anyMatch(st -> st.id().endsWith("|glossary:token"));
+        assertThat(read(delete("/api/glossary/flashcards/token")).get("removed").asBoolean())
+                .as("idempotent").isFalse();
+        mvc.perform(delete("/api/glossary/flashcards/no-such-term").cookie(session))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/glossary/flashcards/token")).andExpect(status().isUnauthorized());
+        add("token").andExpect(status().isCreated());
+        assertThat(read(get("/api/glossary/flashcards")).get("termIds")).extracting(JsonNode::asText)
+                .containsExactly("token");
     }
 }

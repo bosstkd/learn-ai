@@ -118,6 +118,15 @@ public enum ErrorCode {
 
     // --- Glossaire et quiz de révision mixte (story #140)
     GLOSSARY_TERM_NOT_FOUND("Glossary term not found."),
+    // Story #145 : glossaire saisi en ligne (administration)
+    GLOSSARY_INVALID_TERM("Invalid glossary term."),
+    GLOSSARY_TERM_EXISTS("This term is already in the glossary."),
+    GLOSSARY_TERM_RENAMED("The first English form identifies the term and cannot change."),
+    GLOSSARY_FORM_USED("One of these English forms already belongs to another term."),
+    GLOSSARY_FORMS_DUPLICATE("Enter each form only once."),
+    GLOSSARY_FORMS_TOO_LONG("Enter at most {count} forms of at most {max} characters."),
+    GLOSSARY_DEFINITION_TOO_LONG("Enter at most {max} characters."),
+    GLOSSARY_SHIPPED_TERM("A shipped glossary term cannot be removed online; edit it instead."),
     REVIEW_QUIZ_EMPTY("Validate a course to practise with the mixed review quiz."),
     REVIEW_QUIZ_QUESTION_NOT_FOUND("This quiz question is not part of your reviews."),
     REVIEW_QUIZ_INVALID_ANSWER("Invalid quiz answer."),

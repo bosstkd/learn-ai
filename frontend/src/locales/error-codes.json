@@ -317,6 +317,38 @@
     "message" : "Glossary term not found.",
     "params" : [ ]
   }, {
+    "code" : "GLOSSARY_INVALID_TERM",
+    "message" : "Invalid glossary term.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_TERM_EXISTS",
+    "message" : "This term is already in the glossary.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_TERM_RENAMED",
+    "message" : "The first English form identifies the term and cannot change.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_FORM_USED",
+    "message" : "One of these English forms already belongs to another term.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_FORMS_DUPLICATE",
+    "message" : "Enter each form only once.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_FORMS_TOO_LONG",
+    "message" : "Enter at most {count} forms of at most {max} characters.",
+    "params" : [ "count", "max" ]
+  }, {
+    "code" : "GLOSSARY_DEFINITION_TOO_LONG",
+    "message" : "Enter at most {max} characters.",
+    "params" : [ "max" ]
+  }, {
+    "code" : "GLOSSARY_SHIPPED_TERM",
+    "message" : "A shipped glossary term cannot be removed online; edit it instead.",
+    "params" : [ ]
+  }, {
     "code" : "REVIEW_QUIZ_EMPTY",
     "message" : "Validate a course to practise with the mixed review quiz.",
     "params" : [ ]

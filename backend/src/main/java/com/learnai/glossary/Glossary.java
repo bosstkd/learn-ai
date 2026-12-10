@@ -26,18 +26,60 @@ public final class Glossary {
     public record Definition(String term, LocalizedText definition) {
     }
 
-    /** Entrée : {@code id} = slug du terme anglais, formes anglaises, terme français, définition {en, fr}. */
+    /**
+     * Entrée : {@code id} = slug du terme anglais, formes anglaises, terme français, définition {en, fr} ;
+     * story #145 : {@code frenchForms} = formes françaises (la 1re = {@code frenchTerm}), surlignées dans les leçons
+     * servies en français.
+     */
     public record Entry(String id, String term, List<String> englishForms, String frenchTerm,
-                        LocalizedText definition) {
+                        LocalizedText definition, List<String> frenchForms) {
+
+        public Entry {
+            englishForms = List.copyOf(englishForms);
+            frenchForms = frenchForms == null || frenchForms.isEmpty()
+                    ? (frenchTerm == null ? List.of() : List.of(frenchTerm)) : List.copyOf(frenchForms);
+        }
+
+        /** Constructeur d'avant la story #145 : seule forme française = {@code frenchTerm}. */
+        public Entry(String id, String term, List<String> englishForms, String frenchTerm, LocalizedText definition) {
+            this(id, term, englishForms, frenchTerm, definition, null);
+        }
+
+        /** Story #145 : entrée saisie en ligne (1re forme anglaise = terme, 1re forme française = équivalent). */
+        public static Entry of(List<String> englishForms, List<String> frenchForms, LocalizedText definition) {
+            return new Entry(slug(englishForms.get(0)), englishForms.get(0), englishForms, frenchForms.get(0),
+                    definition, frenchForms);
+        }
     }
+
+    /** Story #145 : provenance d'une entrée servie. */
+    public enum Origin {
+        /** Fichiers livrés, inchangée. */
+        FILE,
+        /** Terme livré modifié en ligne (la base fait foi). */
+        EDITED,
+        /** Terme ajouté en ligne. */
+        ONLINE
+    }
+
+    /** Story #145 : longueurs maximales d'une saisie en ligne. */
+    public static final int MAX_FORM_LENGTH = 80;
+    public static final int MAX_FORMS = 6;
+    public static final int MAX_DEFINITION_LENGTH = 600;
 
     /** Nombre maximal d'entrées renvoyées par une recherche. */
     public static final int MAX_RESULTS = 50;
 
     private final List<Entry> entries;
+    private final Map<String, Origin> origins;
 
     private Glossary(List<Entry> entries) {
+        this(entries, Map.of());
+    }
+
+    private Glossary(List<Entry> entries, Map<String, Origin> origins) {
         this.entries = List.copyOf(entries);
+        this.origins = Map.copyOf(origins);
     }
 
     public static Glossary of(TechnicalTerms terms, List<Definition> definitions) {
@@ -65,7 +107,8 @@ public final class Glossary {
             if (ids.put(id, term) != null) {
                 throw new IllegalArgumentException("Glossary term listed twice: " + term);
             }
-            entries.add(new Entry(id, term, List.copyOf(t.english()), t.french().get(0), d.definition()));
+            entries.add(new Entry(id, term, List.copyOf(t.english()), t.french().get(0), d.definition(),
+                    List.copyOf(t.french())));
         }
         if (!byTerm.isEmpty()) {
             throw new IllegalArgumentException("Glossary definitions without a glossary term: "
@@ -77,6 +120,95 @@ public final class Glossary {
 
     public List<Entry> entries() {
         return entries;
+    }
+
+    /** Story #145 : provenance de l'entrée {@code id} (FILE si inconnue). */
+    public Origin origin(String id) {
+        return origins.getOrDefault(id, Origin.FILE);
+    }
+
+    /**
+     * Story #145 (pur) : glossaire SERVI = celui-ci (fichiers) + termes saisis en ligne : une entrée en ligne de même
+     * id REMPLACE l'entrée livrée (EDITED), les autres s'ajoutent (ONLINE) ; ordre alphabétique. Une entrée en ligne
+     * devenue invalide (forme anglaise reprise depuis par un fichier livré) est ignorée : jamais de démarrage refusé à
+     * cause de la base.
+     */
+    public Glossary withOnline(List<Entry> online) {
+        Map<String, Entry> byId = new LinkedHashMap<>();
+        Map<String, Origin> origin = new HashMap<>();
+        entries.forEach(e -> byId.put(e.id(), e));
+        for (Entry e : online == null ? List.<Entry>of() : online) {
+            boolean shipped = byId.containsKey(e.id()) && origin.get(e.id()) == null;
+            Glossary current = new Glossary(new ArrayList<>(byId.values()));
+            if (!current.problems(e, byId.containsKey(e.id()) ? e.id() : null).isEmpty()) {
+                continue;
+            }
+            byId.put(e.id(), e);
+            origin.put(e.id(), shipped ? Origin.EDITED : Origin.ONLINE);
+        }
+        List<Entry> merged = new ArrayList<>(byId.values());
+        merged.sort(Comparator.comparing(e -> normalize(e.term())));
+        return new Glossary(merged, origin);
+    }
+
+    /**
+     * Story #145 (pur) : problèmes d'une saisie en ligne, par champ ({@code englishForms}, {@code frenchForms},
+     * {@code definitionEn}, {@code definitionFr}) ; {@code replacing} = id de l'entrée remplacée (null = ajout).
+     * Règles : 1 à {@value #MAX_FORMS} formes non vides de {@value #MAX_FORM_LENGTH} caractères au plus dans
+     * chaque langue, sans doublon ; définition anglaise obligatoire, {@value #MAX_DEFINITION_LENGTH} caractères au
+     * plus (française facultative) ; aucune forme anglaise déjà employée par un AUTRE terme ; un terme ajouté ne
+     * reprend pas l'id d'un terme existant ; un terme modifié garde sa 1re forme anglaise (son id).
+     */
+    public Map<String, Problem> problems(Entry candidate, String replacing) {
+        Map<String, Problem> out = new LinkedHashMap<>();
+        formsProblem(candidate.englishForms()).ifPresent(p -> out.put("englishForms", p));
+        formsProblem(candidate.frenchForms()).ifPresent(p -> out.put("frenchForms", p));
+        String en = candidate.definition() == null ? null : candidate.definition().en();
+        String fr = candidate.definition() == null ? null : candidate.definition().fr();
+        if (en == null || en.isBlank()) {
+            out.put("definitionEn", Problem.REQUIRED);
+        } else if (en.length() > MAX_DEFINITION_LENGTH) {
+            out.put("definitionEn", Problem.TOO_LONG);
+        }
+        if (fr != null && fr.length() > MAX_DEFINITION_LENGTH) {
+            out.put("definitionFr", Problem.TOO_LONG);
+        }
+        if (out.containsKey("englishForms")) {
+            return out;
+        }
+        if (candidate.id().isEmpty()) {
+            out.put("englishForms", Problem.INVALID);
+        } else if (replacing == null && entries.stream().anyMatch(e -> e.id().equals(candidate.id()))) {
+            out.put("englishForms", Problem.TERM_EXISTS);
+        } else if (replacing != null && !replacing.equals(candidate.id())) {
+            out.put("englishForms", Problem.RENAMED);
+        } else {
+            for (Entry other : entries) {
+                if (!other.id().equals(candidate.id()) && other.englishForms().stream().anyMatch(f ->
+                        candidate.englishForms().stream().anyMatch(c -> sameTerm(normalize(f), normalize(c))
+                                || sameTerm(normalize(c), normalize(f))))) {
+                    out.put("englishForms", Problem.FORM_USED);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Story #145 : motif de refus d'un champ (traduit en code d'erreur par l'administration). */
+    public enum Problem { REQUIRED, TOO_LONG, INVALID, DUPLICATE, TERM_EXISTS, RENAMED, FORM_USED }
+
+    private static Optional<Problem> formsProblem(List<String> forms) {
+        if (forms == null || forms.isEmpty() || forms.stream().anyMatch(f -> f == null || f.isBlank())) {
+            return Optional.of(Problem.REQUIRED);
+        }
+        if (forms.size() > MAX_FORMS || forms.stream().anyMatch(f -> f.length() > MAX_FORM_LENGTH)) {
+            return Optional.of(Problem.TOO_LONG);
+        }
+        if (forms.stream().map(Glossary::normalize).distinct().count() < forms.size()) {
+            return Optional.of(Problem.DUPLICATE);
+        }
+        return Optional.empty();
     }
 
     /** Entrée dont une forme anglaise est exactement {@code term} (au pluriel régulier près), ou son id. */
@@ -141,22 +273,30 @@ public final class Glossary {
      * l'ordre alphabétique du glossaire : termes à mettre en évidence dans un cours.
      */
     public List<Entry> termsIn(java.util.Collection<String> texts) {
+        return termsIn(texts, false);
+    }
+
+    /**
+     * Story #145 : idem ; {@code french} (leçon servie en français) => les formes FRANÇAISES comptent aussi (le
+     * terme français de la leçon est surligné, pas seulement l'annotation anglaise entre parenthèses).
+     */
+    public List<Entry> termsIn(java.util.Collection<String> texts, boolean french) {
         StringBuilder prose = new StringBuilder();
         for (String text : texts == null ? List.<String>of() : texts) {
             if (text != null) {
                 prose.append(withoutCode(text)).append('\n');
             }
         }
-        String folded = " " + normalize(prose.toString().replaceAll("[^\\p{L}\\p{N}\\s'-]", " ")) + " ";
-        return entries.stream().filter(e -> e.englishForms().stream().anyMatch(f -> mentions(folded, normalize(f))))
-                .toList();
+        String folded = " " + normalize(prose.toString().replace('\u2019', '\'').replaceAll("[^\\p{L}\\p{N}\\s'-]", " ")) + " ";
+        return entries.stream().filter(e -> e.englishForms().stream().anyMatch(f -> mentions(folded, normalize(f)))
+                || french && e.frenchForms().stream().anyMatch(f -> mentions(folded, normalize(f)))).toList();
     }
 
     private static boolean mentions(String folded, String form) {
         if (form.isEmpty()) {
             return false;
         }
-        for (String candidate : List.of(form, form + "s", form + "es")) {
+        for (String candidate : List.of(form, form + "s", form + "es", form + "x")) {
             if (java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(candidate)
                     + "(?![\\p{L}\\p{N}])").matcher(folded).find()) {
                 return true;

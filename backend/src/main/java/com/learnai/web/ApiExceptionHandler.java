@@ -222,6 +222,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(e.status()).body(ApiError.of(e));
     }
 
+    /** Story #145 : glossaire en ligne : 400 (errors par champ) ou 409 (terme livré). */
+    @ExceptionHandler(com.learnai.glossary.GlossaryAdminException.class)
+    public ResponseEntity<ApiError> handleGlossaryAdmin(com.learnai.glossary.GlossaryAdminException e) {
+        return ResponseEntity.status(e.status()).body(ApiError.of(e));
+    }
+
     // ------------------------------------------------------------------ 429 / 503 + Retry-After
 
     /** 429 + Retry-After (secondes) : trop d'échecs de connexion consécutifs. */

@@ -46,6 +46,34 @@ public class GlossaryFlashcards {
     public record Added(String termId, String cardId, boolean added, Instant addedAt) {
     }
 
+    /** Story #145 : résultat d'un retrait : {@code removed} faux si le terme n'était pas dans ses flashcards. */
+    public record Removed(String termId, String cardId, boolean removed) {
+    }
+
+    /**
+     * Story #145 : retire le terme {@code termId} (id du terme, même disparu du glossaire) des flashcards de
+     * l'apprenant (1 suppression, idempotent). L'état de révision SM-2 de la carte est GARDÉ (comme une carte
+     * retirée) : ajouter de nouveau le terme reprend la révision où elle en était.
+     */
+    public Removed remove(String userId, String termId) {
+        String id = termId == null ? "" : termId.strip();
+        if (id.isEmpty()) {
+            throw new GlossaryTermNotFoundException();
+        }
+        boolean removed = mongo.remove(Query.query(Criteria.where("_id").is(GlossaryFlashcard.key(userId, id))),
+                GlossaryFlashcard.class).getDeletedCount() > 0;
+        if (!removed) { // forme anglaise plutôt que l'id ?
+            Optional<Glossary.Entry> entry = catalog.glossary().find(id);
+            if (entry.isEmpty()) {
+                throw new GlossaryTermNotFoundException();
+            }
+            id = entry.get().id();
+            removed = mongo.remove(Query.query(Criteria.where("_id").is(GlossaryFlashcard.key(userId, id))),
+                    GlossaryFlashcard.class).getDeletedCount() > 0;
+        }
+        return new Removed(id, Flashcard.glossaryIdOf(id), removed);
+    }
+
     /** Termes ajoutés par l'apprenant ({@code GET /api/glossary/flashcards}). */
     public record Terms(List<String> termIds) {
     }

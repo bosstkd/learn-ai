@@ -569,7 +569,7 @@ Exemple de réponse 200 :
 - `durationMinutes` : durée estimée totale du cours, même valeur que dans `GET /api/roadmap`, détaillée dans `duration` : `readingMinutes` (somme des `readingMinutes` des sections), `practiceMinutes` (somme sur les exemples de code, blocs `text`/`plaintext` exclus, selon leur longueur et leur difficulté, déclarée ou déduite du code : voir `GET /api/roadmap`), `examMinutes` (1 minute par question posée à un passage de l'examen, soit 5, 0 sans examen).
 - `readSections` : numéros (`order`) des sections déjà lues par l'apprenant ; l'examen s'ouvre quand toutes le sont.
 - `lessonSummary` : résumé de la leçon, 3 à 5 points essentiels du cours entier en anglais (Markdown en ligne), lus dans le bloc `### Lesson summary` du fichier ; l'interface les affiche à la fin du cours, avant le lien vers l'examen. Liste vide si le cours n'a pas de contenu.
-- `glossary` : termes du glossaire employés dans le texte servi du cours (sections, points clés, résumé ; code exclu, mot entier, pluriel régulier accepté), par ordre alphabétique : `[{ "id": "neural-network", "term": "neural network", "englishForms": ["neural network"], "frenchTerm": "réseau de neurones", "definition": "A model made of layers…" }]`. La définition est TOUJOURS l'anglaise (vocabulaire anglais), quelle que soit la langue servie. L'interface met en évidence la première occurrence de chaque terme par section et l'explique dans une infobulle. Liste vide sans contenu.
+- `glossary` : termes du glossaire employés dans le texte servi du cours (sections, points clés, résumé ; code exclu, mot entier, pluriel régulier accepté), par ordre alphabétique : `[{ "id": "neural-network", "term": "neural network", "englishForms": ["neural network"], "frenchTerm": "réseau de neurones", "definition": "A model made of layers…", "frenchForms": [] }]`. La définition est TOUJOURS l'anglaise (vocabulaire anglais), quelle que soit la langue servie. Leçon servie en français : les formes françaises comptent aussi pour trouver les termes et `frenchForms` les liste (`["réseau de neurones", "réseaux de neurones"]`) pour que l'interface surligne le terme français ; vide pour une leçon anglaise. L'interface met en évidence la première occurrence de chaque terme par section et l'explique dans une infobulle. Liste vide sans contenu.
 - `lastSection` : position de lecture de l'apprenant = dernière section ouverte (enregistrée par `PUT /api/progress/{courseId}`) ; `null` si le cours n'a jamais été ouvert ou si cette section n'existe plus. L'interface rouvre le cours à cette section lorsque l'adresse ne précise pas `?section=`.
 - `lastSectionScroll` : défilement enregistré dans cette section (pourcentage 0 à 100) ; `null` = haut de la section, ou pas de position. Repli de `lastSectionAnchor`.
 - `lastSectionAnchor` : ancre de lecture dans cette section, ou `null` : `block` = index (à partir de 0) du bloc du contenu (paragraphe, titre, liste, bloc de code…) en haut de la fenêtre, `key` = empreinte de son texte (8 hexadécimaux, `null` si inconnue), `offset` = partie de ce bloc déjà passée (0 à 100 % de SA hauteur). L'interface ramène la page au même endroit du même bloc, quelle que soit la largeur de l'écran ; si le contenu a changé, le bloc est retrouvé par son empreinte (le plus proche de l'index), sinon par son index, sinon le pourcentage `lastSectionScroll` sert.
@@ -996,6 +996,33 @@ Ajoute un terme du glossaire aux flashcards de l'apprenant (un clic). Corps : `{
 | 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
 
 `POST /api/reviews/glossary:<id>` révise la carte comme toute flashcard (404 si l'apprenant n'a pas ajouté ce terme).
+
+## DELETE /api/glossary/flashcards/{term}
+
+Retire un terme (identifiant, ou forme anglaise d'un terme du glossaire) des flashcards de l'apprenant. Idempotent ; la carte quitte aussitôt le paquet (`/api/reviews/due`, révision => 404). L'état de révision (SM-2) est gardé : un nouvel ajout reprend la révision où elle en était. Un identifiant de terme disparu du glossaire est accepté. Cookie de session et jeton CSRF requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Terme retiré | `{ "termId": "token", "cardId": "glossary:token", "removed": true }` |
+| 200 | Terme absent des flashcards | même corps, `"removed": false` |
+| 404 | Terme inconnu | `{ "code": "GLOSSARY_TERM_NOT_FOUND", "message": "Glossary term not found." }` |
+| 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
+
+## GET /api/admin/glossary
+
+Administrateurs seulement (403 sinon). Termes SERVIS (fichiers livrés + saisies en ligne), ordre alphabétique : `{ "total": 62, "terms": [{ "id": "token", "term": "token", "englishForms": ["token", "tokens"], "frenchForms": ["jeton"], "definitionEn": "…", "definitionFr": "…", "origin": "FILE", "shipped": true, "updatedAt": null, "updatedBy": null }] }`. `origin` : `FILE` (livré, inchangé), `EDITED` (livré, modifié en ligne : la base fait foi), `ONLINE` (ajouté en ligne).
+
+## POST /api/admin/glossary
+
+Ajoute un terme (collection `glossary_terms`) : `{ "englishForms": ["perplexity"], "frenchForms": ["perplexité"], "definitionEn": "…", "definitionFr": "…" }` (première forme anglaise = terme et identifiant `id` ; première forme française = équivalent affiché ; `definitionFr` facultative). 201 + terme (`origin` `ONLINE`). Servi aussitôt par l'instance (les autres au plus après `GLOSSARY_CACHE_TTL`) : glossaire, cours, flashcards. 400 `GLOSSARY_INVALID_TERM` avec `fieldCodes` par champ (`englishForms`, `frenchForms`, `definitionEn`, `definitionFr`) : `FIELD_REQUIRED`, `GLOSSARY_FORMS_DUPLICATE`, `GLOSSARY_FORMS_TOO_LONG` (`count` 6, `max` 80), `GLOSSARY_DEFINITION_TOO_LONG` (`max` 600), `GLOSSARY_TERM_EXISTS`, `GLOSSARY_FORM_USED` (forme anglaise d'un autre terme).
+
+## PUT /api/admin/glossary/{id}
+
+Modifie un terme livré ou ajouté (même corps). La première forme anglaise doit garder l'identifiant (sinon 400 `GLOSSARY_TERM_RENAMED`). Terme livré => `origin` `EDITED` (le fichier n'est jamais modifié). 404 `GLOSSARY_TERM_NOT_FOUND` si l'identifiant est inconnu.
+
+## DELETE /api/admin/glossary/{id}
+
+Terme ajouté en ligne : retiré (204). Terme livré modifié : revient à sa version livrée (200 + terme, `origin` `FILE`). Terme livré inchangé : 409 `GLOSSARY_SHIPPED_TERM`. Inconnu : 404.
 
 ## POST /api/reviews/sessions
 

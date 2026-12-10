@@ -46,6 +46,8 @@
 
     <AdminCourseEditor v-if="courseDraft" :key="courseDraft.key" :initial="courseDraft"
                        :steps="structure ? structure.steps : []" @changed="load" @deleted="courseDeleted" />
+
+    <AdminGlossary />
   </section>
 </template>
 
@@ -56,6 +58,7 @@ import { ApiError } from '../services/api'
 import { getAdminContent, getAdminCourse } from '../services/adminContentApi'
 import AdminStepForm from '../components/AdminStepForm.vue'
 import AdminCourseEditor from '../components/AdminCourseEditor.vue'
+import AdminGlossary from '../components/AdminGlossary.vue'
 import { adminErrorMessage } from '../components/adminContent'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiBadge from '../components/ui/UiBadge.vue'

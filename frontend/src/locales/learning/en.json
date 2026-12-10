@@ -83,6 +83,10 @@
   "glossary.adding": "Adding…",
   "glossary.added": "In my flashcards",
   "glossary.addFailed": "The term could not be added. Try again.",
+  "glossary.remove": "Remove",
+  "glossary.removeLabel": "Remove from my flashcards: {term}",
+  "glossary.removing": "Removing…",
+  "glossary.removeFailed": "The term could not be removed. Try again.",
   "glossary.tooltipLabel": "Definition of {term}",
   "glossary.frenchEquivalent": "French: {term}",
   "glossary.open": "Open in the glossary"

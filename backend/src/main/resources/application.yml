@@ -191,6 +191,11 @@ app:
     # Banque de RAPPEL de fin de section, séparée de l'examen (story #110) : un fichier JSON par cours (nom =
     # identifiant du cours), validé au démarrage ; chaque question est aussi une flashcard.
     pattern: ${RECALL_PATTERN:classpath*:recall/*.json}
+  glossary:
+    # Glossaire (story #145) : termes livrés + termes saisis EN LIGNE (collection glossary_terms) gardés en mémoire
+    # au plus ce délai (une saisie faite sur une autre instance s'applique au plus après lui ; PT0S = relus à chaque
+    # appel).
+    cache-ttl: ${GLOSSARY_CACHE_TTL:PT10S}
   admin:
     # Comptes administrateurs (emails séparés par des virgules, vide = aucun) : accès à /api/admin/** et à l'écran
     # « Admin » (modifications de la banque d'examen, conflits de fusion, édition journalisée des questions).

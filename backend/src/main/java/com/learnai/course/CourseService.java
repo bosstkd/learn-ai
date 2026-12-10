@@ -84,7 +84,10 @@ public class CourseService {
             texts.addAll(s.keyTakeaways());
         });
         texts.addAll(content.servedLessonSummary());
-        return glossary.glossary().termsIn(texts).stream().map(GlossaryResponse.Term::inEnglish).toList();
+        // Story #145 : leçon servie en français => le terme français est surligné aussi (pas seulement l'annotation).
+        boolean french = com.learnai.i18n.ContentLocale.language() == com.learnai.i18n.ContentLanguage.FR;
+        return glossary.glossary().termsIn(texts, french).stream()
+                .map(e -> GlossaryResponse.Term.inEnglish(e, french)).toList();
     }
 
     /**

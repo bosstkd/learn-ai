@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Story #140 : glossaire (authentifié, lecture seule, rien écrit). {@code GET /api/glossary?q=} = recherche par
+ * Story #140 : glossaire (authentifié, lecture seule, rien écrit ; termes livrés + saisis en ligne, story #145). {@code GET /api/glossary?q=} = recherche par
  * terme ANGLAIS (vide = tout le glossaire) ; {@code GET /api/glossary/{term}} = un terme (forme anglaise ou id ;
  * 404 {@code GLOSSARY_TERM_NOT_FOUND}). Définitions dans la langue résolue ({@code X-Content-Language} > compte >
  * Accept-Language > anglais), avec le rapport {@code localization}.
@@ -36,6 +36,6 @@ public class GlossaryController {
 
     static GlossaryResponse.Term served(Glossary.Entry e) {
         return new GlossaryResponse.Term(e.id(), e.term(), e.englishForms(), e.frenchTerm(),
-                ContentLocale.text("glossary:" + e.id() + ".definition", e.definition()));
+                ContentLocale.text("glossary:" + e.id() + ".definition", e.definition()), e.frenchForms());
     }
 }

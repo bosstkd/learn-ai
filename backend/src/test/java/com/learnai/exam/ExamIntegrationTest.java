@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -56,6 +57,9 @@ class ExamIntegrationTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private ExamService examService;
 
     @Autowired
     private RecordingMailer mailer;
@@ -630,6 +634,18 @@ class ExamIntegrationTest {
      */
     @Test
     void storyFiftyEightCorrectionThenRetryAfterExactlyThirtyMinutesWithANewDrawAndHistory() throws Exception {
+        // Story #145 : horloge du service FIGÉE => bornes exactes, quel que soit le temps réel écoulé entre requêtes.
+        java.time.Instant start = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        com.learnai.support.MutableClock clock = new com.learnai.support.MutableClock(start);
+        java.time.Clock previous = examService.useClock(clock);
+        try {
+            storyFiftyEight(clock, start);
+        } finally {
+            examService.useClock(previous);
+        }
+    }
+
+    private void storyFiftyEight(com.learnai.support.MutableClock clock, java.time.Instant start) throws Exception {
         List<String> first = load("python-basics");
         MvcResult graded = submit("python-basics", answersFor("python-basics", first, 2)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.passed").value(false)).andReturn();
@@ -648,13 +664,20 @@ class ExamIntegrationTest {
         });
         assertThat(missed).hasSize(3);
 
-        // Une seconde avant la fin des 30 minutes : toujours refusé, aucun tirage.
-        age(ExamHistory.RETRY_DELAY.minusSeconds(1));
+        assertThat(attempts.findAll()).allMatch(a -> a.attemptedAt().equals(start));
+        // Une seconde avant la fin des 30 minutes : toujours refusé, aucun tirage ; fin annoncée = 30 min pile.
+        clock.advance(ExamHistory.RETRY_DELAY.minusSeconds(1));
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "1"))
+                .andExpect(jsonPath("$.retryAvailableAt").value(start.plus(ExamHistory.RETRY_DELAY).toString()));
+        assertThat(draws.findAll()).isEmpty();
+        // Une milliseconde avant : encore refusé (borne exacte).
+        clock.advance(java.time.Duration.ofMillis(999));
         mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
                 .andExpect(status().isTooManyRequests());
-        assertThat(draws.findAll()).isEmpty();
         // 30 minutes pile : nouveau tirage, avec des questions jamais posées.
-        age(java.time.Duration.ofSeconds(1));
+        clock.advance(java.time.Duration.ofMillis(1));
         List<String> second = load("python-basics");
         assertThat(second).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT).isNotEqualTo(first);
         assertThat(second.stream().filter(q -> !first.contains(q)).count()).isGreaterThanOrEqualTo(
@@ -668,13 +691,6 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.attempts").value(2))
                 .andExpect(jsonPath("$.recent[0].scorePercent").value(100))
                 .andExpect(jsonPath("$.recent[1].scorePercent").value(40));
-    }
-
-    /** Vieillit les tentatives enregistrées de {@code by}. */
-    private void age(java.time.Duration by) {
-        attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
-                a.attemptedAt().minus(by), a.correct(), a.total(), a.scorePercent(),
-                a.passed(), a.missedQuestionIds(), a.questionIds(), a.answers())).toList());
     }
 
     @Test

@@ -1,7 +1,9 @@
 // Story #60 : mise en évidence des termes du glossaire dans le texte d'un cours (DOM, sans Vue). Les termes viennent
 // de la réponse du cours (`course.glossary` : [{id, term, englishForms, frenchTerm, definition}], définition
-// ANGLAISE). Règles : formes ANGLAISES seulement (mot entier, casse ignorée, pluriel régulier s/es, espace ou tiret
-// indifférents) ; PREMIÈRE occurrence de chaque terme dans la zone (section) ; jamais dans le code, les liens, les
+// ANGLAISE). Règles : formes ANGLAISES (mot entier, casse ignorée, pluriel régulier s/es, espace ou tiret
+// indifférents) ; story #145 : + formes FRANÇAISES (`frenchForms`, renseignées par le serveur pour une leçon servie
+// en français seulement ; accents indifférents, pluriel s/x) : le terme français d'une leçon française est surligné
+// (marque `lang="fr"`), pas seulement l'annotation anglaise entre parenthèses ; PREMIÈRE occurrence de chaque terme dans la zone (section) ; jamais dans le code, les liens, les
 // boutons, les titres, les formules ni un terme déjà mis en évidence. Le texte n'est pas modifié (textContent
 // identique : l'ancre de lecture reste valable), chaque occurrence retenue est enveloppée dans
 // `<span class="glossary-mark" data-glossary-term="<id>">`.
@@ -16,7 +18,7 @@ const WORD = '[\\p{L}\\p{N}]'
 
 /** Forme de comparaison d'un terme : minuscules, sans accents, tirets et espaces réduits à une espace. */
 export function foldForm(text) {
-  return String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s _-]+/g, ' ').trim()
+  return String(text ?? '').replace(/\u2019/g, "'").normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s _-]+/g, ' ').trim()
 }
 
 function escapeRegExp(text) {
@@ -29,21 +31,32 @@ function escapeRegExp(text) {
  */
 export function glossaryMatcher(terms) {
   const byForm = new Map()
+  const raw = new Set()
+  const add = (form, term, lang) => {
+    const folded = foldForm(form)
+    if (!folded) return
+    if (!byForm.has(folded)) byForm.set(folded, { term, lang })
+    // Forme telle qu'écrite (accents gardés) : le texte d'une leçon française porte ses accents.
+    raw.add(String(form).replace(/\u2019/g, "'").toLowerCase().replace(/[\s _-]+/g, ' ').trim())
+    raw.add(folded)
+  }
   for (const term of terms ?? []) {
     if (!term?.id) continue
-    for (const form of [term.term, ...(term.englishForms ?? [])]) {
-      const folded = foldForm(form)
-      if (folded && !byForm.has(folded)) byForm.set(folded, term)
-    }
+    for (const form of [term.term, ...(term.englishForms ?? [])]) add(form, term, 'en')
+  }
+  for (const term of terms ?? []) {
+    if (!term?.id) continue
+    for (const form of term.frenchForms ?? []) add(form, term, 'fr')
   }
   if (!byForm.size) return null
-  const alternatives = [...byForm.keys()]
+  const alternatives = [...raw]
     .sort((a, b) => b.length - a.length)
-    .map((form) => form.split(' ').map(escapeRegExp).join('[\\s\\u00a0-]+'))
-  const pattern = `(?<!${WORD})(?:${alternatives.join('|')})(?:es|s)?(?!${WORD})`
-  const termOf = (raw) => {
-    const folded = foldForm(raw)
-    return byForm.get(folded) ?? byForm.get(folded.replace(/s$/, '')) ?? byForm.get(folded.replace(/es$/, '')) ?? null
+    .map((form) => form.split(' ').map((word) => escapeRegExp(word).replace(/'/g, "['\\u2019]")).join('[\\s\\u00a0-]+'))
+  const pattern = `(?<!${WORD})(?:${alternatives.join('|')})(?:es|s|x)?(?!${WORD})`
+  const entryOf = (text) => {
+    const folded = foldForm(text)
+    return byForm.get(folded) ?? byForm.get(folded.replace(/s$/, '')) ?? byForm.get(folded.replace(/x$/, '')) ??
+      byForm.get(folded.replace(/es$/, '')) ?? null
   }
   return {
     match(text) {
@@ -51,8 +64,8 @@ export function glossaryMatcher(terms) {
       const regex = new RegExp(pattern, 'giu')
       let m
       while ((m = regex.exec(text)) !== null) {
-        const term = termOf(m[0])
-        if (term) found.push({ start: m.index, end: m.index + m[0].length, term })
+        const entry = entryOf(m[0])
+        if (entry) found.push({ start: m.index, end: m.index + m[0].length, term: entry.term, lang: entry.lang })
       }
       return found
     }
@@ -64,7 +77,7 @@ function highlightedIds(root) {
   return new Set([...root.querySelectorAll(`.${MARK_CLASS}`)].map((el) => el.dataset.glossaryTerm))
 }
 
-function markOf(doc, text, term) {
+function markOf(doc, text, term, lang = 'en') {
   const span = doc.createElement('span')
   span.className = MARK_CLASS
   span.dataset.glossaryTerm = term.id
@@ -73,7 +86,7 @@ function markOf(doc, text, term) {
   span.setAttribute('role', 'button')
   span.setAttribute('aria-haspopup', 'dialog')
   span.setAttribute('aria-expanded', 'false')
-  span.setAttribute('lang', 'en')
+  span.setAttribute('lang', lang)
   span.textContent = text
   return span
 }
@@ -104,7 +117,7 @@ export function highlightGlossary(root, matcher) {
     let at = 0
     for (const m of kept) {
       if (m.start > at) fragment.appendChild(doc.createTextNode(text.slice(at, m.start)))
-      fragment.appendChild(markOf(doc, text.slice(m.start, m.end), m.term))
+      fragment.appendChild(markOf(doc, text.slice(m.start, m.end), m.term, m.lang))
       at = m.end
     }
     if (at < text.length) fragment.appendChild(doc.createTextNode(text.slice(at)))

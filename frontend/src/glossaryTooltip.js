@@ -55,7 +55,9 @@ export function scheduleClose() {
 }
 
 // Termes ajoutés aux flashcards : lus une fois par session d'écran, mis à jour à chaque ajout.
-export const glossaryCards = reactive({ added: new Set(), adding: new Set(), failed: new Set(), loaded: false })
+export const glossaryCards = reactive({
+  added: new Set(), adding: new Set(), failed: new Set(), removing: new Set(), removeFailed: new Set(), loaded: false
+})
 
 export async function loadAddedTerms() {
   try {
@@ -84,11 +86,32 @@ export async function addTermToFlashcards(id) {
   }
 }
 
+const without = (set, id) => new Set([...set].filter((x) => x !== id))
+
+/** Story #145 : retire le terme `id` des flashcards (un clic) ; true si c'est fait. */
+export async function removeTermFromFlashcards(id) {
+  if (!glossaryCards.added.has(id) || glossaryCards.removing.has(id)) return !glossaryCards.added.has(id)
+  glossaryCards.removing = new Set([...glossaryCards.removing, id])
+  glossaryCards.removeFailed = without(glossaryCards.removeFailed, id)
+  try {
+    await api.removeGlossaryFlashcard(id)
+    glossaryCards.added = without(glossaryCards.added, id)
+    return true
+  } catch {
+    glossaryCards.removeFailed = new Set([...glossaryCards.removeFailed, id])
+    return false
+  } finally {
+    glossaryCards.removing = without(glossaryCards.removing, id)
+  }
+}
+
 /** Remise à zéro (tests, fin de session). */
 export function resetGlossaryState() {
   closeTooltip()
   glossaryCards.added = new Set()
   glossaryCards.adding = new Set()
   glossaryCards.failed = new Set()
+  glossaryCards.removing = new Set()
+  glossaryCards.removeFailed = new Set()
   glossaryCards.loaded = false
 }

@@ -146,3 +146,26 @@ export function revertAdminRecall(courseId) {
 export function getAdminRecallRevisions(courseId) {
   return request(`${adminRecallPath(courseId)}/revisions`, { method: 'GET' })
 }
+
+// Story #145 : glossaire modifiable en ligne (termes livrés + ajoutés ; collection glossary_terms côté serveur).
+const adminGlossaryPath = (id) => `admin/glossary/${encodeURIComponent(id)}`
+
+/** Termes servis avec leur provenance : {total, terms[{id, term, englishForms, frenchForms, definitionEn, definitionFr, origin, shipped}]}. */
+export function getAdminGlossary() {
+  return request('admin/glossary', { method: 'GET' })
+}
+
+/** Ajoute un terme : {englishForms[], frenchForms[], definitionEn, definitionFr}. */
+export function createAdminGlossaryTerm(term) {
+  return request('admin/glossary', { method: 'POST', body: JSON.stringify(term) })
+}
+
+/** Modifie un terme (livré ou ajouté) ; sa 1re forme anglaise ne change pas. */
+export function updateAdminGlossaryTerm(id, term) {
+  return request(adminGlossaryPath(id), { method: 'PUT', body: JSON.stringify(term) })
+}
+
+/** Retire un terme ajouté (null) ou rétablit le fichier d'un terme livré modifié (terme rétabli). */
+export function removeAdminGlossaryTerm(id) {
+  return request(adminGlossaryPath(id), { method: 'DELETE' })
+}

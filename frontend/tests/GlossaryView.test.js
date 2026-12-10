@@ -30,6 +30,7 @@ function glossaryIn(lang) {
   }
 }
 
+let removeFails = false
 const mounted = []
 async function open(path = '/glossary') {
   const m = await mountAt(path)
@@ -59,6 +60,7 @@ describe('GlossaryView', () => {
   let fetchMock
 
   beforeEach(() => {
+    removeFails = false
     localStorage.clear()
     loginAs()
     fetchMock = vi.fn((url, options = {}) => {
@@ -67,6 +69,11 @@ describe('GlossaryView', () => {
       if (url === '/api/glossary/flashcards' && options.method === 'POST') {
         const term = JSON.parse(options.body).term
         return jsonResponse(201, { termId: term, cardId: `glossary:${term}`, added: true })
+      }
+      if (url.startsWith('/api/glossary/flashcards/') && options.method === 'DELETE') {
+        if (removeFails) return jsonResponse(500, {})
+        const term = url.slice('/api/glossary/flashcards/'.length)
+        return jsonResponse(200, { termId: term, cardId: `glossary:${term}`, removed: true })
       }
       if (url === '/api/glossary/flashcards') return jsonResponse(200, { termIds: ['token'] })
       return jsonResponse(404, { code: 'NOT_FOUND', errors: {} })
@@ -151,5 +158,25 @@ describe('GlossaryView', () => {
     const posts = fetchMock.mock.calls.filter(([u, o]) => u === '/api/glossary/flashcards' && o.method === 'POST')
     expect(posts.map(([, o]) => JSON.parse(o.body))).toEqual([{ term: 'neural-network' }])
     expect(wrapper.get('[data-test="glossary-added-neural-network"]').text()).toContain('In my flashcards')
+  })
+
+  // Story #145 : un terme ajouté se retire en un clic (échec : message, terme gardé), puis peut être rajouté.
+  it('removes a term from my flashcards in one click and offers to add it again', async () => {
+    removeFails = true
+    const { wrapper } = await open()
+    const remove = wrapper.get('[data-test="glossary-add-remove-token"]')
+    expect(remove.attributes('aria-label')).toBe('Remove from my flashcards: token')
+    await remove.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="glossary-add-remove-error-token"]').text()).toContain('could not be removed')
+    expect(wrapper.find('[data-test="glossary-added-token"]').exists()).toBe(true)
+    removeFails = false
+    await wrapper.get('[data-test="glossary-add-remove-token"]').trigger('click')
+    await flushPromises()
+    const deletes = fetchMock.mock.calls.filter(([, o]) => o?.method === 'DELETE').map(([u]) => u)
+    expect(deletes).toEqual(['/api/glossary/flashcards/token', '/api/glossary/flashcards/token'])
+    expect(wrapper.find('[data-test="glossary-added-token"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="glossary-add-remove-error-token"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="glossary-add-token"]').text()).toContain('Add to my flashcards')
   })
 })

@@ -308,13 +308,14 @@ Le glossaire rassemble les termes techniques employés dans les cours.
 3. Tapez quelques lettres dans « Rechercher un terme », en anglais ou en français (« gradient », « réseau de neurones ») : la liste se réduit au fur et à mesure ; majuscules et accents n'ont pas d'importance.
 4. Si vous changez de langue (FR | EN), les définitions sont rechargées dans la nouvelle langue et votre recherche est conservée. Une définition qui n'existe qu'en anglais porte la mention « Contenu disponible en anglais uniquement ».
 5. Pour apprendre un terme, cliquez sur « Ajouter à mes flashcards » sous sa définition : la mention « Dans mes flashcards » le remplace. Le terme apparaît dès votre prochaine séance de révision (recto : le terme anglais ; verso : sa définition en anglais ; explication : l'équivalent français), même si vous n'avez encore validé aucun cours.
+6. Pour ne plus réviser un terme, cliquez sur « Retirer » à côté de la mention « Dans mes flashcards » : la carte quitte vos prochaines séances et le bouton « Ajouter à mes flashcards » revient. Si vous l'ajoutez de nouveau plus tard, sa révision reprend où elle en était. En cas d'échec, un message s'affiche et le terme reste dans vos flashcards : il suffit de réessayer.
 
 ### Les termes du glossaire dans les cours
 
-Dans le texte d'un cours, les termes du glossaire sont surlignés (fond bleu clair, soulignement en pointillés) à leur première apparition dans chaque section.
+Dans le texte d'un cours, les termes du glossaire sont surlignés (fond bleu clair, soulignement en pointillés) à leur première apparition dans chaque section. Dans une leçon en français, c'est le terme français lui-même qui est surligné (« réseau de neurones »), avec ou sans accents et au pluriel comme au singulier ; dans une leçon en anglais, le terme anglais.
 
 1. Survolez un terme surligné avec la souris, ou touchez-le sur un téléphone ou une tablette : une bulle affiche le terme anglais, son équivalent français et une courte définition en anglais.
-2. Dans la bulle, « Ajouter à mes flashcards » ajoute le terme à vos révisions en un clic ; « Ouvrir dans le glossaire » ouvre la page du glossaire sur ce terme.
+2. Dans la bulle, « Ajouter à mes flashcards » ajoute le terme à vos révisions en un clic (« Retirer » l'en retire) ; « Ouvrir dans le glossaire » ouvre la page du glossaire sur ce terme.
 3. Au clavier : la touche Tab atteint les termes surlignés ; Entrée ouvre la bulle et place le curseur sur son bouton ; Échap la ferme et revient au terme.
 4. La bulle se ferme quand la souris la quitte, quand vous touchez ailleurs ou avec Échap. Elle ne vous fait jamais quitter le cours.
 
@@ -378,6 +379,17 @@ Quand une mise à jour de l'application apporte une nouvelle version d'une étap
 3. Le cours reprend son titre, son résumé, son contenu et sa place livrés, il redevient publié, et son examen redevient exactement l'examen livré : les questions retirées reviennent, les questions modifiées reprennent leur texte livré, les questions ajoutées ici sont retirées (toutes ces versions restent consultables dans l'historique des questions de l'écran **Admin**). Les flashcards écrites ici pour ce cours sont supprimées. Une étape reprend son titre, sa description et ses prérequis livrés.
 
 Une question d'examen livrée que vous retirez ici ne revient plus lors des mises à jour ; seule cette reprise (ou un nouvel ajout dans l'examen) la remet.
+
+### Faire évoluer le glossaire
+
+En bas de l'écran **Learning content**, la partie **Glossary** permet d'ajouter des termes au glossaire ou de modifier ceux qui sont livrés, sans nouvelle version de l'application.
+
+1. Cliquez sur **Manage the glossary** : tous les termes s'affichent avec leur provenance : **Shipped** (livré, inchangé), **Edited online** (livré puis modifié ici) ou **Added online** (ajouté ici). Le champ de recherche filtre la liste en anglais ou en français ; un badge signale une définition française manquante.
+2. **New term** ouvre le formulaire : formes anglaises, une par ligne (la première est le terme affiché ; les autres, par exemple le pluriel ou l'orthographe américaine, sont aussi reconnues dans les cours), formes françaises (même principe), définition anglaise (obligatoire) et définition française (facultative ; l'anglaise est montrée tant qu'elle manque). **Save** l'enregistre : le terme apparaît aussitôt dans le glossaire, dans les infobulles des cours qui l'emploient, et les apprenants peuvent l'ajouter à leurs flashcards.
+3. **Edit** modifie un terme livré ou ajouté. La première forme anglaise identifie le terme et ne peut pas changer (pour renommer un terme, ajoutez-en un nouveau).
+4. Un terme ajouté ici se retire avec **Remove** ; un terme livré modifié revient à sa version livrée avec **Back to the file**. Un terme livré inchangé ne peut pas être retiré.
+
+Les messages d'erreur s'affichent sous le champ concerné : forme déjà employée par un autre terme, terme déjà présent, forme répétée, texte trop long. Les fichiers livrés ne sont jamais modifiés par cet écran, et le contrôle des termes techniques des leçons françaises (terme anglais entre parenthèses) ne porte que sur le glossaire livré.
 
 ### Relire un cours écrit ou modifié ici
 

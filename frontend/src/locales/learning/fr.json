@@ -83,6 +83,10 @@
   "glossary.adding": "Ajout…",
   "glossary.added": "Dans mes flashcards",
   "glossary.addFailed": "Le terme n'a pas pu être ajouté. Réessayez.",
+  "glossary.remove": "Retirer",
+  "glossary.removeLabel": "Retirer de mes flashcards : {term}",
+  "glossary.removing": "Retrait…",
+  "glossary.removeFailed": "Le terme n'a pas pu être retiré. Réessayez.",
   "glossary.tooltipLabel": "Définition de {term}",
   "glossary.frenchEquivalent": "En français : {term}",
   "glossary.open": "Ouvrir dans le glossaire"

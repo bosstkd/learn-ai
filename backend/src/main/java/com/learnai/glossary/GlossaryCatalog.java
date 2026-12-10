@@ -10,7 +10,12 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
@@ -18,24 +23,94 @@ import org.springframework.stereotype.Component;
 /**
  * Story #140 : glossaire chargé et VALIDÉ au démarrage (fichier invalide => démarrage refusé) : équivalences
  * {@code GLOSSARY_TERMS} (défaut {@code classpath:i18n/glossary-fr.txt}) + définitions {@code GLOSSARY_DEFINITIONS}
- * (défaut {@code classpath:glossary/definitions.json}). Contenu livré, en lecture seule.
+ * (défaut {@code classpath:glossary/definitions.json}).
+ * <p>
+ * Story #145 : {@link #glossary()} = glossaire SERVI = fichiers + termes saisis en ligne ({@link GlossaryTermEdit},
+ * collection {@code glossary_terms}) ; relu au plus une fois par {@code GLOSSARY_CACHE_TTL} (PT10S, PT0S = à chaque
+ * appel) et aussitôt après une écriture de cette instance ({@link #evict()}). {@link #shipped()} = fichiers seuls
+ * (source des contrôles de traduction des leçons, {@code TechnicalTerms}).
  */
 @Component
 public class GlossaryCatalog {
 
-    private final Glossary glossary;
+    private final Glossary shipped;
+    private final MongoTemplate mongo;
+    private final Clock clock;
+    private final Duration cacheTtl;
+    private volatile Cached cached;
 
+    private record Cached(Glossary glossary, Instant loadedAt) {
+    }
+
+    /** Fichiers seuls, sans base (tests). */
+    public GlossaryCatalog(String termsLocation, String definitionsLocation, ObjectMapper json) {
+        this(termsLocation, definitionsLocation, json, null, Clock.systemUTC(), Duration.ZERO);
+    }
+
+    @Autowired
     public GlossaryCatalog(@Value("${app.glossary.terms:classpath:i18n/glossary-fr.txt}") String termsLocation,
                            @Value("${app.glossary.definitions:classpath:glossary/definitions.json}")
                            String definitionsLocation,
-                           ObjectMapper json) {
+                           ObjectMapper json, MongoTemplate mongo, Clock clock,
+                           @Value("${app.glossary.cache-ttl:PT10S}") Duration cacheTtl) {
+        if (cacheTtl == null || cacheTtl.isNegative()) {
+            throw new IllegalArgumentException("app.glossary.cache-ttl (GLOSSARY_CACHE_TTL) must not be negative.");
+        }
         ResourceLoader loader = new DefaultResourceLoader();
-        this.glossary = Glossary.of(TechnicalTerms.parse(read(loader, termsLocation)),
+        this.shipped = Glossary.of(TechnicalTerms.parse(read(loader, termsLocation)),
                 definitions(json, read(loader, definitionsLocation)));
+        this.mongo = mongo;
+        this.clock = clock;
+        this.cacheTtl = cacheTtl;
     }
 
+    /** Glossaire servi (fichiers + saisies en ligne). */
     public Glossary glossary() {
-        return glossary;
+        if (mongo == null) {
+            return shipped;
+        }
+        Cached current = cached;
+        Instant now = clock.instant();
+        if (current == null || cacheTtl.isZero() || !now.isBefore(current.loadedAt().plus(cacheTtl))) {
+            current = new Cached(shipped.withOnline(onlineEntries()), now);
+            cached = current;
+        }
+        return current.glossary();
+    }
+
+    /** Glossaire des fichiers livrés seuls. */
+    public Glossary shipped() {
+        return shipped;
+    }
+
+    /** Termes saisis en ligne (1 requête), dans l'ordre des id. */
+    public java.util.List<GlossaryTermEdit> edits() {
+        if (mongo == null) {
+            return java.util.List.of();
+        }
+        return mongo.findAll(GlossaryTermEdit.class).stream()
+                .sorted(java.util.Comparator.comparing(GlossaryTermEdit::id)).toList();
+    }
+
+    /** Oublie le glossaire en mémoire (après une écriture ; tests qui écrivent directement en base). */
+    public void evict() {
+        cached = null;
+    }
+
+    private java.util.List<Glossary.Entry> onlineEntries() {
+        try {
+            return edits().stream().flatMap(e -> {
+                try {
+                    return java.util.stream.Stream.of(e.entry());
+                } catch (RuntimeException invalid) { // document incomplet : ignoré
+                    return java.util.stream.Stream.<Glossary.Entry>empty();
+                }
+            }).toList();
+        } catch (RuntimeException e) { // base indisponible : glossaire livré plutôt qu'une erreur sur chaque cours
+            org.slf4j.LoggerFactory.getLogger(GlossaryCatalog.class)
+                    .warn("Online glossary terms unavailable, serving the shipped glossary: {}", e.getMessage());
+            return java.util.List.of();
+        }
     }
 
     /** Définitions lues du JSON {@code {terms: [{term, definition: {en, fr}}]}}. */

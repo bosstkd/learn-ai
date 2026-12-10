@@ -51,3 +51,8 @@ export function examTemplate(minBankSize) {
     { id: 'sa1', type: 'SHORT_ANSWER', prompt: t('content.exam.templateShort'), acceptedAnswers: [t('content.exam.templateAnswer')], explanation: t('content.exam.templateExplanation'), section: 1 }
   ]
 }
+
+/** Story #145 (pur) : formes d'un terme du glossaire saisies une par ligne (espaces retirés, lignes vides ignorées). */
+export function glossaryForms(text) {
+  return String(text ?? '').split('\n').map((line) => line.trim()).filter(Boolean)
+}
