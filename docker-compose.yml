@@ -28,6 +28,9 @@ services:
       # Racine du dépôt (bibliothèque prose-markdown + backend ; liste blanche .dockerignore), story #115.
       context: .
       dockerfile: backend/Dockerfile
+      args:
+        # Story #153 : true => tests Java exécutés pendant la construction (échec = aucune image).
+        RUN_TESTS: ${RUN_TESTS:-false}
     image: learn-ai-backend:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:
@@ -135,6 +138,8 @@ services:
     build:
       context: ./frontend
       args:
+        # Story #153 : true => tests Vitest exécutés pendant la construction (échec = aucune image).
+        RUN_TESTS: ${RUN_TESTS:-false}
         BASE_HREF: ${BASE_HREF:-/}
         # Page de référence de la charte /styleguide : absente de la recette/production (story #119).
         STYLEGUIDE: ${STYLEGUIDE:-false}

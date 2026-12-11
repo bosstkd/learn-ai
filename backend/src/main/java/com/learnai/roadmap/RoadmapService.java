@@ -47,6 +47,15 @@ public class RoadmapService {
         return roadmapId == null || roadmapId.isBlank() ? DEFAULT_ROADMAP_ID : roadmapId.trim();
     }
 
+    /**
+     * Story #153 : cours servis aux apprenants sur cette roadmap (publiés, dans un module visible), d'après la
+     * structure en cache. @throws RoadmapNotFoundException roadmap inconnue
+     */
+    public Set<String> servedCourseIds(String roadmapId) {
+        return catalog.structure(roadmapIdOrDefault(roadmapId)).coursesByStep().values().stream()
+                .flatMap(List::stream).map(Course::getId).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     /** Roadmap par défaut ({@link #DEFAULT_ROADMAP_ID}) de l'apprenant. */
     public RoadmapResponse roadmapFor(String userId) {
         return roadmapFor(userId, DEFAULT_ROADMAP_ID);

@@ -6,3 +6,6 @@
 !prose-markdown/src
 !backend/pom.xml
 !backend/src
+# Story #153 : lus par les tests Java de l'étape facultative RUN_TESTS=true (backend/Dockerfile).
+!frontend/src/locales/error-codes.json
+!scripts/course-review.py

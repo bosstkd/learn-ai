@@ -22,6 +22,10 @@
 #   Story #46 : AVANT toute commande Docker, les tests Java et Vitest doivent passer (scripts/pre-build-tests.sh ;
 #   PRE_BUILD_TESTS remplace la commande, tests) : sinon code 5, aucune image construite, rien n'est démarré.
 #   --skip-tests (ou DEPLOY_SKIP_TESTS=1) : tests déjà passés ailleurs (CI) ; ATTENTION affichée.
+#   Story #153 : machine de déploiement SANS Java 17, Maven ou Node.js 22 : les mêmes tests tournent DANS la
+#   construction des images (argument de build RUN_TESTS=true des Dockerfiles, « docker compose build » d'abord :
+#   échec => code 5, aucune image, rien n'est démarré). DEPLOY_TESTS=auto (défaut : hôte si les outils y sont, sinon
+#   images) | host (--tests-on-host : outils exigés) | images (--tests-in-images). PRE_BUILD_TESTS (tests) => hôte.
 #   COMPOSE_FILE (défaut docker-compose.yml), arguments supplémentaires transmis à « docker compose up ».
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,6 +35,7 @@ UPGRADE="${MONGO_AUTO_UPGRADE:-1}"
 PUBLIC=0
 REQUIRE_ACCEPTANCE=0
 SKIP_TESTS="${DEPLOY_SKIP_TESTS:-0}"
+TESTS_MODE="${DEPLOY_TESTS:-auto}"
 ENV_FILE="${ENV_FILE:-$ROOT/.env}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -39,6 +44,8 @@ while [ $# -gt 0 ]; do
     --public) PUBLIC=1; shift ;;
     --require-acceptance-account) REQUIRE_ACCEPTANCE=1; shift ;;
     --skip-tests) SKIP_TESTS=1; shift ;;
+    --tests-on-host) TESTS_MODE=host; shift ;;
+    --tests-in-images) TESTS_MODE=images; shift ;;
     *) break ;;
   esac
 done
@@ -85,15 +92,68 @@ if [ "$PUBLIC" != "1" ]; then
     echo "deploy: dans $ENV_FILE) : la recette de livraison (scripts/delivery-acceptance.sh) ne pourra pas se connecter."
   fi
 fi
+# Story #153 : outils manquants sur l'hôte pour lancer les tests (Java >= 17, Maven, Node.js >= 22, npm).
+missing_host_tools() {
+  local missing=() java_major node_major
+  if command -v java > /dev/null 2>&1; then
+    java_major="$(java -version 2>&1 | sed -nE '1s/.*version "([0-9]+).*/\1/p')"
+    [ "${java_major:-0}" -ge 17 ] 2>/dev/null || missing+=("Java 17 (trouvé : ${java_major:-?})")
+  else
+    missing+=("Java 17")
+  fi
+  command -v mvn > /dev/null 2>&1 || missing+=("Maven")
+  if command -v node > /dev/null 2>&1; then
+    node_major="$(node -v 2>/dev/null | sed -nE 's/^v([0-9]+).*/\1/p')"
+    [ "${node_major:-0}" -ge 22 ] 2>/dev/null || missing+=("Node.js 22 (trouvé : ${node_major:-?})")
+  else
+    missing+=("Node.js 22")
+  fi
+  command -v npm > /dev/null 2>&1 || missing+=("npm")
+  local IFS=,
+  printf '%s' "${missing[*]}"
+}
 # Story #46 : tests Java et Vitest avant la construction des images (même règle que la CI).
 if [ "$SKIP_TESTS" = "1" ]; then
   echo "deploy: ATTENTION : tests avant construction des images SAUTÉS (--skip-tests / DEPLOY_SKIP_TESTS=1)."
 else
-  echo "deploy: tests Java et Vitest avant la construction des images"
-  if ! ${PRE_BUILD_TESTS:-bash "$ROOT/scripts/pre-build-tests.sh"}; then
-    echo "deploy: tests en échec : aucune image construite, rien n'a été démarré (corriger, ou --skip-tests si" >&2
-    echo "deploy: les mêmes tests sont déjà passés en CI pour cette version)." >&2
-    exit 5
+  case "$TESTS_MODE" in
+    auto|host|images) ;;
+    *) echo "deploy: DEPLOY_TESTS=$TESTS_MODE inconnu (auto, host ou images)." >&2; exit 2 ;;
+  esac
+  if [ -n "${PRE_BUILD_TESTS:-}" ]; then
+    TESTS_MODE=host
+  elif [ "$TESTS_MODE" != "images" ]; then
+    missing="$(missing_host_tools)"
+    if [ -n "$missing" ]; then
+      if [ "$TESTS_MODE" = "host" ]; then
+        echo "deploy: tests sur l'hôte demandés mais outils absents : $missing. Les installer, ou lancer les tests" >&2
+        echo "deploy: dans la construction des images (--tests-in-images), ou --skip-tests si la CI les a passés." >&2
+        echo "deploy: Rien n'a été démarré." >&2
+        exit 5
+      fi
+      echo "deploy: outils absents sur cet hôte ($missing) : tests Java et Vitest exécutés DANS la construction"
+      echo "deploy: des images (RUN_TESTS=true)."
+      TESTS_MODE=images
+    else
+      TESTS_MODE=host
+    fi
+  fi
+  if [ "$TESTS_MODE" = "host" ]; then
+    echo "deploy: tests Java et Vitest avant la construction des images"
+    if ! ${PRE_BUILD_TESTS:-bash "$ROOT/scripts/pre-build-tests.sh"}; then
+      echo "deploy: tests en échec : aucune image construite, rien n'a été démarré (corriger, ou --skip-tests si" >&2
+      echo "deploy: les mêmes tests sont déjà passés en CI pour cette version)." >&2
+      exit 5
+    fi
+  else
+    # Construction seule d'abord (aucun conteneur remplacé) ; l'étape « up --build » qui suit réutilise ces couches.
+    export RUN_TESTS=true
+    echo "deploy: construction des images avec les tests (RUN_TESTS=true docker compose build backend web)"
+    if ! "$DOCKER" compose build backend web; then
+      echo "deploy: tests (ou construction) en échec dans les images : aucune image construite, rien n'a été" >&2
+      echo "deploy: démarré (journal de « docker compose build » ci-dessus)." >&2
+      exit 5
+    fi
   fi
 fi
 IMAGE="$(sh "$ROOT/scripts/mongo-image.sh")"

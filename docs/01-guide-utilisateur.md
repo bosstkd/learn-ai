@@ -378,7 +378,7 @@ Un apprenant qui n'est pas administrateur ne voit pas ce lien et l'adresse `/adm
 
 Depuis la page **Admin**, le lien **Manage steps, courses, exams and flashcards** ouvre l'écran **Learning content**. Il permet de faire évoluer la roadmap sans intervention technique. Il est réservé aux administrateurs : un apprenant qui saisit l'adresse `/admin/content` est ramené à la roadmap, et le serveur refuse ses demandes.
 
-L'écran liste les étapes de la roadmap (un sélecteur apparaît s'il y a plusieurs roadmaps) et, pour chacune, ses cours avec leur état : **Published** (visible des apprenants) ou **Not published** (invisible). « No exam yet » signale un cours sans examen. Une étape sans aucun cours publié porte la mention « Hidden from learners » : les apprenants ne la voient pas. Chaque cours porte aussi son indicateur de traduction : **Fully translated into French**, ou le nombre de textes français manquants (« 3 French texts missing ») ; il compte le titre, le résumé, le contenu, chaque texte de l'examen et des questions de rappel (énoncé, choix, explication, réponses acceptées) et les flashcards écrites.
+L'écran liste les étapes de la roadmap (un sélecteur apparaît s'il y a plusieurs roadmaps) et, pour chacune, ses cours avec leur état : **Published** (visible des apprenants) ou **Not published** (invisible). « No exam yet » signale un cours sans examen. Chaque étape (module) porte son propre état de publication : **Module published** ou **Module withdrawn**. Une étape sans aucun cours publié porte en plus la mention « Hidden from learners » : les apprenants ne la voient pas. Chaque cours porte aussi son indicateur de traduction : **Fully translated into French**, ou le nombre de textes français manquants (« 3 French texts missing ») ; il compte le titre, le résumé, le contenu, chaque texte de l'examen et des questions de rappel (énoncé, choix, explication, réponses acceptées) et les flashcards écrites.
 
 ### Saisir le contenu en anglais et en français
 
@@ -396,6 +396,12 @@ Chaque texte du contenu se saisit dans les deux langues, côte à côte : à gau
 2. Saisissez l'identifiant (lettres minuscules, chiffres et tirets ; il ne pourra plus changer), le titre et la description (en anglais et en français côte à côte).
 3. Choisissez les étapes à valider d'abord : par défaut **The previous step** ; décochez-la pour cocher vous-même les étapes requises (seules les étapes antérieures sont proposées ; aucune case cochée = étape ouverte dès le départ).
 4. Cliquez sur **Save**. Une nouvelle étape est ajoutée à la fin de la roadmap et reste masquée tant qu'elle n'a pas de cours publié. **Delete the step** supprime une étape créée ici, sans cours, qu'aucune autre étape ne requiert.
+
+Publier ou retirer un module :
+
+1. Sur la ligne de l'étape, cliquez sur **Withdraw the module** : l'étape et tous ses cours disparaissent pour les apprenants (leur progression, leurs tentatives et leurs flashcards sont conservées) ; les autres étapes qui l'exigeaient ne l'exigent plus tant qu'elle est retirée. Les cours gardent leur propre état (**Published** ou **Not published**).
+2. Pour la remettre en ligne, cliquez sur **Publish the module**. Un module ne se publie qu'avec au moins un cours publié ; sinon le message « Publish at least one course of this module first. » s'affiche.
+3. L'état du module est conservé au redémarrage de l'application.
 
 ### Créer, prévisualiser et publier un cours
 

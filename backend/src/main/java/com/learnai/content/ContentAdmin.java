@@ -73,11 +73,26 @@ public final class ContentAdmin {
      * Étape ; {@code hiddenFromLearners} = aucun cours publié (étape en préparation) ; story #114 :
      * {@code fileUpdatePending} = le fichier livré a une version plus récente, ignorée parce que l'étape est gérée en
      * ligne ; {@code revertible} = étape des fichiers gérée en ligne (peut être rendue à son fichier).
+     * Story #153 : {@code hiddenFromLearners} = aussi vrai pour un module retiré ({@code published} faux).
      */
     public record StepItem(String id, int order, String title, String description, List<String> prerequisites,
                            boolean createdOnline, boolean editedOnline, boolean hiddenFromLearners,
                            List<CourseItem> courses, boolean fileUpdatePending, boolean revertible,
-                           String titleFr, String descriptionFr) {
+                           String titleFr, String descriptionFr, boolean published, String publication) {
+
+        /**
+         * Story #153 : {@code published} = publication PROPRE au module (faux = retiré par un admin) ;
+         * {@code publication} = état vu par les apprenants ({@code RoadmapCatalog.ModulePublication} :
+         * PUBLISHED, NO_PUBLISHED_COURSE, UNPUBLISHED). Constructeur 13 args = publié et visible (sauf caché).
+         */
+        public StepItem(String id, int order, String title, String description, List<String> prerequisites,
+                        boolean createdOnline, boolean editedOnline, boolean hiddenFromLearners,
+                        List<CourseItem> courses, boolean fileUpdatePending, boolean revertible,
+                        String titleFr, String descriptionFr) {
+            this(id, order, title, description, prerequisites, createdOnline, editedOnline, hiddenFromLearners,
+                    courses, fileUpdatePending, revertible, titleFr, descriptionFr, true,
+                    hiddenFromLearners ? "NO_PUBLISHED_COURSE" : "PUBLISHED");
+        }
 
         /** Sans variantes françaises (story #131 : {@code titleFr}/{@code descriptionFr}, {@code null} = absente). */
         public StepItem(String id, int order, String title, String description, List<String> prerequisites,

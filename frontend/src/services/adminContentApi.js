@@ -58,6 +58,16 @@ export function updateAdminStep(stepId, step) {
   return request(`admin/steps/${encodeURIComponent(stepId)}`, { method: 'PUT', body: JSON.stringify(step) })
 }
 
+/** Story #153 : publie le module (409 CONTENT_STEP_NOT_PUBLISHABLE sans cours publié). */
+export function publishAdminStep(stepId) {
+  return request(`admin/steps/${encodeURIComponent(stepId)}/publish`, { method: 'POST' })
+}
+
+/** Story #153 : retire le module (masqué des apprenants avec ses cours). */
+export function unpublishAdminStep(stepId) {
+  return request(`admin/steps/${encodeURIComponent(stepId)}/unpublish`, { method: 'POST' })
+}
+
 /** Supprime une étape créée en ligne, sans cours. */
 export function deleteAdminStep(stepId) {
   return request(`admin/steps/${encodeURIComponent(stepId)}`, { method: 'DELETE' })

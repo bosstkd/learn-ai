@@ -13,12 +13,22 @@
       <article v-for="step in structure.steps" :key="step.id" class="admin-step" :data-test="`content-step-${step.id}`">
         <header class="admin-step-head">
           <h3>{{ t('content.stepHeading', { order: step.order, title: step.title }) }}</h3>
-          <UiBadge v-if="step.hiddenFromLearners" data-test="step-hidden">{{ t('content.stepHidden') }}</UiBadge>
+          <UiBadge :tone="isModulePublished(step) ? 'success' : 'neutral'" :data-test="`step-publication-${step.id}`"
+                   :data-state="publicationOf(step)">
+            {{ isModulePublished(step) ? t('content.module.published') : t('content.module.unpublished') }}
+          </UiBadge>
+          <UiBadge v-if="step.hiddenFromLearners" data-test="step-hidden">
+            {{ publicationOf(step) === 'UNPUBLISHED' ? t('content.module.withdrawnHidden') : t('content.stepHidden') }}
+          </UiBadge>
           <UiBadge v-if="step.fileUpdatePending" tone="warning" :data-test="`step-file-update-${step.id}`">{{ t('content.fileUpdateBadge') }}</UiBadge>
           <UiButton variant="ghost" :data-test="`content-step-edit-${step.id}`"
                     @click="editStep(step)">{{ t('content.editStep') }}</UiButton>
           <UiButton variant="ghost" :data-test="`content-new-course-${step.id}`"
                     @click="newCourse(step)">{{ t('content.newCourse') }}</UiButton>
+          <UiButton v-if="isModulePublished(step)" variant="ghost" :data-test="`content-step-unpublish-${step.id}`"
+                    @click="setModulePublished(step, false)">{{ t('content.module.unpublish') }}</UiButton>
+          <UiButton v-else variant="secondary" :data-test="`content-step-publish-${step.id}`"
+                    @click="setModulePublished(step, true)">{{ t('content.module.publish') }}</UiButton>
         </header>
         <ul class="admin-list">
           <li v-for="course in step.courses" :key="course.id" :data-test="`content-course-${course.id}`">
@@ -55,7 +65,7 @@
 import '../adminMessages'
 import { onMounted, ref } from 'vue'
 import { ApiError } from '../services/api'
-import { getAdminContent, getAdminCourse } from '../services/adminContentApi'
+import { getAdminContent, getAdminCourse, publishAdminStep, unpublishAdminStep } from '../services/adminContentApi'
 import AdminStepForm from '../components/AdminStepForm.vue'
 import AdminCourseEditor from '../components/AdminCourseEditor.vue'
 import AdminGlossary from '../components/AdminGlossary.vue'
@@ -78,6 +88,31 @@ async function load() {
   try {
     structure.value = await getAdminContent(roadmapId.value)
     roadmapId.value = structure.value.roadmapId
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) return
+    error.value = adminErrorMessage(e)
+  }
+}
+
+/**
+ * Story #153 : publication PROPRE au module. `publication` (PUBLISHED | NO_PUBLISHED_COURSE | UNPUBLISHED) déduit de
+ * `hiddenFromLearners` pour une réponse plus ancienne ; `published` absent = publié.
+ */
+function publicationOf(step) {
+  if (step.publication) return step.publication
+  if (step.published === false) return 'UNPUBLISHED'
+  return step.hiddenFromLearners ? 'NO_PUBLISHED_COURSE' : 'PUBLISHED'
+}
+
+function isModulePublished(step) {
+  return publicationOf(step) !== 'UNPUBLISHED'
+}
+
+async function setModulePublished(step, published) {
+  error.value = ''
+  try {
+    await (published ? publishAdminStep(step.id) : unpublishAdminStep(step.id))
+    await load()
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) return
     error.value = adminErrorMessage(e)

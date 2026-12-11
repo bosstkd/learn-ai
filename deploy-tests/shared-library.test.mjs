@@ -51,9 +51,10 @@ describe('prose-markdown : bibliothèque autonome', () => {
     assert.match(dockerfile, /mvn -B -q -f backend\/pom\.xml -Dmaven\.test\.skip=true dependency:go-offline/)
     assert.match(dockerfile, /COPY --from=build \/build\/backend\/target\/learn-ai-backend-\*\.jar/)
     assert.doesNotMatch(dockerfile, /-DskipTests/)
-    // liste blanche du contexte racine : seulement la bibliothèque et le backend
+    // liste blanche du contexte racine : la bibliothèque, le backend et (story #153) les 2 fichiers lus par ses tests
     const ignore = read('.dockerignore').split('\n').filter((l) => l && !l.startsWith('#'))
-    assert.deepEqual(ignore, ['*', '!prose-markdown/pom.xml', '!prose-markdown/src', '!backend/pom.xml', '!backend/src'])
+    assert.deepEqual(ignore, ['*', '!prose-markdown/pom.xml', '!prose-markdown/src', '!backend/pom.xml', '!backend/src',
+      '!frontend/src/locales/error-codes.json', '!scripts/course-review.py'])
     assert.ok(!existsSync(join(ROOT, 'backend/.dockerignore')), 'ignoré avec un contexte racine')
     // test local : réacteur racine (bibliothèque + backend), tests non compilés
     assert.match(read('scripts/e2e.sh'), /\(cd "\$ROOT" && "\$MVN" -B -q -pl backend -am -Dmaven\.test\.skip=true package\)/)

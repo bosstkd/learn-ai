@@ -35,11 +35,20 @@ public record ExamDefinition(String courseId, List<Question> questions) {
     public static final int MAX_ACCEPTED_ANSWER_LENGTH = 40;
 
     /**
-     * Taille minimale de la banque des examens livrés (story #57 : « tirées aléatoirement d'une banque d'au moins 15
-     * questions » ; au moins 2 x {@link #QUESTIONS_PER_ATTEMPT} : deux passages successifs peuvent ne partager aucune
-     * question). Vérifiée par {@code ExamQualityTest} (pas au démarrage : un examen de test peut être plus petit).
+     * Story #153 (DÉCISION : seuil de 15 conservé, la story #45 demandait « au moins 10 ») : nombre de passages
+     * successifs SANS AUCUNE question répétée qu'une banque minimale garantit à un apprenant qui réussit ses
+     * réponses : le premier passage puis deux nouvelles tentatives (une banque de 10 ne garantit que deux passages,
+     * le troisième repose forcément des questions : {@code ExamServiceTest.theMinimumBankGivesThreePassesWithout…}).
      */
-    public static final int MIN_BANK_SIZE = 15;
+    public static final int DISTINCT_PASSES = 3;
+
+    /**
+     * Taille minimale de la banque des examens livrés et seuil de PUBLICATION d'un cours en ligne (story #57 :
+     * « tirées aléatoirement d'une banque d'au moins 15 questions ») = {@link #DISTINCT_PASSES} x
+     * {@link #QUESTIONS_PER_ATTEMPT} = 15 (>= 10 exigé par la story #45). Vérifiée par {@code ExamQualityTest} (pas au
+     * démarrage : un examen de test peut être plus petit).
+     */
+    public static final int MIN_BANK_SIZE = DISTINCT_PASSES * QUESTIONS_PER_ATTEMPT;
 
     /** Temps estimé pour répondre à une question (lecture, réflexion, relecture de la correction). */
     public static final int MINUTES_PER_QUESTION = 1;

@@ -370,5 +370,11 @@
   "errors.GLOSSARY_DEFINITION_NOT_PLAIN": "Rédigez la définition en anglais simple (niveau B1) : {detail}",
   "errors.GLOSSARY_REVIEW_SHIPPED_TERM": "Un terme livré se relit dans le registre des traductions, pas en ligne.",
   "errors.GLOSSARY_REVIEW_STALE": "Ce terme a changé depuis son chargement, rechargez-le.",
-  "errors.GLOSSARY_REVIEW_INCOMPLETE": "Cochez chaque point de la relecture."
+  "errors.GLOSSARY_REVIEW_INCOMPLETE": "Cochez chaque point de la relecture.",
+  "content.module.published": "Module publié",
+  "content.module.unpublished": "Module retiré",
+  "content.module.withdrawnHidden": "Masqué pour les apprenants avec tous ses cours",
+  "content.module.publish": "Publier le module",
+  "content.module.unpublish": "Retirer le module",
+  "errors.CONTENT_STEP_NOT_PUBLISHABLE": "Publiez d'abord au moins un cours de ce module."
 }

@@ -1,7 +1,12 @@
 # Contexte de construction = RACINE du dépôt (story #115 : le backend dépend à l'exécution de la bibliothèque
 # partagée prose-markdown, contrôle de langue des cours modifiés en ligne) ; .dockerignore racine = liste blanche.
-# Étape 1 : compilation (les tests sont exécutés par la CI avant la construction des images ; non compilés ici).
+# Étape 1 : compilation. Les tests sont exécutés par la CI et par scripts/deploy.sh avant la construction des images ;
+# story #153 : argument de build RUN_TESTS=true (défaut false) => tests Java (prose-markdown + backend, MongoDB en
+# mémoire) exécutés ICI avant l'empaquetage : un échec arrête la construction (aucune image), même via
+# « docker compose up --build » direct (RUN_TESTS=true docker compose up -d --build). Rapports versionnés en mode
+# strict (LEARNAI_TRIAGE_STRICT=1 : un rapport périmé fait échouer au lieu d'être réécrit dans l'image).
 FROM maven:3.9-eclipse-temurin-17 AS build
+ARG RUN_TESTS=false
 WORKDIR /build
 # Bibliothèque partagée d'abord (installée dans le dépôt Maven local de l'étape de construction seulement).
 COPY prose-markdown/pom.xml prose-markdown/pom.xml
@@ -10,6 +15,15 @@ RUN mvn -B -q -f prose-markdown/pom.xml -Dmaven.test.skip=true install
 COPY backend/pom.xml backend/pom.xml
 RUN mvn -B -q -f backend/pom.xml -Dmaven.test.skip=true dependency:go-offline
 COPY backend/src backend/src
+# Deux fichiers hors backend/ lus par les tests (liste blanche du .dockerignore racine) : la liste des codes d'erreur
+# exportée vers le front (ErrorCodeExportTest) et le script de relecture (jeton ITEM_TOKEN, ExpertReviewIntegrationTest).
+COPY frontend/src/locales/error-codes.json frontend/src/locales/error-codes.json
+COPY scripts/course-review.py scripts/course-review.py
+RUN if [ "$RUN_TESTS" = "true" ]; then \
+        echo "RUN_TESTS=true : tests Java avant l'empaquetage" \
+        && LEARNAI_TRIAGE_STRICT=1 mvn -B -q -f prose-markdown/pom.xml test \
+        && LEARNAI_TRIAGE_STRICT=1 mvn -B -q -f backend/pom.xml test; \
+    else echo "RUN_TESTS=false : tests non exécutés dans l'image (CI, scripts/deploy.sh)"; fi
 RUN mvn -B -q -f backend/pom.xml -Dmaven.test.skip=true package
 
 # Étape 2 : exécution

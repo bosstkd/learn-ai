@@ -5,8 +5,16 @@ import {
   resolveAssetUrl, SUPPORTED_LANGUAGES
 } from '../src/markdown'
 import MarkdownContent from '../src/components/MarkdownContent.vue'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+
+// Cours réels (backend) : tout langage de bloc de code utilisé doit être coloré (ex. dockerfile de mlops-model-serving).
+const COURSES_DIR = resolve(process.cwd(), '../backend/src/main/resources/courses') + '/'
+// Story #153 : étape de test FACULTATIVE de l'image (frontend/Dockerfile, RUN_TESTS=true, LEARNAI_TESTS_IN_IMAGE=1) :
+// le contexte de construction est frontend/ seul, les cours n'y sont pas => ces tests y sont sautés (ils tournent
+// partout ailleurs : CI, devpilot-verify, scripts/pre-build-tests.sh). Hors image, cours absents = échec.
+const COURSES_SHIPPED = process.env.LEARNAI_TESTS_IN_IMAGE !== '1' || existsSync(COURSES_DIR)
+const courseFiles = COURSES_SHIPPED ? readdirSync(COURSES_DIR).filter((f) => f.endsWith('.md')) : []
 
 async function render(source) {
   const div = document.createElement('div')
@@ -192,7 +200,7 @@ describe('formula detection matches the KaTeX plugin', () => {
     expect(needsMath(source)).toBe(md.render(source).includes('class="katex'))
   })
 
-  it('agrees on every section of the real courses', async () => {
+  it.skipIf(!COURSES_SHIPPED)('agrees on every section of the real courses', async () => {
     const md = await katexRenderer()
     const mismatches = []
     for (const file of courseFiles) {
@@ -225,12 +233,9 @@ describe('MarkdownContent', () => {
   })
 })
 
-// Cours réels (backend) : tout langage de bloc de code utilisé doit être coloré (ex. dockerfile de mlops-model-serving).
-const COURSES_DIR = resolve(process.cwd(), '../backend/src/main/resources/courses') + '/'
-const courseFiles = readdirSync(COURSES_DIR).filter((f) => f.endsWith('.md'))
 const FENCE_LANGUAGE = /^ {0,3}(?:`{3,}|~{3,})[ \t]*([^\s`{]+)/gm
 
-describe('highlighting of the real courses', () => {
+describe.skipIf(!COURSES_SHIPPED)('highlighting of the real courses', () => {
   it('finds the course files', () => {
     expect(courseFiles.length).toBeGreaterThanOrEqual(25)
   })

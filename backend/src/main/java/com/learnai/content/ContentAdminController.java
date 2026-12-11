@@ -98,6 +98,18 @@ public class ContentAdminController {
         return admin.revertStep(stepId);
     }
 
+    /** Story #153 : publie le module (409 sans cours publié). */
+    @PostMapping("/steps/{stepId}/publish")
+    public ContentAdmin.StepItem publishStep(@PathVariable String stepId) {
+        return admin.publishStep(stepId);
+    }
+
+    /** Story #153 : retire le module (masqué des apprenants avec ses cours). */
+    @PostMapping("/steps/{stepId}/unpublish")
+    public ContentAdmin.StepItem unpublishStep(@PathVariable String stepId) {
+        return admin.unpublishStep(stepId);
+    }
+
     @PostMapping("/steps")
     public ResponseEntity<ContentAdmin.StepItem> createStep(@RequestBody ContentAdmin.StepRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(admin.createStep(request));

@@ -292,6 +292,64 @@ class ContentAdminIntegrationTest {
         assertThat(questions.findByCourseIdOrderByPositionAsc(COURSE)).hasSizeGreaterThanOrEqualTo(10);
     }
 
+    /**
+     * Story #153 : un module (étape) a son propre état de publication : retiré, il disparaît pour les apprenants avec
+     * ses cours (404), y compris après un redémarrage (seeders) ; republié, il revient ; un module sans cours publié
+     * ne se publie pas (409) ; la structure d'administration expose {@code published} et {@code publication}.
+     */
+    @Test
+    void storyOneFiftyThreeAModuleIsUnpublishedAndPublishedOnItsOwn() throws Exception {
+        assertThat(learnerStepIds()).contains("python");
+        mvc.perform(post("/api/admin/steps/python/unpublish").cookie(learner)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/steps/unknown-step/unpublish").cookie(admin)).andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/admin/steps/python/unpublish").cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(false))
+                .andExpect(jsonPath("$.publication").value("UNPUBLISHED"))
+                .andExpect(jsonPath("$.hiddenFromLearners").value(true));
+        assertThat(learnerStepIds()).doesNotContain("python").isNotEmpty();
+        assertThat(learnerCourseIds()).doesNotContain("python-basics");
+        mvc.perform(get("/api/courses/python-basics").cookie(learner)).andExpect(status().isNotFound());
+        assertThat(courses.findById("python-basics").orElseThrow().isPublished()).isTrue(); // cours inchangé
+
+        // redémarrage : la base fait foi
+        roadmapSeeder.load(roadmapSeeder.readDefault());
+        assertThat(learnerStepIds()).doesNotContain("python");
+        JsonNode structure = body(mvc.perform(get("/api/admin/courses").cookie(admin)).andExpect(status().isOk())
+                .andReturn());
+        JsonNode python = null;
+        for (JsonNode step : structure.get("steps")) {
+            if (step.get("id").asText().equals("python")) {
+                python = step;
+            } else {
+                assertThat(step.get("published").asBoolean()).isTrue();
+            }
+        }
+        assertThat(python).isNotNull();
+        assertThat(python.get("publication").asText()).isEqualTo("UNPUBLISHED");
+        assertThat(python.get("courses").size()).isPositive();
+
+        // une modification du module garde sa publication
+        mvc.perform(withJson(put("/api/admin/steps/python"), Map.of("title", "Python again",
+                        "description", "Edited.")).cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(false));
+
+        mvc.perform(post("/api/admin/steps/python/publish").cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(true))
+                .andExpect(jsonPath("$.publication").value("PUBLISHED"));
+        assertThat(learnerStepIds()).contains("python");
+        mvc.perform(get("/api/courses/python-basics").cookie(learner)).andExpect(status().isOk());
+
+        // module créé en ligne sans cours publié : non publiable, état explicite
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                        "prerequisites", List.of())).cookie(admin))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.publication").value("NO_PUBLISHED_COURSE"));
+        mvc.perform(post("/api/admin/steps/" + STEP + "/unpublish").cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.publication").value("UNPUBLISHED"));
+        mvc.perform(post("/api/admin/steps/" + STEP + "/publish").cookie(admin)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONTENT_STEP_NOT_PUBLISHABLE"));
+    }
+
     private JsonNode detailBank(String courseId) throws Exception {
         return body(mvc.perform(get("/api/admin/exams/courses/" + courseId).cookie(admin))
                 .andExpect(status().isOk()).andReturn());

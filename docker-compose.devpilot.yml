@@ -26,6 +26,9 @@ services:
       # Racine du dépôt (bibliothèque prose-markdown + backend ; liste blanche .dockerignore), story #115.
       context: .
       dockerfile: backend/Dockerfile
+      args:
+        # Story #153 : true => tests Java exécutés pendant la construction (échec = aucune image).
+        RUN_TESTS: ${RUN_TESTS:-false}
     restart: unless-stopped
     environment:
       MONGODB_HOST: mongo
@@ -140,6 +143,8 @@ services:
     build:
       context: ./frontend
       args:
+        # Story #153 : true => tests Vitest exécutés pendant la construction (échec = aucune image).
+        RUN_TESTS: ${RUN_TESTS:-false}
         BASE_HREF: ${BASE_HREF:-/test/learn-ai/}
         # Environnement de test : page de référence de la charte /test/learn-ai/styleguide (story #119).
         STYLEGUIDE: ${STYLEGUIDE:-true}

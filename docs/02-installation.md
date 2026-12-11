@@ -375,7 +375,17 @@ L'outil refuse de changer l'identité d'une question (`_id`, `courseId`, `questi
 scripts/deploy.sh
 ```
 
-**Tests avant construction des images** : `scripts/deploy.sh` lance d'abord `scripts/pre-build-tests.sh`, qui exécute les tests Java (`mvn -B -q -pl prose-markdown,backend test` depuis la racine, MongoDB en mémoire, sans Docker) puis les tests Vitest (`npm ci` et `npm test` dans `frontend/`). Au moindre échec (ou si Maven/npm manquent), le déploiement s'arrête avec le code 5 : aucune image n'est construite, rien n'est démarré. Prérequis sur la machine de déploiement : Java 17, Maven, Node.js 22. Si ces mêmes tests ont déjà réussi en CI pour la version déployée, `scripts/deploy.sh --skip-tests` (ou `DEPLOY_SKIP_TESTS=1`) les saute (ATTENTION affichée). `docker compose up -d --build` lancé directement ne lance pas les tests : réservé à une version déjà vérifiée (CI ou `scripts/pre-build-tests.sh`).
+**Tests avant construction des images** : `scripts/deploy.sh` lance d'abord les tests Java (`mvn -B -q -pl prose-markdown,backend test` depuis la racine, MongoDB en mémoire, sans Docker) puis les tests Vitest (`npm ci` et `npm test` dans `frontend/`). Au moindre échec, le déploiement s'arrête avec le code 5 : aucune image n'est construite, rien n'est démarré. Où tournent ces tests (`DEPLOY_TESTS`, défaut `auto`) :
+
+| Mode | Option | Comportement |
+| --- | --- | --- |
+| `auto` (défaut) | | Sur l'hôte (`scripts/pre-build-tests.sh`) s'il dispose de Java 17 ou plus, Maven, Node.js 22 ou plus et npm ; sinon (outils absents ou trop anciens, listés dans le message) DANS la construction des images |
+| `host` | `--tests-on-host` | Sur l'hôte ; outils absents => code 5, rien n'est démarré |
+| `images` | `--tests-in-images` | Dans la construction des images : `RUN_TESTS=true docker compose build backend web` d'abord (aucun conteneur remplacé), puis démarrage |
+
+La machine de déploiement n'a donc besoin que de Docker. Si ces mêmes tests ont déjà réussi en CI pour la version déployée, `scripts/deploy.sh --skip-tests` (ou `DEPLOY_SKIP_TESTS=1`) les saute (ATTENTION affichée).
+
+**Tests dans les images** (argument de build `RUN_TESTS`, défaut `false`, transmis par les deux fichiers compose) : avec `RUN_TESTS=true`, `backend/Dockerfile` exécute les tests Java (prose-markdown puis backend, rapports versionnés en mode strict `LEARNAI_TRIAGE_STRICT=1`) avant l'empaquetage et `frontend/Dockerfile` exécute Vitest avant le build ; un échec arrête la construction. `docker compose up -d --build` lancé directement les exécute ainsi : `RUN_TESTS=true docker compose up -d --build`. Limites : les tests sur vrai MongoDB (Testcontainers) sont sautés dans l'image (pas de Docker), et, le contexte du front étant `frontend/` seul, les 4 tests Vitest qui lisent les cours du backend aussi (`LEARNAI_TESTS_IN_IMAGE=1`) ; ils tournent en CI et via `scripts/pre-build-tests.sh`. Sans `RUN_TESTS`, `docker compose up -d --build` ne lance aucun test : réservé à une version déjà vérifiée.
 
 Déploiement de recette (sans `--public`) : `scripts/deploy.sh` vérifie que le compte de recette est déclaré (`ACCEPTANCE_ACCOUNT_EMAIL` et `ACCEPTANCE_ACCOUNT_PASSWORD` ou `_PASSWORD_FILE`, dans l'environnement ou dans `.env`, variable `ENV_FILE` pour un autre fichier) et affiche une ATTENTION sinon ; `--require-acceptance-account` en fait un refus (code 4, rien n'est démarré). Le mot de passe n'est jamais affiché.
 

@@ -98,6 +98,49 @@ describe('AdminContentView', () => {
     expect(wrapper.get('[data-test="content-step-python"]').find('[data-test="step-hidden"]').exists()).toBe(false)
   })
 
+  it('withdraws a module, then refuses to publish one without a published course (story #153)', async () => {
+    const withdrawn = sampleStructure()
+    withdrawn.steps[0] = { ...withdrawn.steps[0], published: false, publication: 'UNPUBLISHED', hiddenFromLearners: true }
+    let current = sampleStructure()
+    const { wrapper } = await mountContent({
+      'GET admin/courses?roadmapId=ai-engineer': () => jsonResponse(200, current),
+      'POST admin/steps/python/unpublish': () => {
+        current = withdrawn
+        return jsonResponse(200, withdrawn.steps[0])
+      },
+      'POST admin/steps/python/publish': () => jsonResponse(200, sampleStructure().steps[0]),
+      'POST admin/steps/vectors/publish': () => jsonResponse(409, {
+        code: 'CONTENT_STEP_NOT_PUBLISHABLE', message: 'Publish at least one course of this module first.', errors: {}
+      })
+    })
+    const badge = () => wrapper.get('[data-test="step-publication-python"]')
+    expect(badge().attributes('data-state')).toBe('PUBLISHED')
+    expect(badge().text()).toBe('Module published')
+    expect(wrapper.get('[data-test="step-publication-vectors"]').attributes('data-state')).toBe('NO_PUBLISHED_COURSE')
+
+    await wrapper.get('[data-test="content-step-unpublish-python"]').trigger('click')
+    await flushPromises()
+    expect(calls(fetchMock)).toContain('POST admin/steps/python/unpublish')
+    expect(badge().attributes('data-state')).toBe('UNPUBLISHED')
+    expect(badge().text()).toBe('Module withdrawn')
+    expect(wrapper.get('[data-test="content-step-python"]').get('[data-test="step-hidden"]').text())
+      .toBe('Hidden from learners with all its courses')
+    expect(wrapper.find('[data-test="content-step-unpublish-python"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="content-step-publish-python"]').exists()).toBe(true)
+
+    const vectors = { ...sampleStructure().steps[1], published: false, publication: 'UNPUBLISHED' }
+    current = { ...withdrawn, steps: [withdrawn.steps[0], vectors] }
+    await wrapper.get('[data-test="content-step-publish-python"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="content-step-publish-vectors"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="content-error"]').text()).toBe('Publish at least one course of this module first.')
+
+    setLocale('fr')
+    await flushPromises()
+    expect(badge().text()).toBe('Module retiré')
+  })
+
   it('is linked from the administration page', async () => {
     loginAs(ADMIN)
     fetchMock.mockReturnValueOnce(jsonResponse(200, { count: 0, edits: [] }))

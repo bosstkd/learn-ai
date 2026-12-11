@@ -370,5 +370,11 @@
   "errors.GLOSSARY_DEFINITION_NOT_PLAIN": "Write the definition in simple English (level B1): {detail}",
   "errors.GLOSSARY_REVIEW_SHIPPED_TERM": "A shipped glossary term is reviewed in the translation register, not online.",
   "errors.GLOSSARY_REVIEW_STALE": "This term has changed since it was loaded, please reload it.",
-  "errors.GLOSSARY_REVIEW_INCOMPLETE": "Check every point of the review."
+  "errors.GLOSSARY_REVIEW_INCOMPLETE": "Check every point of the review.",
+  "content.module.published": "Module published",
+  "content.module.unpublished": "Module withdrawn",
+  "content.module.withdrawnHidden": "Hidden from learners with all its courses",
+  "content.module.publish": "Publish the module",
+  "content.module.unpublish": "Withdraw the module",
+  "errors.CONTENT_STEP_NOT_PUBLISHABLE": "Publish at least one course of this module first."
 }

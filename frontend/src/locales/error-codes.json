@@ -485,6 +485,10 @@
     "message" : "Other steps require this step: change their prerequisites first.",
     "params" : [ ]
   }, {
+    "code" : "CONTENT_STEP_NOT_PUBLISHABLE",
+    "message" : "Publish at least one course of this module first.",
+    "params" : [ ]
+  }, {
     "code" : "CONTENT_REVERT_CREATED_ONLINE",
     "message" : "This was created online: there is no delivered file to go back to.",
     "params" : [ ]

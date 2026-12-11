@@ -170,6 +170,8 @@ public enum ErrorCode {
     CONTENT_STEP_FROM_FILES("This step comes from the seed files and cannot be deleted."),
     CONTENT_STEP_HAS_COURSES("Move or delete the courses of this step first."),
     CONTENT_STEP_REQUIRED("Other steps require this step: change their prerequisites first."),
+    /** Story #153 : publication d'un module sans aucun cours publié. */
+    CONTENT_STEP_NOT_PUBLISHABLE("Publish at least one course of this module first."),
     CONTENT_REVERT_CREATED_ONLINE("This was created online: there is no delivered file to go back to."),
     CONTENT_REVERT_NOT_IN_FILES("This is no longer in the delivered files."),
     CONTENT_REVIEW_FROM_FILES("This course uses its delivered file: its review is recorded with "

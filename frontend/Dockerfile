@@ -3,10 +3,17 @@ FROM node:22-alpine AS build
 ARG BASE_HREF=/
 # STYLEGUIDE=true : page de référence de la charte /styleguide incluse (environnement de test seulement, story #119).
 ARG STYLEGUIDE=false
+# Story #153 : RUN_TESTS=true (défaut false) => tests Vitest exécutés ICI avant le build ; un échec arrête la
+# construction (aucune image), même via « docker compose up --build » direct. Contexte = frontend/ seul : les tests
+# qui lisent les cours du backend sont sautés (LEARNAI_TESTS_IN_IMAGE=1) ; ils tournent en CI et via deploy.sh.
+ARG RUN_TESTS=false
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+RUN if [ "$RUN_TESTS" = "true" ]; then \
+        echo "RUN_TESTS=true : tests Vitest avant le build" && LEARNAI_TESTS_IN_IMAGE=1 npm test; \
+    else echo "RUN_TESTS=false : tests non exécutés dans l'image (CI, scripts/deploy.sh)"; fi
 RUN BASE_HREF="$BASE_HREF" STYLEGUIDE="$STYLEGUIDE" npm run build
 
 # Étape 2 : Nginx sert l'interface, relaie /api vers le backend et termine TLS si TLS_ENABLED=true

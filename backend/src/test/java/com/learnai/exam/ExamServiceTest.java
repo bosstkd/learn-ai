@@ -34,6 +34,62 @@ class ExamServiceTest {
                 .isGreaterThanOrEqualTo(ExamService.MODULE_VALIDATION_MIN_SCORE_PERCENT);
     }
 
+    /** Banque type (story #57) de {@code choices} choix + {@code each} vrai/faux + {@code each} réponses courtes. */
+    private static List<Question> typedBank(int choices, int each) {
+        List<Question> bank = new java.util.ArrayList<>();
+        for (int i = 1; i <= choices; i++) {
+            bank.add(question("c" + i));
+        }
+        for (int i = 1; i <= each; i++) {
+            bank.add(Question.trueFalse("t" + i, "Statement " + i + ".", i % 2 == 0, "Because."));
+            bank.add(Question.shortAnswer("s" + i, "Answer " + i + "?", List.of("x"), "Because."));
+        }
+        return bank;
+    }
+
+    /** Questions posées par {@code passes} passages tous réussis (aucune ratée), dans l'ordre. */
+    private static List<List<String>> successivePasses(List<Question> bank, int passes, long seed) {
+        java.util.Random random = new java.util.Random(seed);
+        List<ExamAttempt> history = new java.util.ArrayList<>();
+        List<List<String>> asked = new java.util.ArrayList<>();
+        for (int p = 0; p < passes; p++) {
+            List<String> ids = ExamService.draw(bank, history, ExamDefinition.QUESTIONS_PER_ATTEMPT, random).stream()
+                    .map(Question::id).toList();
+            asked.add(ids);
+            history.add(new ExamAttempt(null, "u", "c", java.time.Instant.EPOCH.plusSeconds(3600L * (p + 1)),
+                    ids.size(), ids.size(), 100, true, List.of(), ids));
+        }
+        return asked;
+    }
+
+    /**
+     * Story #153 : DÉCISION sur le seuil de publication (15, la story #45 demandait 10) : une banque minimale
+     * (9 choix, 3 vrai/faux, 3 réponses courtes) donne trois passages de 5 questions SANS AUCUNE répétition (premier
+     * essai + deux nouvelles tentatives), chacun avec les trois types ; avec 10 questions, le troisième passage repose
+     * forcément des questions déjà vues.
+     */
+    @Test
+    void theMinimumBankGivesThreePassesWithoutAnyRepeatedQuestionWhereTenWouldNot() {
+        assertThat(ExamDefinition.MIN_BANK_SIZE)
+                .isEqualTo(ExamDefinition.DISTINCT_PASSES * ExamDefinition.QUESTIONS_PER_ATTEMPT).isEqualTo(15)
+                .isGreaterThanOrEqualTo(10);
+        for (long seed = 0; seed < 20; seed++) {
+            List<List<String>> passes = successivePasses(typedBank(9, 3), ExamDefinition.DISTINCT_PASSES, seed);
+            java.util.Set<String> all = new java.util.HashSet<>();
+            passes.forEach(all::addAll);
+            assertThat(all).as("seed %d", seed).hasSize(ExamDefinition.MIN_BANK_SIZE);
+            for (List<String> pass : passes) {
+                assertThat(pass).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT)
+                        .anyMatch(id -> id.startsWith("c")).anyMatch(id -> id.startsWith("t"))
+                        .anyMatch(id -> id.startsWith("s"));
+            }
+            List<List<String>> ten = successivePasses(typedBank(6, 2), 3, seed);
+            java.util.Set<String> seen = new java.util.HashSet<>(ten.get(0));
+            seen.addAll(ten.get(1));
+            assertThat(ten.get(2)).as("seed %d", seed).anyMatch(seen::contains);
+        }
+    }
+
     @Test
     void theCourseIsValidatedFromEightyPercent() {
         assertThat(ExamService.PASS_THRESHOLD_PERCENT).isEqualTo(80);

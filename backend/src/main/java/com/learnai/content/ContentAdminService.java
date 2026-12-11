@@ -133,7 +133,8 @@ public class ContentAdminService {
                                 !c.isCreatedOnline() && (c.isEditedOnline() || pendingContents.contains(c.getId())),
                                 translationReport(c, contentById.get(c.getId())).missing().size()))
                         .toList(), s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline(),
-                french(s.getTitleText()), french(s.getDescriptionText())))
+                french(s.getTitleText()), french(s.getDescriptionText()), s.isPublished(),
+                RoadmapCatalog.publicationOf(s, byStep.getOrDefault(s.getId(), List.of())).name()))
                 .toList();
         List<ContentAdmin.RoadmapRef> all = roadmaps.findAll().stream()
                 .sorted(Comparator.comparing((Roadmap r) -> !RoadmapService.DEFAULT_ROADMAP_ID.equals(r.getId()))
@@ -633,7 +634,7 @@ public class ContentAdminService {
         failIfAny(ErrorCode.CONTENT_INVALID_STEP, errors);
         Step built = Step.online(stepId, current.getRoadmapId(), current.getOrder(), request.title().trim(),
                 descriptionOf(request), request.prerequisites(), current.isCreatedOnline())
-                .keepingFileVersions(current);
+                .keepingFileVersions(current).keepingPublication(current); // story #153
         Step step = built.withFrench(
                 request.titleFr() != null ? optional(request.titleFr()) : french(built.getTitleText()),
                 request.descriptionFr() != null ? optional(request.descriptionFr()) : french(built.getDescriptionText()));
@@ -666,10 +667,56 @@ public class ContentAdminService {
     }
 
     private ContentAdmin.StepItem item(Step s) {
+        // Story #153 : état de publication calculé (cours de l'étape relus) ; la liste des cours reste vide.
+        RoadmapCatalog.ModulePublication publication = RoadmapCatalog.publicationOf(s, stepCourses(s));
         return new ContentAdmin.StepItem(s.getId(), s.getOrder(), s.getTitle(), s.getDescription(),
-                s.getPrerequisites(), s.isCreatedOnline(), s.isEditedOnline(), false, List.of(),
+                s.getPrerequisites(), s.isCreatedOnline(), s.isEditedOnline(),
+                publication != RoadmapCatalog.ModulePublication.PUBLISHED, List.of(),
                 s.getPendingFileSha256() != null, !s.isCreatedOnline() && s.isEditedOnline(),
-                french(s.getTitleText()), french(s.getDescriptionText()));
+                french(s.getTitleText()), french(s.getDescriptionText()), s.isPublished(), publication.name());
+    }
+
+    private List<Course> stepCourses(Step s) {
+        return courses.findByRoadmapIdOrderByOrderAsc(s.getRoadmapId()).stream()
+                .filter(c -> s.getId().equals(c.getStepId())).toList();
+    }
+
+    /**
+     * Story #153 : publie le MODULE (étape) : visible des apprenants dès qu'il a un cours publié. Déjà publié =
+     * sans effet. @throws ContentAdminException 404 inconnu ; 409 {@code CONTENT_STEP_NOT_PUBLISHABLE} si aucun de
+     * ses cours n'est publié (un module vide de leçons publiées ne serait de toute façon pas visible)
+     */
+    public ContentAdmin.StepItem publishStep(String stepId) {
+        Step current = steps.findById(stepId)
+                .orElseThrow(() -> new ContentAdminException(404, ErrorCode.CONTENT_STEP_NOT_FOUND));
+        if (current.isPublished()) {
+            return item(current);
+        }
+        if (stepCourses(current).stream().noneMatch(Course::isPublished)) {
+            throw new ContentAdminException(409, ErrorCode.CONTENT_STEP_NOT_PUBLISHABLE);
+        }
+        return savePublication(current, true);
+    }
+
+    /**
+     * Story #153 : retire le MODULE : masqué des apprenants avec tous ses cours (404 côté apprenant ; progression,
+     * tentatives et cartes conservées), les prérequis qui le désignent sont ignorés ; ses cours gardent leur propre
+     * publication. @throws ContentAdminException 404 inconnu
+     */
+    public ContentAdmin.StepItem unpublishStep(String stepId) {
+        Step current = steps.findById(stepId)
+                .orElseThrow(() -> new ContentAdminException(404, ErrorCode.CONTENT_STEP_NOT_FOUND));
+        if (!current.isPublished()) {
+            return item(current);
+        }
+        return savePublication(current, false);
+    }
+
+    private ContentAdmin.StepItem savePublication(Step current, boolean published) {
+        Step step = current.withPublished(published);
+        steps.save(step);
+        catalog.evict();
+        return item(step);
     }
 
     private static void validateStepText(ContentAdmin.StepRequest request, FieldErrors errors) {

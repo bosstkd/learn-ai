@@ -96,7 +96,7 @@ public class RoadmapCatalog {
         Roadmap roadmap = roadmapRepository.findById(roadmapId).orElseThrow(RoadmapNotFoundException::new);
         List<Course> allCourses = courseRepository.findByRoadmapIdOrderByOrderAsc(roadmapId);
         List<Step> steps = visibleSteps(stepRepository.findByRoadmapIdOrderByOrderAsc(roadmapId), allCourses);
-        List<Course> courses = allCourses.stream().filter(Course::isPublished).toList();
+        List<Course> courses = servedCourses(steps, allCourses);
         Map<String, CourseDuration> byCourse = durationsOf(courses.stream().map(Course::getId).toList());
         Map<String, List<Course>> coursesByStep = courses.stream()
                 .map(c -> c.withDuration(byCourse.getOrDefault(c.getId(), CourseDuration.NONE)))
@@ -112,14 +112,14 @@ public class RoadmapCatalog {
      * cours (tous non publiés) ou si elle a été créée en ligne (étape en préparation) ; les prérequis qui la
      * désignent sont retirés des autres étapes (une étape « précédente » implicite devient la précédente visible).
      * Une étape des fichiers sans aucun cours reste visible (jamais validée, comportement de la story #72).
+     * Story #153 : une étape RETIRÉE par l'administration ({@link Step#isPublished} faux) est masquée elle aussi,
+     * même avec des cours publiés.
      */
     public static List<Step> visibleSteps(List<Step> steps, List<Course> courses) {
         Map<String, List<Course>> byStep = courses.stream().collect(Collectors.groupingBy(Course::getStepId));
         java.util.Set<String> hidden = new java.util.HashSet<>();
         for (Step step : steps) {
-            List<Course> own = byStep.getOrDefault(step.getId(), List.of());
-            boolean anyPublished = own.stream().anyMatch(Course::isPublished);
-            if (!anyPublished && (!own.isEmpty() || step.isCreatedOnline())) {
+            if (publicationOf(step, byStep.getOrDefault(step.getId(), List.of())) != ModulePublication.PUBLISHED) {
                 hidden.add(step.getId());
             }
         }
@@ -131,6 +131,31 @@ public class RoadmapCatalog {
                         : s.with(s.getOrder(), s.getPrerequisites().stream().filter(p -> !hidden.contains(p)).toList()))
                 .toList();
     }
+
+    /**
+     * Story #153 : état de publication d'un module vu par l'administration (pur) : {@code UNPUBLISHED} = retiré par
+     * un admin ; {@code NO_PUBLISHED_COURSE} = publié mais sans cours publié (a des cours, ou créé en ligne) : masqué
+     * tant qu'aucune leçon n'est publiée ; {@code PUBLISHED} = visible des apprenants.
+     */
+    public static ModulePublication publicationOf(Step step, List<Course> ownCourses) {
+        if (!step.isPublished()) {
+            return ModulePublication.UNPUBLISHED;
+        }
+        boolean anyPublished = ownCourses.stream().anyMatch(Course::isPublished);
+        if (!anyPublished && (!ownCourses.isEmpty() || step.isCreatedOnline())) {
+            return ModulePublication.NO_PUBLISHED_COURSE;
+        }
+        return ModulePublication.PUBLISHED;
+    }
+
+    /** Story #153 : cours servis aux apprenants (pur) = cours publiés d'une étape visible ({@code visible}). */
+    public static List<Course> servedCourses(List<Step> visible, List<Course> courses) {
+        java.util.Set<String> stepIds = visible.stream().map(Step::getId).collect(Collectors.toSet());
+        return courses.stream().filter(c -> c.isPublished() && stepIds.contains(c.getStepId())).toList();
+    }
+
+    /** Story #153 : état de publication d'un module ({@link #publicationOf}). */
+    public enum ModulePublication { PUBLISHED, NO_PUBLISHED_COURSE, UNPUBLISHED }
 
     private Map<String, CourseDuration> durationsOf(List<String> courseIds) {
         if (courseIds.isEmpty()) {

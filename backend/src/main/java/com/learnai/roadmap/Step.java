@@ -40,6 +40,13 @@ public class Step {
     /** Story #114 : version plus récente du fichier, ignorée parce que l'étape est gérée en ligne. */
     private String pendingFileSha256;
 
+    /**
+     * Story #153 : publication PROPRE au module ({@code null} = publié, valeur des fichiers et des documents
+     * antérieurs). {@code false} = retiré par un admin : masqué des apprenants même s'il a des cours publiés.
+     * Visible des apprenants = publié ET ({@link RoadmapCatalog#visibleSteps}) au moins un cours publié s'il en a.
+     */
+    private Boolean published;
+
     protected Step() {
     }
 
@@ -75,7 +82,32 @@ public class Step {
         copy.editedOnline = editedOnline;
         copy.fileSha256 = fileSha256;
         copy.pendingFileSha256 = pendingFileSha256;
+        copy.published = published;
         return copy;
+    }
+
+    /**
+     * Story #153 : même étape publiée ou retirée par l'administration (gérée en ligne : le chargement des fichiers ne
+     * la remplace plus, la base fait foi).
+     */
+    public Step withPublished(boolean value) {
+        Step copy = with(order, prerequisites);
+        copy.published = value ? null : Boolean.FALSE;
+        copy.editedOnline = true;
+        return copy;
+    }
+
+    /** Story #153 : même étape avec la publication de {@code previous} (reconstruction par l'administration). */
+    public Step keepingPublication(Step previous) {
+        if (previous != null) {
+            this.published = previous.published;
+        }
+        return this;
+    }
+
+    /** Story #153 : module publié (absent = publié). */
+    public boolean isPublished() {
+        return published == null || published;
     }
 
     /** Étape écrite par le seeder d'après son fichier. */
