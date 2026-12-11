@@ -147,6 +147,16 @@ Aujourd'hui, les 27 unités sont inscrites en relecture `ai-assisted` : la relec
 
 Glossaire : le terme anglais reste la RÉFÉRENCE (c'est lui qui est cité entre parenthèses) ; seule la forme française est saisie. Il couvre les termes de l'IA, des mathématiques et du MLOps des leçons (apprentissage automatique, surapprentissage, fonction de perte, produit scalaire, validation… ; voir le fichier). Pièges relevés à la traduction : un mot courant du glossaire (« modèle », « méthode », « classe », « objet », « époque »…) compte dès sa première apparition, même dans un autre sens (« classe » verbe) : reformulez ou annotez ; pour le SURLIGNAGE dans les cours, un terme employé dans un autre sens dans une leçon s'exclut de cette leçon dans `backend/src/main/resources/glossary/highlight-exclusions.txt` (ligne `<id du cours> | fr|en|all | <terme anglais> | <raison>` ; terme inconnu = démarrage refusé ; exclusion qui ne retire rien = refusée par `HighlightExclusionsTest`) ; un terme précédé d'un trait d'union (« encodeur-décodeur ») n'est pas reconnu.
 
+## Définitions du glossaire
+
+Les définitions anglaises de `glossary/definitions.json` (et celles saisies en ligne) s'affichent dans l'infobulle des cours : elles restent en anglais simple, niveau B1, contrôlé par `PlainEnglish` (`PlainEnglishTest` pour les fichiers livrés) :
+
+- une ou deux phrases, 25 mots au plus par phrase, 30 mots en tout ;
+- deux mots longs (4 syllabes ou plus) au plus, sans compter les termes du glossaire ni les mots B1 courants (`PlainEnglish.COMMON_LONG_WORDS`) ;
+- aucun mot soutenu (« thereby », « whereby », « furthermore »…), aucune abréviation « i.e. », « e.g. », « etc. », ni code ni formule.
+
+Le contrôle est approché : en cas de doute, préférer le mot courant (« use » plutôt que « utilise »). Toute modification d'une définition exige `python3 scripts/translation-review.py record glossary:definitions`.
+
 ## Contrôles automatiques
 
 Exécutés par `mvn verify` (donc par `devpilot-verify.sh` et la CI) :

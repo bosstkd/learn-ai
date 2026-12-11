@@ -7,6 +7,13 @@ import * as api from './services/api'
 
 export const CLOSE_DELAY_MS = 200
 
+/**
+ * Story #47 : le survol ou le clic d'un terme affiche sa définition en moins de 300 ms. Garanti par construction :
+ * ouverture SANS délai ni requête (les définitions arrivent avec le cours, `CourseResponse.glossary`) ; vérifié par
+ * tests/glossaryHighlight.test.js.
+ */
+export const OPEN_BUDGET_MS = 300
+
 export const tooltip = reactive({ term: null, anchor: null, pinned: false, focusRequest: 0 })
 
 let closeTimer = null

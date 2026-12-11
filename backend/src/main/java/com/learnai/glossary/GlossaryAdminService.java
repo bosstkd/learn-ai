@@ -29,8 +29,8 @@ public class GlossaryAdminService {
     public static final List<String> CHECKLIST = List.of("french", "meaning", "technical-terms", "english");
 
     /**
-     * Terme vu par l'administration. Story #148 : {@code languageIssues} = problèmes d'anglais de la définition
-     * (saisie antérieure au contrôle) ; relecture des saisies en ligne : {@code fingerprint} (null = terme livré
+     * Terme vu par l'administration. Story #148 : {@code languageIssues} = problèmes d'anglais (story #47 : et de
+     * simplicité B1) de la définition (saisie antérieure au contrôle) ; relecture des saisies en ligne : {@code fingerprint} (null = terme livré
      * inchangé, relu dans le registre des fichiers), {@code reviewedBy/reviewedAt} (relecture À JOUR seulement),
      * {@code reviewPending} ; {@code served} = faux si la saisie attend sa relecture alors qu'elle est exigée.
      */
@@ -160,12 +160,18 @@ public class GlossaryAdminService {
         Map<String, Glossary.Problem> problems = catalog.withAllEdits().problems(candidate, replacing);
         List<String> english = problems.containsKey("definitionEn") ? List.of()
                 : language.issues(candidate.term(), candidate.definition().en());
-        if (!problems.isEmpty() || !english.isEmpty()) {
+        List<String> plain = problems.containsKey("definitionEn") || !english.isEmpty() ? List.of()
+                : plainIssues(candidate, catalog.withAllEdits());
+        if (!problems.isEmpty() || !english.isEmpty() || !plain.isEmpty()) {
             FieldErrors errors = new FieldErrors();
             problems.forEach((field, problem) -> put(errors, field, problem));
             if (!english.isEmpty()) { // story #148 : même contrôle d'anglais que les définitions livrées
                 errors.put("definitionEn", ErrorCode.GLOSSARY_DEFINITION_NOT_ENGLISH,
                         Map.of("detail", String.join("; ", english)));
+            }
+            if (!plain.isEmpty()) { // story #47 : anglais simple (niveau B1), comme les définitions livrées
+                errors.put("definitionEn", ErrorCode.GLOSSARY_DEFINITION_NOT_PLAIN,
+                        Map.of("detail", String.join("; ", plain)));
             }
             throw new GlossaryAdminException(400, ErrorCode.GLOSSARY_INVALID_TERM, errors);
         }
@@ -179,6 +185,19 @@ public class GlossaryAdminService {
         catalog.evict();
         return view(edit.entry(), catalog.withAllEdits().origin(edit.id()), edit, catalog.reviews().get(edit.id()),
                 catalog.glossary());
+    }
+
+    /** Story #47 : problèmes de simplicité (B1) d'une définition ; termes du glossaire et formes du terme = connus. */
+    static List<String> plainIssues(Glossary.Entry entry, Glossary glossary) {
+        List<String> known = new java.util.ArrayList<>(PlainEnglish.formsOf(glossary));
+        known.addAll(entry.englishForms());
+        return PlainEnglish.issues(entry.definition().en(), known);
+    }
+
+    private List<String> languageIssues(Glossary.Entry e, Glossary served) {
+        List<String> issues = new java.util.ArrayList<>(language.issues(e.term(), e.definition().en()));
+        issues.addAll(plainIssues(e, served));
+        return issues;
     }
 
     /** Saisie nettoyée (espaces retirés, listes vides tolérées pour être refusées par la validation). */
@@ -227,7 +246,7 @@ public class GlossaryAdminService {
         return new AdminTerm(e.id(), e.term(), e.englishForms(), e.frenchForms(), e.definition().en(),
                 e.definition().fr(), origin, origin != Glossary.Origin.ONLINE,
                 edit == null ? null : edit.updatedAt(), edit == null ? null : edit.updatedBy(),
-                online ? language.issues(e.term(), e.definition().en()) : List.of(),
+                online ? languageIssues(e, served) : List.of(),
                 online ? edit.fingerprint() : null, current == null ? null : current.reviewer(),
                 current == null ? null : current.reviewedAt(), online && current == null, isServed);
     }

@@ -367,6 +367,7 @@
   "content.glossary.check.technicalTerms": "The French forms are the established French terms",
   "content.glossary.check.english": "The English definition is correct British English, short and clear for a beginner",
   "errors.GLOSSARY_DEFINITION_NOT_ENGLISH": "Write the definition in correct British English: {detail}",
+  "errors.GLOSSARY_DEFINITION_NOT_PLAIN": "Write the definition in simple English (level B1): {detail}",
   "errors.GLOSSARY_REVIEW_SHIPPED_TERM": "A shipped glossary term is reviewed in the translation register, not online.",
   "errors.GLOSSARY_REVIEW_STALE": "This term has changed since it was loaded, please reload it.",
   "errors.GLOSSARY_REVIEW_INCOMPLETE": "Check every point of the review."

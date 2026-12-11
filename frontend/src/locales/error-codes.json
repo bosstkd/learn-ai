@@ -357,6 +357,10 @@
     "message" : "Write the definition in correct British English: {detail}",
     "params" : [ "detail" ]
   }, {
+    "code" : "GLOSSARY_DEFINITION_NOT_PLAIN",
+    "message" : "Write the definition in simple English (level B1): {detail}",
+    "params" : [ "detail" ]
+  }, {
     "code" : "GLOSSARY_REVIEW_SHIPPED_TERM",
     "message" : "A shipped glossary term is reviewed in the translation register, not online.",
     "params" : [ ]

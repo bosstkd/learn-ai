@@ -130,6 +130,7 @@ public enum ErrorCode {
     GLOSSARY_DEFINITION_TOO_LONG("Enter at most {max} characters."),
     GLOSSARY_SHIPPED_TERM("A shipped glossary term cannot be removed online; edit it instead."),
     GLOSSARY_DEFINITION_NOT_ENGLISH("Write the definition in correct British English: {detail}"),
+    GLOSSARY_DEFINITION_NOT_PLAIN("Write the definition in simple English (level B1): {detail}"),
     GLOSSARY_REVIEW_SHIPPED_TERM("A shipped glossary term is reviewed in the translation register, not online."),
     GLOSSARY_REVIEW_STALE("This term has changed since it was loaded, please reload it."),
     GLOSSARY_REVIEW_INCOMPLETE("Check every point of the review."),

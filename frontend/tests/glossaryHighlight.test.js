@@ -8,7 +8,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { clearGlossary, glossaryMatcher, highlightGlossary } from '../src/glossaryHighlight'
 import { vGlossary } from '../src/directives/glossary'
 import GlossaryTooltip from '../src/components/GlossaryTooltip.vue'
-import { CLOSE_DELAY_MS, resetGlossaryState, tooltip } from '../src/glossaryTooltip'
+import { CLOSE_DELAY_MS, OPEN_BUDGET_MS, resetGlossaryState, tooltip } from '../src/glossaryTooltip'
+import { readFileSync } from 'node:fs'
 import { jsonResponse } from './helpers'
 import { setLocale } from '../src/i18n'
 
@@ -155,6 +156,36 @@ describe('v-glossary directive and tooltip', () => {
     expect(wrapper.find('[data-test="glossary-tooltip"]').exists()).toBe(false)
     expect(mark.attributes('aria-expanded')).toBe('false')
   })
+
+  // Story #47 : termes soulignés ; survol ou clic => définition affichée en moins de 300 ms, sans délai ni requête.
+  it('underlines the glossary terms of the lesson', async () => {
+    await mountHost()
+    const mark = wrapper.get('[data-test="glossary-mark-token"]')
+    expect(mark.classes()).toContain('glossary-mark')
+    const css = readFileSync('src/styles/screens/glossary.css', 'utf8')
+    const rule = css.match(/\.glossary-mark \{([^}]*)\}/)[1]
+    expect(rule).toMatch(/border-bottom:[^;]*dotted/)
+  })
+
+  for (const [gesture, event] of [['hover', 'mouseover'], ['click', 'click'], ['keyboard focus', 'focusin']]) {
+    it(`shows the definition within ${OPEN_BUDGET_MS} ms on ${gesture}, with no timer and no request`, async () => {
+      await mountHost()
+      const requestsBefore = fetchMock.mock.calls.length
+      const mark = wrapper.get('[data-test="glossary-mark-neural-network"]')
+      vi.useFakeTimers() // aucun minuteur n'est avancé : l'infobulle ne doit attendre AUCUN délai
+      const started = performance.now()
+      mark.element.dispatchEvent(new Event(event, { bubbles: true }))
+      await nextTick()
+      const elapsed = performance.now() - started
+      expect(wrapper.get('[data-test="glossary-tooltip-definition"]').text()).toBe('A model made of layers.')
+      expect(wrapper.get('[data-test="glossary-tooltip-definition"]').isVisible()).toBe(true)
+      expect(elapsed).toBeLessThan(OPEN_BUDGET_MS)
+      expect(vi.getTimerCount()).toBe(0)
+      // seule requête admise : l'état « déjà dans mes flashcards » du bouton, lu sans bloquer l'affichage
+      const later = fetchMock.mock.calls.slice(requestsBefore).map(([url]) => url)
+      expect(later.filter((url) => url !== '/api/glossary/flashcards')).toEqual([])
+    })
+  }
 
   it('a tap keeps the tooltip open, the term is added to the flashcards in one click, Escape closes', async () => {
     await mountHost()

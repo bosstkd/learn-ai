@@ -182,6 +182,28 @@ class GlossaryAdminIntegrationTest {
         mvc.perform(get("/api/admin/glossary")).andExpect(status().isUnauthorized());
     }
 
+    /** Story #47 : une définition saisie en ligne reste en anglais simple (B1), comme les définitions livrées. */
+    @Test
+    void storyFortySevenAnOnlineDefinitionMustStayInPlainEnglish() throws Exception {
+        JsonNode refused = body(send(post("/api/admin/glossary"), admin, term(List.of("perplexity"),
+                List.of("perplexité"), "A probabilistic characterisation of the heterogeneous uncertainty of a model,"
+                        + " thereby quantifying its predictive capability.", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GLOSSARY_INVALID_TERM"))
+                .andExpect(jsonPath("$.fieldCodes.definitionEn").value("GLOSSARY_DEFINITION_NOT_PLAIN")));
+        assertThat(refused.at("/fieldParams/definitionEn/detail").asText())
+                .contains("too many long words").contains("formal words: thereby");
+        assertThat(mongo.findAll(GlossaryTermEdit.class)).isEmpty();
+        send(post("/api/admin/glossary"), admin, term(List.of("perplexity"), List.of("perplexité"),
+                "A number that shows how surprised a language model is by a text. Lower is better.", null))
+                .andExpect(status().isCreated());
+        // Saisie antérieure au contrôle : problème signalé dans la liste.
+        mongo.save(new GlossaryTermEdit("perplexity", List.of("perplexity"), List.of("perplexité"),
+                "A number, e.g. a score, that shows how surprised a model is.", null, java.time.Instant.now(), "old"));
+        JsonNode list = body(mvc.perform(get("/api/admin/glossary").cookie(admin)).andExpect(status().isOk()));
+        assertThat(find(list, "perplexity").get("languageIssues").toString()).contains("e.g.");
+    }
+
     /** Story #148 : une définition saisie en ligne passe le même contrôle d'anglais que les définitions livrées. */
     @Test
     void anOnlineDefinitionMustBeInCorrectBritishEnglish() throws Exception {

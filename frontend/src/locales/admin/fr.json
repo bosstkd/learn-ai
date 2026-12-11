@@ -367,6 +367,7 @@
   "content.glossary.check.technicalTerms": "Les formes françaises sont les termes français consacrés",
   "content.glossary.check.english": "La définition anglaise est en anglais britannique correct, courte et claire pour un débutant",
   "errors.GLOSSARY_DEFINITION_NOT_ENGLISH": "Rédigez la définition en anglais britannique correct : {detail}",
+  "errors.GLOSSARY_DEFINITION_NOT_PLAIN": "Rédigez la définition en anglais simple (niveau B1) : {detail}",
   "errors.GLOSSARY_REVIEW_SHIPPED_TERM": "Un terme livré se relit dans le registre des traductions, pas en ligne.",
   "errors.GLOSSARY_REVIEW_STALE": "Ce terme a changé depuis son chargement, rechargez-le.",
   "errors.GLOSSARY_REVIEW_INCOMPLETE": "Cochez chaque point de la relecture."
