@@ -353,6 +353,22 @@
     "message" : "A shipped glossary term cannot be removed online; edit it instead.",
     "params" : [ ]
   }, {
+    "code" : "GLOSSARY_DEFINITION_NOT_ENGLISH",
+    "message" : "Write the definition in correct British English: {detail}",
+    "params" : [ "detail" ]
+  }, {
+    "code" : "GLOSSARY_REVIEW_SHIPPED_TERM",
+    "message" : "A shipped glossary term is reviewed in the translation register, not online.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_REVIEW_STALE",
+    "message" : "This term has changed since it was loaded, please reload it.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_REVIEW_INCOMPLETE",
+    "message" : "Check every point of the review.",
+    "params" : [ ]
+  }, {
     "code" : "REVIEW_QUIZ_EMPTY",
     "message" : "Validate a course to practise with the mixed review quiz.",
     "params" : [ ]

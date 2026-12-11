@@ -14,15 +14,26 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Story #145 (ADMIN) : glossaire en ligne. {@code GET /api/admin/glossary} = termes servis + provenance ;
  * {@code POST} {@link GlossaryAdminService.TermRequest} = ajout (201) ; {@code PUT /{id}} = modification ;
- * {@code DELETE /{id}} = retrait d'un terme ajouté (204) ou retour au fichier d'un terme livré modifié (200 + terme).
+ * {@code DELETE /{id}} = retrait d'un terme ajouté (204) ou retour au fichier d'un terme livré modifié (200 + terme) ;
+ * story #148 : {@code PUT /{id}/review} {@link GlossaryAdminService.ReviewRequest} = relecture d'une saisie en ligne.
  */
 @RestController
 public class GlossaryAdminController {
 
     private final GlossaryAdminService service;
+    private final com.learnai.user.UserRepository users;
 
-    public GlossaryAdminController(GlossaryAdminService service) {
+    public GlossaryAdminController(GlossaryAdminService service, com.learnai.user.UserRepository users) {
         this.service = service;
+        this.users = users;
+    }
+
+    /** Story #148 : relecture humaine de la saisie en ligne {@code id} (relecteur = email de l'administrateur). */
+    @PutMapping("/api/admin/glossary/{id}/review")
+    public GlossaryAdminService.AdminTerm review(@AuthenticationPrincipal String userId, @PathVariable String id,
+            @RequestBody(required = false) GlossaryAdminService.ReviewRequest request) {
+        String reviewer = users.findById(userId).map(com.learnai.user.User::getEmail).orElse(userId);
+        return service.review(reviewer, id, request);
     }
 
     @GetMapping("/api/admin/glossary")

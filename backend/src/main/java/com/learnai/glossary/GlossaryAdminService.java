@@ -22,14 +22,34 @@ import org.springframework.stereotype.Service;
 @Service
 public class GlossaryAdminService {
 
-    /** Terme vu par l'administration. */
+    /**
+     * Story #148 : points relus pour une saisie en ligne (mêmes noms que {@code GLOSSARY_CHECKLIST} de
+     * {@code scripts/translation-review.py}, unité {@code glossary:definitions}).
+     */
+    public static final List<String> CHECKLIST = List.of("french", "meaning", "technical-terms", "english");
+
+    /**
+     * Terme vu par l'administration. Story #148 : {@code languageIssues} = problèmes d'anglais de la définition
+     * (saisie antérieure au contrôle) ; relecture des saisies en ligne : {@code fingerprint} (null = terme livré
+     * inchangé, relu dans le registre des fichiers), {@code reviewedBy/reviewedAt} (relecture À JOUR seulement),
+     * {@code reviewPending} ; {@code served} = faux si la saisie attend sa relecture alors qu'elle est exigée.
+     */
     public record AdminTerm(String id, String term, List<String> englishForms, List<String> frenchForms,
                             String definitionEn, String definitionFr, Glossary.Origin origin, boolean shipped,
-                            Instant updatedAt, String updatedBy) {
+                            Instant updatedAt, String updatedBy, List<String> languageIssues, String fingerprint,
+                            String reviewedBy, Instant reviewedAt, boolean reviewPending, boolean served) {
     }
 
-    /** Liste complète (ordre alphabétique). */
-    public record Terms(int total, List<AdminTerm> terms) {
+    /**
+     * Liste complète (ordre alphabétique). Story #148 : {@code pendingReviews} = saisies en ligne sans relecture à
+     * jour, {@code reviewRequired} = {@code CONTENT_REQUIRE_HUMAN_REVIEW}, {@code checklist} = points à cocher.
+     */
+    public record Terms(int total, List<AdminTerm> terms, int pendingReviews, boolean reviewRequired,
+                        List<String> checklist) {
+    }
+
+    /** Story #148 : relecture de la saisie actuelle ({@code fingerprint} = empreinte lue, tous les points cochés). */
+    public record ReviewRequest(String fingerprint, List<String> checked) {
     }
 
     /** Saisie : 1re forme anglaise = terme (identifiant), 1re forme française = équivalent affiché. */
@@ -40,21 +60,65 @@ public class GlossaryAdminService {
     private final GlossaryCatalog catalog;
     private final MongoTemplate mongo;
     private final Clock clock;
+    private final DefinitionLanguage language;
 
+    /** Sans contrôle d'anglais (tests). */
     public GlossaryAdminService(GlossaryCatalog catalog, MongoTemplate mongo, Clock clock) {
+        this(catalog, mongo, clock, DefinitionLanguage.NONE);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GlossaryAdminService(GlossaryCatalog catalog, MongoTemplate mongo, Clock clock,
+                                DefinitionLanguage language) {
         this.catalog = catalog;
         this.mongo = mongo;
         this.clock = clock;
+        this.language = language;
     }
 
     public Terms list() {
         catalog.evict();
+        Glossary all = catalog.withAllEdits();
         Glossary served = catalog.glossary();
-        Map<String, GlossaryTermEdit> edits = catalog.edits().stream()
-                .collect(Collectors.toMap(GlossaryTermEdit::id, Function.identity()));
-        List<AdminTerm> terms = served.entries().stream().map(e -> view(e, served.origin(e.id()), edits.get(e.id())))
-                .toList();
-        return new Terms(terms.size(), terms);
+        Map<String, GlossaryTermEdit> edits = edits();
+        Map<String, GlossaryTermReview> reviews = catalog.reviews();
+        List<AdminTerm> terms = all.entries().stream()
+                .map(e -> view(e, all.origin(e.id()), edits.get(e.id()), reviews.get(e.id()), served)).toList();
+        int pending = (int) terms.stream().filter(AdminTerm::reviewPending).count();
+        return new Terms(terms.size(), terms, pending, catalog.requireReview(), CHECKLIST);
+    }
+
+    /**
+     * Story #148 : relecture HUMAINE de la saisie en ligne {@code id} : 404 inconnu, 409 {@code
+     * GLOSSARY_REVIEW_SHIPPED_TERM} (terme livré inchangé : registre des fichiers), 409 {@code GLOSSARY_REVIEW_STALE}
+     * (saisie modifiée depuis), 400 {@code GLOSSARY_REVIEW_INCOMPLETE} (un point non coché).
+     */
+    public AdminTerm review(String reviewer, String id, ReviewRequest request) {
+        catalog.evict();
+        Glossary all = catalog.withAllEdits();
+        all.find(id).filter(e -> e.id().equals(id)).orElseThrow(GlossaryTermNotFoundException::new);
+        GlossaryTermEdit edit = edits().get(id);
+        if (edit == null) {
+            throw new GlossaryAdminException(409, ErrorCode.GLOSSARY_REVIEW_SHIPPED_TERM, FieldErrors.none());
+        }
+        if (request == null || !edit.fingerprint().equals(request.fingerprint())) {
+            throw new GlossaryAdminException(409, ErrorCode.GLOSSARY_REVIEW_STALE, FieldErrors.none());
+        }
+        List<String> checked = request.checked() == null ? List.of() : request.checked();
+        if (!checked.containsAll(CHECKLIST)) {
+            FieldErrors errors = new FieldErrors();
+            errors.put("checked", ErrorCode.GLOSSARY_REVIEW_INCOMPLETE);
+            throw new GlossaryAdminException(400, ErrorCode.GLOSSARY_REVIEW_INCOMPLETE, errors);
+        }
+        GlossaryTermReview review = new GlossaryTermReview(id, edit.fingerprint(), reviewer, clock.instant(),
+                CHECKLIST);
+        mongo.save(review);
+        catalog.evict();
+        return view(edit.entry(), all.origin(id), edit, review, catalog.glossary());
+    }
+
+    private Map<String, GlossaryTermEdit> edits() {
+        return catalog.edits().stream().collect(Collectors.toMap(GlossaryTermEdit::id, Function.identity()));
     }
 
     /** Ajout d'un terme (400 si invalide ou déjà présent). */
@@ -65,7 +129,7 @@ public class GlossaryAdminService {
     /** Modification du terme {@code id} (livré ou ajouté ; 404 inconnu). */
     public AdminTerm update(String userId, String id, TermRequest request) {
         catalog.evict();
-        catalog.glossary().find(id).filter(e -> e.id().equals(id)).orElseThrow(GlossaryTermNotFoundException::new);
+        catalog.withAllEdits().find(id).filter(e -> e.id().equals(id)).orElseThrow(GlossaryTermNotFoundException::new);
         return write(userId, request, id);
     }
 
@@ -75,25 +139,34 @@ public class GlossaryAdminService {
      */
     public AdminTerm remove(String id) {
         catalog.evict();
-        Glossary served = catalog.glossary();
-        served.find(id).filter(e -> e.id().equals(id)).orElseThrow(GlossaryTermNotFoundException::new);
-        if (served.origin(id) == Glossary.Origin.FILE) {
+        Glossary all = catalog.withAllEdits();
+        all.find(id).filter(e -> e.id().equals(id)).orElseThrow(GlossaryTermNotFoundException::new);
+        if (all.origin(id) == Glossary.Origin.FILE) {
             throw new GlossaryAdminException(409, ErrorCode.GLOSSARY_SHIPPED_TERM, FieldErrors.none());
         }
-        mongo.remove(org.springframework.data.mongodb.core.query.Query.query(
-                org.springframework.data.mongodb.core.query.Criteria.where("_id").is(id)), GlossaryTermEdit.class);
+        org.springframework.data.mongodb.core.query.Query byId = org.springframework.data.mongodb.core.query.Query
+                .query(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(id));
+        mongo.remove(byId, GlossaryTermEdit.class);
+        mongo.remove(byId, GlossaryTermReview.class); // story #148 : relecture d'une saisie disparue
         catalog.evict();
-        return catalog.glossary().entries().stream().filter(e -> e.id().equals(id)).findFirst()
-                .map(e -> view(e, Glossary.Origin.FILE, null)).orElse(null);
+        Glossary served = catalog.glossary();
+        return served.entries().stream().filter(e -> e.id().equals(id)).findFirst()
+                .map(e -> view(e, Glossary.Origin.FILE, null, null, served)).orElse(null);
     }
 
     private AdminTerm write(String userId, TermRequest request, String replacing) {
         Glossary.Entry candidate = candidate(request);
         catalog.evict();
-        Map<String, Glossary.Problem> problems = catalog.glossary().problems(candidate, replacing);
-        if (!problems.isEmpty()) {
+        Map<String, Glossary.Problem> problems = catalog.withAllEdits().problems(candidate, replacing);
+        List<String> english = problems.containsKey("definitionEn") ? List.of()
+                : language.issues(candidate.term(), candidate.definition().en());
+        if (!problems.isEmpty() || !english.isEmpty()) {
             FieldErrors errors = new FieldErrors();
             problems.forEach((field, problem) -> put(errors, field, problem));
+            if (!english.isEmpty()) { // story #148 : même contrôle d'anglais que les définitions livrées
+                errors.put("definitionEn", ErrorCode.GLOSSARY_DEFINITION_NOT_ENGLISH,
+                        Map.of("detail", String.join("; ", english)));
+            }
             throw new GlossaryAdminException(400, ErrorCode.GLOSSARY_INVALID_TERM, errors);
         }
         GlossaryTermEdit edit = new GlossaryTermEdit(candidate.id(), candidate.englishForms(), candidate.frenchForms(),
@@ -104,8 +177,8 @@ public class GlossaryAdminService {
             mongo.save(edit);
         }
         catalog.evict();
-        Glossary served = catalog.glossary();
-        return view(edit.entry(), served.origin(edit.id()), edit);
+        return view(edit.entry(), catalog.withAllEdits().origin(edit.id()), edit, catalog.reviews().get(edit.id()),
+                catalog.glossary());
     }
 
     /** Saisie nettoyée (espaces retirés, listes vides tolérées pour être refusées par la validation). */
@@ -146,9 +219,16 @@ public class GlossaryAdminService {
         }
     }
 
-    private static AdminTerm view(Glossary.Entry e, Glossary.Origin origin, GlossaryTermEdit edit) {
+    private AdminTerm view(Glossary.Entry e, Glossary.Origin origin, GlossaryTermEdit edit,
+                           GlossaryTermReview review, Glossary served) {
+        boolean online = edit != null && origin != Glossary.Origin.FILE;
+        GlossaryTermReview current = online && review != null && review.covers(edit) ? review : null;
+        boolean isServed = served.find(e.id()).filter(s -> s.id().equals(e.id())).map(s -> s.equals(e)).orElse(false);
         return new AdminTerm(e.id(), e.term(), e.englishForms(), e.frenchForms(), e.definition().en(),
                 e.definition().fr(), origin, origin != Glossary.Origin.ONLINE,
-                edit == null ? null : edit.updatedAt(), edit == null ? null : edit.updatedBy());
+                edit == null ? null : edit.updatedAt(), edit == null ? null : edit.updatedBy(),
+                online ? language.issues(e.term(), e.definition().en()) : List.of(),
+                online ? edit.fingerprint() : null, current == null ? null : current.reviewer(),
+                current == null ? null : current.reviewedAt(), online && current == null, isServed);
     }
 }

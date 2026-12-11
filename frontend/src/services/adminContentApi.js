@@ -169,3 +169,8 @@ export function updateAdminGlossaryTerm(id, term) {
 export function removeAdminGlossaryTerm(id) {
   return request(adminGlossaryPath(id), { method: 'DELETE' })
 }
+
+/** Story #148 : relecture humaine d'une saisie en ligne : {fingerprint (empreinte lue), checked[points]}. */
+export function reviewAdminGlossaryTerm(id, fingerprint, checked) {
+  return request(`${adminGlossaryPath(id)}/review`, { method: 'PUT', body: JSON.stringify({ fingerprint, checked }) })
+}

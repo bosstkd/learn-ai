@@ -337,7 +337,7 @@ Le glossaire rassemble les termes techniques employés dans les cours.
 
 ### Les termes du glossaire dans les cours
 
-Dans le texte d'un cours, les termes du glossaire sont surlignés (fond bleu clair, soulignement en pointillés) à leur première apparition dans chaque section. Dans une leçon en français, c'est le terme français lui-même qui est surligné (« réseau de neurones »), avec ou sans accents et au pluriel comme au singulier ; dans une leçon en anglais, le terme anglais.
+Dans le texte d'un cours, les termes du glossaire sont surlignés (fond bleu clair, soulignement en pointillés) à leur première apparition dans chaque section. Dans une leçon en français, c'est le terme français lui-même qui est surligné (« réseau de neurones »), avec ou sans accents et au pluriel comme au singulier ; dans une leçon en anglais, le terme anglais. Un mot du glossaire employé dans un autre sens dans une leçon (par exemple « classe » au sens de catégorie dans les cours d'apprentissage automatique) n'y est pas surligné.
 
 1. Survolez un terme surligné avec la souris, ou touchez-le sur un téléphone ou une tablette : une bulle affiche le terme anglais, son équivalent français et une courte définition en anglais.
 2. Dans la bulle, « Ajouter à mes flashcards » ajoute le terme à vos révisions en un clic (« Retirer » l'en retire) ; « Ouvrir dans le glossaire » ouvre la page du glossaire sur ce terme.
@@ -414,7 +414,9 @@ En bas de l'écran **Learning content**, la partie **Glossary** permet d'ajouter
 3. **Edit** modifie un terme livré ou ajouté. La première forme anglaise identifie le terme et ne peut pas changer (pour renommer un terme, ajoutez-en un nouveau).
 4. Un terme ajouté ici se retire avec **Remove** ; un terme livré modifié revient à sa version livrée avec **Back to the file**. Un terme livré inchangé ne peut pas être retiré.
 
-Les messages d'erreur s'affichent sous le champ concerné : forme déjà employée par un autre terme, terme déjà présent, forme répétée, texte trop long. Les fichiers livrés ne sont jamais modifiés par cet écran, et le contrôle des termes techniques des leçons françaises (terme anglais entre parenthèses) ne porte que sur le glossaire livré.
+5. Chaque terme ajouté ou modifié ici porte le badge **Review pending** tant qu'un expert ne l'a pas relu : **Review** ouvre la liste des quatre points (définition française correcte, même sens que l'anglaise, termes français consacrés, anglais britannique correct) ; cochez-les tous puis **Record my review** : le badge devient **Reviewed by …**. Toute nouvelle modification du terme demande une nouvelle relecture. En diffusion publique (`CONTENT_REQUIRE_HUMAN_REVIEW=true`), un terme non relu n'est pas montré aux apprenants (badge **Not served yet** ; la version livrée reste servie).
+
+Les messages d'erreur s'affichent sous le champ concerné : forme déjà employée par un autre terme, terme déjà présent, forme répétée, texte trop long, définition anglaise incorrecte (le même contrôle que pour les définitions livrées : anglais britannique cohérent, pas de mot français ni d'accent, fautes courantes ; le message cite le problème). Les fichiers livrés ne sont jamais modifiés par cet écran, et le contrôle des termes techniques des leçons françaises (terme anglais entre parenthèses) ne porte que sur le glossaire livré.
 
 ### Relire un cours écrit ou modifié ici
 

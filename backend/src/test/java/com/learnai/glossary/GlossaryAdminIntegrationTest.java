@@ -67,6 +67,7 @@ class GlossaryAdminIntegrationTest {
     void setUp() throws Exception {
         users.deleteAll();
         mongo.remove(new Query(), GlossaryTermEdit.class);
+        mongo.remove(new Query(), GlossaryTermReview.class);
         catalog.evict();
         admin = Sessions.cookie(Sessions.token(Accounts.register(mvc, mailer, "glossary-admin@example.com",
                 "secret123456")));
@@ -77,6 +78,8 @@ class GlossaryAdminIntegrationTest {
     @AfterEach
     void restore() {
         mongo.remove(new Query(), GlossaryTermEdit.class);
+        mongo.remove(new Query(), GlossaryTermReview.class);
+        catalog.setRequireReview(false);
         catalog.evict();
     }
 
@@ -177,5 +180,103 @@ class GlossaryAdminIntegrationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/admin/glossary/token").cookie(learner)).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/glossary")).andExpect(status().isUnauthorized());
+    }
+
+    /** Story #148 : une définition saisie en ligne passe le même contrôle d'anglais que les définitions livrées. */
+    @Test
+    void anOnlineDefinitionMustBeInCorrectBritishEnglish() throws Exception {
+        JsonNode refused = body(send(post("/api/admin/glossary"), admin, term(List.of("perplexity"),
+                List.of("perplexité"), "A measure that tells how a model can recieve a text, normalise it and normalize it.", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GLOSSARY_INVALID_TERM"))
+                .andExpect(jsonPath("$.fieldCodes.definitionEn").value("GLOSSARY_DEFINITION_NOT_ENGLISH")));
+        assertThat(refused.at("/fieldParams/definitionEn/detail").asText()).contains("definition of perplexity");
+        send(post("/api/admin/glossary"), admin, term(List.of("perplexity"), List.of("perplexité"),
+                "Une mesure de la surprise du modèle pour un texte donné.", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldCodes.definitionEn").value("GLOSSARY_DEFINITION_NOT_ENGLISH"));
+        // Modification d'un terme livré : même contrôle.
+        Glossary.Entry token = catalog.shipped().find("token").orElseThrow();
+        send(put("/api/admin/glossary/token"), admin, term(token.englishForms(), token.frenchForms(),
+                "A small piece of text that a model can analyze and analyse.", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldCodes.definitionEn").value("GLOSSARY_DEFINITION_NOT_ENGLISH"));
+        assertThat(mongo.findAll(GlossaryTermEdit.class)).isEmpty();
+        // Saisie antérieure au contrôle (écrite en base directement) : problèmes signalés dans la liste.
+        mongo.save(new GlossaryTermEdit("perplexity", List.of("perplexity"), List.of("perplexité"),
+                "A measure of how a model can recieve a text.", null, java.time.Instant.now(), "old"));
+        JsonNode list = body(mvc.perform(get("/api/admin/glossary").cookie(admin)).andExpect(status().isOk()));
+        JsonNode perplexity = find(list, "perplexity");
+        assertThat(perplexity.get("languageIssues")).isNotEmpty();
+        assertThat(find(list, "token").get("languageIssues")).as("terme livré : contrôlé par GlossaryTest").isEmpty();
+    }
+
+    /**
+     * Story #148 : une saisie en ligne attend une relecture humaine (pendant en base de l'unité glossary:definitions) ;
+     * relecture périmée dès que la saisie change ; CONTENT_REQUIRE_HUMAN_REVIEW => non servie tant qu'elle n'est pas
+     * relue (terme livré servi à la place).
+     */
+    @Test
+    void onlineEntriesAreReviewedByAHumanAndOnlyServedOnceReviewedWhenRequired() throws Exception {
+        Glossary.Entry token = catalog.shipped().find("token").orElseThrow();
+        String edited = "A small unit of text, such as a word or a part of a word, read by a language model.";
+        JsonNode written = body(send(put("/api/admin/glossary/token"), admin, term(token.englishForms(),
+                token.frenchForms(), edited, null)).andExpect(status().isOk()));
+        assertThat(written.get("reviewPending").asBoolean()).isTrue();
+        String fingerprint = written.get("fingerprint").asText();
+        assertThat(fingerprint).hasSize(64);
+        JsonNode list = body(mvc.perform(get("/api/admin/glossary").cookie(admin)).andExpect(status().isOk()));
+        assertThat(list.get("pendingReviews").asInt()).isEqualTo(1);
+        assertThat(list.get("checklist").toString()).isEqualTo("[\"french\",\"meaning\",\"technical-terms\",\"english\"]");
+        assertThat(find(list, "neural-network").get("reviewPending").asBoolean()).as("terme livré : registre").isFalse();
+        assertThat(find(list, "neural-network").get("fingerprint").isNull()).isTrue();
+
+        // Exigée : la saisie non relue n'est pas servie, le fichier l'est.
+        catalog.setRequireReview(true);
+        mvc.perform(get("/api/glossary/token").cookie(learner).header(ContentLanguage.HEADER, "en"))
+                .andExpect(jsonPath("$.definition").value(token.definition().en()));
+        list = body(mvc.perform(get("/api/admin/glossary").cookie(admin)).andExpect(status().isOk()));
+        assertThat(list.get("reviewRequired").asBoolean()).isTrue();
+        assertThat(find(list, "token").get("served").asBoolean()).isFalse();
+        assertThat(find(list, "token").get("definitionEn").asText()).as("l'admin voit la saisie").isEqualTo(edited);
+
+        Map<String, Object> all = Map.of("fingerprint", fingerprint,
+                "checked", List.of("french", "meaning", "technical-terms", "english"));
+        send(put("/api/admin/glossary/token/review"), admin, Map.of("fingerprint", fingerprint,
+                "checked", List.of("french", "meaning"))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GLOSSARY_REVIEW_INCOMPLETE"));
+        send(put("/api/admin/glossary/token/review"), admin, Map.of("fingerprint", "0".repeat(64),
+                "checked", all.get("checked"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GLOSSARY_REVIEW_STALE"));
+        send(put("/api/admin/glossary/neural-network/review"), admin, all).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GLOSSARY_REVIEW_SHIPPED_TERM"));
+        send(put("/api/admin/glossary/unknown-term/review"), admin, all).andExpect(status().isNotFound());
+        send(put("/api/admin/glossary/token/review"), learner, all).andExpect(status().isForbidden());
+        JsonNode reviewed = body(send(put("/api/admin/glossary/token/review"), admin, all)
+                .andExpect(status().isOk()));
+        assertThat(reviewed.get("reviewPending").asBoolean()).isFalse();
+        assertThat(reviewed.get("reviewedBy").asText()).isEqualTo("glossary-admin@example.com");
+        assertThat(reviewed.get("served").asBoolean()).isTrue();
+        mvc.perform(get("/api/glossary/token").cookie(learner).header(ContentLanguage.HEADER, "en"))
+                .andExpect(jsonPath("$.definition").value(edited));
+
+        // Saisie modifiée : relecture périmée, de nouveau non servie.
+        send(put("/api/admin/glossary/token"), admin, term(token.englishForms(), token.frenchForms(),
+                edited, "Petit morceau de texte lu par un modèle de langue.")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewPending").value(true));
+        mvc.perform(get("/api/glossary/token").cookie(learner).header(ContentLanguage.HEADER, "en"))
+                .andExpect(jsonPath("$.definition").value(token.definition().en()));
+        // Retour au fichier : relecture oubliée.
+        mvc.perform(delete("/api/admin/glossary/token").cookie(admin)).andExpect(status().isOk());
+        assertThat(mongo.findAll(GlossaryTermReview.class)).isEmpty();
+    }
+
+    private static JsonNode find(JsonNode list, String id) {
+        for (JsonNode t : list.get("terms")) {
+            if (t.get("id").asText().equals(id)) {
+                return t;
+            }
+        }
+        throw new AssertionError("absent: " + id);
     }
 }

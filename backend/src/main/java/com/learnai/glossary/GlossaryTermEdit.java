@@ -18,6 +18,25 @@ public record GlossaryTermEdit(@Id String id, List<String> englishForms, List<St
 
     public static final String COLLECTION = "glossary_terms";
 
+    /**
+     * Story #148 : empreinte SHA-256 (hex) de la saisie (formes et définitions ; ni date ni auteur) : identifie la
+     * version relue ({@link GlossaryTermReview}).
+     */
+    public String fingerprint() {
+        StringBuilder text = new StringBuilder("glossary-term\n");
+        text.append(String.join("|", englishForms == null ? List.of() : englishForms)).append('\n');
+        text.append(String.join("|", frenchForms == null ? List.of() : frenchForms)).append('\n');
+        text.append(definitionEn == null ? "" : definitionEn).append('\n');
+        text.append(definitionFr == null ? "" : definitionFr);
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Entrée servie. */
     public Glossary.Entry entry() {
         return Glossary.Entry.of(englishForms, frenchForms, LocalizedText.of(definitionEn, definitionFr));

@@ -86,7 +86,7 @@ public class CourseService {
         texts.addAll(content.servedLessonSummary());
         // Story #145 : leçon servie en français => le terme français est surligné aussi (pas seulement l'annotation).
         boolean french = com.learnai.i18n.ContentLocale.language() == com.learnai.i18n.ContentLanguage.FR;
-        return glossary.glossary().termsIn(texts, french).stream()
+        return glossary.termsInLesson(response.id(), texts, french).stream()
                 .map(e -> GlossaryResponse.Term.inEnglish(e, french)).toList();
     }
 

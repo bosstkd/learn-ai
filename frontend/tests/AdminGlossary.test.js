@@ -117,4 +117,41 @@ describe('AdminGlossary', () => {
     expect(wrapper.get('[data-test="glossary-admin-origin-epoch"]').text()).toBe('Shipped')
     expect(calls('DELETE').map(([u]) => u)).toEqual(['/api/admin/glossary/perplexity', '/api/admin/glossary/epoch'])
   })
+
+  it('story #148: an online entry awaiting review is reviewed with the full checklist, and English issues are shown', async () => {
+    const PENDING = { ...ONLINE, fingerprint: 'abc123', reviewPending: true, served: false, languageIssues: ['definition of perplexity: mixed British/American spelling: [color]'] }
+    terms = [EDITED, PENDING, TOKEN]
+    const base = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation((url, options = {}) => {
+      if (url === '/api/admin/glossary' && (options.method ?? 'GET') === 'GET') {
+        return jsonResponse(200, { total: terms.length, terms, pendingReviews: terms.filter((x) => x.reviewPending).length, reviewRequired: true, checklist: ['french', 'meaning', 'technical-terms', 'english'] })
+      }
+      if (url === '/api/admin/glossary/perplexity/review' && options.method === 'PUT') {
+        terms = terms.map((x) => (x.id === 'perplexity' ? { ...x, reviewPending: false, served: true, reviewedBy: 'admin@example.com' } : x))
+        return jsonResponse(200, terms[1])
+      }
+      return base(url, options)
+    })
+    await open()
+    expect(wrapper.get('[data-test="glossary-admin-pending"]').text()).toContain('1 online entry awaits a human review.')
+    expect(wrapper.get('[data-test="glossary-admin-pending"]').text()).toContain('CONTENT_REQUIRE_HUMAN_REVIEW')
+    expect(wrapper.find('[data-test="glossary-admin-review-pending-perplexity"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="glossary-admin-not-served-perplexity"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="glossary-admin-language-perplexity"]').text()).toContain('[color]')
+    expect(wrapper.find('[data-test="glossary-admin-review-token"]').exists()).toBe(false)
+    await wrapper.get('[data-test="glossary-admin-review-perplexity"]').trigger('click')
+    const submit = wrapper.get('[data-test="glossary-admin-review-submit"]')
+    expect(submit.attributes('disabled')).toBeDefined()
+    for (const point of ['french', 'meaning', 'technical-terms', 'english']) {
+      await wrapper.get(`[data-test="glossary-admin-check-${point}"]`).setValue(true)
+    }
+    expect(submit.attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-test="glossary-admin-review-form"]').trigger('submit')
+    await flushPromises()
+    const put = calls('PUT').find(([url]) => url === '/api/admin/glossary/perplexity/review')
+    expect(JSON.parse(put[1].body)).toEqual({ fingerprint: 'abc123', checked: ['french', 'meaning', 'technical-terms', 'english'] })
+    expect(wrapper.get('[data-test="glossary-admin-saved"]').text()).toBe('Review of “perplexity” recorded.')
+    expect(wrapper.get('[data-test="glossary-admin-reviewed-perplexity"]').text()).toBe('Reviewed by admin@example.com')
+    expect(wrapper.find('[data-test="glossary-admin-pending"]').exists()).toBe(false)
+  })
 })

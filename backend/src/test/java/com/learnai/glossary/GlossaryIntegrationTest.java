@@ -46,6 +46,8 @@ class GlossaryIntegrationTest {
     private ObjectMapper json;
     @Autowired
     private UserRepository users;
+    @Autowired
+    private GlossaryCatalog catalog;
 
     private Cookie session;
 
@@ -98,5 +100,30 @@ class GlossaryIntegrationTest {
                 .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
         assertThat(json.readTree(body).get("code").asText()).isEqualTo("GLOSSARY_TERM_NOT_FOUND");
         mvc.perform(get("/api/glossary")).andExpect(status().isUnauthorized());
+    }
+
+    /** Story #148 : un terme exclu d'une leçon n'est plus renvoyé à surligner, dans la langue visée seulement. */
+    @Test
+    void aTermExcludedFromALessonIsNotHighlightedThere() throws Exception {
+        JsonNode before = read(get("/api/courses/python-basics").header(ContentLanguage.HEADER, "fr"));
+        assertThat(before.get("glossary").size()).isPositive();
+        String termId = before.at("/glossary/0/id").asText();
+        String term = before.at("/glossary/0/term").asText();
+        HighlightExclusions previous = catalog.highlightExclusions();
+        try {
+            catalog.useHighlightExclusions(HighlightExclusions.parse(
+                    "python-basics | fr | " + term + " | used in another sense", catalog.shipped()));
+            JsonNode fr = read(get("/api/courses/python-basics").header(ContentLanguage.HEADER, "fr"));
+            assertThat(fr.get("glossary").findValuesAsText("id")).doesNotContain(termId)
+                    .hasSize(before.get("glossary").size() - 1);
+            JsonNode en = read(get("/api/courses/python-basics").header(ContentLanguage.HEADER, "en"));
+            JsonNode enBefore = en; // leçon anglaise : exclusion « fr » sans effet
+            catalog.useHighlightExclusions(HighlightExclusions.none());
+            JsonNode enWithout = read(get("/api/courses/python-basics").header(ContentLanguage.HEADER, "en"));
+            assertThat(enBefore.get("glossary").findValuesAsText("id"))
+                    .isEqualTo(enWithout.get("glossary").findValuesAsText("id"));
+        } finally {
+            catalog.useHighlightExclusions(previous);
+        }
     }
 }

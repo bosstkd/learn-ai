@@ -33,11 +33,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class GlossaryCatalog {
 
+    /** Story #148 : fichier d'exclusions du surlignage par leçon par défaut. */
+    public static final String DEFAULT_HIGHLIGHT_EXCLUSIONS = "classpath:glossary/highlight-exclusions.txt";
+
     private final Glossary shipped;
+    private volatile HighlightExclusions highlightExclusions;
     private final MongoTemplate mongo;
     private final Clock clock;
     private final Duration cacheTtl;
     private volatile Cached cached;
+    private volatile boolean requireReview;
 
     private record Cached(Glossary glossary, Instant loadedAt) {
     }
@@ -47,18 +52,29 @@ public class GlossaryCatalog {
         this(termsLocation, definitionsLocation, json, null, Clock.systemUTC(), Duration.ZERO);
     }
 
+    /** Constructeur d'avant la story #148 : exclusions du surlignage livrées. */
+    public GlossaryCatalog(String termsLocation, String definitionsLocation, ObjectMapper json, MongoTemplate mongo,
+                           Clock clock, Duration cacheTtl) {
+        this(termsLocation, definitionsLocation, json, mongo, clock, cacheTtl, DEFAULT_HIGHLIGHT_EXCLUSIONS);
+    }
+
     @Autowired
     public GlossaryCatalog(@Value("${app.glossary.terms:classpath:i18n/glossary-fr.txt}") String termsLocation,
                            @Value("${app.glossary.definitions:classpath:glossary/definitions.json}")
                            String definitionsLocation,
                            ObjectMapper json, MongoTemplate mongo, Clock clock,
-                           @Value("${app.glossary.cache-ttl:PT10S}") Duration cacheTtl) {
+                           @Value("${app.glossary.cache-ttl:PT10S}") Duration cacheTtl,
+                           @Value("${app.glossary.highlight-exclusions:" + DEFAULT_HIGHLIGHT_EXCLUSIONS + "}")
+                           String highlightExclusionsLocation) {
         if (cacheTtl == null || cacheTtl.isNegative()) {
             throw new IllegalArgumentException("app.glossary.cache-ttl (GLOSSARY_CACHE_TTL) must not be negative.");
         }
         ResourceLoader loader = new DefaultResourceLoader();
         this.shipped = Glossary.of(TechnicalTerms.parse(read(loader, termsLocation)),
                 definitions(json, read(loader, definitionsLocation)));
+        this.highlightExclusions = highlightExclusionsLocation == null || highlightExclusionsLocation.isBlank()
+                ? HighlightExclusions.none()
+                : HighlightExclusions.parse(read(loader, highlightExclusionsLocation), shipped);
         this.mongo = mongo;
         this.clock = clock;
         this.cacheTtl = cacheTtl;
@@ -76,6 +92,47 @@ public class GlossaryCatalog {
             cached = current;
         }
         return current.glossary();
+    }
+
+    /**
+     * Story #148 : {@code CONTENT_REQUIRE_HUMAN_REVIEW=true} => une saisie en ligne n'est SERVIE qu'avec une relecture
+     * humaine à jour ({@link GlossaryTermReview}) ; sinon le terme livré (relu dans le registre) ou rien.
+     */
+    @Value("${app.content.require-human-review:false}")
+    public void setRequireReview(boolean requireReview) {
+        this.requireReview = requireReview;
+        evict();
+    }
+
+    public boolean requireReview() {
+        return requireReview;
+    }
+
+    /** Story #148 : relectures des saisies en ligne, par id de terme (1 requête). */
+    public java.util.Map<String, GlossaryTermReview> reviews() {
+        if (mongo == null) {
+            return java.util.Map.of();
+        }
+        return mongo.findAll(GlossaryTermReview.class).stream()
+                .collect(java.util.stream.Collectors.toMap(GlossaryTermReview::id, r -> r));
+    }
+
+    /** Story #148 : exclusions du surlignage par leçon. */
+    public HighlightExclusions highlightExclusions() {
+        return highlightExclusions;
+    }
+
+    /** Story #148 : remplace les exclusions (tests). */
+    void useHighlightExclusions(HighlightExclusions exclusions) {
+        this.highlightExclusions = exclusions;
+    }
+
+    /**
+     * Story #148 : termes à surligner dans la leçon {@code courseId} ({@link Glossary#termsIn(java.util.Collection,
+     * boolean)} sur le glossaire servi), sans ceux que la leçon emploie dans un autre sens.
+     */
+    public List<Glossary.Entry> termsInLesson(String courseId, java.util.Collection<String> texts, boolean french) {
+        return highlightExclusions.filter(courseId, french, glossary().termsIn(texts, french));
     }
 
     /** Glossaire des fichiers livrés seuls. */
@@ -97,15 +154,29 @@ public class GlossaryCatalog {
         cached = null;
     }
 
+    /**
+     * Story #148 : glossaire avec TOUTES les saisies en ligne, relues ou non (vue de l'administration ; sans cache) =
+     * ce qui sera servi une fois chaque saisie relue.
+     */
+    public Glossary withAllEdits() {
+        return shipped.withOnline(entriesOf(edits()));
+    }
+
+    private static java.util.List<Glossary.Entry> entriesOf(java.util.List<GlossaryTermEdit> edits) {
+        return edits.stream().flatMap(e -> {
+            try {
+                return java.util.stream.Stream.of(e.entry());
+            } catch (RuntimeException invalid) { // document incomplet : ignoré
+                return java.util.stream.Stream.<Glossary.Entry>empty();
+            }
+        }).toList();
+    }
+
     private java.util.List<Glossary.Entry> onlineEntries() {
         try {
-            return edits().stream().flatMap(e -> {
-                try {
-                    return java.util.stream.Stream.of(e.entry());
-                } catch (RuntimeException invalid) { // document incomplet : ignoré
-                    return java.util.stream.Stream.<Glossary.Entry>empty();
-                }
-            }).toList();
+            java.util.Map<String, GlossaryTermReview> reviews = requireReview ? reviews() : java.util.Map.of();
+            return entriesOf(edits().stream().filter(e -> !requireReview || reviews.containsKey(e.id())
+                    && reviews.get(e.id()).covers(e)).toList());
         } catch (RuntimeException e) { // base indisponible : glossaire livré plutôt qu'une erreur sur chaque cours
             org.slf4j.LoggerFactory.getLogger(GlossaryCatalog.class)
                     .warn("Online glossary terms unavailable, serving the shipped glossary: {}", e.getMessage());
