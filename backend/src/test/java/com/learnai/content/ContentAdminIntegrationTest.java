@@ -236,6 +236,67 @@ class ContentAdminIntegrationTest {
         assertThat(courses.findById("python-basics").orElseThrow().isEditedOnline()).isFalse();
     }
 
+    /**
+     * Story #45 (critères d'acceptation) : seul un ADMIN administre ; une leçon s'enregistre en brouillon (non publiée,
+     * invisible, modifiable) puis se publie ; un module (étape) n'apparaît aux apprenants qu'avec un cours publié, donc
+     * avec au moins 10 questions d'examen : le seuil de publication {@link ExamDefinition#MIN_BANK_SIZE} (story #57)
+     * est plus strict que 10, une banque de 10 questions ne suffit pas.
+     */
+    @Test
+    void storyFortyFiveDraftThenPublishAndAModuleNeedsAtLeastTenExamQuestions() throws Exception {
+        assertThat(ExamDefinition.MIN_BANK_SIZE).isGreaterThanOrEqualTo(10);
+
+        // un apprenant ne crée ni module ni leçon
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                "prerequisites", List.of())).cookie(learner)).andExpect(status().isForbidden());
+        assertThat(steps.existsById(STEP)).isFalse();
+
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                        "description", "Search by meaning.", "prerequisites", List.of())).cookie(admin))
+                .andExpect(status().isCreated());
+        // brouillon : enregistré, non publié, puis modifié sans être publié
+        mvc.perform(withJson(post("/api/admin/courses"), Map.of("id", COURSE, "stepId", STEP,
+                        "title", "Vector databases", "summary", "Draft.", "markdown", MARKDOWN)).cookie(admin))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.published").value(false));
+        mvc.perform(withJson(put("/api/admin/courses/" + COURSE), Map.of("stepId", STEP, "title", "Vector stores",
+                        "summary", "Second draft.", "markdown", MARKDOWN)).cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(false))
+                .andExpect(jsonPath("$.title").value("Vector stores"));
+        assertThat(learnerStepIds()).doesNotContain(STEP);
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isNotFound());
+
+        // 9 puis 10 questions : banque servie mais module non publiable
+        String fingerprint = detailBank(COURSE).get("fingerprint").asText();
+        for (int size : List.of(9, 10)) {
+            List<Map<String, Object>> bank = new ArrayList<>(examQuestions().subList(0, size - 2));
+            bank.addAll(examQuestions().subList(ExamDefinition.MIN_BANK_SIZE - 2, ExamDefinition.MIN_BANK_SIZE));
+            fingerprint = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                            Map.of("fingerprint", fingerprint, "questions", bank)).cookie(admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.questions.length()").value(size))
+                    .andReturn()).get("fingerprint").asText();
+            mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("CONTENT_EXAM_TOO_SMALL"));
+            assertThat(learnerStepIds()).doesNotContain(STEP);
+        }
+
+        // banque complète : publiée, le module apparaît
+        mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                Map.of("fingerprint", fingerprint, "questions", examQuestions())).cookie(admin))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(true));
+        assertThat(learnerStepIds()).contains(STEP);
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Vector stores"));
+        assertThat(questions.findByCourseIdOrderByPositionAsc(COURSE)).hasSizeGreaterThanOrEqualTo(10);
+    }
+
+    private JsonNode detailBank(String courseId) throws Exception {
+        return body(mvc.perform(get("/api/admin/exams/courses/" + courseId).cookie(admin))
+                .andExpect(status().isOk()).andReturn());
+    }
+
     @Test
     void aCourseIsCreatedHiddenThenPublishedOnlyWithItsExam() throws Exception {
         // étape créée en ligne, sans prérequis : masquée tant qu'elle n'a aucun cours publié
