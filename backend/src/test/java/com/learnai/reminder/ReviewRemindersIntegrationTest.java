@@ -208,6 +208,40 @@ class ReviewRemindersIntegrationTest {
     }
 
     @Test
+    void storyOneFortySevenTheReminderOffersToResumeTheLessonInProgressInTheAccountLanguage() throws Exception {
+        validateCourse();
+        saveSettings(true, 18);
+        // Sans leçon en cours : aucun lien de leçon.
+        assertThat(job().run().sent()).isEqualTo(1);
+        assertThat(mailer.reminders(EMAIL).get(0).courseLink()).isNull();
+
+        // Une section d'un autre cours ouverte : le rappel du lendemain propose de la reprendre (langue du compte).
+        mvc.perform(patch("/api/me/locale").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"locale\":\"fr\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/progress/python-data-structures").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2}"))
+                .andExpect(status().isOk());
+        clock.set(today().plusDays(1).atTime(18, 30).toInstant(ZoneOffset.UTC));
+        assertThat(job().run().sent()).isEqualTo(1);
+        RecordingMailer.Reminder second = mailer.reminders(EMAIL).get(1);
+        assertThat(second.courseLink())
+                .isEqualTo("http://localhost/courses/python-data-structures?section=2&lang=fr");
+        assertThat(second.link()).isEqualTo("http://localhost/reviews?lang=fr");
+    }
+
+    @Test
+    void storyOneFortySevenTheLessonLinkIsBuiltFromTheResumePoint() {
+        assertThat(ReviewReminders.courseLink("https://x.org/app/", null, "fr")).isNull();
+        assertThat(ReviewReminders.courseLink("https://x.org/app/",
+                new com.learnai.roadmap.RoadmapResponse.Resume("ml-basics", "ML", "ml", 3, 2, 5), "en"))
+                .isEqualTo("https://x.org/app/courses/ml-basics?section=3&lang=en");
+        assertThat(ReviewReminders.courseLink("https://x.org/",
+                new com.learnai.roadmap.RoadmapResponse.Resume("ml-basics", "ML", "ml", 0, 0, 5), null))
+                .isEqualTo("https://x.org/courses/ml-basics");
+    }
+
+    @Test
     void noReminderBeforeTheChosenHourNorWhenDisabledNorWithoutDueCards() throws Exception {
         validateCourse();
         saveSettings(true, 21);

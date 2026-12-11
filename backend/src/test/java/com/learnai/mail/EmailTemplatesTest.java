@@ -212,4 +212,40 @@ class EmailTemplatesTest {
         mailer.sendReviewReminder("ada@x.org", "https://x.org/reviews", 2, EmailContext.of("en", null, null));
         assertThat(sent.get(1).getHeader("List-Unsubscribe")).isNull();
     }
+
+    @Test
+    void storyOneFortySevenTheReviewReminderOffersToResumeTheLessonInProgress() throws Exception {
+        String lesson = EmailLinks.course("https://x.org/app/", "python-basics", 3, "fr");
+        assertThat(lesson).isEqualTo("https://x.org/app/courses/python-basics?section=3&lang=fr");
+        EmailTemplates.RenderedEmail french = TEMPLATES.reviewReminder("https://x.org/app/reviews?lang=fr",
+                "https://x.org/app/unsubscribe?token=u.s&lang=fr", lesson, 3, EmailContext.of("fr", null, null));
+        assertThat(french.body()).contains("Votre leçon en cours vous attend aussi, là où vous l'avez laissée :\n\n"
+                + lesson + "\n\nVous recevez").doesNotContain("{");
+        EmailTemplates.RenderedEmail english = TEMPLATES.reviewReminder("https://x.org/reviews",
+                "https://x.org/unsubscribe?token=a.b", "https://x.org/courses/ml?section=1", 3,
+                EmailContext.of("en", null, null));
+        assertThat(english.body()).contains("right where you left off:\n\nhttps://x.org/courses/ml?section=1\n\n"
+                + "You receive");
+        // Sans leçon en cours : pas de paragraphe, texte identique à l'ancien.
+        assertThat(TEMPLATES.reviewReminder("https://x.org/reviews", "https://x.org/unsubscribe?token=a.b", null, 3,
+                EmailContext.of("en", null, null)).body())
+                .isEqualTo(TEMPLATES.reviewReminder("https://x.org/reviews", "https://x.org/unsubscribe?token=a.b", 3,
+                        EmailContext.of("en", null, null)).body())
+                .doesNotContain("lesson in progress").contains("https://x.org/reviews\n\nYou receive");
+
+        // L'envoi SMTP écrit le lien de la leçon.
+        java.util.List<jakarta.mail.internet.MimeMessage> sent = new java.util.ArrayList<>();
+        org.springframework.mail.javamail.JavaMailSenderImpl sender =
+                new org.springframework.mail.javamail.JavaMailSenderImpl() {
+                    @Override
+                    public void send(jakarta.mail.internet.MimeMessage message) {
+                        sent.add(message);
+                    }
+                };
+        SmtpVerificationMailer mailer = new SmtpVerificationMailer(sender, "noreply@x.org", "learn AI",
+                java.time.Duration.ofDays(1), java.time.Duration.ofHours(1), TEMPLATES);
+        mailer.sendReviewReminder("ada@x.org", "https://x.org/app/reviews?lang=fr", null, lesson, 2,
+                EmailContext.of("fr", null, null));
+        assertThat((String) sent.get(0).getContent()).contains(lesson);
+    }
 }

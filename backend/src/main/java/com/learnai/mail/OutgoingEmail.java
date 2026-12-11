@@ -10,23 +10,29 @@ import java.time.Instant;
  * sans (anglais). Story #32 : {@code count} = nombre écrit dans l'email (cartes dues d'un rappel de révision),
  * {@code null} pour les autres ; constructeur 6 arguments = sans. Story #146 : {@code unsubscribeLink} = page de
  * désinscription en un clic d'un rappel ({@link EmailLinks#unsubscribe}, stockée chiffrée comme le lien), null pour
- * les autres ; constructeur 7 arguments = sans.
+ * les autres ; constructeur 7 arguments = sans. Story #147 : {@code courseLink} = leçon en cours à reprendre
+ * ({@link EmailLinks#course}) écrite dans un rappel, null sinon (stockée chiffrée) ; constructeur 8 arguments = sans.
  */
 public record OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
-                            String timeZone, Integer count, String unsubscribeLink) {
+                            String timeZone, Integer count, String unsubscribeLink, String courseLink) {
+
+    public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
+                         String timeZone, Integer count, String unsubscribeLink) {
+        this(kind, to, link, expiresAt, locale, timeZone, count, unsubscribeLink, null);
+    }
 
     public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
                          String timeZone, Integer count) {
-        this(kind, to, link, expiresAt, locale, timeZone, count, null);
+        this(kind, to, link, expiresAt, locale, timeZone, count, null, null);
     }
 
     public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt) {
-        this(kind, to, link, expiresAt, null, null, null, null);
+        this(kind, to, link, expiresAt, null, null, null, null, null);
     }
 
     public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
                          String timeZone) {
-        this(kind, to, link, expiresAt, locale, timeZone, null, null);
+        this(kind, to, link, expiresAt, locale, timeZone, null, null, null);
     }
 
     /** Langue, fuseau et date d'expiration écrits dans l'email. */

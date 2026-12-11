@@ -224,6 +224,20 @@ public final class TechnicalTerms {
      * absent de la leçon anglaise) est signalée : à supprimer.
      */
     public Map<String, List<String>> issues(Map<String, Lesson> lessons) {
+        return issues(lessons, new ArrayList<>());
+    }
+
+    /**
+     * Story #147 : contrôles de sens ({@link SenseCheck}) effectués par {@link #issues(Map)} sur les mêmes leçons :
+     * un par couple (leçon, terme partagé employé sans annotation propre ni exclusion manuelle). Pur.
+     */
+    public List<SenseCheck> senseChecks(Map<String, Lesson> lessons) {
+        List<SenseCheck> checks = new ArrayList<>();
+        issues(lessons, checks);
+        return checks;
+    }
+
+    private Map<String, List<String>> issues(Map<String, Lesson> lessons, List<SenseCheck> senseReport) {
         Map<String, List<Term>> harvested = new LinkedHashMap<>();
         lessons.forEach((id, l) -> harvested.put(id, annotated(l.french(), l.english())));
         Map<String, Set<String>> annotatedIn = new LinkedHashMap<>();
@@ -237,8 +251,13 @@ public final class TechnicalTerms {
         });
         Map<String, List<String>> issues = new LinkedHashMap<>();
         Set<LessonExclusion> usedExclusions = new HashSet<>();
+        Map<String, String> englishBodies = new LinkedHashMap<>();
+        lessons.forEach((id, l) -> englishBodies.put(id, body(l.english())));
+        Map<String, String> frenchBodies = new LinkedHashMap<>();
+        lessons.forEach((id, l) -> frenchBodies.put(id, body(l.french())));
+        Map<String, SenseCheck> senses = new LinkedHashMap<>();
         lessons.forEach((id, lesson) -> {
-            String english = body(lesson.english());
+            String english = englishBodies.get(id);
             List<Term> shared = new ArrayList<>();
             harvested.forEach((other, list) -> {
                 if (!other.equals(id)) {
@@ -250,6 +269,10 @@ public final class TechnicalTerms {
                                 usedExclusions.addAll(covering);
                                 return covering.isEmpty();
                             })
+                            .filter(t -> annotatedIn.get(t.english().get(0)).contains(id)
+                                    || !senses.computeIfAbsent(id + "|" + t.english().get(0), k ->
+                                    senseCheck(id, t.english().get(0), annotatedIn.get(t.english().get(0)),
+                                            englishBodies, frenchBodies.get(id))).otherSense())
                             .forEach(shared::add);
                 }
             });
@@ -259,7 +282,8 @@ public final class TechnicalTerms {
             sharedTerms.removeAll(own.terms);
             List<String> found = new ArrayList<>(all.issues(id, lesson.french(), term -> !sharedTerms.contains(term)
                     ? "" : " (term annotated in bold in " + String.join(", ",
-                            new java.util.TreeSet<>(annotatedIn.get(term.english().get(0)))) + "; if this lesson uses "
+                            new java.util.TreeSet<>(annotatedIn.get(term.english().get(0)))) + similarityNote(senses.get(id + "|"
+                            + term.english().get(0))) + "; if this lesson uses "
                             + "it in another sense, add \"" + new LessonExclusion(id, term).line()
                             + "\" to i18n/glossary-fr.txt)"));
             for (String en : unbolded(lesson.french(), lesson.english(), all)) {
@@ -268,6 +292,7 @@ public final class TechnicalTerms {
             }
             issues.put(id, found);
         });
+        senseReport.addAll(senses.values());
         for (LessonExclusion x : lessonExclusions) {
             if (!usedExclusions.contains(x)) {
                 issues.computeIfAbsent(x.courseId(), k -> new ArrayList<>()).add("course:" + x.courseId()
@@ -370,6 +395,152 @@ public final class TechnicalTerms {
         return Pattern.compile("(?:\\*\\*)?\\s*\\((?:" + term.english().stream().map(e -> Pattern.quote(e) + "s?")
                         .reduce((a, b) -> a + "|" + b).orElseThrow() + ")\\)",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+
+    /**
+     * Story #147 : DÉTECTION AUTOMATIQUE DU SENS d'un terme partagé. Pour une leçon qui emploie le terme anglais
+     * {@code english} sans l'annoter, on compare le CONTEXTE de ses occurrences dans la leçon anglaise (mots pleins à
+     * {@value #SENSE_WINDOW} mots au plus de chaque occurrence, mots-outils retirés, racine grossière) au contexte
+     * réuni des leçons qui l'annotent ({@code annotatedIn}) : cosinus des fréquences. Sous
+     * {@value #MIN_SENSE_SIMILARITY} (et avec au moins {@value #MIN_SENSE_CONTEXT} mots de contexte de chaque côté),
+     * et si la leçon française ne cite pas elle-même le terme anglais entre parenthèses (le traducteur l'a alors
+     * reconnu : même sens), le terme est jugé employé dans UN AUTRE SENS : il n'est pas imposé à la leçon (comme une exclusion
+     * {@code !<courseId>: …}), et le contrôle figure au rapport {@link #senseChecks(Map)}. Une exclusion de leçon
+     * écrite à la main reste possible (et prioritaire) quand l'heuristique ne suffit pas.
+     */
+    public record SenseCheck(String courseId, String english, double similarity, Set<String> annotatedIn,
+                             boolean comparable, boolean annotatedHere, boolean otherSense) {
+    }
+
+    /** Mots de part et d'autre d'une occurrence qui forment son contexte. */
+    public static final int SENSE_WINDOW = 12;
+    /**
+     * Similarité de contexte sous laquelle le terme est jugé employé dans un autre sens. Calibrée sur les 25 leçons
+     * livrées : les emplois de même sens vont de 0,0 à 0,3 (le contexte d'un mot varie beaucoup d'un cours à
+     * l'autre), d'où un seuil bas complété par la garde française (traducteur qui cite le terme anglais).
+     */
+    public static final double MIN_SENSE_SIMILARITY = 0.03;
+    /** Mots de contexte minimum de chaque côté pour conclure (sinon : même sens présumé). */
+    public static final int MIN_SENSE_CONTEXT = 8;
+
+    private static String similarityNote(SenseCheck check) {
+        if (check == null) {
+            return "";
+        }
+        if (check.annotatedHere()) {
+            return "; the English term is cited in this French lesson, same sense presumed";
+        }
+        return check.comparable() ? "; context similarity " + check.similarity() + " >= " + MIN_SENSE_SIMILARITY
+                + ", same sense presumed" : "; too little context to tell the senses apart";
+    }
+
+    /** Contrôle de sens du terme {@code english} dans la leçon {@code courseId} (corps anglais normalisés). */
+    static SenseCheck senseCheck(String courseId, String english, Set<String> annotatedIn,
+                                 Map<String, String> englishBodies, String frenchBody) {
+        Map<String, Integer> here = context(englishBodies.get(courseId), english);
+        Map<String, Integer> there = new LinkedHashMap<>();
+        for (String other : annotatedIn) {
+            if (!other.equals(courseId) && englishBodies.containsKey(other)) {
+                context(englishBodies.get(other), english).forEach((w, n) -> there.merge(w, n, Integer::sum));
+            }
+        }
+        double similarity = cosine(here, there);
+        boolean enough = total(here) >= MIN_SENSE_CONTEXT && total(there) >= MIN_SENSE_CONTEXT;
+        boolean annotatedHere = frenchBody != null && Pattern.compile("\\(" + Pattern.quote(
+                english.toLowerCase(Locale.ROOT)) + "s?\\)").matcher(frenchBody).find();
+        return new SenseCheck(courseId, english, Math.round(similarity * 1000) / 1000.0,
+                new java.util.TreeSet<>(annotatedIn), enough, annotatedHere,
+                enough && !annotatedHere && similarity < MIN_SENSE_SIMILARITY);
+    }
+
+    /** Similarité des contextes du terme {@code english} dans deux textes (corps normalisés ou Markdown). Pur. */
+    public static double contextSimilarity(String english, String text, String reference) {
+        return cosine(context(text, english), context(reference, english));
+    }
+
+    private static final Set<String> FUNCTION_WORDS = Set.of(("the a an and or but if then else of to in on at by "
+            + "for with from as into onto over under about than that this these those there here it its is are was "
+            + "were be been being has have had do does did not no can could will would should may might must shall "
+            + "we you they he she them our your their his her which who whom whose what when where why how all any "
+            + "each every some such more most less many much one two also only just very so too same other another "
+            + "own both either neither between through during before after above below up down out off again "
+            + "further once use used uses using let lets make makes made like get gets well way ways see now new").split(" "));
+
+    /** Fréquences des mots pleins autour des occurrences de {@code english} dans {@code text}. */
+    static Map<String, Integer> context(String text, String english) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        if (text == null) {
+            return counts;
+        }
+        List<String> words = new ArrayList<>();
+        Matcher w = Pattern.compile("\\p{L}[\\p{L}']*").matcher(text.toLowerCase(Locale.ROOT));
+        while (w.find()) {
+            words.add(w.group());
+        }
+        String[] term = english.toLowerCase(Locale.ROOT).split("[\\s-]+");
+        Set<String> termRoots = new HashSet<>();
+        for (String t : term) {
+            termRoots.add(root(t));
+        }
+        for (int i = 0; i + term.length <= words.size(); i++) {
+            if (!occursAt(words, i, term)) {
+                continue;
+            }
+            int from = Math.max(0, i - SENSE_WINDOW);
+            int to = Math.min(words.size(), i + term.length + SENSE_WINDOW);
+            for (int j = from; j < to; j++) {
+                if (j >= i && j < i + term.length) {
+                    continue;
+                }
+                String word = words.get(j);
+                String r = root(word);
+                if (word.length() < 3 || FUNCTION_WORDS.contains(word) || termRoots.contains(r)) {
+                    continue;
+                }
+                counts.merge(r, 1, Integer::sum);
+            }
+        }
+        return counts;
+    }
+
+    private static boolean occursAt(List<String> words, int i, String[] term) {
+        for (int k = 0; k < term.length; k++) {
+            String word = words.get(i + k);
+            String t = term[k];
+            boolean last = k == term.length - 1;
+            if (!word.equals(t) && !(last && (word.equals(t + "s") || word.equals(t + "es")))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Racine grossière : pluriel et terminaisons fréquentes retirés. */
+    static String root(String word) {
+        String w = word.replace("'", "");
+        for (String suffix : new String[] {"ings", "ing", "ies", "es", "ed", "ly", "s"}) {
+            if (w.length() > suffix.length() + 3 && w.endsWith(suffix)) {
+                return w.substring(0, w.length() - suffix.length());
+            }
+        }
+        return w;
+    }
+
+    private static int total(Map<String, Integer> v) {
+        return v.values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    private static double cosine(Map<String, Integer> a, Map<String, Integer> b) {
+        if (a.isEmpty() || b.isEmpty()) {
+            return 0;
+        }
+        double dot = 0;
+        for (Map.Entry<String, Integer> e : a.entrySet()) {
+            dot += e.getValue() * (double) b.getOrDefault(e.getKey(), 0);
+        }
+        double na = Math.sqrt(a.values().stream().mapToDouble(n -> n * (double) n).sum());
+        double nb = Math.sqrt(b.values().stream().mapToDouble(n -> n * (double) n).sum());
+        return dot / (na * nb);
     }
 
     /** Corps de la leçon : sections, sans titres ni code, espaces normalisés (pur). */

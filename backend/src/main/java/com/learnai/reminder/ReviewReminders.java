@@ -9,6 +9,7 @@ import com.learnai.mail.EmailLinks;
 import com.learnai.mail.MailQueue;
 import com.learnai.mail.OutgoingEmail;
 import com.learnai.roadmap.RoadmapNotFoundException;
+import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.user.LearnerTimeZones;
 import com.learnai.user.LearnerZone;
@@ -150,7 +151,9 @@ public class ReviewReminders {
         try (Stream<User> accounts = mongo.stream(query, User.class)) {
             for (User user : (Iterable<User>) accounts::iterator) {
                 if (roadmapIds == null) {
-                    roadmapIds = roadmaps.roadmaps().stream().map(RoadmapService.RoadmapSummary::id).toList();
+                    roadmapIds = roadmaps.roadmaps().stream()
+                            .sorted(java.util.Comparator.comparing(r -> !r.defaultRoadmap())) // défaut d'abord
+                            .map(RoadmapService.RoadmapSummary::id).toList();
                 }
                 try {
                     ReviewReminderPlan.Outcome outcome = remind(user, roadmapIds);
@@ -174,12 +177,17 @@ public class ReviewReminders {
         LearnerZone zone = LearnerTimeZones.effective(LearnerTimeZones.stateOf(user), now, zones.defaultZone());
         String day = ReviewReminderPlan.day(now, zone.zone()).toString();
         int[] due = {0};
+        RoadmapResponse.Resume[] resume = {null};
         ReviewReminderPlan.Preferences prefs = ReviewReminderPlan.Preferences.of(user.getReviewReminders(),
                 user.getReviewReminderHour());
         ReviewReminderPlan.Outcome outcome = ReviewReminderPlan.decide(prefs,
                 now, zone.zone(), user.getReviewReminderSentDay(), user.getReviewReminderSentAt(),
                 () -> activity.didOn(user.getId(), ReviewReminderPlan.day(now, zone.zone()), REVIEW_KINDS),
-                () -> due[0] = dueCount(user.getId(), roadmapIds, zone));
+                () -> {
+                    DueState state = dueState(user.getId(), roadmapIds, zone);
+                    resume[0] = state.resume();
+                    return due[0] = state.count();
+                });
         if (outcome != ReviewReminderPlan.Outcome.SEND) {
             preferences.schedule(user, ReviewReminderPlan.nextCheck(outcome, prefs, now, zone.zone(),
                     user.getReviewReminderSentDay(), user.getReviewReminderSentAt(), nothingDueRecheck,
@@ -196,8 +204,9 @@ public class ReviewReminders {
         String link = EmailLinks.reviews(base, null, user.getLocale());
         String unsubscribe = unsubscribeTokens == null ? null
                 : EmailLinks.unsubscribe(base, unsubscribeTokens.issue(user.getId()), user.getLocale());
+        String lesson = courseLink(base, resume[0], user.getLocale());
         boolean queued = mail.enqueue(new OutgoingEmail(EmailKind.REVIEW_REMINDER, user.getEmail(), link,
-                zone.nextDayStart(now), user.getLocale(), zone.zone().getId(), due[0], unsubscribe));
+                zone.nextDayStart(now), user.getLocale(), zone.zone().getId(), due[0], unsubscribe, lesson));
         if (!queued) {
             preferences.release(user.getId(), day, now, user.getReviewReminderSentDay(),
                     user.getReviewReminderSentAt());
@@ -206,16 +215,43 @@ public class ReviewReminders {
         return outcome;
     }
 
+    /**
+     * Story #147 : cartes dues et leçon en cours (point de reprise {@link RoadmapResponse#resume()}) lues ensemble :
+     * {@code resume} = celui de la PREMIÈRE roadmap qui en a un (roadmap par défaut d'abord), null sinon.
+     */
+    record DueState(int count, RoadmapResponse.Resume resume) {
+    }
+
     /** Cartes dues aujourd'hui sur l'ensemble des roadmaps (cours validés dédoublonnés, une seule session). */
     int dueCount(String userId, List<String> roadmapIds, LearnerZone zone) {
+        return dueState(userId, roadmapIds, zone).count();
+    }
+
+    DueState dueState(String userId, List<String> roadmapIds, LearnerZone zone) {
         Set<String> validated = new LinkedHashSet<>();
+        RoadmapResponse.Resume resume = null;
         for (String roadmapId : roadmapIds) {
             try {
-                validated.addAll(RoadmapService.validatedCourseIds(roadmaps.progressOf(userId, roadmapId)));
+                RoadmapResponse progress = roadmaps.progressOf(userId, roadmapId);
+                validated.addAll(RoadmapService.validatedCourseIds(progress));
+                if (resume == null) {
+                    resume = progress.resume();
+                }
             } catch (RoadmapNotFoundException e) {
                 // roadmap retirée entre-temps
             }
         }
-        return flashcards.session(userId, validated, zone).cards().size();
+        return new DueState(flashcards.session(userId, validated, zone).cards().size(), resume);
+    }
+
+    /**
+     * Story #147 (pur) : lien du rappel vers la leçon en cours ({@link EmailLinks#course}, section de reprise,
+     * langue du compte), null sans leçon en cours.
+     */
+    static String courseLink(String base, RoadmapResponse.Resume resume, String locale) {
+        if (resume == null || resume.courseId() == null) {
+            return null;
+        }
+        return EmailLinks.course(base, resume.courseId(), resume.section() > 0 ? resume.section() : null, locale);
     }
 }

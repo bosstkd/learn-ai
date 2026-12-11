@@ -70,6 +70,16 @@ public interface VerificationMailer {
     }
 
     /**
+     * Story #147 : rappel qui propose AUSSI de reprendre la leçon en cours : {@code courseLink}
+     * ({@link EmailLinks#course}, section comprise) ; {@code null} = aucune leçon en cours. Par défaut : version
+     * sans ce lien.
+     */
+    default void sendReviewReminder(String to, String link, String unsubscribeLink, String courseLink, int dueCount,
+                                    EmailContext context) {
+        sendReviewReminder(to, link, unsubscribeLink, dueCount, context);
+    }
+
+    /**
      * Alerte à l'exploitant (email perdu, plafond global atteint ; voir {@link MailAlerts}).
      *
      * @throws MailDeliveryException si l'email n'a pas pu être remis au serveur SMTP

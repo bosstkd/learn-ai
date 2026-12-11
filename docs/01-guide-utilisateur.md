@@ -298,7 +298,7 @@ Pour garder une routine quotidienne, l'application peut vous envoyer un email r�
 3. Choisissez l'heure à partir de laquelle le rappel peut partir (**Send the reminder from**, de 00:00 à 23:00). Elle s'entend dans votre fuseau horaire, rappelé sous la liste (celui de votre navigateur, retenu lors de vos révisions).
 4. Cliquez sur **Save my reminders** : le message **Your reminder preferences are saved.** confirme l'enregistrement. Pour arrêter les rappels, décochez la case puis enregistrez.
 
-L'email indique le nombre de cartes à réviser aujourd'hui et contient un lien vers la page de révision, un lien pour **arrêter les rappels en un clic** et un lien vers votre profil pour changer l'heure. Il est rédigé dans la langue de votre compte. Règles d'envoi :
+L'email indique le nombre de cartes à réviser aujourd'hui et contient un lien vers la page de révision, un lien pour reprendre votre leçon en cours là où vous l'avez laissée (**Your lesson in progress is waiting for you too** / **Votre leçon en cours vous attend aussi** ; seulement si vous avez une leçon commencée et non validée), un lien pour **arrêter les rappels en un clic** et un lien vers votre profil pour changer l'heure. Il est rédigé dans la langue de votre compte. Règles d'envoi :
 
 - au plus **un email par jour** ;
 - **aucun email** si vous avez déjà travaillé ce jour-là (au moins une carte notée, une réponse au quiz de révision mixte, une réponse au quiz de fin de section **Quick quiz** ou un examen passé), ou si aucune carte n'est à réviser ;

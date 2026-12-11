@@ -85,8 +85,14 @@ public class SmtpVerificationMailer implements VerificationMailer {
     @Override
     public void sendReviewReminder(String to, String link, String unsubscribeLink, int dueCount,
                                    EmailContext context) {
+        sendReviewReminder(to, link, unsubscribeLink, null, dueCount, context);
+    }
+
+    @Override
+    public void sendReviewReminder(String to, String link, String unsubscribeLink, String courseLink, int dueCount,
+                                   EmailContext context) {
         String oneClick = EmailLinks.oneClickUnsubscribe(unsubscribeLink);
-        send(to, templates.reviewReminder(link, unsubscribeLink, dueCount, context), oneClick == null
+        send(to, templates.reviewReminder(link, unsubscribeLink, courseLink, dueCount, context), oneClick == null
                 ? Map.of()
                 : Map.of(LIST_UNSUBSCRIBE, "<" + oneClick + ">", LIST_UNSUBSCRIBE_POST, ONE_CLICK));
     }

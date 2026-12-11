@@ -115,10 +115,20 @@ public class EmailTemplates {
      */
     public RenderedEmail reviewReminder(String reviewsLink, String unsubscribeLink, int dueCount,
                                         EmailContext context) {
+        return reviewReminder(reviewsLink, unsubscribeLink, null, dueCount, context);
+    }
+
+    /**
+     * Story #147 : avec la leçon en cours à reprendre ({@code {4}} du texte = paragraphe
+     * {@code email.reviewReminder.resume}) ; null = aucun paragraphe.
+     */
+    public RenderedEmail reviewReminder(String reviewsLink, String unsubscribeLink, String courseLink, int dueCount,
+                                        EmailContext context) {
         String[] links = reviewReminderLinks(reviewsLink);
+        String resume = courseLink == null ? "" : text("email.reviewReminder.resume", context, courseLink);
         return new RenderedEmail(text("email.reviewReminder.subject", context, dueCount),
                 text("email.reviewReminder.body", context, dueCount, links[0], links[1],
-                        unsubscribeLink == null ? links[1] : unsubscribeLink));
+                        unsubscribeLink == null ? links[1] : unsubscribeLink, resume));
     }
 
     /**

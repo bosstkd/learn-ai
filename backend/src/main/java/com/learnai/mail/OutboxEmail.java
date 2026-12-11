@@ -54,6 +54,9 @@ public class OutboxEmail {
     /** Story #146 : page de désinscription d'un rappel, chiffrée (données associées = {@code _id|unsubscribe}). */
     private String sealedUnsubscribeLink;
 
+    /** Story #147 : leçon en cours d'un rappel, chiffrée (données associées = {@code _id|course}). */
+    private String sealedCourseLink;
+
     protected OutboxEmail() {
     }
 
@@ -70,6 +73,7 @@ public class OutboxEmail {
         this.count = email.count();
         this.sealedUnsubscribeLink = email.unsubscribeLink() == null ? null
                 : sealer.seal(email.unsubscribeLink(), id + "|unsubscribe");
+        this.sealedCourseLink = email.courseLink() == null ? null : sealer.seal(email.courseLink(), id + "|course");
     }
 
     /** Langue, fuseau et date d'expiration du texte (email mis en file avant la story #117 : anglais, UTC). */
@@ -105,6 +109,15 @@ public class OutboxEmail {
     /** Story #146 : page de désinscription en clair (null : autre type, ou rappel mis en file avant #146). */
     String unsubscribeLink(LinkSealer sealer) {
         return sealedUnsubscribeLink == null ? null : sealer.open(sealedUnsubscribeLink, id + "|unsubscribe");
+    }
+
+    /** Story #147 : leçon à reprendre en clair (null : autre type, aucune leçon en cours, ou mis en file avant). */
+    String courseLink(LinkSealer sealer) {
+        return sealedCourseLink == null ? null : sealer.open(sealedCourseLink, id + "|course");
+    }
+
+    public String getSealedCourseLink() {
+        return sealedCourseLink;
     }
 
     public String getSealedUnsubscribeLink() {

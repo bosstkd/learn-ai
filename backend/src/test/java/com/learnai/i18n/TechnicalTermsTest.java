@@ -52,6 +52,9 @@ class TechnicalTermsTest {
         List<String> issues = new ArrayList<>();
         terms.issues(lessons).values().forEach(issues::addAll);
         assertThat(issues).isEmpty();
+        // Story #147 : termes partagés jugés employés dans un autre sens (non imposés), pour la relecture humaine.
+        terms.senseChecks(lessons).stream().filter(TechnicalTerms.SenseCheck::otherSense)
+                .forEach(c -> System.out.println("Shared term presumed used in another sense: " + c));
     }
 
     @Test
@@ -201,8 +204,8 @@ class TechnicalTermsTest {
         assertThat(shared.get("a")).isEmpty();
         assertThat(shared.get("b")).isEmpty();
         assertThat(shared.get("c")).containsExactly("course:c: first \"poids\" must be followed by (weights) "
-                + "(term annotated in bold in a, b; if this lesson uses it in another sense, add "
-                + "\"!c: poids = weights\" to i18n/glossary-fr.txt)");
+                + "(term annotated in bold in a, b; too little context to tell the senses apart; if this lesson uses "
+                + "it in another sense, add \"!c: poids = weights\" to i18n/glossary-fr.txt)");
         assertThat(shared.get("d")).isEmpty();
 
         // annoté dans UNE seule leçon : la règle ne vaut que pour elle
@@ -275,5 +278,83 @@ class TechnicalTermsTest {
         TechnicalTerms terms = TechnicalTerms.parse("!statistique = statistic\n");
         assertThat(terms.excluded()).hasSize(1);
         assertThat(terms.lessonExclusions()).isEmpty();
+    }
+
+    // Story #147 : détection automatique du sens d'un terme partagé
+
+    private static final String NEURAL = "Each layer multiplies its input by learned weights, adds a bias and applies "
+            + "an activation; gradient descent updates the weights of the neural network during training to reduce "
+            + "the loss on every batch of examples.";
+    private static final String GYM = "At the gym, lift heavy weights slowly: barbells, dumbbells and kettlebells "
+            + "build muscle strength when athletes repeat exercises with good posture and rest between sets.";
+
+    private static Map<String, TechnicalTerms.Lesson> senseLessons(String frenchC, String englishC) {
+        return new TreeMap<>(Map.of(
+                "a", new TechnicalTerms.Lesson("# A\n\n## S\n\nLes **poids (weights)** sont appris.\n",
+                        "## S\n\n" + NEURAL + "\n"),
+                "b", new TechnicalTerms.Lesson("# B\n\n## S\n\nDes **poids (weights)** partagés.\n",
+                        "## S\n\n" + NEURAL.replace("Each layer", "A dense layer") + "\n"),
+                "c", new TechnicalTerms.Lesson(frenchC, "## S\n\n" + englishC + "\n")));
+    }
+
+    @Test
+    void aSharedTermUsedInAnotherSenseIsDetectedWithoutAManualExclusion() {
+        String plain = "# C\n\n## S\n\nSoulever des poids lourds.\n";
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons(plain, GYM);
+        assertThat(SAMPLE.issues(lessons).get("c")).isEmpty();
+        List<TechnicalTerms.SenseCheck> checks = SAMPLE.senseChecks(lessons);
+        assertThat(checks).singleElement().satisfies(c -> {
+            assertThat(c.courseId()).isEqualTo("c");
+            assertThat(c.english()).isEqualTo("weights");
+            assertThat(c.annotatedIn()).containsExactly("a", "b");
+            assertThat(c.comparable()).isTrue();
+            assertThat(c.similarity()).isLessThan(TechnicalTerms.MIN_SENSE_SIMILARITY);
+            assertThat(c.otherSense()).isTrue();
+        });
+    }
+
+    @Test
+    void aSharedTermUsedInTheSameSenseIsStillRequired() {
+        String plain = "# C\n\n## S\n\nLes poids changent.\n";
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons(plain,
+                NEURAL.replace("Each layer", "A convolutional layer"));
+        assertThat(SAMPLE.issues(lessons).get("c")).singleElement().asString()
+                .contains("must be followed by (weights)").contains("context similarity")
+                .contains("same sense presumed").contains("!c: poids = weights");
+        assertThat(SAMPLE.senseChecks(lessons)).singleElement()
+                .satisfies(c -> assertThat(c.otherSense()).isFalse());
+    }
+
+    @Test
+    void theTranslatorCitingTheEnglishTermOverridesTheContextHeuristic() {
+        // Contexte anglais différent, mais la leçon française cite « (weights) » : même sens, règle appliquée.
+        String cited = "# C\n\n## S\n\nSoulever des poids. Les poids (weights) reviennent.\n";
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons(cited, GYM);
+        assertThat(SAMPLE.senseChecks(lessons)).singleElement().satisfies(c -> {
+            assertThat(c.annotatedHere()).isTrue();
+            assertThat(c.otherSense()).isFalse();
+        });
+        assertThat(SAMPLE.issues(lessons).get("c")).isNotEmpty();
+    }
+
+    @Test
+    void aManualLessonExclusionStillWinsAndIsCountedAsUsed() {
+        TechnicalTerms terms = TechnicalTerms.parse("""
+                classe = class
+                !c: poids = weights
+                """);
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons("# C\n\n## S\n\nLes poids changent.\n",
+                NEURAL.replace("Each layer", "A convolutional layer"));
+        assertThat(terms.issues(lessons).values().stream().flatMap(List::stream)).isEmpty();
+        assertThat(terms.senseChecks(lessons)).isEmpty(); // exclusion manuelle : aucun contrôle de sens
+    }
+
+    @Test
+    void theContextSimilarityComparesTheWordsAroundTheTerm() {
+        assertThat(TechnicalTerms.contextSimilarity("weights", NEURAL, NEURAL)).isCloseTo(1.0,
+                org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(TechnicalTerms.contextSimilarity("weights", NEURAL, GYM)).isLessThan(
+                TechnicalTerms.MIN_SENSE_SIMILARITY);
+        assertThat(TechnicalTerms.contextSimilarity("weights", "no such term here", NEURAL)).isZero();
     }
 }

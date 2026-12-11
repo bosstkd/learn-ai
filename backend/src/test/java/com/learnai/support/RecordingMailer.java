@@ -86,7 +86,7 @@ public class RecordingMailer implements VerificationMailer {
 
     /** Story #32 : rappel de révision envoyé (lien de révision, cartes dues, langue/fuseau). */
     public record Reminder(String to, String link, int dueCount, com.learnai.mail.EmailContext context,
-                           String unsubscribeLink) {
+                           String unsubscribeLink, String courseLink) {
 
         /** Story #146 : jeton du lien de désinscription (jusqu'au « & »). */
         public String unsubscribeToken() {
@@ -105,11 +105,17 @@ public class RecordingMailer implements VerificationMailer {
     @Override
     public synchronized void sendReviewReminder(String to, String link, String unsubscribeLink, int dueCount,
                                                 com.learnai.mail.EmailContext context) {
+        sendReviewReminder(to, link, unsubscribeLink, null, dueCount, context);
+    }
+
+    @Override
+    public synchronized void sendReviewReminder(String to, String link, String unsubscribeLink, String courseLink,
+                                                int dueCount, com.learnai.mail.EmailContext context) {
         if (failNext) {
             failNext = false;
             throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
         }
-        reminders.add(new Reminder(to, link, dueCount, context, unsubscribeLink));
+        reminders.add(new Reminder(to, link, dueCount, context, unsubscribeLink, courseLink));
         contexts.put(to, context);
     }
 
