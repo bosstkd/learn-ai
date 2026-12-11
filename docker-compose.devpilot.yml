@@ -174,8 +174,8 @@ services:
   sandbox:
     # Story #61 : bac à sable d'exécution Python des exercices de code. AUCUN réseau joignable (seul membre du réseau
     # interne sandbox-isolated) : il échange avec le backend par une file de fichiers sur le volume nommé
-    # sandbox-queue. Système de fichiers en lecture seule, /tmp en mémoire, aucune capacité hors celles qui servent à
-    # lancer chaque exécution sous l'utilisateur nobody (65534) ; nombre de processus, mémoire et CPU bornés.
+    # sandbox-queue. Système de fichiers en lecture seule, /tmp en mémoire, AUCUNE capacité, utilisateur non root ;
+    # nombre de processus, mémoire et CPU bornés.
     build:
       context: ./sandbox
       args:
@@ -186,12 +186,9 @@ services:
       - /tmp:size=64m,mode=1777
     cap_drop:
       - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - KILL
-      - SETGID
-      - SETUID
+    # Aucune capacité ajoutée (cap_add refusé) : le serveur et chaque exécution tournent sous l'utilisateur 1001
+    # (non root, celui qui possède la file partagée avec le backend).
+    user: "1001:1001"
     security_opt:
       - no-new-privileges:true
     pids_limit: 64

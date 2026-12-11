@@ -301,8 +301,7 @@ def main(argv=None):
     if args.workers < 1:
         parser.error("--workers must be at least 1")
     if os.geteuid() != 0:
-        print("sandbox: WARNING not started as root, exercises run with the server's own user", file=sys.stderr,
-              flush=True)
+        print("sandbox: running without privileges, exercises run with the server's own user", flush=True)
     print(f"sandbox: serving {args.dir} with {args.workers} workers", flush=True)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())

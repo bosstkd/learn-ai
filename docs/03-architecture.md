@@ -377,8 +377,8 @@ Isolation, en couches :
 
 | Couche | Mesure |
 |---|---|
-| Conteneur | Seul membre d'un réseau Docker `internal` (aucune sortie, ni Internet, ni backend, ni MongoDB) ; système de fichiers en lecture seule, `/tmp` en mémoire (64 Mo) ; `cap_drop: ALL` + seulement CHOWN, DAC_OVERRIDE, KILL, SETUID, SETGID (pour lancer chaque exécution sous `nobody`) ; `no-new-privileges` ; 64 processus, 1 Go, 1 CPU |
-| Processus | Un processus jetable par exécution, sous `nobody` (65534), dossier de travail temporaire vide, environnement vidé, nouvelle session ; tout le groupe est tué au-delà du délai |
+| Conteneur | Seul membre d'un réseau Docker `internal` (aucune sortie, ni Internet, ni backend, ni MongoDB) ; système de fichiers en lecture seule, `/tmp` en mémoire (64 Mo) ; `cap_drop: ALL` sans aucune capacité ajoutée, utilisateur non root `1001:1001` (serveur et exécutions) ; `no-new-privileges` ; 64 processus, 1 Go, 1 CPU |
+| Processus | Un processus jetable par exécution, sous l’utilisateur non root du conteneur (1001 ; `nobody` 65534 seulement si le serveur est lancé root), dossier de travail temporaire vide, environnement vidé, nouvelle session ; tout le groupe est tué au-delà du délai |
 | Noyau (`setrlimit`) | CPU = délai + 1 s, mémoire 512 Mo, fichiers de 1 Mo au plus, 32 descripteurs, AUCUN nouveau processus ni fil |
 | Interpréteur (crochet d'audit PEP 578, `harness.py`) | Installé avant le code de l'apprenant, inaccessible ensuite (aucune référence atteignable, introspection des cadres et du ramasse-miettes refusée, uniquement des valeurs immuables) : refuse sockets, processus (`system`, `exec`, `spawn`, `fork`, `kill`), `ctypes`, tout import d'un module non préchargé, tout fichier hors du dossier de travail (lecture comprise) |
 

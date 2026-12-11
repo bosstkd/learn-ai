@@ -31,7 +31,8 @@ describe('Story #61 : bac à sable des exercices de code', () => {
       // durcissement
       assert.equal(sandbox.read_only, true)
       assert.deepEqual(sandbox.cap_drop, ['ALL'])
-      assert.deepEqual([...sandbox.cap_add].sort(), ['CHOWN', 'DAC_OVERRIDE', 'KILL', 'SETGID', 'SETUID'])
+      assert.equal(sandbox.cap_add, undefined, 'aucune capacité ajoutée (refusé par DevPilot)')
+      assert.equal(String(sandbox.user), '1001:1001', 'utilisateur non root')
       assert.ok(sandbox.security_opt.includes('no-new-privileges:true'))
       assert.ok(sandbox.pids_limit > 0 && sandbox.pids_limit <= 128)
       assert.ok(sandbox.mem_limit)
@@ -56,6 +57,7 @@ describe('Story #61 : bac à sable des exercices de code', () => {
     assert.match(dockerfile, /COPY --from=build /)
     assert.match(dockerfile, /^HEALTHCHECK .*\n.*--healthcheck/m)
     assert.match(dockerfile, /chown 1001:1001 \/var\/lib\/learnai-sandbox/)
+    assert.match(dockerfile, /^USER 1001:1001$/m)
     assert.match(read('sandbox/.dockerignore'), /__pycache__/)
     for (const file of ['harness.py', 'sandbox_server.py', 'tests/test_sandbox.py']) assert.ok(existsSync(join(ROOT, 'sandbox', file)), file)
   })
