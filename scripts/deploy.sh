@@ -19,6 +19,9 @@
 #   (ACCEPTANCE_ACCOUNT_EMAIL + ACCEPTANCE_ACCOUNT_PASSWORD ou _PASSWORD_FILE, dans l'environnement ou dans ENV_FILE,
 #   défaut .env) : sinon ATTENTION (la recette de livraison ne pourra pas se connecter) ; avec
 #   --require-acceptance-account, refus (code 4, rien n'est démarré).
+#   Story #46 : AVANT toute commande Docker, les tests Java et Vitest doivent passer (scripts/pre-build-tests.sh ;
+#   PRE_BUILD_TESTS remplace la commande, tests) : sinon code 5, aucune image construite, rien n'est démarré.
+#   --skip-tests (ou DEPLOY_SKIP_TESTS=1) : tests déjà passés ailleurs (CI) ; ATTENTION affichée.
 #   COMPOSE_FILE (défaut docker-compose.yml), arguments supplémentaires transmis à « docker compose up ».
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,6 +30,7 @@ DOCKER="${DOCKER:-docker}"
 UPGRADE="${MONGO_AUTO_UPGRADE:-1}"
 PUBLIC=0
 REQUIRE_ACCEPTANCE=0
+SKIP_TESTS="${DEPLOY_SKIP_TESTS:-0}"
 ENV_FILE="${ENV_FILE:-$ROOT/.env}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -34,6 +38,7 @@ while [ $# -gt 0 ]; do
     --no-upgrade-mongo) UPGRADE=0; shift ;;
     --public) PUBLIC=1; shift ;;
     --require-acceptance-account) REQUIRE_ACCEPTANCE=1; shift ;;
+    --skip-tests) SKIP_TESTS=1; shift ;;
     *) break ;;
   esac
 done
@@ -78,6 +83,17 @@ if [ "$PUBLIC" != "1" ]; then
   else
     echo "deploy: ATTENTION : aucun compte de recette déclaré (ACCEPTANCE_ACCOUNT_EMAIL et ACCEPTANCE_ACCOUNT_PASSWORD"
     echo "deploy: dans $ENV_FILE) : la recette de livraison (scripts/delivery-acceptance.sh) ne pourra pas se connecter."
+  fi
+fi
+# Story #46 : tests Java et Vitest avant la construction des images (même règle que la CI).
+if [ "$SKIP_TESTS" = "1" ]; then
+  echo "deploy: ATTENTION : tests avant construction des images SAUTÉS (--skip-tests / DEPLOY_SKIP_TESTS=1)."
+else
+  echo "deploy: tests Java et Vitest avant la construction des images"
+  if ! ${PRE_BUILD_TESTS:-bash "$ROOT/scripts/pre-build-tests.sh"}; then
+    echo "deploy: tests en échec : aucune image construite, rien n'a été démarré (corriger, ou --skip-tests si" >&2
+    echo "deploy: les mêmes tests sont déjà passés en CI pour cette version)." >&2
+    exit 5
   fi
 fi
 IMAGE="$(sh "$ROOT/scripts/mongo-image.sh")"

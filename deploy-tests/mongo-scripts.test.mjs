@@ -46,7 +46,7 @@ function withBox(fn) {
   const run = (name, env = {}, args = []) => {
     const r = spawnSync('bash', [script(name), ...args], {
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, DOCKER: docker, FAKE_LOG: log, MONGO_UPGRADE_WAIT_TRIES: '2', ...env }
+      env: { PATH: process.env.PATH, DOCKER: docker, FAKE_LOG: log, MONGO_UPGRADE_WAIT_TRIES: '2', PRE_BUILD_TESTS: 'true', ...env }
     })
     return { ...r, calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] }
   }
