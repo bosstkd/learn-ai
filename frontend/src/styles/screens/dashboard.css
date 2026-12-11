@@ -10,3 +10,6 @@
 .dashboard-next { margin-top: var(--space-4); }
 .dashboard-next-text { margin: 0 0 var(--space-3); }
 .dashboard-next-later { margin: var(--space-3) 0 0; }
+/* Story #48 : carte du quiz de rappel hebdomadaire */
+.dashboard-weekly { margin-top: var(--space-4); }
+.dashboard-weekly .dashboard-figure { margin: 0 0 var(--space-2); }

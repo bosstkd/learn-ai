@@ -48,5 +48,16 @@
   "dashboard.flashcards.start": "Start reviewing",
   "dashboard.examReviews.one": "{count} exam is due for review on the roadmap.",
   "dashboard.examReviews.other": "{count} exams are due for review on the roadmap.",
-  "dashboard.openGlossary": "Open the glossary"
+  "dashboard.openGlossary": "Open the glossary",
+  "dashboard.weeklyQuiz.title": "Weekly recall quiz",
+  "dashboard.weeklyQuiz.locked": "Once you have validated {min} modules, a short quiz mixing them is offered every week. Modules validated so far: {validated}.",
+  "dashboard.weeklyQuiz.available": "{count} questions from your validated modules are waiting for you this week.",
+  "dashboard.weeklyQuiz.inProgress": "You have answered {answered} of {total} questions this week.",
+  "dashboard.weeklyQuiz.start": "Take this week's quiz",
+  "dashboard.weeklyQuiz.resume": "Finish the quiz",
+  "dashboard.weeklyQuiz.done": "This week's score: {score}",
+  "dashboard.weeklyQuiz.toReview.one": "{count} module is back in your flashcard reviews.",
+  "dashboard.weeklyQuiz.toReview.other": "{count} modules are back in your flashcard reviews.",
+  "dashboard.weeklyQuiz.results": "See the results",
+  "dashboard.weeklyQuiz.next": "Next quiz from {date}."
 }

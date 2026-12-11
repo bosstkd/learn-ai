@@ -107,5 +107,20 @@
   "reviews.elapsed": "{minutes} min {seconds} s",
   "reviews.elapsedSeconds": "{seconds} s",
   "exam.score": "{outcome} — {correct}/{total} ({score})",
-  "reviews.glossaryCard": "Terme du glossaire"
+  "reviews.glossaryCard": "Terme du glossaire",
+  "weeklyQuiz.title": "Quiz de rappel de la semaine",
+  "weeklyQuiz.intro": "Une fois par semaine, cinq questions de modules déjà validés : vous les remémorer garde les bases vivantes pendant que vous avancez.",
+  "weeklyQuiz.rule": "Un module noté sous {threshold} retourne dans vos révisions de flashcards.",
+  "weeklyQuiz.loading": "Chargement du quiz de la semaine…",
+  "weeklyQuiz.progress": "Répondu : {answered} sur {total}.",
+  "weeklyQuiz.from": "Module :",
+  "weeklyQuiz.summary": "Votre score de la semaine : {correct} sur {total} ({score}).",
+  "weeklyQuiz.moduleScore": "{correct} sur {total} ({score})",
+  "weeklyQuiz.moduleOk": "Bien retenu.",
+  "weeklyQuiz.moduleReview.one": "Sous {threshold} : {count} flashcard est de nouveau à réviser aujourd'hui.",
+  "weeklyQuiz.moduleReview.other": "Sous {threshold} : {count} flashcards sont de nouveau à réviser aujourd'hui.",
+  "weeklyQuiz.moduleReviewNew": "Sous {threshold} : révisez ses flashcards.",
+  "weeklyQuiz.reviewCards": "Réviser mes flashcards",
+  "weeklyQuiz.next": "Prochain quiz à partir du {date}.",
+  "weeklyQuiz.backToDashboard": "Retour au tableau de bord"
 }

@@ -48,5 +48,16 @@
   "dashboard.flashcards.start": "Commencer la révision",
   "dashboard.examReviews.one": "{count} examen est à repasser sur le parcours.",
   "dashboard.examReviews.other": "{count} examens sont à repasser sur le parcours.",
-  "dashboard.openGlossary": "Ouvrir le glossaire"
+  "dashboard.openGlossary": "Ouvrir le glossaire",
+  "dashboard.weeklyQuiz.title": "Quiz de rappel de la semaine",
+  "dashboard.weeklyQuiz.locked": "Dès que vous aurez validé {min} modules, un court quiz qui les mélange vous sera proposé chaque semaine. Modules validés : {validated}.",
+  "dashboard.weeklyQuiz.available": "{count} questions de vos modules validés vous attendent cette semaine.",
+  "dashboard.weeklyQuiz.inProgress": "Vous avez répondu à {answered} questions sur {total} cette semaine.",
+  "dashboard.weeklyQuiz.start": "Faire le quiz de la semaine",
+  "dashboard.weeklyQuiz.resume": "Terminer le quiz",
+  "dashboard.weeklyQuiz.done": "Score de la semaine : {score}",
+  "dashboard.weeklyQuiz.toReview.one": "{count} module est de retour dans vos révisions de flashcards.",
+  "dashboard.weeklyQuiz.toReview.other": "{count} modules sont de retour dans vos révisions de flashcards.",
+  "dashboard.weeklyQuiz.results": "Voir les résultats",
+  "dashboard.weeklyQuiz.next": "Prochain quiz à partir du {date}."
 }

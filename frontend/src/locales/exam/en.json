@@ -107,5 +107,20 @@
   "reviews.elapsed": "{minutes} min {seconds} s",
   "reviews.elapsedSeconds": "{seconds} s",
   "exam.score": "{outcome} — {correct}/{total} ({score})",
-  "reviews.glossaryCard": "Glossary term"
+  "reviews.glossaryCard": "Glossary term",
+  "weeklyQuiz.title": "This week's recall quiz",
+  "weeklyQuiz.intro": "Once a week, five questions from modules you have already validated: recalling them keeps the basics fresh while you move on.",
+  "weeklyQuiz.rule": "A module scored below {threshold} goes back into your flashcard reviews.",
+  "weeklyQuiz.loading": "Loading this week's quiz…",
+  "weeklyQuiz.progress": "Answered: {answered} of {total}.",
+  "weeklyQuiz.from": "Module:",
+  "weeklyQuiz.summary": "Your score this week: {correct} of {total} ({score}).",
+  "weeklyQuiz.moduleScore": "{correct} of {total} ({score})",
+  "weeklyQuiz.moduleOk": "Well remembered.",
+  "weeklyQuiz.moduleReview.one": "Below {threshold}: {count} flashcard is due again today.",
+  "weeklyQuiz.moduleReview.other": "Below {threshold}: {count} flashcards are due again today.",
+  "weeklyQuiz.moduleReviewNew": "Below {threshold}: review its flashcards.",
+  "weeklyQuiz.reviewCards": "Review my flashcards",
+  "weeklyQuiz.next": "Next quiz from {date}.",
+  "weeklyQuiz.backToDashboard": "Back to the dashboard"
 }

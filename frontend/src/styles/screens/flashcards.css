@@ -32,3 +32,5 @@
 /* Story #140 : quiz de révision mixte (questions alternées des cours validés). */
 .review-quiz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
 .review-quiz-item > .hint { margin: 0 0 var(--space-2); }
+/* Story #48 : bilan du quiz hebdomadaire, un module par ligne */
+.weekly-quiz-modules { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }

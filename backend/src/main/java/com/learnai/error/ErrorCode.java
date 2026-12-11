@@ -137,6 +137,8 @@ public enum ErrorCode {
     REVIEW_QUIZ_EMPTY("Validate a course to practise with the mixed review quiz."),
     REVIEW_QUIZ_QUESTION_NOT_FOUND("This quiz question is not part of your reviews."),
     REVIEW_QUIZ_INVALID_ANSWER("Invalid quiz answer."),
+    WEEKLY_QUIZ_LOCKED("Validate at least {min} modules to unlock the weekly review quiz."),
+    WEEKLY_QUIZ_STALE("This week's quiz has changed, please reload it."),
 
     // --- Rappel de fin de section
     RECALL_QUESTION_NOT_FOUND("No recall question for this section."),

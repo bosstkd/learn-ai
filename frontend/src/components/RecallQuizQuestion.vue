@@ -73,7 +73,7 @@
 <script setup>
 // Question du mini-quiz (story #28) : envoyée seule dès que l'apprenant la valide (POST .../recall), corrigée
 // tout de suite par le serveur (réponse enregistrée + répétition espacée). 409 => `stale` : le quiz parent recharge.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import * as api from '../services/api'
 import InlineText from './InlineText.vue'
 import ContentFallbackNotice from './ContentFallbackNotice.vue'
@@ -95,12 +95,15 @@ const props = defineProps({
   correction: { type: Object, default: null },
   correctionLocalization: { type: Object, default: null },
   // Story #140 : envoi de la réponse remplacé (quiz de révision mixte) : (questionId, answer) => Promise<résultat>
-  submitAnswer: { type: Function, default: null }
+  submitAnswer: { type: Function, default: null },
+  // Story #48 : correction déjà enregistrée côté serveur (quiz hebdomadaire rechargé) : question affichée corrigée
+  initialResult: { type: Object, default: null }
 })
 const emit = defineEmits(['answered', 'stale'])
 
 const answer = ref('')
-const result = ref(null)
+const result = ref(props.initialResult)
+watch(() => props.initialResult, (value) => { if (value) result.value = value })
 const busy = ref(false)
 const error = ref('')
 

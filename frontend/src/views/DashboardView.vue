@@ -1,5 +1,6 @@
 <!-- Story #122 : tableau de bord sur la charte (UiCard, UiAlert, UiButton ; styles/screens/dashboard.css).
-     Story #44 : action principale (revisions du jour sinon prochaine lecon) + modules valides. -->
+     Story #44 : action principale (revisions du jour sinon prochaine lecon) + modules valides.
+     Story #48 : carte du quiz de rappel hebdomadaire. -->
 <template>
   <section class="dashboard">
     <h1 data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
@@ -32,6 +33,28 @@
           {{ t('dashboard.next.lessonAfter') }}
           <RouterLink :to="dashboardActionRoute(laterLesson)" class="course-link" lang="en" data-test="dashboard-next-lesson-link">{{ laterLesson.courseTitle }}</RouterLink>
         </p>
+      </UiCard>
+
+      <UiCard v-if="weekly" :title="t('dashboard.weeklyQuiz.title')" :level="2" :tone="weekly.state === 'AVAILABLE' || weekly.state === 'IN_PROGRESS' ? 'primary' : 'default'" class="dashboard-weekly" data-test="dashboard-weekly-quiz" :data-state="weekly.state">
+        <p v-if="weekly.state === 'LOCKED'" class="hint" data-test="dashboard-weekly-locked">
+          {{ t('dashboard.weeklyQuiz.locked', { min: weekly.minModules, validated: weekly.validatedModules }) }}
+        </p>
+        <template v-else-if="weekly.state === 'COMPLETED'">
+          <p class="dashboard-figure" data-test="dashboard-weekly-score">{{ t('dashboard.weeklyQuiz.done', { score: formatPercent(weekly.scorePercent) }) }}</p>
+          <p v-if="weekly.modulesToReview > 0" class="hint" data-test="dashboard-weekly-review">{{ tn('dashboard.weeklyQuiz.toReview', weekly.modulesToReview) }}</p>
+          <p class="hint" data-test="dashboard-weekly-next">{{ t('dashboard.weeklyQuiz.next', { date: calendarDayLabel(weekly.nextWeekStart) }) }}</p>
+          <RouterLink :to="{ name: 'weekly-quiz' }" class="course-link" data-test="dashboard-weekly-results">{{ t('dashboard.weeklyQuiz.results') }}</RouterLink>
+        </template>
+        <template v-else>
+          <p data-test="dashboard-weekly-text">
+            {{ weekly.state === 'IN_PROGRESS'
+              ? t('dashboard.weeklyQuiz.inProgress', { answered: weekly.answered, total: weekly.total })
+              : t('dashboard.weeklyQuiz.available', { count: weekly.total }) }}
+          </p>
+          <RouterLink :to="{ name: 'weekly-quiz' }" class="continue-button" data-test="dashboard-start-weekly-quiz">
+            {{ weekly.state === 'IN_PROGRESS' ? t('dashboard.weeklyQuiz.resume') : t('dashboard.weeklyQuiz.start') }}
+          </RouterLink>
+        </template>
       </UiCard>
 
       <div class="dashboard-grid">
@@ -142,6 +165,8 @@ const courses = computed(() => dashboard.value?.courses ?? null)
 const exams = computed(() => dashboard.value?.exams ?? null)
 const streak = computed(() => dashboard.value?.streak ?? null)
 const modules = computed(() => dashboard.value?.modules ?? null)
+// Story #48 : quiz de rappel hebdomadaire (LOCKED | AVAILABLE | IN_PROGRESS | COMPLETED)
+const weekly = computed(() => dashboard.value?.weeklyQuiz ?? null)
 // Story #44 : action principale = revisions du jour si elles existent, sinon prochaine lecon.
 const primary = computed(() => dashboard.value?.primaryAction ?? null)
 // Lecon proposee en second quand l'action principale est une revision.

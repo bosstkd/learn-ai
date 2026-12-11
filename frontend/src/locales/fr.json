@@ -219,5 +219,7 @@
   "ui.badge.remove": "Retirer",
   "ui.nav.error": "(à vérifier)",
   "errors.REVIEW_REMINDER_UNSUBSCRIBE_INVALID": "Ce lien de désinscription n'est pas valide. Désactivez les rappels depuis votre profil.",
-  "success.REVIEW_REMINDERS_UNSUBSCRIBED": "Vous ne recevrez plus de rappels de révision."
+  "success.REVIEW_REMINDERS_UNSUBSCRIBED": "Vous ne recevrez plus de rappels de révision.",
+  "errors.WEEKLY_QUIZ_LOCKED": "Validez au moins {min} modules pour débloquer le quiz de révision hebdomadaire.",
+  "errors.WEEKLY_QUIZ_STALE": "Le quiz de la semaine a changé, rechargez-le."
 }

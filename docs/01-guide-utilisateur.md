@@ -133,6 +133,7 @@ Viennent ensuite cinq cadres :
 3. **Average exam score** : la moyenne des scores de toutes vos tentatives d'examen sur cette roadmap (réussies ou non), le nombre de tentatives et de réussites, et la moyenne de vos meilleurs scores par cours. Tant que vous n'avez passé aucun examen : **No exam taken yet.**
 4. **Learning streak** : votre série de jours d'apprentissage consécutifs, la plus longue série atteinte et les 7 derniers jours (pastille verte = jour actif). Une journée compte dès que vous lisez une section de cours, passez un examen, révisez une flashcard ou répondez à (ou passez) un quiz de fin de section. Si vous n'avez encore rien fait aujourd'hui, la série d'hier reste en cours jusqu'à minuit : le message **Learn something today to keep your streak going.** vous le rappelle. Les jours suivent le fuseau horaire de votre navigateur. Si votre activité d'avant la mise en place de ce suivi a été reconstituée à partir d'informations incomplètes, le message **Your activity up to … was rebuilt from incomplete records: some earlier days may be missing.** vous prévient que vos anciennes séries peuvent paraître plus courtes qu'en réalité.
 5. **Cards to review** : le nombre de flashcards à réviser aujourd'hui, avec le bouton **Start reviewing**, et le rappel des examens à repasser (révision espacée) s'il y en a.
+6. **Weekly recall quiz** : le quiz de rappel de la semaine (voir « Le quiz de rappel de la semaine »). Tant que vous avez validé moins de 2 modules, l'encadré indique combien il en faut ; ensuite il propose **Take this week's quiz** (puis **Finish the quiz** si vous l'avez commencé), et une fois le quiz fait, votre score de la semaine, le nombre de modules remis en révision et la date du prochain quiz.
 
 Les chiffres sont recalculés à chaque affichage de la page.
 
@@ -323,6 +324,18 @@ Dès qu'un cours est validé, l'encadré des flashcards de la roadmap propose le
 3. Une fois toutes les questions répondues, votre score s'affiche ; **New quiz** tire de nouvelles questions.
 
 Ce quiz est un entraînement : il ne compte ni pour vos examens ni pour vos flashcards, mais une réponse compte comme un jour d'apprentissage dans votre série. Si vous changez la langue de l'interface pendant le quiz, les questions et les corrections sont réaffichées dans la nouvelle langue sans perdre vos réponses. Sans cours validé, la page vous invite d'abord à réussir l'examen d'un cours.
+
+## Le quiz de rappel de la semaine
+
+Une fois par semaine, le tableau de bord vous propose un court quiz qui mélange des notions des modules que vous avez déjà validés, pour ne pas oublier les bases en avançant dans la roadmap. Il apparaît dès que vous avez validé au moins 2 modules (un module est validé quand tous ses cours le sont, par examen ou par le questionnaire de positionnement).
+
+1. Sur le tableau de bord, dans l'encadré **Weekly recall quiz**, cliquez sur **Take this week's quiz**.
+2. Le quiz contient 5 questions prises dans les examens des cours de vos modules validés, toujours d'au moins 2 modules différents. Le module et le cours d'origine sont indiqués au-dessus de chaque question.
+3. Répondez à chaque question puis cliquez sur **Check my answer** : la correction et l'explication s'affichent aussitôt. Chaque question ne se répond qu'une fois ; vous pouvez quitter la page et revenir plus tard dans la semaine, vos réponses sont conservées.
+4. Après la dernière question, le bilan affiche votre score et le score de chaque module. Un module noté **sous 60 %** retourne dans vos révisions : ses flashcards déjà révisées redeviennent à réviser dès aujourd'hui (elles repartent du début de la répétition espacée), et le bouton **Review my flashcards** vous y emmène. Un module à 60 % ou plus porte la mention **Well remembered.**
+5. Le quiz est le même toute la semaine. Un nouveau quiz est proposé chaque lundi (date affichée : **Next quiz from …**) ; un quiz non terminé à la fin de la semaine est simplement remplacé.
+
+Les semaines commencent le lundi, dans le fuseau horaire de votre compte. Chaque réponse compte comme un jour d'apprentissage ; le quiz ne compte pas pour vos examens. Si vous changez la langue de l'interface, les questions et les corrections se réaffichent dans la nouvelle langue sans rien perdre.
 
 ## Consulter le glossaire
 

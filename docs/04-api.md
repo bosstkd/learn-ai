@@ -440,7 +440,8 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
   "examReviewsDue": 1,
   "modules": { "validatedModules": 1, "totalModules": 6, "percent": 16 },
   "primaryAction": { "kind": "REVIEW_FLASHCARDS", "courseId": null, "courseTitle": null, "stepId": null, "section": null, "count": 12 },
-  "nextLesson": { "kind": "CONTINUE_COURSE", "courseId": "python-data-structures", "courseTitle": "Python data structures", "stepId": "python", "section": 2, "count": 0 }
+  "nextLesson": { "kind": "CONTINUE_COURSE", "courseId": "python-data-structures", "courseTitle": "Python data structures", "stepId": "python", "section": 2, "count": 0 },
+  "weeklyQuiz": { "state": "AVAILABLE", "weekStart": "2026-12-07", "nextWeekStart": "2026-12-14", "validatedModules": 2, "minModules": 2, "answered": 0, "total": 5, "scorePercent": null, "modulesToReview": 0 }
 }
 ```
 
@@ -451,6 +452,7 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
 - `modules` : modules (étapes) validés sur le total ; seules les étapes ayant au moins un cours comptent ; `percent` arrondi à l'entier inférieur.
 - `nextLesson` : prochaine leçon, toujours renseignée. `kind` = `CONTINUE_COURSE` (point de reprise `resume` de la roadmap, ou premier cours commencé avec une section ouverte ; `section` = section à rouvrir), `START_COURSE` (premier cours disponible dans l'ordre du parcours), `ROADMAP_COMPLETED` (tous les cours validés) ou `OPEN_ROADMAP` (aucune leçon ouvrable) ; `courseId`, `courseTitle`, `stepId`, `section` à `null` quand ils ne s'appliquent pas.
 - `primaryAction` : action principale proposée = révisions du jour d'abord : `REVIEW_FLASHCARDS` (`count` = cartes dues) si des flashcards sont dues, sinon `REVIEW_EXAM` (`count` = examens dus, `courseId`/`courseTitle` = examen dû le plus ancien) ; sinon égale à `nextLesson`.
+- `weeklyQuiz` : quiz de rappel de la semaine (voir `GET /api/reviews/weekly-quiz`) : `state` = `LOCKED` (moins de `minModules` modules validés), `AVAILABLE` (pas encore ouvert cette semaine, `total` = 5), `IN_PROGRESS` (`answered`/`total`) ou `COMPLETED` (`scorePercent`, `modulesToReview` = modules sous 60 % remis en révision) ; `weekStart` = lundi de la semaine en cours (fuseau de l'apprenant), `nextWeekStart` = lundi suivant. Aucun tirage ni écriture.
 
 ## Positionnement : paramètre roadmapId
 
@@ -999,6 +1001,39 @@ Corrige UNE question du quiz mixte. Corps : `{ "questionId": "python-basics:type
 | 200 | Correction | `{ "id": "python-basics:types", "courseId": "python-basics", "questionId": "types", "givenAnswer": "a", "correct": true, "expectedAnswer": "a", "expectedLabel": "…", "explanation": "…", "section": 2, "localization": {…} }` |
 | 400 | `questionId` absent, réponse vide, trop longue ou option inconnue | `{ "code": "REVIEW_QUIZ_INVALID_ANSWER", "errors": { "answer": "…" }, "fieldCodes": { "answer": "RECALL_ANSWER_REQUIRED" } }` |
 | 404 | Question inconnue ou d'un cours non validé | `{ "code": "REVIEW_QUIZ_QUESTION_NOT_FOUND", … }` |
+
+## GET /api/reviews/weekly-quiz
+
+Quiz de rappel HEBDOMADAIRE de l'apprenant connecté. Paramètre facultatif `roadmapId` (défaut = roadmap par défaut) ; en-tête facultatif `X-Time-Zone` (la semaine commence le lundi dans le fuseau de l'apprenant ; invalide => 400). Au premier appel de la semaine, 5 questions sont tirées dans les banques d'examen des cours des modules VALIDÉS (étapes dont tous les cours sont validés), d'au moins 2 modules différents (modules puis cours pris à tour de rôle, options mélangées) ; le tirage est ensuite figé jusqu'au lundi suivant (collection `weekly_quizzes`). Textes dans la langue du contenu ; les questions déjà répondues portent leur correction.
+
+```json
+{
+  "roadmapId": "ai-engineer", "weekStart": "2026-12-07", "nextWeekStart": "2026-12-14", "reviewThresholdPercent": 60,
+  "completed": false, "summary": null,
+  "questions": [
+    { "id": "python-basics:types", "stepId": "python", "stepTitle": "Python", "courseId": "python-basics", "courseTitle": "Python basics",
+      "question": { "id": "types", "prompt": "…", "options": [ { "id": "a", "label": "…" } ], "type": "CHOICE", "maxAnswerLength": null },
+      "correction": null }
+  ],
+  "localization": { … }
+}
+```
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Quiz de la semaine | ci-dessus ; `summary` renseigné quand `completed` (voir ci-dessous) |
+| 404 | Moins de 2 modules validés avec examen | `{ "code": "WEEKLY_QUIZ_LOCKED", "params": { "min": 2 }, … }` |
+
+## POST /api/reviews/weekly-quiz/answers
+
+Corrige UNE question du quiz de la semaine (paramètre `roadmapId` et en-tête `X-Time-Zone` comme ci-dessus). Corps : `{ "questionId": "python-basics:types", "answer": "a" }` (mêmes règles de réponse que le quiz mixte). Une question ne se répond qu'une fois : renvoyée de nouveau, la correction de la réponse ENREGISTRÉE est rendue sans rien écrire. Chaque première réponse compte pour le jour d'apprentissage. À la dernière réponse, le bilan est posé une seule fois : score par module ; un module STRICTEMENT sous 60 % voit ses flashcards remises en révision (états SM-2 de l'apprenant pour les cours du module dont l'échéance est future : dus aujourd'hui, répétitions et intervalle remis à 0, historique et facteur de facilité gardés ; cartes jamais révisées déjà dues). Cookie de session et jeton CSRF requis.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Correction | `{ "id", "courseId", "questionId", "givenAnswer", "correct", "expectedAnswer", "expectedLabel", "explanation", "section", "completed": true, "summary": { "correct": 2, "total": 5, "scorePercent": 40, "reviewThresholdPercent": 60, "modules": [ { "stepId": "python", "stepTitle": "Python", "correct": 0, "total": 3, "percent": 0, "needsReview": true, "requeuedCards": 4 } ] } }` |
+| 400 | `questionId` absent, réponse vide, trop longue ou option inconnue | `{ "code": "REVIEW_QUIZ_INVALID_ANSWER", … }` |
+| 404 | Question absente du quiz de la semaine | `{ "code": "REVIEW_QUIZ_QUESTION_NOT_FOUND", … }` |
+| 409 | Pas de quiz cette semaine (nouvelle semaine) ou question retirée de la banque | `{ "code": "WEEKLY_QUIZ_STALE", … }` : recharger le quiz |
 
 ## GET /api/glossary
 

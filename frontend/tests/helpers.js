@@ -298,6 +298,7 @@ export function sampleDashboard(overrides = {}) {
     modules: { validatedModules: 1, totalModules: 6, percent: 16 },
     primaryAction: { kind: 'REVIEW_FLASHCARDS', courseId: null, courseTitle: null, stepId: null, section: null, count: 4 },
     nextLesson: { kind: 'CONTINUE_COURSE', courseId: 'python-data-structures', courseTitle: 'Python data structures', stepId: 'python', section: 2, count: 0 },
+    weeklyQuiz: { state: 'LOCKED', weekStart: '2026-11-30', nextWeekStart: '2026-12-07', validatedModules: 1, minModules: 2, answered: 0, total: 0, scorePercent: null, modulesToReview: 0 },
     ...overrides
   }
 }

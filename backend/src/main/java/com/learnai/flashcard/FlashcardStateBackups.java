@@ -59,6 +59,19 @@ public class FlashcardStateBackups {
         }
     }
 
+    /**
+     * Story #48 : remplace la copie par {@code state} quel que soit son nombre de révisions (état remis en révision
+     * sans nouvelle révision : {@link #save} ne le recopierait pas) ; jamais d'exception.
+     */
+    public void replace(ReviewState state) {
+        try {
+            mongo.findAndReplace(Query.query(Criteria.where("_id").is(state.id())), state,
+                    FindAndReplaceOptions.options().upsert(), ReviewState.class, COLLECTION);
+        } catch (RuntimeException e) {
+            log.warn("Review state {} not backed up: {}", state.id(), e.toString());
+        }
+    }
+
     /** Supprime la copie de l'état {@code stateId}. */
     public void remove(String stateId) {
         mongo.remove(Query.query(Criteria.where("_id").is(stateId)), COLLECTION);

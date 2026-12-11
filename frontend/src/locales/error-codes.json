@@ -385,6 +385,14 @@
     "message" : "Invalid quiz answer.",
     "params" : [ ]
   }, {
+    "code" : "WEEKLY_QUIZ_LOCKED",
+    "message" : "Validate at least {min} modules to unlock the weekly review quiz.",
+    "params" : [ "min" ]
+  }, {
+    "code" : "WEEKLY_QUIZ_STALE",
+    "message" : "This week's quiz has changed, please reload it.",
+    "params" : [ ]
+  }, {
     "code" : "RECALL_QUESTION_NOT_FOUND",
     "message" : "No recall question for this section.",
     "params" : [ ]

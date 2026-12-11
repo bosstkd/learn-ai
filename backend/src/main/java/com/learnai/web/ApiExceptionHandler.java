@@ -192,7 +192,8 @@ public class ApiExceptionHandler {
             com.learnai.flashcard.ReviewSessionNotFoundException.class,
             com.learnai.recall.RecallQuestionNotFoundException.class,
             com.learnai.glossary.GlossaryTermNotFoundException.class,
-            com.learnai.quiz.QuizQuestionNotFoundException.class, com.learnai.quiz.EmptyReviewQuizException.class})
+            com.learnai.quiz.QuizQuestionNotFoundException.class, com.learnai.quiz.EmptyReviewQuizException.class,
+            com.learnai.quiz.WeeklyQuizLockedException.class})
     public ResponseEntity<ApiError> handleNotFound(CodedException e) {
         return respond(HttpStatus.NOT_FOUND, e);
     }
@@ -202,7 +203,8 @@ public class ApiExceptionHandler {
     /** 409 : tirage d'examen, question de rappel, carte ou élément d'administration plus à jour. */
     @ExceptionHandler({com.learnai.exam.StaleExamException.class, com.learnai.exam.StaleExamEditException.class,
             com.learnai.flashcard.FlashcardNotDueException.class,
-            com.learnai.recall.StaleRecallQuestionException.class})
+            com.learnai.recall.StaleRecallQuestionException.class,
+            com.learnai.quiz.WeeklyQuizStaleException.class})
     public ResponseEntity<ApiError> handleConflict(CodedException e) {
         return respond(HttpStatus.CONFLICT, e);
     }

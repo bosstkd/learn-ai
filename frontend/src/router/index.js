@@ -29,6 +29,7 @@ const ExamView = () => import('../views/ExamView.vue')
 const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
 const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
 const ReviewQuizView = () => import('../views/ReviewQuizView.vue')
+const WeeklyQuizView = () => import('../views/WeeklyQuizView.vue')
 // Story #142 : glossaire des termes techniques (API du glossaire, story #140).
 const GlossaryView = () => import('../views/GlossaryView.vue')
 const AdminView = () => import('../views/AdminView.vue')
@@ -76,6 +77,7 @@ export const routes = [
   // Révision du jour des flashcards (répétition espacée SM-2) de la roadmap choisie.
   { path: '/reviews', name: 'reviews', component: FlashcardReviewView, meta: { requiresAuth: true } },
   { path: '/reviews/quiz', name: 'review-quiz', component: ReviewQuizView, meta: { requiresAuth: true } },
+  { path: '/reviews/weekly', name: 'weekly-quiz', component: WeeklyQuizView, meta: { requiresAuth: true } },
   { path: '/glossary', name: 'glossary', component: GlossaryView, meta: { requiresAuth: true } },
   // Administration de la banque d'examen (story #102) : comptes administrateurs seulement (le serveur vérifie aussi).
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },

@@ -4,6 +4,7 @@ import com.learnai.activity.LearningActivity;
 import com.learnai.activity.LearningStreak;
 import com.learnai.exam.ExamStatistics;
 import com.learnai.flashcard.FlashcardRoadmapState;
+import com.learnai.quiz.WeeklyQuizService;
 import com.learnai.roadmap.LearnerReviews;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
@@ -21,7 +22,8 @@ import org.springframework.stereotype.Service;
  * ({@link LearningStreak#of}), les flashcards dues ({@link FlashcardRoadmapState}, 1 lecture) et les révisions
  * d'examen dues (1 lecture) ; ces deux dernières seulement si un cours est validé. Story #44 : modules validés,
  * action principale (révisions du jour sinon prochaine leçon) et prochaine leçon, calculés par {@link DashboardPlan}
- * (pur, sans lecture supplémentaire).
+ * (pur, sans lecture supplémentaire). Story #48 : état du quiz hebdomadaire (1 lecture si au moins 2 modules
+ * validés).
  */
 @Service
 public class DashboardService {
@@ -32,11 +34,13 @@ public class DashboardService {
     private final FlashcardRoadmapState flashcards;
     private final LearnerReviews reviews;
     private final LearnerTimeZones zones;
+    private final WeeklyQuizService weeklyQuiz;
     private final Clock clock;
 
     public DashboardService(RoadmapService roadmaps, ExamStatistics exams, LearningActivity activity,
                             FlashcardRoadmapState flashcards, LearnerReviews reviews, LearnerTimeZones zones,
-                            Clock clock) {
+                            WeeklyQuizService weeklyQuiz, Clock clock) {
+        this.weeklyQuiz = weeklyQuiz;
         this.roadmaps = roadmaps;
         this.exams = exams;
         this.activity = activity;
@@ -71,6 +75,6 @@ public class DashboardService {
                 examReviews.isEmpty() ? null : examReviews.get(0), nextLesson);
         return new Dashboard(roadmap.id(), roadmap.title(), roadmap.progress(), exams.summary(userId, courseIds),
                 streak, zone.zone().getId(), flashcardsDue, examReviewsDue, DashboardPlan.modules(roadmap), primary,
-                nextLesson);
+                nextLesson, weeklyQuiz.status(userId, roadmap, zone));
     }
 }

@@ -552,6 +552,26 @@ export function answerReviewQuiz(questionId, answer, reread = false) {
   })
 }
 
+/**
+ * Story #48 : quiz de rappel HEBDOMADAIRE (5 questions d'au moins 2 modules validés, créé au premier appel de la
+ * semaine puis figé) : {roadmapId, weekStart, nextWeekStart, reviewThresholdPercent, completed, summary|null,
+ * questions[{id, stepId, stepTitle, courseId, courseTitle, question, correction|null}], localization}.
+ * 404 WEEKLY_QUIZ_LOCKED avec moins de 2 modules validés.
+ */
+export function getWeeklyQuiz(roadmapId) {
+  return request(withRoadmap('reviews/weekly-quiz', roadmapId), { method: 'GET', headers: timeZoneHeaders() })
+}
+
+/**
+ * Story #48 : correction d'une question du quiz hebdomadaire (une seule réponse par question ; renvoyée de nouveau
+ * ensuite) ; `completed` + `summary` (scores par module, flashcards remises en révision) à la dernière.
+ */
+export function answerWeeklyQuiz(questionId, answer, roadmapId) {
+  return request(withRoadmap('reviews/weekly-quiz/answers', roadmapId), {
+    method: 'POST', body: JSON.stringify({ questionId, answer }), headers: timeZoneHeaders()
+  })
+}
+
 export function reviewFlashcard(cardId, rating) {
   return request(`reviews/${encodeURIComponent(cardId)}`, {
     method: 'POST', body: JSON.stringify({ rating }), headers: timeZoneHeaders()
