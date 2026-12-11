@@ -57,6 +57,10 @@ else
   python3 -I "$ROOT/scripts/ci-screenshots.py" check
 fi
 
+echo "== Bac à sable des exercices de code : notation, délai, sécurité (réseau, fichiers système, processus) =="
+# Story #61 : mêmes tests que dans l'image sandbox (RUN_TESTS=true) + exercices livrés exécutés pour de vrai.
+python3 -m unittest discover -s "$ROOT/sandbox/tests"
+
 echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="
 npm ci --prefix "$ROOT/deploy-tests" --no-audit --no-fund
 if [ "${DEPLOY_REAL_TOOLS:-1}" = "1" ]; then

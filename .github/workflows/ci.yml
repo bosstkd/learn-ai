@@ -133,6 +133,10 @@ jobs:
           cache-dependency-path: deploy-tests/package-lock.json
       - name: Dépendances des tests (parseur YAML)
         run: npm ci --prefix deploy-tests --no-audit --no-fund
+      # Story #61 : bac à sable des exercices de code : notation, délai de 10 s, sécurité (réseau, fichiers système,
+      # processus, échappement), file partagée, exercices livrés (solution = tous les tests).
+      - name: Bac à sable des exercices de code (tests de sécurité)
+        run: python3 -m unittest discover -s sandbox/tests -v
       # Vrai nginx (nginx -t, site servi), vrai certbot contre Pebble (autorité ACME de test) : même commande
       # qu'en local (devpilot-verify.sh) ; outils manquants = échec (REQUIRE_REAL_TOOLS=1).
       - name: Tests de la configuration (compose, Nginx réel, TLS, ACME réel avec Pebble)

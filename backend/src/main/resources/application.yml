@@ -192,6 +192,20 @@ app:
     # interface d'administration, qui journalise chaque enregistrement) est inscrite au plus après ce délai ; les
     # modifications faites avec scripts/mongosh/learnai-exam-edit.js sont toutes inscrites (file exam_question_direct_edits).
     journal-sweep-interval: ${EXAM_JOURNAL_SWEEP_INTERVAL:PT10S}
+  exercises:
+    # Story #61 : exercice de code noté de certains examens, un fichier JSON par cours (nom = identifiant du cours),
+    # validé au démarrage (titre/énoncé anglais + variante fr, code de départ, solution jamais servie, tests).
+    pattern: ${CODE_EXERCISE_PATTERN:classpath*:exercises/*.json}
+  code-sandbox:
+    # Story #61 : dossier de la FILE partagée avec le conteneur « sandbox » (volume nommé ; vide = exercices non
+    # exécutables, 503 CODE_SANDBOX_UNAVAILABLE). Le bac à sable n'a aucun réseau : tout passe par ce dossier.
+    dir: ${CODE_SANDBOX_DIR:}
+    # Délai maximal d'une exécution (10 s au plus, imposé aussi par le bac à sable).
+    timeout: ${CODE_SANDBOX_TIMEOUT:PT10S}
+    # Exécutions simultanées acceptées par ce backend (au-delà : 503 CODE_SANDBOX_BUSY + Retry-After).
+    max-concurrent: ${CODE_SANDBOX_MAX_CONCURRENT:4}
+    # Battement du bac à sable plus ancien => considéré arrêté (503 immédiat au lieu d'attendre le délai).
+    heartbeat-max-age: ${CODE_SANDBOX_HEARTBEAT_MAX_AGE:PT15S}
   recall:
     # Banque de RAPPEL de fin de section, séparée de l'examen (story #110) : un fichier JSON par cours (nom =
     # identifiant du cours), validé au démarrage ; chaque question est aussi une flashcard.

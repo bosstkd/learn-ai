@@ -205,6 +205,34 @@
     "message" : "Exam question not found.",
     "params" : [ ]
   }, {
+    "code" : "CODE_EXERCISE_NOT_FOUND",
+    "message" : "This exam has no code exercise.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_EXERCISE_INVALID",
+    "message" : "Invalid code submission.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_EXERCISE_CODE_REQUIRED",
+    "message" : "Write some code before running the tests.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_EXERCISE_CODE_TOO_LONG",
+    "message" : "Your code is too long ({max} characters at most).",
+    "params" : [ "max" ]
+  }, {
+    "code" : "CODE_EXERCISE_RUN_IN_PROGRESS",
+    "message" : "Your previous run is not finished yet.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_SANDBOX_UNAVAILABLE",
+    "message" : "Code cannot be run right now. Please try again later.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_SANDBOX_BUSY",
+    "message" : "Many learners are running code right now. Please try again in a few seconds.",
+    "params" : [ ]
+  }, {
     "code" : "EXAM_MERGE_CONFLICT_NOT_FOUND",
     "message" : "Merge conflict not found.",
     "params" : [ ]

@@ -357,6 +357,23 @@ Dans le texte d'un cours, les termes du glossaire sont surlignés (fond bleu cla
 3. Au clavier : la touche Tab atteint les termes surlignés ; Entrée ouvre la bulle et place le curseur sur son bouton ; Échap la ferme et revient au terme.
 4. La bulle se ferme quand la souris la quitte, quand vous touchez ailleurs ou avec Échap. Elle ne vous fait jamais quitter le cours.
 
+## Résoudre l'exercice de code d'un examen
+
+Certains examens (aujourd'hui : **Python basics**, **Python data structures**, **Python OOP and modules**) proposent en plus un **exercice de code** : vous écrivez un petit programme Python, puis le serveur l'exécute et le vérifie avec des tests. L'exercice apparaît en bas de la page de l'examen, sous l'intitulé **Code exercise** ; il est accessible dans les mêmes conditions que l'examen (toutes les sections du cours lues).
+
+1. Lisez l'énoncé (en anglais, ou en français si l'interface est en français) et la liste des **Tests** : chaque test porte un nom qui dit ce qu'il vérifie (par exemple « ignores case »). Le code des tests reste sur le serveur.
+2. Écrivez votre code dans l'éditeur **Your Python code**, qui contient au départ un modèle à compléter. L'éditeur aide à indenter : **Tab** ajoute 4 espaces (ou indente toutes les lignes sélectionnées), **Maj+Tab** retire un niveau, **Entrée** garde l'indentation de la ligne (un niveau de plus après « : »), **Retour arrière** dans une indentation revient au niveau précédent. Pour quitter l'éditeur au clavier, appuyez sur **Échap** puis **Tab**. Le nombre de lignes et de caractères (20 000 au plus) est affiché sous l'éditeur.
+3. Cliquez sur **Run the tests**. Votre code est exécuté dans un bac à sable isolé du serveur, **10 secondes au plus**.
+4. Le résultat indique le **nombre de tests réussis sur le total** (**Tests passed: 3 / 5**) et, pour chaque test, **Passed** ou **Failed** avec la raison de l'échec (par exemple « grade(50) should return 'pass' »). Une erreur dans votre code (faute de syntaxe, exception) est affichée telle quelle ; ce que votre code a affiché avec `print()` est consultable sous **What your code printed**.
+5. Corrigez et relancez autant de fois que nécessaire : votre **meilleur score** est conservé et votre dernier code est repris quand vous revenez sur l'examen. **Start again from the template** remet le modèle de départ.
+
+Bon à savoir :
+
+- Un programme qui tourne trop longtemps (boucle sans fin) est arrêté au bout de 10 secondes : **Your program was stopped after 10 seconds**.
+- Le bac à sable n'a ni réseau ni accès aux fichiers du serveur, et ne peut pas lancer d'autres programmes : une tentative est refusée (le test échoue avec un message « Blocked by the sandbox »). Seuls les modules courants de la bibliothèque standard sont disponibles (`math`, `collections`, `itertools`, `re`, `json`, `random`, `statistics`, `dataclasses`…) ; vous pouvez créer et lire des fichiers dans votre dossier de travail temporaire.
+- Le score de l'exercice est un entraînement : il ne change pas la validation du cours, qui dépend de l'examen à questions.
+- Si le bac à sable est indisponible, la page l'indique (**Code cannot be run at the moment**) ; vous pouvez écrire votre code et réessayer plus tard. Une seule exécution à la fois par apprenant.
+
 ## Administrer la banque d'examen (administrateurs)
 
 Cette partie ne concerne que les administrateurs : les comptes désignés par l'exploitant (variable `ADMIN_EMAILS`) et ceux à qui un administrateur a accordé le rôle depuis cette page. Pour eux, un lien **Admin** apparaît dans la barre du haut (après une nouvelle connexion si le droit vient d'être accordé). La page comporte six parties.

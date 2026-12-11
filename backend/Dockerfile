@@ -30,7 +30,10 @@ RUN mvn -B -q -f backend/pom.xml -Dmaven.test.skip=true package
 FROM eclipse-temurin:17-jre
 RUN useradd --system --uid 1001 app \
     && mkdir -p /var/lib/learnai && chown app /var/lib/learnai && chmod 700 /var/lib/learnai \
-    && mkdir -p /var/lib/learnai-proxy && chown app /var/lib/learnai-proxy && chmod 755 /var/lib/learnai-proxy
+    && mkdir -p /var/lib/learnai-proxy && chown app /var/lib/learnai-proxy && chmod 755 /var/lib/learnai-proxy \
+    && mkdir -p /var/lib/learnai-sandbox && chown app /var/lib/learnai-sandbox && chmod 700 /var/lib/learnai-sandbox
+# Story #61 : /var/lib/learnai-sandbox = file partagée avec le bac à sable (volume sandbox-queue, même propriétaire
+# uid 1001 dans les deux images).
 WORKDIR /app
 # Production : refus de démarrer sans secret JWT (JWT_SECRET, ou JWT_SECRET_FILE généré sur un volume).
 ENV JWT_SECRET_REQUIRED=true

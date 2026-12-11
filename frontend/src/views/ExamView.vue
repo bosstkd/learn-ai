@@ -156,6 +156,9 @@
         <UiButton v-if="!result.passed" data-test="exam-retry" :disabled="retryBlocked" @click="retry">{{ t('exam.retry') }}</UiButton>
         <RouterLink :to="{ name: 'roadmap' }" class="back-link" data-test="exam-to-roadmap">{{ t('common.backToRoadmap') }}</RouterLink>
       </div>
+
+      <!-- Story #61 : exercice de code noté de certains examens (demandé seulement s'il existe). -->
+      <CodeExercise v-if="exam.codeExercise" :key="courseId" :course-id="courseId" />
     </template>
   </section>
 </template>
@@ -174,6 +177,7 @@ import {
   prerequisiteLabel, retryRuleLabel, retryWaitLabel, retryWaitMs, sectionsToReview
 } from '../components/statuses'
 import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
+import CodeExercise from '../components/CodeExercise.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import { formatPercent, t, tn } from '../i18n'
 import '../examMessages'

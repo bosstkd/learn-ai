@@ -1,0 +1,34 @@
+{
+  "courseId": "python-oop-and-modules",
+  "id": "bank-account",
+  "title": "Model a bank account",
+  "prompt": "Write a class `BankAccount`:\n\n- `BankAccount(owner)` creates an account with a balance of 0; `owner` is stored in the attribute `owner`.\n- `deposit(amount)` adds a positive amount to the balance.\n- `withdraw(amount)` removes an amount from the balance; withdrawing more than the balance raises a `ValueError` and leaves the balance unchanged.\n- The `balance` attribute gives the current balance.\n- `deposit` and `withdraw` refuse a zero or negative amount with a `ValueError`.",
+  "fr": {
+    "title": "Modéliser un compte bancaire",
+    "prompt": "Écrivez une classe `BankAccount` :\n\n- `BankAccount(owner)` crée un compte dont le solde est 0 ; `owner` est conservé dans l'attribut `owner`.\n- `deposit(amount)` ajoute un montant positif au solde.\n- `withdraw(amount)` retire un montant du solde ; retirer plus que le solde lève une `ValueError` et laisse le solde inchangé.\n- L'attribut `balance` donne le solde actuel.\n- `deposit` et `withdraw` refusent un montant nul ou négatif avec une `ValueError`."
+  },
+  "starterCode": "class BankAccount:\n    def __init__(self, owner):\n        self.owner = owner\n        self.balance = 0\n\n    def deposit(self, amount):\n        pass\n\n    def withdraw(self, amount):\n        pass\n",
+  "solution": "class BankAccount:\n    def __init__(self, owner):\n        self.owner = owner\n        self.balance = 0\n\n    def deposit(self, amount):\n        if amount <= 0:\n            raise ValueError(\"amount must be positive\")\n        self.balance += amount\n\n    def withdraw(self, amount):\n        if amount <= 0:\n            raise ValueError(\"amount must be positive\")\n        if amount > self.balance:\n            raise ValueError(\"insufficient funds\")\n        self.balance -= amount\n",
+  "tests": [
+    {
+      "name": "a new account is empty",
+      "code": "account = BankAccount(\"Ada\")\nassert account.owner == \"Ada\" and account.balance == 0, \"a new account should have its owner and a balance of 0\""
+    },
+    {
+      "name": "deposits add up",
+      "code": "account = BankAccount(\"Ada\")\naccount.deposit(30)\naccount.deposit(12)\nassert account.balance == 42, \"two deposits of 30 and 12 should give a balance of 42\""
+    },
+    {
+      "name": "a withdrawal reduces the balance",
+      "code": "account = BankAccount(\"Ada\")\naccount.deposit(50)\naccount.withdraw(20)\nassert account.balance == 30, \"withdrawing 20 from 50 should leave 30\""
+    },
+    {
+      "name": "an overdraft is refused",
+      "code": "account = BankAccount(\"Ada\")\naccount.deposit(10)\ntry:\n    account.withdraw(11)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"withdrawing more than the balance should raise a ValueError\")\nassert account.balance == 10, \"a refused withdrawal should leave the balance unchanged\""
+    },
+    {
+      "name": "a negative deposit is refused",
+      "code": "account = BankAccount(\"Ada\")\ntry:\n    account.deposit(-5)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"deposit(-5) should raise a ValueError\")"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "courseId": "python-basics",
+  "id": "grade-label",
+  "title": "Label a score",
+  "prompt": "Write a function `grade(score)` that receives a score between 0 and 100 and returns a label:\n\n- `\"fail\"` below 50;\n- `\"pass\"` from 50 to 79;\n- `\"distinction\"` from 80 upwards.\n\nIf the score is outside the range 0 to 100, raise a `ValueError`.",
+  "fr": {
+    "title": "Attribuer une mention",
+    "prompt": "Écrivez une fonction `grade(score)` qui reçoit une note entre 0 et 100 et renvoie une mention :\n\n- `\"fail\"` en dessous de 50 ;\n- `\"pass\"` de 50 à 79 ;\n- `\"distinction\"` à partir de 80.\n\nSi la note est hors de l'intervalle 0 à 100, levez une `ValueError`."
+  },
+  "starterCode": "def grade(score):\n    # Return \"fail\", \"pass\" or \"distinction\".\n    pass\n",
+  "solution": "def grade(score):\n    if score < 0 or score > 100:\n        raise ValueError(\"score must be between 0 and 100\")\n    if score >= 80:\n        return \"distinction\"\n    if score >= 50:\n        return \"pass\"\n    return \"fail\"\n",
+  "tests": [
+    {
+      "name": "a low score fails",
+      "code": "assert grade(12) == \"fail\", \"grade(12) should return 'fail'\""
+    },
+    {
+      "name": "50 is a pass",
+      "code": "assert grade(50) == \"pass\", \"grade(50) should return 'pass'\""
+    },
+    {
+      "name": "79 is still a pass",
+      "code": "assert grade(79) == \"pass\", \"grade(79) should return 'pass'\""
+    },
+    {
+      "name": "80 is a distinction",
+      "code": "assert grade(80) == \"distinction\", \"grade(80) should return 'distinction'\""
+    },
+    {
+      "name": "an out-of-range score is refused",
+      "code": "try:\n    grade(101)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"grade(101) should raise a ValueError\")"
+    }
+  ]
+}

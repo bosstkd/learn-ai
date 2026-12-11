@@ -29,3 +29,25 @@
 .exam-attempt-history__list li { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .exam-attempt--passed span:first-of-type { color: var(--color-success-strong); }
 .exam-attempt--failed span:first-of-type { color: var(--color-warning-strong); }
+
+/* Story #61 : exercice de code (components/CodeExercise.vue, CodeEditor.vue) */
+.code-exercise { margin-top: var(--space-6); padding-top: var(--space-4); border-top: var(--border-width-thin) solid var(--color-border); }
+.code-exercise-title { margin: 0 0 var(--space-2); }
+.code-exercise-subtitle { font-size: var(--font-size-md); margin: var(--space-4) 0 var(--space-2); }
+.code-exercise-tests { margin: 0 0 var(--space-3); padding-left: var(--space-5); }
+.code-exercise-test { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-1); }
+.code-exercise-test-status { font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
+.code-exercise-test--passed .code-exercise-test-status { color: var(--color-success-strong); }
+.code-exercise-test--failed .code-exercise-test-status { color: var(--color-error-strong); }
+.code-exercise-test-message { flex-basis: 100%; font-family: var(--font-family-mono); font-size: var(--font-size-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
+.code-exercise-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.code-exercise-result { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); border-left: var(--border-width-thick) solid; margin-bottom: var(--space-4); }
+.code-exercise-result--passed { background: var(--color-success-soft); color: var(--color-success-strong); border-color: var(--color-success); }
+.code-exercise-result--failed { background: var(--color-warning-soft); color: var(--color-warning-strong); border-color: var(--color-warning); }
+.code-exercise-result p { margin: 0 0 var(--space-2); }
+.code-exercise-result code { font-family: var(--font-family-mono); overflow-wrap: anywhere; }
+.code-exercise-output pre {
+  margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); max-height: var(--layout-popover-max); overflow: auto;
+  background: var(--color-code-background); color: var(--color-text); border-radius: var(--radius-sm);
+  font-family: var(--font-family-mono); font-size: var(--font-size-sm);
+}

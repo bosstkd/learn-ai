@@ -431,6 +431,24 @@ export function getLatestExamCorrection(courseId) {
 }
 
 /**
+ * Story #61 : exercice de code de l'examen (si `exam.codeExercise`) : {courseId, exerciseId, title, prompt (Markdown),
+ * starterCode, tests (noms), timeoutSeconds, maxCodeLength, sandboxAvailable, best, last ({passed, total, at} | null),
+ * lastCode, runs, localization}. Mêmes 403/404 que l'examen ; 404 CODE_EXERCISE_NOT_FOUND sans exercice.
+ */
+export function getCodeExercise(courseId) {
+  return request(`exams/${encodeURIComponent(courseId)}/exercise`, { method: 'GET' })
+}
+
+/**
+ * Story #61 : exécute le code dans le bac à sable (10 s au plus) : {status OK|TIMEOUT|ERROR, passed, total, allPassed,
+ * tests [{name, passed, message}], error, output, outputTruncated, durationMs, timeoutSeconds, best}. 400 code vide ou
+ * trop long, 429 exécution précédente en cours, 503 bac à sable arrêté ou saturé.
+ */
+export function runCodeExercise(courseId, code) {
+  return request(`exams/${encodeURIComponent(courseId)}/exercise/runs`, { method: 'POST', body: JSON.stringify({ code }) })
+}
+
+/**
  * Historique des tentatives d'examen d'un cours : {attempts, passedAttempts, bestScorePercent, lastScorePercent,
  * averageScorePercent, lastAttemptAt, reviewLevel, nextReviewAt, reviewDue, recent[]}. 404 si pas d'examen.
  */

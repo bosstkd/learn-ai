@@ -221,5 +221,12 @@
   "errors.REVIEW_REMINDER_UNSUBSCRIBE_INVALID": "Ce lien de désinscription n'est pas valide. Désactivez les rappels depuis votre profil.",
   "success.REVIEW_REMINDERS_UNSUBSCRIBED": "Vous ne recevrez plus de rappels de révision.",
   "errors.WEEKLY_QUIZ_LOCKED": "Validez au moins {min} modules pour débloquer le quiz de révision hebdomadaire.",
-  "errors.WEEKLY_QUIZ_STALE": "Le quiz de la semaine a changé, rechargez-le."
+  "errors.WEEKLY_QUIZ_STALE": "Le quiz de la semaine a changé, rechargez-le.",
+  "errors.CODE_EXERCISE_NOT_FOUND": "Cet examen n'a pas d'exercice de code.",
+  "errors.CODE_EXERCISE_INVALID": "Code envoyé invalide.",
+  "errors.CODE_EXERCISE_CODE_REQUIRED": "Écrivez du code avant de lancer les tests.",
+  "errors.CODE_EXERCISE_CODE_TOO_LONG": "Votre code est trop long ({max} caractères au plus).",
+  "errors.CODE_EXERCISE_RUN_IN_PROGRESS": "Votre exécution précédente n'est pas encore terminée.",
+  "errors.CODE_SANDBOX_UNAVAILABLE": "Le code ne peut pas être exécuté pour l'instant. Réessayez plus tard.",
+  "errors.CODE_SANDBOX_BUSY": "Beaucoup d'apprenants exécutent du code en ce moment. Réessayez dans quelques secondes."
 }

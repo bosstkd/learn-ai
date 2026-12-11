@@ -221,5 +221,12 @@
   "errors.REVIEW_REMINDER_UNSUBSCRIBE_INVALID": "This unsubscribe link is invalid. Turn reminders off from your profile.",
   "success.REVIEW_REMINDERS_UNSUBSCRIBED": "You will no longer receive review reminders.",
   "errors.WEEKLY_QUIZ_LOCKED": "Validate at least {min} modules to unlock the weekly review quiz.",
-  "errors.WEEKLY_QUIZ_STALE": "This week's quiz has changed, please reload it."
+  "errors.WEEKLY_QUIZ_STALE": "This week's quiz has changed, please reload it.",
+  "errors.CODE_EXERCISE_NOT_FOUND": "This exam has no code exercise.",
+  "errors.CODE_EXERCISE_INVALID": "Invalid code submission.",
+  "errors.CODE_EXERCISE_CODE_REQUIRED": "Write some code before running the tests.",
+  "errors.CODE_EXERCISE_CODE_TOO_LONG": "Your code is too long ({max} characters at most).",
+  "errors.CODE_EXERCISE_RUN_IN_PROGRESS": "Your previous run is not finished yet.",
+  "errors.CODE_SANDBOX_UNAVAILABLE": "Code cannot be run right now. Please try again later.",
+  "errors.CODE_SANDBOX_BUSY": "Many learners are running code right now. Please try again in a few seconds."
 }

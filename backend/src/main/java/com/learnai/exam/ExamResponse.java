@@ -15,7 +15,21 @@ import java.util.List;
  */
 public record ExamResponse(String courseId, String courseTitle, int passThresholdPercent,
                            List<QuestionView> questions, ExamHistory history, int questionBankSize,
-                           int repeatedQuestions, int recalledQuestions) {
+                           int repeatedQuestions, int recalledQuestions, boolean codeExercise) {
+
+    /** Story #61 : sans exercice de code (champ posé ensuite par {@link #withCodeExercise}). */
+    public ExamResponse(String courseId, String courseTitle, int passThresholdPercent,
+                        List<QuestionView> questions, ExamHistory history, int questionBankSize,
+                        int repeatedQuestions, int recalledQuestions) {
+        this(courseId, courseTitle, passThresholdPercent, questions, history, questionBankSize, repeatedQuestions,
+                recalledQuestions, false);
+    }
+
+    /** Story #61 : {@code codeExercise} = l'examen a un exercice de code (GET /api/exams/{id}/exercise). */
+    public ExamResponse withCodeExercise(boolean value) {
+        return new ExamResponse(courseId, courseTitle, passThresholdPercent, questions, history, questionBankSize,
+                repeatedQuestions, recalledQuestions, value);
+    }
 
     /** Sans question ratée reposée. */
     public ExamResponse(String courseId, String courseTitle, int passThresholdPercent,

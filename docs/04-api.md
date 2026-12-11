@@ -815,6 +815,7 @@ Trois types de question (`type`) : `CHOICE` (choix unique parmi `options`, répo
 - `history` : historique des tentatives de l'apprenant (voir `GET /api/exams/{courseId}/attempts`).
 - `questionBankSize` : nombre de questions de la banque dans laquelle `questions` a été tiré.
 - `recalledQuestions` : questions RATÉES à la dernière tentative et reposées tout de suite (rappel actif), présentées en premier ; au plus la moitié du passage (2 sur 5), le reste étant des questions différentes. Une ratée non reposée faute de place l'est à la tentative suivante.
+- `codeExercise` : `true` si l'examen comporte un exercice de code (`GET /api/exams/{courseId}/exercise`) ; aussi présent dans `/draw` et `/attempts/latest`.
 - `repeatedQuestions` : nombre de questions RÉUSSIES à la dernière tentative et tirées de nouveau (0 = toutes différentes, ou première tentative ; plus de 0 seulement si la banque est trop petite pour les éviter).
 
 ## POST /api/exams/{courseId}/attempts
@@ -895,6 +896,32 @@ Correction de la DERNIÈRE tentative de l'apprenant connecté, reconstituée par
 | Code | Cas | Corps |
 |---|---|---|
 | 404 | Aucune tentative, ou dernière tentative antérieure à l'enregistrement des réponses | `{ "message": "No exam correction to show.", "errors": {} }` |
+
+## GET /api/exams/{courseId}/exercise
+
+Exercice de code de l'examen (si `codeExercise` vaut `true` dans `GET /api/exams/{courseId}`). Mêmes contrôles que l'examen (401 ; 403 cours verrouillé ou sections non lues ; 404 cours inconnu) ; 404 `CODE_EXERCISE_NOT_FOUND` si le cours n'a pas d'exercice. Titre et énoncé (Markdown) dans la langue du contenu (`localization`). Le code des tests et la solution ne sont jamais renvoyés.
+
+```json
+{ "courseId": "python-data-structures", "exerciseId": "word-frequencies", "title": "Count word frequencies",
+  "prompt": "Write a function `word_frequencies(text)`…", "starterCode": "def word_frequencies(text):\n…",
+  "tests": ["counts repeated words", "ignores case"], "timeoutSeconds": 10, "maxCodeLength": 20000,
+  "sandboxAvailable": true, "best": { "passed": 3, "total": 5, "at": "2026-12-11T10:00:00Z" },
+  "last": { "passed": 1, "total": 5, "at": "2026-12-11T10:05:00Z" }, "lastCode": "…", "runs": 2 }
+```
+
+## POST /api/exams/{courseId}/exercise/runs
+
+Exécute `{ "code": "…" }` dans le bac à sable (10 s au plus) et renvoie le nombre de tests réussis sur le total. `status` : `OK`, `TIMEOUT` (programme arrêté au délai : tests non terminés échoués) ou `ERROR` (programme arrêté anormalement) ; `error` = erreur du code (syntaxe, exception) ; `output` = sortie de `print()` (4 000 caractères au plus, `outputTruncated`) ; `best` = meilleur score après cette exécution.
+
+```json
+{ "status": "OK", "passed": 4, "total": 5, "allPassed": false,
+  "tests": [{ "name": "counts repeated words", "passed": true, "message": "" },
+            { "name": "ignores case", "passed": false, "message": "words should be counted in lower case" }],
+  "error": null, "output": "", "outputTruncated": false, "durationMs": 140, "timeoutSeconds": 10,
+  "best": { "passed": 4, "total": 5, "at": "2026-12-11T10:06:00Z" } }
+```
+
+Erreurs : 400 `CODE_EXERCISE_INVALID` (`fieldCodes.code` = `CODE_EXERCISE_CODE_REQUIRED` ou `CODE_EXERCISE_CODE_TOO_LONG` `{max}` : 20 000 caractères) ; 429 `CODE_EXERCISE_RUN_IN_PROGRESS` (exécution précédente du même apprenant en cours, `Retry-After`) ; 503 `CODE_SANDBOX_UNAVAILABLE` (bac à sable arrêté ou sans réponse) ou `CODE_SANDBOX_BUSY` (trop d'exécutions simultanées), avec `Retry-After`. Une opération interdite (réseau, fichier système, processus) n'est pas une erreur HTTP : le test concerné échoue avec un message `SandboxViolation: Blocked by the sandbox: …`.
 
 ## GET /api/reviews/due
 

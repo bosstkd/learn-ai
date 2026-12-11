@@ -91,6 +91,10 @@ services:
       ACCEPTANCE_ACCOUNT_EMAIL: ${ACCEPTANCE_ACCOUNT_EMAIL:-}
       ACCEPTANCE_ACCOUNT_PASSWORD: ${ACCEPTANCE_ACCOUNT_PASSWORD:-}
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
+      # Story #61 : file partagée avec le bac à sable des exercices de code (volume sandbox-queue) ; délai <= 10 s.
+      CODE_SANDBOX_DIR: /var/lib/learnai-sandbox
+      CODE_SANDBOX_TIMEOUT: ${CODE_SANDBOX_TIMEOUT:-PT10S}
+      CODE_SANDBOX_MAX_CONCURRENT: ${CODE_SANDBOX_MAX_CONCURRENT:-4}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
       MAIL_HOST: ${MAIL_HOST:-smtp.ionos.fr}
       MAIL_PORT: ${MAIL_PORT:-587}
@@ -128,6 +132,7 @@ services:
     volumes:
       - backend-secrets:/var/lib/learnai
       - proxy-secret:/var/lib/learnai-proxy
+      - sandbox-queue:/var/lib/learnai-sandbox
     depends_on:
       mongo:
         condition: service_healthy
@@ -206,6 +211,41 @@ services:
       web:
         condition: service_healthy
 
+  sandbox:
+    # Story #61 : bac à sable d'exécution Python des exercices de code. AUCUN réseau joignable (seul membre du réseau
+    # interne sandbox-isolated) : il échange avec le backend par une file de fichiers sur le volume nommé
+    # sandbox-queue. Système de fichiers en lecture seule, /tmp en mémoire, aucune capacité hors celles qui servent à
+    # lancer chaque exécution sous l'utilisateur nobody (65534) ; nombre de processus, mémoire et CPU bornés.
+    build:
+      context: ./sandbox
+      args:
+        RUN_TESTS: ${RUN_TESTS:-false}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - KILL
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
+    environment:
+      CODE_SANDBOX_DIR: /var/lib/learnai-sandbox
+      # Exécutions simultanées (chacune : 10 s, 512 Mo, aucun nouveau processus).
+      CODE_SANDBOX_WORKERS: ${CODE_SANDBOX_WORKERS:-2}
+    volumes:
+      - sandbox-queue:/var/lib/learnai-sandbox
+    networks:
+      - sandbox-isolated
+
 volumes:
   mongo-data:
   backend-secrets:
@@ -213,3 +253,10 @@ volumes:
   web-certs:
   acme-webroot:
   acme-state:
+  sandbox-queue:
+
+networks:
+  # Story #61 : réseau INTERNE (aucune sortie) dont le bac à sable est le seul membre : il ne joint rien, ni Internet,
+  # ni le backend, ni MongoDB. Les autres services restent sur le réseau par défaut.
+  sandbox-isolated:
+    internal: true

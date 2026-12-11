@@ -93,7 +93,8 @@ public class ApiExceptionHandler {
             InvalidPlacementAnswersException.class, InvalidRegistrationProofException.class,
             com.learnai.exam.InvalidExamQuestionException.class,
             com.learnai.recall.InvalidRecallAnswerException.class,
-            com.learnai.quiz.InvalidQuizAnswerException.class})
+            com.learnai.quiz.InvalidQuizAnswerException.class,
+            com.learnai.exercise.InvalidCodeSubmissionException.class})
     public ResponseEntity<ApiError> handleBadRequest(CodedException e) {
         return respond(HttpStatus.BAD_REQUEST, e);
     }
@@ -193,7 +194,8 @@ public class ApiExceptionHandler {
             com.learnai.recall.RecallQuestionNotFoundException.class,
             com.learnai.glossary.GlossaryTermNotFoundException.class,
             com.learnai.quiz.QuizQuestionNotFoundException.class, com.learnai.quiz.EmptyReviewQuizException.class,
-            com.learnai.quiz.WeeklyQuizLockedException.class})
+            com.learnai.quiz.WeeklyQuizLockedException.class,
+            com.learnai.exercise.CodeExerciseNotFoundException.class})
     public ResponseEntity<ApiError> handleNotFound(CodedException e) {
         return respond(HttpStatus.NOT_FOUND, e);
     }
@@ -256,6 +258,19 @@ public class ApiExceptionHandler {
     /** 503 : trop de comptes en attente de confirmation (story #96), quel que soit l'email. */
     @ExceptionHandler(com.learnai.auth.SignupsPausedException.class)
     public ResponseEntity<ApiError> handleSignupsPaused(com.learnai.auth.SignupsPausedException e) {
+        return retryLater(HttpStatus.SERVICE_UNAVAILABLE, e.getRetryAfter(), ApiError.of(e));
+    }
+
+    /** Story #61 : 429, exécution précédente du même apprenant pas encore finie. */
+    @ExceptionHandler(com.learnai.exercise.CodeRunInProgressException.class)
+    public ResponseEntity<ApiError> handleCodeRunInProgress(com.learnai.exercise.CodeRunInProgressException e) {
+        return retryLater(HttpStatus.TOO_MANY_REQUESTS, java.time.Duration.ofSeconds(2), ApiError.of(e));
+    }
+
+    /** Story #61 : 503 + Retry-After, bac à sable arrêté, sans réponse ou saturé. */
+    @ExceptionHandler(com.learnai.exercise.CodeSandboxUnavailableException.class)
+    public ResponseEntity<ApiError> handleCodeSandboxUnavailable(
+            com.learnai.exercise.CodeSandboxUnavailableException e) {
         return retryLater(HttpStatus.SERVICE_UNAVAILABLE, e.getRetryAfter(), ApiError.of(e));
     }
 
