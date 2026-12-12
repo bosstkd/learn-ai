@@ -18,6 +18,7 @@ import com.learnai.flashcard.FlashcardRoadmapState;
 import com.learnai.flashcard.FlashcardStateBackups;
 import com.learnai.flashcard.NewCardQuota;
 import com.learnai.flashcard.ReviewStateRepository;
+import com.learnai.mail.EmailTemplates;
 import com.learnai.mail.MailQueue;
 import com.learnai.mail.OutboxEmail;
 import com.learnai.mail.OutgoingEmail;
@@ -468,6 +469,30 @@ class ReviewRemindersIntegrationTest {
         assertThat(sent.dueCount()).isZero();
         assertThat(sent.courseLink()).isEqualTo("http://localhost/courses/" + COURSE); // 1er cours à commencer
         assertThat(sent.streak()).isEqualTo(2); // série d'hier, à prolonger aujourd'hui
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    EmailTemplates templates;
+
+    /**
+     * Story #154 (dette « email de rappel #62 ») : l'email quotidien EFFECTIVEMENT produit par la tâche (sans carte
+     * due) est le rappel de cours : objet de série, lien de la leçon construit par {@code EmailLinks.course}, lien de
+     * désinscription en un clic, dans la langue du compte.
+     */
+    @Test
+    void storyOneFiftyFourTheDailyCourseReminderEmailIsBuiltFromTheJobAndCarriesTheLessonLink() throws Exception {
+        saveSettings(true, 18);
+        activeDay(today().minusDays(1), ActivityKind.SECTION_COMPLETED);
+
+        assertThat(job().run().sent()).isEqualTo(1);
+        RecordingMailer.Reminder sent = mailer.reminders(EMAIL).get(0);
+        assertThat(sent.dueCount()).isZero();
+        assertThat(sent.courseLink()).isEqualTo("http://localhost/courses/" + COURSE);
+        EmailTemplates.RenderedEmail email = templates.reviewReminder(sent.link(), sent.unsubscribeLink(),
+                sent.courseLink(), sent.dueCount(), sent.streak(), sent.context());
+        assertThat(email.subject()).contains("1-day streak");
+        assertThat(email.body()).contains("Pick up your lesson here:\n\n" + sent.courseLink() + "\n")
+                .contains(sent.unsubscribeLink()).doesNotContain("{");
     }
 
     @Test

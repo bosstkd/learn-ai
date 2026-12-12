@@ -114,7 +114,7 @@ def glossary_items(root):
     if eq.exists():
         for line in eq.read_text(encoding="utf-8").splitlines():
             line = line.strip()
-            if not line or line.startswith("#") or line.startswith("!") or "=" not in line:
+            if not line or line.startswith("#") or line.startswith("!") or line.startswith("=") or "=" not in line:
                 continue
             fr, en = (part.strip() for part in line.split("=", 1))
             french[en.split("|")[0].strip().lower()] = fr.split("|")[0].strip()

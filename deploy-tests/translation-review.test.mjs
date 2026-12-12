@@ -107,7 +107,9 @@ describe('translation-review.py', () => {
     const defs = { terms: [{ term: 'neural network', definition: { en: 'A model made of layers.', fr: 'Modèle en couches.' } },
       { term: 'token', definition: { en: 'A piece of text.', fr: 'Morceau de texte.' } }] }
     writeFileSync(join(dir, RES, 'glossary/definitions.json'), JSON.stringify(defs))
-    writeFileSync(join(dir, RES, 'i18n/glossary-fr.txt'), '# commentaire\n!statistique = statistic\nréseau de neurones = neural network\njeton|jetons = token\n')
+    writeFileSync(join(dir, RES, 'i18n/glossary-fr.txt'), '# commentaire\n!statistique = statistic\nréseau de neurones = neural network\njeton|jetons = token\n'
+      // Story #154 : décisions de sens par leçon (!<id>: autre sens, =<id>: même sens) : jamais des définitions
+      + '!intro: réseau = neural network\n=intro: jetons = token\n')
     const before = run(dir, 'check')
     assert.match(before.stderr, /glossary:definitions: review missing/)
     assert.equal(run(dir, ...AI).status, 0)
@@ -122,6 +124,8 @@ describe('translation-review.py', () => {
     const sheet = readFileSync(sheetFile, 'utf8')
     assert.match(sheet, /\{definition:neural-network\} neural network = réseau de neurones — EN: A model made of layers\. — FR: Modèle en couches\./)
     assert.match(sheet, /\{definition:token\} token = jeton/)
+    assert.equal((sheet.match(/\{definition:/g) || []).length, 2)
+    assert.doesNotMatch(sheet, /intro:/)
     assert.doesNotMatch(sheet, /accepted-answers/)
     // une case retirée (définition non confirmée) est refusée
     writeFileSync(sheetFile, sheet.replaceAll('- [ ]', '- [x]').replace(/^.*\{definition:token\}.*$/m, ''))

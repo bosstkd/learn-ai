@@ -14,6 +14,13 @@
 # l'emporte).
 # Story #143 : si une leçon emploie un terme partagé dans un AUTRE sens, « !<id du cours>: français = anglais »
 # retire ce terme de CETTE leçon seulement (le message d'erreur donne la ligne exacte) ; exclusion inutile = refusée.
+# Story #154 : l'heuristique de sens (contexte des mots) ne décide plus seule : quand elle présume un autre sens, la
+# décision est écrite ici, « !<id>: … » (autre sens) ou « =<id>: français = anglais » (même sens : terme imposé).
+# Décisions relues : « sampling parameters » = réglages de génération (pas les paramètres appris) ; « feature
+# scaling » = mise à l'échelle des variables (pas le passage à l'échelle d'un modèle ou d'un service).
+!llm-how-llms-work: paramètres = parameters
+!ml-regression-classification: mise à l'échelle|passage à l'échelle = scaling
+!ml-unsupervised: mise à l'échelle|passage à l'échelle = scaling
 !statistique = statistic
 !enregistrée = registered
 apprentissage automatique = machine learning

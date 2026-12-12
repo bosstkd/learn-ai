@@ -52,7 +52,7 @@ class TechnicalTermsTest {
         List<String> issues = new ArrayList<>();
         terms.issues(lessons).values().forEach(issues::addAll);
         assertThat(issues).isEmpty();
-        // Story #147 : termes partagés jugés employés dans un autre sens (non imposés), pour la relecture humaine.
+        // Story #147/#154 : présomptions d'autre sens (chacune tranchée par une ligne écrite du glossaire).
         terms.senseChecks(lessons).stream().filter(TechnicalTerms.SenseCheck::otherSense)
                 .forEach(c -> System.out.println("Shared term presumed used in another sense: " + c));
     }
@@ -301,7 +301,10 @@ class TechnicalTermsTest {
     void aSharedTermUsedInAnotherSenseIsDetectedWithoutAManualExclusion() {
         String plain = "# C\n\n## S\n\nSoulever des poids lourds.\n";
         Map<String, TechnicalTerms.Lesson> lessons = senseLessons(plain, GYM);
-        assertThat(SAMPLE.issues(lessons).get("c")).isEmpty();
+        // Story #154 : la présomption n'est plus une décision silencieuse : écart qui propose les deux lignes.
+        assertThat(SAMPLE.issues(lessons).get("c")).singleElement().asString()
+                .contains("presumed used in another sense").contains("never decides alone")
+                .contains("\"!c: poids = weights\" (other sense)").contains("\"=c: poids = weights\" (same sense");
         List<TechnicalTerms.SenseCheck> checks = SAMPLE.senseChecks(lessons);
         assertThat(checks).singleElement().satisfies(c -> {
             assertThat(c.courseId()).isEqualTo("c");
@@ -347,6 +350,71 @@ class TechnicalTermsTest {
                 NEURAL.replace("Each layer", "A convolutional layer"));
         assertThat(terms.issues(lessons).values().stream().flatMap(List::stream)).isEmpty();
         assertThat(terms.senseChecks(lessons)).isEmpty(); // exclusion manuelle : aucun contrôle de sens
+    }
+
+    @Test
+    void storyOneFiftyFourAWrittenOtherSenseDecisionSettlesThePresumption() {
+        TechnicalTerms terms = TechnicalTerms.parse("""
+                classe = class
+                !c: poids = weights
+                """);
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons("# C\n\n## S\n\nSoulever des poids lourds.\n", GYM);
+        assertThat(terms.issues(lessons).values().stream().flatMap(List::stream)).isEmpty();
+    }
+
+    @Test
+    void storyOneFiftyFourAWrittenSameSenseConfirmationRequiresTheTermDespiteTheHeuristic() {
+        TechnicalTerms terms = TechnicalTerms.parse("""
+                classe = class
+                =c: poids = weights
+                """);
+        assertThat(terms.senseConfirmations()).singleElement()
+                .satisfies(c -> assertThat(c.line()).isEqualTo("=c: poids = weights"));
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons("# C\n\n## S\n\nSoulever des poids lourds.\n", GYM);
+        assertThat(terms.senseChecks(lessons)).singleElement() // l'heuristique se trompe : autre sens présumé…
+                .satisfies(c -> assertThat(c.otherSense()).isTrue());
+        assertThat(terms.issues(lessons).get("c")).singleElement().asString() // … la décision écrite l'emporte
+                .contains("must be followed by (weights)");
+        Map<String, TechnicalTerms.Lesson> fixed = senseLessons(
+                "# C\n\n## S\n\nSoulever des poids (weights) lourds.\n", GYM);
+        assertThat(terms.issues(fixed).values().stream().flatMap(List::stream)).isEmpty();
+    }
+
+    @Test
+    void storyOneFiftyFourAUselessOrUnscopedConfirmationIsRejected() {
+        TechnicalTerms terms = TechnicalTerms.parse("""
+                classe = class
+                =c: gradient = gradient
+                """);
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons("# C\n\n## S\n\nLes poids (weights) changent.\n",
+                NEURAL.replace("Each layer", "A convolutional layer"));
+        assertThat(terms.issues(lessons).get("c")).anySatisfy(i -> assertThat(i)
+                .contains("confirmation \"=c: gradient = gradient\" confirms no shared term of this lesson"));
+        assertThatThrownBy(() -> TechnicalTerms.parse("=poids = weights"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("without a course id");
+    }
+
+    @Test
+    void storyOneFiftyFourEveryShippedOtherSensePresumptionHasAWrittenDecision() throws IOException {
+        TechnicalTerms terms = glossary();
+        Map<String, TechnicalTerms.Lesson> lessons = new TreeMap<>();
+        try (Stream<Path> files = Files.list(FRENCH_COURSES)) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".md")).toList()) {
+                String id = file.getFileName().toString().replaceAll("\\.md$", "");
+                lessons.put(id, new TechnicalTerms.Lesson(Files.readString(file, StandardCharsets.UTF_8),
+                        Files.readString(ENGLISH_COURSES.resolve(id + ".md"), StandardCharsets.UTF_8)));
+            }
+        }
+        // Les présomptions restantes sont toutes couvertes par une confirmation écrite (les exclusions retirent le
+        // terme avant tout contrôle de sens) : aucune n'est tranchée par la seule heuristique.
+        terms.senseChecks(lessons).stream().filter(TechnicalTerms.SenseCheck::otherSense).forEach(c ->
+                assertThat(terms.senseConfirmations()).as(c.toString())
+                        .anyMatch(x -> x.courseId().equals(c.courseId())
+                                && x.term().english().contains(c.english())));
+        assertThat(terms.lessonExclusions()).extracting(TechnicalTerms.LessonExclusion::line).contains(
+                "!llm-how-llms-work: paramètres = parameters",
+                "!ml-regression-classification: mise à l'échelle|passage à l'échelle = scaling",
+                "!ml-unsupervised: mise à l'échelle|passage à l'échelle = scaling");
     }
 
     @Test

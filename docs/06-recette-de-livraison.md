@@ -109,3 +109,18 @@ Les tests automatiques vérifient le HTML des emails, les contrastes et une SIMU
    - chaque lien souligné et cliquable, menant à l'adresse indiquée ;
    - en mode sombre du client, le texte reste lisible (certains clients inversent les couleurs malgré `color-scheme: light only`).
 4. Noter le client, sa version, le système, le résultat et l'éventuelle anomalie dans le compte rendu de livraison.
+
+## Actions humaines avant la diffusion publique
+
+Certaines vérifications ne peuvent pas être faites par l'outillage du dépôt : elles exigent un expert, un passage réel de la CI ou un vrai lecteur d'écran. Leur état est affiché par `./devpilot-verify.sh` (avertissements) et bloque la diffusion publique (`LEARNAI_RELEASE=1`, `scripts/deploy.sh --public`) tant qu'elles ne sont pas faites.
+
+| Élément | État actuel | Commande d'état | Comment le solder |
+| --- | --- | --- | --- |
+| Relecture des cours anglais (25) | relecture assistée par IA | `python3 scripts/course-review.py check --require-human` | `course-review.py sheet --pending`, cocher, puis `record <ids> --kind human --sheet FICHE` |
+| Traductions françaises (27 unités cours, roadmap, positionnement) | relecture assistée par IA | `python3 scripts/translation-review.py check --require-human` | `translation-review.py sheet --pending`, cocher, puis `record <unité> --kind human --reviewer NOM --notes TEXTE --sheet FICHE` |
+| Définitions du glossaire (`glossary:definitions`, 61 définitions) | relecture assistée par IA | même commande | `translation-review.py sheet glossary:definitions`, cocher chaque définition, puis `record glossary:definitions --kind human … --sheet FICHE` |
+| Jeu de captures de la CI (`e2e/tests/__screenshots__/ci/charter/`) | absent | `python3 scripts/ci-screenshots.py check --strict` | lancer le job e2e de la CI (`update_screenshots`), `ci-screenshots.py fetch` (ou `import --zip`), `sheet`, relire, `review --sheet --reviewer --notes`, committer |
+| Lecteurs d'écran (bouton Copier) | 0/5 combinaisons | `python3 scripts/screen-reader-check.py check --strict` | voir « Vérification manuelle avec des lecteurs d'écran » |
+
+Le nom inscrit pour une relecture humaine ne doit pas mentionner d'outil d'IA : les scripts refusent sinon l'inscription.
+

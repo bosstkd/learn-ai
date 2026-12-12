@@ -52,21 +52,47 @@ public final class TechnicalTerms {
         }
     }
 
+    /**
+     * Story #154 : CONFIRMATION DE MÊME SENS propre à une leçon, ligne {@code =<courseId>: français = anglais} : le
+     * terme partagé est imposé à la leçon {@code courseId} même si l'heuristique de contexte ({@link SenseCheck}) le
+     * présume employé dans un autre sens. Avec l'exclusion {@link LessonExclusion}, c'est la DÉCISION écrite qui
+     * tranche : un « autre sens » présumé sans l'une ou l'autre est un écart (aucune décision silencieuse).
+     */
+    public record SenseConfirmation(String courseId, Term term) {
+
+        /** Ligne du glossaire qui la déclare. */
+        public String line() {
+            return "=" + courseId + ": " + String.join("|", term.french()) + " = " + String.join("|", term.english());
+        }
+
+        boolean covers(Term shared) {
+            return new LessonExclusion(courseId, term).covers(shared);
+        }
+    }
+
     /** {@code !<courseId>: …} : identifiant de cours (slug) suivi de deux-points et d'une espace. */
     private static final Pattern LESSON_SCOPE = Pattern.compile("^([a-z0-9]+(?:-[a-z0-9]+)*):\\s+");
 
     private final List<Term> terms;
     private final List<Term> excluded;
     private final List<LessonExclusion> lessonExclusions;
+    private final List<SenseConfirmation> senseConfirmations;
 
     private TechnicalTerms(List<Term> terms, List<Term> excluded) {
-        this(terms, excluded, List.of());
+        this(terms, excluded, List.of(), List.of());
     }
 
-    private TechnicalTerms(List<Term> terms, List<Term> excluded, List<LessonExclusion> lessonExclusions) {
+    private TechnicalTerms(List<Term> terms, List<Term> excluded, List<LessonExclusion> lessonExclusions,
+                           List<SenseConfirmation> senseConfirmations) {
         this.terms = List.copyOf(terms);
         this.excluded = List.copyOf(excluded);
         this.lessonExclusions = List.copyOf(lessonExclusions);
+        this.senseConfirmations = List.copyOf(senseConfirmations);
+    }
+
+    /** Lignes {@code =<courseId>: …} (story #154). */
+    public List<SenseConfirmation> senseConfirmations() {
+        return senseConfirmations;
     }
 
     /** Lignes {@code !<courseId>: …} (story #143). */
@@ -88,19 +114,24 @@ public final class TechnicalTerms {
         List<Term> terms = new ArrayList<>();
         List<Term> excluded = new ArrayList<>();
         List<LessonExclusion> lessonExclusions = new ArrayList<>();
+        List<SenseConfirmation> confirmations = new ArrayList<>();
         for (String raw : glossary.split("\n")) {
             String line = raw.strip();
             if (line.isEmpty() || line.startsWith("#")) {
                 continue;
             }
             boolean exclusion = line.startsWith("!");
+            boolean confirmation = line.startsWith("=");
             String scope = null;
-            if (exclusion) {
+            if (exclusion || confirmation) {
                 line = line.substring(1).strip();
                 Matcher scoped = LESSON_SCOPE.matcher(line);
                 if (scoped.find()) {
                     scope = scoped.group(1);
                     line = line.substring(scoped.end());
+                } else if (confirmation) {
+                    throw new IllegalArgumentException("Same-sense confirmation without a course id "
+                            + "(=<courseId>: français = anglais): " + raw.strip());
                 }
             }
             int eq = line.indexOf(" = ");
@@ -113,13 +144,15 @@ public final class TechnicalTerms {
                 throw new IllegalArgumentException("Glossary line without French or English term: " + line);
             }
             Term term = new Term(fr, en);
-            if (scope != null) {
+            if (confirmation) {
+                confirmations.add(new SenseConfirmation(scope, term));
+            } else if (scope != null) {
                 lessonExclusions.add(new LessonExclusion(scope, term));
             } else {
                 (exclusion ? excluded : terms).add(term);
             }
         }
-        return new TechnicalTerms(terms, excluded, lessonExclusions);
+        return new TechnicalTerms(terms, excluded, lessonExclusions, confirmations);
     }
 
     private static List<String> forms(String part) {
@@ -256,6 +289,9 @@ public final class TechnicalTerms {
         Map<String, String> frenchBodies = new LinkedHashMap<>();
         lessons.forEach((id, l) -> frenchBodies.put(id, body(l.french())));
         Map<String, SenseCheck> senses = new LinkedHashMap<>();
+        Set<SenseConfirmation> usedConfirmations = new HashSet<>();
+        // Story #154 : « autre sens » présumé SANS décision écrite : (leçon|anglais) -> formes françaises partagées.
+        Map<String, Set<String>> undecided = new LinkedHashMap<>();
         lessons.forEach((id, lesson) -> {
             String english = englishBodies.get(id);
             List<Term> shared = new ArrayList<>();
@@ -269,10 +305,23 @@ public final class TechnicalTerms {
                                 usedExclusions.addAll(covering);
                                 return covering.isEmpty();
                             })
-                            .filter(t -> annotatedIn.get(t.english().get(0)).contains(id)
-                                    || !senses.computeIfAbsent(id + "|" + t.english().get(0), k ->
-                                    senseCheck(id, t.english().get(0), annotatedIn.get(t.english().get(0)),
-                                            englishBodies, frenchBodies.get(id))).otherSense())
+                            .filter(t -> {
+                                if (annotatedIn.get(t.english().get(0)).contains(id)) {
+                                    return true;
+                                }
+                                SenseCheck check = senses.computeIfAbsent(id + "|" + t.english().get(0), k ->
+                                        senseCheck(id, t.english().get(0), annotatedIn.get(t.english().get(0)),
+                                                englishBodies, frenchBodies.get(id)));
+                                List<SenseConfirmation> confirmed = senseConfirmations.stream()
+                                        .filter(c -> c.courseId().equals(id) && c.covers(t)).toList();
+                                usedConfirmations.addAll(confirmed);
+                                if (!confirmed.isEmpty() || !check.otherSense()) {
+                                    return true;
+                                }
+                                undecided.computeIfAbsent(id + "|" + t.english().get(0),
+                                        k -> new java.util.TreeSet<>()).addAll(t.french());
+                                return false;
+                            })
                             .forEach(shared::add);
                 }
             });
@@ -293,6 +342,25 @@ public final class TechnicalTerms {
             issues.put(id, found);
         });
         senseReport.addAll(senses.values());
+        undecided.forEach((key, french) -> {
+            String id = key.substring(0, key.indexOf('|'));
+            String en = key.substring(key.indexOf('|') + 1);
+            SenseCheck check = senses.get(key);
+            Term term = new Term(List.copyOf(french), List.of(en));
+            issues.computeIfAbsent(id, k -> new ArrayList<>()).add("course:" + id + ": shared term \"" + en
+                    + "\" (annotated in bold in " + String.join(", ", check.annotatedIn())
+                    + ") is presumed used in another sense here (context similarity " + check.similarity() + " < "
+                    + MIN_SENSE_SIMILARITY + "); the heuristic never decides alone: add \""
+                    + new LessonExclusion(id, term).line() + "\" (other sense) or \""
+                    + new SenseConfirmation(id, term).line() + "\" (same sense, the term is then required) to "
+                    + "i18n/glossary-fr.txt");
+        });
+        for (SenseConfirmation c : senseConfirmations) {
+            if (!usedConfirmations.contains(c)) {
+                issues.computeIfAbsent(c.courseId(), k -> new ArrayList<>()).add("course:" + c.courseId()
+                        + ": confirmation \"" + c.line() + "\" confirms no shared term of this lesson: remove it");
+            }
+        }
         for (LessonExclusion x : lessonExclusions) {
             if (!usedExclusions.contains(x)) {
                 issues.computeIfAbsent(x.courseId(), k -> new ArrayList<>()).add("course:" + x.courseId()
@@ -322,7 +390,7 @@ public final class TechnicalTerms {
                 t.english().forEach(e -> known.add("en:" + e.toLowerCase(Locale.ROOT)));
             }
         }
-        return new TechnicalTerms(all, excluded, lessonExclusions);
+        return new TechnicalTerms(all, excluded, lessonExclusions, senseConfirmations);
     }
 
     /**
@@ -404,9 +472,11 @@ public final class TechnicalTerms {
      * réuni des leçons qui l'annotent ({@code annotatedIn}) : cosinus des fréquences. Sous
      * {@value #MIN_SENSE_SIMILARITY} (et avec au moins {@value #MIN_SENSE_CONTEXT} mots de contexte de chaque côté),
      * et si la leçon française ne cite pas elle-même le terme anglais entre parenthèses (le traducteur l'a alors
-     * reconnu : même sens), le terme est jugé employé dans UN AUTRE SENS : il n'est pas imposé à la leçon (comme une exclusion
-     * {@code !<courseId>: …}), et le contrôle figure au rapport {@link #senseChecks(Map)}. Une exclusion de leçon
-     * écrite à la main reste possible (et prioritaire) quand l'heuristique ne suffit pas.
+     * reconnu : même sens), le terme est PRÉSUMÉ employé dans UN AUTRE SENS, et le contrôle figure au rapport
+     * {@link #senseChecks(Map)}. Story #154 : l'heuristique ne décide plus seule : une présomption d'autre sens est un
+     * ÉCART tant que le glossaire ne porte pas la décision écrite, exclusion {@code !<courseId>: …} (autre sens) ou
+     * confirmation {@link SenseConfirmation} {@code =<courseId>: …} (même sens, terme imposé). Une présomption de même
+     * sens erronée se voit aussi (terme exigé, le message donne la ligne d'exclusion).
      */
     public record SenseCheck(String courseId, String english, double similarity, Set<String> annotatedIn,
                              boolean comparable, boolean annotatedHere, boolean otherSense) {
