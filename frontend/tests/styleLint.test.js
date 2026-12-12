@@ -34,7 +34,7 @@ describe('charter style lint (story #120)', () => {
   // particulier, stylés par variables : copie d'un bloc de code, sélecteur de langue, liens d'action de la barre du
   // haut et du bandeau de langue, sommaire de la page de cours.
   it('every button of the screens is a UiButton, apart from a few listed special buttons', () => {
-    const NATIVE_BUTTONS = { 'src/components/CodeBlock.vue': 1, 'src/components/LanguageSwitcher.vue': 1, 'src/App.vue': 3, 'src/views/CourseView.vue': 1 }
+    const NATIVE_BUTTONS = { 'src/components/CodeBlock.vue': 1, 'src/components/LanguageSwitcher.vue': 1, 'src/components/ThemeSwitcher.vue': 1, 'src/App.vue': 4, 'src/views/CourseView.vue': 1 }
     const found = {}
     for (const file of globSync('src/{views,components}/*.vue', { cwd: FRONTEND }).concat('src/App.vue')) {
       const count = (readFileSync(join(FRONTEND, file), 'utf8').match(/<button\b/g) ?? []).length

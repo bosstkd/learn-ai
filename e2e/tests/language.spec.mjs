@@ -45,9 +45,13 @@ test('the FR | EN switcher sits at the top right of the header, works with the k
     await page.locator('[data-test="email"]').fill('kept@example.com')
     await markPage(page)
 
-    // Tab depuis le haut de la page : premier élément atteint = « FR » ; Entrée l'active
+    // Tab depuis le haut de la page : story #149, la bascule de thème (3 boutons) précède « FR » ; Entrée l'active
     // point de départ de la navigation au clavier : la marque (non focalisable) en haut à gauche
     await page.locator('header .brand').click()
+    for (const theme of ['system', 'light', 'dark']) {
+      await page.keyboard.press('Tab')
+      await expect(page.locator(`[data-test="theme-${theme}"]`)).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await expect(option(page, 'fr')).toBeFocused()
     await page.keyboard.press('Enter')

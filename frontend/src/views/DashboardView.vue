@@ -6,6 +6,8 @@
 <template>
   <section class="dashboard">
     <h1 data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
+    <!-- story #149 : illustration légère de l'accueil (décorative) -->
+    <IllustrationWelcome class="dashboard-illustration" />
 
     <p v-if="loading && !dashboard" data-test="dashboard-loading">{{ t('dashboard.loading') }}</p>
 
@@ -195,6 +197,7 @@
 </template>
 
 <script setup>
+import IllustrationWelcome from '../components/illustrations/IllustrationWelcome.vue'
 import '../dashboardMessages'
 import { computed, onMounted, ref } from 'vue'
 import * as api from '../services/api'

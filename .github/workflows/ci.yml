@@ -87,13 +87,18 @@ jobs:
       - name: Stylelint charte (couleurs et tailles en dur)
         working-directory: frontend
         run: npm run lint:style
+      # Story #149 : jetons partagés avec le serveur (backend/src/main/resources/design-tokens.json) à jour.
+      - name: Jetons partagés à jour
+        working-directory: frontend
+        run: node scripts/export-tokens.mjs --check
       - name: Tests
         working-directory: frontend
         run: npm test
       - name: Build
         working-directory: frontend
         run: BASE_HREF=/test/learn-ai/ npm run build
-      - name: Découpage du bundle (KaTeX et langages à la demande)
+      # Story #149 : aussi budget CSS (<= 60 Ko gzip), polices (<= 120 Ko), aucune ressource externe, anti-flash.
+      - name: Découpage du bundle, budget CSS et polices
         working-directory: frontend
         run: npm run check:bundle
 

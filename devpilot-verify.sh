@@ -80,10 +80,14 @@ npm run check:locales
 # story #118 : ESLint @intlify/vue-i18n (no-raw-text + no-missing-keys) sur les écrans
 npm run lint:i18n
 # story #120 : stylelint, aucune couleur ni taille en dur sur les écrans migrés vers la charte
+# story #149 : couleurs littérales interdites hors de src/styles/tokens.css (thème sombre compris)
 npm run lint:style
+# story #149 : fichier de jetons partagé avec le serveur (emails) à jour
+node scripts/export-tokens.mjs --check
 npm test
 # build de PRODUCTION (sans STYLEGUIDE) : check:bundle vérifie aussi que la page /styleguide en est absente (story #119)
 BASE_HREF=/test/learn-ai/ npm run build
+# story #149 : + budget CSS (<= 60 Ko gzip), polices (<= 120 Ko), aucune ressource externe, script anti-flash
 npm run check:bundle
 
 case "${BROWSER_TESTS:-auto}" in

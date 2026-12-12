@@ -377,6 +377,9 @@ describe('Nginx (gabarits)', () => {
     assert.deepEqual(args(location(server, '/'), 'try_files'), ['$uri', '$uri/', '/index.html'])
     assert.deepEqual(args(location(server, '/'), 'add_header'), ['Cache-Control', 'no-store'])
     assert.deepEqual(args(location(server, '/assets/'), 'expires'), ['1y'])
+    // story #149 : polices de la charte servies avec un cache immutable explicite
+    assert.deepEqual(args(location(server, '/assets/fonts/'), 'add_header'), ['Cache-Control', 'public, max-age=31536000, immutable'])
+    assert.deepEqual(args(location(server, '/assets/fonts/'), 'try_files'), ['$uri', '=404'])
     assert.deepEqual(args(location(server, '= /nginx-health'), 'return'), ['200', 'ok\n'])
   })
 

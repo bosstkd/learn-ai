@@ -6,6 +6,7 @@ import * as api from '../services/api'
 import { solveChallenge } from '../proofOfWork'
 import { clearAllCorrections } from '../examCorrections'
 import { useLocaleStore } from './locale'
+import { useThemeStore } from './theme'
 import { setProfileTimeZone } from '../i18n'
 
 export const STORAGE_KEY = 'learnai.session'
@@ -51,6 +52,8 @@ export const useAuthStore = defineStore('auth', {
     openSession(data) {
       this.startSession(data)
       useLocaleStore().signedIn(data.user)
+      // story #149 : la préférence de thème du compte prime sur le choix local
+      useThemeStore().signedIn(data.user)
     },
     /** Champs de l'utilisateur modifiés (ex. langue enregistrée sur le compte), session inchangée. */
     updateUser(patch) {
@@ -75,6 +78,7 @@ export const useAuthStore = defineStore('auth', {
       // session fermée ou changée pendant l'appel : la réponse ne la concerne plus
       if (!user || !this.user || this.user.id !== id || user.id !== id) return null
       this.updateUser(user)
+      useThemeStore().profileRefreshed(user.theme)
       await useLocaleStore().profileRefreshed(user.locale)
       return user
     },

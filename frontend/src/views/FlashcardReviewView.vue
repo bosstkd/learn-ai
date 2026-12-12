@@ -30,6 +30,8 @@
         <p v-if="reviewed > 0 && elapsedMs !== null" class="hint" data-test="reviews-duration">
           {{ t('reviews.duration', { time: elapsedLabel(elapsedMs) }) }}
         </p>
+        <!-- story #149 : illustration légère de l'état vide (décorative) -->
+        <IllustrationEmpty v-if="reviewed === 0" />
         <p v-if="reviewed === 0 && session.validatedCourses === 0" data-test="reviews-no-deck">{{ t('reviews.noDeck') }}</p>
         <p v-else-if="reviewed === 0" data-test="reviews-empty">{{ t('reviews.empty') }}</p>
         <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
@@ -86,6 +88,7 @@
 </template>
 
 <script setup>
+import IllustrationEmpty from '../components/illustrations/IllustrationEmpty.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import InlineText from '../components/InlineText.vue'
 import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'

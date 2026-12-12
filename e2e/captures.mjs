@@ -12,7 +12,7 @@ import { expect } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { captureAction, missingReferenceMessage, referenceSegments, renderingMismatchMessage, screenshotSet } from './capturePolicy.mjs'
+import { captureAction, missingReferenceMessage, pendingAcceptance, referenceSegments, renderingMismatchMessage, screenshotSet } from './capturePolicy.mjs'
 
 export const SCREENSHOTS = join(dirname(fileURLToPath(import.meta.url)), 'tests', '__screenshots__')
 export const MAX_DIFF_PIXEL_RATIO = 0.02
@@ -24,11 +24,13 @@ export const SCREENSHOT_SET = screenshotSet(process.env.E2E_SCREENSHOT_SET)
 
 /** Empreinte du rendu : version du navigateur, largeur mesurée de textes dans les polices de la charte, densité. */
 export async function renderingFingerprint(page) {
-  const fonts = await page.evaluate(() => {
+  // story #149 : polices de la charte auto-hébergées (titres, code) : mesurées une fois chargées
+  const fonts = await page.evaluate(async () => {
+    await document.fonts.ready
     const ctx = document.createElement('canvas').getContext('2d')
     const root = getComputedStyle(document.documentElement)
     const sample = 'learn AI — Charte 0123 ẋẋẋ Ŵ'
-    return ['--font-family-base', '--font-family-mono'].map((v) => {
+    return ['--font-family-base', '--font-family-heading', '--font-family-mono'].map((v) => {
       ctx.font = `16px ${root.getPropertyValue(v).trim() || 'sans-serif'}`
       return Math.round(ctx.measureText(sample).width * 100) / 100
     }).concat(window.devicePixelRatio)
@@ -66,6 +68,10 @@ export async function captureScreen(page, testInfo, name, { group = 'charter', m
   }
   await testInfo.attach(fileName, { body: await page.screenshot(options), contentType: 'image/png' })
   if (action === 'fail') throw new Error(renderingMismatchMessage(SCREENSHOT_SET, recorded, current))
-  testInfo.annotations.push({ type: 'capture-not-compared', description: `${name} : rendu différent du jeu ${SCREENSHOT_SET}` })
+  const pending = pendingAcceptance(recorded)
+  testInfo.annotations.push({
+    type: 'capture-not-compared',
+    description: pending ? `${name} : jeu ${SCREENSHOT_SET} en attente d'acceptation (${pending})` : `${name} : rendu différent du jeu ${SCREENSHOT_SET}`
+  })
   return 'attached'
 }

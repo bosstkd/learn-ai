@@ -9,12 +9,12 @@
 .content { max-width: var(--layout-content-max); margin: var(--space-6) auto; padding: 0 var(--space-4); }
 .topbar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2);
-  background: var(--color-header); color: var(--color-text-inverse); padding: var(--space-3) var(--space-5);
+  background: var(--color-header); background-image: var(--gradient-header); color: var(--color-header-text); padding: var(--space-3) var(--space-5);
   font-weight: var(--font-weight-bold);
 }
 .topbar-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); min-width: 0; font-weight: var(--font-weight-regular); }
-.topbar-link { color: var(--color-text-inverse); text-decoration: none; }
-.topbar-link:hover { color: var(--color-text-inverse); text-decoration: underline; }
+.topbar-link { color: var(--color-header-text); text-decoration: none; }
+.topbar-link:hover { color: var(--color-header-text); text-decoration: underline; }
 .topbar-link.router-link-active { text-decoration: underline; text-underline-offset: var(--text-underline-offset); }
 .topbar-link:focus-visible, .topbar .link-button:focus-visible { outline: var(--border-width-focus) solid var(--color-focus-inverse); outline-offset: var(--focus-outline-offset); }
 .topbar-user { overflow-wrap: anywhere; min-width: 0; }
@@ -23,17 +23,29 @@
   border: var(--border-width-thin) solid currentColor; border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-3); font-size: var(--font-size-sm); cursor: pointer;
 }
-.topbar .link-button { color: var(--color-text-inverse); border-color: var(--color-text-inverse); }
+.topbar .link-button { color: var(--color-header-text); border-color: var(--color-header-text); }
 
 /* Sélecteur de langue « FR | EN » (story #116) : en haut à droite ; <= 600 px : sur la 1re ligne, la navigation
    passe dessous. Cibles >= 44 x 44 px, focus visible sur l'en-tête sombre. */
-.brand { order: 0; }
+.brand { order: 0; display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-family-heading); letter-spacing: var(--letter-spacing-heading); }
 .topbar-nav { order: 1; margin-left: auto; }
-.language-switcher { order: 2; display: flex; align-items: center; gap: var(--space-1); font-weight: var(--font-weight-regular); flex-shrink: 0; }
-.topbar > .brand:first-child + .language-switcher:last-child { margin-left: auto; }
+.topbar-preferences { order: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
+.topbar > .brand:first-child + .topbar-preferences:last-child { margin-left: auto; }
+.language-switcher { display: flex; align-items: center; gap: var(--space-1); font-weight: var(--font-weight-regular); flex-shrink: 0; }
+/* Bascule de thème (story #149) : trois boutons d'icône 44 x 44 px, préférence active encadrée, focus visible. */
+.theme-switcher { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
+.theme-option {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--touch-target); min-width: var(--touch-target);
+  min-height: var(--touch-target); padding: 0; background: transparent; color: var(--color-header-text);
+  border: var(--border-width-thin) solid transparent; border-radius: var(--radius-pill); cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+.theme-option:hover { background: var(--color-overlay-inverse); }
+.theme-option--active { border-color: var(--color-header-text); background: var(--color-overlay-inverse); }
+.theme-option:focus-visible { outline: var(--border-width-focus) solid var(--color-focus-inverse); outline-offset: var(--focus-outline-offset); }
 .language-option {
   width: auto; min-width: var(--touch-target); min-height: var(--touch-target); padding: 0 var(--space-2);
-  background: transparent; color: var(--color-text-inverse); border: var(--border-width-thin) solid transparent;
+  background: transparent; color: var(--color-header-text); border: var(--border-width-thin) solid transparent;
   border-radius: var(--radius-sm); font-size: var(--font-size-md); letter-spacing: var(--letter-spacing-caps); cursor: pointer;
 }
 .language-option:hover { background: var(--color-overlay-inverse); }
@@ -130,7 +142,9 @@ fieldset { min-width: 0; }
 @media (max-width: 600px) {
   .topbar { padding: var(--space-2) var(--space-4); }
   .content { margin-top: var(--space-4); padding: 0 var(--space-3); }
-  .language-switcher { order: 1; margin-left: auto; }
+  .topbar-preferences { order: 1; margin-left: auto; gap: var(--space-1); }
+  /* story #149 : marque, thème et langue tiennent sur la 1re ligne à 375 px (icône de marque masquée) */
+  .brand .ui-icon { display: none; }
   .topbar-nav { order: 2; flex-basis: 100%; margin-left: 0; }
   .language-banner { margin: var(--space-2) var(--space-3) 0; }
 }

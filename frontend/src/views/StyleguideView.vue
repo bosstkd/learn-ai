@@ -1,19 +1,27 @@
 <!--
   Page de référence de la charte (story #119) : tokens (palette, typographie, espacements, rayons, ombres) et les
   huit composants de base (src/components/ui/) avec leurs états, en anglais, en français ou en pseudo-langue
-  allongée (?lang=fr|en|pseudo). Étalon de la refonte en l'absence de maquette. Route /styleguide déclarée
+  allongée (?lang=fr|en|pseudo). Étalon de la refonte en l'absence de maquette. Story #149 (charte v2) : thème de la
+  page (?theme=light|dark, boutons styleguide-theme-*, NON enregistré), dégradés, animations, icônes SVG, illustrations
+  et les composants des deux thèmes côte à côte (sg-section-themes : blocs [data-theme] imbriqués). Route /styleguide déclarée
   SEULEMENT dans les builds de test (STYLEGUIDE=true, dev, Vitest) : absente de la production.
   Les classes is-hover / is-focus forcent l'apparence d'un état pour l'afficher sans souris ni clavier.
 -->
 <template>
   <div class="styleguide" data-test="styleguide">
     <UiCard class="styleguide-intro" tone="primary">
-      <h1 class="styleguide-title" data-test="styleguide-title">{{ t('styleguide.title') }}</h1>
+      <h1 class="styleguide-title ui-gradient-title" data-test="styleguide-title">{{ t('styleguide.title') }}</h1>
       <p>{{ t('styleguide.intro') }}</p>
       <div class="styleguide-languages" role="group" :aria-label="t('styleguide.language.label')" data-test="styleguide-languages">
         <UiButton variant="secondary" lang="fr" :pressed="mode === 'fr'" data-test="styleguide-lang-fr" @click="show('fr')">{{ t('language.name.fr') }}</UiButton>
         <UiButton variant="secondary" lang="en" :pressed="mode === 'en'" data-test="styleguide-lang-en" @click="show('en')">{{ t('language.name.en') }}</UiButton>
         <UiButton variant="secondary" :pressed="mode === 'pseudo'" data-test="styleguide-lang-pseudo" @click="show('pseudo')">{{ t('styleguide.language.pseudo') }}</UiButton>
+      </div>
+      <div class="styleguide-languages" role="group" :aria-label="t('styleguide.theme.label')" data-test="styleguide-themes">
+        <UiButton v-for="option in THEME_OPTIONS" :key="option" variant="secondary" :pressed="pageTheme === option" :data-test="`styleguide-theme-${option}`" @click="showTheme(option)">
+          <IconMonitor v-if="option === 'system'" /><IconSun v-else-if="option === 'light'" /><IconMoon v-else />
+          {{ themeNames()[option] }}
+        </UiButton>
       </div>
     </UiCard>
 
@@ -47,6 +55,8 @@
           <dt><code>{{ size }}</code></dt>
           <dd :style="{ fontSize: `var(${size})` }">{{ t('styleguide.typography.sample') }}</dd>
         </template>
+        <dt><code>{{ HEADING_TOKEN }}</code></dt>
+        <dd class="styleguide-heading-sample">{{ t('styleguide.typography.heading') }}</dd>
         <dt><code>{{ MONO_TOKEN }}</code></dt>
         <dd class="styleguide-mono">{{ t('styleguide.typography.mono') }}</dd>
         <dt><code>{{ RELAXED_TOKEN }}</code></dt>
@@ -71,6 +81,89 @@
       <ul class="styleguide-boxes">
         <li v-for="shadow in SHADOWS" :key="shadow" class="styleguide-box" :style="{ boxShadow: `var(${shadow})` }"><code>{{ shadow }}</code></li>
       </ul>
+    </section>
+
+    <section id="sg-gradients" class="styleguide-section" data-test="sg-section-gradients">
+      <h2>{{ t('styleguide.gradients.title') }}</h2>
+      <p>{{ t('styleguide.gradients.intro') }}</p>
+      <p class="styleguide-gradient-title ui-gradient-title" data-test="sg-gradient-title">{{ t('styleguide.gradients.titleSample') }}</p>
+      <div class="styleguide-row">
+        <UiButton data-test="sg-gradient-button"><IconSparkles />{{ t('styleguide.sample.start') }}</UiButton>
+      </div>
+      <ul class="styleguide-swatches">
+        <li v-for="token in GRADIENTS" :key="token" class="styleguide-swatch">
+          <span class="styleguide-swatch-color" :style="{ backgroundImage: `var(${token})` }" aria-hidden="true"></span>
+          <code>{{ token }}</code>
+        </li>
+      </ul>
+    </section>
+
+    <section id="sg-motion" class="styleguide-section" data-test="sg-section-motion">
+      <h2>{{ t('styleguide.motion.title') }}</h2>
+      <p>{{ t('styleguide.motion.intro') }}</p>
+      <dl class="styleguide-tokens">
+        <template v-for="duration in DURATIONS" :key="duration">
+          <dt><code>{{ duration }}</code></dt>
+          <dd><span class="styleguide-space-bar styleguide-duration-bar" :style="{ transitionDuration: `var(${duration})` }" aria-hidden="true"></span></dd>
+        </template>
+      </dl>
+      <div :key="replays" class="styleguide-row styleguide-motion-demo">
+        <UiBadge class="ui-appear" tone="primary" data-test="sg-motion-appear">{{ t('styleguide.motion.appear') }}</UiBadge>
+        <UiBadge class="ui-success" tone="success" data-test="sg-motion-success"><IconCheck />{{ t('styleguide.motion.success') }}</UiBadge>
+      </div>
+      <UiButton variant="ghost" data-test="sg-motion-replay" @click="replays++">{{ t('styleguide.motion.replay') }}</UiButton>
+    </section>
+
+    <section id="sg-icons" class="styleguide-section" data-test="sg-section-icons">
+      <h2>{{ t('styleguide.icons.title') }}</h2>
+      <p>{{ t('styleguide.icons.intro') }}</p>
+      <ul class="styleguide-icons">
+        <li v-for="(icon, name) in ICONS" :key="name" :data-test="`sg-icon-${name}`"><component :is="icon" /><code>{{ name }}</code></li>
+      </ul>
+    </section>
+
+    <section id="sg-illustrations" class="styleguide-section" data-test="sg-section-illustrations">
+      <h2>{{ t('styleguide.illustrations.title') }}</h2>
+      <p>{{ t('styleguide.illustrations.intro') }}</p>
+      <div class="styleguide-grid">
+        <figure class="styleguide-figure"><IllustrationWelcome /><figcaption>{{ t('styleguide.illustrations.welcome') }}</figcaption></figure>
+        <figure class="styleguide-figure"><IllustrationEmpty /><figcaption>{{ t('styleguide.illustrations.empty') }}</figcaption></figure>
+        <figure class="styleguide-figure"><IllustrationSuccess /><figcaption>{{ t('styleguide.illustrations.success') }}</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="sg-themes" class="styleguide-section" data-test="sg-section-themes">
+      <h2>{{ t('styleguide.themes.title') }}</h2>
+      <p>{{ t('styleguide.themes.intro') }}</p>
+      <div class="styleguide-theme-panels">
+        <div v-for="panel in ['light', 'dark']" :key="panel" class="styleguide-theme-panel" :data-theme="panel" :data-test="`sg-theme-panel-${panel}`">
+          <h3 class="ui-gradient-title">{{ panelNames()[panel] }}</h3>
+          <div class="styleguide-row">
+            <UiButton><IconArrowRight />{{ t('styleguide.sample.start') }}</UiButton>
+            <UiButton variant="secondary">{{ t('styleguide.sample.later') }}</UiButton>
+            <UiButton variant="ghost">{{ t('styleguide.sample.details') }}</UiButton>
+            <UiButton variant="danger">{{ t('styleguide.sample.delete') }}</UiButton>
+            <UiButton disabled>{{ t('styleguide.sample.start') }}</UiButton>
+          </div>
+          <UiCard :title="t('styleguide.sample.courseTitle')" href="#sg-themes" tone="accent">
+            <p>{{ t('styleguide.sample.courseSummary') }}</p>
+            <template #footer>
+              <UiBadge tone="primary">{{ t('styleguide.sample.inProgress') }}</UiBadge>
+              <UiBadge tone="success">{{ t('styleguide.sample.validated') }}</UiBadge>
+              <UiBadge tone="warning">{{ t('styleguide.sample.reviewDue') }}</UiBadge>
+              <UiBadge>{{ t('styleguide.sample.locked') }}</UiBadge>
+            </template>
+          </UiCard>
+          <UiField v-model="email" :label="t('styleguide.themes.fieldLabel', { theme: panelNames()[panel] })" :hint="t('styleguide.sample.emailHint')" />
+          <UiField model-value="learner@" :label="t('styleguide.sample.email')" :error="t('styleguide.sample.emailError')" />
+          <UiProgress :label="t('styleguide.sample.progress')" :value="45" />
+          <UiAlert tone="info" :title="t('styleguide.sample.infoTitle')">{{ t('styleguide.sample.infoText') }}</UiAlert>
+          <UiAlert tone="error" :title="t('styleguide.sample.errorTitle')">{{ t('styleguide.sample.errorText') }}</UiAlert>
+          <UiHeader :brand="t('app.brand')" brand-href="#sg-themes">
+            <UiNav inverse :label="t('styleguide.nav.label', { n: panel })" :items="navItems(false)" />
+          </UiHeader>
+        </div>
+      </div>
     </section>
 
     <!-- Composants -->
@@ -260,10 +353,17 @@ import UiField from '../components/ui/UiField.vue'
 import UiHeader from '../components/ui/UiHeader.vue'
 import UiNav from '../components/ui/UiNav.vue'
 import UiProgress from '../components/ui/UiProgress.vue'
+import { IconAlert, IconArrowRight, IconBook, IconCheck, IconMonitor, IconMoon, IconSparkles, IconSun } from '../components/icons'
+import IllustrationEmpty from '../components/illustrations/IllustrationEmpty.vue'
+import IllustrationSuccess from '../components/illustrations/IllustrationSuccess.vue'
+import IllustrationWelcome from '../components/illustrations/IllustrationWelcome.vue'
+import { applyTheme, resolveTheme, systemPrefersDark } from '../theme'
+import { useThemeStore } from '../stores/theme'
 
 /** Tokens présentés (noms des variables de src/styles/tokens.css). */
 const COLOR_FAMILIES = [
   { id: 'primary', tokens: ['--color-primary', '--color-primary-hover', '--color-primary-soft', '--color-primary-strong'] },
+  { id: 'accent', tokens: ['--color-accent', '--color-accent-hover', '--color-accent-soft', '--color-accent-strong'] },
   { id: 'secondary', tokens: ['--color-secondary', '--color-secondary-hover', '--color-secondary-soft', '--color-secondary-strong'] },
   { id: 'neutral', tokens: ['--color-neutral-0', '--color-neutral-50', '--color-neutral-100', '--color-neutral-200', '--color-neutral-300', '--color-neutral-500', '--color-neutral-600', '--color-neutral-700', '--color-neutral-800', '--color-neutral-900'] },
   { id: 'success', tokens: ['--color-success', '--color-success-hover', '--color-success-soft', '--color-success-strong'] },
@@ -271,18 +371,48 @@ const COLOR_FAMILIES = [
   { id: 'error', tokens: ['--color-error', '--color-error-hover', '--color-error-soft', '--color-error-strong'] },
   { id: 'info', tokens: ['--color-info-soft', '--color-info-strong', '--color-focus'] }
 ]
-const FONT_SIZES = ['--font-size-xs', '--font-size-sm', '--font-size-md', '--font-size-lg', '--font-size-xl', '--font-size-2xl']
+const FONT_SIZES = ['--font-size-xs', '--font-size-sm', '--font-size-md', '--font-size-lg', '--font-size-xl', '--font-size-2xl', '--font-size-3xl']
+const HEADING_TOKEN = '--font-family-heading'
+const GRADIENTS = ['--gradient-primary', '--gradient-header', '--gradient-title']
+const DURATIONS = ['--duration-fast', '--duration-base', '--duration-slow']
+const ICONS = { IconSparkles, IconBook, IconArrowRight, IconCheck, IconAlert, IconSun, IconMoon, IconMonitor }
+const THEME_OPTIONS = ['light', 'dark', 'system']
 const MONO_TOKEN = '--font-family-mono'
 const RELAXED_TOKEN = '--line-height-relaxed'
 const SPACES = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7']
-const RADII = ['--radius-sm', '--radius-md', '--radius-lg', '--radius-pill']
-const SHADOWS = ['--shadow-sm', '--shadow-md', '--shadow-lg']
+const RADII = ['--radius-sm', '--radius-md', '--radius-lg', '--radius-xl', '--radius-pill']
+const SHADOWS = ['--shadow-sm', '--shadow-md', '--shadow-lg', '--shadow-glow']
 
 const route = useRoute()
 const localeStore = useLocaleStore()
 const email = ref('')
 const note = ref('')
 const tokenValues = ref({})
+const themeStore = useThemeStore()
+/** Thème montré par la page : 'system' (celui de l'interface), 'light' ou 'dark' (aperçu, jamais enregistré). */
+const pageTheme = ref('system')
+const replays = ref(0)
+
+function readTokenValues() {
+  const styles = getComputedStyle(document.documentElement)
+  tokenValues.value = Object.fromEntries(COLOR_FAMILIES.flatMap((f) => f.tokens)
+    .map((token) => [token, styles.getPropertyValue(token).trim()]))
+}
+
+function themeNames() {
+  return { light: t('styleguide.theme.light'), dark: t('styleguide.theme.dark'), system: t('styleguide.theme.system') }
+}
+
+function panelNames() {
+  return { light: t('styleguide.themes.lightPanel'), dark: t('styleguide.themes.darkPanel') }
+}
+
+/** Aperçu de la page dans un thème (sans toucher à la préférence de l'apprenant). */
+function showTheme(option) {
+  pageTheme.value = option
+  applyTheme(option === 'system' ? resolveTheme(themeStore.preference, systemPrefersDark()) : option)
+  readTokenValues()
+}
 
 /** Langue affichée : fr, en ou pseudo. */
 const mode = computed(() => (currentLocale() === PSEUDO_LOCALE ? 'pseudo' : currentLocale()))
@@ -299,6 +429,7 @@ async function show(lang) {
 function familyName(id) {
   return {
     primary: t('styleguide.colors.primary'),
+    accent: t('styleguide.colors.accent'),
     secondary: t('styleguide.colors.secondary'),
     neutral: t('styleguide.colors.neutral'),
     success: t('styleguide.colors.success'),
@@ -317,6 +448,11 @@ function sections() {
     { id: 'colors', title: t('styleguide.colors.title') },
     { id: 'typography', title: t('styleguide.typography.title') },
     { id: 'spacing', title: t('styleguide.spacing.title') },
+    { id: 'gradients', title: t('styleguide.gradients.title') },
+    { id: 'motion', title: t('styleguide.motion.title') },
+    { id: 'icons', title: t('styleguide.icons.title') },
+    { id: 'illustrations', title: t('styleguide.illustrations.title') },
+    { id: 'themes', title: t('styleguide.themes.title') },
     { id: 'button', title: t('styleguide.button.title') },
     { id: 'card', title: t('styleguide.card.title') },
     { id: 'field', title: t('styleguide.field.title') },
@@ -350,9 +486,9 @@ function navItems(withForcedStates) {
 }
 
 onMounted(() => {
-  const styles = getComputedStyle(document.documentElement)
-  tokenValues.value = Object.fromEntries(COLOR_FAMILIES.flatMap((f) => f.tokens)
-    .map((token) => [token, styles.getPropertyValue(token).trim()]))
+  const theme = route.query.theme
+  if (theme === 'light' || theme === 'dark') showTheme(theme)
+  else readTokenValues()
   const lang = route.query.lang
   if (lang === 'pseudo' || lang === 'fr' || lang === 'en') show(lang)
 })
@@ -360,6 +496,8 @@ onMounted(() => {
 // La pseudo-langue ne vaut que pour cette page : en partant, l'interface reprend la langue choisie.
 onBeforeUnmount(() => {
   if (isPseudoLocale()) disablePseudoLocale(localeStore.locale)
+  // aperçu d'un thème : l'interface reprend le thème de l'apprenant
+  if (pageTheme.value !== 'system') themeStore.refresh()
 })
 </script>
 
@@ -391,6 +529,22 @@ onBeforeUnmount(() => {
 .styleguide-grid > div { min-width: 0; }
 .styleguide-stack { display: flex; flex-direction: column; gap: var(--space-4); }
 .styleguide-legend { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.styleguide-heading-sample { font-family: var(--font-family-heading); font-size: var(--font-size-3xl); font-weight: var(--font-weight-bold); line-height: var(--line-height-tight); }
+.styleguide-gradient-title { margin: 0 0 var(--space-3); font-family: var(--font-family-heading); font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); line-height: var(--line-height-tight); }
+.styleguide-duration-bar { width: var(--space-7); transition-property: width; }
+.styleguide-duration-bar:hover { width: var(--layout-state-min); }
+.styleguide-motion-demo { margin: var(--space-3) 0; }
+.styleguide-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--size-label-min), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.styleguide-icons li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--color-primary-strong); }
+.styleguide-icons code { color: var(--color-text); }
+.styleguide-figure { margin: 0; text-align: center; }
+.styleguide-figure figcaption { margin-top: var(--space-2); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.styleguide-theme-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--layout-grid-min), 1fr)); gap: var(--space-4); }
+.styleguide-theme-panel {
+  display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4);
+  background: var(--color-background); color: var(--color-text); border: var(--border-width-thin) solid var(--color-border); border-radius: var(--radius-lg);
+}
+.styleguide-theme-panel > h3 { margin: 0; }
 @media (max-width: 600px) {
   .styleguide-section { padding: var(--space-3); }
   .styleguide-grid { grid-template-columns: minmax(0, 1fr); }

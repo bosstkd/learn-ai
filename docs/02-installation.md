@@ -192,6 +192,8 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 
 ### Conteneur web (Nginx)
 
+L'interface est servie entièrement par ce conteneur, sans aucune ressource externe (polices et icônes comprises). Les fichiers versionnés de `assets/` sont mis en cache un an ; les polices (`assets/fonts/*.woff2`) portent explicitement `Cache-Control: public, max-age=31536000, immutable`. Le thème clair/sombre est appliqué par un petit script en ligne de `index.html` (aucune politique CSP ne l'interdit ; une CSP future devra l'autoriser par empreinte).
+
 | Variable | Défaut | Description |
 |---|---|---|
 | `TLS_ENABLED` | `false` | `true` : HTTPS sur le port 8443 du conteneur, le port 8080 redirige vers HTTPS. `false` : HTTP sur 8080 (TLS assuré par un proxy amont). Toute autre valeur empêche le démarrage. |

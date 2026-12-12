@@ -4,5 +4,6 @@
     241.47,
     269.72,
     1
-  ]
+  ],
+  "pendingAcceptance": "Story #149 (charte v2) : ces références montrent la charte v1 ; les captures v2 ne seront figées (E2E_UPDATE_SCREENSHOTS=1) qu'après acceptation de la story."
 }

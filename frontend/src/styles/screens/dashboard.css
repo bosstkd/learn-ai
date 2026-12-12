@@ -28,3 +28,5 @@
 .skill-track { grid-area: track; display: block; height: var(--size-chart-bar-thickness); background: var(--color-neutral-200); border-radius: var(--radius-sm); overflow: hidden; }
 .skill-bar { display: block; height: 100%; background: var(--color-primary); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .skill-detail { grid-area: detail; margin: 0; }
+/* Story #149 : illustration de l'accueil, discrète sous le titre. */
+.dashboard-illustration { margin: 0 0 var(--space-4); }

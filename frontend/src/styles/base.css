@@ -13,7 +13,11 @@ body {
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3, h4 { line-height: var(--line-height-tight); color: var(--color-neutral-900); }
+/* Titres (story #149) : police de titre auto-hébergée, échelle à fort contraste. */
+h1, h2, h3, h4 {
+  font-family: var(--font-family-heading); font-weight: var(--font-weight-bold); letter-spacing: var(--letter-spacing-heading);
+  line-height: var(--line-height-tight); color: var(--color-neutral-900);
+}
 h1 { font-size: var(--font-size-2xl); }
 h2 { font-size: var(--font-size-xl); }
 h3 { font-size: var(--font-size-lg); }
@@ -29,6 +33,39 @@ a:hover { color: var(--color-primary-hover); }
   position: absolute !important; width: var(--border-width-thin); height: var(--border-width-thin); padding: 0; margin: calc(-1 * var(--border-width-thin)); overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+/*
+  Story #149 : titre en DÉGRADÉ (texte détouré, réservé aux titres) ; repli = couleur primaire forte si le navigateur
+  ne sait pas détourer. Micro-animations : apparition (.ui-appear) et réussite (.ui-success), <= 300 ms (jetons).
+*/
+.ui-gradient-title { color: var(--color-primary-strong); }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .ui-gradient-title {
+    background-image: var(--gradient-title); -webkit-background-clip: text; background-clip: text;
+    color: transparent; -webkit-text-fill-color: transparent;
+  }
 }
+.ui-appear { animation: var(--animation-appear); }
+.ui-success { animation: var(--animation-success); }
+@keyframes ui-appear {
+  from { opacity: 0; transform: translateY(var(--motion-appear-offset)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-success {
+  from { opacity: 0; transform: scale(var(--motion-success-scale)); }
+  to { opacity: 1; transform: none; }
+}
+/* Mouvement réduit : toute animation et transition ramenée à une durée quasi nulle (<= 10 ms, test navigateur). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important; transition-delay: 0s !important; animation-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Story #149 : icônes SVG locales (src/components/icons/) et illustrations légères (src/components/illustrations/). */
+.ui-icon { display: inline-block; width: var(--size-icon-sm); height: var(--size-icon-sm); flex-shrink: 0; vertical-align: middle; }
+.ui-illustration { display: block; width: var(--size-illustration); max-width: 100%; height: auto; margin: 0 auto; }
+.ui-illustration-fill { fill: var(--color-illustration-fill); }
+.ui-illustration-line { stroke: var(--color-illustration-line); }
+.ui-illustration-accent { fill: var(--color-illustration-accent); }
+.ui-illustration-solid { fill: var(--color-illustration-line); }

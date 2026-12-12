@@ -265,7 +265,7 @@ Cookie de session requis.
 
 ## GET /api/me
 
-Même réponse que `GET /api/auth/me` : utilisateur de la session (l'interface l'appelle à chaque chargement de page pour appliquer une langue changée depuis un autre appareil), avec `locale` (langue de l'interface enregistrée sur le compte : `fr`, `en`, ou `null` si jamais choisie) et `timeZone` (fuseau IANA du compte, `null` si inconnu : l'interface affiche alors les dates dans le fuseau du navigateur). Cookie de session requis (401 sinon).
+Même réponse que `GET /api/auth/me` : utilisateur de la session (l'interface l'appelle à chaque chargement de page pour appliquer une langue changée depuis un autre appareil), avec `locale` (langue de l'interface enregistrée sur le compte : `fr`, `en`, ou `null` si jamais choisie), `theme` (thème : `light`, `dark`, ou `null` = système) et `timeZone` (fuseau IANA du compte, `null` si inconnu : l'interface affiche alors les dates dans le fuseau du navigateur). Cookie de session requis (401 sinon).
 
 ## PATCH /api/me/locale
 
@@ -279,6 +279,23 @@ Enregistre la langue de l'interface sur le compte (champ `User.locale`) : elle e
 |---|---|---|
 | 200 | Langue enregistrée | `{ "locale": "fr" }` |
 | 400 | Langue absente ou autre que `fr`/`en` (casse comprise) | `{ "message": "Invalid request data.", "errors": { "locale": "Choose fr or en." } }` |
+| 401 | Session absente, invalide ou compte supprimé | `{ "message": "Authentication required.", "errors": {} }` |
+| 403 | Jeton CSRF absent ou faux | `{ "message": "Invalid or missing CSRF token.", "errors": {} }` |
+
+## PATCH /api/me/theme
+
+Enregistre le thème de l'interface sur le compte (champ `User.theme`, mise à jour ciblée `$set`, ou `$unset` pour revenir au système) : il est renvoyé à la connexion (`user.theme`) et par `GET /api/me`, et prime sur le choix local du navigateur. Cookie de session et jeton CSRF requis.
+
+```json
+{ "theme": "dark" }
+```
+
+`theme` : `light`, `dark`, ou `null` (champ absent compris) = suivre le thème du système.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Thème enregistré | `{ "theme": "dark" }` (ou `{ "theme": null }`) |
+| 400 | Valeur autre que `light`/`dark`/`null` (casse comprise, `""` et `system` refusés) | `{ "code": "VALIDATION_FAILED", "message": "Invalid request data.", "errors": { "theme": "Choose light, dark or null." }, "fieldCodes": { "theme": "FIELD_INVALID" } }` |
 | 401 | Session absente, invalide ou compte supprimé | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Jeton CSRF absent ou faux | `{ "message": "Invalid or missing CSRF token.", "errors": {} }` |
 

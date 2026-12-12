@@ -3,6 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <!--
+      Story #149 : AUCUN FLASH DE THÈME. Ce script en ligne s'exécute AVANT le premier rendu (avant toute feuille de
+      style et avant main.js) : préférence locale « learnai.theme » (light|dark, recopiée depuis le compte à la
+      connexion), sinon prefers-color-scheme. Même règle que src/theme.js resolveTheme (tests/themeBoot.test.js).
+    -->
+    <script data-theme-boot>
+      (function () {
+        var root = document.documentElement
+        var theme = 'light'
+        try {
+          var stored = window.localStorage.getItem('learnai.theme')
+          if (stored === 'light' || stored === 'dark') theme = stored
+          else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark'
+        } catch (e) {
+          try {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark'
+          } catch (ignored) {}
+        }
+        root.setAttribute('data-theme', theme)
+      })()
+    </script>
     <title>Learn AI</title>
   </head>
   <body>

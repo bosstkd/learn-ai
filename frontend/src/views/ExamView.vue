@@ -72,6 +72,8 @@
       <p v-if="result && restored" class="hint" role="status" data-test="exam-correction-restored">{{ t('exam.correctionRestored') }}</p>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
+        <!-- story #149 : illustration légère de la réussite (décorative, animation de réussite <= 300 ms) -->
+        <IllustrationSuccess v-if="result.passed" class="exam-illustration" />
         <p class="exam-status" :class="result.passed ? 'exam-status--validated' : 'exam-status--not-validated'" data-test="exam-status">
           {{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
         </p>
@@ -164,6 +166,7 @@
 </template>
 
 <script setup>
+import IllustrationSuccess from '../components/illustrations/IllustrationSuccess.vue'
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as api from '../services/api'

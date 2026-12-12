@@ -1,8 +1,9 @@
 // Mise en page du bouton « Copy » dans un VRAI navigateur (story #106) : à 1280 px et 375 px, sur trois blocs
 // (une ligne, vingt lignes, une ligne de 300 caractères), le bouton est au même endroit en haut à droite du
 // bloc, au-dessus de la première ligne de code, et reste visible et cliquable après un défilement horizontal
-// maximal. Avec CAPTURES=<dossier> (scripts/browser-tests.sh --captures), enregistre les captures de revue.
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+// maximal. Story #149 : TOUT le fichier est rejoué en thème clair ET en thème sombre ([data-theme] sur <html>),
+// focus visible compris ; captures du thème sombre préfixées « dark- ». Avec CAPTURES=<dossier> (scripts/browser-tests.sh --captures), enregistre les captures de revue.
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from '@vitest/browser/context'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import '../src/style.css'
@@ -21,6 +22,7 @@ const CAPTURES = import.meta.env.VITE_CAPTURES || ''
 
 let wrappers = []
 afterEach(() => {
+  document.documentElement.removeAttribute('data-theme')
   setLocale('en')
   wrappers.forEach((w) => w.unmount())
   wrappers = []
@@ -78,6 +80,16 @@ function firstLineRect(block) {
 function intersects(a, b) {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
+
+const THEMES = ['light', 'dark']
+for (const theme of THEMES) {
+describe(`${theme} theme (story #149)`, () => {
+beforeEach(async () => {
+  document.documentElement.setAttribute('data-theme', theme)
+  // story #149 : police de code auto-hébergée chargée AVANT toute mesure (sinon la largeur change pendant le test)
+  await document.fonts.load('16px "JetBrains Mono"')
+  await document.fonts.ready
+})
 
 describe.each(WIDTHS)('copy button layout at %i px', (width) => {
   it('is anchored at the same place in the top right corner of every block, outside the <pre>', async () => {
@@ -251,7 +263,7 @@ describe('copy button accessibility in a real browser (story #107)', () => {
       expect(status.scrollHeight).toBeLessThanOrEqual(status.clientHeight)
       expect(intersects(box, button.getBoundingClientRect())).toBe(false)
       expect(box.bottom).toBeLessThanOrEqual(firstLineRect(block).top)
-      if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/copy-failed-375.png` })
+      if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/${theme === 'dark' ? 'dark-' : ''}copy-failed-375.png` })
     } finally {
       clipboard.writeText = original
       document.execCommand = execCommand
@@ -268,7 +280,7 @@ describe.each(WIDTHS)('real screens at %i px', (width) => {
   }
 
   async function capture(name) {
-    if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/${name}-${width}.png` })
+    if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/${theme === 'dark' ? 'dark-' : ''}${name}-${width}.png` })
   }
 
   function checkBlocks(root) {
@@ -363,7 +375,7 @@ describe.each(CASES)('translated copy button (%s) at %i px', (lang, width) => {
     await userEvent.click(block.querySelector('[data-test="code-copy"]'))
     await expect.poll(() => status.textContent).toBe(texts.copied)
     expect(await navigator.clipboard.readText()).toBe(ONE_LINE)
-    if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/copy-${lang}-${width}.png` })
+    if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/${theme === 'dark' ? 'dark-' : ''}copy-${lang}-${width}.png` })
   })
 
   it('shows the whole translated failure message inside the top band', async () => {
@@ -390,3 +402,5 @@ describe.each(CASES)('translated copy button (%s) at %i px', (lang, width) => {
     }
   })
 })
+})
+}

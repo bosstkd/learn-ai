@@ -180,6 +180,18 @@ describe('vrai nginx : site HTTPS servi, contrôles de scripts/smoke-checks.sh',
     assert.doesNotMatch(plain.stdout, /content-encoding/i, plain.stdout)
   })
 
+  test('story #149 : polices de la charte servies avec Cache-Control immutable, non recompressées', async () => {
+    mkdirSync(join(site.dir, 'html/assets/fonts'), { recursive: true })
+    writeFileSync(join(site.dir, 'html/assets/fonts/space-grotesk-latin-wght-normal-abc12345.woff2'), Buffer.from('wOF2' + 'x'.repeat(4000)))
+    const url = `https://localhost:${site.ports.https}/assets/fonts/space-grotesk-latin-wght-normal-abc12345.woff2`
+    const res = await runAsync('curl', ['-sk', '-o', '/dev/null', '-D', '-', '-H', 'Accept-Encoding: gzip', url])
+    ok(res)
+    assert.match(res.stdout, /^HTTP\/[\d.]+ 200/m, res.stdout)
+    assert.match(res.stdout, /^cache-control: public, max-age=31536000, immutable\r?$/im, res.stdout)
+    assert.match(res.stdout, /^content-type: font\/woff2\r?$/im, res.stdout)
+    assert.doesNotMatch(res.stdout, /content-encoding/i, res.stdout)
+  })
+
   test('X-Forwarded-For forgé par le client ignoré ; défi ACME servi en HTTP', async () => {
     const api = await runAsync('curl', ['-sk', '-H', 'X-Forwarded-For: 203.0.113.7', '-H', 'X-LearnAI-Shared-Address: 1',
       `https://localhost:${site.ports.https}/api/health`])

@@ -43,6 +43,13 @@ export default defineConfig(({ command }) => ({
   build: {
     rollupOptions: {
       output: {
+        // Story #149 : polices de la charte (src/assets/fonts/) dans assets/fonts/ : budget (check-bundle.mjs) et
+        // cache immutable dédié (nginx/locations.conf). Les polices de KaTeX restent avec leur feuille, à la demande.
+        assetFileNames(asset) {
+          const names = [...(asset.originalFileNames ?? []), ...(asset.names ?? []), asset.name ?? '']
+          if (names.some((n) => /(space-grotesk|jetbrains-mono)-latin-[\w-]+\.woff2$/.test(n))) return 'assets/fonts/[name]-[hash][extname]'
+          return 'assets/[name]-[hash][extname]'
+        },
         // KaTeX (JS) dans un morceau nommé, chargé seulement par une section qui contient une formule.
         manualChunks(id) {
           // Assistants CommonJS de Rollup (partagés par highlight.js, markdown-it et KaTeX) : morceau à part, sinon

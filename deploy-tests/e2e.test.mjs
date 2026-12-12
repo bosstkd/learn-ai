@@ -509,6 +509,12 @@ describe('captures de référence par environnement (story #123)', async () => {
     assert.equal(captureAction({ referenceExists: true, recorded: local, current: ci }), 'attach')
     assert.equal(captureAction({ referenceExists: true, recorded: local, current: ci, strict: true }), 'fail')
     assert.equal(captureAction({ referenceExists: true, recorded: null, current: ci, strict: true }), 'fail', 'empreinte absente')
+    // story #149 : jeu en attente d'acceptation (nouvelle charte) : jamais comparé ni figé, sauf réenregistrement demandé
+    const pending = { ...local, pendingAcceptance: 'story #149' }
+    assert.equal(captureAction({ referenceExists: true, recorded: pending, current: { ...local } }), 'attach')
+    assert.equal(captureAction({ referenceExists: true, recorded: pending, current: { ...local }, strict: true }), 'attach')
+    assert.equal(captureAction({ referenceExists: false, recorded: pending, current: local }), 'attach', 'jamais figé avant acceptation')
+    assert.equal(captureAction({ update: true, referenceExists: true, recorded: pending, current: local }), 'record')
     assert.match(renderingMismatchMessage('ci', local, ci), /E2E_UPDATE_SCREENSHOTS=1 E2E_SCREENSHOT_SET=ci/)
   })
 

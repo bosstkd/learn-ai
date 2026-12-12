@@ -29,5 +29,8 @@ afterEach(() => {
   setProfileTimeZone(null)
   localStorage.removeItem(LOCALE_STORAGE_KEY)
   localStorage.removeItem(PENDING_LOCALE_STORAGE_KEY)
+  // story #149 : thème oublié entre deux tests
+  localStorage.removeItem('learnai.theme')
+  document.documentElement.removeAttribute('data-theme')
   if (missing.length) throw new Error(`Missing translation(s): ${missing.join(', ')}`)
 })

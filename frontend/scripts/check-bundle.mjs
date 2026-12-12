@@ -5,7 +5,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createRequire } from 'node:module'
-import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, entitiesTableMarker, staticClosure, staticViewImports } from './bundleBudget.mjs'
+import {
+  CSS_BUDGET_GZIP_KB, FONTS_DIR, LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, charterFonts, entitiesTableMarker,
+  externalUrls, fontBudget, staticClosure, staticViewImports, themeBootProblems
+} from './bundleBudget.mjs'
 
 // Story #115 : entrée ~75 kB gzip (outils de développement Vue retirés du build, API d'administration à part).
 // Story #116 : + vue-i18n (build runtime, ~14 kB gzip) et les textes français (~3 kB) => entrée ~93 kB, page de cours
@@ -126,6 +129,27 @@ for (const lang of ['python', 'sql', 'yaml', 'haskell', 'lua', 'elixir']) only(`
 const katexCss = files.filter((f) => f.endsWith('.css') && readFileSync(join(dir, f), 'utf8').includes('KaTeX_AMS'))
 if (!katexCss.length) errors.push('KaTeX CSS chunk not found')
 if (katexCss.some((f) => f.startsWith('CourseView-') || f.startsWith('index-'))) errors.push('KaTeX CSS is not split')
+
+// Story #149 : budget CSS (feuille principale <= 60 Ko gzip), polices de la charte (<= 120 Ko, 2 familles au plus),
+// aucune ressource externe (CSS, page), script anti-flash du thème en ligne avant tout style.
+if (!entryCss) errors.push('entry CSS (index-*.css) not found')
+else {
+  const cssKb = gzipKb(entryCss)
+  if (cssKb > CSS_BUDGET_GZIP_KB) errors.push(`${entryCss} is ${cssKb.toFixed(1)} kB gzip (max ${CSS_BUDGET_GZIP_KB})`)
+  console.log(`${entryCss}: ${cssKb.toFixed(1)} kB gzip (max ${CSS_BUDGET_GZIP_KB}, margin ${(CSS_BUDGET_GZIP_KB - cssKb).toFixed(1)} kB)`)
+}
+const distRoot = process.argv[2] || 'dist'
+let fontFiles = []
+try { fontFiles = charterFonts(readdirSync(join(distRoot, FONTS_DIR))) } catch { fontFiles = [] }
+const fonts = fontBudget(Object.fromEntries(fontFiles.map((f) => [f, statSync(join(distRoot, FONTS_DIR, f)).size])))
+if (fonts.error) errors.push(fonts.error)
+else console.log(`charter fonts (${fontFiles.join(', ')}): ${(fonts.total / 1024).toFixed(1)} kB (max 120)`)
+const html = readFileSync(join(distRoot, 'index.html'), 'utf8')
+for (const problem of themeBootProblems(html)) errors.push(`index.html: ${problem}`)
+for (const file of files.filter((f) => f.endsWith('.css')).concat('../index.html')) {
+  const external = externalUrls(readFileSync(join(dir, file), 'utf8'))
+  if (external.length) errors.push(`${file} loads external resources: ${external.join(', ')}`)
+}
 
 for (const warning of warnings) console.warn(`WARNING (bundle margin): ${warning}`)
 if (errors.length) {

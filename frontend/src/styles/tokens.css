@@ -1,18 +1,52 @@
 /*
-  Charte visuelle de learn AI (story #119) : SEULE source des couleurs, de la typographie, des espacements, des rayons
+  Charte visuelle de learn AI (story #119, v2 story #149) : SEULE source des couleurs, de la typographie, des espacements, des rayons
   et des ombres des composants de base (src/components/ui/) et de la page de référence /styleguide.
   Contrastes (WCAG AA, vérifiés par axe-core dans e2e/tests/styleguide.spec.mjs) :
   - texte courant --color-text / --color-text-muted sur --color-surface et --color-background >= 4,5:1 ;
   - texte blanc sur --color-primary, --color-primary-hover, --color-secondary, --color-success, --color-error >= 4,5:1 ;
   - texte « -strong » sur le fond « -soft » de la même famille >= 4,5:1 (badges, alertes).
   Toute nouvelle couleur de texte doit garder ces rapports. Aucune bibliothèque d'interface (Vuetify…) : CSS natif.
+  Story #149 (charte v2, identité « tech / IA ») : primaire indigo vif, accent fuchsia, DÉGRADÉS réservés aux titres
+  (--gradient-title, texte détouré), aux boutons principaux (--gradient-primary) et aux en-têtes (--gradient-header) ;
+  durées d'animation <= 300 ms (--duration-*) ; échelle typographique à fort contraste ; polices auto-hébergées (titres
+  et code, WOFF2 latin, font-display: swap), texte courant en pile système. THÈME SOMBRE = surcharge des seuls jetons
+  sous [data-theme='dark'] (fin de fichier) : aucun autre fichier ne connaît le thème (tests/theme.test.js). Le
+  thème est posé sur <html> avant le premier rendu par le script en ligne d'index.html (src/theme.js).
+  Contraste des textes sur dégradés vérifié AUX DEUX EXTRÉMITÉS (tests/gradientContrast.test.js, et en navigateur
+  réel). Ce fichier est exporté pour le serveur (emails) dans backend/src/main/resources/design-tokens.json
+  (npm run export:tokens, test de synchronisation).
 */
-:root {
-  /* Palette : primaire (bleu), secondaire (sarcelle), neutres, succès, alerte, erreur, information. */
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e3a8a;
-  --color-primary-soft: #dbeafe;
-  --color-primary-strong: #1e3a8a;
+
+/* Polices (story #149) : deux familles seulement, servies par l'application (aucune requête externe). */
+@font-face {
+  font-family: 'Space Grotesk Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url('../assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2-variations'), url('../assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../assets/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Thème clair : racine, ou tout bloc [data-theme='light'] (aperçu côte à côte de la page de référence). */
+:root, [data-theme='light'] {
+  color-scheme: light;
+  /* Palette : primaire (indigo vif), accent (fuchsia), secondaire (sarcelle), neutres, succès, alerte, erreur, info. */
+  --color-primary: #4f46e5;
+  --color-primary-hover: #3730a3;
+  --color-primary-soft: #e0e7ff;
+  --color-primary-strong: #312e81;
+  --color-accent: #a21caf;
+  --color-accent-hover: #86198f;
+  --color-accent-soft: #fae8ff;
+  --color-accent-strong: #701a75;
   --color-secondary: #0f766e;
   --color-secondary-hover: #115e59;
   --color-secondary-soft: #ccfbf1;
@@ -53,23 +87,44 @@
   --color-disabled-text: var(--color-neutral-600);
   --color-focus: #2563eb;
   --color-focus-inverse: #fde68a;
-  --color-header: var(--color-primary-hover);
+  --color-header: var(--color-primary-strong);
+  /* Story #149 : texte posé sur l'en-tête (--gradient-header) et texte du badge d'erreur de l'en-tête. */
+  --color-header-text: #ffffff;
+  --color-on-header-error: #7f1d1d;
 
-  /* Typographie : familles, tailles (échelle 1,125), graisses, interlignes. */
+  /* Dégradés (story #149) : RÉSERVÉS aux titres (texte détouré), boutons principaux et en-têtes. Texte posé dessus :
+     --color-text-inverse (bouton), --color-header-text (en-tête) ; titre détouré lu sur --color-surface/-background.
+     Chaque extrémité >= 4,5:1 (tests/gradientContrast.test.js). */
+  --gradient-primary-start: var(--color-primary);
+  --gradient-primary-end: var(--color-accent);
+  --gradient-primary: linear-gradient(135deg, var(--gradient-primary-start), var(--gradient-primary-end));
+  --gradient-primary-hover: linear-gradient(135deg, var(--color-primary-hover), var(--color-accent-hover));
+  --gradient-header-start: #312e81;
+  --gradient-header-end: #4c1d95;
+  --gradient-header: linear-gradient(100deg, var(--gradient-header-start), var(--gradient-header-end));
+  --gradient-title-start: #4338ca;
+  --gradient-title-end: #86198f;
+  --gradient-title: linear-gradient(90deg, var(--gradient-title-start), var(--gradient-title-end));
+
+  /* Typographie : texte courant en PILE SYSTÈME ; titres (Space Grotesk) et code (JetBrains Mono) auto-hébergés.
+     Échelle à fort contraste (story #149 : ~1,25 au-dessus du corps, titres en graisse forte). */
   --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-family-heading: 'Space Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.375rem;
-  --font-size-2xl: 1.75rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.5625rem;
+  --font-size-2xl: 1.953rem;
+  --font-size-3xl: 2.441rem;
   --font-weight-regular: 400;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
   --line-height-tight: 1.25;
   --line-height-base: 1.5;
   --line-height-relaxed: 1.7;
+  --letter-spacing-heading: -0.02em;
 
   /* Espacements : échelle de 4 px. */
   --space-0: 0;
@@ -85,19 +140,32 @@
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-pill: 999px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-md: 0 1px 4px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 4px 16px rgba(15, 23, 42, 0.14);
+  /* Story #149 : halo coloré des boutons principaux au survol. */
+  --shadow-glow: 0 4px 14px rgba(79, 70, 229, 0.35);
 
   /* Focus clavier : anneau visible sur fond clair comme sur fond sombre (blanc puis bleu). */
   --focus-ring: 0 0 0 2px var(--color-neutral-0), 0 0 0 5px var(--color-focus);
   --focus-ring-inverse: 0 0 0 3px var(--color-focus-inverse);
 
-  /* Cible tactile minimale (WCAG 2.5.5) et transitions. */
+  /* Cible tactile minimale (WCAG 2.5.5). Durées des micro-animations (story #149 : TOUTES <= 300 ms ; ramenées à
+     ~0 par base.css si prefers-reduced-motion: reduce) : survol, transition, apparition, réussite. */
   --touch-target: 44px;
-  --transition-fast: 120ms ease-in-out;
-  --transition-progress: width 0.3s ease;
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --easing-emphasized: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --transition-fast: var(--duration-fast) ease-in-out;
+  --transition-progress: width var(--duration-slow) ease;
+  --animation-appear: ui-appear var(--duration-base) var(--easing-standard) both;
+  --animation-success: ui-success var(--duration-slow) var(--easing-emphasized) both;
+  --motion-appear-offset: 0.5rem;
+  --motion-success-scale: 0.92;
 
   /* Bordures (story #120 : aucune épaisseur en dur dans les écrans migrés). */
   --border-width-thin: 1px;
@@ -111,6 +179,11 @@
   /* Surfaces translucides (survol d'un bouton d'icône, lien sur l'en-tête sombre). */
   --color-overlay-hover: rgba(15, 23, 42, 0.1);
   --color-overlay-inverse: rgba(255, 255, 255, 0.16);
+  /* Story #149 : illustrations (traits et aplats), sur --color-surface. */
+  --color-illustration-line: var(--color-primary);
+  --color-illustration-accent: var(--color-accent);
+  --color-illustration-fill: var(--color-primary-soft);
+  --size-illustration: 10rem;
   /* Textes et liserés sur l'en-tête sombre (--color-header) : contraste >= 4,5:1. */
   --color-header-muted: #c7d2fe;
   --color-header-error: #fecaca;
@@ -168,5 +241,99 @@
   --layout-grid-min: 16rem;
   /* Story #40 : profondeur du retournement de la flashcard et durée de la rotation. */
   --flashcard-perspective: 1200px;
-  --transition-flip: 0.45s ease-in-out;
+  --transition-flip: var(--duration-slow) ease-in-out;
+}
+
+/*
+  THÈME SOMBRE (story #149) : surcharge des seuls jetons. Fonds bleu nuit, textes clairs ; les couleurs « pleines »
+  (primaire, succès, erreur…) deviennent claires et portent un texte sombre (--color-text-inverse). Mêmes règles de
+  contraste que le thème clair (axe-core sur /styleguide dans les deux thèmes, tests/gradientContrast.test.js).
+*/
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-primary: #a5b4fc;
+  --color-primary-hover: #c7d2fe;
+  --color-primary-soft: #1e1b4b;
+  --color-primary-strong: #c7d2fe;
+  --color-accent: #f0abfc;
+  --color-accent-hover: #f5d0fe;
+  --color-accent-soft: #3b0764;
+  --color-accent-strong: #f5d0fe;
+  --color-secondary: #5eead4;
+  --color-secondary-hover: #99f6e4;
+  --color-secondary-soft: #042f2e;
+  --color-secondary-strong: #99f6e4;
+  --color-neutral-0: #0b1120;
+  --color-neutral-50: #0f172a;
+  --color-neutral-100: #1e293b;
+  --color-neutral-200: #273449;
+  --color-neutral-300: #3b4a63;
+  --color-neutral-500: #8291a8;
+  --color-neutral-600: #a7b4c6;
+  --color-neutral-700: #cbd5e1;
+  --color-neutral-800: #e2e8f0;
+  --color-neutral-900: #f8fafc;
+  --color-success: #4ade80;
+  --color-success-hover: #86efac;
+  --color-success-soft: #052e16;
+  --color-success-strong: #bbf7d0;
+  --color-warning: #fbbf24;
+  --color-warning-hover: #fcd34d;
+  --color-warning-soft: #451a03;
+  --color-warning-strong: #fde68a;
+  --color-error: #f87171;
+  --color-error-hover: #fca5a5;
+  --color-error-soft: #450a0a;
+  --color-error-strong: #fecaca;
+  --color-info-soft: #082f49;
+  --color-info-strong: #bae6fd;
+
+  --color-background: var(--color-neutral-0);
+  --color-surface: #111a2e;
+  --color-text: var(--color-neutral-800);
+  --color-text-muted: var(--color-neutral-600);
+  --color-text-inverse: #0b1120;
+  --color-border: var(--color-neutral-300);
+  --color-border-strong: var(--color-neutral-500);
+  --color-disabled-bg: var(--color-neutral-200);
+  --color-disabled-text: var(--color-neutral-600);
+  --color-focus: #93c5fd;
+  --color-focus-inverse: #fde68a;
+  --color-header: #1e1b4b;
+  --color-header-text: #f8fafc;
+  --color-on-header-error: #450a0a;
+  --color-header-muted: #c7d2fe;
+  --color-header-error: #fecaca;
+  --color-header-error-border: #fca5a5;
+
+  /* Jetons composés redéclarés : un bloc [data-theme='dark'] imbriqué (page de référence) les recalcule aussi. */
+  --gradient-primary-start: var(--color-primary);
+  --gradient-primary-end: var(--color-accent);
+  --gradient-primary: linear-gradient(135deg, var(--gradient-primary-start), var(--gradient-primary-end));
+  --gradient-primary-hover: linear-gradient(135deg, var(--color-primary-hover), var(--color-accent-hover));
+  --gradient-header: linear-gradient(100deg, var(--gradient-header-start), var(--gradient-header-end));
+  --gradient-title: linear-gradient(90deg, var(--gradient-title-start), var(--gradient-title-end));
+  --focus-ring: 0 0 0 2px var(--color-neutral-0), 0 0 0 5px var(--color-focus);
+  --focus-ring-inverse: 0 0 0 3px var(--color-focus-inverse);
+  --color-illustration-line: var(--color-primary);
+  --color-illustration-accent: var(--color-accent);
+  --color-illustration-fill: var(--color-primary-soft);
+  --gradient-header-start: #1e1b4b;
+  --gradient-header-end: #3b0764;
+  --gradient-title-start: #a5b4fc;
+  --gradient-title-end: #f0abfc;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 1px 4px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 4px 16px rgba(165, 180, 252, 0.3);
+  --color-overlay-hover: rgba(248, 250, 252, 0.1);
+  --color-overlay-inverse: rgba(255, 255, 255, 0.16);
+
+  --color-code-background: #0d1526;
+  --color-code-copy-hover: #1e293b;
+  --color-code-keyword: #ff7b72;
+  --color-code-builtin: #ffa657;
+  --color-code-comment: #8b949e;
+  --color-code-tag: #7ee787;
 }

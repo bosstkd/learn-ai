@@ -8,6 +8,8 @@ const RoadmapView = () => import('../views/RoadmapView.vue')
 const DashboardView = () => import('../views/DashboardView.vue')
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
+import { useThemeStore } from '../stores/theme'
+import { THEME_STORAGE_KEY } from '../theme'
 import { useLocaleStore } from '../stores/locale'
 import { LOCALE_STORAGE_KEY, messagesReady } from '../i18n'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
@@ -117,6 +119,11 @@ function syncSessionAcrossTabs(router, pinia) {
       useLocaleStore(pinia).syncFromStorage(event.newValue)
       return
     }
+    // Story #149 : thème choisi dans un autre onglet.
+    if (event.key === THEME_STORAGE_KEY) {
+      useThemeStore(pinia).syncFromStorage()
+      return
+    }
     if (event.key !== STORAGE_KEY && event.key !== null) return // null : localStorage.clear()
     const change = useAuthStore(pinia).syncFromStorage()
     const current = router.currentRoute.value
@@ -134,6 +141,9 @@ function syncSessionAcrossTabs(router, pinia) {
 
 export function installGuards(router, pinia) {
   syncSessionAcrossTabs(router, pinia)
+  // Story #149 : thème déjà posé par le script en ligne d'index.html ; le store suit ensuite le système.
+  useThemeStore(pinia).refresh()
+  useThemeStore(pinia).watchSystem()
   // Session glissante : le backend prolonge le cookie et indique la nouvelle expiration.
   onSessionRenewed((expiresAt) => useAuthStore(pinia).extendSession(expiresAt))
   // Tout 401 d'une requête authentifiée ferme la session locale et renvoie vers la connexion,

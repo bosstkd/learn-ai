@@ -14,19 +14,26 @@ public record AuthResponse(UserView user, Instant expiresAt) {
      * présente dans le JSON ({@code null} = jamais choisie) ; le front l'applique à la connexion.
      * {@code timeZone} (story #118) : fuseau IANA enregistré sur le compte ({@code null} = inconnu) : le front y
      * affiche dates et heures (formats Intl), sinon le fuseau du navigateur.
+     * {@code theme} (story #149) : thème de l'interface ({@code light}|{@code dark}), toujours présent dans le JSON
+     * ({@code null} = suivre le système) ; il prime sur le choix local du navigateur une fois connecté.
      */
-    public record UserView(String id, String email, boolean admin, String locale, String timeZone) {
+    public record UserView(String id, String email, boolean admin, String locale, String timeZone, String theme) {
 
         public UserView(String id, String email) {
-            this(id, email, false, null, null);
+            this(id, email, false, null, null, null);
         }
 
         public UserView(String id, String email, boolean admin) {
-            this(id, email, admin, null, null);
+            this(id, email, admin, null, null, null);
         }
 
         public UserView(String id, String email, boolean admin, String locale) {
-            this(id, email, admin, locale, null);
+            this(id, email, admin, locale, null, null);
+        }
+
+        /** Story #149 : sans thème enregistré ({@code null} = système). */
+        public UserView(String id, String email, boolean admin, String locale, String timeZone) {
+            this(id, email, admin, locale, timeZone, null);
         }
     }
 

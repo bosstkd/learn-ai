@@ -51,3 +51,5 @@
   background: var(--color-code-background); color: var(--color-text); border-radius: var(--radius-sm);
   font-family: var(--font-family-mono); font-size: var(--font-size-sm);
 }
+/* Story #149 : illustration de la réussite d'un examen. */
+.exam-illustration { margin: 0 auto var(--space-3); }

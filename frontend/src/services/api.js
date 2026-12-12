@@ -663,6 +663,14 @@ export function saveLocale(locale) {
 }
 
 /**
+ * Story #149 : thème de l'interface du compte connecté : PATCH /api/me/theme {theme: 'light'|'dark'|null (système)}
+ * => {theme}. 400 errors{theme} si la valeur n'est pas prise en charge.
+ */
+export function saveTheme(theme) {
+  return request('me/theme', { method: 'PATCH', body: JSON.stringify({ theme }) })
+}
+
+/**
  * Story #32 : préférences de rappel de révision du compte : {enabled, hour (heure locale 0..23), timeZone,
  * lastSentDay (AAAA-MM-JJ | null)}.
  */

@@ -101,6 +101,13 @@ public class User {
     private String locale;
 
     /**
+     * Story #149 : thème de l'interface choisi par l'apprenant : {@code light}, {@code dark} ({@link UserThemes}),
+     * {@code null} = suivre le système ({@code prefers-color-scheme}). Écrit SEULEMENT par {@link UserThemes#update}
+     * ({@code $set}/{@code $unset} ciblé).
+     */
+    private String theme;
+
+    /**
      * Story #32 : rappels de révision par email activés ({@code true}) ; {@code null}/{@code false} = désactivés
      * (choix par défaut). Écrits SEULEMENT par {@code reminder.ReviewReminderPreferences} (mises à jour ciblées).
      */
@@ -269,6 +276,10 @@ public class User {
 
     public String getLocale() {
         return locale;
+    }
+
+    public String getTheme() {
+        return theme;
     }
 
     public boolean isAcceptanceAccount() {
