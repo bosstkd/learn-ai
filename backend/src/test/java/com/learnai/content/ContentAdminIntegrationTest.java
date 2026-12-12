@@ -41,6 +41,7 @@ import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -290,6 +291,108 @@ class ContentAdminIntegrationTest {
         mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Vector stores"));
         assertThat(questions.findByCourseIdOrderByPositionAsc(COURSE)).hasSizeGreaterThanOrEqualTo(10);
+    }
+
+    /**
+     * Story #64 (critères d'acceptation) : seul un ADMIN administre ; un cours s'enregistre en brouillon puis se publie,
+     * seulement avec au moins 15 questions d'examen ; une modification de l'examen d'un cours PUBLIÉ ne change ni le
+     * score ni la correction réaffichée d'une tentative passée (copie figée des questions posées).
+     */
+    @Test
+    void storySixtyFourEditingAPublishedCourseLeavesPastExamAttemptsUntouched() throws Exception {
+        assertThat(ExamDefinition.MIN_BANK_SIZE).isEqualTo(15);
+        mvc.perform(withJson(post("/api/admin/courses"), Map.of("id", COURSE, "stepId", "python",
+                "title", "Vector databases", "markdown", MARKDOWN)).cookie(learner)).andExpect(status().isForbidden());
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                "description", "Search by meaning.", "prerequisites", List.of())).cookie(admin))
+                .andExpect(status().isCreated());
+        mvc.perform(withJson(post("/api/admin/courses"), Map.of("id", COURSE, "stepId", STEP,
+                        "title", "Vector databases", "summary", "Draft.", "markdown", MARKDOWN)).cookie(admin))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.published").value(false));
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isNotFound());
+
+        // 14 questions : refusé ; 15 : publié
+        String fingerprint = detailBank(COURSE).get("fingerprint").asText();
+        List<Map<String, Object>> fourteen = new ArrayList<>(examQuestions().subList(0, 12));
+        fourteen.addAll(examQuestions().subList(ExamDefinition.MIN_BANK_SIZE - 2, ExamDefinition.MIN_BANK_SIZE));
+        fingerprint = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                        Map.of("fingerprint", fingerprint, "questions", fourteen)).cookie(admin))
+                .andExpect(status().isOk()).andReturn()).get("fingerprint").asText();
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONTENT_EXAM_TOO_SMALL"));
+        fingerprint = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                        Map.of("fingerprint", fingerprint, "questions", examQuestions())).cookie(admin))
+                .andExpect(status().isOk()).andReturn()).get("fingerprint").asText();
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(learner))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(true));
+
+        // l'apprenant lit le cours puis réussit l'examen
+        JsonNode course = body(mvc.perform(get("/api/courses/" + COURSE).cookie(learner))
+                .andExpect(status().isOk()).andReturn());
+        for (JsonNode section : course.get("sections")) {
+            mvc.perform(withJson(put("/api/progress/" + COURSE), Map.of("section", section.get("order").asInt()))
+                    .cookie(learner)).andExpect(status().isOk());
+        }
+        JsonNode exam = body(mvc.perform(get("/api/exams/" + COURSE).cookie(learner))
+                .andExpect(status().isOk()).andReturn());
+        Map<String, String> answers = new LinkedHashMap<>();
+        Map<String, String> prompts = new LinkedHashMap<>();
+        exam.get("questions").forEach(q -> {
+            String id = q.get("id").asText();
+            answers.put(id, id.equals("tf") ? "true" : id.equals("sa") ? "numbers" : "a");
+            prompts.put(id, q.get("prompt").asText());
+        });
+        JsonNode graded = body(mvc.perform(withJson(post("/api/exams/" + COURSE + "/attempts"),
+                        Map.of("answers", answers)).cookie(learner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passed").value(true)).andReturn());
+
+        // l'admin modifie TOUTES les questions du cours publié : énoncés, bonnes réponses, explications
+        List<Map<String, Object>> edited = new ArrayList<>();
+        for (Map<String, Object> q : examQuestions()) {
+            Map<String, Object> copy = new LinkedHashMap<>(q);
+            copy.put("prompt", q.get("id").equals("tf") ? "Approximate indexes are slower."
+                    : q.get("prompt").toString().replace("?", " in the new version?"));
+            copy.put("explanation", "The explanation was rewritten.");
+            if (q.get("id").equals("tf")) {
+                copy.put("correctOptionId", "false");
+            } else if (q.get("id").equals("sa")) {
+                copy.put("acceptedAnswers", List.of("vectors"));
+            } else {
+                copy.put("correctOptionId", "b");
+            }
+            edited.add(copy);
+        }
+        mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                Map.of("fingerprint", fingerprint, "questions", edited)).cookie(admin)).andExpect(status().isOk());
+
+        // la tentative passée est inchangée : score, réussite, correction et énoncés d'alors
+        JsonNode latest = body(mvc.perform(get("/api/exams/" + COURSE + "/attempts/latest").cookie(learner))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(latest.at("/result/corrections")).isEqualTo(graded.get("corrections"));
+        assertThat(latest.at("/result/correct").asInt()).isEqualTo(graded.get("correct").asInt());
+        assertThat(latest.at("/result/passed").asBoolean()).isTrue();
+        latest.at("/exam/questions").forEach(q ->
+                assertThat(q.get("prompt").asText()).isEqualTo(prompts.get(q.get("id").asText())));
+        mvc.perform(get("/api/exams/" + COURSE + "/attempts").cookie(learner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.attempts").value(1))
+                .andExpect(jsonPath("$.bestScorePercent").value(100));
+        assertThat(learnerCourseStatus(COURSE)).isEqualTo("VALIDATED");
+        mongo.remove(new Query(org.springframework.data.mongodb.core.query.Criteria.where("courseId").is(COURSE)),
+                com.learnai.exam.ExamAttempt.class);
+    }
+
+    private String learnerCourseStatus(String courseId) throws Exception {
+        JsonNode roadmap = body(mvc.perform(get("/api/roadmap").cookie(learner)).andExpect(status().isOk()).andReturn());
+        for (JsonNode step : roadmap.get("steps")) {
+            for (JsonNode c : step.get("courses")) {
+                if (c.get("id").asText().equals(courseId)) {
+                    return c.get("status").asText();
+                }
+            }
+        }
+        return null;
     }
 
     /**

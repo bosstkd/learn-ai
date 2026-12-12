@@ -915,7 +915,8 @@ Correction de la DERNIÈRE tentative de l'apprenant connecté, reconstituée par
 ```
 
 - Score, total et réussite : ceux enregistrés lors de la correction.
-- Questions, bonnes réponses, explications et sections : contenu ACTUEL de la banque (une question renommée depuis est suivie par ses `formerIds`, une question retirée depuis est omise ; une réponse devenue invalide est simplement marquée fausse). Questions dans l'ordre de présentation de la tentative, options dans l'ordre de la banque.
+- Questions, bonnes réponses et explications : celles de la COPIE FIGÉE enregistrée avec la tentative (`askedQuestions`) : une modification ultérieure de l'examen par un administrateur, même sur un cours publié, ne change ni la correction ni le score d'une tentative passée ; titres des sections liées = cours actuel.
+- Tentative plus ancienne (sans copie) : contenu ACTUEL de la banque (une question renommée depuis est suivie par ses `formerIds`, une question retirée depuis est omise ; une réponse devenue invalide est simplement marquée fausse). Questions dans l'ordre de présentation de la tentative, options dans l'ordre de la banque.
 - `validation` toujours `null` (les étapes débloquées ne sont annoncées qu'à l'envoi).
 
 | Code | Cas | Corps |

@@ -245,7 +245,8 @@ public class ExamService {
         attempts.insert(new ExamAttempt(null, userId, courseId, now, graded.correct(), graded.total(),
                 graded.scorePercent(), graded.passed(), graded.corrections().stream()
                         .filter(c -> !c.correct()).map(ExamResult.Correction::questionId).toList(),
-                List.copyOf(drawn.questionIds()), givenAnswers(graded.corrections())));
+                List.copyOf(drawn.questionIds()), givenAnswers(graded.corrections()),
+                askedQuestions(exam, drawn.questionIds())));
         draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
         // Story #112 : les questions posées programment leurs flashcards (révision, pas nouvelle carte).
         Map<String, Boolean> answered = new LinkedHashMap<>();
@@ -263,6 +264,17 @@ public class ExamService {
                 graded.passThresholdPercent(), graded.passed(), graded.corrections(), validation, history);
     }
 
+    /**
+     * Story #64 : copie figée (format fichier) des questions posées, dans l'ordre du tirage : une modification
+     * ultérieure de la banque (cours publié modifié par un administrateur) ne change pas la correction réaffichée.
+     */
+    static List<ExamAdminRequests.AdminQuestion> askedQuestions(ExamDefinition exam, List<String> asked) {
+        Map<String, ExamDefinition.Question> byId = new HashMap<>();
+        exam.questions().forEach(q -> byId.put(q.id(), q));
+        return asked.stream().map(byId::get).filter(java.util.Objects::nonNull)
+                .map(ExamAdminRequests.AdminQuestion::of).toList();
+    }
+
     /** Réponses données (telles que corrigées : texte tapé sans espaces de bord), dans l'ordre de correction. */
     static List<ExamAttempt.GivenAnswer> givenAnswers(List<ExamResult.Correction> corrections) {
         return corrections.stream().map(c -> new ExamAttempt.GivenAnswer(c.questionId(), c.answer())).toList();
@@ -271,8 +283,9 @@ public class ExamService {
     /**
      * Story #113 : correction de la DERNIÈRE tentative, reconstituée côté serveur à partir des réponses enregistrées
      * dans {@code exam_attempts} (lien ouvert dans un autre onglet, navigateur rouvert). Score, total et réussite
-     * = ceux ENREGISTRÉS ; questions, bonnes réponses, explications et sections = contenu ACTUEL de la banque
-     * (question renommée suivie par {@code formerIds}, question retirée depuis omise). Pas de nouveau tirage, rien
+     * = ceux ENREGISTRÉS ; story #64 : questions, bonnes réponses et explications = COPIE FIGÉE de la tentative
+     * (modifications ultérieures de la banque sans effet ; titres de section = cours actuel) ; tentative antérieure
+     * sans copie : contenu ACTUEL de la banque (question renommée suivie par {@code formerIds}, retirée omise). Pas de nouveau tirage, rien
      * écrit ; mêmes 403/404 que l'examen (cours verrouillé, inconnu, sans examen).
      *
      * @throws ExamCorrectionNotFoundException aucune tentative, ou dernière tentative antérieure à la story #113
@@ -285,14 +298,17 @@ public class ExamService {
         if (all.isEmpty() || all.get(all.size() - 1).answers() == null) {
             throw new ExamCorrectionNotFoundException();
         }
-        ExamAttempt last = all.get(all.size() - 1).withCurrentIds(exam.currentIdsByFormerId());
+        ExamAttempt recorded = all.get(all.size() - 1);
+        // Story #64 : tentative avec copie figée => corrigée telle qu'elle a été posée (identifiants d'alors).
+        ExamAttempt last = recorded.askedQuestions() != null ? recorded
+                : recorded.withCurrentIds(exam.currentIdsByFormerId());
         CourseReadingService.SectionTitles sectionTitles = readings.localizedSectionTitles(courseId);
         Map<Integer, String> englishTitles = sectionTitles.english();
         List<ExamResult.Correction> corrections = replay(exam, last, sectionTitles.served(),
                 (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order,
                         englishTitles.get(order)));
         Map<String, ExamDefinition.Question> byId = new HashMap<>();
-        exam.questions().forEach(q -> byId.put(q.id(), q));
+        questionsOf(exam, last).forEach(q -> byId.put(q.id(), q));
         List<ExamResponse.QuestionView> questions = corrections.stream()
                 .map(c -> byId.get(c.questionId())).map(q -> ExamResponse.QuestionView.of(q, q.options())).toList();
         Map<String, String> answers = new LinkedHashMap<>();
@@ -305,7 +321,8 @@ public class ExamService {
     }
 
     /**
-     * Correction (pure) d'une tentative ENREGISTRÉE avec le contenu actuel de la banque : une correction par
+     * Correction (pure) d'une tentative ENREGISTRÉE avec sa copie figée des questions (story #64), sinon le contenu
+     * actuel de la banque : une correction par
      * question posée encore présente, dans l'ordre de présentation ; une réponse devenue invalide (option retirée)
      * est simplement fausse (jamais d'erreur 400 : la tentative est déjà corrigée et notée).
      */
@@ -313,7 +330,7 @@ public class ExamService {
                                               Map<Integer, String> sectionTitles,
                                               ExamResult.LinkConfirmations confirmations) {
         Map<String, ExamDefinition.Question> bank = new LinkedHashMap<>();
-        exam.questions().forEach(q -> bank.put(q.id(), q));
+        questionsOf(exam, attempt).forEach(q -> bank.put(q.id(), q));
         Map<String, String> given = attempt.answersById();
         List<String> asked = attempt.questionIds() != null ? attempt.questionIds() : List.copyOf(given.keySet());
         List<ExamResult.Correction> corrections = new ArrayList<>();
@@ -330,6 +347,14 @@ public class ExamService {
                     q.servedExplanation(), q.isShortAnswer() ? q.servedExpectedAnswer() : null, section));
         }
         return corrections;
+    }
+
+    /**
+     * Questions servant à recorriger une tentative : sa copie figée si elle en a une (story #64), sinon la banque
+     * actuelle (tentative antérieure).
+     */
+    static List<ExamDefinition.Question> questionsOf(ExamDefinition exam, ExamAttempt attempt) {
+        return attempt.askedQuestions() != null ? attempt.questionsAsAsked() : exam.questions();
     }
 
     /** Tentatives dont les questions renommées depuis portent leur identifiant actuel (pur, story #100). */

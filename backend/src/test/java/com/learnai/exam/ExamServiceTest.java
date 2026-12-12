@@ -591,4 +591,39 @@ class ExamServiceTest {
         assertThat(ExamService.givenAnswers(corrections)).extracting(ExamAttempt.GivenAnswer::questionId)
                 .containsExactly("q2", "q6-renamed", "q1");
     }
+
+    /**
+     * Story #64 : une tentative enregistrée avec sa COPIE FIGÉE des questions posées est recorrigée avec cette copie :
+     * bonne réponse, explication et énoncé changés (ou question retirée) dans la banque depuis sont sans effet.
+     */
+    @Test
+    void aRecordedAttemptWithFrozenQuestionsIgnoresLaterEditsOfTheBank() {
+        ExamDefinition original = new ExamDefinition("c", BANK);
+        List<String> asked = List.of("q2", "q1");
+        List<ExamAdminRequests.AdminQuestion> frozen = ExamService.askedQuestions(original, asked);
+        assertThat(frozen).extracting(ExamAdminRequests.AdminQuestion::id).containsExactly("q2", "q1");
+        ExamAttempt attempt = new ExamAttempt("x", "u", "c", T0, 1, 2, 50, false, List.of("q1"), asked,
+                List.of(new ExamAttempt.GivenAnswer("q2", BANK.get(1).correctOptionId()),
+                        new ExamAttempt.GivenAnswer("q1", "z")), frozen);
+        List<ExamResult.Correction> before = ExamService.replay(original, attempt, Map.of(),
+                ExamResult.LinkConfirmations.NONE);
+
+        List<Question> edited = new java.util.ArrayList<>();
+        for (Question q : BANK) {
+            if (q.id().equals("q1")) {
+                continue; // retirée depuis
+            }
+            String other = q.options().stream().map(ExamDefinition.Option::id)
+                    .filter(o -> !o.equals(q.correctOptionId())).findFirst().orElse(q.correctOptionId());
+            edited.add(new Question(q.id(), "Edited " + q.prompt(), q.options(), other, "Edited.", q.type(),
+                    q.acceptedAnswers(), q.section(), q.formerIds()));
+        }
+        List<ExamResult.Correction> after = ExamService.replay(new ExamDefinition("c", edited), attempt, Map.of(),
+                ExamResult.LinkConfirmations.NONE);
+        assertThat(after).isEqualTo(before);
+        assertThat(after).extracting(ExamResult.Correction::questionId).containsExactly("q2", "q1");
+        assertThat(after).extracting(ExamResult.Correction::correct).containsExactly(true, false);
+        assertThat(attempt.questionsAsAsked()).extracting(Question::prompt)
+                .containsExactly(BANK.get(1).prompt(), BANK.get(0).prompt());
+    }
 }

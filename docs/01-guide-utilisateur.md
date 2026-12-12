@@ -402,6 +402,8 @@ Depuis la page **Admin**, le lien **Manage steps, courses, exams and flashcards*
 
 L'écran liste les étapes de la roadmap (un sélecteur apparaît s'il y a plusieurs roadmaps) et, pour chacune, ses cours avec leur état : **Published** (visible des apprenants) ou **Not published** (invisible). « No exam yet » signale un cours sans examen. Chaque étape (module) porte son propre état de publication : **Module published** ou **Module withdrawn**. Une étape sans aucun cours publié porte en plus la mention « Hidden from learners » : les apprenants ne la voient pas. Chaque cours porte aussi son indicateur de traduction : **Fully translated into French**, ou le nombre de textes français manquants (« 3 French texts missing ») ; il compte le titre, le résumé, le contenu, chaque texte de l'examen et des questions de rappel (énoncé, choix, explication, réponses acceptées) et les flashcards écrites.
 
+Un cours s'enregistre d'abord en brouillon (**Not published**), se modifie autant que nécessaire, puis se publie avec **Publish** ; la publication est refusée tant que son examen compte moins de 15 questions. Modifier ensuite le cours ou son examen ne touche pas aux examens déjà passés : chaque apprenant retrouve son score et sa correction tels qu'ils étaient au moment où il a répondu.
+
 ### Saisir le contenu en anglais et en français
 
 Chaque texte du contenu se saisit dans les deux langues, côte à côte : à gauche **English** (la référence, obligatoire), à droite **French (optional)** (sur un téléphone, le français passe sous l'anglais). Une mention **French missing** signale un texte dont le français est vide : l'anglais sera servi aux apprenants qui ont choisi le français, avec la mention « Contenu disponible en anglais uniquement ».

@@ -163,7 +163,7 @@ class ExamIntegrationTest {
     private void waitOutRetryDelay() {
         attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
                 a.attemptedAt().minus(ExamHistory.RETRY_DELAY), a.correct(), a.total(), a.scorePercent(),
-                a.passed(), a.missedQuestionIds(), a.questionIds(), a.answers())).toList());
+                a.passed(), a.missedQuestionIds(), a.questionIds(), a.answers(), a.askedQuestions())).toList());
     }
 
     /** Réponses justes aux premières questions de la banque, SANS charger l'examen (cours verrouillé). */
