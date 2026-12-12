@@ -49,12 +49,14 @@ describe('prose-markdown : bibliothèque autonome', () => {
     assert.ok(lib > 0 && backend > lib, 'prose-markdown puis backend')
     assert.match(dockerfile, /COPY prose-markdown\/src prose-markdown\/src/)
     assert.match(dockerfile, /mvn -B -q -f backend\/pom\.xml -Dmaven\.test\.skip=true dependency:go-offline/)
-    assert.match(dockerfile, /COPY --from=build \/build\/backend\/target\/learn-ai-backend-\*\.jar/)
+    assert.match(dockerfile, /COPY --from=tested \/build\/backend\/target\/learn-ai-backend-\*\.jar/)
     assert.doesNotMatch(dockerfile, /-DskipTests/)
-    // liste blanche du contexte racine : la bibliothèque, le backend et (story #153) les 2 fichiers lus par ses tests
+    // liste blanche du contexte racine : la bibliothèque, le backend, (story #153) les fichiers lus par ses tests et
+    // (story #155) le lanceur des tests vrai MongoDB et l'interface (contexte commun avec l'image web)
     const ignore = read('.dockerignore').split('\n').filter((l) => l && !l.startsWith('#'))
     assert.deepEqual(ignore, ['*', '!prose-markdown/pom.xml', '!prose-markdown/src', '!backend/pom.xml', '!backend/src',
-      '!frontend/src/locales/error-codes.json', '!scripts/course-review.py'])
+      '!scripts/course-review.py', '!scripts/real-mongo-tests.sh', '!frontend', 'frontend/node_modules', 'frontend/dist',
+      'frontend/coverage', 'frontend/tests-browser/__captures__'])
     assert.ok(!existsSync(join(ROOT, 'backend/.dockerignore')), 'ignoré avec un contexte racine')
     // test local : réacteur racine (bibliothèque + backend), tests non compilés
     assert.match(read('scripts/e2e.sh'), /\(cd "\$ROOT" && "\$MVN" -B -q -pl backend -am -Dmaven\.test\.skip=true package\)/)
@@ -79,6 +81,7 @@ describe('prose-markdown : bibliothèque autonome', () => {
     assert.match(ci, /run: mvn -B -pl content-check -am verify/)
     const realMongo = read('scripts/real-mongo-tests.sh')
     assert.doesNotMatch(realMongo, /mvn[^\n]*install/i)
-    assert.match(realMongo, /-f "\$ROOT\/pom\.xml" -pl backend -am test/)
+    assert.match(realMongo, /reactor\) project=\(-f "\$ROOT\/pom\.xml" -pl backend -am\) ;;/)
+    assert.match(realMongo, /"\$MVN" -B -q "\$\{project\[@\]\}" test/)
   })
 })

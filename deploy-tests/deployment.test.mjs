@@ -69,7 +69,9 @@ function commonComposeChecks(file) {
   // story #115 : contexte = racine (bibliothèque prose-markdown + backend, .dockerignore en liste blanche)
   assert.equal(backend.build.context, '.')
   assert.equal(backend.build.dockerfile, 'backend/Dockerfile')
-  assert.equal(web.build.context, './frontend')
+  // story #155 : contexte racine aussi pour l'interface (tests de l'image qui lisent les cours du backend)
+  assert.equal(web.build.context, '.')
+  assert.equal(web.build.dockerfile, 'frontend/Dockerfile')
   assert.ok('BASE_HREF' in web.build.args)
   assert.ok('STYLEGUIDE' in web.build.args, 'page de référence /styleguide : choix explicite (story #119)')
   // Ordre de démarrage : mongo sain -> backend sain -> web.
@@ -246,12 +248,12 @@ describe('Dockerfiles multi-stage', () => {
       const froms = dockerfile.match(/^FROM /gm) ?? []
       assert.ok(froms.length >= 2, 'au moins deux étapes')
       assert.match(dockerfile, /^FROM \S+ AS build$/m)
-      assert.match(dockerfile, /COPY --from=build /)
+      assert.match(dockerfile, /COPY --from=(build|tested) /)
       assert.match(dockerfile, /^HEALTHCHECK /m)
-      // backend : contexte = racine du dépôt (story #115), .dockerignore racine en liste blanche
-      const ignore = read(dir === 'backend' ? '.dockerignore' : `${dir}/.dockerignore`)
-      if (dir === 'backend') assert.match(ignore, /^\*$/m)
-      else assert.match(ignore, /node_modules/)
+      // contexte = racine du dépôt (story #115 backend, #155 web), .dockerignore racine en liste blanche
+      const ignore = read('.dockerignore')
+      assert.match(ignore, /^\*$/m)
+      assert.match(ignore, /^frontend\/node_modules$/m)
     })
   }
 
@@ -261,9 +263,9 @@ describe('Dockerfiles multi-stage', () => {
 
   test("l'image web embarque la configuration Nginx, le script TLS et la surveillance du certificat", () => {
     const dockerfile = read('frontend/Dockerfile')
-    assert.match(dockerfile, /COPY nginx\/locations\.conf nginx\/http\.conf nginx\/https\.conf \/etc\/nginx\/learnai\//)
+    assert.match(dockerfile, /COPY frontend\/nginx\/locations\.conf frontend\/nginx\/http\.conf frontend\/nginx\/https\.conf \/etc\/nginx\/learnai\//)
     assert.match(dockerfile, /\/docker-entrypoint\.d\/40-learnai-site\.sh/)
-    assert.match(dockerfile, /COPY --chmod=755 nginx\/learnai-cert-watch\.sh \/usr\/local\/bin\/learnai-cert-watch\.sh/)
+    assert.match(dockerfile, /COPY --chmod=755 frontend\/nginx\/learnai-cert-watch\.sh \/usr\/local\/bin\/learnai-cert-watch\.sh/)
     assert.match(dockerfile, /apk add --no-cache openssl ca-certificates/)
     assert.match(dockerfile, /\/var\/www\/acme/)
     assert.match(dockerfile, /ARG BASE_HREF=\//)

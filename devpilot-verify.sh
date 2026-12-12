@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Compile le projet et lance tous les tests automatisés (sans Docker ni service externe).
 # DOCKER_SMOKE=1 : ajoute le contrôle de démarrage réel de la pile Docker (scripts/docker-smoke-test.sh).
+# IMAGE_TESTS=1 : ajoute la construction Docker RÉELLE des images avec leurs tests (RUN_TESTS=true, sans cache ;
+#                  scripts/image-tests-build.sh, ~15 min) ; 0 (défaut) : sautée (toujours exécutée par la CI).
 # DEPLOY_REAL_TOOLS=0 : saute les tests avec le vrai nginx / certbot / Pebble (sinon téléchargés une fois et exigés).
 # REAL_MONGO=auto (défaut) : tests sur un vrai MongoDB sans Docker (scripts/real-mongo-tests.sh : 7.0 si le
 #                  processeur le permet (AVX), sinon 4.4 ; REAL_MONGO_VERSION pour imposer ; Linux x86_64/aarch64 et
@@ -167,5 +169,12 @@ if [ "${DOCKER_SMOKE:-0}" = "1" ]; then
   echo "== Démarrage Docker réel : HTTPS, redirection, CSRF, devpilot (DOCKER_SMOKE=1) =="
   bash "$ROOT/scripts/docker-smoke-test.sh"
 fi
+
+case "${IMAGE_TESTS:-0}" in
+  1) echo "== Construction Docker réelle des images avec leurs tests (RUN_TESTS=true) (IMAGE_TESTS=1) =="
+    bash "$ROOT/scripts/image-tests-build.sh" ;;
+  0) echo "(IMAGE_TESTS=0 : construction réelle des images avec tests SAUTÉE ; elle tourne dans la CI)" ;;
+  *) echo "IMAGE_TESTS doit valoir 1 ou 0 (reçu : $IMAGE_TESTS)" >&2; exit 2 ;;
+esac
 
 echo "== OK : compilation et tests réussis =="

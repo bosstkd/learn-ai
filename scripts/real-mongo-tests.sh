@@ -12,6 +12,9 @@
 #   REAL_MONGO_PORT               port d'écoute (défaut 27099)
 #   REAL_MONGO_CMD                commande lancée à la place des tests, avec LEARNAI_TEST_MONGO exporté (ex. le
 #                                 test navigateur local scripts/e2e.sh) ; mongod est arrêté à sa fin
+#   REAL_MONGO_MAVEN_PROJECT=reactor|backend  reactor (défaut) = réacteur racine (prose-markdown construite avec le
+#                                 backend) ; backend = backend/pom.xml seul, bibliothèque déjà installée dans le dépôt
+#                                 Maven local (étape real-mongo-tests-true de backend/Dockerfile, RUN_TESTS=true)
 #   REAL_MONGO_DRY_RUN=1          affiche seulement le choix (version, archive, empreinte) puis s'arrête (tests)
 #   REAL_MONGO_OS / REAL_MONGO_ARCH / CPUINFO  plate-forme simulée (tests ; défaut uname -s / uname -m / /proc/cpuinfo)
 # Appelé par devpilot-verify.sh si REAL_MONGO=1.
@@ -61,7 +64,13 @@ run_tests() {
   rm -f "$reports"/TEST-*Real*.xml # rapports d'une exécution précédente (tests ignorés sans serveur)
   # Réacteur racine (pom.xml) : la bibliothèque partagée prose-markdown (dépendance du backend) est construite avec le
   # backend, sans installation préalable.
-  "$MVN" -B -q -f "$ROOT/pom.xml" -pl backend -am test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' \
+  local project
+  case "${REAL_MONGO_MAVEN_PROJECT:-reactor}" in
+    reactor) project=(-f "$ROOT/pom.xml" -pl backend -am) ;;
+    backend) project=(-f "$ROOT/backend/pom.xml") ;;
+    *) die "REAL_MONGO_MAVEN_PROJECT invalide : ${REAL_MONGO_MAVEN_PROJECT} (reactor ou backend)" ;;
+  esac
+  "$MVN" -B -q "${project[@]}" test -Dtest='Real*IntegrationTest,*RealMongoIntegrationTest' \
     -Dsurefire.failIfNoSpecifiedTests=false
   if grep -l 'skipped="[1-9]' "$reports"/TEST-*Real*.xml >/dev/null 2>&1; then
     die "des tests vrai MongoDB ont été ignorés (serveur non détecté ?)"

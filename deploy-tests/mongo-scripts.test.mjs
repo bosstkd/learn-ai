@@ -394,6 +394,34 @@ describe('scripts/real-mongo-tests.sh (tests vrai MongoDB sans Docker)', () => {
     }
   })
 
+  test('story #155 : REAL_MONGO_MAVEN_PROJECT=backend (image) = backend/pom.xml seul, bibliothèque déjà installée', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'learnai-realmongo-'))
+    try {
+      const mvn = join(dir, 'mvn')
+      writeFileSync(mvn, '#!/usr/bin/env bash\necho "mvn $*" >> "$FAKE_LOG"\n')
+      chmodSync(mvn, 0o755)
+      const log = join(dir, 'log')
+      const run = (project) => spawnSync('bash', [script('real-mongo-tests.sh')], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, MVN: mvn, FAKE_LOG: log, LEARNAI_TEST_MONGO: 'db.local:27017',
+          ...(project ? { REAL_MONGO_MAVEN_PROJECT: project } : {}) }
+      })
+      const image = run('backend')
+      assert.equal(image.status, 0, image.stderr)
+      const call = readFileSync(log, 'utf8')
+      assert.match(call, /-f \S*\/backend\/pom\.xml test -Dtest=Real\*IntegrationTest,\*RealMongoIntegrationTest/)
+      assert.doesNotMatch(call, /-am/)
+      rmSync(log)
+      assert.equal(run('').status, 0)
+      assert.match(readFileSync(log, 'utf8'), /-f \S*\/pom\.xml -pl backend -am test/)
+      const invalid = run('other')
+      assert.notEqual(invalid.status, 0)
+      assert.match(invalid.stderr, /REAL_MONGO_MAVEN_PROJECT invalide/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('binaires téléchargés vérifiés par SHA-256, exécuté par la CI (4.4 ET 7.0) et par défaut par devpilot-verify.sh (REAL_MONGO=auto)', () => {
     const text = readFileSync(script('real-mongo-tests.sh'), 'utf8')
     const hashes = [...text.matchAll(/MONGO_SHA256=([0-9a-f]+)/g)].map((m) => m[1])

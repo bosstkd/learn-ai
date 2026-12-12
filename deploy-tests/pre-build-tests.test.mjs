@@ -210,9 +210,11 @@ describe('Story #153 : étape de test facultative des Dockerfiles (RUN_TESTS)', 
     assert.match(file, /if \[ "\$RUN_TESTS" = "true" \]/)
     assert.match(file, /LEARNAI_TRIAGE_STRICT=1 mvn -B -q -f prose-markdown\/pom.xml test/)
     // fichiers hors backend/ lus par les tests : copiés et autorisés par la liste blanche
+    // (story #155 : frontend/ entier est dans la liste blanche du contexte racine, commun avec l'image web)
+    const ignore = read('.dockerignore').split('\n')
     for (const path of ['frontend/src/locales/error-codes.json', 'scripts/course-review.py']) {
       assert.match(file, new RegExp(`COPY ${path} ${path}`))
-      assert.ok(read('.dockerignore').split('\n').includes(`!${path}`), path)
+      assert.ok(ignore.includes(`!${path}`) || ignore.includes(`!${path.split('/')[0]}`), path)
     }
   })
 
@@ -222,13 +224,13 @@ describe('Story #153 : étape de test facultative des Dockerfiles (RUN_TESTS)', 
     assert.deepEqual(paths, ['frontend/src/locales/error-codes.json', 'scripts/course-review.py'])
   })
 
-  test('front : RUN_TESTS=false par défaut, Vitest avant le build, cours du backend sautés', () => {
+  test('front : RUN_TESTS=false par défaut, Vitest avant le build, AUCUN test sauté (story #155)', () => {
     const file = read('frontend/Dockerfile')
     assert.match(file, /^ARG RUN_TESTS=false$/m)
-    const test = file.indexOf('LEARNAI_TESTS_IN_IMAGE=1 npm test')
+    const test = file.indexOf('&& npm test;')
     const build = file.indexOf('npm run build')
     assert.ok(test > 0 && build > test)
-    assert.match(read('frontend/tests/markdown.test.js'), /LEARNAI_TESTS_IN_IMAGE/)
+    assert.doesNotMatch(read('frontend/tests/markdown.test.js'), /LEARNAI_TESTS_IN_IMAGE/)
   })
 
   test('compose (recette et devpilot) : RUN_TESTS transmis aux deux images, false par défaut', () => {

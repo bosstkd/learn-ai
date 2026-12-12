@@ -29,8 +29,10 @@ services:
       context: .
       dockerfile: backend/Dockerfile
       args:
-        # Story #153 : true => tests Java exécutés pendant la construction (échec = aucune image).
+        # Story #153 : true => tests Java exécutés pendant la construction (échec = aucune image). Valeurs : true|false.
         RUN_TESTS: ${RUN_TESTS:-false}
+        # Story #155 : serveur des tests vrai MongoDB de l'image (même image que le service mongo).
+        REAL_MONGO_IMAGE: ${MONGO_IMAGE:-mongo:4.4}
     image: learn-ai-backend:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:
@@ -141,7 +143,9 @@ services:
 
   web:
     build:
-      context: ./frontend
+      # Story #155 : contexte = racine (tests de l'image qui lisent les cours du backend), .dockerignore en liste blanche
+      context: .
+      dockerfile: frontend/Dockerfile
       args:
         # Story #153 : true => tests Vitest exécutés pendant la construction (échec = aucune image).
         RUN_TESTS: ${RUN_TESTS:-false}

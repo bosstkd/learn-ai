@@ -175,6 +175,32 @@ jobs:
           name: smoke-report-${{ strategy.job-index }}
           path: smoke-report.txt
 
+  # Story #155 : construction RÉELLE des images avec leurs tests (RUN_TESTS=true, sans cache) : tests Java, tests vrai
+  # MongoDB dans l'image (mongod de l'image MongoDB), TOUS les tests Vitest (contexte racine), tests du bac à sable ;
+  # le script exige la preuve de chaque étape dans le journal de construction.
+  image-tests:
+    name: Images construites avec leurs tests (${{ matrix.mongo }})
+    needs: [backend, frontend, deployment]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mongo: ["mongo:4.4", "mongo:7"]
+    env:
+      MONGO_IMAGE: ${{ matrix.mongo }}
+      IMAGE_TESTS_LOG: image-tests-build.log
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construction des images avec RUN_TESTS=true
+        shell: bash
+        run: bash scripts/image-tests-build.sh
+      - name: Journal de construction
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-tests-build-${{ strategy.job-index }}
+          path: image-tests-build.log
+
   # Montée de version RÉELLE des données 4.4 -> 5.0 -> 6.0 -> 7.0 (scripts/mongo-upgrade.sh) avec de vraies images
   # MongoDB (le runner a AVX), données au format de l'application contrôlées après coup en 7.0.
   mongo-upgrade:

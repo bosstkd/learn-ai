@@ -1,11 +1,19 @@
-# Contexte de construction de l'image backend (backend/Dockerfile, contexte = racine du dépôt, story #115) :
-# LISTE BLANCHE, seuls la bibliothèque partagée et le backend sont envoyés (pas de node_modules, .cache, target...).
-# L'interface (frontend/) et acme/ ont leur propre contexte et leur propre .dockerignore.
+# Contexte de construction COMMUN aux images backend (backend/Dockerfile) et web (frontend/Dockerfile) : la RACINE du
+# dépôt (story #115 pour le backend, story #155 pour le web). LISTE BLANCHE : seul ce qui est nommé ici est envoyé
+# (pas de node_modules, .cache, target, dist...). acme/ et sandbox/ ont leur propre contexte et leur .dockerignore.
 *
 !prose-markdown/pom.xml
 !prose-markdown/src
 !backend/pom.xml
 !backend/src
-# Story #153 : lus par les tests Java de l'étape facultative RUN_TESTS=true (backend/Dockerfile).
-!frontend/src/locales/error-codes.json
+# Story #153 : lu par les tests Java de l'étape facultative RUN_TESTS=true (backend/Dockerfile).
 !scripts/course-review.py
+# Story #155 : tests vrai MongoDB de l'étape RUN_TESTS=true (backend/Dockerfile).
+!scripts/real-mongo-tests.sh
+# Story #155 : interface (frontend/Dockerfile) ; ses tests (RUN_TESTS=true) lisent aussi les cours et les jetons
+# partagés du backend (backend/src, déjà inclus). Résultats et dépendances locales exclus.
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/tests-browser/__captures__

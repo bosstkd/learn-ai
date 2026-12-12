@@ -1,7 +1,7 @@
 // Story #149 : charte v2 : thème sombre = surcharge des SEULS jetons, fichier partagé à jour, durées <= 300 ms,
 // polices (2 familles, WOFF2 latin, swap, budget), icônes SVG locales, aucune ressource externe.
 import { describe, expect, it } from 'vitest'
-import { existsSync, globSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { globSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { readTokens, resolvedTheme, colorTokens, TOKENS_FILE } from '../scripts/designTokens.mjs'
 import { SHARED_TOKENS_FILE, sharedTokensText } from '../scripts/export-tokens.mjs'
@@ -48,9 +48,8 @@ describe('charte v2 : jetons et thème sombre (story #149)', () => {
     expect(dark['--color-background']).not.toBe(light['--color-background'])
   })
 
-  // image Docker (RUN_TESTS=true, contexte frontend/ seul) : le fichier du backend n'y est pas ; vérifié en CI et ici
-  const sharedShipped = process.env.LEARNAI_TESTS_IN_IMAGE !== '1' || existsSync(SHARED_TOKENS_FILE)
-  it.runIf(sharedShipped)('the shared tokens file used by the server (emails) is up to date', () => {
+  // story #155 : aussi dans l'image (RUN_TESTS=true, contexte racine : le fichier du backend y est copié)
+  it('the shared tokens file used by the server (emails) is up to date', () => {
     expect(readFileSync(SHARED_TOKENS_FILE, 'utf8'), 'npm run export:tokens').toBe(sharedTokensText())
   })
 
