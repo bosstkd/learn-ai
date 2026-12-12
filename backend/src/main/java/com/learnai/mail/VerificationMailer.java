@@ -80,6 +80,16 @@ public interface VerificationMailer {
     }
 
     /**
+     * Story #62 : rappel QUOTIDIEN : en plus, {@code streak} = série de jours d'apprentissage en cours (0 = aucune) ;
+     * {@code dueCount} peut valoir 0 (rien à réviser : le rappel propose alors la leçon {@code courseLink}). Par
+     * défaut : version sans la série.
+     */
+    default void sendReviewReminder(String to, String link, String unsubscribeLink, String courseLink, int dueCount,
+                                    int streak, EmailContext context) {
+        sendReviewReminder(to, link, unsubscribeLink, courseLink, dueCount, context);
+    }
+
+    /**
      * Alerte à l'exploitant (email perdu, plafond global atteint ; voir {@link MailAlerts}).
      *
      * @throws MailDeliveryException si l'email n'a pas pu être remis au serveur SMTP

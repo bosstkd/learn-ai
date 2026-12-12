@@ -172,7 +172,19 @@ describe('DashboardView', () => {
     })))
     const { wrapper } = await openDashboard()
     expect(wrapper.get('[data-test="dashboard-streak-current"]').text()).toBe('1 day')
-    expect(wrapper.get('[data-test="dashboard-streak-hint"]').text()).toBe('Learn something today to keep your streak going.')
+    expect(wrapper.get('[data-test="dashboard-streak-hint"]').text()).toBe('Review or finish a section today to keep your streak going.')
+  })
+
+  // Story #62 : ce qui fait avancer la série est dit, et le rappel quotidien se règle depuis le profil.
+  it('explains what counts for the streak and links to the daily reminder settings', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleDashboard()))
+    const { wrapper } = await openDashboard()
+    expect(wrapper.get('[data-test="dashboard-streak-rule"]').text())
+      .toBe('A day counts when you review (flashcards, quiz or exam) or finish a section. A day without any of them resets the streak.')
+    const link = wrapper.get('[data-test="dashboard-streak-reminder"]')
+    expect(link.text()).toBe('Set a daily reminder')
+    expect(link.attributes('href')).toBe('/profile#reminders')
   })
 
   // Story #113 : jours reconstitués depuis des traces partielles : la série peut être sous-estimée, c'est dit.

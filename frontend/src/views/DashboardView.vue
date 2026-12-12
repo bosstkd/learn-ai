@@ -127,6 +127,10 @@
           <p v-if="streak.rebuiltUntil" class="hint" data-test="dashboard-streak-rebuilt">
             {{ t('dashboard.streak.rebuilt', { date: calendarDayLabel(streak.rebuiltUntil) }) }}
           </p>
+          <p class="hint" data-test="dashboard-streak-rule">{{ t('dashboard.streak.rule') }}</p>
+          <RouterLink :to="{ name: 'profile', hash: '#reminders' }" class="course-link" data-test="dashboard-streak-reminder">
+            {{ t('dashboard.streak.reminder') }}
+          </RouterLink>
         </UiCard>
 
         <UiCard v-if="typeof dashboard.flashcardsDue === 'number'" :title="t('dashboard.flashcards.title')" :level="2" class="dashboard-tile" data-test="dashboard-flashcards">

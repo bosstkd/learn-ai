@@ -61,16 +61,24 @@ public class CourseReadingService {
         if (sections.stream().noneMatch(s -> s.order() == order)) {
             throw new SectionNotFoundException();
         }
-        CourseReading saved;
+        CourseReading before;
         try {
-            saved = addRead(userId, courseId, order);
+            before = addRead(userId, courseId, order);
         } catch (DuplicateKeyException e) {
-            saved = addRead(userId, courseId, order); // upsert concurrent : le document existe désormais
+            before = addRead(userId, courseId, order); // upsert concurrent : le document existe désormais
+        }
+        // Story #62 : document AVANT l'écriture => la section était-elle déjà lue ? (un seul appel concurrent la
+        // voit absente : $addToSet atomique)
+        List<Integer> previous = before == null || before.readSections() == null ? List.of() : before.readSections();
+        boolean newlyRead = !previous.contains(order);
+        List<Integer> read = new ArrayList<>(previous);
+        if (newlyRead) {
+            read.add(order);
         }
         // Story #125 : section affichée (dans n'importe quel onglet) => un rappel « livre fermé » en cours sur
         // cette section ne l'est plus.
         events.publishEvent(new SectionDisplayed(userId, courseId, order, clock.instant(), viewId));
-        return progress(courseId, sections, saved.readSections());
+        return progress(courseId, sections, read).withNewlyRead(newlyRead);
     }
 
     private CourseReading addRead(String userId, String courseId, int order) {
@@ -78,7 +86,7 @@ public class CourseReadingService {
                 Query.query(Criteria.where("_id").is(CourseReading.key(userId, courseId))),
                 new Update().addToSet("readSections", order).set("userId", userId).set("courseId", courseId)
                         .set("updatedAt", clock.instant()),
-                FindAndModifyOptions.options().upsert(true).returnNew(true), CourseReading.class);
+                FindAndModifyOptions.options().upsert(true).returnNew(false), CourseReading.class);
     }
 
     /** Numéros des sections lues par l'apprenant (croissants ; vide si aucune). */

@@ -209,7 +209,9 @@ public class ProgressService {
         } catch (DuplicateKeyException e) {
             previous = upsertLastSection(userId, courseId, section, scroll, anchor); // insertion concurrente
         }
-        activity.record(userId, ActivityKind.SECTION_READ); // story #29 : jour d'apprentissage
+        // story #29 : jour d'apprentissage ; story #62 : 1re lecture de la section = section TERMINÉE (compte pour
+        // la série), simple réaffichage = SECTION_READ (ne compte pas)
+        activity.record(userId, reading.newlyRead() ? ActivityKind.SECTION_COMPLETED : ActivityKind.SECTION_READ);
         boolean started = previous == null && status == Status.AVAILABLE;
         return new CourseResume(courseId, started ? Status.IN_PROGRESS : status, started, section,
                 reading.readSections(), reading.totalSections(), reading.allSectionsRead(), scroll, anchor);

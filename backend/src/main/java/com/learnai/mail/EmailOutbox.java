@@ -205,7 +205,8 @@ public class EmailOutbox implements MailQueue, DisposableBean {
             case ACCOUNT_EXISTS -> mailer.sendAccountExists(email.getTo(), link, email.context());
             case PASSWORD_RESET -> mailer.sendPasswordReset(email.getTo(), link, email.context());
             case REVIEW_REMINDER -> mailer.sendReviewReminder(email.getTo(), link, unsubscribeLink,
-                    courseLink, email.getCount() == null ? 0 : email.getCount(), email.context());
+                    courseLink, email.getCount() == null ? 0 : email.getCount(),
+                    email.getStreak() == null ? 0 : email.getStreak(), email.context());
             case OPERATOR_ALERT -> mailer.sendOperatorAlert(email.getTo(), link);
         }
     }

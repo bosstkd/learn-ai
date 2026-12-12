@@ -124,11 +124,28 @@ public class EmailTemplates {
      */
     public RenderedEmail reviewReminder(String reviewsLink, String unsubscribeLink, String courseLink, int dueCount,
                                         EmailContext context) {
+        return reviewReminder(reviewsLink, unsubscribeLink, courseLink, dueCount, 0, context);
+    }
+
+    /**
+     * Story #62 : rappel QUOTIDIEN. {@code streak} > 0 => paragraphe {@code email.reminder.streak} (série à
+     * prolonger aujourd'hui) en tête. {@code dueCount} = 0 => texte {@code email.dailyReminder.*} : rien à réviser,
+     * la leçon {@code courseLink} est proposée (page de révision à défaut).
+     */
+    public RenderedEmail reviewReminder(String reviewsLink, String unsubscribeLink, String courseLink, int dueCount,
+                                        int streak, EmailContext context) {
         String[] links = reviewReminderLinks(reviewsLink);
+        String unsubscribe = unsubscribeLink == null ? links[1] : unsubscribeLink;
+        String streakParagraph = streak > 0 ? text("email.reminder.streak", context, streak) : "";
+        if (dueCount <= 0) {
+            return new RenderedEmail(text("email.dailyReminder.subject", context, streak),
+                    text("email.dailyReminder.body", context, streakParagraph,
+                            courseLink == null ? links[0] : courseLink, links[1], unsubscribe));
+        }
         String resume = courseLink == null ? "" : text("email.reviewReminder.resume", context, courseLink);
         return new RenderedEmail(text("email.reviewReminder.subject", context, dueCount),
-                text("email.reviewReminder.body", context, dueCount, links[0], links[1],
-                        unsubscribeLink == null ? links[1] : unsubscribeLink, resume));
+                text("email.reviewReminder.body", context, dueCount, links[0], links[1], unsubscribe, resume,
+                        streakParagraph));
     }
 
     /**

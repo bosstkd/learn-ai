@@ -232,6 +232,11 @@ describe('ProfileView', () => {
     expect(section.text()).toContain('Europe/Paris')
     expect(section.get('[data-test="reminders-last-sent"]').text()).toContain('2026')
     expect(remindersMock.mock.calls[0][0]).toBe('/api/me/review-reminders')
+    // Story #62 : rappel QUOTIDIEN de la série, pas envoyé un jour déjà actif.
+    expect(wrapper.get('[data-test="reminders-title"]').text()).toBe('Daily reminder')
+    expect(wrapper.get('[data-test="reminders-title"]').attributes('id')).toBe('reminders')
+    expect(section.text()).toContain('or finished a section')
+    expect(section.text()).toContain('Send me a daily reminder by email')
   })
 
   it('turns reminders on and chooses their hour', async () => {

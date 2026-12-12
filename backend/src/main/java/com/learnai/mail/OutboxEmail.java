@@ -51,6 +51,9 @@ public class OutboxEmail {
     /** Story #32 : nombre écrit dans l'email (cartes dues d'un rappel de révision), absent sinon. */
     private Integer count;
 
+    /** Story #62 : série de jours d'apprentissage écrite dans un rappel, absente sinon. */
+    private Integer streak;
+
     /** Story #146 : page de désinscription d'un rappel, chiffrée (données associées = {@code _id|unsubscribe}). */
     private String sealedUnsubscribeLink;
 
@@ -71,6 +74,7 @@ public class OutboxEmail {
         this.locale = email.locale();
         this.timeZone = email.timeZone();
         this.count = email.count();
+        this.streak = email.streak();
         this.sealedUnsubscribeLink = email.unsubscribeLink() == null ? null
                 : sealer.seal(email.unsubscribeLink(), id + "|unsubscribe");
         this.sealedCourseLink = email.courseLink() == null ? null : sealer.seal(email.courseLink(), id + "|course");
@@ -146,6 +150,10 @@ public class OutboxEmail {
 
     public Integer getCount() {
         return count;
+    }
+
+    public Integer getStreak() {
+        return streak;
     }
 
     public Instant getExpiresAt() {

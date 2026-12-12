@@ -164,21 +164,25 @@ public class LearningActivity {
         return mongo.exists(query, LearningDay.COLLECTION);
     }
 
-    /** Jours actifs de l'apprenant, du plus récent au plus ancien (projection sur {@code day}, index). */
+    /** Jours qui comptent pour la série, du plus récent au plus ancien (story #62). */
     public List<LocalDate> activeDays(String userId) {
         return history(userId).days();
     }
 
     /**
-     * Jours actifs (du plus récent au plus ancien) et dernier jour RECONSTITUÉ ({@code rebuilt}, story #113 ;
-     * {@code null} si aucun) : 1 lecture indexée, projection {@code day}/{@code rebuilt}.
+     * Jours qui COMPTENT pour la série (story #62 : {@link LearningStreak#counts}, du plus récent au plus ancien) et
+     * dernier jour RECONSTITUÉ ({@code rebuilt}, story #113 ; {@code null} si aucun) : 1 lecture indexée, projection
+     * {@code day}/{@code kinds}/{@code rebuilt}.
      */
     public History history(String userId) {
         Query query = Query.query(Criteria.where("userId").is(userId)).with(Sort.by(Sort.Direction.DESC, "day"));
-        query.fields().include("day", "rebuilt");
+        query.fields().include("day", "kinds", "rebuilt");
         List<LocalDate> days = new ArrayList<>();
         LocalDate rebuiltUntil = null;
         for (Document d : mongo.find(query, Document.class, LearningDay.COLLECTION)) {
+            if (!LearningStreak.counts(d.getList("kinds", String.class))) {
+                continue; // story #62 : section seulement affichée, quiz passé
+            }
             LocalDate day = LocalDate.parse(d.getString("day"));
             days.add(day);
             if (rebuiltUntil == null && Boolean.TRUE.equals(d.get("rebuilt"))) {

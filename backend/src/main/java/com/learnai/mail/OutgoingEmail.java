@@ -12,9 +12,17 @@ import java.time.Instant;
  * désinscription en un clic d'un rappel ({@link EmailLinks#unsubscribe}, stockée chiffrée comme le lien), null pour
  * les autres ; constructeur 7 arguments = sans. Story #147 : {@code courseLink} = leçon en cours à reprendre
  * ({@link EmailLinks#course}) écrite dans un rappel, null sinon (stockée chiffrée) ; constructeur 8 arguments = sans.
+ * Story #62 : {@code streak} = série de jours d'apprentissage écrite dans un rappel (null sinon) ; constructeur
+ * 9 arguments = sans.
  */
 public record OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
-                            String timeZone, Integer count, String unsubscribeLink, String courseLink) {
+                            String timeZone, Integer count, String unsubscribeLink, String courseLink,
+                            Integer streak) {
+
+    public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
+                         String timeZone, Integer count, String unsubscribeLink, String courseLink) {
+        this(kind, to, link, expiresAt, locale, timeZone, count, unsubscribeLink, courseLink, null);
+    }
 
     public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
                          String timeZone, Integer count, String unsubscribeLink) {
@@ -23,11 +31,11 @@ public record OutgoingEmail(EmailKind kind, String to, String link, Instant expi
 
     public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,
                          String timeZone, Integer count) {
-        this(kind, to, link, expiresAt, locale, timeZone, count, null, null);
+        this(kind, to, link, expiresAt, locale, timeZone, count, null, null, null);
     }
 
     public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt) {
-        this(kind, to, link, expiresAt, null, null, null, null, null);
+        this(kind, to, link, expiresAt, null, null, null, null, null, null);
     }
 
     public OutgoingEmail(EmailKind kind, String to, String link, Instant expiresAt, String locale,

@@ -284,7 +284,7 @@ Enregistre la langue de l'interface sur le compte (champ `User.locale`) : elle e
 
 ## GET /api/me/review-reminders
 
-Préférences de rappel de révision du compte connecté. Cookie de session requis (401 sinon).
+Préférences du rappel quotidien (révisions et série de jours) du compte connecté. Cookie de session requis (401 sinon).
 
 ```json
 { "enabled": true, "hour": 18, "timeZone": "Europe/Paris", "lastSentDay": "2026-12-09" }
@@ -307,7 +307,7 @@ Enregistre les préférences de rappel. Cookie de session et jeton CSRF requis.
 | 401 | Session absente, invalide ou compte supprimé | `{ "message": "Authentication required.", "errors": {} }` |
 | 403 | Jeton CSRF absent ou faux | `{ "message": "Invalid or missing CSRF token.", "errors": {} }` |
 
-Le rappel lui-même n'est pas une route : une tâche planifiée du backend envoie l'email (voir `03-architecture.md`, « Rappels de révision »).
+Le rappel lui-même n'est pas une route : une tâche planifiée du backend envoie l'email (voir `03-architecture.md`, « Rappel quotidien par email ») : au plus un par jour, à partir de `hour`, jamais un jour où l'apprenant a déjà révisé ou terminé une section ; sans carte due, il propose la prochaine leçon.
 
 ## POST /api/reminders/unsubscribe?token=
 
@@ -447,7 +447,7 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
 
 - `courses` : mêmes valeurs que `progress` de `GET /api/roadmap` (positionnement compris).
 - `exams` : agrégation MongoDB des tentatives (`exam_attempts`) de l'apprenant sur les cours de la roadmap ; `averageScorePercent` = moyenne arrondie des scores de toutes les tentatives, `averageBestScorePercent` = moyenne des meilleurs scores par cours ; `null` sans tentative.
-- `streak` : jours d'apprentissage (`learning_days`, toutes roadmaps) ; `current` = jours consécutifs jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été fait aujourd'hui (`activeToday` faux) ; `week` = les 7 derniers jours, aujourd'hui en dernier ; `lastActiveDay` `null` si aucun ; `rebuiltUntil` = dernier jour reconstitué à partir de traces partielles (activité antérieure au journal des jours, ou action dont l'écriture a été perdue puis réparée au démarrage), `null` si aucun : jusqu'à ce jour, des jours actifs peuvent manquer.
+- `streak` : jours d'apprentissage qui COMPTENT (`learning_days`, toutes roadmaps ; jour où l'apprenant a révisé : flashcard, quiz de révision, quiz de fin de section, examen, ou terminé une section = première lecture ; un simple réaffichage ou un quiz passé ne compte pas) ; `current` = jours consécutifs jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été fait aujourd'hui (`activeToday` faux) ; `week` = les 7 derniers jours, aujourd'hui en dernier ; `lastActiveDay` `null` si aucun ; `rebuiltUntil` = dernier jour reconstitué à partir de traces partielles (activité antérieure au journal des jours, ou action dont l'écriture a été perdue puis réparée au démarrage), `null` si aucun : jusqu'à ce jour, des jours actifs peuvent manquer.
 - `flashcardsDue` : cartes à réviser aujourd'hui (comme `GET /api/reviews/due`) ; `examReviewsDue` : examens de cours validés à repasser (révision espacée).
 - `modules` : modules (étapes) validés sur le total ; seules les étapes ayant au moins un cours comptent ; `percent` arrondi à l'entier inférieur.
 - `nextLesson` : prochaine leçon, toujours renseignée. `kind` = `CONTINUE_COURSE` (point de reprise `resume` de la roadmap, ou premier cours commencé avec une section ouverte ; `section` = section à rouvrir), `START_COURSE` (premier cours disponible dans l'ordre du parcours), `ROADMAP_COMPLETED` (tous les cours validés) ou `OPEN_ROADMAP` (aucune leçon ouvrable) ; `courseId`, `courseTitle`, `stepId`, `section` à `null` quand ils ne s'appliquent pas.

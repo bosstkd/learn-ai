@@ -84,6 +84,8 @@ class DashboardIntegrationTest {
 
     @Autowired
     private com.learnai.activity.LearningDaysStartupRepair repair;
+    @Autowired
+    private com.learnai.activity.StreakSectionCompletionsMigration streakMigration;
 
     @Autowired
     private MongoTemplate mongo;
@@ -117,7 +119,7 @@ class DashboardIntegrationTest {
 
     private void activeOn(LocalDate day) {
         mongo.insert(new LearningDay(LearningDay.key(userId, day.toString()), userId, day.toString(), 1,
-                Set.of(ActivityKind.SECTION_READ), Instant.now(), Instant.now()));
+                Set.of(ActivityKind.SECTION_COMPLETED), Instant.now(), Instant.now()));
     }
 
     @Test
@@ -231,7 +233,7 @@ class DashboardIntegrationTest {
     }
 
     @Test
-    void readingASectionCountsAsTodaysActivity() throws Exception {
+    void finishingASectionCountsAsTodaysActivity() throws Exception {
         mvc.perform(get("/api/dashboard").header("X-Time-Zone", ZONE).cookie(Sessions.cookie(token)))
                 .andExpect(jsonPath("$.streak.activeToday").value(false));
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
@@ -247,7 +249,35 @@ class DashboardIntegrationTest {
         LearningDay day = mongo.findById(LearningDay.key(userId, today().toString()), LearningDay.class);
         assertThat(day).isNotNull();
         assertThat(day.events()).isEqualTo(2);
-        assertThat(day.kinds()).containsExactly(ActivityKind.SECTION_READ);
+        assertThat(day.kinds()).containsExactly(ActivityKind.SECTION_COMPLETED); // story #62 : 1res lectures
+    }
+
+    /** Story #62 : réafficher une section déjà lue (ou passer son quiz) ne fait pas avancer la série. */
+    @Test
+    void storySixtyTwoShowingAnAlreadyReadSectionDoesNotCountForTheStreak() throws Exception {
+        LocalDate yesterday = today().minusDays(1);
+        mongo.insert(new LearningDay(LearningDay.key(userId, yesterday.toString()), userId, yesterday.toString(), 3,
+                Set.of(ActivityKind.SECTION_READ, ActivityKind.RECALL_SKIP), Instant.now(), Instant.now()));
+        mongo.getCollection("course_section_reads").insertOne(new org.bson.Document("_id", userId + "|python-basics")
+                .append("userId", userId).append("courseId", "python-basics")
+                .append("readSections", List.of(1)));
+        assertThat(dashboard().at("/streak/current").asInt()).isZero();
+
+        mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
+                .andExpect(status().isOk());
+        JsonNode body = dashboard();
+        assertThat(body.at("/streak/current").asInt()).isZero();
+        assertThat(body.at("/streak/activeToday").asBoolean()).isFalse();
+        assertThat(mongo.findById(LearningDay.key(userId, today().toString()), LearningDay.class).kinds())
+                .containsExactly(ActivityKind.SECTION_READ);
+
+        mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2}"))
+                .andExpect(status().isOk());
+        body = dashboard();
+        assertThat(body.at("/streak/current").asInt()).isEqualTo(1);
+        assertThat(body.at("/streak/activeToday").asBoolean()).isTrue();
     }
 
     @Test
@@ -334,5 +364,26 @@ class DashboardIntegrationTest {
         // hors de la période : laissé à la migration
         assertThat(mongo.findById(LearningDay.key(userId, today().minusDays(10).toString()), LearningDay.class)).isNull();
         assertThat(dashboard().at("/streak/current").asInt()).isEqualTo(1);
+    }
+
+    /** Story #62 : les jours d'AVANT la règle (section affichée) gardent leur place dans la série. */
+    @Test
+    void storySixtyTwoTheMigrationKeepsTheStreaksBuiltBeforeTheRule() throws Exception {
+        Instant old = noonDaysAgo(2).minus(Duration.ofDays(30)); // avant le passage de la migration au démarrage
+        for (int days : new int[] {2, 1}) {
+            String day = today().minusDays(days).toString();
+            mongo.insert(new LearningDay(LearningDay.key(userId, day), userId, day, 1,
+                    Set.of(ActivityKind.SECTION_READ), old, old));
+        }
+        String recent = today().toString();
+        mongo.insert(new LearningDay(LearningDay.key(userId, recent), userId, recent, 1,
+                Set.of(ActivityKind.SECTION_READ), Instant.now().plusSeconds(60), Instant.now().plusSeconds(60)));
+        assertThat(dashboard().at("/streak/current").asInt()).isZero();
+
+        assertThat(streakMigration.migrate()).isEqualTo(2);
+        assertThat(streakMigration.migrate()).isZero(); // rejouée : rien
+        JsonNode body = dashboard();
+        assertThat(body.at("/streak/current").asInt()).isEqualTo(2); // le jour d'après la règle ne compte pas
+        assertThat(body.at("/streak/activeToday").asBoolean()).isFalse();
     }
 }

@@ -43,7 +43,8 @@ class DataMigrationRunnerIntegrationTest {
                 com.learnai.progress.ProgressSectionCopiesMigration.ID,
                 com.learnai.activity.LearningDaysMigration.ID,
                 com.learnai.activity.LearningDaysMoreSourcesMigration.ID,
-                com.learnai.content.LocalizedContentMigration.ID);
+                com.learnai.content.LocalizedContentMigration.ID,
+                com.learnai.activity.StreakSectionCompletionsMigration.ID);
         assertThat(runner.known()).as("migrations 005 (story #90) et 006 (story #91) retirées")
                 .doesNotContain("005-progress-legacy-placement-format",
                         com.learnai.mail.UnsealedOutboxPurge.REMOVED_MIGRATION);

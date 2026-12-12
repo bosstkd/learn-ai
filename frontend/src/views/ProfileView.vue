@@ -38,7 +38,7 @@
       </UiCard>
     </template>
 
-    <h2>{{ t('profile.reminders.title') }}</h2>
+    <h2 id="reminders" data-test="reminders-title">{{ t('profile.reminders.title') }}</h2>
     <ReviewReminderSettings />
 
     <h2>{{ t('profile.security') }}</h2>

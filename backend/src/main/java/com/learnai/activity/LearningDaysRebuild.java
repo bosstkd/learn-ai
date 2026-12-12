@@ -47,7 +47,8 @@ public class LearningDaysRebuild {
             new Source("flashcard_review_states", "lastReviewedAt", ActivityKind.FLASHCARD_REVIEW),
             new Source("flashcard_review_state_backups", "introducedAt", ActivityKind.FLASHCARD_REVIEW),
             new Source("flashcard_review_state_backups", "lastReviewedAt", ActivityKind.FLASHCARD_REVIEW),
-            new Source("course_progress", "updatedAt", ActivityKind.SECTION_READ),
+            // story #62 : début d'un cours = 1re section lue pour la première fois (section terminée)
+            new Source("course_progress", "updatedAt", ActivityKind.SECTION_COMPLETED),
             new Source("course_progress", "lastSectionAt", ActivityKind.SECTION_READ),
             new Source("course_section_reads", "updatedAt", ActivityKind.SECTION_READ));
 

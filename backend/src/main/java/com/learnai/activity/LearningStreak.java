@@ -2,8 +2,12 @@ package com.learnai.activity;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -17,6 +21,12 @@ import java.util.TreeSet;
  *   <li>{@code week} : les {@link #WEEK_DAYS} derniers jours (le plus ancien d'abord, aujourd'hui en dernier).</li>
  * </ul>
  * Les jours postérieurs à {@code today} (changement de fuseau) sont ignorés.
+ * <p>
+ * Story #62 : un jour ne compte que si l'apprenant y a RÉVISÉ ou TERMINÉ une section ({@link #STREAK_KINDS},
+ * {@link #counts}) ; afficher une section déjà lue ou passer un quiz de fin de section ne suffit pas. Un jour
+ * calendaire sans activité remet la série à zéro (dès le surlendemain : la veille reste prolongeable aujourd'hui).
+ * Le jour d'une action est la date civile du fuseau effectif de l'apprenant AU MOMENT de l'action ; « aujourd'hui »
+ * = date civile de son fuseau actuel ({@link #at}).
  * {@code rebuiltUntil} (story #113) : dernier jour RECONSTITUÉ depuis des traces partielles ({@link LearningDay#rebuilt}),
  * {@code null} si aucun : jusqu'à ce jour, des jours actifs peuvent manquer (séries peut-être plus courtes que la
  * réalité) ; l'interface le signale.
@@ -25,6 +35,34 @@ public record LearningStreak(int current, int longest, boolean activeToday, int 
                              LocalDate lastActiveDay, List<DayActivity> week, LocalDate rebuiltUntil) {
 
     public static final int WEEK_DAYS = 7;
+
+    /**
+     * Story #62 : actions qui font compter un jour dans la série : révisions (flashcard notée, réponse au quiz de
+     * révision ou au quiz de fin de section, examen passé) et section terminée.
+     */
+    public static final Set<ActivityKind> STREAK_KINDS = Set.copyOf(EnumSet.of(ActivityKind.FLASHCARD_REVIEW,
+            ActivityKind.REVIEW_QUIZ_ANSWER, ActivityKind.RECALL_ANSWER, ActivityKind.EXAM_ATTEMPT,
+            ActivityKind.SECTION_COMPLETED));
+
+    /** Story #62 (pur) : un jour aux actions {@code kinds} (noms d'{@link ActivityKind}) compte-t-il ? */
+    public static boolean counts(Collection<String> kinds) {
+        if (kinds == null) {
+            return false;
+        }
+        for (String kind : kinds) {
+            for (ActivityKind k : STREAK_KINDS) {
+                if (k.name().equals(kind)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Story #62 (pur) : série à l'instant {@code now} pour un apprenant dont le fuseau actuel est {@code zone}. */
+    public static LearningStreak at(Collection<LocalDate> activeDays, Instant now, ZoneId zone) {
+        return of(activeDays, LocalDate.ofInstant(now, zone));
+    }
 
     /** Un jour de la semaine affichée. */
     public record DayActivity(LocalDate day, boolean active) {

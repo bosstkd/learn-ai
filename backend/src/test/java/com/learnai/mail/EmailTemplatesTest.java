@@ -248,4 +248,37 @@ class EmailTemplatesTest {
                 EmailContext.of("fr", null, null));
         assertThat((String) sent.get(0).getContent()).contains(lesson);
     }
+
+    @Test
+    void storySixtyTwoTheDailyReminderTellsTheStreakAndOffersTheLessonWhenNothingIsDue() {
+        String lesson = "https://x.org/app/courses/python-basics?lang=fr";
+        EmailTemplates.RenderedEmail french = TEMPLATES.reviewReminder("https://x.org/app/reviews?lang=fr",
+                "https://x.org/app/unsubscribe?token=a.b&lang=fr", lesson, 0, 4,
+                EmailContext.of("fr", "Europe/Paris", null));
+        assertThat(french.subject()).isEqualTo("Prolongez votre série de 4 jours - learn AI");
+        assertThat(french.body()).contains("Vous avez appris 4 jours d'affilée")
+                .contains("Reprenez votre leçon ici :\n\n" + lesson + "\n")
+                .contains("ou terminé une section").contains("https://x.org/app/profile?lang=fr")
+                .contains("https://x.org/app/unsubscribe?token=a.b&lang=fr").doesNotContain("{");
+
+        EmailTemplates.RenderedEmail english = TEMPLATES.reviewReminder("https://x.org/reviews", null,
+                "https://x.org/courses/ml", 0, 1, EmailContext.of("en", null, null));
+        assertThat(english.subject()).isEqualTo("Keep your 1-day streak going - learn AI");
+        assertThat(english.body()).contains("You have studied 1 day in a row")
+                .contains("Pick up your lesson here:\n\nhttps://x.org/courses/ml\n")
+                .contains("or finished a section");
+
+        // Sans série : ni paragraphe, sujet neutre.
+        EmailTemplates.RenderedEmail none = TEMPLATES.reviewReminder("https://x.org/reviews", null,
+                "https://x.org/courses/ml", 0, 0, EmailContext.of("en", null, null));
+        assertThat(none.subject()).isEqualTo("A few minutes of learning today - learn AI");
+        assertThat(none.body()).doesNotContain("in a row").startsWith("Hello,\n\nYou have no flashcards");
+
+        // Cartes dues : texte du rappel de révision, série en tête.
+        EmailTemplates.RenderedEmail due = TEMPLATES.reviewReminder("https://x.org/reviews", null, null, 3, 2,
+                EmailContext.of("en", null, null));
+        assertThat(due.subject()).startsWith("3 flashcards");
+        assertThat(due.body()).startsWith("Hello,\n\nYou have studied 2 days in a row")
+                .contains("3 flashcards are due");
+    }
 }

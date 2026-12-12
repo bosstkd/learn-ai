@@ -134,6 +134,28 @@ class ReviewRemindersIntegrationTest {
         return job(mail);
     }
 
+    /**
+     * Story #62 : tâche dont la liste des roadmaps est vide (espion) : ni carte due ni leçon à suivre => le seul
+     * moyen d'obtenir NOTHING_DUE (un apprenant a presque toujours une leçon à suivre).
+     */
+    private RoadmapService nothingToFollow() {
+        RoadmapService spy = org.mockito.Mockito.spy(roadmaps);
+        org.mockito.Mockito.doReturn(List.of()).when(spy).roadmaps();
+        return spy;
+    }
+
+    private ReviewReminders job(RoadmapService roadmapService) {
+        return new ReviewReminders(mongo, preferences, zones, activity, roadmapService, flashcards, mail, address,
+                clock, true, unsubscribeTokens, ReviewReminders.DEFAULT_NOTHING_DUE_RECHECK);
+    }
+
+    /** Jour d'activité écrit directement (jour civil {@code day}, actions {@code kinds}). */
+    private void activeDay(LocalDate day, ActivityKind... kinds) {
+        mongo.save(new LearningDay(LearningDay.key(userId, day.toString()), userId, day.toString(), 1,
+                java.util.EnumSet.copyOf(List.of(kinds)), day.atTime(12, 0).toInstant(ZoneOffset.UTC),
+                day.atTime(12, 0).toInstant(ZoneOffset.UTC)));
+    }
+
     private JsonNode saveSettings(boolean enabled, int hour) throws Exception {
         MvcResult r = mvc.perform(put("/api/me/review-reminders").cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -211,9 +233,10 @@ class ReviewRemindersIntegrationTest {
     void storyOneFortySevenTheReminderOffersToResumeTheLessonInProgressInTheAccountLanguage() throws Exception {
         validateCourse();
         saveSettings(true, 18);
-        // Sans leçon en cours : aucun lien de leçon.
+        // Sans leçon en cours : story #62, le cours suivant à commencer est proposé (sans section).
         assertThat(job().run().sent()).isEqualTo(1);
-        assertThat(mailer.reminders(EMAIL).get(0).courseLink()).isNull();
+        assertThat(mailer.reminders(EMAIL).get(0).courseLink()).startsWith("http://localhost/courses/")
+                .doesNotContain("section=");
 
         // Une section d'un autre cours ouverte : le rappel du lendemain propose de la reprendre (langue du compte).
         mvc.perform(patch("/api/me/locale").cookie(Sessions.cookie(token))
@@ -253,7 +276,7 @@ class ReviewRemindersIntegrationTest {
 
         progress.deleteAll();
         saveSettings(true, 18);
-        assertThat(job().run().count(Outcome.NOTHING_DUE)).isEqualTo(1);
+        assertThat(job(nothingToFollow()).run().count(Outcome.NOTHING_DUE)).isEqualTo(1);
         assertThat(mailer.reminders(EMAIL)).isEmpty();
     }
 
@@ -368,13 +391,14 @@ class ReviewRemindersIntegrationTest {
     @Test
     void storyOneFortySixWithoutDueCardsTheAccountIsCheckedAgainWithinTheRecheckDelay() throws Exception {
         saveSettings(true, 18);
-        assertThat(job().run().count(Outcome.NOTHING_DUE)).isEqualTo(1);
+        RoadmapService empty = nothingToFollow();
+        assertThat(job(empty).run().count(Outcome.NOTHING_DUE)).isEqualTo(1);
         assertThat(nextAt()).isEqualTo(clock.instant().plus(ReviewReminders.DEFAULT_NOTHING_DUE_RECHECK));
-        validateCourse(); // cours validé dans la soirée
+        org.mockito.Mockito.reset(empty); // une roadmap (cours à suivre) apparaît dans la soirée
         clock.advance(Duration.ofMinutes(30));
-        assertThat(job().run().outcomes()).isEmpty();
+        assertThat(job(empty).run().outcomes()).isEmpty();
         clock.advance(Duration.ofMinutes(30));
-        assertThat(job().run().sent()).isEqualTo(1);
+        assertThat(job(empty).run().sent()).isEqualTo(1);
     }
 
     @Test
@@ -430,5 +454,39 @@ class ReviewRemindersIntegrationTest {
         mvc.perform(post("/api/reminders/unsubscribe").param("token", "x.y"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.token").exists());
         mvc.perform(post("/api/reminders/unsubscribe")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void storySixtyTwoWithoutDueCardsTheDailyReminderOffersTheLessonAndTellsTheStreak() throws Exception {
+        saveSettings(true, 18);
+        activeDay(today().minusDays(2), ActivityKind.FLASHCARD_REVIEW);
+        activeDay(today().minusDays(1), ActivityKind.SECTION_COMPLETED);
+
+        ReviewReminders.Report report = job().run();
+        assertThat(report.sent()).isEqualTo(1);
+        RecordingMailer.Reminder sent = mailer.reminders(EMAIL).get(0);
+        assertThat(sent.dueCount()).isZero();
+        assertThat(sent.courseLink()).isEqualTo("http://localhost/courses/" + COURSE); // 1er cours à commencer
+        assertThat(sent.streak()).isEqualTo(2); // série d'hier, à prolonger aujourd'hui
+    }
+
+    @Test
+    void storySixtyTwoAShownSectionDoesNotCountButAFinishedSectionDoesAsTheActivityOfTheDay() throws Exception {
+        saveSettings(true, 18);
+        activeDay(today(), ActivityKind.SECTION_READ, ActivityKind.RECALL_SKIP);
+        assertThat(job().run().sent()).isEqualTo(1);
+        assertThat(mailer.reminders(EMAIL).get(0).streak()).isZero();
+
+        mongo.remove(new Query(), OutboxEmail.class);
+        mongo.updateFirst(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(userId)),
+                new org.springframework.data.mongodb.core.query.Update()
+                        .unset(ReviewReminderPreferences.SENT_DAY).unset(ReviewReminderPreferences.SENT_AT)
+                        .unset(User.REVIEW_REMINDER_NEXT_AT), User.class);
+        // Première lecture d'une section par l'API = section terminée : pas de rappel ce jour-là.
+        mvc.perform(put("/api/progress/" + COURSE).cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
+                .andExpect(status().isOk());
+        assertThat(job().run().count(Outcome.ALREADY_REVIEWED)).isEqualTo(1);
+        assertThat(mailer.reminders(EMAIL)).hasSize(1);
     }
 }

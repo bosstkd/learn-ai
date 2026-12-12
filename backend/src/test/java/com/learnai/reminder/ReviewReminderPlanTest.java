@@ -125,4 +125,22 @@ class ReviewReminderPlanTest {
         assertThat(next(Outcome.ALREADY_REVIEWED, EVENING, null, null, EVENING.minusSeconds(1)))
                 .isEqualTo(Instant.parse("2026-12-11T17:00:00Z"));
     }
+
+    @Test
+    void storySixtyTwoWithoutDueCardsTheDailyReminderIsSentWhenALessonIsToFollow() {
+        AtomicInteger lessonReads = new AtomicInteger();
+        assertThat(ReviewReminderPlan.decide(AT_18, EVENING, PARIS, null, null, () -> false, () -> 0,
+                () -> lessonReads.incrementAndGet() > 0)).isEqualTo(Outcome.SEND);
+        assertThat(ReviewReminderPlan.decide(AT_18, EVENING, PARIS, null, null, () -> false, () -> 0,
+                () -> false)).isEqualTo(Outcome.NOTHING_DUE);
+        // Activité du jour déjà réalisée (révision ou section terminée) : rien, et la leçon n'est même pas lue.
+        assertThat(ReviewReminderPlan.decide(AT_18, EVENING, PARIS, null, null, () -> true, () -> 0,
+                () -> lessonReads.incrementAndGet() > 0)).isEqualTo(Outcome.ALREADY_REVIEWED);
+        // Cartes dues : envoyé sans lire la leçon.
+        assertThat(ReviewReminderPlan.decide(AT_18, EVENING, PARIS, null, null, () -> false, () -> 2,
+                () -> lessonReads.incrementAndGet() > 0)).isEqualTo(Outcome.SEND);
+        assertThat(lessonReads).hasValue(1);
+        // Version sans leçon (7 arguments) : comme avant.
+        assertThat(decide(AT_18, EVENING, null, null, false, 0)).isEqualTo(Outcome.NOTHING_DUE);
+    }
 }

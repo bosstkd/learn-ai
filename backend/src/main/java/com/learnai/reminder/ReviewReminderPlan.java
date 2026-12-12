@@ -13,6 +13,11 @@ import java.util.function.IntSupplier;
  * SON fuseau. Ordre des contrôles (les moins coûteux d'abord ; lectures en base seulement si nécessaire, via les
  * fournisseurs) : rappels désactivés, heure choisie pas encore atteinte, rappel déjà envoyé ce jour (ou depuis moins
  * de {@link #MIN_INTERVAL}, cas d'un changement de fuseau), déjà révisé ce jour, aucune carte due.
+ * <p>
+ * Story #62 : rappel QUOTIDIEN de la série : « activité du jour déjà réalisée » ({@code ALREADY_REVIEWED}) =
+ * révision OU section terminée ce jour ({@code LearningStreak.STREAK_KINDS}) ; sans carte due, le rappel part quand
+ * même s'il y a une leçon à suivre ({@link #decide(Preferences, Instant, ZoneId, String, Instant, BooleanSupplier,
+ * IntSupplier, BooleanSupplier)}) ; {@code NOTHING_DUE} = rien à proposer (ni carte, ni leçon).
  */
 public final class ReviewReminderPlan {
 
@@ -57,6 +62,16 @@ public final class ReviewReminderPlan {
      */
     public static Outcome decide(Preferences preferences, Instant now, ZoneId zone, String sentDay, Instant sentAt,
                                  BooleanSupplier reviewedToday, IntSupplier dueCount) {
+        return decide(preferences, now, zone, sentDay, sentAt, reviewedToday, dueCount, () -> false);
+    }
+
+    /**
+     * Story #62 : comme ci-dessus ; sans carte due, {@code SEND} si {@code lessonToFollow} (lu en tout dernier,
+     * après {@code dueCount}), sinon {@code NOTHING_DUE}.
+     */
+    public static Outcome decide(Preferences preferences, Instant now, ZoneId zone, String sentDay, Instant sentAt,
+                                 BooleanSupplier reviewedToday, IntSupplier dueCount,
+                                 BooleanSupplier lessonToFollow) {
         if (!preferences.enabled()) {
             return Outcome.DISABLED;
         }
@@ -71,7 +86,7 @@ public final class ReviewReminderPlan {
         if (reviewedToday.getAsBoolean()) {
             return Outcome.ALREADY_REVIEWED;
         }
-        return dueCount.getAsInt() > 0 ? Outcome.SEND : Outcome.NOTHING_DUE;
+        return dueCount.getAsInt() > 0 || lessonToFollow.getAsBoolean() ? Outcome.SEND : Outcome.NOTHING_DUE;
     }
 
     /**
