@@ -4,10 +4,12 @@ export { default as IconAlert } from './IconAlert.vue'
 export { default as IconArrowRight } from './IconArrowRight.vue'
 export { default as IconBook } from './IconBook.vue'
 export { default as IconCheck } from './IconCheck.vue'
+export { default as IconLock } from './IconLock.vue'
 export { default as IconMonitor } from './IconMonitor.vue'
 export { default as IconMoon } from './IconMoon.vue'
+export { default as IconPlay } from './IconPlay.vue'
 export { default as IconSparkles } from './IconSparkles.vue'
 export { default as IconSun } from './IconSun.vue'
 
 /** Noms présentés par la page de référence. */
-export const ICON_NAMES = ['IconSparkles', 'IconBook', 'IconArrowRight', 'IconCheck', 'IconAlert', 'IconSun', 'IconMoon', 'IconMonitor']
+export const ICON_NAMES = ['IconSparkles', 'IconBook', 'IconArrowRight', 'IconCheck', 'IconPlay', 'IconLock', 'IconAlert', 'IconSun', 'IconMoon', 'IconMonitor']

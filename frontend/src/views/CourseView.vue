@@ -24,7 +24,7 @@
       <header class="course-header" data-test="course-header">
         <p class="course-step" :lang="contentLang(course.localization, `step:${course.stepId}.title`)">{{ course.stepTitle }}</p>
         <div class="course-title-row">
-          <h1 data-test="course-heading" :lang="contentLang(course.localization, `course:${course.id}.title`)">{{ course.title }}</h1>
+          <h1 class="ui-gradient-title" data-test="course-heading" :lang="contentLang(course.localization, `course:${course.id}.title`)">{{ course.title }}</h1>
           <EnglishContentBadge :localization="course.localization" :scope="[`course:${course.id}`]" />
         </div>
         <p class="course-summary-text" :lang="contentLang(course.localization, `course:${course.id}.summary`)">{{ course.summary }}</p>
@@ -44,9 +44,7 @@
       <!-- Relecture éditoriale de la version actuelle : signalée tant qu'un expert humain ne l'a pas relue. -->
       <p v-if="reviewNotice" class="course-notice course-review-notice" role="note" data-test="course-review-notice">{{ reviewNotice }}</p>
 
-      <p v-if="!sections.length" class="course-notice" data-test="course-empty">
-        {{ t('course.empty') }}
-      </p>
+      <EmptyState v-if="!sections.length" test-id="course-empty">{{ t('course.empty') }}</EmptyState>
 
       <!-- Position de lecture restaurée (story #55) : le cours rouvert sans ?section reprend à la dernière section. -->
       <p v-if="resumed" class="course-notice course-resumed" role="status" data-test="course-resumed">
@@ -136,6 +134,7 @@
 </template>
 
 <script setup>
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'

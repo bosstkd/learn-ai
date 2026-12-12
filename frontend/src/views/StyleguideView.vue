@@ -353,7 +353,7 @@ import UiField from '../components/ui/UiField.vue'
 import UiHeader from '../components/ui/UiHeader.vue'
 import UiNav from '../components/ui/UiNav.vue'
 import UiProgress from '../components/ui/UiProgress.vue'
-import { IconAlert, IconArrowRight, IconBook, IconCheck, IconMonitor, IconMoon, IconSparkles, IconSun } from '../components/icons'
+import { IconAlert, IconArrowRight, IconBook, IconCheck, IconLock, IconMonitor, IconMoon, IconPlay, IconSparkles, IconSun } from '../components/icons'
 import IllustrationEmpty from '../components/illustrations/IllustrationEmpty.vue'
 import IllustrationSuccess from '../components/illustrations/IllustrationSuccess.vue'
 import IllustrationWelcome from '../components/illustrations/IllustrationWelcome.vue'
@@ -375,7 +375,7 @@ const FONT_SIZES = ['--font-size-xs', '--font-size-sm', '--font-size-md', '--fon
 const HEADING_TOKEN = '--font-family-heading'
 const GRADIENTS = ['--gradient-primary', '--gradient-header', '--gradient-title']
 const DURATIONS = ['--duration-fast', '--duration-base', '--duration-slow']
-const ICONS = { IconSparkles, IconBook, IconArrowRight, IconCheck, IconAlert, IconSun, IconMoon, IconMonitor }
+const ICONS = { IconSparkles, IconBook, IconArrowRight, IconCheck, IconPlay, IconLock, IconAlert, IconSun, IconMoon, IconMonitor }
 const THEME_OPTIONS = ['light', 'dark', 'system']
 const MONO_TOKEN = '--font-family-mono'
 const RELAXED_TOKEN = '--line-height-relaxed'

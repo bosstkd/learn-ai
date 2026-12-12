@@ -184,6 +184,8 @@
   --color-illustration-accent: var(--color-accent);
   --color-illustration-fill: var(--color-primary-soft);
   --size-illustration: 10rem;
+  /* Story #150 : illustration réduite (état vide dans une carte, présentation publique sur téléphone). */
+  --size-illustration-sm: 5rem;
   /* Textes et liserés sur l'en-tête sombre (--color-header) : contraste >= 4,5:1. */
   --color-header-muted: #c7d2fe;
   --color-header-error: #fecaca;
@@ -218,6 +220,13 @@
   --color-code-builtin: #953800;
   --color-code-comment: #57606a;
   --color-code-tag: #116329;
+  /* Story #150 : autres couleurs du thème « github » (texte, titres/fonctions, littéraux, chaînes, puces), pour que le
+     thème sombre les redéclare (sinon texte sombre sur fond sombre). */
+  --color-code-text: #24292e;
+  --color-code-title: #6f42c1;
+  --color-code-literal: #005cc5;
+  --color-code-string: #032f62;
+  --color-code-bullet: #735c0f;
   --radius-code: 6px;
   --font-size-code: 0.9rem;
   --font-size-code-copy: 0.8rem;
@@ -226,6 +235,11 @@
   --code-copy-status-reserve: 5rem;
   --line-height-code-status: 1.2;
   --line-height-reading: 1.65;
+  /* Story #150 : texte de LEÇON. Taille et interlignage de confort (17 px, 1,65) ; MESURE limitée à 75 caractères au
+     plus (56ch, l'unité ch = largeur du « 0 », plus large que la moyenne des lettres : ~65-70 caractères par ligne ;
+     vérifié en navigateur réel à 1280 px, tests-browser/ScreensCharter.browser.test.js). */
+  --font-size-reading: 1.0625rem;
+  --layout-measure: 56ch;
 
   /* Story #122 : écrans apprenant (examen, flashcards, tableau de bord, profil). Survol du ton « alerte » : texte
      blanc >= 4,5:1 (~7:1). Largeur minimale d'une tuile du tableau de bord. */
@@ -336,4 +350,9 @@
   --color-code-builtin: #ffa657;
   --color-code-comment: #8b949e;
   --color-code-tag: #7ee787;
+  --color-code-text: #e6edf3;
+  --color-code-title: #d2a8ff;
+  --color-code-literal: #79c0ff;
+  --color-code-string: #a5d6ff;
+  --color-code-bullet: #f2cc60;
 }

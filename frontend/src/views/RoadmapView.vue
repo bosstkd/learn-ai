@@ -1,7 +1,7 @@
 <!-- Story #120 : roadmap sur la charte (cartes, badges d'état, barre de progression de src/components/ui/). -->
 <template>
   <section class="roadmap">
-    <h1 class="roadmap-heading" data-test="roadmap-heading">{{ heading }}</h1>
+    <h1 class="roadmap-heading ui-gradient-title" data-test="roadmap-heading">{{ heading }}</h1>
 
     <div v-if="store.roadmaps.length > 1" class="roadmap-picker">
       <UiField
@@ -76,7 +76,9 @@
         </ul>
       </UiCard>
 
-      <ol class="step-path" data-test="steps">
+      <!-- Story #150 : roadmap sans module = état vide illustré. -->
+      <EmptyState v-if="!roadmap.steps?.length" test-id="roadmap-empty">{{ t('roadmap.empty') }}</EmptyState>
+      <ol v-else class="step-path" data-test="steps" :aria-label="t('roadmap.journey')">
         <RoadmapStep v-for="step in roadmap.steps" :key="step.id" :step="step" :localization="roadmap.localization ?? null" />
       </ol>
     </template>
@@ -86,6 +88,7 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
+import EmptyState from '../components/EmptyState.vue'
 import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
 import { contentLang, watchContentLanguage } from '../contentLanguage'
 import UiAlert from '../components/ui/UiAlert.vue'

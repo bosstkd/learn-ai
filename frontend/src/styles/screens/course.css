@@ -83,3 +83,15 @@
 @media (max-width: 600px) {
   .course-section, .takeaways-section { padding: var(--space-3); }
 }
+
+/* Story #150 : typographie de LECTURE (charte v2). Texte de leçon, points clés et résumé : taille et interlignage de
+   confort (--font-size-reading, --line-height-reading) ; chaque bloc de texte limité à la MESURE --layout-measure
+   (<= 75 caractères par ligne à 1280 px) ; blocs de code, tableaux et formules gardent toute la largeur (ils
+   défilent). Blocs de code en police de code (CodeBlock.vue). */
+.course-section .markdown, .key-takeaways, .lesson-summary, .takeaways-section .key-takeaways {
+  font-size: var(--font-size-reading); line-height: var(--line-height-reading);
+}
+.course-section .markdown > :is(p, ul, ol, dl, blockquote, h2, h3, h4, h5, h6, hr),
+.key-takeaways .markdown, .lesson-summary .markdown, .course-summary-text {
+  max-width: var(--layout-measure);
+}

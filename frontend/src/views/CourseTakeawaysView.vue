@@ -21,7 +21,7 @@
       <header class="course-header" data-test="takeaways-header">
         <p class="course-step" :lang="contentLang(course.localization, `step:${course.stepId}.title`)">{{ course.stepTitle }}</p>
         <div class="course-title-row">
-          <h1 data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
+          <h1 class="ui-gradient-title" data-test="takeaways-heading">{{ t('takeaways.heading', { course: course.title }) }}</h1>
           <EnglishContentBadge :localization="course.localization" :scope="[`course:${course.id}`]" />
         </div>
         <p class="course-hint">{{ t('takeaways.intro') }}</p>
@@ -30,7 +30,7 @@
       <!-- Story #41 : résumé de la leçon en tête du récapitulatif. -->
       <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-recap" :localization="course.localization" :field="`course:${course.id}.lessonSummary`" />
 
-      <p v-if="!sections.length" class="course-notice" data-test="takeaways-empty">{{ t('takeaways.empty') }}</p>
+      <EmptyState v-if="!sections.length" test-id="takeaways-empty">{{ t('takeaways.empty') }}</EmptyState>
 
       <template v-else>
         <article v-for="s in sections" :key="s.order" class="takeaways-section" :data-test="`takeaways-section-${s.order}`">
@@ -57,6 +57,7 @@
 </template>
 
 <script setup>
+import EmptyState from '../components/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import UiAlert from '../components/ui/UiAlert.vue'

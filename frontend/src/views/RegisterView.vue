@@ -1,8 +1,10 @@
-<!-- Story #120 : écran d'accès sur la charte (carte, champs, alertes, boutons de src/components/ui/). -->
+<!-- Story #120 : écran d'accès sur la charte (carte, champs, alertes, boutons de src/components/ui/).
+     Story #150 : charte v2, présentation publique (AuthHero : illustration d'accueil) à côté du formulaire. -->
 <template>
-  <section class="auth-page">
+  <section class="auth-page auth-page--hero">
+    <AuthHero />
     <UiCard class="auth-card">
-      <h1 class="auth-title">{{ t('register.title') }}</h1>
+      <h1 class="auth-title ui-gradient-title">{{ t('register.title') }}</h1>
       <p class="auth-intro">{{ t('register.intro') }}</p>
 
       <div v-if="registered" class="auth-inbox" data-test="check-inbox">
@@ -59,6 +61,7 @@
 
 <script setup>
 import { reactive, ref, watch } from 'vue'
+import AuthHero from '../components/AuthHero.vue'
 import ResendVerification from '../components/ResendVerification.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'

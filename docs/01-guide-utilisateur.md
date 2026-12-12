@@ -50,6 +50,8 @@ Cette page n'existe pas dans la version de production.
 
 Les écrans d'inscription, de connexion, de confirmation de l'email, le questionnaire de positionnement, la roadmap, la lecture des cours et les points clés suivent cette charte : mêmes cartes, champs (libellé toujours visible, message d'erreur sous le champ), boutons, alertes, badges d'état des modules (Verrouillé en gris, Disponible en bleu, En cours en orange, Validé en vert) et barres de progression. Ils sont lisibles sur un téléphone (375 px de large) comme sur un ordinateur, sans défilement horizontal, au clavier comme au toucher.
 
+Sur la connexion et l'inscription (seules pages visibles sans compte), une présentation de l'application accompagne le formulaire : illustration d'accueil, nom **Learn AI** en dégradé, promesse et trois points (parcours de Python à l'IA en production, leçons suivies d'un court examen, révisions espacées) ; sur téléphone, elle se réduit à l'illustration, au nom et à la promesse, au-dessus du formulaire. Le tableau de bord affiche son illustration d'accueil ; un écran sans contenu (roadmap sans module, module sans cours, cours sans section, récapitulatif sans point clé) affiche l'illustration d'état vide avec son message. Les titres principaux (tableau de bord, roadmap, cours, points clés, connexion, inscription) sont écrits en dégradé, lisibles dans les deux thèmes. Le texte des leçons, des points clés et du résumé est en 17 px avec un interlignage aéré, et chaque paragraphe est limité à environ 70 caractères par ligne (au plus 75 sur un ordinateur), plus confortable à lire ; les exemples de code gardent toute la largeur et la police de code, avec le bouton **Copy** en haut à droite, en thème clair comme en thème sombre.
+
 ## Créer un compte
 
 Créer un compte permet de sauvegarder sa progression dans la roadmap AI engineer.
@@ -162,7 +164,7 @@ La page **Your AI engineer roadmap** s'ouvre par le lien **Roadmap** de la barre
 Choisir une roadmap : lorsque l'application propose plusieurs roadmaps, une liste **Roadmap** apparaît sous le titre. Choisissez-y la roadmap à afficher : la page affiche alors son titre, sa progression et ses étapes. Votre choix est mémorisé dans ce navigateur (il est oublié à la déconnexion) ; la progression, le positionnement et le choix d'ignorer le questionnaire sont propres à chaque roadmap. L'invitation au questionnaire de positionnement ne s'affiche que pour une roadmap qui en possède un ; la page **Profile** présente le positionnement de chaque roadmap qui possède un questionnaire. Avec une seule roadmap, la liste n'est pas affichée.
 
 1. En haut de la page, le bloc **Overall progress** indique le pourcentage de cours validés sur l'ensemble de la roadmap (par exemple **16%**), une barre de progression et le nombre de cours validés (**4 of 25 courses validated**).
-2. En dessous, les étapes sont présentées dans l'ordre où il faut les suivre, sous forme de parcours vertical numéroté :
+2. En dessous, les étapes sont présentées dans l'ordre où il faut les suivre, sous forme de parcours visuel vertical (« Step 1 », « Step 2 »…), chaque étape reliée à la suivante par un trait :
    1. Python
    2. Mathematics
    3. Machine Learning
@@ -170,6 +172,7 @@ Choisir une roadmap : lorsque l'application propose plusieurs roadmaps, une list
    5. Large Language Models
    6. MLOps
 3. Chaque étape affiche son titre, une courte description, le nombre de cours validés dans l'étape sa durée estimée totale (**Estimated duration: 3 h 15 min**, suivie du temps restant, par exemple **· 1 h 30 min left**, dès qu'une partie de l'étape est validée) et la liste de ses cours (titre, résumé, durée estimée, par exemple **12 min** : lecture, pratique des exemples de code et examen ; le détail s'affiche au survol de la durée). Une étape qui ne contient encore aucun cours l'indique : **No course in this step yet** ; elle ne peut pas être validée, donc les étapes qui en dépendent restent verrouillées.
+   Le jalon rond à gauche de chaque étape indique où vous en êtes, par une icône et un nom lu par les lecteurs d'écran, sans dépendre de la couleur : **coche** = **Passed** / **Réussi** (étape validée, trait plein vert), **lecture** (triangle dans un cercle) = **In progress** / **En cours** (étape ouverte, à suivre maintenant, avec un halo), **cadenas** = **Locked** / **Verrouillé** (jalon, carte et trait en pointillés). Le nom s'affiche aussi au survol du jalon.
 4. Sous la progression, un encadré invite à passer le questionnaire de positionnement ; une fois celui-ci passé, il rappelle votre niveau de départ (**Starting level**).
 5. Une pastille indique le statut de chaque étape et de chaque cours :
 

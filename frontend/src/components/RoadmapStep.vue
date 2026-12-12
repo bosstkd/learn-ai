@@ -1,7 +1,11 @@
-<!-- Story #120 : module de la roadmap sur la charte (carte, badges d'état UiBadge, bouton des prérequis). -->
+<!-- Story #120 : module de la roadmap sur la charte (carte, badges d'état UiBadge, bouton des prérequis).
+     Story #150 : jalon du PARCOURS VISUEL à trois états (réussi, en cours, verrouillé) : icône propre à chaque état
+     + nom accessible (role="img"), trait vers le module suivant plein ou pointillé : distinction sans la couleur. -->
 <template>
-  <li class="step" :class="`step--${cssStatus}`" :data-test="`step-${step.id}`" :data-status="step.status">
-    <div class="step-marker" aria-hidden="true">{{ step.status === 'VALIDATED' ? '✓' : step.order }}</div>
+  <li class="step" :class="[`step--${cssStatus}`, `step--journey-${journey}`]" :data-test="`step-${step.id}`" :data-status="step.status" :data-journey="journey">
+    <div class="step-marker" :class="`step-marker--${journey}`" role="img" :aria-label="journeyName" :title="journeyName" data-test="step-state" :data-state="journey">
+      <component :is="JOURNEY_ICONS[journey]" class="step-marker-icon" />
+    </div>
     <article class="step-body" :class="{ 'step-body--clickable': locked }" @click="toggle">
       <header class="step-header">
         <h2 class="step-title" data-test="step-title">{{ t('step.title', { order: step.order, title: step.title }) }}</h2>
@@ -60,9 +64,7 @@
       <p class="step-duration step-hint" data-test="step-duration">
         {{ t('step.duration', { duration: formatDuration(duration.total) }) }}<template v-if="duration.remaining > 0 && duration.remaining < duration.total"> · {{ t('step.durationLeft', { duration: formatDuration(duration.remaining) }) }}</template>
       </p>
-      <p v-if="!step.courses?.length" class="step-empty step-hint" data-test="step-empty">
-        {{ t('step.empty') }}
-      </p>
+      <EmptyState v-if="!step.courses?.length" small test-id="step-empty">{{ t('step.empty') }}</EmptyState>
       <ol class="course-list">
         <li
           v-for="course in step.courses"
@@ -147,11 +149,13 @@
 import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import UiBadge from './ui/UiBadge.vue'
 import UiButton from './ui/UiButton.vue'
+import { IconCheck, IconLock, IconPlay } from './icons'
 import * as api from '../services/api'
 import ContentFallbackNotice from './ContentFallbackNotice.vue'
+import EmptyState from './EmptyState.vue'
 import { contentLang, watchContentLanguage } from '../contentLanguage'
 import {
-  canContinueCourse, courseBadge, resumeRoute, sectionsRead, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
+  canContinueCourse, courseBadge, journeyLabel, journeyState, resumeRoute, sectionsRead, durationBreakdown, formatDuration, isCourseOpenable, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel,
   statusClass, statusLabel, stepDuration
 } from './statuses'
 import { t } from '../i18n'
@@ -244,4 +248,9 @@ function durationTitle(course) {
 }
 
 const cssStatus = computed(() => css(props.step.status))
+
+/** Story #150 : une icône par état du parcours (forme différente : coche, lecture, cadenas). */
+const JOURNEY_ICONS = { done: IconCheck, current: IconPlay, locked: IconLock }
+const journey = computed(() => journeyState(props.step.status))
+const journeyName = computed(() => journeyLabel(props.step.status))
 </script>

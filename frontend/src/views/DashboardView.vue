@@ -5,7 +5,7 @@
      horizontales) ; une seule teinte, valeurs lisibles en texte (title + texte masque visuellement). -->
 <template>
   <section class="dashboard">
-    <h1 data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
+    <h1 class="dashboard-heading ui-gradient-title" data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
     <!-- story #149 : illustration légère de l'accueil (décorative) -->
     <IllustrationWelcome class="dashboard-illustration" />
 
