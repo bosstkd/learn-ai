@@ -89,5 +89,7 @@
   "glossary.removeFailed": "The term could not be removed. Try again.",
   "glossary.tooltipLabel": "Definition of {term}",
   "glossary.frenchEquivalent": "French: {term}",
-  "glossary.open": "Open in the glossary"
+  "glossary.open": "Open in the glossary",
+  "recall.optionCorrect": "Correct answer",
+  "recall.optionWrong": "Your answer, incorrect"
 }

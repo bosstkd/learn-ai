@@ -1,11 +1,14 @@
+<!-- Story #151 : champs désactivés UN PAR UN après la correction (pas le fieldset : il désactiverait aussi le
+     bouton Copier des blocs de code de la correction). -->
 <template>
-  <fieldset class="exam-question" :data-test="`question-${question.id}`" :disabled="disabled">
+  <fieldset class="exam-question" :data-test="`question-${question.id}`">
     <legend>{{ number }}. <InlineText :text="question.prompt" :lang="contentLang(localization, `question:${question.id}.prompt`)" /></legend>
     <ContentFallbackNotice :localization="localization" :field="[`question:${question.id}.prompt`, `question:${question.id}.options`]" />
     <p v-if="question.type === 'TRUE_FALSE'" class="hint" :data-test="`true-false-${question.id}`">{{ t('exam.trueFalseHint') }}</p>
     <label v-for="o in question.options" :key="o.id" class="exam-option" :class="optionClass(o.id)">
       <input
         type="radio"
+        :disabled="disabled"
         :name="question.id"
         :value="o.id"
         :checked="modelValue === o.id"
@@ -13,6 +16,9 @@
         @change="$emit('update:modelValue', o.id)"
       />
       <InlineText :text="o.label" :lang="contentLang(localization, `question:${question.id}.options.${o.id}`)" />
+      <CorrectionMark v-if="optionMark(o.id) !== null" :correct="optionMark(o.id)" class="exam-option-mark" :data-test="`option-mark-${question.id}-${o.id}`">
+        {{ optionMark(o.id) ? t('exam.optionCorrect') : t('exam.optionWrong') }}
+      </CorrectionMark>
     </label>
     <ExamCorrection v-if="correction" :question="question" :correction="correction" :course-id="courseId" :localization="correctionLocalization" />
   </fieldset>
@@ -27,6 +33,7 @@ import InlineText from './InlineText.vue'
 import ContentFallbackNotice from './ContentFallbackNotice.vue'
 import { contentLang } from '../contentLanguage'
 import ExamCorrection from './ExamCorrection.vue'
+import CorrectionMark from './CorrectionMark.vue'
 
 const props = defineProps({
   question: { type: Object, required: true },
@@ -43,10 +50,17 @@ const props = defineProps({
 })
 defineEmits(['update:modelValue'])
 
-function optionClass(optionId) {
+// Story #151 : true = bonne réponse, false = réponse donnée fausse, null = rien à marquer (avant correction compris).
+function optionMark(optionId) {
   const c = props.correction
   if (!c) return null
-  if (optionId === c.correctOptionId) return 'exam-option--correct'
-  return optionId === c.answer ? 'exam-option--wrong' : null
+  if (optionId === c.correctOptionId) return true
+  return optionId === c.answer ? false : null
+}
+
+function optionClass(optionId) {
+  const mark = optionMark(optionId)
+  if (mark === null) return null
+  return mark ? 'exam-option--correct' : 'exam-option--wrong'
 }
 </script>

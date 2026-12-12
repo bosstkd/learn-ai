@@ -28,6 +28,9 @@
           <label v-for="o in question.options" :key="o.id" class="exam-option" :class="optionClass(o.id)">
             <input v-model="answer" type="radio" :name="`recall-${question.id}`" :value="o.id" :data-test="`recall-option-${question.id}-${o.id}`" />
             <InlineText :text="o.label" :lang="contentLang(localization, `question:${question.id}.options.${o.id}`)" />
+            <CorrectionMark v-if="optionMark(o.id) !== null" :correct="optionMark(o.id)" class="exam-option-mark" :data-test="`recall-option-mark-${question.id}-${o.id}`">
+              {{ optionMark(o.id) ? t('recall.optionCorrect') : t('recall.optionWrong') }}
+            </CorrectionMark>
           </label>
         </template>
       </fieldset>
@@ -49,7 +52,9 @@
       role="status"
       :data-test="`recall-feedback-${question.id}`"
     >
-      <p class="exam-correction-status" :data-test="`recall-status-${question.id}`">{{ result.correct ? t('recall.correct') : t('recall.incorrect') }}</p>
+      <p class="exam-correction-status" :data-test="`recall-status-${question.id}`">
+        <CorrectionMark :correct="result.correct">{{ result.correct ? t('recall.correct') : t('recall.incorrect') }}</CorrectionMark>
+      </p>
       <p v-if="!result.correct" :data-test="`recall-given-${question.id}`">
         {{ t('recall.yourAnswer') }}
         <code v-if="isShortAnswer">{{ result.givenAnswer }}</code>
@@ -79,6 +84,7 @@ import InlineText from './InlineText.vue'
 import ContentFallbackNotice from './ContentFallbackNotice.vue'
 import { contentLang } from '../contentLanguage'
 import UiButton from './ui/UiButton.vue'
+import CorrectionMark from './CorrectionMark.vue'
 import { t, tn } from '../i18n'
 import '../learningMessages'
 
@@ -114,11 +120,18 @@ const expectedLabel = computed(() => props.correction?.expectedLabel ?? result.v
 const explanation = computed(() => props.correction?.explanation ?? result.value?.explanation ?? '')
 const answerClass = computed(() => (result.value ? (result.value.correct ? 'exam-answer--correct' : 'exam-answer--wrong') : null))
 
-function optionClass(optionId) {
+// Story #151 : true = bonne réponse, false = réponse donnée fausse, null = rien à marquer.
+function optionMark(optionId) {
   const r = result.value
   if (!r) return null
-  if (optionId === r.expectedAnswer) return 'exam-option--correct'
-  return optionId === r.givenAnswer ? 'exam-option--wrong' : null
+  if (optionId === r.expectedAnswer) return true
+  return optionId === r.givenAnswer ? false : null
+}
+
+function optionClass(optionId) {
+  const mark = optionMark(optionId)
+  if (mark === null) return null
+  return mark ? 'exam-option--correct' : 'exam-option--wrong'
 }
 
 /** Langue d'un texte de la correction (rapport de la relecture, sinon celui de la réponse d'origine). */

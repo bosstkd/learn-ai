@@ -166,6 +166,13 @@
   --animation-success: ui-success var(--duration-slow) var(--easing-emphasized) both;
   --motion-appear-offset: 0.5rem;
   --motion-success-scale: 0.92;
+  /* Story #151 : SEULE exception aux 300 ms : célébration de la RÉUSSITE d'un examen (illustration), <= 800 ms
+     (tests/designTokens.test.js), neutralisée comme les autres sous prefers-reduced-motion. */
+  --duration-celebration: 720ms;
+  --animation-celebrate: ui-celebrate var(--duration-celebration) var(--easing-emphasized) both;
+  --motion-celebrate-scale: 0.6;
+  --motion-celebrate-overshoot: 1.08;
+  --motion-celebrate-tilt: -6deg;
 
   /* Bordures (story #120 : aucune épaisseur en dur dans les écrans migrés). */
   --border-width-thin: 1px;

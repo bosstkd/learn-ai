@@ -5,7 +5,7 @@
      Story #40 : carte retournée, raccourcis clavier, durée estimée puis mesurée (20 cartes < 10 min). -->
 <template>
   <section class="flashcards">
-    <h1 data-test="reviews-heading">{{ t('reviews.title') }}</h1>
+    <h1 class="ui-gradient-title" data-test="reviews-heading">{{ t('reviews.title') }}</h1>
     <p class="hint">{{ t('reviews.intro') }}</p>
 
     <p v-if="loading" data-test="reviews-loading">{{ t('reviews.loading') }}</p>
@@ -30,10 +30,9 @@
         <p v-if="reviewed > 0 && elapsedMs !== null" class="hint" data-test="reviews-duration">
           {{ t('reviews.duration', { time: elapsedLabel(elapsedMs) }) }}
         </p>
-        <!-- story #149 : illustration légère de l'état vide (décorative) -->
-        <IllustrationEmpty v-if="reviewed === 0" />
-        <p v-if="reviewed === 0 && session.validatedCourses === 0" data-test="reviews-no-deck">{{ t('reviews.noDeck') }}</p>
-        <p v-else-if="reviewed === 0" data-test="reviews-empty">{{ t('reviews.empty') }}</p>
+        <!-- story #151 : état vide de la charte v2 (illustration décorative + message) -->
+        <EmptyState v-if="reviewed === 0 && session.validatedCourses === 0" test-id="reviews-no-deck">{{ t('reviews.noDeck') }}</EmptyState>
+        <EmptyState v-else-if="reviewed === 0" test-id="reviews-empty">{{ t('reviews.empty') }}</EmptyState>
         <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
       </UiCard>
 
@@ -88,7 +87,7 @@
 </template>
 
 <script setup>
-import IllustrationEmpty from '../components/illustrations/IllustrationEmpty.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import InlineText from '../components/InlineText.vue'
 import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'

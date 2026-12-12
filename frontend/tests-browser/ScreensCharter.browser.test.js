@@ -20,6 +20,7 @@ import { changeLocale, setLocale } from '../src/i18n'
 import { useThemeStore } from '../src/stores/theme'
 import { AA_TEXT, contrast, gradientStops } from '../src/contrast.js'
 import '../src/style.css'
+import { backgroundBehind, clippedTexts, offscreen } from './screenChecks.js'
 import { jsonResponse, loginAs, sampleCourse, sampleCourseTakeaways, sampleDashboard, sampleRoadmaps, settle } from '../tests/helpers'
 
 const THEMES = ['light', 'dark']
@@ -158,46 +159,6 @@ async function open(name, { width = 1280, theme = 'light', language = 'en' } = {
   await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   return holder
-}
-
-function insideHorizontalScroller(el, root) {
-  for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
-    const overflow = getComputedStyle(p).overflowX
-    if (overflow === 'auto' || overflow === 'scroll') return true
-  }
-  return false
-}
-
-/** Libellés coupés ou débordants : scrollWidth > clientWidth (hors zone qui défile, comme un bloc de code). */
-function clippedTexts(root) {
-  const selector = 'button, a, label, h1, h2, h3, p, li, .ui-badge, [data-test="step-status"], [data-test="course-status"], [role="img"]'
-  const out = []
-  for (const el of root.querySelectorAll(selector)) {
-    if (el.clientWidth === 0 || insideHorizontalScroller(el, root) || el.matches('pre, pre *')) continue
-    const overflow = getComputedStyle(el).overflowX
-    if (overflow === 'auto' || overflow === 'scroll') continue
-    if (el.scrollWidth > el.clientWidth + 1) out.push(`${el.tagName.toLowerCase()}[${el.dataset.test ?? el.className}] « ${el.textContent.trim().slice(0, 50)} »`)
-  }
-  return out
-}
-
-function offscreen(root) {
-  const out = []
-  for (const el of root.querySelectorAll('*')) {
-    const r = el.getBoundingClientRect()
-    if (r.width === 0 || r.height === 0 || insideHorizontalScroller(el, root)) continue
-    if (r.right > window.innerWidth + 1 || r.left < -1) out.push(`${el.tagName.toLowerCase()}[${el.dataset.test ?? el.className}]`)
-  }
-  return out
-}
-
-/** Fond réellement peint derrière un élément (premier ancêtre au fond opaque). */
-function backgroundBehind(el) {
-  for (let p = el; p; p = p.parentElement) {
-    const bg = getComputedStyle(p).backgroundColor
-    if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg
-  }
-  return getComputedStyle(document.body).backgroundColor
 }
 
 /** Nombre maximal de caractères sur une ligne VISUELLE du texte de l'élément (nouvelle ligne = retour à gauche). */

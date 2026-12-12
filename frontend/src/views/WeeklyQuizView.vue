@@ -4,13 +4,13 @@
      Réponses gardées par le serveur : un rechargement (ou un changement de langue) réaffiche les corrections. -->
 <template>
   <section class="flashcards review-quiz weekly-quiz">
-    <h1 data-test="weekly-heading">{{ t('weeklyQuiz.title') }}</h1>
+    <h1 class="ui-gradient-title" data-test="weekly-heading">{{ t('weeklyQuiz.title') }}</h1>
     <p class="hint">{{ t('weeklyQuiz.intro') }}</p>
 
     <p v-if="loading && !quiz" data-test="weekly-loading">{{ t('weeklyQuiz.loading') }}</p>
 
     <UiCard v-else-if="locked" tone="primary" data-test="weekly-locked">
-      <p data-test="weekly-locked-text">{{ lockedText }}</p>
+      <EmptyState test-id="weekly-locked-text">{{ lockedText }}</EmptyState>
       <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
     </UiCard>
 
@@ -72,6 +72,7 @@
 </template>
 
 <script setup>
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import RecallQuizQuestion from '../components/RecallQuizQuestion.vue'
 import UiAlert from '../components/ui/UiAlert.vue'

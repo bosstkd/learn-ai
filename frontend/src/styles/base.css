@@ -50,6 +50,12 @@ a:hover { color: var(--color-primary-hover); }
   from { opacity: 0; transform: translateY(var(--motion-appear-offset)); }
   to { opacity: 1; transform: none; }
 }
+/* Story #151 : célébration de la réussite d'un examen (<= 800 ms) : apparition, léger dépassement, retour. */
+@keyframes ui-celebrate {
+  0% { opacity: 0; transform: scale(var(--motion-celebrate-scale)) rotate(var(--motion-celebrate-tilt)); }
+  60% { opacity: 1; transform: scale(var(--motion-celebrate-overshoot)) rotate(0deg); }
+  100% { opacity: 1; transform: none; }
+}
 @keyframes ui-success {
   from { opacity: 0; transform: scale(var(--motion-success-scale)); }
   to { opacity: 1; transform: none; }

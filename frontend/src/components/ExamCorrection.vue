@@ -1,7 +1,7 @@
 <template>
   <div class="exam-correction" :class="correction.correct ? 'exam-correction--correct' : 'exam-correction--wrong'" :data-test="`correction-${question.id}`">
     <p class="exam-correction-status" :data-test="`correction-status-${question.id}`">
-      {{ correction.correct ? t('exam.correct') : t('exam.incorrect') }}
+      <CorrectionMark :correct="correction.correct">{{ correction.correct ? t('exam.correct') : t('exam.incorrect') }}</CorrectionMark>
     </p>
     <p :data-test="`given-${question.id}`">
       {{ t('exam.yourAnswer') }}
@@ -39,6 +39,7 @@ import { computed } from 'vue'
 import { t } from '../i18n'
 import '../examMessages'
 import CodeBlock from './CodeBlock.vue'
+import CorrectionMark from './CorrectionMark.vue'
 import InlineText from './InlineText.vue'
 import ContentFallbackNotice from './ContentFallbackNotice.vue'
 import { contentLang } from '../contentLanguage'

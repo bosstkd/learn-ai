@@ -136,6 +136,11 @@ describe('SectionRecall', () => {
     expect(wrapper.get('[data-test="recall-review-why"]').text()).toBe('Added to your spaced repetition: you will see this question again in 1 day.')
     expect(wrapper.get('[data-test="recall-option-why-b"]').element.closest('label').classList).toContain('exam-option--correct')
     expect(wrapper.get('[data-test="recall-option-why-a"]').element.closest('label').classList).toContain('exam-option--wrong')
+    // Story #151 : icône + texte, pas la couleur seule
+    expect(wrapper.get('[data-test="recall-status-why"] [data-icon]').attributes('data-icon')).toBe('cross')
+    expect(wrapper.get('[data-test="recall-option-mark-why-b"]').text()).toBe('Correct answer')
+    expect(wrapper.get('[data-test="recall-option-mark-why-a"]').text()).toBe('Your answer, incorrect')
+    expect(wrapper.get('[data-test="recall-option-mark-why-a"] [data-icon]').attributes('data-icon')).toBe('cross')
     expect(wrapper.get('[data-test="recall-question-why"] fieldset').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="recall-submit-why"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="recall-progress"]').text()).toBe('1 of 2 answered')

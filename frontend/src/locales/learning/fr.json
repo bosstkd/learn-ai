@@ -89,5 +89,7 @@
   "glossary.removeFailed": "Le terme n'a pas pu être retiré. Réessayez.",
   "glossary.tooltipLabel": "Définition de {term}",
   "glossary.frenchEquivalent": "En français : {term}",
-  "glossary.open": "Ouvrir dans le glossaire"
+  "glossary.open": "Ouvrir dans le glossaire",
+  "recall.optionCorrect": "Bonne réponse",
+  "recall.optionWrong": "Votre réponse, fausse"
 }

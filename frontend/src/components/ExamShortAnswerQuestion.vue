@@ -1,11 +1,14 @@
+<!-- Story #151 : champs désactivés UN PAR UN après la correction (pas le fieldset : il désactiverait aussi le
+     bouton Copier des blocs de code de la correction). -->
 <template>
-  <fieldset class="exam-question" :data-test="`question-${question.id}`" :disabled="disabled">
+  <fieldset class="exam-question" :data-test="`question-${question.id}`">
     <legend>{{ number }}. <InlineText :text="question.prompt" :lang="contentLang(localization, `question:${question.id}.prompt`)" /></legend>
     <ContentFallbackNotice :localization="localization" :field="[`question:${question.id}.prompt`, `question:${question.id}.options`]" />
     <label class="exam-short-answer">
       <span class="hint">{{ t('exam.shortAnswerLabel') }}</span>
       <input
         type="text"
+        :disabled="disabled"
         class="exam-answer"
         :class="answerClass"
         :value="modelValue"

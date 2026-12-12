@@ -42,7 +42,7 @@
       <header class="course-header">
         <p class="course-step">{{ t('exam.kicker') }}</p>
         <div class="course-title-row">
-          <h1 data-test="exam-heading" :lang="contentLang(exam.localization, `course:${courseId}.title`)">{{ exam.courseTitle }}</h1>
+          <h1 class="ui-gradient-title" data-test="exam-heading" :lang="contentLang(exam.localization, `course:${courseId}.title`)">{{ exam.courseTitle }}</h1>
           <EnglishContentBadge :localization="exam.localization" :scope="['question:']" />
         </div>
         <p class="hint">
@@ -72,10 +72,14 @@
       <p v-if="result && restored" class="hint" role="status" data-test="exam-correction-restored">{{ t('exam.correctionRestored') }}</p>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
-        <!-- story #149 : illustration légère de la réussite (décorative, animation de réussite <= 300 ms) -->
-        <IllustrationSuccess v-if="result.passed" class="exam-illustration" />
+        <!-- Story #151 : RÉUSSITE seulement : illustration + micro-animation de célébration (<= 800 ms, jeton
+             --animation-celebrate ; neutralisée par base.css sous prefers-reduced-motion). Échec : aucune célébration. -->
+        <div v-if="result.passed" class="exam-celebration" data-test="exam-celebration">
+          <IllustrationSuccess class="exam-illustration" />
+          <p class="exam-celebration-text"><IconSparkles />{{ t('exam.celebration') }}</p>
+        </div>
         <p class="exam-status" :class="result.passed ? 'exam-status--validated' : 'exam-status--not-validated'" data-test="exam-status">
-          {{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
+          <IconCheck v-if="result.passed" /><IconAlert v-else />{{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
         </p>
         <p class="alert-title exam-score" data-test="exam-score">
           {{ t('exam.score', { outcome: result.passed ? t('exam.passed') : t('exam.notPassed'), correct: result.correct, total: result.total, score: formatPercent(result.scorePercent) }) }}
@@ -167,6 +171,7 @@
 
 <script setup>
 import IllustrationSuccess from '../components/illustrations/IllustrationSuccess.vue'
+import { IconAlert, IconCheck, IconSparkles } from '../components/icons'
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as api from '../services/api'

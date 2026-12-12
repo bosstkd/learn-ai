@@ -4,13 +4,13 @@
      langue => énoncés relus en place (GET reviews/quiz/questions) et corrections relues (reread), réponses gardées. -->
 <template>
   <section class="flashcards review-quiz">
-    <h1 data-test="quiz-heading">{{ t('reviewQuiz.title') }}</h1>
+    <h1 class="ui-gradient-title" data-test="quiz-heading">{{ t('reviewQuiz.title') }}</h1>
     <p class="hint">{{ t('reviewQuiz.intro') }}</p>
 
     <p v-if="loading" data-test="quiz-loading">{{ t('reviewQuiz.loading') }}</p>
 
     <UiCard v-else-if="empty" tone="primary" data-test="quiz-empty">
-      <p>{{ t('reviewQuiz.empty') }}</p>
+      <EmptyState>{{ t('reviewQuiz.empty') }}</EmptyState>
       <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
     </UiCard>
 
@@ -53,6 +53,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import RecallQuizQuestion from '../components/RecallQuizQuestion.vue'
+import EmptyState from '../components/EmptyState.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiCard from '../components/ui/UiCard.vue'

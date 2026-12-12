@@ -118,19 +118,39 @@
 /* Questions et corrections (examen, rappel de fin de section) */
 .exam-question { border: var(--border-width-thin) solid var(--color-neutral-200); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); background: var(--color-surface); }
 .exam-question legend { font-weight: var(--font-weight-semibold); padding: 0 var(--space-1); }
-.exam-option { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
-.exam-option input { width: auto; }
-.exam-option--correct { background: var(--color-success-soft); }
-.exam-option--wrong { background: var(--color-error-soft); }
+/* Story #151 : choix de réponse = libellé entier cliquable, sélection au clavier (flèches du groupe radio), focus
+   VISIBLE sur toute la ligne (anneau de la charte, clair et sombre) en plus de celui du bouton radio ; choix
+   sélectionné marqué. Après correction : bonne réponse = liseré PLEIN + coche + texte, réponse fausse = liseré
+   POINTILLÉ + croix + texte (jamais la couleur seule). */
+.exam-option {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--touch-target);
+  padding: var(--space-1) var(--space-2); margin: 0 0 var(--space-1); border: var(--border-width-medium) solid transparent;
+  border-radius: var(--radius-sm); cursor: pointer; transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+.exam-option input { width: var(--size-icon-sm); height: var(--size-icon-sm); margin: 0; flex-shrink: 0; accent-color: var(--color-primary); cursor: inherit; }
+.exam-option:hover:not(:has(input:disabled)) { border-color: var(--color-border-strong); }
+.exam-option:not(.exam-option--correct, .exam-option--wrong):has(input:checked) { background: var(--color-primary-soft); border-color: var(--color-primary); }
+.exam-option:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.exam-option:has(input:disabled) { cursor: default; }
+.exam-option--correct { background: var(--color-success-soft); border-color: var(--color-success); }
+.exam-option--wrong { background: var(--color-error-soft); border-color: var(--color-error); border-style: dashed; }
+.exam-option-mark { margin-left: auto; font-size: var(--font-size-sm); }
+.correction-mark { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--font-weight-semibold); }
+.correction-mark--correct { color: var(--color-success-strong); }
+.correction-mark--wrong { color: var(--color-error-strong); }
 .exam-short-answer { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-1) var(--space-2); }
-.exam-short-answer input { min-height: var(--touch-target); padding: var(--space-2); border: var(--border-width-thin) solid var(--color-border-strong); border-radius: var(--radius-sm); }
-.exam-answer--correct { background: var(--color-success-soft); }
-.exam-answer--wrong { background: var(--color-error-soft); }
+.exam-short-answer input {
+  min-height: var(--touch-target); padding: var(--space-2); border: var(--border-width-thin) solid var(--color-border-strong); border-radius: var(--radius-sm);
+  background: var(--color-surface); color: var(--color-text);
+}
+.exam-answer--correct, .exam-short-answer input.exam-answer--correct { background: var(--color-success-soft); border-color: var(--color-success); }
+.exam-answer--wrong, .exam-short-answer input.exam-answer--wrong { background: var(--color-error-soft); border-color: var(--color-error); border-style: dashed; }
 .exam-correction { margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-left: var(--border-width-thick) solid; border-radius: var(--radius-sm); }
 .exam-correction p { margin: var(--space-1) 0; }
 .exam-correction--correct { border-color: var(--color-success); background: var(--color-success-soft); }
-.exam-correction--wrong { border-color: var(--color-error); background: var(--color-error-soft); }
+.exam-correction--wrong { border-color: var(--color-error); border-left-style: dashed; background: var(--color-error-soft); }
 .exam-correction-status { font-weight: var(--font-weight-bold); }
+.exam-correction-status .correction-mark { font-weight: var(--font-weight-bold); }
 .exam-explanation-label { font-weight: var(--font-weight-semibold); }
 
 /* Un mot ou du code en ligne très long passe à la ligne au lieu d'élargir la page (story #110) ; un fieldset ne

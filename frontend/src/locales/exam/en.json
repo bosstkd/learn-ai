@@ -44,8 +44,8 @@
   "exam.reviewSectionItem": "{order}. {title}",
   "exam.sectionMistakes.one": "{count} mistake",
   "exam.sectionMistakes.other": "{count} mistakes",
-  "exam.correct": "✓ Correct.",
-  "exam.incorrect": "✗ Incorrect.",
+  "exam.correct": "Correct.",
+  "exam.incorrect": "Incorrect.",
   "exam.answerRequired": "Please answer every question.",
   "exam.checking": "Checking…",
   "exam.submit": "Submit my answers",
@@ -145,5 +145,8 @@
   "exercise.editor.label": "Your Python code",
   "exercise.editor.hint": "Tab indents by 4 spaces, Shift+Tab removes one level, Enter keeps the indentation. Press Escape then Tab to leave the editor.",
   "exercise.editor.status": "{lines} lines · {characters} / {max} characters",
-  "exercise.editor.escaped": "Tab now leaves the editor"
+  "exercise.editor.escaped": "Tab now leaves the editor",
+  "exam.optionCorrect": "Correct answer",
+  "exam.optionWrong": "Your answer, incorrect",
+  "exam.celebration": "Well done, exam passed!"
 }

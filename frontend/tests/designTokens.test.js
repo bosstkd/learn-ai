@@ -54,7 +54,9 @@ describe('charte v2 : jetons et thème sombre (story #149)', () => {
     expect(readFileSync(SHARED_TOKENS_FILE, 'utf8'), 'npm run export:tokens').toBe(sharedTokensText())
   })
 
-  it('every micro-animation lasts at most 300 ms', () => {
+  // Story #151 : seule exception, la célébration de la réussite d'un examen (<= 800 ms).
+  const CELEBRATION = '--duration-celebration'
+  it('every micro-animation lasts at most 300 ms, the exam celebration at most 800 ms', () => {
     const ms = (v) => (v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000)
     for (const name of ['--duration-fast', '--duration-base', '--duration-slow']) expect(ms(tokens.light.get(name))).toBeLessThanOrEqual(300)
     // nulle part ailleurs une durée écrite en dur (transitions et animations passent par les jetons)
@@ -67,8 +69,10 @@ describe('charte v2 : jetons et thème sombre (story #149)', () => {
     }
     // jetons qui contiennent une durée littérale
     for (const [name, value] of tokens.light) {
-      for (const d of value.matchAll(/(?<![\w-])(\d*\.?\d+)(ms|s)\b/g)) expect(ms(d[0]), name).toBeLessThanOrEqual(300)
+      const max = name === CELEBRATION ? 800 : 300
+      for (const d of value.matchAll(/(?<![\w-])(\d*\.?\d+)(ms|s)\b/g)) expect(ms(d[0]), name).toBeLessThanOrEqual(max)
     }
+    expect(ms(tokens.light.get(CELEBRATION))).toBeGreaterThan(300)
   })
 })
 
