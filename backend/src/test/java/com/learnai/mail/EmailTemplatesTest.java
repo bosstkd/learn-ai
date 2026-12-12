@@ -207,7 +207,7 @@ class EmailTemplatesTest {
         assertThat(sent.get(0).getHeader("List-Unsubscribe", null))
                 .isEqualTo("<https://x.org/api/reminders/unsubscribe?token=u.s&lang=fr>");
         assertThat(sent.get(0).getHeader("List-Unsubscribe-Post", null)).isEqualTo("List-Unsubscribe=One-Click");
-        assertThat((String) sent.get(0).getContent()).contains("https://x.org/unsubscribe?token=u.s&lang=fr");
+        assertThat(com.learnai.support.MimeBodies.plain(sent.get(0))).contains("https://x.org/unsubscribe?token=u.s&lang=fr");
 
         mailer.sendReviewReminder("ada@x.org", "https://x.org/reviews", 2, EmailContext.of("en", null, null));
         assertThat(sent.get(1).getHeader("List-Unsubscribe")).isNull();
@@ -246,7 +246,7 @@ class EmailTemplatesTest {
                 java.time.Duration.ofDays(1), java.time.Duration.ofHours(1), TEMPLATES);
         mailer.sendReviewReminder("ada@x.org", "https://x.org/app/reviews?lang=fr", null, lesson, 2,
                 EmailContext.of("fr", null, null));
-        assertThat((String) sent.get(0).getContent()).contains(lesson);
+        assertThat(com.learnai.support.MimeBodies.plain(sent.get(0))).contains(lesson);
     }
 
     @Test

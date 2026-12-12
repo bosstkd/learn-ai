@@ -81,7 +81,7 @@ class MailConfigTest {
         assertThat(message.getSubject()).isEqualTo(VerificationEmail.SUBJECT);
         assertThat(((InternetAddress) message.getFrom()[0]).getAddress()).isEqualTo("noreply@example.org");
         assertThat(message.getAllRecipients()[0].toString()).isEqualTo("ada@example.com");
-        assertThat(message.getContent().toString())
+        assertThat(com.learnai.support.MimeBodies.plain(message))
                 .contains("https://x.org/verify-email?token=abc").contains("Confirm".toLowerCase());
     }
 
@@ -96,7 +96,7 @@ class MailConfigTest {
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(sent.capture());
         assertThat(sent.getValue().getSubject()).isEqualTo(AccountExistsEmail.SUBJECT);
-        assertThat(sent.getValue().getContent().toString())
+        assertThat(com.learnai.support.MimeBodies.plain(sent.getValue()))
                 .contains("https://x.org/login").contains("https://x.org/forgot-password").contains("already exists")
                 .doesNotContain("administrator");
     }
@@ -119,9 +119,9 @@ class MailConfigTest {
 
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender, org.mockito.Mockito.times(2)).send(sent.capture());
-        assertThat(sent.getAllValues().get(0).getContent().toString()).contains("expires in 3 days.")
+        assertThat(com.learnai.support.MimeBodies.plain(sent.getAllValues().get(0))).contains("expires in 3 days.")
                 .doesNotContain("24 hours");
-        assertThat(sent.getAllValues().get(1).getContent().toString()).contains("expires in 30 minutes.")
+        assertThat(com.learnai.support.MimeBodies.plain(sent.getAllValues().get(1))).contains("expires in 30 minutes.")
                 .doesNotContain("1 hour");
         assertThatThrownBy(() -> config.verificationMailer("smtp.example.org", 587, "smtp", "user", "pw",
                 "noreply@example.org", "learn AI", true, true, false, false, Duration.ofSeconds(10),

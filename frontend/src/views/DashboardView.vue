@@ -2,7 +2,10 @@
      Story #44 : action principale (revisions du jour sinon prochaine lecon) + modules valides.
      Story #48 : carte du quiz de rappel hebdomadaire.
      Story #63 : temps d'apprentissage de la semaine (barres par jour) et score moyen par module (barres
-     horizontales) ; une seule teinte, valeurs lisibles en texte (title + texte masque visuellement). -->
+     horizontales) ; une seule teinte, valeurs lisibles en texte (title + texte masque visuellement).
+     Story #152 : charte v2 : jauges = UiProgress (valeur en texte accessible FR/EN, aria-valuetext), serie avec
+     flamme et jours coches (icone + texte masque, jamais la couleur seule), badges de competence par module
+     (UiBadge + icone + texte). -->
 <template>
   <section class="dashboard">
     <h1 class="dashboard-heading ui-gradient-title" data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
@@ -66,16 +69,16 @@
           <p class="dashboard-figure" data-test="dashboard-modules-count">
             {{ t('dashboard.modules.count', { validated: modules.validatedModules, total: modules.totalModules }) }}
           </p>
-          <div
-            class="progress-bar"
-            role="progressbar"
-            :aria-label="t('dashboard.modules.title')"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-valuenow="modules.percent"
-          >
-            <div class="progress-bar-fill" :style="{ width: `${modules.percent}%` }"></div>
-          </div>
+          <UiProgress
+            class="dashboard-gauge"
+            :label="t('dashboard.modules.title')"
+            label-hidden
+            :show-value="false"
+            :value="modules.percent"
+            :value-text="t('dashboard.modules.gauge', { validated: modules.validatedModules, total: modules.totalModules, percent: formatPercent(modules.percent) })"
+            :tone="modules.percent >= 100 ? 'success' : 'primary'"
+            track-test="dashboard-modules-gauge"
+          />
           <span class="hint" data-test="dashboard-modules-percent">{{ t('dashboard.modules.percent', { percent: formatPercent(modules.percent) }) }}</span>
         </UiCard>
 
@@ -83,16 +86,16 @@
           <p class="dashboard-figure" data-test="dashboard-courses-count">
             {{ t('dashboard.courses.count', { validated: courses.validatedCourses, total: courses.totalCourses }) }}
           </p>
-          <div
-            class="progress-bar"
-            role="progressbar"
-            :aria-label="t('dashboard.courses.title')"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-valuenow="courses.percent"
-          >
-            <div class="progress-bar-fill" :style="{ width: `${courses.percent}%` }"></div>
-          </div>
+          <UiProgress
+            class="dashboard-gauge"
+            :label="t('dashboard.courses.title')"
+            label-hidden
+            :show-value="false"
+            :value="courses.percent"
+            :value-text="t('dashboard.courses.gauge', { validated: courses.validatedCourses, total: courses.totalCourses, percent: formatPercent(courses.percent) })"
+            :tone="courses.percent >= 100 ? 'success' : 'primary'"
+            track-test="dashboard-courses-gauge"
+          />
           <span class="hint" data-test="dashboard-courses-percent">{{ t('dashboard.courses.percent', { percent: formatPercent(courses.percent) }) }}</span>
         </UiCard>
 
@@ -109,8 +112,11 @@
           <p v-else class="hint" data-test="dashboard-no-exam">{{ t('dashboard.exams.none') }}</p>
         </UiCard>
 
-        <UiCard v-if="streak" :title="t('dashboard.streak.title')" :level="2" class="dashboard-tile" data-test="dashboard-streak">
-          <p class="dashboard-figure" data-test="dashboard-streak-current">{{ tn('dashboard.streak.days', streak.current) }}</p>
+        <UiCard v-if="streak" :title="t('dashboard.streak.title')" :level="2" :tone="streak.current > 0 ? 'accent' : 'default'" class="dashboard-tile dashboard-streak" data-test="dashboard-streak">
+          <p class="dashboard-figure dashboard-streak-figure">
+            <IconFlame class="dashboard-streak-icon" :data-lit="streak.current > 0" />
+            <span data-test="dashboard-streak-current">{{ tn('dashboard.streak.days', streak.current) }}</span>
+          </p>
           <p class="hint" data-test="dashboard-streak-hint">{{ streakHint }}</p>
           <p class="hint" data-test="dashboard-streak-longest">
             {{ t('dashboard.streak.longest', { days: tn('dashboard.streak.days', streak.longest) }) }}
@@ -122,10 +128,14 @@
               :class="['streak-day', { active: d.active }]"
               :data-test="`streak-day-${i}`"
               :data-active="d.active"
-              :title="`${d.day}: ${d.active ? t('dashboard.streak.active') : t('dashboard.streak.inactive')}`"
             >
-              <span class="streak-dot" aria-hidden="true"></span>
-              <span class="streak-label">{{ weekdayLabel(d.day) }}</span>
+              <span :class="['streak-dot', { 'streak-dot--active': d.active }]" aria-hidden="true">
+                <IconCheck v-if="d.active" class="streak-check" />
+              </span>
+              <span class="streak-label" aria-hidden="true">{{ weekdayLabel(d.day) }}</span>
+              <span class="visually-hidden" :data-test="`streak-text-${i}`">
+                {{ t('dashboard.streak.dayText', { day: calendarDayLabel(d.day), state: d.active ? t('dashboard.streak.active') : t('dashboard.streak.inactive') }) }}
+              </span>
             </li>
           </ol>
           <p v-if="streak.rebuiltUntil" class="hint" data-test="dashboard-streak-rebuilt">
@@ -179,13 +189,22 @@
         <p class="hint">{{ t('dashboard.skills.hint') }}</p>
         <ul class="skill-chart" :aria-label="t('dashboard.skills.title')">
           <li v-for="m in moduleScores" :key="m.stepId" class="skill-row" :data-test="`module-score-${m.stepId}`" :data-status="m.status">
-            <span class="skill-name">{{ m.title }}</span>
-            <span class="skill-track" aria-hidden="true">
-              <span class="skill-bar" :data-test="`module-score-bar-${m.stepId}`" :style="{ width: `${scoreWidth(m.averageScorePercent)}%` }"></span>
-            </span>
-            <span class="skill-value" :data-test="`module-score-value-${m.stepId}`">
-              {{ m.averageScorePercent === null || m.averageScorePercent === undefined ? t('dashboard.skills.noScore') : formatPercent(m.averageScorePercent) }}
-            </span>
+            <UiProgress
+              class="skill-gauge"
+              :label="m.title"
+              :value="scoreWidth(m.averageScorePercent)"
+              :display-value="scoreText(m)"
+              :value-text="scoreText(m)"
+              :tone="m.status === 'VALIDATED' ? 'success' : 'primary'"
+              :disabled="!hasScore(m)"
+              :track-test="`module-score-gauge-${m.stepId}`"
+              :value-test="`module-score-value-${m.stepId}`"
+              :fill-test="`module-score-bar-${m.stepId}`"
+            />
+            <UiBadge :tone="skillBadge(m.status).tone" class="skill-badge" :data-test="`module-badge-${m.stepId}`" :data-status="m.status">
+              <component :is="skillBadge(m.status).icon" class="skill-badge-icon" />
+              {{ skillBadge(m.status).label }}
+            </UiBadge>
             <span class="hint skill-detail" :data-test="`module-courses-${m.stepId}`">
               {{ t('dashboard.skills.courses', { validated: m.validatedCourses, total: m.totalCourses }) }} · {{ tn('dashboard.skills.attempts', m.attempts) }}
             </span>
@@ -198,6 +217,9 @@
 
 <script setup>
 import IllustrationWelcome from '../components/illustrations/IllustrationWelcome.vue'
+import { IconCheck, IconFlame, IconLock, IconPlay, IconTarget } from '../components/icons'
+import UiBadge from '../components/ui/UiBadge.vue'
+import UiProgress from '../components/ui/UiProgress.vue'
 import '../dashboardMessages'
 import { computed, onMounted, ref } from 'vue'
 import * as api from '../services/api'
@@ -232,6 +254,23 @@ const studySources = computed(() => {
     { id: 'REVIEW', label: t('dashboard.time.reviews', { time: durationLabel(by.REVIEW) }) }
   ]
 })
+
+// Story #152 : score d'un module en texte (visible ET lu par les aides techniques) et badge de compétence (icône
+// de forme différente + texte : jamais la couleur seule).
+const hasScore = (m) => m.averageScorePercent !== null && m.averageScorePercent !== undefined
+function scoreText(m) {
+  return hasScore(m) ? formatPercent(m.averageScorePercent) : t('dashboard.skills.noScore')
+}
+const SKILL_BADGES = {
+  VALIDATED: { tone: 'success', icon: IconCheck, label: () => t('dashboard.skills.badge.mastered') },
+  IN_PROGRESS: { tone: 'warning', icon: IconPlay, label: () => t('dashboard.skills.badge.inProgress') },
+  AVAILABLE: { tone: 'primary', icon: IconTarget, label: () => t('dashboard.skills.badge.toStart') },
+  LOCKED: { tone: 'neutral', icon: IconLock, label: () => t('dashboard.skills.badge.locked') }
+}
+function skillBadge(status) {
+  const b = SKILL_BADGES[status] ?? SKILL_BADGES.LOCKED
+  return { tone: b.tone, icon: b.icon, label: b.label() }
+}
 
 function durationLabel(seconds) {
   const d = durationParts(seconds)

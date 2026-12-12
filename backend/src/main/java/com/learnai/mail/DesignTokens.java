@@ -13,7 +13,7 @@ import java.util.TreeMap;
  * Jetons de la charte PARTAGÉS avec l'interface (story #149) : {@code design-tokens.json}, généré depuis
  * {@code frontend/src/styles/tokens.css} par {@code npm run export:tokens} (test de synchronisation côté front).
  * Couleurs, dégradés, polices et rayons des thèmes {@code light} et {@code dark}, clés sans « -- »
- * (ex. {@code color-primary}). Destiné aux emails (mise en forme HTML future) : aucune couleur en dur côté serveur.
+ * (ex. {@code color-primary}). Lu par {@link EmailHtml} (emails HTML, story #152) : aucune couleur en dur côté serveur.
  */
 public final class DesignTokens {
 
@@ -46,6 +46,11 @@ public final class DesignTokens {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Jetons donnés directement (tests). */
+    static DesignTokens of(Map<String, Map<String, String>> themes) {
+        return new DesignTokens(Map.copyOf(themes));
     }
 
     /** Valeur d'un jeton d'un thème ({@code light}|{@code dark}). */

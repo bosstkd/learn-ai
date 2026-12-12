@@ -209,6 +209,10 @@
   --size-icon: 1.5rem;
   --size-icon-sm: 1.25rem;
   --size-dot: 1rem;
+  /* Story #152 : icônes du tableau de bord (flamme de la série, badges de compétence) et pastilles des jours */
+  --size-icon-md: 1.75rem;
+  --size-icon-xs: 1rem;
+  --size-streak-dot: 1.75rem;
   /* Story #63 : graphiques du tableau de bord (hauteur des barres par jour, largeur max, épaisseur des barres de score). */
   --size-chart-height: 6rem;
   --size-chart-bar: 1.5rem;

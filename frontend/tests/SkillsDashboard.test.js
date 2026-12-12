@@ -133,6 +133,17 @@ describe('DashboardView skills', () => {
     expect(wrapper.get('[data-test="module-courses-python"]').text()).toBe('2/4 courses validated · 3 attempts')
     expect(wrapper.get('[data-test="module-score-value-mathematics"]').text()).toBe('No exam yet')
     expect(wrapper.get('[data-test="module-score-bar-mathematics"]').attributes('style')).toContain('width: 0%')
+    // story #152 : jauge = progressbar nommée par le module, valeur en texte ; badge de compétence icône + texte
+    const gauge = wrapper.get('[data-test="module-score-gauge-python"]')
+    expect(gauge.attributes('role')).toBe('progressbar')
+    expect(gauge.attributes('aria-valuetext')).toBe('73%')
+    expect(wrapper.get(`#${gauge.attributes('aria-labelledby')}`).text()).toBe('Python')
+    expect(wrapper.get('[data-test="module-score-gauge-mathematics"]').attributes('aria-valuetext')).toBe('No exam yet')
+    const python = wrapper.get('[data-test="module-badge-python"]')
+    expect(python.text()).toBe('In progress')
+    expect(python.find('[data-icon="play"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="module-badge-mathematics"]').text()).toBe('Locked')
+    expect(wrapper.get('[data-test="module-badge-mathematics"]').find('[data-icon="lock"]').exists()).toBe(true)
     // Cours et modules validés sur le total (critère 1) toujours affichés
     expect(wrapper.get('[data-test="dashboard-courses-count"]').text()).toBe('2 / 5')
     expect(wrapper.get('[data-test="dashboard-modules-count"]').text()).toBe('1 / 6')
@@ -153,6 +164,10 @@ describe('DashboardView skills', () => {
     expect(wrapper.get('[data-test="module-courses-python"]').text()).toBe('2/4 cours validés · 3 tentatives')
     expect(wrapper.get('[data-test="module-score-value-python"]').text().replace(/\s/g, ' ')).toBe('73 %')
     expect(wrapper.get('[data-test="study-source-READING"]').text()).toBe('Leçons : 50 min')
+    // story #152 : badges et jauges en français
+    expect(wrapper.get('[data-test="module-badge-python"]').text()).toBe('En cours')
+    expect(wrapper.get('[data-test="module-score-gauge-mathematics"]').attributes('aria-valuetext')).toBe('Aucun examen')
+    expect(wrapper.get('[data-test="dashboard-courses-gauge"]').attributes('aria-valuetext').replace(/\s/g, ' ')).toBe('2 cours validés sur 5, 40 %')
   })
 
   it('hides both cards when an older server does not send them', async () => {

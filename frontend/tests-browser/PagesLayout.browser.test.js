@@ -239,7 +239,7 @@ describe.each(WIDTHS)('pages layout at %i px', (width) => {
     // Barre de progression proportionnelle au pourcentage.
     const bar = root.querySelector('[data-test="dashboard-courses"] [role="progressbar"]')
     expect(bar.getAttribute('aria-valuenow')).toBe('26')
-    const fill = bar.querySelector('.progress-bar-fill').getBoundingClientRect().width / bar.getBoundingClientRect().width
+    const fill = bar.querySelector('.ui-progress-fill').getBoundingClientRect().width / bar.getBoundingClientRect().width
     expect(fill).toBeCloseTo(0.26, 1)
     await expectReadableLayout(root, 'dashboard', width)
   })

@@ -50,6 +50,19 @@ public class EmailTemplates {
         return source;
     }
 
+    /**
+     * Story #152 : version HTML (charte v2, thème clair, styles inline tirés de {@code design-tokens.json}) d'un
+     * email rendu : même texte, en-tête de l'application, sous-titre et pied de page traduits.
+     */
+    public String html(RenderedEmail email, EmailContext context) {
+        return html(email, context, EmailHtml.standard());
+    }
+
+    public String html(RenderedEmail email, EmailContext context, EmailHtml renderer) {
+        return renderer.render(context.locale().getLanguage(), email.subject(), email.body(),
+                text("email.html.tagline", context), text("email.html.footer", context));
+    }
+
     /** Texte de la clé dans la langue du contexte. */
     public String text(String key, EmailContext context, Object... args) {
         return messages.getMessage(key, args, context.locale());

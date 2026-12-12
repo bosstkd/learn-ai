@@ -2,10 +2,22 @@
 .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--layout-tile-min), 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
 .dashboard-tile .ui-card-title { font-size: var(--font-size-md); margin: 0 0 var(--space-2); color: var(--color-neutral-700); }
 .dashboard-figure { font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-1); color: var(--color-primary-strong); }
+/* Story #152 : série quotidienne v2 : flamme (allumée = accent, éteinte = neutre) + 7 pastilles ; jour actif = pastille
+   pleine COCHÉE, jour sans activité = pastille vide en pointillés (forme et icône, jamais la couleur seule). */
+.dashboard-streak-figure { display: flex; align-items: center; gap: var(--space-2); }
+.dashboard-streak-icon { width: var(--size-icon-md); height: var(--size-icon-md); color: var(--color-text-muted); }
+.dashboard-streak-icon[data-lit='true'] { color: var(--color-accent-strong); }
 .streak-week { display: flex; gap: var(--space-1); list-style: none; padding: 0; margin: var(--space-2) 0 0; flex-wrap: wrap; }
-.streak-day { display: flex; flex-direction: column; align-items: center; font-size: var(--font-size-xs); color: var(--color-text-muted); }
-.streak-dot { width: var(--size-dot); height: var(--size-dot); border-radius: 50%; background: var(--color-neutral-200); border: var(--border-width-thin) solid var(--color-border-strong); }
-.streak-day.active .streak-dot { background: var(--color-success); border-color: var(--color-success-hover); }
+.streak-day { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.streak-dot {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--size-streak-dot); height: var(--size-streak-dot);
+  border-radius: var(--radius-pill); background: var(--color-surface); border: var(--border-width-medium) dashed var(--color-border-strong);
+}
+.streak-dot--active { background: var(--color-success); border-style: solid; border-color: var(--color-success-hover); color: var(--color-text-inverse); }
+.streak-check { width: var(--size-icon-xs); height: var(--size-icon-xs); }
+.streak-day.active .streak-label { color: var(--color-text); font-weight: var(--font-weight-semibold); }
+/* Jauges des tuiles (UiProgress) */
+.dashboard-gauge { margin: var(--space-2) 0 var(--space-1); }
 /* Story #44 : action principale (révisions du jour ou prochaine leçon). */
 .dashboard-next { margin-top: var(--space-4); }
 .dashboard-next-text { margin: 0 0 var(--space-3); }
@@ -22,11 +34,11 @@
 .study-chart-bar { display: block; width: 60%; max-width: var(--size-chart-bar); background: var(--color-primary); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .study-sources { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); list-style: none; padding: 0; margin: 0 0 var(--space-2); color: var(--color-text); }
 .skill-chart { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-3); }
-.skill-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name value" "track track" "detail detail"; gap: var(--space-1) var(--space-3); }
-.skill-name { grid-area: name; font-weight: var(--font-weight-bold); color: var(--color-text); }
-.skill-value { grid-area: value; font-weight: var(--font-weight-bold); color: var(--color-text); }
-.skill-track { grid-area: track; display: block; height: var(--size-chart-bar-thickness); background: var(--color-neutral-200); border-radius: var(--radius-sm); overflow: hidden; }
-.skill-bar { display: block; height: 100%; background: var(--color-primary); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-.skill-detail { grid-area: detail; margin: 0; }
+/* Story #152 : une ligne par module = jauge UiProgress (titre, valeur en texte, barre) + badge de compétence. */
+.skill-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: var(--border-width-thin) solid var(--color-border); }
+.skill-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.skill-badge { justify-self: start; }
+.skill-badge-icon { width: var(--size-icon-xs); height: var(--size-icon-xs); }
+.skill-detail { margin: 0; }
 /* Story #149 : illustration de l'accueil, discrète sous le titre. */
 .dashboard-illustration { margin: 0 0 var(--space-4); }

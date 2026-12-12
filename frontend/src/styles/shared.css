@@ -87,8 +87,6 @@
 .continue-button--small { padding: var(--space-1) var(--space-3); font-size: var(--font-size-sm); }
 
 /* Barres et badges des écrans pas encore refondus (tableau de bord, examen, flashcards, administration) */
-.progress-bar { height: var(--size-progress-track); background: var(--color-neutral-200); border-radius: var(--radius-pill); overflow: hidden; margin-bottom: var(--space-1); }
-.progress-bar-fill { height: 100%; background: var(--color-success); transition: var(--transition-progress); }
 .badge {
   border-radius: var(--radius-pill); padding: calc(var(--space-1) / 2) var(--space-2); font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold); background: var(--color-neutral-200); color: var(--color-neutral-700); white-space: nowrap;

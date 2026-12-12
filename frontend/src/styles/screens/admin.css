@@ -7,24 +7,48 @@
 /* Lisible à 375 px (tests-browser/PagesLayout.browser.test.js) : titres, identifiants et code en ligne longs passent
    à la ligne au lieu d'élargir la page. */
 .admin { overflow-wrap: anywhere; }
+.admin h2 { font-family: var(--font-family-heading); }
 .admin .muted { color: var(--color-text-muted); }
 .admin-block { margin-top: var(--space-6); }
-.admin-list { padding-left: var(--space-5); }
-.admin-list li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; margin: var(--space-1) 0; }
+/* Story #152 : listes = lignes séparées (sans puce), lisibles à 375 px (le contenu passe à la ligne). */
+.admin-list { list-style: none; padding: 0; margin: var(--space-2) 0; }
+.admin-list li {
+  display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; min-width: 0;
+  padding: var(--space-2) 0; border-top: var(--border-width-thin) solid var(--color-border);
+}
+.admin-list li:first-child { border-top: 0; }
+.admin-list li > * { min-width: 0; }
 
 /* Cartes : conflit d'édition, élément de relecture experte, étape du contenu. */
+/* Story #152 (charte v2) : cartes arrondies et ombrées comme UiCard, liseré primaire à gauche. */
 .admin-conflict, .admin-step {
-  border: var(--border-width-thin) solid var(--color-border); border-radius: var(--radius-md);
-  background: var(--color-surface); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0;
+  border: var(--border-width-thin) solid var(--color-border); border-left: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm);
+  padding: var(--space-3) var(--space-4); margin: var(--space-3) 0;
 }
 .admin-step-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: baseline; }
 .admin-step-head > * { min-width: 0; }
 .admin-step-head h3 { margin: 0; }
 
-/* Tableau des champs en conflit. */
-.admin-fields { width: 100%; border-collapse: collapse; margin: var(--space-2) 0; }
+/* Tableau des champs en conflit. Story #152 : en-tête sur fond primaire doux ; à <= 600 px chaque ligne devient une
+   carte (cellules empilées, libellé de colonne repris par data-label) : jamais de défilement horizontal de la page. */
+.admin-table { max-width: 100%; margin: var(--space-2) 0; }
+.admin-fields { width: 100%; border-collapse: collapse; }
 .admin-fields th, .admin-fields td {
-  text-align: left; vertical-align: top; padding: var(--space-1); border-top: var(--border-width-thin) solid var(--color-neutral-200);
+  text-align: left; vertical-align: top; padding: var(--space-2); border-top: var(--border-width-thin) solid var(--color-border);
+}
+.admin-fields th { background: var(--color-primary-soft); color: var(--color-primary-strong); font-weight: var(--font-weight-semibold); }
+.admin-fields label { display: flex; gap: var(--space-2); align-items: flex-start; min-height: var(--touch-target); }
+.admin-fields label > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .admin-fields, .admin-fields tbody, .admin-fields tr, .admin-fields td { display: block; width: 100%; }
+  .admin-fields thead { display: none; }
+  .admin-fields tr { border: var(--border-width-thin) solid var(--color-border); border-radius: var(--radius-md); margin-bottom: var(--space-2); }
+  .admin-fields tr td:first-child { border-top: 0; }
+  .admin-fields td::before {
+    content: attr(data-label); display: block; margin-bottom: var(--space-1);
+    color: var(--color-text-muted); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold);
+  }
 }
 
 /* Petit formulaire en ligne (charger une question, accorder un rôle, relecture d'un cours). */
@@ -36,7 +60,8 @@
 .admin-form .ui-field { margin-bottom: 0; }
 .admin-form > label { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); font-weight: var(--font-weight-semibold); }
 .admin-form label.inline { display: block; font-weight: var(--font-weight-regular); }
-.admin-form fieldset { min-width: 0; border: var(--border-width-thin) solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-3); }
+.admin-form fieldset { min-width: 0; border: var(--border-width-thin) solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); }
+.admin-form legend { padding: 0 var(--space-1); font-weight: var(--font-weight-semibold); }
 .admin select, .admin textarea, .admin input:not([type='checkbox'], [type='radio']) { max-width: 100%; min-width: 0; box-sizing: border-box; }
 .admin-field { max-width: 100%; }
 

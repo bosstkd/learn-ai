@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { jsonResponse, loginAs, mountAt, sampleDashboard, settle } from './helpers'
 import { SELECTED_ROADMAP_KEY } from '../src/stores/roadmap'
-import { weekdayLabel } from '../src/components/statuses'
+import { calendarDayLabel, weekdayLabel } from '../src/components/statuses'
 import { setLocale } from '../src/i18n'
 
 async function openDashboard(path = '/dashboard') {
@@ -67,7 +67,16 @@ describe('DashboardView', () => {
     const days = wrapper.findAll('[data-test^="streak-day-"]')
     expect(days).toHaveLength(7)
     expect(days.map((d) => d.attributes('data-active'))).toEqual(['false', 'false', 'false', 'false', 'true', 'true', 'true'])
-    expect(days[6].text()).toBe(weekdayLabel('2026-12-06'))
+    expect(days[6].get('.streak-label').text()).toBe(weekdayLabel('2026-12-06'))
+    // story #152 : chaque jour dit son état en texte (aides techniques), jour actif coché (icône), pas la couleur seule
+    expect(wrapper.get('[data-test="streak-text-6"]').text()).toBe(`${calendarDayLabel('2026-12-06')}: active`)
+    expect(wrapper.get('[data-test="streak-text-0"]').text()).toBe(`${calendarDayLabel('2026-11-30')}: no activity`)
+    expect(days[6].find('[data-icon="check"]').exists()).toBe(true)
+    expect(days[0].find('[data-icon="check"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="dashboard-streak"] [data-icon="flame"]').attributes('data-lit')).toBe('true')
+    // jauges : valeur en texte accessible (aria-valuetext)
+    expect(wrapper.get('[data-test="dashboard-courses-gauge"]').attributes('aria-valuetext')).toBe('2 of 5 courses validated, 40%')
+    expect(wrapper.get('[data-test="dashboard-modules-gauge"]').attributes('aria-valuetext')).toBe('1 of 6 modules validated, 16%')
     expect(wrapper.get('[data-test="dashboard-flashcards-due"]').text()).toBe('4 cards due today')
     expect(wrapper.get('[data-test="dashboard-start-flashcards"]').attributes('href')).toBe('/reviews')
     expect(wrapper.get('[data-test="dashboard-exam-reviews"]').text()).toBe('1 exam is due for review on the roadmap.')

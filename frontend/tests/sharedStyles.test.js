@@ -11,7 +11,7 @@ const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (file) => readFileSync(join(FRONTEND, file), 'utf8')
 /** Classes posées par une bibliothèque (vue-router, KaTeX), jamais écrites dans nos sources. */
 const LIBRARY_CLASSES = ['router-link-active', 'katex-display']
-const RETIRED = ['card', 'field', 'error', 'notice', 'switch', 'secondary', 'secondary-button', 'retry-button', 'nav-button', 'admin-control', 'admin-json']
+const RETIRED = ['card', 'field', 'error', 'notice', 'switch', 'secondary', 'secondary-button', 'retry-button', 'nav-button', 'admin-control', 'admin-json', 'progress-bar', 'progress-bar-fill']
 
 function sources() {
   return globSync('src/**/*.{vue,js}', { cwd: FRONTEND })

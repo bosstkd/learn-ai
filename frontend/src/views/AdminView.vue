@@ -1,6 +1,6 @@
 <template>
   <section class="admin" data-test="admin">
-    <h1>{{ t('admin.title') }}</h1>
+    <h1 class="ui-gradient-title" data-test="admin-heading">{{ t('admin.title') }}</h1>
     <p>{{ t('admin.intro') }}</p>
     <p><RouterLink :to="{ name: 'admin-content' }" data-test="admin-content-link">{{ t('admin.contentLink') }}</RouterLink></p>
     <UiAlert v-if="error" tone="error"><span data-test="admin-error">{{ error }}</span></UiAlert>
@@ -31,6 +31,7 @@
                :data-test="`conflict-${conflict.courseId}-${conflict.questionId}`">
         <h3>{{ t('admin.questionRef', { course: conflict.courseId, question: conflict.questionId }) }}</h3>
         <UiAlert v-if="!conflict.current" tone="error"><span data-test="conflict-stale">{{ t('admin.conflicts.stale') }}</span></UiAlert>
+        <div class="admin-table">
         <table class="admin-fields">
           <thead>
             <tr>
@@ -41,8 +42,8 @@
           </thead>
           <tbody>
             <tr v-for="field in conflict.fields" :key="field.name" :data-test="`field-${field.name}`">
-              <td>{{ field.name }}</td>
-              <td>
+              <td :data-label="t('admin.conflicts.field')"><code>{{ field.name }}</code></td>
+              <td :data-label="t('admin.conflicts.file')">
                 <label>
                   <input type="radio" :name="choiceName(conflict, field)" value="file"
                          :checked="choiceOf(conflict, field) === 'file'" :disabled="!conflict.current"
@@ -50,7 +51,7 @@
                   <span>{{ formatValue(field.file) }}</span>
                 </label>
               </td>
-              <td>
+              <td :data-label="t('admin.conflicts.database')">
                 <label>
                   <input type="radio" :name="choiceName(conflict, field)" value="database"
                          :checked="choiceOf(conflict, field) === 'database'" :disabled="!conflict.current"
@@ -61,6 +62,7 @@
             </tr>
           </tbody>
         </table>
+        </div>
         <div class="admin-actions">
           <UiButton data-test="conflict-resolve" :disabled="!conflict.current || busy"
                     @click="resolve(conflict)">{{ t('admin.conflicts.resolve') }}</UiButton>

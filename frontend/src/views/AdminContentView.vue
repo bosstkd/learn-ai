@@ -1,7 +1,7 @@
 <template>
   <section class="admin admin-content" data-test="admin-content">
     <p><RouterLink :to="{ name: 'admin' }" data-test="content-back">{{ t('content.back') }}</RouterLink></p>
-    <h1>{{ t('content.title') }}</h1>
+    <h1 class="ui-gradient-title" data-test="content-heading">{{ t('content.title') }}</h1>
     <p>{{ t('content.intro') }}</p>
     <UiAlert v-if="error" tone="error"><span data-test="content-error">{{ error }}</span></UiAlert>
 
