@@ -61,5 +61,21 @@
   "dashboard.weeklyQuiz.toReview.one": "{count} module is back in your flashcard reviews.",
   "dashboard.weeklyQuiz.toReview.other": "{count} modules are back in your flashcard reviews.",
   "dashboard.weeklyQuiz.results": "See the results",
-  "dashboard.weeklyQuiz.next": "Next quiz from {date}."
+  "dashboard.weeklyQuiz.next": "Next quiz from {date}.",
+  "dashboard.skills.title": "Average score per module",
+  "dashboard.skills.hint": "Average of all your exam attempts in the courses of each module.",
+  "dashboard.skills.noScore": "No exam yet",
+  "dashboard.skills.courses": "{validated}/{total} courses validated",
+  "dashboard.skills.attempts.one": "{count} attempt",
+  "dashboard.skills.attempts.other": "{count} attempts",
+  "dashboard.time.title": "Learning time this week",
+  "dashboard.time.week": "Week of {start} to {end}",
+  "dashboard.time.chart": "Learning time per day",
+  "dashboard.time.minutes": "{minutes} min",
+  "dashboard.time.hours": "{hours} h {minutes} min",
+  "dashboard.time.lessThanMinute": "Less than 1 min",
+  "dashboard.time.reading": "Lessons: {time}",
+  "dashboard.time.exams": "Exams: {time}",
+  "dashboard.time.reviews": "Flashcard reviews: {time}",
+  "dashboard.time.rule": "Counts your active time on lessons, exams and finished flashcard sessions."
 }

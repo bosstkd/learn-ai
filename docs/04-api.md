@@ -441,7 +441,16 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
   "modules": { "validatedModules": 1, "totalModules": 6, "percent": 16 },
   "primaryAction": { "kind": "REVIEW_FLASHCARDS", "courseId": null, "courseTitle": null, "stepId": null, "section": null, "count": 12 },
   "nextLesson": { "kind": "CONTINUE_COURSE", "courseId": "python-data-structures", "courseTitle": "Python data structures", "stepId": "python", "section": 2, "count": 0 },
-  "weeklyQuiz": { "state": "AVAILABLE", "weekStart": "2026-12-07", "nextWeekStart": "2026-12-14", "validatedModules": 2, "minModules": 2, "answered": 0, "total": 5, "scorePercent": null, "modulesToReview": 0 }
+  "weeklyQuiz": { "state": "AVAILABLE", "weekStart": "2026-12-07", "nextWeekStart": "2026-12-14", "validatedModules": 2, "minModules": 2, "answered": 0, "total": 5, "scorePercent": null, "modulesToReview": 0 },
+  "moduleScores": [
+    { "stepId": "python", "title": "Python", "status": "IN_PROGRESS", "validatedCourses": 1, "totalCourses": 4, "attempts": 3, "passedAttempts": 1, "averageScorePercent": 67 },
+    { "stepId": "mathematics", "title": "Mathematics", "status": "LOCKED", "validatedCourses": 0, "totalCourses": 4, "attempts": 0, "passedAttempts": 0, "averageScorePercent": null }
+  ],
+  "studyTime": {
+    "weekStart": "2026-12-07", "weekEnd": "2026-12-13", "totalSeconds": 5400,
+    "days": [ { "day": "2026-12-07", "seconds": 1200 }, { "day": "2026-12-13", "seconds": 0 } ],
+    "bySource": { "READING": 3000, "EXAM": 600, "REVIEW": 1800 }
+  }
 }
 ```
 
@@ -452,6 +461,8 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
 - `modules` : modules (étapes) validés sur le total ; seules les étapes ayant au moins un cours comptent ; `percent` arrondi à l'entier inférieur.
 - `nextLesson` : prochaine leçon, toujours renseignée. `kind` = `CONTINUE_COURSE` (point de reprise `resume` de la roadmap, ou premier cours commencé avec une section ouverte ; `section` = section à rouvrir), `START_COURSE` (premier cours disponible dans l'ordre du parcours), `ROADMAP_COMPLETED` (tous les cours validés) ou `OPEN_ROADMAP` (aucune leçon ouvrable) ; `courseId`, `courseTitle`, `stepId`, `section` à `null` quand ils ne s'appliquent pas.
 - `primaryAction` : action principale proposée = révisions du jour d'abord : `REVIEW_FLASHCARDS` (`count` = cartes dues) si des flashcards sont dues, sinon `REVIEW_EXAM` (`count` = examens dus, `courseId`/`courseTitle` = examen dû le plus ancien) ; sinon égale à `nextLesson`.
+- `moduleScores` : une entrée par module (étape ayant au moins un cours), dans l'ordre du parcours : `averageScorePercent` = moyenne arrondie de TOUTES les tentatives d'examen des cours du module (`null` sans tentative), `attempts`/`passedAttempts`, cours validés du module sur son total, `status` du module. Calculé à partir de la même agrégation par cours que `exams` (`$match` + `$group` par cours).
+- `studyTime` : temps d'apprentissage de la semaine en cours (lundi -> dimanche du fuseau de l'apprenant) agrégé sur `study_time` (`$match` apprenant + jours de la semaine, `$group` par jour et origine) : `days` = 7 jours, `bySource` = `READING` (lecture des sections, `POST /api/progress/{courseId}/time`), `EXAM` (du tirage à la correction, 30 min au plus par tentative), `REVIEW` (séance de flashcards enregistrée par `POST /api/reviews/sessions`, au plus 300 s par carte notée), en secondes.
 - `weeklyQuiz` : quiz de rappel de la semaine (voir `GET /api/reviews/weekly-quiz`) : `state` = `LOCKED` (moins de `minModules` modules validés), `AVAILABLE` (pas encore ouvert cette semaine, `total` = 5), `IN_PROGRESS` (`answered`/`total`) ou `COMPLETED` (`scorePercent`, `modulesToReview` = modules sous 60 % remis en révision) ; `weekStart` = lundi de la semaine en cours (fuseau de l'apprenant), `nextWeekStart` = lundi suivant. Aucun tirage ni écriture.
 
 ## Positionnement : paramètre roadmapId
@@ -767,6 +778,20 @@ Corps : `{ "section": 3, "scroll": 40, "block": 4, "blockKey": "3fa2c91b", "bloc
 - `readSections` : numéros des sections lues (croissants) ; `allSectionsRead` : l'examen est accessible.
 
 `GET /api/courses/{courseId}` renvoie aussi `readSections` (numéros des sections déjà lues).
+
+## POST /api/progress/{courseId}/time
+
+Temps passé PAR SECTION. Déclare `seconds` secondes de lecture ACTIVE de la section `section` depuis la déclaration précédente. L'interface mesure le temps où la section est affichée, l'onglet visible et l'apprenant actif (défilement, clavier ou pointeur depuis moins de 2 minutes) et l'envoie toutes les 60 secondes, au changement de section et à la sortie de la page (`keepalive`). Le serveur crédite au plus le temps écoulé depuis la déclaration précédente de l'apprenant (tous cours et onglets confondus, collection `study_time_clocks`) : plusieurs onglets ou un client qui exagère ne dépassent pas le temps réel. Cookie de session et jeton CSRF requis.
+
+Corps : `{ "section": 2, "seconds": 60 }` (`section` >= 1, `seconds` de 1 à 300).
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Temps enregistré | `{ "courseId": "python-basics", "section": 2, "creditedSeconds": 60 }` (`creditedSeconds` peut valoir 0) |
+| 400 | `section` absent ou < 1, `seconds` absent ou hors de 1 à 300 | `errors.section` / `errors.seconds` |
+| 401 | Session absente ou invalide | |
+| 403 | Cours verrouillé (rien n'est écrit) | Comme `GET /api/courses/{courseId}` |
+| 404 | Cours inconnu ou section inexistante | `Course not found.` / `Section not found.` |
 
 ## GET /api/exams/{courseId}
 

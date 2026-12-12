@@ -119,6 +119,12 @@ function longDashboard() {
     examReviewsDue: 56
   })
   dashboard.streak = { ...dashboard.streak, current: 365, longest: 1000, activeToday: false, rebuiltUntil: '2026-11-28' }
+  // Story #63 : titre de module long, grandes durées
+  dashboard.moduleScores = [
+    ...dashboard.moduleScores,
+    { stepId: 'llm', title: 'Large language models, retrieval-augmented generation and agents in production', status: 'AVAILABLE', validatedCourses: 12, totalCourses: 25, attempts: 1234, passedAttempts: 1000, averageScorePercent: 100 }
+  ]
+  dashboard.studyTime = { ...dashboard.studyTime, totalSeconds: 360000, bySource: { READING: 200000, EXAM: 100000, REVIEW: 60000 } }
   return dashboard
 }
 
@@ -236,6 +242,31 @@ describe.each(WIDTHS)('pages layout at %i px', (width) => {
     const fill = bar.querySelector('.progress-bar-fill').getBoundingClientRect().width / bar.getBoundingClientRect().width
     expect(fill).toBeCloseTo(0.26, 1)
     await expectReadableLayout(root, 'dashboard', width)
+  })
+
+  it('dashboard charts: weekly learning time and average score per module (story #63)', async () => {
+    const root = await open('/dashboard', width)
+    await vi.waitFor(() => expect(root.querySelector('[data-test="dashboard-study-chart"]')).not.toBeNull(), { timeout: 10000 })
+    // 7 barres sur une ligne, hauteur proportionnelle au jour le plus chargé (3600 s = 100 %, 1200 s = 33 %).
+    const days = [...root.querySelectorAll('[data-test^="study-day-"]')].map((d) => d.getBoundingClientRect())
+    expect(days).toHaveLength(7)
+    for (let i = 1; i < days.length; i++) {
+      expect(days[i].left, `day ${i}`).toBeGreaterThanOrEqual(days[i - 1].right - 1)
+      expect(Math.abs(days[i].top - days[0].top), `day ${i} wrapped`).toBeLessThanOrEqual(1)
+    }
+    const height = (i) => root.querySelector(`[data-test="study-bar-${i}"]`).getBoundingClientRect().height
+    const track = root.querySelector('[data-test="study-bar-6"]').parentElement.getBoundingClientRect().height
+    expect(Math.abs(height(6) - track)).toBeLessThanOrEqual(2) // piste = barre + bordure du bas
+    expect(height(4) / height(6)).toBeCloseTo(0.33, 1)
+    expect(height(0)).toBe(0)
+    // Barre de score proportionnelle au score moyen du module.
+    const scoreBar = root.querySelector('[data-test="module-score-bar-python"]')
+    const ratio = scoreBar.getBoundingClientRect().width / scoreBar.parentElement.getBoundingClientRect().width
+    expect(ratio).toBeCloseTo(0.73, 1)
+    for (const id of ['module-score-value-llm', 'module-courses-llm', 'dashboard-study-total']) {
+      expect(root.querySelector(`[data-test="${id}"]`).getBoundingClientRect().width, id).toBeGreaterThan(0)
+    }
+    await expectReadableLayout(root, 'dashboard-charts', width)
   })
 
   it('profile', async () => {

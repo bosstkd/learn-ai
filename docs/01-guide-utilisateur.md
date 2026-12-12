@@ -126,7 +126,7 @@ Le tableau de bord **Your progress** est la page d'accueil : il s'affiche après
 
 Quand l'action principale est une révision, la prochaine leçon est rappelée juste en dessous (**Then, your next lesson:**), avec un lien direct. Si tous les cours de la roadmap sont validés, le cadre vous félicite ; si aucune leçon n'est ouverte (prérequis manquants), il vous renvoie vers la roadmap.
 
-Viennent ensuite cinq cadres :
+Viennent ensuite six cadres :
 
 1. **Modules validated** : le nombre de modules (étapes de la roadmap) validés sur le nombre total de modules, une barre de progression et le pourcentage. Un module est validé quand tous ses cours le sont ; un module qui n'a encore aucun cours n'est pas compté.
 2. **Courses validated** : le nombre de cours validés sur le nombre total de cours de la roadmap (par exemple **2 / 25**), une barre de progression et le pourcentage. Les cours validés par le questionnaire de positionnement comptent.
@@ -135,7 +135,12 @@ Viennent ensuite cinq cadres :
 5. **Cards to review** : le nombre de flashcards à réviser aujourd'hui, avec le bouton **Start reviewing**, et le rappel des examens à repasser (révision espacée) s'il y en a.
 6. **Weekly recall quiz** : le quiz de rappel de la semaine (voir « Le quiz de rappel de la semaine »). Tant que vous avez validé moins de 2 modules, l'encadré indique combien il en faut ; ensuite il propose **Take this week's quiz** (puis **Finish the quiz** si vous l'avez commencé), et une fois le quiz fait, votre score de la semaine, le nombre de modules remis en révision et la date du prochain quiz.
 
-Les chiffres sont recalculés à chaque affichage de la page.
+Sous ces cadres, deux graphiques mesurent votre avancement vers le métier d'AI engineer :
+
+7. **Learning time this week** (**Temps d'apprentissage cette semaine**) : le temps total passé à apprendre depuis lundi (par exemple **1 h 30 min**), la période de la semaine, un graphique en barres avec une barre par jour du lundi au dimanche (la barre la plus haute correspond au jour le plus chargé ; survolez une barre pour lire sa durée), puis le détail par activité : **Lessons** (lecture des leçons), **Exams** (examens passés) et **Flashcard reviews** (séances de flashcards terminées). Seul le temps ACTIF compte : la page de la leçon doit être affichée à l'écran et vous devez avoir fait défiler la page, cliqué ou tapé au clavier depuis moins de 2 minutes ; une page laissée ouverte dans un autre onglet ou sans activité ne compte pas, et deux onglets ouverts en même temps ne comptent pas double. Pour un examen, le temps va de son ouverture à l'envoi de vos réponses (30 minutes au plus) ; pour les flashcards, de l'ouverture de la séance à la dernière carte notée, lorsque la séance va jusqu'au bout. La semaine commence le lundi, dans votre fuseau horaire.
+8. **Average score per module** (**Score moyen par module**) : une ligne par module de la roadmap, avec une barre horizontale proportionnelle au score moyen (moyenne de toutes vos tentatives d'examen dans les cours de ce module, réussies ou non), le score en pourcentage (ou **No exam yet** tant qu'aucun examen du module n'a été passé), le nombre de cours validés du module sur son total et le nombre de tentatives.
+
+Les chiffres sont recalculés à chaque affichage de la page : ils tiennent compte immédiatement du dernier examen passé ou de la dernière séance de révision terminée.
 
 ## Consulter la roadmap
 

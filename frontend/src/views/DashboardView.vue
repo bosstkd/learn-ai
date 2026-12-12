@@ -1,6 +1,8 @@
 <!-- Story #122 : tableau de bord sur la charte (UiCard, UiAlert, UiButton ; styles/screens/dashboard.css).
      Story #44 : action principale (revisions du jour sinon prochaine lecon) + modules valides.
-     Story #48 : carte du quiz de rappel hebdomadaire. -->
+     Story #48 : carte du quiz de rappel hebdomadaire.
+     Story #63 : temps d'apprentissage de la semaine (barres par jour) et score moyen par module (barres
+     horizontales) ; une seule teinte, valeurs lisibles en texte (title + texte masque visuellement). -->
 <template>
   <section class="dashboard">
     <h1 data-test="dashboard-heading">{{ t('dashboard.title') }}</h1>
@@ -143,6 +145,51 @@
           </p>
         </UiCard>
       </div>
+
+      <UiCard v-if="studyTime" :title="t('dashboard.time.title')" :level="2" class="dashboard-time" data-test="dashboard-study-time">
+        <p class="dashboard-figure" data-test="dashboard-study-total">{{ durationLabel(studyTime.totalSeconds) }}</p>
+        <p class="hint" data-test="dashboard-study-week">
+          {{ t('dashboard.time.week', { start: calendarDayLabel(studyTime.weekStart), end: calendarDayLabel(studyTime.weekEnd) }) }}
+        </p>
+        <ol class="study-chart" :aria-label="t('dashboard.time.chart')" data-test="dashboard-study-chart">
+          <li
+            v-for="(bar, i) in studyBars"
+            :key="bar.day"
+            class="study-chart-day"
+            :data-test="`study-day-${i}`"
+            :data-seconds="bar.seconds"
+            :title="`${weekdayLabel(bar.day)}: ${durationLabel(bar.seconds)}`"
+          >
+            <span class="study-chart-track" aria-hidden="true">
+              <span class="study-chart-bar" :data-test="`study-bar-${i}`" :style="{ height: `${bar.percent}%` }"></span>
+            </span>
+            <span class="study-chart-label" aria-hidden="true">{{ weekdayLabel(bar.day) }}</span>
+            <span class="visually-hidden">{{ calendarDayLabel(bar.day) }}: {{ durationLabel(bar.seconds) }}</span>
+          </li>
+        </ol>
+        <ul class="study-sources" data-test="dashboard-study-sources">
+          <li v-for="source in studySources" :key="source.id" :data-test="`study-source-${source.id}`">{{ source.label }}</li>
+        </ul>
+        <p class="hint" data-test="dashboard-study-rule">{{ t('dashboard.time.rule') }}</p>
+      </UiCard>
+
+      <UiCard v-if="moduleScores.length" :title="t('dashboard.skills.title')" :level="2" class="dashboard-skills" data-test="dashboard-module-scores">
+        <p class="hint">{{ t('dashboard.skills.hint') }}</p>
+        <ul class="skill-chart" :aria-label="t('dashboard.skills.title')">
+          <li v-for="m in moduleScores" :key="m.stepId" class="skill-row" :data-test="`module-score-${m.stepId}`" :data-status="m.status">
+            <span class="skill-name">{{ m.title }}</span>
+            <span class="skill-track" aria-hidden="true">
+              <span class="skill-bar" :data-test="`module-score-bar-${m.stepId}`" :style="{ width: `${scoreWidth(m.averageScorePercent)}%` }"></span>
+            </span>
+            <span class="skill-value" :data-test="`module-score-value-${m.stepId}`">
+              {{ m.averageScorePercent === null || m.averageScorePercent === undefined ? t('dashboard.skills.noScore') : formatPercent(m.averageScorePercent) }}
+            </span>
+            <span class="hint skill-detail" :data-test="`module-courses-${m.stepId}`">
+              {{ t('dashboard.skills.courses', { validated: m.validatedCourses, total: m.totalCourses }) }} · {{ tn('dashboard.skills.attempts', m.attempts) }}
+            </span>
+          </li>
+        </ul>
+      </UiCard>
     </template>
   </section>
 </template>
@@ -158,6 +205,7 @@ import { useRoadmapStore } from '../stores/roadmap'
 import { useAuthStore } from '../stores/auth'
 import { calendarDayLabel, dashboardActionRoute, isLessonAction, weekdayLabel } from '../components/statuses'
 import { formatPercent, t, tn } from '../i18n'
+import { dayBars, durationParts, scoreWidth } from '../studyCharts'
 
 const store = useRoadmapStore()
 const auth = useAuthStore()
@@ -169,6 +217,25 @@ const courses = computed(() => dashboard.value?.courses ?? null)
 const exams = computed(() => dashboard.value?.exams ?? null)
 const streak = computed(() => dashboard.value?.streak ?? null)
 const modules = computed(() => dashboard.value?.modules ?? null)
+// Story #63 : score moyen par module et temps d'apprentissage de la semaine.
+const moduleScores = computed(() => dashboard.value?.moduleScores ?? [])
+const studyTime = computed(() => dashboard.value?.studyTime ?? null)
+const studyBars = computed(() => dayBars(studyTime.value?.days))
+const studySources = computed(() => {
+  const by = studyTime.value?.bySource ?? {}
+  return [
+    { id: 'READING', label: t('dashboard.time.reading', { time: durationLabel(by.READING) }) },
+    { id: 'EXAM', label: t('dashboard.time.exams', { time: durationLabel(by.EXAM) }) },
+    { id: 'REVIEW', label: t('dashboard.time.reviews', { time: durationLabel(by.REVIEW) }) }
+  ]
+})
+
+function durationLabel(seconds) {
+  const d = durationParts(seconds)
+  if (d.seconds > 0 && d.totalMinutes === 0) return t('dashboard.time.lessThanMinute')
+  if (d.hours > 0) return t('dashboard.time.hours', { hours: d.hours, minutes: String(d.minutes).padStart(2, '0') })
+  return t('dashboard.time.minutes', { minutes: d.minutes })
+}
 // Story #48 : quiz de rappel hebdomadaire (LOCKED | AVAILABLE | IN_PROGRESS | COMPLETED)
 const weekly = computed(() => dashboard.value?.weeklyQuiz ?? null)
 // Story #44 : action principale = revisions du jour si elles existent, sinon prochaine lecon.

@@ -32,7 +32,7 @@ function serveCourse(fetchMock, course = sampleCourse(), recall = null) {
 }
 
 const progressCalls = (fetchMock) => fetchMock.mock.calls
-  .filter(([url]) => url.startsWith('/api/progress/'))
+  .filter(([url]) => url.startsWith('/api/progress/') && !url.endsWith('/time'))
   .map(([url, options]) => [url, options.method, JSON.parse(options.body).section])
 
 async function openCourse(path = '/courses/python-basics') {
@@ -88,7 +88,7 @@ describe('CourseView', () => {
     loginAs()
     serveCourse(fetchMock)
     const { wrapper } = await openCourse()
-    const put = fetchMock.mock.calls.find(([url]) => url.startsWith('/api/progress/'))
+    const put = fetchMock.mock.calls.find(([url]) => url.startsWith('/api/progress/') && !url.endsWith('/time'))
     const tab = put[1].headers['X-View-Id']
     expect(tab).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
 
@@ -110,6 +110,30 @@ describe('CourseView', () => {
 
   // Story #138 : un onglet fermé sans signal de départ ne doit pas compter « ouvert » une heure : tant que la page
   // est ouverte, elle envoie un battement (section affichée) toutes les minutes ; plus rien après le départ.
+  it('reports the active time spent on each section (story #63)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      loginAs()
+      serveCourse(fetchMock)
+      const { router, wrapper } = await openCourse('/courses/python-basics?section=1')
+      const reports = () => fetchMock.mock.calls.filter(([url]) => url === '/api/progress/python-basics/time')
+        .map(([, o]) => ({ ...JSON.parse(o.body), keepalive: o.keepalive }))
+      window.dispatchEvent(new Event('keydown'))
+      vi.advanceTimersByTime(60_000) // battement : la minute lue est déclarée
+      await flushPromises()
+      expect(reports()).toEqual([{ section: 1, seconds: 60, keepalive: false }])
+      vi.advanceTimersByTime(15_000)
+      await router.push('/courses/python-basics?section=2') // changement de section : sa tranche part
+      await flushPromises()
+      expect(reports()[1]).toEqual({ section: 1, seconds: 15, keepalive: false })
+      vi.advanceTimersByTime(5_000)
+      wrapper.unmount() // départ : dernière tranche, keepalive
+      expect(reports()[2]).toEqual({ section: 2, seconds: 5, keepalive: true })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('sends a heartbeat for the shown section every minute while the course is open, and stops after leaving', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     try {
@@ -119,7 +143,7 @@ describe('CourseView', () => {
       const beats = () => fetchMock.mock.calls.filter(([url, options]) => url === '/api/courses/python-basics/view'
         && options.method === 'PUT')
       expect(beats()).toHaveLength(0)
-      const tab = fetchMock.mock.calls.find(([url]) => url.startsWith('/api/progress/'))[1].headers['X-View-Id']
+      const tab = fetchMock.mock.calls.find(([url]) => url.startsWith('/api/progress/') && !url.endsWith('/time'))[1].headers['X-View-Id']
 
       vi.advanceTimersByTime(60_000)
       await flushPromises()
@@ -365,7 +389,7 @@ describe('CourseView', () => {
     await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 200 + 1000, behavior: 'auto' }))
     expect(wrapper.get('[data-test="course-scroll-restored"]').text()).toContain('stopped reading')
     // La réouverture conserve le défilement enregistré (pas de retour en haut côté serveur).
-    const bodies = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    const bodies = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/') && !url.endsWith('/time')).map(([, o]) => JSON.parse(o.body))
     expect(bodies).toEqual([{ section: 2, scroll: 50 }])
     wrapper.unmount()
     rect.mockRestore()
@@ -385,7 +409,7 @@ describe('CourseView', () => {
       window.dispatchEvent(new Event('scroll'))
       await vi.advanceTimersByTimeAsync(1000)
       // Une seule requête par pause de lecture, avec le défilement dans la section (750 / (2500 - 1000) = 50 %).
-      const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+      const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/') && !url.endsWith('/time')).map(([, o]) => JSON.parse(o.body))
       expect(bodies()).toEqual([{ section: 1 }, { section: 1, scroll: 50 }])
       // Même position : rien de plus ; quitter la page enregistre la dernière position.
       window.dispatchEvent(new Event('scroll'))
@@ -414,7 +438,7 @@ describe('CourseView', () => {
     const { wrapper } = await openCourse()
     // Ancre : 1er bloc lu à 40 % => 200 + 1200 (et non 200 + 1000 du pourcentage de la section).
     await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 200 + 1200, behavior: 'auto' }))
-    const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/') && !url.endsWith('/time')).map(([, o]) => JSON.parse(o.body))
     // La réouverture conserve la position enregistrée, ancre comprise.
     expect(bodies()).toEqual([{ section: 2, scroll: 50, block: 0, blockOffset: 40 }])
     // Défilement : l'ancre envoyée nomme le bloc en haut de la fenêtre et son empreinte.
@@ -444,7 +468,7 @@ describe('CourseView', () => {
     expect(scrollTo).not.toHaveBeenCalled()
     wrapper.unmount()
     expect(wrapper.find('[data-test="course-scroll-restored"]').exists()).toBe(false)
-    const bodies = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/')).map(([, o]) => JSON.parse(o.body))
+    const bodies = fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/') && !url.endsWith('/time')).map(([, o]) => JSON.parse(o.body))
     expect(bodies).toEqual([{ section: 2 }])
   })
 

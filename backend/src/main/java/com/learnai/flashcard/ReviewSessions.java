@@ -1,5 +1,8 @@
 package com.learnai.flashcard;
 
+import com.learnai.activity.StudySource;
+import com.learnai.activity.StudyTime;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -37,6 +40,7 @@ public class ReviewSessions {
     private final Duration maxDuration;
     private final ReviewTiming.Thresholds thresholds;
     private volatile ReviewTiming.Calibration cached;
+    private StudyTime studyTime;
     private volatile Instant cachedAt;
 
     @Autowired
@@ -98,9 +102,13 @@ public class ReviewSessions {
         }
         long verified = mongo.count(Query.query(Criteria.where("userId").is(userId)
                 .and("lastReviewedAt").gte(start.startedAt())), ReviewState.class);
-        return mongo.insert(new ReviewSession(null, userId, start.roadmapId(), start.ratings(),
+        ReviewSession session = mongo.insert(new ReviewSession(null, userId, start.roadmapId(), start.ratings(),
                 start.measuredDurationMs(), (int) Math.min(verified, start.ratings()), start.startedAt(),
                 start.lastRatingAt()));
+        if (studyTime != null) { // story #63 : temps de la séance, plafonné par carte notée
+            studyTime.credit(userId, StudySource.REVIEW, null, studyDuration(session));
+        }
+        return session;
     }
 
     /** Seuils du calibrage appliqués : revus en ligne (story #138) s'il y en a, sinon ceux de la configuration. */
@@ -180,5 +188,23 @@ public class ReviewSessions {
     public void clearCache() {
         cached = null;
         cachedAt = null;
+    }
+
+    /** Story #63 : temps d'apprentissage (facultatif : absent dans les tests unitaires). */
+    @Autowired(required = false)
+    public void setStudyTime(StudyTime studyTime) {
+        this.studyTime = studyTime;
+    }
+
+    /**
+     * Temps crédité d'une séance (pur) : durée mesurée par le serveur, au plus
+     * {@link ReviewTiming#MAX_SECONDS_PER_CARD} secondes par note.
+     */
+    public static Duration studyDuration(ReviewSession session) {
+        if (session == null || session.durationMs() <= 0 || session.reviewedCards() <= 0) {
+            return Duration.ZERO;
+        }
+        long capMs = (long) session.reviewedCards() * ReviewTiming.MAX_SECONDS_PER_CARD * 1000L;
+        return Duration.ofMillis(Math.min(session.durationMs(), capMs));
     }
 }

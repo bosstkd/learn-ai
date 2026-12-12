@@ -13,3 +13,18 @@
 /* Story #48 : carte du quiz de rappel hebdomadaire */
 .dashboard-weekly { margin-top: var(--space-4); }
 .dashboard-weekly .dashboard-figure { margin: 0 0 var(--space-2); }
+/* Story #63 : temps de la semaine (barres verticales par jour) et score moyen par module (barres horizontales). Une
+   seule teinte (primaire), fin de barre arrondie, piste neutre ; valeurs en texte. */
+.dashboard-time, .dashboard-skills { margin-top: var(--space-4); }
+.study-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); list-style: none; padding: 0; margin: var(--space-3) 0 var(--space-2); }
+.study-chart-day { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.study-chart-track { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: var(--size-chart-height); border-bottom: var(--border-width-thin) solid var(--color-border-strong); }
+.study-chart-bar { display: block; width: 60%; max-width: var(--size-chart-bar); background: var(--color-primary); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.study-sources { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); list-style: none; padding: 0; margin: 0 0 var(--space-2); color: var(--color-text); }
+.skill-chart { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-3); }
+.skill-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name value" "track track" "detail detail"; gap: var(--space-1) var(--space-3); }
+.skill-name { grid-area: name; font-weight: var(--font-weight-bold); color: var(--color-text); }
+.skill-value { grid-area: value; font-weight: var(--font-weight-bold); color: var(--color-text); }
+.skill-track { grid-area: track; display: block; height: var(--size-chart-bar-thickness); background: var(--color-neutral-200); border-radius: var(--radius-sm); overflow: hidden; }
+.skill-bar { display: block; height: 100%; background: var(--color-primary); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.skill-detail { grid-area: detail; margin: 0; }

@@ -4,6 +4,8 @@ import com.learnai.error.FieldErrors;
 import com.learnai.error.ErrorCode;
 import com.learnai.activity.LearningActivity;
 import com.learnai.activity.ActivityKind;
+import com.learnai.activity.StudySource;
+import com.learnai.activity.StudyTime;
 import com.learnai.course.CourseReadingService;
 import com.learnai.course.CourseReviews;
 import com.learnai.course.CourseService;
@@ -87,6 +89,10 @@ public class ExamService {
     private final RandomGenerator random;
     private final Duration retryDelay;
     private final LearningActivity activity;
+    private StudyTime studyTime;
+
+    /** Story #63 : temps d'examen le plus long crédité pour une tentative (tirage ancien = page laissée ouverte). */
+    public static final Duration MAX_EXAM_STUDY_TIME = Duration.ofMinutes(30);
     private final ApplicationEventPublisher events;
 
     @Autowired
@@ -246,6 +252,9 @@ public class ExamService {
         graded.corrections().forEach(c -> answered.put(c.questionId(), c.correct()));
         events.publishEvent(new ExamAnswered(userId, courseId, answered, timeZone));
         activity.record(userId, ActivityKind.EXAM_ATTEMPT); // story #29 : jour d'apprentissage
+        if (studyTime != null) { // story #63 : temps de l'examen = tirage -> correction, plafonné
+            studyTime.credit(userId, StudySource.EXAM, courseId, examDuration(drawn.drawnAt(), now));
+        }
         ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 now, retryDelay);
         // Échéance de révision lue par la roadmap (état dérivé des tentatives, recalculé en entier).
@@ -548,5 +557,20 @@ public class ExamService {
         boolean passed = passes(correct, total);
         return new ExamResult(exam.courseId(), correct, total, correct * 100 / total, PASS_THRESHOLD_PERCENT,
                 passed, corrections, null);
+    }
+
+    /** Story #63 : temps d'apprentissage (facultatif : absent dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setStudyTime(StudyTime studyTime) {
+        this.studyTime = studyTime;
+    }
+
+    /** Durée créditée d'un examen (pur) : du tirage à la correction, entre 0 et {@link #MAX_EXAM_STUDY_TIME}. */
+    public static Duration examDuration(Instant drawnAt, Instant correctedAt) {
+        if (drawnAt == null || correctedAt == null || correctedAt.isBefore(drawnAt)) {
+            return Duration.ZERO;
+        }
+        Duration d = Duration.between(drawnAt, correctedAt);
+        return d.compareTo(MAX_EXAM_STUDY_TIME) > 0 ? MAX_EXAM_STUDY_TIME : d;
     }
 }

@@ -127,6 +127,10 @@
   --size-icon: 1.5rem;
   --size-icon-sm: 1.25rem;
   --size-dot: 1rem;
+  /* Story #63 : graphiques du tableau de bord (hauteur des barres par jour, largeur max, épaisseur des barres de score). */
+  --size-chart-height: 6rem;
+  --size-chart-bar: 1.5rem;
+  --size-chart-bar-thickness: 0.75rem;
   --size-label-min: 9rem;
 
   /* Bloc de code et bouton « Copy » (stories #106/#107, composants/CodeBlock.vue). Contrastes sur

@@ -61,5 +61,21 @@
   "dashboard.weeklyQuiz.toReview.one": "{count} module est de retour dans vos révisions de flashcards.",
   "dashboard.weeklyQuiz.toReview.other": "{count} modules sont de retour dans vos révisions de flashcards.",
   "dashboard.weeklyQuiz.results": "Voir les résultats",
-  "dashboard.weeklyQuiz.next": "Prochain quiz à partir du {date}."
+  "dashboard.weeklyQuiz.next": "Prochain quiz à partir du {date}.",
+  "dashboard.skills.title": "Score moyen par module",
+  "dashboard.skills.hint": "Moyenne de toutes vos tentatives d'examen dans les cours de chaque module.",
+  "dashboard.skills.noScore": "Aucun examen",
+  "dashboard.skills.courses": "{validated}/{total} cours validés",
+  "dashboard.skills.attempts.one": "{count} tentative",
+  "dashboard.skills.attempts.other": "{count} tentatives",
+  "dashboard.time.title": "Temps d'apprentissage cette semaine",
+  "dashboard.time.week": "Semaine du {start} au {end}",
+  "dashboard.time.chart": "Temps d'apprentissage par jour",
+  "dashboard.time.minutes": "{minutes} min",
+  "dashboard.time.hours": "{hours} h {minutes} min",
+  "dashboard.time.lessThanMinute": "Moins d'1 min",
+  "dashboard.time.reading": "Leçons : {time}",
+  "dashboard.time.exams": "Examens : {time}",
+  "dashboard.time.reviews": "Révisions de flashcards : {time}",
+  "dashboard.time.rule": "Compte votre temps actif sur les leçons, les examens et les séances de flashcards terminées."
 }

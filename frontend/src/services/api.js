@@ -331,6 +331,16 @@ function viewHeaders() {
  */
 export const VIEW_HEARTBEAT_MS = 60_000
 
+/**
+ * Story #63 : secondes de lecture ACTIVE de la section `section` depuis la déclaration précédente (1..300) ;
+ * `keepalive` pour partir aussi pendant la fermeture de la page. Réponse {courseId, section, creditedSeconds}.
+ */
+export function reportStudyTime(courseId, section, seconds, { keepalive = false } = {}) {
+  return request(`progress/${encodeURIComponent(courseId)}/time`, {
+    method: 'POST', body: JSON.stringify({ section, seconds }), keepalive
+  })
+}
+
 export function keepCourseView(courseId, section) {
   return request(`courses/${encodeURIComponent(courseId)}/view`, {
     method: 'PUT', body: JSON.stringify({ section }), headers: viewHeaders()

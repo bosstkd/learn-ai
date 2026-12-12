@@ -150,6 +150,7 @@ import { vGlossary } from '../directives/glossary'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import * as api from '../services/api'
+import { createStudyTimer } from '../studyTimer'
 import { useRoadmapStore } from '../stores/roadmap'
 import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways, readingAnchor, anchorScrollY } from '../components/statuses'
 import { t, tn } from '../i18n'
@@ -377,6 +378,7 @@ function saveScroll() {
 }
 
 function onScroll() {
+  studyTimer.touch()
   if (pendingRestore.value) return // la page n'est pas encore revenue à la position enregistrée
   clearTimeout(scrollTimer)
   scrollTimer = setTimeout(saveScroll, SCROLL_SAVE_DELAY_MS)
@@ -414,6 +416,7 @@ function leaveView(courseId = course.value?.id) {
 }
 
 function onPageHide() {
+  studyTimer.flush({ keepalive: true })
   flushScroll()
   leaveView()
 }
@@ -425,6 +428,25 @@ function heartbeat() {
   const courseId = course.value?.id
   const order = current.value?.order
   if (courseId && Number.isInteger(order)) api.keepCourseView(courseId, order).catch(() => {})
+  studyTimer.flush()
+}
+
+// Story #63 : temps ACTIF passé sur chaque section (onglet visible, interaction récente), déclaré à chaque battement,
+// au changement de section, au départ de la page. Échec ignoré (le temps de cette tranche est perdu).
+const studyTimer = createStudyTimer({
+  send: (courseId, section, seconds, options) => {
+    api.reportStudyTime(courseId, section, seconds, options).catch(() => {})
+  }
+})
+watch(() => [course.value?.id, current.value?.order], ([courseId, order]) => {
+  if (courseId && Number.isInteger(order)) studyTimer.start(courseId, order)
+  else studyTimer.stop()
+}, { immediate: true })
+function onActivity() {
+  studyTimer.touch()
+}
+function onVisibility() {
+  studyTimer.setVisible(document.visibilityState !== 'hidden')
 }
 
 // Page revenue du cache de navigation : la vue a été oubliée au départ (pagehide), elle est redéclarée.
@@ -436,13 +458,20 @@ onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('pageshow', onPageShow)
+  window.addEventListener('keydown', onActivity)
+  window.addEventListener('pointerdown', onActivity)
+  document.addEventListener('visibilitychange', onVisibility)
   heartbeatTimer = setInterval(heartbeat, api.VIEW_HEARTBEAT_MS)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('pagehide', onPageHide)
   window.removeEventListener('pageshow', onPageShow)
+  window.removeEventListener('keydown', onActivity)
+  window.removeEventListener('pointerdown', onActivity)
+  document.removeEventListener('visibilitychange', onVisibility)
   clearInterval(heartbeatTimer)
+  studyTimer.stop({ keepalive: true })
   flushScroll() // quitter la page enregistre la dernière position
   leaveView()
 })
