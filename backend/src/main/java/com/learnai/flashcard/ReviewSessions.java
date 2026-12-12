@@ -26,7 +26,8 @@ import org.springframework.stereotype.Service;
  * <p>Story #126 : la durée n'est plus déclarée par le navigateur. {@link #start} ouvre la séance (heure serveur),
  * chaque révision enregistrée l'incrémente ({@link #countRating}), {@link #record} la consomme : durée = du
  * démarrage à la dernière note ENREGISTRÉE, nombre de notes = celles vues par le serveur. Seuils du calibrage
- * configurables ({@link ReviewTiming.Thresholds}).
+ * configurables ({@link ReviewTiming.Thresholds}). Story #156 : le temps d'apprentissage (REVIEW) est crédité à
+ * chaque note, pas à l'enregistrement : une séance interrompue compte aussi.
  */
 @Service
 public class ReviewSessions {
@@ -76,11 +77,42 @@ public class ReviewSessions {
                 now.plus(maxDuration)));
     }
 
-    /** Une note vient d'être enregistrée pour l'apprenant : comptée dans ses séances ouvertes (1 écriture). */
+    /**
+     * Une note vient d'être enregistrée pour l'apprenant : comptée dans ses séances ouvertes. Story #156 : le TEMPS
+     * est crédité ICI, note par note (une séance abandonnée compte donc aussi) : depuis la marque la plus récente
+     * de ses séances ouvertes (note précédente, sinon ouverture de la séance), au plus
+     * {@link ReviewTiming#MAX_SECONDS_PER_CARD} secondes ({@link #ratingDuration}). La séance qui porte cette
+     * marque est avancée par une écriture CONDITIONNÉE (deux notes simultanées ne créditent pas deux fois le même
+     * intervalle) ; aucune séance ouverte = rien crédité.
+     */
     public void countRating(String userId, Instant at) {
-        mongo.updateMulti(Query.query(Criteria.where("userId").is(userId).and("startedAt").lte(at)
-                        .and("expiresAt").gt(at)),
-                new Update().inc("ratings", 1).set("lastRatingAt", at), ReviewSessionStart.class);
+        List<ReviewSessionStart> open = mongo.find(Query.query(Criteria.where("userId").is(userId)
+                .and("startedAt").lte(at).and("expiresAt").gt(at)), ReviewSessionStart.class);
+        if (open.isEmpty()) {
+            return;
+        }
+        ReviewSessionStart latest = open.get(0);
+        for (ReviewSessionStart s : open) {
+            if (markOf(s).isAfter(markOf(latest))) {
+                latest = s;
+            }
+        }
+        Update counted = new Update().inc("ratings", 1).max("lastRatingAt", at);
+        boolean claimed = mongo.updateFirst(Query.query(Criteria.where("_id").is(latest.id())
+                        .and("lastRatingAt").is(latest.lastRatingAt())), counted, ReviewSessionStart.class)
+                .getModifiedCount() > 0;
+        Criteria others = Criteria.where("userId").is(userId).and("startedAt").lte(at).and("expiresAt").gt(at);
+        if (claimed) {
+            others = others.and("_id").ne(latest.id());
+        }
+        mongo.updateMulti(Query.query(others), counted, ReviewSessionStart.class);
+        if (claimed && studyTime != null) { // story #63/#156 : temps crédité note par note
+            studyTime.credit(userId, StudySource.REVIEW, null, ratingDuration(markOf(latest), at));
+        }
+    }
+
+    private static Instant markOf(ReviewSessionStart s) {
+        return s.lastRatingAt() != null ? s.lastRatingAt() : s.startedAt();
     }
 
     /**
@@ -102,13 +134,10 @@ public class ReviewSessions {
         }
         long verified = mongo.count(Query.query(Criteria.where("userId").is(userId)
                 .and("lastReviewedAt").gte(start.startedAt())), ReviewState.class);
-        ReviewSession session = mongo.insert(new ReviewSession(null, userId, start.roadmapId(), start.ratings(),
+        // Story #156 : le temps d'apprentissage a déjà été crédité note par note (countRating) : rien ici.
+        return mongo.insert(new ReviewSession(null, userId, start.roadmapId(), start.ratings(),
                 start.measuredDurationMs(), (int) Math.min(verified, start.ratings()), start.startedAt(),
                 start.lastRatingAt()));
-        if (studyTime != null) { // story #63 : temps de la séance, plafonné par carte notée
-            studyTime.credit(userId, StudySource.REVIEW, null, studyDuration(session));
-        }
-        return session;
     }
 
     /** Seuils du calibrage appliqués : revus en ligne (story #138) s'il y en a, sinon ceux de la configuration. */
@@ -197,14 +226,16 @@ public class ReviewSessions {
     }
 
     /**
-     * Temps crédité d'une séance (pur) : durée mesurée par le serveur, au plus
-     * {@link ReviewTiming#MAX_SECONDS_PER_CARD} secondes par note.
+     * Temps crédité pour UNE note (pur, story #156) : de la marque précédente ({@code previous} : note précédente
+     * ou ouverture de la séance) à la note, entre 0 et {@link ReviewTiming#MAX_SECONDS_PER_CARD} secondes. La
+     * somme sur une séance terminée vaut l'ancienne durée mesurée, plafonnée carte par carte.
      */
-    public static Duration studyDuration(ReviewSession session) {
-        if (session == null || session.durationMs() <= 0 || session.reviewedCards() <= 0) {
+    public static Duration ratingDuration(Instant previous, Instant at) {
+        if (previous == null || at == null || !at.isAfter(previous)) {
             return Duration.ZERO;
         }
-        long capMs = (long) session.reviewedCards() * ReviewTiming.MAX_SECONDS_PER_CARD * 1000L;
-        return Duration.ofMillis(Math.min(session.durationMs(), capMs));
+        Duration elapsed = Duration.between(previous, at);
+        Duration cap = Duration.ofSeconds(ReviewTiming.MAX_SECONDS_PER_CARD);
+        return elapsed.compareTo(cap) > 0 ? cap : elapsed;
     }
 }

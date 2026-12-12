@@ -6,6 +6,12 @@ JSON sur l'entrée standard : {"code": str, "tests": [{"name": str, "code": str}
 puis {"event": "done", ...}. Le serveur tue le processus au-delà du délai et garde les tests déjà terminés.
 
 Défense en profondeur (la frontière principale reste le conteneur sans réseau, en lecture seule, sans privilèges) :
+- story #156 : ISOLATION DU NOYAU Landlock (sans privilège ni capacité : utilisable par l'uid 1001 du serveur) posée
+  avant le code de l'apprenant : fichiers limités au dossier de travail (+ bibliothèque standard en lecture), donc
+  file partagée (/var/lib/learnai-sandbox) et autres exécutions INACCESSIBLES même si le crochet d'audit était
+  contourné ; TCP interdit (ABI >= 4) ; signaux et sockets abstraites hors du domaine interdits (ABI >= 6 : le
+  serveur et les autres exécutions, de même uid, ne peuvent pas être tués). Mode `isolation` de la demande :
+  "required" => rien n'est exécuté sans Landlock, "auto" => exécuté quand même (signalé), "off" => non posée ;
 - limites du noyau (setrlimit) : CPU, mémoire, taille de fichier, descripteurs, AUCUN nouveau processus ni fil ;
 - crochet d'audit (PEP 578) installé AVANT le code de l'apprenant et inaccessible ensuite : refuse réseau (sockets),
   processus (system, exec, spawn, fork, kill), ctypes, tout import d'un module non préchargé, tout fichier hors du
@@ -56,6 +62,104 @@ PATH_EVENTS = frozenset((
 BLOCKED_ATTRIBUTES = frozenset(("tb_frame", "gi_frame", "cr_frame", "ag_frame", "f_back", "f_globals",
                                 "f_locals", "f_builtins"))
 BLOCKED_SET_ATTRIBUTES = frozenset(("__code__", "__globals__", "__closure__", "__builtins__"))
+
+
+# --- Story #156 : Landlock (landlock(7)) ---
+# Numéros d'appels système COMMUNS à toutes les architectures (table générique) : create_ruleset, add_rule,
+# restrict_self.
+LANDLOCK_CREATE_RULESET, LANDLOCK_ADD_RULE, LANDLOCK_RESTRICT_SELF = 444, 445, 446
+LANDLOCK_CREATE_RULESET_VERSION = 1
+LANDLOCK_RULE_PATH_BENEATH = 1
+PR_SET_NO_NEW_PRIVS = 38
+FS_EXECUTE, FS_WRITE_FILE, FS_READ_FILE, FS_READ_DIR = 1, 2, 4, 8
+FS_ALL_V1 = (1 << 13) - 1  # execute .. make_sym
+FS_REFER, FS_TRUNCATE, FS_IOCTL_DEV = 1 << 13, 1 << 14, 1 << 15
+FS_READ_ONLY = FS_EXECUTE | FS_READ_FILE | FS_READ_DIR
+NET_TCP = 1 | 2  # bind, connect
+SCOPE_ALL = 1 | 2  # sockets UNIX abstraites, signaux
+ISOLATION_MODES = ("auto", "required", "off")
+
+
+def landlock_plan(abi):
+    """Droits gérés selon la version (ABI) de Landlock (pur) : (fichiers, réseau, portées, taille de l'attribut).
+    Tout droit géré sans règle qui l'accorde est INTERDIT."""
+    if abi < 1:
+        return None
+    fs = FS_ALL_V1
+    if abi >= 2:
+        fs |= FS_REFER
+    if abi >= 3:
+        fs |= FS_TRUNCATE
+    if abi >= 5:
+        fs |= FS_IOCTL_DEV
+    net = NET_TCP if abi >= 4 else 0
+    scoped = SCOPE_ALL if abi >= 6 else 0
+    size = 24 if abi >= 6 else (16 if abi >= 4 else 8)
+    return fs, net, scoped, size
+
+
+def _forget_ctypes():
+    # le code de l'apprenant ne doit pas retrouver ctypes déjà chargé (un import refusé par le crochet suffit)
+    for name in [m for m in sys.modules if m == "ctypes" or m.startswith(("ctypes.", "_ctypes"))]:
+        del sys.modules[name]
+
+
+def restrict_with_landlock(workdir, readable=()):
+    """Pose Landlock sur ce processus (et ses descendants) : tout dans `workdir`, lecture seule dans `readable`,
+    rien ailleurs. Renvoie "landlock-v<abi>" ou "none: <raison>" (jamais d'exception)."""
+    try:
+        import ctypes
+    except ImportError:
+        return "none: ctypes unavailable"
+    try:
+        c_long = ctypes.c_long
+        libc = ctypes.CDLL(None, use_errno=True)
+        syscall = libc.syscall
+        syscall.restype = c_long
+        abi = syscall(c_long(LANDLOCK_CREATE_RULESET), None, c_long(0), c_long(LANDLOCK_CREATE_RULESET_VERSION))
+        if abi < 1:
+            return f"none: Landlock unavailable (errno {ctypes.get_errno()})"
+        fs, net, scoped, size = landlock_plan(abi)
+
+        class RulesetAttr(ctypes.Structure):
+            _fields_ = [("fs", ctypes.c_uint64), ("net", ctypes.c_uint64), ("scoped", ctypes.c_uint64)]
+
+        class PathBeneath(ctypes.Structure):
+            _pack_ = 1
+            _fields_ = [("allowed", ctypes.c_uint64), ("parent_fd", ctypes.c_int32)]
+
+        attr = RulesetAttr(fs, net, scoped)
+        ruleset = syscall(c_long(LANDLOCK_CREATE_RULESET), ctypes.byref(attr), c_long(size), c_long(0))
+        if ruleset < 0:
+            return f"none: landlock_create_ruleset failed (errno {ctypes.get_errno()})"
+        try:
+            for path, rights in [(workdir, fs)] + [(p, FS_READ_ONLY) for p in readable]:
+                if not os.path.isdir(path):
+                    continue
+                parent = os.open(path, os.O_PATH | os.O_CLOEXEC)
+                try:
+                    rule = PathBeneath(rights & fs, parent)
+                    if syscall(c_long(LANDLOCK_ADD_RULE), c_long(ruleset), c_long(LANDLOCK_RULE_PATH_BENEATH),
+                               ctypes.byref(rule), c_long(0)) != 0:
+                        return f"none: landlock_add_rule failed (errno {ctypes.get_errno()})"
+                finally:
+                    os.close(parent)
+            if libc.prctl(PR_SET_NO_NEW_PRIVS, c_long(1), c_long(0), c_long(0), c_long(0)) != 0:
+                return f"none: no_new_privs refused (errno {ctypes.get_errno()})"
+            if syscall(c_long(LANDLOCK_RESTRICT_SELF), c_long(ruleset), c_long(0)) != 0:
+                return f"none: landlock_restrict_self failed (errno {ctypes.get_errno()})"
+        finally:
+            os.close(ruleset)
+        return f"landlock-v{abi}"
+    except (OSError, AttributeError, ValueError) as error:
+        return f"none: {type(error).__name__}"
+    finally:
+        _forget_ctypes()
+
+
+def standard_library_dirs():
+    """Dossiers de la bibliothèque standard (lecture seule sous Landlock)."""
+    return [os.path.dirname(os.__file__)]
 
 
 class SandboxViolation(PermissionError):
@@ -178,6 +282,8 @@ def main():
     code = request.get("code", "")
     tests = request.get("tests", [])
     timeout = request.get("timeoutSeconds", 10)
+    mode = request.get("isolation", "auto")
+    mode = mode if mode in ISOLATION_MODES else "required"
 
     def emit(payload):
         write(out, (dumps(payload) + "\n").encode("utf-8"))
@@ -191,6 +297,7 @@ def main():
     os.dup2(devnull, 1)
     os.dup2(devnull, 2)
     os.close(devnull)
+    isolation = "off" if mode == "off" else restrict_with_landlock(workdir, standard_library_dirs())
     captured = CappedOutput(MAX_CAPTURED_OUTPUT)
     sys.stdout = captured
     sys.stderr = captured
@@ -208,7 +315,12 @@ def main():
     execute = exec
     describe_error = describe
     total = len(tests)
-    emit({"event": "start", "total": total})
+    emit({"event": "start", "total": total, "isolation": isolation})
+    if mode == "required" and not isolation.startswith("landlock"):
+        # story #156 : isolation exigée mais impossible => le code de l'apprenant n'est PAS exécuté
+        emit({"event": "done", "passed": 0, "total": total, "error": "Sandbox isolation unavailable: " + isolation,
+              "output": "", "outputTruncated": False})
+        return
 
     sys.addaudithook(make_hook(workdir))
 

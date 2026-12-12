@@ -233,6 +233,8 @@ services:
     # Aucune capacité ajoutée (cap_add refusé) : le serveur et chaque exécution tournent sous l'utilisateur 1001
     # (non root, celui qui possède la file partagée avec le backend).
     user: "1001:1001"
+    # Story #156 : runtime de conteneur (runc par défaut ; runsc = gVisor, noyau applicatif, si l'hôte l'a installé).
+    runtime: ${SANDBOX_RUNTIME:-runc}
     security_opt:
       - no-new-privileges:true
     pids_limit: 64
@@ -242,6 +244,9 @@ services:
       CODE_SANDBOX_DIR: /var/lib/learnai-sandbox
       # Exécutions simultanées (chacune : 10 s, 512 Mo, aucun nouveau processus).
       CODE_SANDBOX_WORKERS: ${CODE_SANDBOX_WORKERS:-2}
+      # Story #156 : isolation du noyau Landlock de chaque exécution (sans capacité : fichiers limités au dossier de
+      # l'exécution, file partagée inaccessible, signaux vers le serveur interdits) ; refus de démarrer sans Landlock (aucun code exécuté).
+      CODE_SANDBOX_ISOLATION: ${CODE_SANDBOX_ISOLATION:-required}
     volumes:
       - sandbox-queue:/var/lib/learnai-sandbox
     networks:

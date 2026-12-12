@@ -33,6 +33,6 @@ public class LearnerProgressController {
                                       @Valid @RequestBody SectionVisit visit,
                                       @RequestHeader(value = CourseViews.HEADER, required = false) String viewId) {
         return progressService.recordSection(userId, courseId, visit.section(), visit.scroll(), visit.anchor(),
-                CourseViews.normalize(viewId));
+                CourseViews.normalize(viewId), visit.endReached());
     }
 }

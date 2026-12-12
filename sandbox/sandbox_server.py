@@ -12,6 +12,13 @@ backend par une FILE DE FICHIERS sur un volume nommé partagé (`CODE_SANDBOX_DI
 Chaque exécution : dossier de travail temporaire vide, environnement vidé, nouvelle session (tout le groupe de
 processus est tué au-delà du délai, 10 s au plus), utilisateur sans droits (nobody, 65534) si le serveur est root,
 limites du noyau et crochet d'audit posés par harness.py. Commande `--healthcheck` : code 0 si le battement est récent.
+
+Story #156 : sans `cap_add` (refusé par DevPilot), le serveur ne peut pas changer d'uid : chaque exécution tourne
+sous l'uid 1001 du serveur. La séparation d'avec la file partagée et les autres exécutions est donc confiée au
+noyau par LANDLOCK (sans privilège) : `CODE_SANDBOX_ISOLATION` = `required` (défaut des compose : le serveur
+refuse de démarrer si Landlock est indisponible, plus rien n'est exécuté), `auto` (exécute quand même, signalé),
+`off`. Au démarrage, une exécution d'essai mesure l'isolation réelle, écrite dans le battement (`isolation`) et
+dans chaque résultat. Un runtime de conteneur type gVisor (`SANDBOX_RUNTIME=runsc`) s'y ajoute si l'hôte l'a.
 """
 
 import argparse
@@ -40,6 +47,8 @@ HEARTBEAT_MAX_AGE_SECONDS = 10
 JOB_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 UNPRIVILEGED_ID = 65534
 TIMEOUT_MESSAGE = "Time limit exceeded ({seconds} s): the program was stopped."
+ISOLATION_MODES = ("auto", "required", "off")
+PROBE_REQUEST = {"code": "x = 1", "tests": [{"name": "probe", "code": "assert x == 1"}], "timeoutSeconds": 5}
 
 
 def validate(request):
@@ -68,6 +77,7 @@ def summarize(tests, lines, timed_out, return_code, timeout_seconds):
     """Résultat à partir des lignes JSON émises par harness.py (les tests non terminés sont échoués). Pur."""
     reported = {}
     done = None
+    isolation = None
     for line in lines:
         try:
             event = json.loads(line)
@@ -80,6 +90,8 @@ def summarize(tests, lines, timed_out, return_code, timeout_seconds):
             reported[event["index"]] = (bool(event.get("passed")), str(event.get("message") or "")[:MAX_MESSAGE])
         elif event.get("event") == "done" and done is None:
             done = event
+        elif event.get("event") == "start" and isinstance(event.get("isolation"), str):
+            isolation = event["isolation"][:MAX_MESSAGE]
     if timed_out:
         missing = TIMEOUT_MESSAGE.format(seconds=f"{timeout_seconds:g}")
     elif done is None:
@@ -107,11 +119,13 @@ def summarize(tests, lines, timed_out, return_code, timeout_seconds):
         "error": error,
         "output": output[:4000],
         "outputTruncated": bool(done.get("outputTruncated")) if done else False,
+        "isolation": isolation,
     }
 
 
-def run(request, python=None):
-    """Exécute une demande VALIDÉE dans un processus jetable et renvoie le résultat."""
+def run(request, python=None, isolation="auto"):
+    """Exécute une demande VALIDÉE dans un processus jetable et renvoie le résultat (`isolation` : mode exigé du
+    harnais, story #156)."""
     timeout = request["timeoutSeconds"]
     workdir = tempfile.mkdtemp(prefix="learnai-run-")
     privileged = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -142,7 +156,7 @@ def run(request, python=None):
         reader.start()
         try:
             process.stdin.write(json.dumps({"code": request["code"], "tests": request["tests"],
-                                            "timeoutSeconds": timeout}).encode("utf-8"))
+                                            "timeoutSeconds": timeout, "isolation": isolation}).encode("utf-8"))
             process.stdin.close()
         except BrokenPipeError:
             pass
@@ -177,7 +191,7 @@ def write_atomically(path, payload, mode=0o644):
     os.replace(tmp, path)
 
 
-def process_job(root, job_id, now_ms=None, python=None):
+def process_job(root, job_id, now_ms=None, python=None, isolation="auto"):
     """Traite un travail déjà réservé (`jobs/<id>.running`) et écrit son résultat ; renvoie le résultat."""
     running = os.path.join(root, "jobs", job_id + ".running")
     try:
@@ -191,7 +205,7 @@ def process_job(root, job_id, now_ms=None, python=None):
             if isinstance(submitted, (int, float)) and now - submitted > MAX_JOB_AGE_SECONDS * 1000:
                 return None  # le backend a déjà abandonné : rien à répondre
             request, error = validate(job)
-            result = run(request, python) if request else {"status": "invalid", "error": error}
+            result = run(request, python, isolation) if request else {"status": "invalid", "error": error}
     except (OSError, ValueError) as error:
         result = {"status": "invalid", "error": f"Unreadable request ({type(error).__name__})."}
     finally:
@@ -241,11 +255,32 @@ def prepare(root):
                 pass
 
 
-def beat(root):
-    write_atomically(os.path.join(root, "heartbeat"), {"at": int(time.time() * 1000), "pid": os.getpid()})
+def beat(root, isolation=None):
+    payload = {"at": int(time.time() * 1000), "pid": os.getpid(), "uid": os.geteuid()}
+    if isolation is not None:
+        payload["isolation"] = isolation
+    write_atomically(os.path.join(root, "heartbeat"), payload)
 
 
-def serve(root, workers=2, stop=None, poll_seconds=0.05, python=None):
+def isolation_decision(mode, measured):
+    """Story #156 (pur) : (démarrer ?, message) selon le mode et l'isolation mesurée par l'exécution d'essai."""
+    if mode == "off":
+        return True, "sandbox: Landlock isolation disabled (CODE_SANDBOX_ISOLATION=off)"
+    if measured and measured.startswith("landlock"):
+        return True, f"sandbox: runs isolated by {measured}"
+    if mode == "required":
+        return False, f"sandbox: Landlock isolation required but unavailable ({measured}): refusing to start"
+    return True, (f"sandbox: WARNING Landlock isolation unavailable ({measured}): learner code can reach "
+                  "the shared queue (CODE_SANDBOX_ISOLATION=auto)")
+
+
+def probe_isolation(python=None, mode="auto"):
+    """Exécution d'essai : isolation réellement obtenue par le harnais (ou "none: ...")."""
+    result = run(dict(PROBE_REQUEST), python, "auto" if mode == "required" else mode)
+    return result.get("isolation") or f"none: probe {result.get('status')}"
+
+
+def serve(root, workers=2, stop=None, poll_seconds=0.05, python=None, isolation="auto", measured=None):
     """Boucle principale : battement, réservation des travaux (au plus `workers` en parallèle), exécution."""
     stop = stop or threading.Event()
     prepare(root)
@@ -254,7 +289,7 @@ def serve(root, workers=2, stop=None, poll_seconds=0.05, python=None):
 
     def work(job_id):
         try:
-            process_job(root, job_id, python=python)
+            process_job(root, job_id, python=python, isolation=isolation)
         except Exception as error:  # noqa: BLE001 - jamais tuer la boucle
             print(f"sandbox: job {job_id} failed: {type(error).__name__}", file=sys.stderr, flush=True)
         finally:
@@ -262,7 +297,7 @@ def serve(root, workers=2, stop=None, poll_seconds=0.05, python=None):
 
     while not stop.is_set():
         if time.monotonic() - last_beat >= HEARTBEAT_SECONDS:
-            beat(root)
+            beat(root, measured)
             last_beat = time.monotonic()
         try:
             names = sorted(os.listdir(os.path.join(root, "jobs")))
@@ -294,18 +329,27 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="learn AI code exercise sandbox")
     parser.add_argument("--dir", default=os.environ.get("CODE_SANDBOX_DIR", "/var/lib/learnai-sandbox"))
     parser.add_argument("--workers", type=int, default=int(os.environ.get("CODE_SANDBOX_WORKERS", "2")))
+    parser.add_argument("--isolation", default=os.environ.get("CODE_SANDBOX_ISOLATION", "auto"))
     parser.add_argument("--healthcheck", action="store_true")
     args = parser.parse_args(argv)
     if args.healthcheck:
         return 0 if healthy(args.dir) else 1
     if args.workers < 1:
         parser.error("--workers must be at least 1")
+    if args.isolation not in ISOLATION_MODES:
+        parser.error("--isolation (CODE_SANDBOX_ISOLATION) must be auto, required or off")
     if os.geteuid() != 0:
-        print("sandbox: running without privileges, exercises run with the server's own user", flush=True)
+        print(f"sandbox: running without privileges (uid {os.geteuid()}), exercises run with the server's own "
+              "user", flush=True)
+    measured = probe_isolation(mode=args.isolation) if args.isolation != "off" else "off"
+    start, message = isolation_decision(args.isolation, measured)
+    print(message, flush=True)
+    if not start:
+        return 2
     print(f"sandbox: serving {args.dir} with {args.workers} workers", flush=True)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    serve(args.dir, args.workers, stop)
+    serve(args.dir, args.workers, stop, isolation=args.isolation, measured=measured)
     return 0
 
 

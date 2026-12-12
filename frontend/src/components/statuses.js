@@ -377,6 +377,16 @@ export function sectionScrollPercent(rect, viewport) {
 }
 
 /**
+ * Story #156 : la FIN du contenu de la section (dernier point clé) est-elle visible ? `rect` = rectangle du
+ * contenu (Markdown + points clés), `viewport` = hauteur de la fenêtre. Faux tant que le contenu n'a pas de
+ * hauteur (pas encore rendu) : la section n'est TERMINÉE que lorsque sa fin a été vue.
+ */
+export function sectionEndReached(rect, viewport) {
+  if (!rect || !(rect.height > 0) || !(viewport > 0)) return false
+  return rect.bottom <= viewport && rect.bottom > 0
+}
+
+/**
  * Position verticale de la page (window.scrollY) qui ramène la section au défilement `percent` : inverse de
  * `sectionScrollPercent` ; `sectionTop` = haut de la section dans le document (rect.top + scrollY).
  */

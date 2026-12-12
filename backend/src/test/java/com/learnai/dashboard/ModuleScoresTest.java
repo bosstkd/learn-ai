@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.learnai.exam.ExamStatistics;
 import com.learnai.exam.ExamService;
-import com.learnai.flashcard.ReviewSession;
 import com.learnai.flashcard.ReviewSessions;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.Status;
@@ -69,10 +68,11 @@ class ModuleScoresTest {
         assertThat(ExamService.examDuration(drawn, drawn.minusSeconds(1))).isZero();
         assertThat(ExamService.examDuration(null, drawn)).isZero();
 
-        assertThat(ReviewSessions.studyDuration(new ReviewSession(null, "u", null, 4, 120_000, 4, drawn, drawn)))
-                .isEqualTo(Duration.ofSeconds(120));
-        assertThat(ReviewSessions.studyDuration(new ReviewSession(null, "u", null, 1, 3_600_000, 1, drawn, drawn)))
-                .isEqualTo(Duration.ofSeconds(300)); // 1 carte notée : au plus 300 s
-        assertThat(ReviewSessions.studyDuration(null)).isZero();
+        // story #156 : temps crédité note par note
+        assertThat(ReviewSessions.ratingDuration(drawn, drawn.plusSeconds(120))).isEqualTo(Duration.ofSeconds(120));
+        assertThat(ReviewSessions.ratingDuration(drawn, drawn.plusSeconds(3600)))
+                .isEqualTo(Duration.ofSeconds(300)); // une note : au plus 300 s
+        assertThat(ReviewSessions.ratingDuration(drawn, drawn.minusSeconds(1))).isZero();
+        assertThat(ReviewSessions.ratingDuration(null, drawn)).isZero();
     }
 }

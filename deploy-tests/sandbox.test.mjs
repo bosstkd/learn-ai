@@ -45,6 +45,16 @@ describe('Story #61 : bac à sable des exercices de code', () => {
       assert.equal(environmentOf(sandbox).CODE_SANDBOX_DIR, '/var/lib/learnai-sandbox')
       assert.equal(environmentOf(backend).CODE_SANDBOX_TIMEOUT, 'PT10S')
       assert.ok('sandbox-queue' in config.volumes)
+      // Story #156 : isolation Landlock exigée en recette, signalée (auto) sur la pile de test DevPilot
+      assert.equal(environmentOf(sandbox).CODE_SANDBOX_ISOLATION, file === 'docker-compose.yml' ? 'required' : 'auto')
+      assert.equal(environmentOf(loadCompose(join(ROOT, file), { CODE_SANDBOX_ISOLATION: 'off' }).config.services.sandbox)
+        .CODE_SANDBOX_ISOLATION, 'off')
+      if (file === 'docker-compose.yml') {
+        assert.equal(sandbox.runtime, 'runc')
+        assert.equal(loadCompose(join(ROOT, file), { SANDBOX_RUNTIME: 'runsc' }).config.services.sandbox.runtime, 'runsc')
+      } else {
+        assert.equal(sandbox.runtime, undefined, 'pile DevPilot : runtime par défaut de l\'hôte')
+      }
     })
   }
 
@@ -58,6 +68,7 @@ describe('Story #61 : bac à sable des exercices de code', () => {
     assert.match(dockerfile, /^HEALTHCHECK .*\n.*--healthcheck/m)
     assert.match(dockerfile, /chown 1001:1001 \/var\/lib\/learnai-sandbox/)
     assert.match(dockerfile, /^USER 1001:1001$/m)
+    assert.match(dockerfile, /CODE_SANDBOX_ISOLATION=auto/)
     assert.match(read('sandbox/.dockerignore'), /__pycache__/)
     for (const file of ['harness.py', 'sandbox_server.py', 'tests/test_sandbox.py']) assert.ok(existsSync(join(ROOT, 'sandbox', file)), file)
   })

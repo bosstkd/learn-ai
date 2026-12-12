@@ -202,6 +202,9 @@ services:
       CODE_SANDBOX_DIR: /var/lib/learnai-sandbox
       # Exécutions simultanées (chacune : 10 s, 512 Mo, aucun nouveau processus).
       CODE_SANDBOX_WORKERS: ${CODE_SANDBOX_WORKERS:-2}
+      # Story #156 : isolation du noyau Landlock de chaque exécution (sans capacité : fichiers limités au dossier de
+      # l'exécution, file partagée inaccessible, signaux vers le serveur interdits) ; auto ici (noyau/seccomp de l'hôte de test inconnus : signalé dans le journal et le battement).
+      CODE_SANDBOX_ISOLATION: ${CODE_SANDBOX_ISOLATION:-auto}
     volumes:
       - sandbox-queue:/var/lib/learnai-sandbox
     networks:

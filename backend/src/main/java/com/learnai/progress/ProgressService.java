@@ -200,18 +200,29 @@ public class ProgressService {
     /** Comme ci-dessus, depuis l'onglet {@code viewId} (story #126 : rappel « livre fermé »). */
     public CourseResume recordSection(String userId, String courseId, int section, Integer scroll,
                                       ReadingAnchor anchor, String viewId) {
+        return recordSection(userId, courseId, section, scroll, anchor, viewId, false);
+    }
+
+    /**
+     * Comme ci-dessus ; story #156 : {@code reachedEnd} = la fin de la section a été vue à l'écran. La section
+     * n'est TERMINÉE (série) que la première fois que sa fin est vue ; un simple affichage = {@code SECTION_READ}.
+     */
+    public CourseResume recordSection(String userId, String courseId, int section, Integer scroll,
+                                      ReadingAnchor anchor, String viewId, boolean reachedEnd) {
         RoadmapResponse roadmap = roadmapService.roadmapForCourse(userId, courseId);
         Status status = CourseService.requireAccessible(roadmap, courseId).course().status();
-        CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section, viewId);
+        CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section, viewId,
+                reachedEnd);
         CourseProgress previous;
         try {
             previous = upsertLastSection(userId, courseId, section, scroll, anchor);
         } catch (DuplicateKeyException e) {
             previous = upsertLastSection(userId, courseId, section, scroll, anchor); // insertion concurrente
         }
-        // story #29 : jour d'apprentissage ; story #62 : 1re lecture de la section = section TERMINÉE (compte pour
-        // la série), simple réaffichage = SECTION_READ (ne compte pas)
-        activity.record(userId, reading.newlyRead() ? ActivityKind.SECTION_COMPLETED : ActivityKind.SECTION_READ);
+        // story #29 : jour d'apprentissage ; story #156 : fin de la section vue pour la PREMIÈRE fois = section
+        // TERMINÉE (compte pour la série), simple affichage = SECTION_READ (ne compte pas)
+        activity.record(userId, reading.newlyCompleted() ? ActivityKind.SECTION_COMPLETED
+                : ActivityKind.SECTION_READ);
         boolean started = previous == null && status == Status.AVAILABLE;
         return new CourseResume(courseId, started ? Status.IN_PROGRESS : status, started, section,
                 reading.readSections(), reading.totalSections(), reading.allSectionsRead(), scroll, anchor);

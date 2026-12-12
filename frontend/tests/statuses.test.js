@@ -219,6 +219,18 @@ describe('reading anchor inside a section (story #112)', () => {
   })
 })
 
+describe('end of a section seen (story #156)', () => {
+  it('is reached only once the bottom of the rendered content is inside the window', async () => {
+    const { sectionEndReached } = await import('../src/components/statuses')
+    expect(sectionEndReached({ top: -1400, height: 2300, bottom: 900 }, 1000)).toBe(true)
+    expect(sectionEndReached({ top: 100, height: 500, bottom: 600 }, 1000)).toBe(true) // section courte
+    expect(sectionEndReached({ top: -700, height: 2300, bottom: 1600 }, 1000)).toBe(false)
+    expect(sectionEndReached({ top: 0, height: 0, bottom: 0 }, 1000)).toBe(false) // pas encore rendue
+    expect(sectionEndReached({ top: -3000, height: 2000, bottom: -1000 }, 1000)).toBe(false) // déjà dépassée
+    expect(sectionEndReached(null, 1000)).toBe(false)
+  })
+})
+
 describe('scroll position inside a section (story #110)', () => {
   it('measures how far the section is scrolled, as a whole percentage', async () => {
     const { sectionScrollPercent } = await import('../src/components/statuses')

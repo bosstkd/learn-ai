@@ -86,8 +86,8 @@
           <template v-else>
             <ContentFallbackNotice :localization="course.localization" :field="[`course:${course.id}.section:${current.order}.title`, `course:${course.id}.section:${current.order}.markdown`]" />
             <!-- Story #60 : termes du glossaire mis en évidence (survol, focus ou tap => infobulle GlossaryTooltip). -->
-            <div v-glossary="course.glossary ?? []" class="course-glossary-scope" data-test="course-glossary-scope">
-              <MarkdownContent :source="current.markdown" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.markdown`)" @rendered="restoreScroll" />
+            <div ref="contentEl" v-glossary="course.glossary ?? []" class="course-glossary-scope" data-test="course-glossary-scope">
+              <MarkdownContent :source="current.markdown" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.markdown`)" @rendered="onRendered" />
               <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" :localization="course.localization" :field="`course:${course.id}.section:${current.order}.keyTakeaways`" />
             </div>
           </template>
@@ -151,7 +151,7 @@ import UiButton from '../components/ui/UiButton.vue'
 import * as api from '../services/api'
 import { createStudyTimer } from '../studyTimer'
 import { useRoadmapStore } from '../stores/roadmap'
-import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways, readingAnchor, anchorScrollY } from '../components/statuses'
+import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionEndReached, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways, readingAnchor, anchorScrollY } from '../components/statuses'
 import { t, tn } from '../i18n'
 import '../learningMessages'
 
@@ -165,6 +165,7 @@ const course = ref(null)
 const loading = ref(false)
 const error = ref(null)
 const sectionEl = ref(null)
+const contentEl = ref(null)
 const recallEl = ref(null)
 // Question de rappel de la section (story #56) : tant qu'elle attend une première réponse, « Next » la montre au
 // lieu de changer de section (le sommaire reste libre).
@@ -266,9 +267,9 @@ async function markStarted(courseId) {
 // Chaque section affichée est enregistrée (story #25) : dernière section ouverte (bouton « Continue » de la
 // roadmap) et section lue. Un cours disponible devient alors commencé : la roadmap est rechargée. Un échec
 // n'empêche pas la lecture (nouvel envoi au prochain changement de section ; 401 : géré par le client API).
-async function saveSection(courseId, order, scroll = null, anchor = null) {
+async function saveSection(courseId, order, scroll = null, anchor = null, reachedEnd = false) {
   try {
-    const result = await api.saveCourseProgress(courseId, order, scroll, anchor)
+    const result = await api.saveCourseProgress(courseId, order, scroll, anchor, reachedEnd)
     if (course.value?.id !== courseId) return
     readSet.value = Array.isArray(result?.readSections)
       ? new Set(result.readSections)
@@ -376,8 +377,33 @@ function saveScroll() {
   saveSection(courseId, order, percent, anchor)
 }
 
+// Story #156 : section TERMINÉE (série) quand la fin de son contenu (dernier point clé) est visible, une fois par
+// section et par affichage du cours ; jamais pendant le rappel « livre fermé » (contenu masqué).
+const endsSent = new Set()
+function checkSectionEnd() {
+  if (recallClosedBook.value) return
+  const courseId = course.value?.id
+  const order = current.value?.order
+  const el = contentEl.value
+  if (!courseId || order === undefined || !el?.getBoundingClientRect) return
+  const key = `${courseId}|${order}`
+  if (endsSent.has(key) || !sectionEndReached(el.getBoundingClientRect(), window.innerHeight)) return
+  endsSent.add(key)
+  const percent = currentScrollPercent()
+  const anchor = currentAnchor()
+  lastSentScroll = positionKey(percent ?? 0, anchor)
+  saveSection(courseId, order, percent, anchor, true)
+}
+
+// Contenu rendu : retour à la position enregistrée, puis fin de section peut-être déjà visible (section courte).
+function onRendered() {
+  restoreScroll()
+  checkSectionEnd()
+}
+
 function onScroll() {
   studyTimer.touch()
+  checkSectionEnd()
   if (pendingRestore.value) return // la page n'est pas encore revenue à la position enregistrée
   clearTimeout(scrollTimer)
   scrollTimer = setTimeout(saveScroll, SCROLL_SAVE_DELAY_MS)

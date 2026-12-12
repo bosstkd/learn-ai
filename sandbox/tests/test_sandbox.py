@@ -270,5 +270,122 @@ class QueueTest(unittest.TestCase):
         self.assertEqual(sandbox_server.main(["--dir", self.root, "--healthcheck"]), 0)
 
 
+LANDLOCK_PROBE = r"""
+import importlib.util, json, os, socket, sys
+spec = importlib.util.spec_from_file_location("harness", sys.argv[1])
+harness = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(harness)
+work, queue = sys.argv[2], sys.argv[3]
+state = harness.restrict_with_landlock(work, harness.standard_library_dirs())
+out = {"isolation": state, "ctypesForgotten": "ctypes" not in sys.modules}
+
+def attempt(name, action):
+    try:
+        action()
+        out[name] = "allowed"
+    except PermissionError:
+        out[name] = "denied"
+    except OSError as error:
+        out[name] = "error " + str(error.errno)
+
+def write_work():
+    with open(os.path.join(work, "mine.txt"), "w") as f:
+        f.write("ok")
+
+attempt("writeWork", write_work)
+attempt("readQueue", lambda: open(os.path.join(queue, "heartbeat")).read())
+attempt("listQueue", lambda: os.listdir(queue))
+attempt("writeQueue", lambda: open(os.path.join(queue, "jobs", "x.json"), "w"))
+attempt("signalServer", lambda: os.kill(int(sys.argv[4]), 0))
+attempt("connect", lambda: socket.create_connection(("127.0.0.1", 9), timeout=1))
+print(json.dumps(out))
+"""
+
+
+class IsolationTest(unittest.TestCase):
+    """Story #156 : isolation du noyau (Landlock) de chaque exécution, sans privilège ni changement d'uid."""
+
+    def test_the_landlock_rights_follow_the_kernel_version(self):
+        self.assertIsNone(harness_module().landlock_plan(0))
+        fs, net, scoped, size = harness_module().landlock_plan(1)
+        self.assertEqual((net, scoped, size), (0, 0, 8))
+        self.assertEqual(fs, (1 << 13) - 1)
+        fs, net, scoped, size = harness_module().landlock_plan(4)
+        self.assertEqual((net, scoped, size), (3, 0, 16))
+        self.assertTrue(fs & (1 << 14))
+        fs, net, scoped, size = harness_module().landlock_plan(7)
+        self.assertEqual((net, scoped, size), (3, 3, 24))
+        self.assertTrue(fs & (1 << 15))
+
+    def test_the_server_refuses_to_start_when_isolation_is_required_but_missing(self):
+        self.assertEqual(sandbox_server.isolation_decision("required", "landlock-v6")[0], True)
+        self.assertEqual(sandbox_server.isolation_decision("required", "none: ENOSYS")[0], False)
+        start, message = sandbox_server.isolation_decision("auto", "none: ENOSYS")
+        self.assertTrue(start)
+        self.assertIn("WARNING", message)
+        self.assertTrue(sandbox_server.isolation_decision("off", None)[0])
+        original = sandbox_server.probe_isolation
+        sandbox_server.probe_isolation = lambda **_: "none: simulated"
+        root = tempfile.mkdtemp(prefix="sandbox-required-")
+        try:
+            self.assertEqual(sandbox_server.main(["--dir", root, "--isolation", "required"]), 2)
+            with self.assertRaises(SystemExit):
+                sandbox_server.main(["--dir", root, "--isolation", "maybe"])
+        finally:
+            sandbox_server.probe_isolation = original
+            import shutil
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_landlock_alone_keeps_the_shared_queue_and_the_server_out_of_reach(self):
+        import subprocess
+        work = tempfile.mkdtemp(prefix="learnai-run-")
+        queue = tempfile.mkdtemp(prefix="sandbox-queue-")
+        try:
+            sandbox_server.prepare(queue)
+            sandbox_server.beat(queue)
+            done = subprocess.run([sys.executable, "-I", "-c", LANDLOCK_PROBE, sandbox_server.HARNESS, work, queue,
+                                   str(os.getpid())], capture_output=True, text=True, timeout=30, check=True)
+            out = json.loads(done.stdout)
+            if not out["isolation"].startswith("landlock"):
+                self.skipTest("Landlock unavailable on this kernel: " + out["isolation"])
+            abi = int(out["isolation"].split("-v")[1])
+            self.assertTrue(out["ctypesForgotten"])
+            self.assertEqual(out["writeWork"], "allowed")
+            # même uid que le serveur, crochet d'audit ABSENT : le noyau refuse quand même
+            self.assertEqual((out["readQueue"], out["listQueue"], out["writeQueue"]), ("denied",) * 3)
+            if abi >= 6:
+                self.assertEqual(out["signalServer"], "denied")
+            if abi >= 4:
+                self.assertEqual(out["connect"], "denied")
+        finally:
+            import shutil
+            shutil.rmtree(work, ignore_errors=True)
+            shutil.rmtree(queue, ignore_errors=True)
+
+    def test_every_result_says_how_the_run_was_isolated(self):
+        result = run(SQUARE, SQUARE_TESTS)
+        self.assertEqual(result["passed"], 3)
+        self.assertTrue(result["isolation"].startswith(("landlock-v", "none: ")), result["isolation"])
+        measured = sandbox_server.probe_isolation()
+        self.assertEqual(measured.startswith("landlock"), result["isolation"].startswith("landlock"))
+        root = tempfile.mkdtemp(prefix="sandbox-beat-")
+        try:
+            sandbox_server.beat(root, measured)
+            with open(os.path.join(root, "heartbeat"), encoding="utf-8") as source:
+                beat = json.load(source)
+            self.assertEqual((beat["isolation"], beat["uid"]), (measured, os.geteuid()))
+        finally:
+            import shutil
+            shutil.rmtree(root, ignore_errors=True)
+
+
+def harness_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("harness_under_test", sandbox_server.HARNESS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 if __name__ == "__main__":
     unittest.main()

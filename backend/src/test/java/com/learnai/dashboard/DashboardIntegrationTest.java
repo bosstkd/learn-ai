@@ -237,10 +237,10 @@ class DashboardIntegrationTest {
         mvc.perform(get("/api/dashboard").header("X-Time-Zone", ZONE).cookie(Sessions.cookie(token)))
                 .andExpect(jsonPath("$.streak.activeToday").value(false));
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());
 
         JsonNode body = dashboard();
@@ -249,7 +249,7 @@ class DashboardIntegrationTest {
         LearningDay day = mongo.findById(LearningDay.key(userId, today().toString()), LearningDay.class);
         assertThat(day).isNotNull();
         assertThat(day.events()).isEqualTo(2);
-        assertThat(day.kinds()).containsExactly(ActivityKind.SECTION_COMPLETED); // story #62 : 1res lectures
+        assertThat(day.kinds()).containsExactly(ActivityKind.SECTION_COMPLETED); // story #156 : fins vues
     }
 
     /** Story #62 : réafficher une section déjà lue (ou passer son quiz) ne fait pas avancer la série. */
@@ -273,7 +273,7 @@ class DashboardIntegrationTest {
                 .containsExactly(ActivityKind.SECTION_READ);
 
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());
         body = dashboard();
         assertThat(body.at("/streak/current").asInt()).isEqualTo(1);
@@ -349,6 +349,58 @@ class DashboardIntegrationTest {
         JsonNode body = dashboard();
         assertThat(body.at("/streak/rebuiltUntil").asText()).isEqualTo(today().minusDays(3).toString());
         assertThat(body.at("/streak/longest").asInt()).isEqualTo(3);
+    }
+
+    /**
+     * Story #156 : une section n'est TERMINÉE (série) que lorsque sa fin a été vue ; son premier affichage seul ne
+     * compte pas, et la fin revue une 2e fois non plus. La date de la première fin est gardée.
+     */
+    @Test
+    void storyOneFiftySixASectionIsFinishedOnlyWhenItsEndWasSeen() throws Exception {
+        mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
+                .andExpect(status().isOk());
+        assertThat(mongo.findById(LearningDay.key(userId, today().toString()), LearningDay.class).kinds())
+                .containsExactly(ActivityKind.SECTION_READ);
+        assertThat(dashboard().at("/streak/activeToday").asBoolean()).isFalse();
+
+        mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1,\"scroll\":100,\"reachedEnd\":true}"))
+                .andExpect(status().isOk());
+        assertThat(dashboard().at("/streak/activeToday").asBoolean()).isTrue();
+        mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1,\"reachedEnd\":true}"))
+                .andExpect(status().isOk());
+
+        org.bson.Document reading = mongo.getCollection("course_section_reads")
+                .find(new org.bson.Document("_id", userId + "|python-basics")).first();
+        assertThat(reading.getList("completedSections", Integer.class)).containsExactly(1);
+        assertThat(reading.getList("completionDates", java.util.Date.class)).hasSize(1);
+        LearningDay day = mongo.findById(LearningDay.key(userId, today().toString()), LearningDay.class);
+        assertThat(day.events()).isEqualTo(3);
+        assertThat(day.kinds()).containsExactlyInAnyOrder(ActivityKind.SECTION_READ, ActivityKind.SECTION_COMPLETED);
+    }
+
+    /**
+     * Story #156 : après un incident (jour non écrit), la réparation au démarrage retrouve un jour où l'apprenant n'a
+     * fait que TERMINER des sections d'un cours déjà commencé, grâce à leurs dates.
+     */
+    @Test
+    void storyOneFiftySixTheStartupRepairFindsADayOfFinishedSectionsOnly() throws Exception {
+        dashboard();
+        mongo.getCollection("course_section_reads").insertOne(new org.bson.Document("_id", userId + "|python-basics")
+                .append("userId", userId).append("courseId", "python-basics")
+                .append("readSections", List.of(1, 2, 3)).append("completedSections", List.of(1, 2, 3))
+                .append("updatedAt", java.util.Date.from(noonDaysAgo(10)))
+                .append("completionDates", List.of(java.util.Date.from(noonDaysAgo(10)),
+                        java.util.Date.from(noonDaysAgo(1)), java.util.Date.from(noonDaysAgo(1).plusSeconds(60)))));
+        assertThat(repair.repair()).isGreaterThanOrEqualTo(1);
+        LearningDay day = mongo.findById(LearningDay.key(userId, today().minusDays(1).toString()), LearningDay.class);
+        assertThat(day.kinds()).containsExactly(ActivityKind.SECTION_COMPLETED);
+        assertThat(day.events()).isEqualTo(2);
+        assertThat(day.rebuilt()).isTrue();
+        assertThat(mongo.findById(LearningDay.key(userId, today().minusDays(10).toString()), LearningDay.class)).isNull();
+        assertThat(dashboard().at("/streak/current").asInt()).isEqualTo(1);
     }
 
     /** Story #113 : au démarrage, une action récente dont le jour n'a pas été écrit est de nouveau comptée. */

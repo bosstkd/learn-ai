@@ -13,7 +13,8 @@ RUN if [ "$RUN_TESTS" = "true" ]; then \
 
 # Étape 2 : exécution. Le serveur tourne sous l'utilisateur NON ROOT 1001 (propriétaire de la file partagée avec le
 # backend) SANS aucune capacité (compose : cap_drop ALL, pas de cap_add) ; chaque exécution est un processus jetable
-# du même utilisateur, borné par setrlimit + crochet d'audit ; système de fichiers en lecture seule, /tmp en tmpfs,
+# du même utilisateur, borné par setrlimit + crochet d'audit + Landlock (story #156, sans privilège : file partagée
+# inaccessible, CODE_SANDBOX_ISOLATION) ; système de fichiers en lecture seule, /tmp en tmpfs,
 # aucun réseau joignable (réseau interne dont il est le seul membre).
 FROM python:3.12-slim
 # Dossier de la file partagée avec le backend (même propriétaire que l'utilisateur app du backend, uid 1001) : copié
@@ -23,6 +24,7 @@ WORKDIR /app
 COPY --from=build --chmod=644 /build/harness.py /build/sandbox_server.py /app/
 ENV CODE_SANDBOX_DIR=/var/lib/learnai-sandbox \
     CODE_SANDBOX_WORKERS=2 \
+    CODE_SANDBOX_ISOLATION=auto \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 # Santé : battement récent dans la file (le backend se sert du même battement).

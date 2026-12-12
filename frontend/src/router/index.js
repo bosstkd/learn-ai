@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { scrollBehavior } from './scrollToHash'
 const LoginView = () => import('../views/LoginView.vue')
 // Story #120 : connexion et inscription chargées à la demande (bundle d'entrée < 100 kB avec les composants de la charte).
 const RegisterView = () => import('../views/RegisterView.vue')
@@ -190,5 +191,6 @@ export function installGuards(router, pinia) {
 }
 
 export function createAppRouter(history = createWebHistory(import.meta.env.BASE_URL), pinia) {
-  return installGuards(createRouter({ history, routes }), pinia)
+  // Story #156 : un lien à ancre (/profile#reminders) défile jusqu'à sa section.
+  return installGuards(createRouter({ history, routes, scrollBehavior }), pinia)
 }

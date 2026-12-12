@@ -301,19 +301,23 @@ class SkillsDashboardIntegrationTest {
         assertThat(body.at("/studyTime/totalSeconds").asLong()).isEqualTo(seconds(body, StudySource.EXAM));
     }
 
-    /** Critère « à jour après chaque révision » : la séance enregistrée compte dans le temps de la semaine. */
+    /**
+     * Critère « à jour après chaque révision » ; story #156 : le temps est crédité À CHAQUE NOTE (depuis l'ouverture
+     * de la séance ou la note précédente), et l'enregistrement de la séance n'ajoute rien (pas de double compte).
+     */
     @Test
     void theDashboardIsUpToDateRightAfterAReviewSession() throws Exception {
         progress.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now()));
         JsonNode due = json.readTree(mvc.perform(get("/api/reviews/due").cookie(learner))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         String sessionId = due.get("sessionId").asText();
-        mvc.perform(post("/api/reviews/" + due.at("/cards/0/id").asText()).cookie(learner)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":\"GOOD\"}")).andExpect(status().isOk());
-        // Séance commencée il y a 2 minutes.
+        // Séance ouverte il y a 2 minutes.
         mongo.updateFirst(Query.query(Criteria.where("_id").is(sessionId)),
                 new Update().set("startedAt", Instant.now().minus(Duration.ofMinutes(2))), ReviewSessionStart.class);
         assertThat(seconds(dashboard(), StudySource.REVIEW)).isZero();
+        mvc.perform(post("/api/reviews/" + due.at("/cards/0/id").asText()).cookie(learner)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":\"GOOD\"}")).andExpect(status().isOk());
+        assertThat(seconds(dashboard(), StudySource.REVIEW)).isBetween(119L, 121L);
         Map<String, Object> body = new HashMap<>();
         body.put("sessionId", sessionId);
         mvc.perform(post("/api/reviews/sessions").cookie(learner).contentType(MediaType.APPLICATION_JSON)
@@ -322,6 +326,30 @@ class SkillsDashboardIntegrationTest {
         JsonNode after = dashboard();
         assertThat(seconds(after, StudySource.REVIEW)).isBetween(119L, 121L);
         assertThat(after.at("/studyTime/totalSeconds").asLong()).isEqualTo(seconds(after, StudySource.REVIEW));
+    }
+
+    /**
+     * Story #156 : une séance ABANDONNÉE (jamais enregistrée par POST /api/reviews/sessions) compte quand même, note
+     * par note, au plus 300 s par note.
+     */
+    @Test
+    void storyOneFiftySixAnAbandonedReviewSessionStillCounts() throws Exception {
+        progress.save(new CourseProgress(userId, "python-basics", ProgressStatus.VALIDATED, Instant.now()));
+        JsonNode due = json.readTree(mvc.perform(get("/api/reviews/due").cookie(learner))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String sessionId = due.get("sessionId").asText();
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(sessionId)),
+                new Update().set("startedAt", Instant.now().minus(Duration.ofMinutes(30))), ReviewSessionStart.class);
+        mvc.perform(post("/api/reviews/" + due.at("/cards/0/id").asText()).cookie(learner)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":\"GOOD\"}")).andExpect(status().isOk());
+        assertThat(seconds(dashboard(), StudySource.REVIEW)).isEqualTo(300L); // plafond d'une note
+        // 2e note 40 s après la 1re (la séance n'est jamais terminée)
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(sessionId)),
+                new Update().set("lastRatingAt", Instant.now().minusSeconds(40)), ReviewSessionStart.class);
+        mvc.perform(post("/api/reviews/" + due.at("/cards/1/id").asText()).cookie(learner)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":\"GOOD\"}")).andExpect(status().isOk());
+        assertThat(seconds(dashboard(), StudySource.REVIEW)).isBetween(339L, 341L);
+        assertThat(mongo.findById(sessionId, ReviewSessionStart.class).ratings()).isEqualTo(2);
     }
 
     /** Les jours hors de la semaine en cours (semaine précédente) ne comptent pas. */

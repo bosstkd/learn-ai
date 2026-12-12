@@ -258,10 +258,12 @@ export function startCourse(courseId) {
  * marquée lue ; le cours devient commencé s'il était disponible. Renvoie
  * {courseId, status, started, lastSection, readSections, totalSections, allSectionsRead}.
  */
-export function saveCourseProgress(courseId, section, scroll = null, anchor = null) {
+export function saveCourseProgress(courseId, section, scroll = null, anchor = null, reachedEnd = false) {
   // Story #110 : `scroll` = défilement dans la section (0..100), absent = haut de la section.
   // Story #112 : `anchor` = {block, blockKey, blockOffset} (bloc en haut de la fenêtre), restauré en priorité.
+  // Story #156 : `reachedEnd` = la fin de la section a été vue (section TERMINÉE pour la série).
   const body = Number.isInteger(scroll) ? { section, scroll } : { section }
+  if (reachedEnd) body.reachedEnd = true
   if (anchor && Number.isInteger(anchor.block)) {
     body.block = anchor.block
     if (anchor.blockKey) body.blockKey = anchor.blockKey

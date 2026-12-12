@@ -432,6 +432,35 @@ describe('CourseView', () => {
     }
   })
 
+  // Story #156 : la section n'est TERMINÉE (série) que lorsque la fin de son contenu a été vue, une seule fois.
+  it('reports the end of the section once, when the last key takeaway becomes visible (story #156)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1] }))
+    const { wrapper } = await openCourse('/courses/python-basics?section=1')
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    try {
+      const bodies = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/') && !url.endsWith('/time')).map(([, o]) => JSON.parse(o.body))
+      const section = wrapper.get('[data-test="course-section"]').element
+      const content = wrapper.get('[data-test="course-glossary-scope"]').element
+      section.getBoundingClientRect = () => ({ top: -750, height: 2500 })
+      // Fin du contenu encore sous la fenêtre : rien.
+      content.getBoundingClientRect = () => ({ top: -700, height: 2300, bottom: 1600 })
+      window.dispatchEvent(new Event('scroll'))
+      expect(bodies().some((b) => b.reachedEnd)).toBe(false)
+      // Fin visible : envoyée une fois, avec la position.
+      content.getBoundingClientRect = () => ({ top: -1400, height: 2300, bottom: 900 })
+      window.dispatchEvent(new Event('scroll'))
+      window.dispatchEvent(new Event('scroll'))
+      await flushPromises()
+      const ends = bodies().filter((b) => b.reachedEnd)
+      expect(ends).toHaveLength(1)
+      expect(ends[0]).toMatchObject({ section: 1, reachedEnd: true, scroll: 50 })
+    } finally {
+      innerHeight.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
   it('restores the reading anchor (same block, same part of it) before the section percentage (story #112)', async () => {
     loginAs()
     const scrollTo = vi.fn()

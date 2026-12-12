@@ -507,11 +507,22 @@ class ReviewRemindersIntegrationTest {
                 new org.springframework.data.mongodb.core.query.Update()
                         .unset(ReviewReminderPreferences.SENT_DAY).unset(ReviewReminderPreferences.SENT_AT)
                         .unset(User.REVIEW_REMINDER_NEXT_AT), User.class);
-        // Première lecture d'une section par l'API = section terminée : pas de rappel ce jour-là.
+        // Story #156 : section seulement affichée (fin pas vue) => toujours pas d'activité du jour.
         mvc.perform(put("/api/progress/" + COURSE).cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
                 .andExpect(status().isOk());
+        assertThat(job().run().count(Outcome.ALREADY_REVIEWED)).isZero();
+        mongo.remove(new Query(), OutboxEmail.class);
+        mongo.updateFirst(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(userId)),
+                new org.springframework.data.mongodb.core.query.Update()
+                        .unset(ReviewReminderPreferences.SENT_DAY).unset(ReviewReminderPreferences.SENT_AT)
+                        .unset(User.REVIEW_REMINDER_NEXT_AT), User.class);
+        mailer.clear();
+        // Fin de la section vue pour la première fois = section terminée : pas de rappel ce jour-là.
+        mvc.perform(put("/api/progress/" + COURSE).cookie(Sessions.cookie(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1,\"reachedEnd\":true}"))
+                .andExpect(status().isOk());
         assertThat(job().run().count(Outcome.ALREADY_REVIEWED)).isEqualTo(1);
-        assertThat(mailer.reminders(EMAIL)).hasSize(1);
+        assertThat(mailer.reminders(EMAIL)).isEmpty();
     }
 }
