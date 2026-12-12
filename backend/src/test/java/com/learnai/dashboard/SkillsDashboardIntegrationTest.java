@@ -26,9 +26,9 @@ import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
@@ -45,15 +45,11 @@ import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -64,16 +60,10 @@ import org.springframework.test.web.servlet.ResultActions;
  * jour et origine) ; valeurs comparées à un recalcul indépendant depuis la base, et à jour juste après un examen ou
  * une séance de révision.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class SkillsDashboardIntegrationTest {
+class SkillsDashboardIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String ZONE = "Europe/Paris";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;
@@ -255,6 +245,59 @@ class SkillsDashboardIntegrationTest {
         assertThat(seconds(body, StudySource.READING)).isEqualTo(stored);
         long todayIndex = today().toEpochDay() - LocalDate.parse(body.at("/studyTime/weekStart").asText()).toEpochDay();
         assertThat(body.at("/studyTime/days/" + todayIndex + "/seconds").asLong()).isEqualTo(stored);
+    }
+
+    /**
+     * Story #157 : une tranche dont l'envoi a échoué (réseau, base indisponible) est RENVOYÉE par le navigateur avec la
+     * suivante : les deux sont créditées (l'horloge n'avance que du temps crédité), un troisième envoi immédiat non.
+     */
+    @Test
+    void storyOneFiftySevenASliceResentAfterAFailureIsStillCredited() throws Exception {
+        reportTime("python-basics", Map.of("section", 1, "seconds", 60)).andExpect(status().isOk());
+        lastReportedAgo(Duration.ofSeconds(130)); // tranche de -60 s perdue en route
+        reportTime("python-basics", Map.of("section", 1, "seconds", 60))
+                .andExpect(jsonPath("$.creditedSeconds").value(60)); // renvoyée
+        reportTime("python-basics", Map.of("section", 2, "seconds", 60))
+                .andExpect(jsonPath("$.creditedSeconds").value(60)); // tranche actuelle
+        MvcResult extra = reportTime("python-basics", Map.of("section", 2, "seconds", 60)).andReturn();
+        assertThat(json.readTree(extra.getResponse().getContentAsString()).get("creditedSeconds").asLong())
+                .isLessThanOrEqualTo(11L); // au plus le temps réel écoulé
+    }
+
+    private ResultActions reportActivity(Object body) throws Exception {
+        return mvc.perform(post("/api/study-time/activity").cookie(learner)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    /** Story #157 : quiz, glossaire et exercice de code déclarent leur temps actif, sous la même horloge. */
+    @Test
+    void storyOneFiftySevenQuizzesGlossaryAndCodeExerciseDeclareTheirTime() throws Exception {
+        reportActivity(Map.of("activity", "WEEKLY_QUIZ", "seconds", 40)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("QUIZ")).andExpect(jsonPath("$.creditedSeconds").value(40));
+        lastReportedAgo(Duration.ofSeconds(200));
+        reportActivity(Map.of("activity", "REVIEW_QUIZ", "seconds", 30))
+                .andExpect(jsonPath("$.creditedSeconds").value(30));
+        reportActivity(Map.of("activity", "GLOSSARY", "seconds", 50))
+                .andExpect(jsonPath("$.source").value("GLOSSARY")).andExpect(jsonPath("$.creditedSeconds").value(50));
+        reportActivity(Map.of("activity", "CODE_EXERCISE", "seconds", 300))
+                .andExpect(jsonPath("$.source").value("PRACTICE"));
+        // Lecture déclarée dans un autre onglet au même moment : horloge commune, rien de plus que le temps réel.
+        reportTime("python-basics", Map.of("section", 1, "seconds", 300))
+                .andExpect(jsonPath("$.creditedSeconds").value(0));
+
+        JsonNode body = dashboard();
+        assertThat(seconds(body, StudySource.QUIZ)).isEqualTo(70);
+        assertThat(seconds(body, StudySource.GLOSSARY)).isEqualTo(50);
+        long practice = seconds(body, StudySource.PRACTICE);
+        assertThat(practice).isBetween(119L, 121L); // 200 s disponibles - 30 - 50
+        assertThat(body.at("/studyTime/totalSeconds").asLong()).isEqualTo(40 + 30 + 50 + practice);
+
+        reportActivity(Map.of("activity", "CHAT", "seconds", 10)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.activity").exists());
+        reportActivity(Map.of("activity", "GLOSSARY", "seconds", 301)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.seconds").exists());
+        mvc.perform(post("/api/study-time/activity").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"activity\":\"GLOSSARY\",\"seconds\":10}")).andExpect(status().isUnauthorized());
     }
 
     @Test

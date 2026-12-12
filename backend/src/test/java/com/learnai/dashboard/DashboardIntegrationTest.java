@@ -18,9 +18,9 @@ import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.CourseRepository;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,12 +31,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -44,16 +40,10 @@ import org.springframework.test.web.servlet.MvcResult;
  * Story #29 : GET /api/dashboard renvoie exactement ce que contient la base (cours validés, score moyen agrégé,
  * série de jours, flashcards dues) ; les actions d'apprentissage alimentent la série.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class DashboardIntegrationTest {
+class DashboardIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String ZONE = "Europe/Paris";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;
@@ -357,6 +347,7 @@ class DashboardIntegrationTest {
      */
     @Test
     void storyOneFiftySixASectionIsFinishedOnlyWhenItsEndWasSeen() throws Exception {
+        dashboard(); // fuseau déclaré AVANT toute action (sinon jour UTC != jour de Paris vers minuit)
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1}"))
                 .andExpect(status().isOk());

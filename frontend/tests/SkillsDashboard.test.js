@@ -157,6 +157,19 @@ describe('DashboardView skills', () => {
     expect(wrapper.get('[data-test="study-source-EXAM"]').text()).toBe('Exams: 0 min')
   })
 
+  it('shows the time of quizzes, glossary and code exercises only when some was spent (story #157)', async () => {
+    const withActivities = sampleDashboard()
+    withActivities.studyTime = {
+      ...withActivities.studyTime,
+      bySource: { READING: 60, EXAM: 0, REVIEW: 0, QUIZ: 600, GLOSSARY: 0, PRACTICE: 1200 }
+    }
+    const wrapper = await open(withActivities)
+    expect(wrapper.get('[data-test="study-source-QUIZ"]').text()).toBe('Quizzes: 10 min')
+    expect(wrapper.get('[data-test="study-source-PRACTICE"]').text()).toBe('Code exercises: 20 min')
+    expect(wrapper.find('[data-test="study-source-GLOSSARY"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="dashboard-study-rule"]').text()).toContain('quizzes')
+  })
+
   it('is translated into French', async () => {
     setLocale('fr')
     const wrapper = await open()

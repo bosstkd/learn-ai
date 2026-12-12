@@ -207,6 +207,7 @@ describe('ExamView', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts/latest')
       expect(wrapper.get('[data-test="exam-correction-restored"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="exam-correction-approximate"]').exists()).toBe(false) // copie figée
       expect(wrapper.get('[data-test="exam-score"]').text()).toContain('1/2 (50%)')
       expect(wrapper.get('[data-test="given-q2"]').text()).toBe('Your answer: q2 B')
       expect(wrapper.get('[data-test="option-q2-b"]').element.checked).toBe(true)
@@ -217,6 +218,16 @@ describe('ExamView', () => {
       const again = await openExam('/courses/python-basics/exam?correction=1')
       expect(fetchMock).not.toHaveBeenCalled()
       expect(again.wrapper.get('[data-test="exam-result"]').exists()).toBe(true)
+    })
+
+    // Story #157 : tentative antérieure à la copie figée : questions reconstituées, signalées comme approchées.
+    it('says when the questions of an old attempt are reconstructed', async () => {
+      fetchMock.mockReturnValueOnce(jsonResponse(200, {
+        exam: sampleExam(), answers: { q1: 'a', q2: 'b' }, result: sampleExamResult(false),
+        attemptedAt: '2026-01-06T10:00:00Z', questionsSource: 'JOURNAL'
+      }))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+      expect(wrapper.get('[data-test="exam-correction-approximate"]').text()).toContain('closely as the history allows')
     })
 
     it('loads the exam normally when the server correction cannot be read', async () => {

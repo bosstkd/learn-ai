@@ -34,7 +34,16 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 # Agrégateur Maven racine (pom.xml) : la bibliothèque partagée prose-markdown est construite dans le MÊME réacteur
 # que ses consommateurs (aucun « mvn install » préalable, toujours la version actuelle de ses sources).
 echo "== Bibliothèque partagée prose-markdown + backend : compilation + tests (réacteur Maven racine) =="
-(cd "$ROOT" && mvn -B -q -pl prose-markdown,backend verify)
+# Story #157 : en cas d'échec, diagnostic COURT en fin de journal (mémoire, rapports surefire de CETTE exécution,
+# JVM de test tué) : un journal tronqué suffit alors à confirmer ou écarter la piste mémoire. Écrit aussi dans
+# backend/target/test-failure-report.txt.
+JAVA_TESTS_STARTED=$(date +%s)
+python3 "$ROOT/scripts/test-failure-report.py" --root "$ROOT" --modules "" | sed -n '2,3p' || true
+if ! (cd "$ROOT" && mvn -B -q -pl prose-markdown,backend verify); then
+  python3 "$ROOT/scripts/test-failure-report.py" --root "$ROOT" --since "$JAVA_TESTS_STARTED" \
+    --out "$ROOT/backend/target/test-failure-report.txt" || true
+  exit 1
+fi
 
 echo "== Cours : grammaire, style et orthographe en anglais britannique (LanguageTool, projet content-check) =="
 (cd "$ROOT" && mvn -B -q -pl content-check -am verify)

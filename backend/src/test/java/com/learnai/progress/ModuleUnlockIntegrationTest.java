@@ -20,8 +20,8 @@ import com.learnai.progress.CourseValidation.UnlockedStep;
 import com.learnai.roadmap.RoadmapDefinition;
 import com.learnai.roadmap.RoadmapDefinition.StepDefinition;
 import com.learnai.roadmap.RoadmapSeeder;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -31,19 +31,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** Déblocage progressif des modules sur la roadmap réelle (graphe de prérequis de ai-engineer.json). */
-@SpringBootTest
-@AutoConfigureMockMvc
-class ModuleUnlockIntegrationTest {
+class ModuleUnlockIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String[] PYTHON = {"python-basics", "python-data-structures", "python-oop-and-modules",
             "python-numpy-pandas"};
@@ -52,10 +46,6 @@ class ModuleUnlockIntegrationTest {
     private static final String[] ML = {"ml-fundamentals", "ml-regression-classification", "ml-model-evaluation",
             "ml-unsupervised"};
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

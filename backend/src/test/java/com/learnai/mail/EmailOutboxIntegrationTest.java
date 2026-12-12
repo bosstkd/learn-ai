@@ -2,8 +2,8 @@ package com.learnai.mail;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.MutableClock;
+import com.learnai.support.SharedContextIntegrationTest;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,27 +18,19 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Dette « envoi d'email synchrone » : la file d'envoi ({@code email_outbox}) rend la main sans attendre le serveur
  * SMTP, retente les envois échoués (délai doublé) puis abandonne, et n'envoie qu'une fois.
  */
-@SpringBootTest
-class EmailOutboxIntegrationTest {
+class EmailOutboxIntegrationTest extends SharedContextIntegrationTest {
 
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
     private static final String TO = "ada@example.com";
 
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MongoTemplate mongo;

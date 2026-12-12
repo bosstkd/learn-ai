@@ -9,20 +9,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.i18n.ContentLanguage;
 import com.learnai.mail.EmailLinks;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.net.URI;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -30,14 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * reste utilisable et le contenu ouvert depuis le lien (langue du lien = langue affichée, puis langue du compte)
  * est servi dans cette langue. Vérifié pour un compte FR et un compte EN.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class AccountLanguageLinksIntegrationTest {
-
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
+class AccountLanguageLinksIntegrationTest extends SharedContextIntegrationTest {
 
     @Autowired
     private MockMvc mvc;

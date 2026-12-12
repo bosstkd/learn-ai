@@ -9,24 +9,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** Blocage du compte (pour l'adresse IP du client) pendant 15 minutes après 5 échecs de connexion consécutifs. */
-@SpringBootTest
-@AutoConfigureMockMvc
-class LoginLockoutIntegrationTest {
+class LoginLockoutIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String EMAIL = "ada@example.com";
     private static final String PASSWORD = "secret123456";
@@ -35,10 +29,6 @@ class LoginLockoutIntegrationTest {
     private static final String KEY = LoginAttemptService.accountKey(EMAIL, LOCAL_IP);
     private static final String LOCKED = "Too many failed login attempts. Your account is locked, try again in 15 minutes.";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

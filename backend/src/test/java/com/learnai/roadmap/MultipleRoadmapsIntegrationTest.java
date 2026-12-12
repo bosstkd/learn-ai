@@ -9,9 +9,9 @@ import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.RoadmapDefinition.CourseDefinition;
 import com.learnai.roadmap.RoadmapDefinition.StepDefinition;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.util.List;
 import org.hamcrest.Matchers;
@@ -19,23 +19,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Dette « Roadmap unique » : plusieurs roadmaps coexistent et sont choisies par le paramètre roadmapId. */
-@SpringBootTest
-@AutoConfigureMockMvc
-class MultipleRoadmapsIntegrationTest {
+class MultipleRoadmapsIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String OTHER = "data-engineer";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

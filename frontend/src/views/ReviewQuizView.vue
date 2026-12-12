@@ -51,6 +51,7 @@
 </template>
 
 <script setup>
+import { useActivityStudyTime } from '../composables/useActivityStudyTime'
 import { computed, onMounted, ref } from 'vue'
 import RecallQuizQuestion from '../components/RecallQuizQuestion.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -129,4 +130,7 @@ async function reloadTexts() {
 watchContentLanguage(reloadTexts)
 
 onMounted(load)
+
+// Story #157 : temps actif passé sur cet écran (tableau de bord « Temps d'apprentissage »).
+useActivityStudyTime('REVIEW_QUIZ')
 </script>

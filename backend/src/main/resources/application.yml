@@ -278,6 +278,10 @@ app:
     # Au démarrage, les jours des actions de cette période sont reconstitués depuis les traces des actions
     # (tentatives, réponses, états de révision, lectures) : répare une écriture perdue (arrêt brutal). PT0S = off.
     repair-window: ${LEARNING_DAYS_REPAIR_WINDOW:P2D}
+  study-time:
+    # Story #157 : temps d'apprentissage (déjà crédité) dont l'écriture a échoué : gardé en mémoire et réécrit à cet
+    # intervalle, dans le jour de l'action.
+    retry-interval: ${STUDY_TIME_RETRY_INTERVAL:PT1M}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.

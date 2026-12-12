@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.placement.PlacementDefinition.GoalOption;
 import com.learnai.placement.PlacementDefinition.GoalQuestion;
 import com.learnai.placement.PlacementDefinition.Level;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.SharedContextIntegrationTest;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,25 +15,17 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Questionnaire versionné en base : un résultat s'affiche avec les libellés de la version qu'il a passée, même
  * après modification du fichier JSON (nouvelle version).
  */
-@SpringBootTest
-class PlacementVersioningIntegrationTest {
+class PlacementVersioningIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String USER = "0123456789abcdef0123abcd";
     private static final String OLD_VERSION = "0000000000000001";
     private static final String OTHER_VERSION = "0000000000000002";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private PlacementQuestionnaires questionnaires;

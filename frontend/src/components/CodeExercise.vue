@@ -80,6 +80,7 @@
 </template>
 
 <script setup>
+import { useActivityStudyTime } from '../composables/useActivityStudyTime'
 import { computed, onMounted, ref, useId } from 'vue'
 import * as api from '../services/api'
 import { t } from '../i18n'
@@ -171,4 +172,7 @@ function testClass(i) {
 
 watchContentLanguage(() => load(true))
 onMounted(() => load())
+
+// Story #157 : temps actif passé sur cet écran (tableau de bord « Temps d'apprentissage »).
+useActivityStudyTime('CODE_EXERCISE')
 </script>

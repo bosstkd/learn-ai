@@ -15,7 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Story #63 : temps passé PAR SECTION ({@code POST /api/progress/{courseId}/time {section, seconds}}). Mêmes
  * contrôles que la lecture du cours (403 verrouillé, 404 inconnu), 404 {@code Section not found.} si la section
- * n'existe pas, 400 errors{section|seconds} ; crédit plafonné par {@link StudyTime#creditReading}.
+ * n'existe pas, 400 errors{section|seconds} ; crédit plafonné par {@link StudyTime#creditReading}. Story #157 :
+ * {@code POST /api/study-time/activity {activity, seconds}} pour les activités sans mesure serveur.
  */
 @RestController
 public class StudyTimeController {
@@ -39,5 +40,17 @@ public class StudyTimeController {
         }
         long credited = studyTime.creditReading(userId, courseId, report.section(), report.seconds());
         return new StudyTimeCredit(courseId, report.section(), credited);
+    }
+
+    /**
+     * Story #157 : temps actif d'une activité sans mesure serveur (quiz hebdomadaire, quiz mixte, glossaire, exercice
+     * de code), plafonné par la même horloge que la lecture ; 400 errors{activity|seconds}.
+     */
+    @PostMapping("/api/study-time/activity")
+    public ActivityTimeCredit reportActivity(@AuthenticationPrincipal String userId,
+                                             @Valid @RequestBody ActivityTimeReport report) {
+        var source = ActivityTimeReport.sourceOf(report.activity());
+        return new ActivityTimeCredit(report.activity(), source,
+                studyTime.creditActivity(userId, source, report.seconds()));
     }
 }

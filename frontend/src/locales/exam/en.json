@@ -1,6 +1,7 @@
 {
   "exam.backToCourse": "Back to the course",
   "exam.correctionRestored": "This is the correction of your last attempt, as you left it.",
+  "exam.correctionApproximate": "This attempt predates the saving of the questions asked: they are shown as they were at the time as closely as the history allows, and may differ slightly.",
   "exam.loading": "Loading the exam…",
   "exam.noExam": "This course has no exam yet.",
   "exam.kicker": "Exam",

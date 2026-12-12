@@ -15,9 +15,9 @@ import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
@@ -28,11 +28,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -40,16 +36,10 @@ import org.springframework.test.web.servlet.MockMvc;
  * mêmes identifiants dans les deux langues, langue changée entre le chargement et l'envoi sans nouveau tirage ni
  * effet sur le score, réponses courtes françaises acceptées, cours validé en FR = module suivant débloqué en EN.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class BilingualExamIntegrationTest {
+class BilingualExamIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String COURSE = "python-oop-and-modules";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

@@ -31,6 +31,7 @@ afterEach(() => {
   localStorage.removeItem(PENDING_LOCALE_STORAGE_KEY)
   // story #149 : thème oublié entre deux tests
   localStorage.removeItem('learnai.theme')
+  localStorage.removeItem('learnai.studyTime.pending') // story #157 : file de renvoi du temps d'apprentissage
   document.documentElement.removeAttribute('data-theme')
   if (missing.length) throw new Error(`Missing translation(s): ${missing.join(', ')}`)
 })

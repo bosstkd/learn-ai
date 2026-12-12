@@ -32,7 +32,7 @@ import com.learnai.roadmap.RoadmapSeeder;
 import com.learnai.roadmap.Step;
 import com.learnai.roadmap.StepRepository;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.AdminContextIntegrationTest;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
@@ -44,13 +44,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -61,16 +57,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * l'anglais seul et refusée sur divergence avec l'identifiant fautif, une seule variante modifiée = une seule
  * révision au journal et aucun avertissement {@code overwrittenEdits} à l'import suivant.
  */
-@SpringBootTest(properties = "app.admin.emails=Admin@Example.com, other@example.com")
-@AutoConfigureMockMvc
-class BilingualContentAdminIntegrationTest {
+class BilingualContentAdminIntegrationTest extends AdminContextIntegrationTest {
 
     private static final String COURSE = "python-basics";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

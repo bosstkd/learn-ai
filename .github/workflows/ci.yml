@@ -33,6 +33,17 @@ jobs:
       # Réacteur racine (pom.xml) : prose-markdown (dépendance du backend) construite avec le backend, sans install.
       - name: Tests et packaging
         run: mvn -B -pl prose-markdown,backend verify
+      - name: Diagnostic de l'échec des tests Java (mémoire, rapports surefire ; story #157)
+        if: failure()
+        run: python3 scripts/test-failure-report.py --out backend/target/test-failure-report.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Rapports surefire en artefact (échec seulement)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: |
+            backend/target/surefire-reports/
+            backend/target/test-failure-report.txt
       # Même commande qu'en local sans Docker : mongod téléchargé (SHA-256 vérifié) et démarré par le script.
       - name: Tests sur vrai MongoDB 4.4 (image par défaut des machines sans AVX), sans Docker
         run: REAL_MONGO_VERSION=4.4 bash scripts/real-mongo-tests.sh

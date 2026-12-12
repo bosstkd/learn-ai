@@ -28,10 +28,10 @@ import com.learnai.reminder.ReviewReminderPlan.Outcome;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.roadmap.RoadmapService;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.MutableClock;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.LearnerTimeZones;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
@@ -43,13 +43,9 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -58,17 +54,11 @@ import org.springframework.test.web.servlet.MvcResult;
  * fois par jour, aucun envoi un jour déjà révisé. Horloge de la tâche maîtrisée ({@link MutableClock}) : jour réel
  * (fuseau UTC par défaut), heure choisie.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class ReviewRemindersIntegrationTest {
+class ReviewRemindersIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String EMAIL = "reminded@example.com";
     private static final String COURSE = "python-basics";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

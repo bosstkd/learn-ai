@@ -70,6 +70,7 @@
       </header>
 
       <p v-if="result && restored" class="hint" role="status" data-test="exam-correction-restored">{{ t('exam.correctionRestored') }}</p>
+      <p v-if="result && restored && result.questionsSource && result.questionsSource !== 'FROZEN'" class="hint" data-test="exam-correction-approximate">{{ t('exam.correctionApproximate') }}</p>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
         <!-- Story #151 : RÉUSSITE seulement : illustration + micro-animation de célébration (<= 800 ms, jeton
@@ -329,7 +330,8 @@ async function serverCorrection() {
     if (!saved?.exam?.questions || !Array.isArray(saved?.result?.corrections)) return null
     const localization = saved.localization ?? null
     const restoredExam = { ...saved.exam, localization }
-    const restoredResult = { ...saved.result, localization }
+    // Story #157 : tentative antérieure à la copie figée => questions reconstituées (approchées), signalé.
+    const restoredResult = { ...saved.result, localization, questionsSource: saved.questionsSource ?? 'FROZEN' }
     const answersOf = saved.answers ?? {}
     saveCorrection(auth.user?.id, courseId.value, { exam: restoredExam, answers: answersOf, result: restoredResult, language: contentLanguage() })
     return { exam: restoredExam, answers: answersOf, result: restoredResult }

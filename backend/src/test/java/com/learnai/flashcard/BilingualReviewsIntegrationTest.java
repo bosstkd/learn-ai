@@ -13,9 +13,9 @@ import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
@@ -27,13 +27,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -43,17 +39,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * ni aux échéances, ni à la série quotidienne (comparaison avant / après) ; la relecture des textes d'une séance
  * ({@code GET /api/reviews/cards}) n'écrit rien.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class BilingualReviewsIntegrationTest {
+class BilingualReviewsIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String COURSE = "python-oop-and-modules";
     private static final String ENGLISH_ONLY = COURSE + ":online-english-only";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

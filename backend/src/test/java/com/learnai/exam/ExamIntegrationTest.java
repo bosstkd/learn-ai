@@ -19,9 +19,9 @@ import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.roadmap.CourseRepository;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -33,11 +33,7 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -46,14 +42,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * Examen de fin de cours : {@code GET /api/exams/{courseId}}, {@code POST /api/exams/{courseId}/attempts}, protégés
  * comme le cours et, story #22, servis seulement une fois toutes les sections lues.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class ExamIntegrationTest {
-
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
+class ExamIntegrationTest extends SharedContextIntegrationTest {
 
     @Autowired
     private MockMvc mvc;
@@ -84,6 +73,12 @@ class ExamIntegrationTest {
 
     @Autowired
     private ExamDrawRepository draws;
+
+    @Autowired
+    private ExamBank examBank;
+
+    @Autowired
+    private ExamQuestionRevisionRepository revisionJournal;
 
     @Autowired
     private ExamReviewScheduleMigration scheduleMigration;
@@ -409,6 +404,25 @@ class ExamIntegrationTest {
             String expected = given.get(id).strip();
             assertThat(latest.at("/answers/" + id).asText()).isEqualTo(expected);
         }
+        assertThat(latest.at("/questionsSource").asText()).isEqualTo("FROZEN");
+
+        // Story #157 : tentative ANTÉRIEURE à la copie figée => questions reconstituées par le journal des versions.
+        ExamDefinition bankNow = examBank.find("python-basics").orElseThrow();
+        java.time.Instant before = recorded.attemptedAt().minus(java.time.Duration.ofDays(1));
+        // journal jamais effacé : versions laissées par d'autres tests du contexte partagé retirées pour ces questions
+        revisionJournal.deleteAll(revisionJournal.findByQuestionKeyIn(
+                asked.stream().map(id -> "python-basics:" + id).toList()));
+        bankNow.questions().stream().filter(q -> asked.contains(q.id())).forEach(q -> revisionJournal.save(
+                ExamQuestionRevision.of(ExamQuestion.of("python-basics", 0, q), ExamQuestionRevision.Origin.FILE,
+                        before)));
+        attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
+                a.attemptedAt(), a.correct(), a.total(), a.scorePercent(), a.passed(), a.missedQuestionIds(),
+                a.questionIds(), a.answers())).toList());
+        com.fasterxml.jackson.databind.JsonNode rebuilt = json.readTree(mvc.perform(
+                        get("/api/exams/python-basics/attempts/latest").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(rebuilt.at("/questionsSource").asText()).isEqualTo("JOURNAL");
+        assertThat(rebuilt.at("/result/corrections")).isEqualTo(graded.get("corrections"));
 
         // Tentative antérieure à l'enregistrement des réponses : rien à réafficher.
         attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),

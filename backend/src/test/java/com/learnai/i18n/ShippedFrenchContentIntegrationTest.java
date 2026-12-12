@@ -7,9 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
@@ -19,10 +19,6 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -31,17 +27,11 @@ import org.springframework.test.web.servlet.MvcResult;
  * tout le contenu) servies selon la langue affichée par l'interface (X-Content-Language), code des blocs
  * identique dans les deux langues.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class ShippedFrenchContentIntegrationTest {
+class ShippedFrenchContentIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String COURSE = "python-oop-and-modules";
     private static final Pattern CODE = Pattern.compile("(?s)```[^\\n]*\\n.*?```");
 
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

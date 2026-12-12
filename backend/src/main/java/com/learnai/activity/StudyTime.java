@@ -9,8 +9,6 @@ import java.time.ZoneId;
 import java.util.Date;
 import java.util.List;
 import com.mongodb.MongoWriteException;
-import com.mongodb.MongoCommandException;
-import com.mongodb.client.model.FindOneAndUpdateOptions;
 import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +18,7 @@ import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
@@ -27,14 +26,17 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>{@link #creditReading} : temps ACTIF sur une section, déclaré par le navigateur par tranches
  *   ({@link #MAX_REPORT_SECONDS} au plus) ; le serveur ne crédite jamais plus que le temps écoulé depuis la
- *   déclaration précédente de l'apprenant (horloge {@code study_time_clocks} {_id userId, lastAt}, findAndModify) :
- *   plusieurs onglets ou un client qui exagère ne dépassent pas le temps réel ;</li>
+ *   déclaration précédente de l'apprenant (horloge {@code study_time_clocks} {_id userId, lastAt}, écriture
+ *   conditionnée ; story #157 : l'horloge n'avance que du temps crédité, {@link #allowance}) ;</li>
+ *   <li>{@link #creditActivity} (story #157) : même règle pour le temps actif des quiz, du glossaire et de
+ *   l'exercice de code ;</li>
  *   <li>{@link #credit} : temps mesuré par le serveur (examen, séance de révision), plafonné par l'appelant ;</li>
  *   <li>{@link #week} : PIPELINE D'AGRÉGATION ({@code $match} apprenant + jours de la semaine, {@code $group} par
  *   jour et origine) puis assemblage pur {@link WeeklyStudyTime#of}.</li>
  * </ul>
  * Jour = date civile du fuseau effectif de l'apprenant (cache {@link LearnerTimeZones#cachedZone}). Un échec
- * d'écriture du temps mesuré par le serveur n'interrompt jamais l'action (WARN).
+ * d'écriture du temps (déjà crédité) n'interrompt jamais l'action : il est gardé en mémoire et réécrit par
+ * {@link #retryPending} ({@code STUDY_TIME_RETRY_INTERVAL}, story #157).
  */
 @Component
 public class StudyTime {
@@ -45,6 +47,18 @@ public class StudyTime {
     public static final int MAX_REPORT_SECONDS = 300;
 
     static final String CLOCKS = "study_time_clocks";
+
+    /**
+     * Story #157 : temps disponible au plus en avance sur l'horloge de l'apprenant = âge maximal d'une tranche
+     * renvoyée après un échec (le navigateur oublie les tranches plus anciennes : {@code MAX_PENDING_AGE_MS}).
+     */
+    public static final Duration MAX_ALLOWANCE = Duration.ofMinutes(15);
+
+    /** Plus grand nombre d'écritures gardées en mémoire pour réécriture. */
+    static final int MAX_PENDING = 10_000;
+
+    private final java.util.Queue<Pending> pending = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final java.util.concurrent.atomic.AtomicInteger pendingCount = new java.util.concurrent.atomic.AtomicInteger();
 
     private final MongoTemplate mongo;
     private final LearnerTimeZones zones;
@@ -58,56 +72,165 @@ public class StudyTime {
 
     /**
      * Crédite au plus {@code reportedSeconds} (1..{@link #MAX_REPORT_SECONDS}) de lecture de la section
-     * {@code section} du cours, sans dépasser le temps écoulé depuis la déclaration précédente de l'apprenant.
+     * {@code section} du cours, dans la limite du temps disponible ({@link #allowance}).
      *
      * @return secondes réellement créditées (0 possible)
      */
     public long creditReading(String userId, String courseId, int section, int reportedSeconds) {
+        return creditDeclared(userId, StudySource.READING, courseId, section, reportedSeconds);
+    }
+
+    /**
+     * Story #157 : temps ACTIF déclaré par le navigateur pour une activité sans mesure serveur (quiz hebdomadaire et
+     * quiz mixte => {@link StudySource#QUIZ}, glossaire => {@link StudySource#GLOSSARY}, exercice de code =>
+     * {@link StudySource#PRACTICE}) ; même plafond que la lecture (horloge commune : deux onglets ne cumulent pas).
+     */
+    public long creditActivity(String userId, StudySource source, int reportedSeconds) {
+        return creditDeclared(userId, source, null, null, reportedSeconds);
+    }
+
+    private long creditDeclared(String userId, StudySource source, String courseId, Integer section,
+                                int reportedSeconds) {
         Instant now = clock.instant();
-        Document previous;
-        try {
-            previous = touchClock(userId, now);
-        } catch (MongoWriteException | MongoCommandException | DuplicateKeyException e) {
-            previous = touchClock(userId, now); // insertion concurrente : devient une mise à jour
-        }
-        Date lastAt = previous == null ? null : previous.getDate("lastAt");
-        long credited = creditable(reportedSeconds, lastAt == null ? null : lastAt.toInstant(), now);
+        long credited = consumeAllowance(userId, reportedSeconds, now);
         if (credited > 0) {
-            add(userId, zones.cachedZone(userId).zone(), StudySource.READING, courseId, section, credited, now);
+            Pending entry = new Pending(userId, source, courseId, section, credited, now);
+            try {
+                write(entry);
+            } catch (RuntimeException e) {
+                keep(entry, e); // horloge déjà avancée : le temps est réécrit plus tard, jamais perdu
+            }
         }
         return credited;
     }
 
-    private Document touchClock(String userId, Instant now) {
-        return mongo.getCollection(CLOCKS).findOneAndUpdate(new Document("_id", userId),
-                new Document("$set", new Document("lastAt", Date.from(now))),
-                new FindOneAndUpdateOptions().upsert(true));
+    /**
+     * Avance l'horloge de l'apprenant du temps crédité (écriture conditionnée par la valeur lue, 5 essais) ; une
+     * erreur de base remonte (rien crédité : le navigateur garde la tranche et la renverra).
+     */
+    private long consumeAllowance(String userId, int reportedSeconds, Instant now) {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            Document current = mongo.getCollection(CLOCKS).find(new Document("_id", userId)).first();
+            Date lastAt = current == null ? null : current.getDate("lastAt");
+            Allowance allowance = allowance(reportedSeconds, lastAt == null ? null : lastAt.toInstant(), now);
+            if (allowance.credited() <= 0) {
+                return 0;
+            }
+            try {
+                if (current == null) {
+                    mongo.getCollection(CLOCKS).insertOne(new Document("_id", userId)
+                            .append("lastAt", Date.from(allowance.nextAt())));
+                    return allowance.credited();
+                }
+                if (mongo.getCollection(CLOCKS).updateOne(new Document("_id", userId).append("lastAt", lastAt),
+                        new Document("$set", new Document("lastAt", Date.from(allowance.nextAt()))))
+                        .getModifiedCount() == 1) {
+                    return allowance.credited();
+                }
+            } catch (MongoWriteException | DuplicateKeyException e) {
+                // insertion concurrente : relire
+            }
+        }
+        return 0; // concurrence persistante : un autre onglet a consommé le temps disponible
+    }
+
+    /** Temps créditable et nouvelle horloge (pur). */
+    public record Allowance(long credited, Instant nextAt) {
     }
 
     /**
-     * Secondes créditables (pur) : la déclaration bornée à {@link #MAX_REPORT_SECONDS}, puis au temps écoulé depuis
-     * la déclaration précédente ({@code previousAt} null = première déclaration).
+     * Temps créditable (pur, story #157) : l'horloge {@code previousAt} marque le temps déjà crédité ; le temps
+     * DISPONIBLE va de {@code max(previousAt, now - MAX_ALLOWANCE)} à {@code now}. La déclaration (bornée à
+     * {@link #MAX_REPORT_SECONDS}) en consomme au plus ce temps et l'horloge n'avance que de ce qui est crédité : une
+     * tranche RENVOYÉE après un échec (réseau, base indisponible) reste créditable si elle date de moins de
+     * {@link #MAX_ALLOWANCE}, tandis que plusieurs onglets ou un client qui exagère ne dépassent jamais le temps réel
+     * de plus de {@link #MAX_ALLOWANCE}. Première déclaration ({@code previousAt} null) : créditée telle quelle.
      */
-    public static long creditable(int reportedSeconds, Instant previousAt, Instant now) {
+    public static Allowance allowance(int reportedSeconds, Instant previousAt, Instant now) {
         long reported = Math.max(0, Math.min(reportedSeconds, MAX_REPORT_SECONDS));
         if (previousAt == null) {
-            return reported;
+            return new Allowance(reported, now);
         }
-        long elapsed = Math.max(0, Duration.between(previousAt, now).toSeconds());
-        return Math.min(reported, elapsed);
+        if (previousAt.isAfter(now)) {
+            return new Allowance(0, previousAt); // horloge en avance
+        }
+        Instant start = previousAt.isBefore(now.minus(MAX_ALLOWANCE)) ? now.minus(MAX_ALLOWANCE) : previousAt;
+        long available = Duration.between(start, now).toSeconds();
+        long credited = Math.min(reported, available);
+        return new Allowance(credited, start.plusSeconds(credited));
     }
 
-    /** Temps mesuré par le serveur ({@code duration} déjà plafonnée) ; arrondi à la seconde ; jamais d'exception. */
+    /** Secondes créditables (pur) : voir {@link #allowance}. */
+    public static long creditable(int reportedSeconds, Instant previousAt, Instant now) {
+        return allowance(reportedSeconds, previousAt, now).credited();
+    }
+
+    /**
+     * Temps mesuré par le serveur ({@code duration} déjà plafonnée) ; arrondi à la seconde ; jamais d'exception :
+     * story #157 : un échec d'écriture est gardé en file et réécrit par {@link #retryPending}.
+     */
     public void credit(String userId, StudySource source, String courseId, Duration duration) {
         long seconds = duration == null ? 0 : Math.max(0, duration.toSeconds());
         if (seconds <= 0) {
             return;
         }
+        Pending entry = new Pending(userId, source, courseId, null, seconds, clock.instant());
         try {
-            add(userId, zones.cachedZone(userId).zone(), source, courseId, null, seconds, clock.instant());
+            write(entry);
         } catch (RuntimeException e) {
-            log.warn("Study time of {} ({}) not recorded: {}", userId, source, e.toString());
+            keep(entry, e);
         }
+    }
+
+    /** Temps à écrire (jour calculé à l'écriture, à l'heure {@code at} de l'action, dans le fuseau de l'apprenant). */
+    record Pending(String userId, StudySource source, String courseId, Integer section, long seconds, Instant at) {
+    }
+
+    private void write(Pending entry) {
+        add(entry.userId(), zones.cachedZone(entry.userId()).zone(), entry.source(), entry.courseId(),
+                entry.section(), entry.seconds(), entry.at());
+    }
+
+    private void keep(Pending entry, RuntimeException cause) {
+        if (pendingCount.incrementAndGet() > MAX_PENDING) {
+            pendingCount.decrementAndGet();
+            log.error("Study time of {} ({}) lost: retry queue full: {}", entry.userId(), entry.source(),
+                    cause.toString());
+            return;
+        }
+        pending.add(entry);
+        log.warn("Study time of {} ({}) not recorded yet, will retry: {}", entry.userId(), entry.source(),
+                cause.toString());
+    }
+
+    /** Temps en attente de réécriture (tests, supervision). */
+    public int pendingCount() {
+        return pendingCount.get();
+    }
+
+    /**
+     * Story #157 : réécrit, dans l'ordre et dans le jour de l'action, le temps qui n'a pas pu être écrit ; s'arrête
+     * au premier échec (base encore indisponible).
+     *
+     * @return nombre d'entrées écrites
+     */
+    @Scheduled(initialDelayString = "${app.study-time.retry-interval:PT1M}",
+            fixedDelayString = "${app.study-time.retry-interval:PT1M}")
+    public int retryPending() {
+        int written = 0;
+        Pending entry;
+        while ((entry = pending.peek()) != null) {
+            try {
+                write(entry);
+            } catch (RuntimeException e) {
+                log.warn("Study time retry failed, {} pending: {}", pendingCount.get(), e.toString());
+                break;
+            }
+            pending.poll();
+            pendingCount.decrementAndGet();
+            written++;
+        }
+        return written;
     }
 
     private void add(String userId, ZoneId zone, StudySource source, String courseId, Integer section,

@@ -35,7 +35,7 @@ import com.learnai.roadmap.RoadmapSeeder;
 import com.learnai.roadmap.Step;
 import com.learnai.roadmap.StepRepository;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.AdminContextIntegrationTest;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
@@ -49,16 +49,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -69,9 +65,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * un cours non publié reste invisible des apprenants ; endpoints réservés au rôle ADMIN ; le chargement des fichiers
  * au démarrage respecte ce qui a été modifié en ligne.
  */
-@SpringBootTest(properties = "app.admin.emails=Admin@Example.com, other@example.com")
-@AutoConfigureMockMvc
-class ContentAdminIntegrationTest {
+class ContentAdminIntegrationTest extends AdminContextIntegrationTest {
 
     private static final String STEP = "online-step";
     private static final String COURSE = "online-course";
@@ -106,10 +100,6 @@ class ContentAdminIntegrationTest {
             - Measure recall before choosing one.
             """;
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

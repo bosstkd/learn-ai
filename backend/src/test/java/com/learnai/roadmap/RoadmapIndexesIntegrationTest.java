@@ -2,29 +2,20 @@ package com.learnai.roadmap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.SharedContextIntegrationTest;
 import java.util.HashMap;
 import java.util.Map;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Dette « Index composés non testés » : les index composés non uniques qui servent au chargement de la roadmap
  * sont créés au démarrage avec les bonnes clés, dans le bon ordre (vérifié aussi sur un vrai MongoDB par
  * {@code RealMongoIntegrationTest}, avec le plan d'exécution des requêtes).
  */
-@SpringBootTest
-class RoadmapIndexesIntegrationTest {
-
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
+class RoadmapIndexesIntegrationTest extends SharedContextIntegrationTest {
 
     @Autowired
     private MongoTemplate mongo;

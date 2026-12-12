@@ -343,6 +343,13 @@ export function reportStudyTime(courseId, section, seconds, { keepalive = false 
   })
 }
 
+/** Story #157 : temps actif d'une activité sans mesure serveur (quiz, glossaire, exercice de code). */
+export function reportActivityTime(activity, seconds, { keepalive = false } = {}) {
+  return request('study-time/activity', {
+    method: 'POST', body: JSON.stringify({ activity, seconds }), keepalive
+  })
+}
+
 export function keepCourseView(courseId, section) {
   return request(`courses/${encodeURIComponent(courseId)}/view`, {
     method: 'PUT', body: JSON.stringify({ section }), headers: viewHeaders()

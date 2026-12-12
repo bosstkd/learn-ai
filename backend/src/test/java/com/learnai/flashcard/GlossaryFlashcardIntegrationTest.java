@@ -11,9 +11,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.glossary.GlossaryCatalog;
 import com.learnai.i18n.ContentLanguage;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
@@ -22,13 +22,9 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -37,14 +33,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * Story #60 : termes du glossaire d'un cours (définition anglaise) et ajout d'un terme aux flashcards en un clic :
  * idempotent, carte présente dans le paquet sans cours validé, révisable (SM-2), comptée au tableau de bord.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class GlossaryFlashcardIntegrationTest {
-
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
+class GlossaryFlashcardIntegrationTest extends SharedContextIntegrationTest {
 
     @Autowired
     private MockMvc mvc;

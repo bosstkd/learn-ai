@@ -251,7 +251,11 @@ const studySources = computed(() => {
   return [
     { id: 'READING', label: t('dashboard.time.reading', { time: durationLabel(by.READING) }) },
     { id: 'EXAM', label: t('dashboard.time.exams', { time: durationLabel(by.EXAM) }) },
-    { id: 'REVIEW', label: t('dashboard.time.reviews', { time: durationLabel(by.REVIEW) }) }
+    { id: 'REVIEW', label: t('dashboard.time.reviews', { time: durationLabel(by.REVIEW) }) },
+    // Story #157 : activités déclarées par le navigateur, affichées seulement si du temps y a été passé.
+    ...(by.QUIZ > 0 ? [{ id: 'QUIZ', label: t('dashboard.time.quizzes', { time: durationLabel(by.QUIZ) }) }] : []),
+    ...(by.GLOSSARY > 0 ? [{ id: 'GLOSSARY', label: t('dashboard.time.glossary', { time: durationLabel(by.GLOSSARY) }) }] : []),
+    ...(by.PRACTICE > 0 ? [{ id: 'PRACTICE', label: t('dashboard.time.practice', { time: durationLabel(by.PRACTICE) }) }] : [])
   ]
 })
 

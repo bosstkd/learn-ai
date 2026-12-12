@@ -150,6 +150,7 @@ import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import * as api from '../services/api'
 import { createStudyTimer } from '../studyTimer'
+import { reportReadingTime } from '../studyTimeReporter'
 import { useRoadmapStore } from '../stores/roadmap'
 import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionEndReached, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways, readingAnchor, anchorScrollY } from '../components/statuses'
 import { t, tn } from '../i18n'
@@ -457,11 +458,9 @@ function heartbeat() {
 }
 
 // Story #63 : temps ACTIF passé sur chaque section (onglet visible, interaction récente), déclaré à chaque battement,
-// au changement de section, au départ de la page. Échec ignoré (le temps de cette tranche est perdu).
+// au changement de section, au départ de la page. Story #157 : tranche en échec gardée puis renvoyée (file).
 const studyTimer = createStudyTimer({
-  send: (courseId, section, seconds, options) => {
-    api.reportStudyTime(courseId, section, seconds, options).catch(() => {})
-  }
+  send: (courseId, section, seconds, options) => { reportReadingTime(courseId, section, seconds, options) }
 })
 watch(() => [course.value?.id, current.value?.order], ([courseId, order]) => {
   if (courseId && Number.isInteger(order)) studyTimer.start(courseId, order)

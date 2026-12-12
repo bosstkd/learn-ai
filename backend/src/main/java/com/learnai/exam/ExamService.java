@@ -90,6 +90,7 @@ public class ExamService {
     private final Duration retryDelay;
     private final LearningActivity activity;
     private StudyTime studyTime;
+    private ExamQuestionRevisionRepository revisions;
 
     /** Story #63 : temps d'examen le plus long crédité pour une tentative (tirage ancien = page laissée ouverte). */
     public static final Duration MAX_EXAM_STUDY_TIME = Duration.ofMinutes(30);
@@ -300,8 +301,11 @@ public class ExamService {
         }
         ExamAttempt recorded = all.get(all.size() - 1);
         // Story #64 : tentative avec copie figée => corrigée telle qu'elle a été posée (identifiants d'alors).
-        ExamAttempt last = recorded.askedQuestions() != null ? recorded
-                : recorded.withCurrentIds(exam.currentIdsByFormerId());
+        // Story #157 : sans copie, questions reconstituées depuis le journal des versions (sinon banque actuelle).
+        ExamAttemptReconstruction.Result rebuilt = ExamAttemptReconstruction.reconstruct(recorded, exam,
+                recorded.askedQuestions() != null || revisions == null ? List.of()
+                        : revisions.findByQuestionKeyIn(ExamAttemptReconstruction.questionKeys(recorded)));
+        ExamAttempt last = rebuilt.attempt();
         CourseReadingService.SectionTitles sectionTitles = readings.localizedSectionTitles(courseId);
         Map<Integer, String> englishTitles = sectionTitles.english();
         List<ExamResult.Correction> corrections = replay(exam, last, sectionTitles.served(),
@@ -317,7 +321,7 @@ public class ExamService {
         ExamResult result = new ExamResult(courseId, last.correct(), last.total(), last.scorePercent(),
                 PASS_THRESHOLD_PERCENT, last.passed(), corrections, null, history);
         return new LatestExamCorrection(new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT,
-                questions, history, exam.questions().size()), answers, result, last.attemptedAt());
+                questions, history, exam.questions().size()), answers, result, last.attemptedAt(), rebuilt.source());
     }
 
     /**
@@ -582,6 +586,12 @@ public class ExamService {
         boolean passed = passes(correct, total);
         return new ExamResult(exam.courseId(), correct, total, correct * 100 / total, PASS_THRESHOLD_PERCENT,
                 passed, corrections, null);
+    }
+
+    /** Story #157 : journal des versions (facultatif : absent dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRevisions(ExamQuestionRevisionRepository revisions) {
+        this.revisions = revisions;
     }
 
     /** Story #63 : temps d'apprentissage (facultatif : absent dans les tests unitaires). */

@@ -12,7 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.AdminContextIntegrationTest;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
@@ -24,11 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -37,16 +33,10 @@ import org.springframework.test.web.servlet.MvcResult;
  * modifications faites en base, édition journalisée (chaque version intermédiaire tracée), arbitrage des conflits
  * de fusion champ par champ, journal tenu à jour pour les modifications directes en base.
  */
-@SpringBootTest(properties = "app.admin.emails=Admin@Example.com, other@example.com")
-@AutoConfigureMockMvc
-class ExamAdminIntegrationTest {
+class ExamAdminIntegrationTest extends AdminContextIntegrationTest {
 
     private static final String COURSE = "python-basics";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

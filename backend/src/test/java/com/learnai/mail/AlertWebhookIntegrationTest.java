@@ -3,8 +3,8 @@ package com.learnai.mail;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.MutableClock;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -21,27 +21,19 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Dette « alerte exploitant dépendante du même serveur SMTP » : le webhook {@code MAIL_ALERT_WEBHOOK_URL} prévient
  * l'exploitant même quand le serveur SMTP est en panne (vrai serveur HTTP local).
  */
-@SpringBootTest
-class AlertWebhookIntegrationTest {
+class AlertWebhookIntegrationTest extends SharedContextIntegrationTest {
 
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
     private static final String TO = "ada@example.com";
 
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MongoTemplate mongo;

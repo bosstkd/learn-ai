@@ -479,7 +479,7 @@ Tableau de bord de progression de l'apprenant connecté (cookie de session requi
 - `nextLesson` : prochaine leçon, toujours renseignée. `kind` = `CONTINUE_COURSE` (point de reprise `resume` de la roadmap, ou premier cours commencé avec une section ouverte ; `section` = section à rouvrir), `START_COURSE` (premier cours disponible dans l'ordre du parcours), `ROADMAP_COMPLETED` (tous les cours validés) ou `OPEN_ROADMAP` (aucune leçon ouvrable) ; `courseId`, `courseTitle`, `stepId`, `section` à `null` quand ils ne s'appliquent pas.
 - `primaryAction` : action principale proposée = révisions du jour d'abord : `REVIEW_FLASHCARDS` (`count` = cartes dues) si des flashcards sont dues, sinon `REVIEW_EXAM` (`count` = examens dus, `courseId`/`courseTitle` = examen dû le plus ancien) ; sinon égale à `nextLesson`.
 - `moduleScores` : une entrée par module (étape ayant au moins un cours), dans l'ordre du parcours : `averageScorePercent` = moyenne arrondie de TOUTES les tentatives d'examen des cours du module (`null` sans tentative), `attempts`/`passedAttempts`, cours validés du module sur son total, `status` du module. Calculé à partir de la même agrégation par cours que `exams` (`$match` + `$group` par cours).
-- `studyTime` : temps d'apprentissage de la semaine en cours (lundi -> dimanche du fuseau de l'apprenant) agrégé sur `study_time` (`$match` apprenant + jours de la semaine, `$group` par jour et origine) : `days` = 7 jours, `bySource` = `READING` (lecture des sections, `POST /api/progress/{courseId}/time`), `EXAM` (du tirage à la correction, 30 min au plus par tentative), `REVIEW` (flashcards : crédité à CHAQUE carte notée, depuis la note précédente ou l'ouverture de la séance, au plus 300 s par note ; une séance abandonnée compte donc aussi), en secondes.
+- `studyTime` : temps d'apprentissage de la semaine en cours (lundi -> dimanche du fuseau de l'apprenant) agrégé sur `study_time` (`$match` apprenant + jours de la semaine, `$group` par jour et origine) : `days` = 7 jours, `bySource` = `READING` (lecture des sections, `POST /api/progress/{courseId}/time`), `EXAM` (du tirage à la correction, 30 min au plus par tentative), `REVIEW` (flashcards : crédité à CHAQUE carte notée, depuis la note précédente ou l'ouverture de la séance, au plus 300 s par note ; une séance abandonnée compte donc aussi), `QUIZ` (quiz hebdomadaire et quiz mixte), `GLOSSARY` (écran du glossaire), `PRACTICE` (exercice de code) (`POST /api/study-time/activity`), en secondes.
 - `weeklyQuiz` : quiz de rappel de la semaine (voir `GET /api/reviews/weekly-quiz`) : `state` = `LOCKED` (moins de `minModules` modules validés), `AVAILABLE` (pas encore ouvert cette semaine, `total` = 5), `IN_PROGRESS` (`answered`/`total`) ou `COMPLETED` (`scorePercent`, `modulesToReview` = modules sous 60 % remis en révision) ; `weekStart` = lundi de la semaine en cours (fuseau de l'apprenant), `nextWeekStart` = lundi suivant. Aucun tirage ni écriture.
 
 ## Positionnement : paramètre roadmapId
@@ -798,7 +798,7 @@ Corps : `{ "section": 3, "scroll": 40, "block": 4, "blockKey": "3fa2c91b", "bloc
 
 ## POST /api/progress/{courseId}/time
 
-Temps passé PAR SECTION. Déclare `seconds` secondes de lecture ACTIVE de la section `section` depuis la déclaration précédente. L'interface mesure le temps où la section est affichée, l'onglet visible et l'apprenant actif (défilement, clavier ou pointeur depuis moins de 2 minutes) et l'envoie toutes les 60 secondes, au changement de section et à la sortie de la page (`keepalive`). Le serveur crédite au plus le temps écoulé depuis la déclaration précédente de l'apprenant (tous cours et onglets confondus, collection `study_time_clocks`) : plusieurs onglets ou un client qui exagère ne dépassent pas le temps réel. Cookie de session et jeton CSRF requis.
+Temps passé PAR SECTION. Déclare `seconds` secondes de lecture ACTIVE de la section `section` depuis la déclaration précédente. L'interface mesure le temps où la section est affichée, l'onglet visible et l'apprenant actif (défilement, clavier ou pointeur depuis moins de 2 minutes) et l'envoie toutes les 60 secondes, au changement de section et à la sortie de la page (`keepalive`). Le serveur crédite au plus le temps encore disponible de l'apprenant (horloge commune à tous les cours, activités et onglets, collection `study_time_clocks` : l'horloge n'avance que du temps crédité, et le temps disponible ne remonte pas à plus de 15 min) : plusieurs onglets ou un client qui exagère ne dépassent pas le temps réel (à 15 min près), et une tranche renvoyée par l'interface après un échec d'envoi (réseau, serveur indisponible) est encore créditée. Cookie de session et jeton CSRF requis.
 
 Corps : `{ "section": 2, "seconds": 60 }` (`section` >= 1, `seconds` de 1 à 300).
 
@@ -809,6 +809,19 @@ Corps : `{ "section": 2, "seconds": 60 }` (`section` >= 1, `seconds` de 1 à 300
 | 401 | Session absente ou invalide | |
 | 403 | Cours verrouillé (rien n'est écrit) | Comme `GET /api/courses/{courseId}` |
 | 404 | Cours inconnu ou section inexistante | `Course not found.` / `Section not found.` |
+
+
+## POST /api/study-time/activity
+
+Temps ACTIF passé sur un écran sans mesure serveur, mesuré par l'interface comme la lecture (onglet visible, interaction depuis moins de 2 minutes) et envoyé toutes les 60 secondes et à la sortie de l'écran ; même horloge et même renvoi après échec que `POST /api/progress/{courseId}/time`. Cookie de session et jeton CSRF requis.
+
+Corps : `{ "activity": "WEEKLY_QUIZ", "seconds": 60 }` ; `activity` : `WEEKLY_QUIZ` ou `REVIEW_QUIZ` (origine `QUIZ`), `GLOSSARY` (origine `GLOSSARY`), `CODE_EXERCISE` (origine `PRACTICE`) ; `seconds` de 1 à 300.
+
+| Code | Cas | Corps |
+|---|---|---|
+| 200 | Temps enregistré | `{ "activity": "WEEKLY_QUIZ", "source": "QUIZ", "creditedSeconds": 60 }` (`creditedSeconds` peut valoir 0) |
+| 400 | `activity` absente ou inconnue, `seconds` hors de 1 à 300 | `errors.activity` / `errors.seconds` |
+| 401 | Session absente ou invalide | |
 
 ## GET /api/exams/{courseId}
 
@@ -927,13 +940,14 @@ Correction de la DERNIÈRE tentative de l'apprenant connecté, reconstituée par
   "exam": { "courseId": "python-basics", "courseTitle": "Python Basics", "passThresholdPercent": 80, "questions": [ { "id": "q1", "prompt": "…", "options": [ { "id": "a", "label": "…" } ], "type": "CHOICE" } ], "history": { "attempts": 2 }, "questionBankSize": 12 },
   "answers": { "q1": "a", "s1": "a list" },
   "result": { "courseId": "python-basics", "correct": 3, "total": 5, "scorePercent": 60, "passThresholdPercent": 80, "passed": false, "corrections": [ { "questionId": "q1", "answer": "a", "correctOptionId": "b", "correct": false, "explanation": "…", "section": { "order": 2, "title": "…", "confirmed": false } } ], "validation": null, "history": { "attempts": 2 } },
-  "attemptedAt": "2026-12-06T10:00:00Z"
+  "attemptedAt": "2026-12-06T10:00:00Z",
+  "questionsSource": "FROZEN"
 }
 ```
 
 - Score, total et réussite : ceux enregistrés lors de la correction.
 - Questions, bonnes réponses et explications : celles de la COPIE FIGÉE enregistrée avec la tentative (`askedQuestions`) : une modification ultérieure de l'examen par un administrateur, même sur un cours publié, ne change ni la correction ni le score d'une tentative passée ; titres des sections liées = cours actuel.
-- Tentative plus ancienne (sans copie) : contenu ACTUEL de la banque (une question renommée depuis est suivie par ses `formerIds`, une question retirée depuis est omise ; une réponse devenue invalide est simplement marquée fausse). Questions dans l'ordre de présentation de la tentative, options dans l'ordre de la banque.
+- Tentative plus ancienne (sans copie) : questions RECONSTITUÉES au plus près : pour chaque question posée, la dernière version du journal `exam_question_revisions` constatée au plus tard à la tentative ; à défaut, le contenu ACTUEL de la banque (une question renommée depuis est suivie par ses `formerIds`) ; absente des deux : omise ; une réponse devenue invalide est simplement marquée fausse. `questionsSource` : `FROZEN` (copie figée, exacte), `JOURNAL` (au moins une question tirée du journal : approchée, une modification faite directement en base n'étant datée qu'à sa constatation), `CURRENT_BANK` (banque actuelle seulement) ; l'interface signale une correction reconstituée (`exam-correction-approximate`). Questions dans l'ordre de présentation de la tentative, options dans l'ordre de la banque.
 - `validation` toujours `null` (les étapes débloquées ne sont annoncées qu'à l'envoi).
 
 | Code | Cas | Corps |

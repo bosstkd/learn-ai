@@ -59,7 +59,7 @@ public class ExamController {
                                                  @PathVariable String courseId) {
         LatestExamCorrection latest = examService.latestCorrection(userId, courseId);
         return new LatestExamCorrection(withExercise(latest.exam()), latest.answers(), latest.result(),
-                latest.attemptedAt());
+                latest.attemptedAt(), latest.questionsSource());
     }
 
     /**

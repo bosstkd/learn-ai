@@ -42,6 +42,7 @@
 </template>
 
 <script setup>
+import { useActivityStudyTime } from '../composables/useActivityStudyTime'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
@@ -87,4 +88,7 @@ async function load() {
 watchContentLanguage(load)
 
 onMounted(load)
+
+// Story #157 : temps actif passé sur cet écran (tableau de bord « Temps d'apprentissage »).
+useActivityStudyTime('GLOSSARY')
 </script>

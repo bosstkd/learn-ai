@@ -3,7 +3,7 @@ package com.learnai.placement;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.learnai.migration.DataMigrationRunner;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.SharedContextIntegrationTest;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Date;
@@ -13,27 +13,19 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Migration 003 : les résultats enregistrés avant le versionnement reçoivent la version du questionnaire
  * qu'ils ont passé (historique ou courant), sinon une version figée ; leur affichage passe ensuite par cette
  * version comme tout résultat.
  */
-@SpringBootTest
-class PlacementResultVersionMigrationIntegrationTest {
+class PlacementResultVersionMigrationIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String OLD_USER = "aaaaaaaaaaaaaaaaaaaaaaaa";
     private static final String RECENT_USER = "bbbbbbbbbbbbbbbbbbbbbbbb";
     private static final String ODD_USER = "cccccccccccccccccccccccc";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MongoTemplate mongo;
