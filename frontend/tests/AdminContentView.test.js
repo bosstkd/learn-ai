@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { setLocale } from '../src/i18n'
 import { jsonResponse, loginAs, mountAt, sampleRoadmap, sampleRoadmaps } from './helpers'
+import { WARM_UP_TIMEOUT_MS, warmUp } from './warmUp'
 
 const ADMIN = { id: 'a1', email: 'admin@example.com', admin: true }
 const NO_EXAM = 'A course cannot be published without an exam.'
@@ -55,6 +56,9 @@ const bodyOf = (fetchMock, key) => {
 }
 
 describe('AdminContentView', () => {
+  // story #159 : écrans d'administration et aperçu Markdown chargés à froid UNE fois, hors du délai du premier test
+  beforeAll(() => warmUp({ routes: ['/admin', '/admin/content'], markdown: [MARKDOWN] }), WARM_UP_TIMEOUT_MS)
+
   let fetchMock
 
   beforeEach(() => {

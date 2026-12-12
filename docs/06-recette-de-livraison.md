@@ -95,3 +95,17 @@ python3 scripts/screen-reader-check.py status
 Chaque vérification garde l'empreinte du composant vérifié (`frontend/src/components/CodeBlock.vue`) : si le composant change, ou après un an, elle est périmée et `status` la redemande (avec la commande à lancer). `--tester` nomme la personne qui a écouté le lecteur (jamais une IA) ; un KO exige l'étape ratée. `./devpilot-verify.sh` affiche un avertissement tant que les cinq combinaisons ne sont pas vérifiées OK ; en diffusion publique (`LEARNAI_RELEASE=1`), `check --strict` le refuse.
 
 Un résultat KO à l'étape 4 signifie que ce lecteur ne réannonce pas le message : l'augmentation du délai entre l'effacement et la réécriture (`ANNOUNCE_RESET_MS` dans `CodeBlock.vue`, 100 ms) est la première piste.
+
+## Vérification manuelle des emails dans de vrais clients de messagerie
+
+Les tests automatiques vérifient le HTML des emails, les contrastes et une SIMULATION des principaux clients (Outlook pour Windows, Gmail, clients sans dégradé, Apple Mail). Ils ne remplacent pas un essai dans les vrais clients, à faire avant une diffusion publique et après toute modification de l'apparence des emails.
+
+1. Lancer les tests du backend (`mvn -pl backend -am test` depuis la racine, ou seulement `-Dtest=EmailPreviewsTest`) : les aperçus sont écrits dans `backend/target/email-previews/` (un `.eml` par modèle et par langue, le HTML seul, et le HTML tel que chaque client simulé l'afficherait ; voir `README.txt`).
+2. Ouvrir chaque `.eml` dans les clients à couvrir : Outlook pour Windows, Outlook sur le web, Gmail (web et application mobile), Apple Mail (macOS et iOS), Thunderbird ; ou les importer dans un service d'aperçu multi-clients.
+3. Pour chaque client, vérifier :
+   - l'en-tête : marque **learn AI** en blanc sur fond indigo (dégradé, ou couleur pleine indigo si le client ne gère pas les dégradés) et sous-titre lisible ;
+   - la carte centrée de 600 px au plus sur ordinateur, pleine largeur sur mobile, sans défilement horizontal ;
+   - le texte lisible, dans une police sans empattement (jamais Times New Roman), le code de secours en police à chasse fixe ;
+   - chaque lien souligné et cliquable, menant à l'adresse indiquée ;
+   - en mode sombre du client, le texte reste lisible (certains clients inversent les couleurs malgré `color-scheme: light only`).
+4. Noter le client, sa version, le système, le résultat et l'éventuelle anomalie dans le compte rendu de livraison.

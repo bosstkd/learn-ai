@@ -59,8 +59,12 @@ class EmailHtmlTest {
         Set<String> light = Set.copyOf(TOKENS.theme("light").values());
         for (Map.Entry<String, String> email : allEmails(language).entrySet()) {
             String html = email.getValue();
+            // story #159 : seule exception, la feuille de polices réservée à Outlook (commentaire conditionnel mso,
+            // invisible des autres clients) et la classe des blocs de code qu'elle vise
+            String outsideOutlook = EmailClients.withoutConditionalComments(html);
+            assertThat(outsideOutlook).as(email.getKey()).doesNotContain("<style").doesNotContain("<!--");
+            assertThat(html.replace("class=\"" + EmailHtml.MONO_CLASS + "\"", "")).doesNotContain("class=\"");
             assertThat(html).as(email.getKey()).doesNotContain("var(--").doesNotContain("var(")
-                    .doesNotContain("<style").doesNotContain("class=\"")
                     .contains("<html lang=\"" + language + "\">")
                     .contains("<meta name=\"color-scheme\" content=\"light only\">")
                     .contains(">" + EmailHtml.BRAND + "</p>");
@@ -168,7 +172,8 @@ class EmailHtmlTest {
         List<TextRun> runs = new ArrayList<>();
         Deque<Map<String, String>> stack = new ArrayDeque<>();
         boolean inBody = false;
-        Matcher m = TAG.matcher(html.substring(html.indexOf("<html")));
+        // commentaires (dont conditionnels mso) ignorés : vue d'un client autre qu'Outlook, ou déjà dépliés
+        Matcher m = TAG.matcher(EmailClients.withoutConditionalComments(html.substring(html.indexOf("<html"))));
         while (m.find()) {
             if (m.group(4) != null) {
                 String text = m.group(4).strip();

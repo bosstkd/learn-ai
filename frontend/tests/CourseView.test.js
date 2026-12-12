@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { loginAs, jsonResponse, mountAt, sampleCourse, sampleRecall, sampleRecallResult, sampleRoadmap, sampleRoadmaps, settle } from './helpers'
+import { WARM_UP_TIMEOUT_MS, warmUp } from './warmUp'
 
 
 /**
@@ -42,6 +43,12 @@ async function openCourse(path = '/courses/python-basics') {
 }
 
 describe('CourseView', () => {
+  // story #159 : écran, textes, Markdown et glossaire chargés à froid UNE fois, hors du délai du premier test
+  beforeAll(() => warmUp({
+    routes: ['/courses/python-basics', '/courses/python-basics/takeaways', '/courses/python-basics/exam'],
+    markdown: sampleCourse().sections.map((s) => s.markdown)
+  }), WARM_UP_TIMEOUT_MS)
+
   let fetchMock
 
   beforeEach(() => {

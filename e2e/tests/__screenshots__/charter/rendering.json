@@ -2,8 +2,8 @@
   "browser": "143.0.7499.4",
   "fonts": [
     241.47,
+    223.23,
     269.72,
     1
-  ],
-  "pendingAcceptance": "Stories #149, #150, #151 et #152 (charte v2 : jetons, thème sombre, accès, roadmap, lecture, examens, corrections, révisions, quiz, tableau de bord, administration) : ces références montrent la charte v1 ; les captures v2 ne seront figées (E2E_UPDATE_SCREENSHOTS=1) qu'après acceptation des stories."
+  ]
 }

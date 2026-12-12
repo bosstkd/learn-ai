@@ -4,7 +4,7 @@
 // Lancement : node --test deploy-tests/*.test.mjs
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -482,7 +482,7 @@ print(json.dumps(out))
 // Story #123 : captures de référence comparées EN CI : jeu de références propre à chaque environnement de rendu
 // (e2e/capturePolicy.mjs, sans dépendance), mode strict en CI, réenregistrement à la demande.
 describe('captures de référence par environnement (story #123)', async () => {
-  const { captureAction, missingReferenceMessage, referenceSegments, renderingMismatchMessage, screenshotSet, DEFAULT_SET } = await import('../e2e/capturePolicy.mjs')
+  const { captureAction, missingReferenceMessage, pendingAcceptance, referenceSegments, renderingMismatchMessage, screenshotSet, DEFAULT_SET } = await import('../e2e/capturePolicy.mjs')
   const { parse } = await import('yaml')
   const local = { browser: '143.0.7499.4', fonts: [241.47, 269.72, 1] }
   const ci = { browser: '143.0.7499.4', fonts: [238.1, 270.5, 1] }
@@ -527,6 +527,20 @@ describe('captures de référence par environnement (story #123)', async () => {
     assert.match(captures, /action === 'record-and-fail'\) throw new Error\(missingReferenceMessage/, 'story #124 : capture absente en CI => échec')
     assert.match(read('e2e/playwright.config.mjs'), /snapshotPathTemplate: '\{testDir\}\/__screenshots__\/\{arg\}\{ext\}'/)
     assert.ok(JSON.parse(read('e2e/tests/__screenshots__/charter/rendering.json')).browser, 'jeu local présent')
+  })
+
+  test('story #159 : le jeu local de la charte v2 est FIGÉ (plus de marque pendingAcceptance) et complet', () => {
+    const rendering = JSON.parse(read('e2e/tests/__screenshots__/charter/rendering.json'))
+    assert.equal(pendingAcceptance(rendering), null, 'captures v2 réenregistrées, relues et committées : comparées à chaque passage')
+    assert.equal(captureAction({ referenceExists: true, recorded: rendering, current: { ...rendering } }), 'compare')
+    const screens = [...read('e2e/tests/charter.spec.mjs').matchAll(/checkScreen\(page, testInfo, '([a-z-]+)'/g)].map((m) => m[1])
+    assert.ok(screens.length >= 11, `écrans de la charte : ${screens}`)
+    const files = new Set(readdirSync(join(ROOT, 'e2e/tests/__screenshots__/charter')))
+    for (const screen of screens) {
+      for (const lang of ['en', 'fr']) {
+        for (const project of ['desktop', 'mobile']) assert.ok(files.has(`${screen}-${lang}-${project}.png`), `${screen}-${lang}-${project}.png`)
+      }
+    }
   })
 
   test('CI : jeu « ci », mode strict, système figé, réenregistrement manuel et artefact du jeu', () => {

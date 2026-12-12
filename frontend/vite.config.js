@@ -69,5 +69,10 @@ export default defineConfig(({ command }) => ({
     include: ['tests/**/*.test.js'],
     // Cookie CSRF déjà posé (comme après la première réponse de l'API) : pas d'appel GET /api/auth/csrf imprévu.
     setupFiles: ['tests/setup.js'],
+    // Story #159 : marge pour une machine saturée (CI, devpilot-verify en parallèle de Maven) : le test le plus lent
+    // mesuré au calme prend ~1 s une fois les écrans préchauffés (tests/warmUp.js) ; 5 s par défaut ne laissaient
+    // pas assez de marge. Vérifié par tests/warmUp.test.js.
+    testTimeout: 15_000,
+    hookTimeout: 30_000
   }
 }))

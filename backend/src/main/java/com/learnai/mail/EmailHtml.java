@@ -29,6 +29,19 @@ public final class EmailHtml {
             "color-code-text", "font-family-base", "font-family-heading", "font-family-mono", "radius-lg",
             "radius-md", "radius-sm");
 
+    /** Largeur du contenu ; Outlook pour Windows (moteur Word) ignore max-width : table fantôme de cette largeur. */
+    public static final int CONTENT_WIDTH = 600;
+    /**
+     * Story #159 : polices imposées à Outlook pour Windows (moteur Word), qui ne parcourt pas la pile de polices et
+     * retombe sur Times New Roman si la première police n'est pas installée ({@code system-ui}, police de titre
+     * auto-hébergée). Polices installées avec Windows/Office ; feuille dans un commentaire conditionnel {@code mso},
+     * invisible des autres clients.
+     */
+    public static final String OUTLOOK_TEXT_FONT = "'Segoe UI', Arial, sans-serif";
+    public static final String OUTLOOK_MONO_FONT = "Consolas, 'Courier New', monospace";
+    /** SEULE classe des emails : blocs de code (police fixe) visés par la feuille Outlook. */
+    public static final String MONO_CLASS = "learnai-mono";
+
     private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"]+");
     /** Code de secours recopié seul sur sa ligne (EmailCode) : un mot long sans espace qui n'est pas un lien. */
     private static final Pattern CODE = Pattern.compile("[A-Za-z0-9_.~-]{16,}");
@@ -78,7 +91,10 @@ public final class EmailHtml {
                 .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
                 .append("<meta name=\"color-scheme\" content=\"light only\">\n")
                 .append("<meta name=\"supported-color-schemes\" content=\"light\">\n")
-                .append("<title>").append(escape(subject)).append("</title>\n</head>\n");
+                .append("<title>").append(escape(subject)).append("</title>\n")
+                .append("<!--[if mso]>\n<style>\nbody, table, td, p, a { font-family: ").append(OUTLOOK_TEXT_FONT)
+                .append(" !important; }\n.").append(MONO_CLASS).append(" { font-family: ").append(OUTLOOK_MONO_FONT)
+                .append(" !important; }\n</style>\n<![endif]-->\n</head>\n");
         html.append("<body style=\"").append(style("margin:0", "padding:0",
                 "background-color:" + token("color-background"), "color:" + token("color-text"),
                 "font-family:" + token("font-family-base"), "font-size:16px", "line-height:1.5")).append("\">\n");
@@ -87,6 +103,9 @@ public final class EmailHtml {
                         "color:" + token("color-text")))
                 .append("\" bgcolor=\"").append(token("color-background")).append("\">\n<tr><td align=\"center\" style=\"")
                 .append(style("padding:24px 12px", "color:" + token("color-text"))).append("\">\n");
+        // Story #159 : table fantôme à largeur fixe pour Outlook pour Windows (max-width ignoré : pleine largeur sinon)
+        html.append("<!--[if mso]>\n<table role=\"presentation\" width=\"").append(CONTENT_WIDTH)
+                .append("\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td>\n<![endif]-->\n");
         html.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"")
                 .append(style("width:100%", "max-width:600px", "border-collapse:separate",
                         "background-color:" + token("color-surface"), "color:" + token("color-text"),
@@ -111,8 +130,9 @@ public final class EmailHtml {
             html.append(paragraphHtml(paragraph)).append('\n');
         }
         html.append("</td></tr>\n</table>\n");
+        html.append("<!--[if mso]>\n</td></tr></table>\n<![endif]-->\n");
         if (footer != null && !footer.isBlank()) {
-            html.append("<p data-email=\"footer\" style=\"").append(style("max-width:600px", "margin:16px auto 0",
+            html.append("<p data-email=\"footer\" style=\"").append(style("max-width:" + CONTENT_WIDTH + "px", "margin:16px auto 0",
                     "color:" + token("color-text-muted"), "background-color:" + token("color-background"),
                     "font-size:13px", "text-align:center")).append("\">").append(escape(footer)).append("</p>\n");
         }
@@ -145,7 +165,7 @@ public final class EmailHtml {
                     "text-decoration:underline") + "\">" + url + "</a></p>";
         }
         if (CODE.matcher(paragraph).matches()) {
-            return "<p style=\"" + style("margin:0 0 16px", "padding:12px 16px",
+            return "<p class=\"" + MONO_CLASS + "\" style=\"" + style("margin:0 0 16px", "padding:12px 16px",
                     "background-color:" + token("color-code-background"), "color:" + token("color-code-text"),
                     "font-family:" + token("font-family-mono"), "font-size:15px",
                     "border-radius:" + token("radius-sm"), "word-break:break-all") + "\">" + escape(paragraph)
