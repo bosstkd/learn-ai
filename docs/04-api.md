@@ -367,6 +367,7 @@ Exemple de réponse (extrait) :
     { "courseId": "python-basics", "courseTitle": "Python Basics", "dueAt": "2026-12-01T10:00:00Z", "lastScorePercent": 100 }
   ],
   "flashcardsDue": 12,
+  "reviewQuizMinCourses": 2,
   "resume": { "courseId": "math-calculus", "courseTitle": "Calculus", "stepId": "mathematics", "section": 3, "sectionsRead": 3, "totalSections": 5 },
   "steps": [
     {
@@ -423,6 +424,7 @@ Exemple de réponse (extrait) :
 - `placementAvailable` : `true` si la roadmap a un questionnaire de positionnement. L'interface n'affiche l'invitation au positionnement que si `placementAvailable` est vrai et que `placement` et `placementSkippedAt` sont tous deux `null`.
 - `reviews` : révisions espacées dues maintenant (examens de cours validés de cette roadmap à repasser, voir `GET /api/exams/{courseId}/attempts`), de la plus ancienne échéance à la plus récente ; `[]` si aucune.
 - `flashcardsDue` : nombre de flashcards des cours validés de cette roadmap à réviser aujourd'hui (voir `GET /api/reviews/due`) ; 0 si aucune.
+- `reviewQuizMinCourses` : nombre de cours validés exigé pour ouvrir le quiz de révision mixte (`GET /api/reviews/quiz`) ; l'interface s'en sert pour activer ou griser le bouton du quiz (valeur unique du serveur, jamais recopiée côté écran).
 - `lastSection` (cours) : dernière section ouverte par l'apprenant (`PUT /api/progress/{courseId}`), `null` si le cours n'a jamais été ouvert ; `sectionsRead` / `totalSections` : sections lues (comptées dans la liste unique des sections lues, parmi les sections actuelles du cours) / nombre de sections actuel du cours (0 / 0 si jamais ouvert).
 - `resume` : cours à reprendre (bouton « Continue » du tableau de bord) = cours non validé et non verrouillé de cette roadmap dont une section a été ouverte le plus récemment, avec cette section (`section`) ; `null` si aucun.
 
@@ -1050,7 +1052,7 @@ Une carte a UN identifiant quelle que soit la langue : seuls ses textes changent
 
 ## GET /api/reviews/quiz
 
-Quiz de révision MIXTE : questions des banques d'examen des cours validés de la roadmap (`roadmapId` facultatif, défaut = roadmap par défaut) ; il faut AU MOINS 2 cours validés (avec examen). Tirage PONDÉRÉ : poids d'un cours = 10 + (100 - score), score = moyenne de ses tentatives d'examen (80 sans tentative, cours validé par le positionnement) ; chaque cours reçoit au moins une question (si le nombre le permet), le reste est réparti proportionnellement aux poids (méthode de Sainte-Laguë, dans la limite de la banque) ; les questions de chaque cours sont réparties régulièrement sur le quiz (entrelacement), questions et options mélangées. Exemple : moyenne 60 contre 100 => 8 questions contre 2. Paramètre `count` facultatif (défaut 10, borné à 1..20). Le quiz ne compte ni pour les examens ni pour la répétition espacée et ne change jamais le statut d'un cours ; rien n'est écrit au tirage. `courses` = un thème par cours tiré (`examScorePercent` null = aucune tentative, `questions` = nombre de questions) ; `reviewThresholdPercent` (60) = seuil STRICT sous lequel l'écran signale un thème à retravailler (bilan calculé par l'écran d'après les corrections). Textes (énoncés, options, titres des cours) dans la langue résolue, repli anglais noté dans `localization.fallbackFields` (`question:<id>.*`, `course:<id>.title`) ; deux questions de même identifiant (dans deux cours) ne sont jamais tirées ensemble. Cookie de session requis.
+Quiz de révision MIXTE : questions des banques d'examen des cours validés de la roadmap (`roadmapId` facultatif, défaut = roadmap par défaut) ; il faut AU MOINS 2 cours validés (avec examen). Tirage PONDÉRÉ : poids d'un cours = 10 + (100 - score), score = moyenne de ses tentatives d'examen (80 sans tentative, cours validé par le positionnement) combinée à ses 10 dernières réponses au quiz mixte (score d'examen compté comme 5 réponses : arrondi de (examen x 5 + 100 x bonnes réponses) / (5 + réponses) ; sans réponse au quiz = score d'examen) ; chaque cours reçoit au moins une question (si le nombre le permet), le reste est réparti proportionnellement aux poids (méthode de Sainte-Laguë, dans la limite de la banque) ; les questions de chaque cours sont réparties régulièrement sur le quiz (entrelacement), questions et options mélangées. Exemple : moyenne 60 contre 100 => 8 questions contre 2. Paramètre `count` facultatif (défaut 10, borné à 1..20). Le quiz ne compte ni pour les examens ni pour la répétition espacée et ne change jamais le statut d'un cours ; rien n'est écrit au tirage. `courses` = un thème par cours tiré (`examScorePercent` null = aucune tentative, `questions` = nombre de questions, `quizScorePercent` = taux de réussite des `quizAnswers` dernières réponses au quiz (null si aucune), `weightingScorePercent` = score retenu pour la pondération) ; `reviewThresholdPercent` (60) = seuil STRICT sous lequel l'écran signale un thème à retravailler (bilan calculé par l'écran d'après les corrections). Textes (énoncés, options, titres des cours) dans la langue résolue, repli anglais noté dans `localization.fallbackFields` (`question:<id>.*`, `course:<id>.title`) ; deux questions de même identifiant (dans deux cours) ne sont jamais tirées ensemble. Cookie de session requis.
 
 ```json
 {
@@ -1062,8 +1064,8 @@ Quiz de révision MIXTE : questions des banques d'examen des cours validés de l
       "question": { "id": "types", "prompt": "…", "options": [{ "id": "a", "label": "…" }], "type": "CHOICE", "maxAnswerLength": null } }
   ],
   "courses": [
-    { "courseId": "python-basics", "courseTitle": "Python Basics", "examScorePercent": 60, "questions": 8 },
-    { "courseId": "python-data-structures", "courseTitle": "Python Data Structures", "examScorePercent": 100, "questions": 2 }
+    { "courseId": "python-basics", "courseTitle": "Python Basics", "examScorePercent": 60, "questions": 8, "quizScorePercent": null, "quizAnswers": 0, "weightingScorePercent": 60 },
+    { "courseId": "python-data-structures", "courseTitle": "Python Data Structures", "examScorePercent": 100, "questions": 2, "quizScorePercent": null, "quizAnswers": 0, "weightingScorePercent": 100 }
   ],
   "minValidatedCourses": 2,
   "reviewThresholdPercent": 60,
@@ -1084,7 +1086,7 @@ Textes des questions `ids` (identifiants `courseId:questionId` séparés par des
 
 ## POST /api/reviews/quiz/answers
 
-Corrige UNE question du quiz mixte. Corps : `{ "questionId": "python-basics:types", "answer": "a" }` (identifiant d'option, `true`/`false`, ou texte de 200 caractères au plus pour une réponse courte, acceptée dans les deux langues, accents et casse ignorés). `"reread": true` = même réponse corrigée à nouveau pour relire la correction dans une autre langue (rien écrit). Sinon, seule écriture : le jour d'apprentissage (série du tableau de bord). Cookie de session et jeton CSRF requis.
+Corrige UNE question du quiz mixte. Corps : `{ "questionId": "python-basics:types", "answer": "a" }` (identifiant d'option, `true`/`false`, ou texte de 200 caractères au plus pour une réponse courte, acceptée dans les deux langues, accents et casse ignorés). `"reread": true` = même réponse corrigée à nouveau pour relire la correction dans une autre langue (rien écrit). Sinon, deux écritures : le jour d'apprentissage (série du tableau de bord) et le résultat (juste/faux) parmi les 10 dernières réponses du cours au quiz mixte (collection `review_quiz_scores`, `_id` = `userId|courseId`, utilisée seulement pour pondérer les tirages suivants ; une écriture en échec n'empêche pas la correction). Cookie de session et jeton CSRF requis.
 
 | Code | Cas | Corps |
 |---|---|---|

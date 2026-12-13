@@ -69,6 +69,7 @@ class ReviewQuizIntegrationTest extends SharedContextIntegrationTest {
         users.deleteAll();
         progress.deleteAll();
         mongo.remove(new Query(), "learning_days");
+        mongo.remove(new Query(), ReviewQuizScores.COLLECTION);
         var registered = Accounts.register(mvc, mailer, "mixed-quiz@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
         session = Sessions.cookie(Sessions.token(registered));
@@ -247,5 +248,60 @@ class ReviewQuizIntegrationTest extends SharedContextIntegrationTest {
         assertThat(json.readTree(invalid).at("/fieldCodes/answer").asText()).isEqualTo("RECALL_ANSWER_REQUIRED");
         mvc.perform(post("/api/reviews/quiz/answers").cookie(session).contentType(MediaType.APPLICATION_JSON)
                 .content("{}")).andExpect(status().isBadRequest());
+    }
+
+    private void answerTimes(String course, boolean right, int times, boolean reread) throws Exception {
+        ExamDefinition.Question q = bank.find(course).orElseThrow().questions().stream()
+                .filter(x -> !x.isShortAnswer()).findFirst().orElseThrow();
+        String given = right ? q.correctOptionId()
+                : q.options().stream().map(ExamDefinition.Option::id).filter(o -> !o.equals(q.correctOptionId()))
+                        .findFirst().orElseThrow();
+        for (int i = 0; i < times; i++) {
+            Map<String, Object> body = new java.util.HashMap<>(Map.of("questionId", course + ":" + q.id(),
+                    "answer", given));
+            if (reread) {
+                body.put("reread", true);
+            }
+            read(post("/api/reviews/quiz/answers").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(body)));
+        }
+    }
+
+    @Test
+    void storyOneSixtyThreeTheMinimumOfCoursesIsSentByTheRoadmapItself() throws Exception {
+        JsonNode roadmap = read(get("/api/roadmap"));
+        assertThat(roadmap.get("reviewQuizMinCourses").asInt()).isEqualTo(ReviewQuizPlan.MIN_VALIDATED_COURSES);
+    }
+
+    @Test
+    void storyOneSixtyThreeQuizAnswersAreStoredAndWeighTheNextDraw() throws Exception {
+        validate(OOP, DATA);
+        // sans tentative d'examen, les deux cours partent à égalité (score par défaut)
+        answerTimes(DATA, false, ReviewQuizScores.RECENT_ANSWERS + 2, false);
+        answerTimes(OOP, true, ReviewQuizScores.RECENT_ANSWERS, false);
+        // une correction relue (changement de langue) n'est pas une nouvelle réponse
+        answerTimes(OOP, false, 3, true);
+
+        ReviewQuizScore data = mongo.findById(ReviewQuizScore.key(userId, DATA), ReviewQuizScore.class);
+        assertThat(data).isNotNull();
+        assertThat(data.answered()).isEqualTo(ReviewQuizScores.RECENT_ANSWERS);
+        assertThat(data.correct()).isZero();
+        ReviewQuizScore oop = mongo.findById(ReviewQuizScore.key(userId, OOP), ReviewQuizScore.class);
+        assertThat(oop.answered()).isEqualTo(ReviewQuizScores.RECENT_ANSWERS);
+        assertThat(oop.correct()).isEqualTo(ReviewQuizScores.RECENT_ANSWERS);
+
+        JsonNode quiz = read(get("/api/reviews/quiz"));
+        Map<String, Integer> perCourse = new java.util.HashMap<>();
+        quiz.get("questions").forEach(q -> perCourse.merge(q.get("courseId").asText(), 1, Integer::sum));
+        // DATA : (80 x 5 + 0) / 15 = 27 (poids 93) ; OOP : (80 x 5 + 1000) / 15 = 93 (poids 27) => 8 contre 2
+        assertThat(perCourse).containsEntry(DATA, 8).containsEntry(OOP, 2);
+        Map<String, JsonNode> themes = new java.util.HashMap<>();
+        quiz.get("courses").forEach(t -> themes.put(t.get("courseId").asText(), t));
+        assertThat(themes.get(DATA).get("examScorePercent").isNull()).isTrue();
+        assertThat(themes.get(DATA).get("quizAnswers").asInt()).isEqualTo(ReviewQuizScores.RECENT_ANSWERS);
+        assertThat(themes.get(DATA).get("quizScorePercent").asInt()).isZero();
+        assertThat(themes.get(DATA).get("weightingScorePercent").asInt()).isEqualTo(27);
+        assertThat(themes.get(OOP).get("quizScorePercent").asInt()).isEqualTo(100);
+        assertThat(themes.get(OOP).get("weightingScorePercent").asInt()).isEqualTo(93);
     }
 }

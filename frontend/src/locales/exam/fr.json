@@ -104,7 +104,7 @@
   "reviewQuiz.themes.ok": "Acquis",
   "reviewQuiz.themes.reread": "Relire les points clés",
   "reviewQuiz.themes.allGood": "Tous les thèmes de ce quiz sont acquis : bravo.",
-  "reviewQuiz.themes.weighting": "Les cours où vos scores d'examen sont les plus faibles reçoivent plus de questions. Ce quiz ne change jamais le statut d'un cours.",
+  "reviewQuiz.themes.weighting": "Les cours où vos scores d'examen sont les plus faibles et où vous vous êtes le plus trompé dans ce quiz reçoivent plus de questions. Ce quiz ne change jamais le statut d'un cours.",
   "reviews.newLater.one": "{count} nouvelle carte de plus rejoindra vos révisions dans les prochains jours (au plus {limit} nouvelles cartes par jour).",
   "reviews.newLater.other": "{count} nouvelles cartes de plus rejoindront vos révisions dans les prochains jours (au plus {limit} nouvelles cartes par jour).",
   "reviews.estimate.one": "{count} carte à réviser : environ {minutes} min.",

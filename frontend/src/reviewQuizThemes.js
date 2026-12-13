@@ -1,14 +1,26 @@
 // Story #65 (pur) : quiz de révision mixte : condition d'ouverture et résultat PAR THÈME (un thème = un cours).
 // Le quiz ne stocke rien côté serveur : le bilan est calculé ici d'après les corrections reçues.
 
-/** Cours validés exigés pour ouvrir le quiz (= ReviewQuizPlan.MIN_VALIDATED_COURSES côté serveur). */
-export const MIN_QUIZ_COURSES = 2
 /** Seuil par défaut (= ReviewQuizPlan.REVIEW_THRESHOLD_PERCENT) si la réponse du serveur ne le donne pas. */
 export const DEFAULT_REVIEW_THRESHOLD_PERCENT = 60
 
-/** Le quiz est-il ouvert avec `validated` cours validés ? */
-export function quizUnlockedFor(validated) {
-  return Number(validated) >= MIN_QUIZ_COURSES
+/**
+ * Story #163 : nombre de cours validés exigé pour ouvrir le quiz, lu dans la réponse de la roadmap
+ * (`reviewQuizMinCourses`, valeur UNIQUE du serveur : aucune copie ici) ; null s'il est absent ou invalide.
+ */
+export function quizMinCourses(roadmap) {
+  const min = Number(roadmap?.reviewQuizMinCourses)
+  return Number.isInteger(min) && min > 0 ? min : null
+}
+
+/**
+ * Le quiz est-il ouvert avec `validated` cours validés et le seuil `min` du serveur ? Seuil inconnu (ancien serveur) :
+ * ouvert dès un cours validé, le serveur tranche (404 REVIEW_QUIZ_EMPTY avec le seuil en paramètre).
+ */
+export function quizUnlockedFor(validated, min) {
+  const count = Number(validated)
+  if (!Number.isFinite(count)) return false
+  return min == null ? count > 0 : count >= min
 }
 
 /**

@@ -6,7 +6,7 @@ import { flushPromises } from '@vue/test-utils'
 import { jsonResponse, loginAs, mountAt, sampleRoadmap, settle } from './helpers'
 import { CONTENT_LANGUAGE_HEADER } from '../src/services/api'
 import { quizIds, quizScore, withQuizTexts } from '../src/reviewQuizLanguage'
-import { MIN_QUIZ_COURSES, quizThemes, quizUnlockedFor } from '../src/reviewQuizThemes'
+import { quizMinCourses, quizThemes, quizUnlockedFor } from '../src/reviewQuizThemes'
 import { setLocale } from '../src/i18n'
 
 const TEXTS = {
@@ -39,12 +39,12 @@ function resultIn(lang, body) {
   }
 }
 
-function serve(fetchMock, { empty = false } = {}) {
+function serve(fetchMock, { empty = false, min } = {}) {
   fetchMock.mockImplementation((url, options = {}) => {
     const lang = languageOf(options)
     if (url === '/api/me/locale') return jsonResponse(200, { id: 'u1', email: 'ada@example.com', locale: JSON.parse(options.body).locale })
     if (url === '/api/reviews/quiz') {
-      if (empty) return jsonResponse(404, { code: 'REVIEW_QUIZ_EMPTY', message: 'x', errors: {} })
+      if (empty) return jsonResponse(404, { code: 'REVIEW_QUIZ_EMPTY', message: 'x', errors: {}, ...(min ? { params: { min } } : {}) })
       return jsonResponse(200, { roadmapId: 'ai-engineer', validatedCourses: 2, countsTowardsExam: false, questions: questionsIn(lang), localization: report(lang) })
     }
     if (url.startsWith('/api/reviews/quiz/questions?')) {
@@ -92,12 +92,20 @@ describe('reviewQuizLanguage (pure)', () => {
 describe('reviewQuizThemes (pure, story #65)', () => {
   const q = (courseId, n, title = courseId) => ({ id: `${courseId}:${n}`, courseId, courseTitle: title })
 
-  it('opens the quiz from two validated courses only', () => {
-    expect(MIN_QUIZ_COURSES).toBe(2)
-    expect(quizUnlockedFor(0)).toBe(false)
-    expect(quizUnlockedFor(1)).toBe(false)
-    expect(quizUnlockedFor(2)).toBe(true)
-    expect(quizUnlockedFor(undefined)).toBe(false)
+  it('opens the quiz from the threshold sent by the server (story #163: no copy on the screen side)', () => {
+    expect(quizMinCourses({ reviewQuizMinCourses: 2 })).toBe(2)
+    expect(quizMinCourses({ reviewQuizMinCourses: 4 })).toBe(4)
+    expect(quizMinCourses({})).toBeNull()
+    expect(quizMinCourses(null)).toBeNull()
+    expect(quizMinCourses({ reviewQuizMinCourses: 0 })).toBeNull()
+    expect(quizUnlockedFor(0, 2)).toBe(false)
+    expect(quizUnlockedFor(1, 2)).toBe(false)
+    expect(quizUnlockedFor(2, 2)).toBe(true)
+    expect(quizUnlockedFor(2, 3)).toBe(false)
+    expect(quizUnlockedFor(undefined, 2)).toBe(false)
+    // seuil inconnu : ouvert dès un cours validé, le serveur tranche
+    expect(quizUnlockedFor(1, null)).toBe(true)
+    expect(quizUnlockedFor(0, null)).toBe(false)
   })
 
   it('scores each topic and lists the ones to work on first, weakest first', () => {
@@ -171,10 +179,22 @@ describe('ReviewQuizView', () => {
   })
 
   it('explains that a course must be validated first when there is no quiz', async () => {
-    serve(fetchMock, { empty: true })
+    serve(fetchMock, { empty: true, min: 2 })
     const { wrapper } = await open()
     expect(wrapper.get('[data-test="quiz-empty"]').text()).toContain('validate at least 2 courses')
     expect(wrapper.find('[data-test="quiz-error"]').exists()).toBe(false)
+  })
+
+  it('shows the threshold sent with the 404, never a copy of it (story #163)', async () => {
+    serve(fetchMock, { empty: true, min: 3 })
+    let { wrapper } = await open()
+    expect(wrapper.get('[data-test="quiz-empty"]').text()).toContain('validate at least 3 courses')
+    mounted.splice(0).forEach((w) => w.unmount())
+
+    // sans paramètre : message traduit du code (errors.REVIEW_QUIZ_EMPTY sans seuil connu => repli) ou seuil de la roadmap
+    serve(fetchMock, { empty: true });
+    ({ wrapper } = await open())
+    expect(wrapper.get('[data-test="quiz-empty"]').text()).not.toBe('')
   })
 
   it('serves the questions in the displayed language and switching language keeps the answers', async () => {

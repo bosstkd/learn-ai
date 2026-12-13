@@ -14,11 +14,13 @@ export class ApiError extends Error {
    * unreadSections : 403 « examen avant la fin de la lecture », [{order, title}] (sinon []) ;
    * retryAvailableAt : 429 « examen repassé trop tôt après un échec », date ISO de fin du délai (sinon null) ;
    * code : code stable renvoyé par l'API (story #117, ex. EXAM_NOT_FOUND ; null sans réponse du serveur) ;
-   * serverMessage : message anglais de secours du serveur (journalisation ; jamais affiché s'il y a un code).
+   * serverMessage : message anglais de secours du serveur (journalisation ; jamais affiché s'il y a un code) ;
+   * params : paramètres du message (story #163, ex. {min} de REVIEW_QUIZ_EMPTY ; {} sinon).
    */
   constructor(status, message, fieldErrors = {}, missingPrerequisites = [], unreadSections = [], retryAvailableAt = null,
-    code = null, serverMessage = null) {
+    code = null, serverMessage = null, params = {}) {
     super(message)
+    this.params = params
     this.code = code
     this.serverMessage = serverMessage
     this.retryAvailableAt = retryAvailableAt
@@ -153,7 +155,8 @@ export async function request(path, options = {}) {
       Array.isArray(data?.unreadSections) ? data.unreadSections : [],
       typeof data?.retryAvailableAt === 'string' ? data.retryAvailableAt : null,
       typeof data?.code === 'string' ? data.code : null,
-      typeof data?.message === 'string' ? data.message : null
+      typeof data?.message === 'string' ? data.message : null,
+      data?.params && typeof data.params === 'object' ? data.params : {}
     )
   }
   return data

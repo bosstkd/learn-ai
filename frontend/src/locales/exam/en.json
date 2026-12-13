@@ -104,7 +104,7 @@
   "reviewQuiz.themes.ok": "Solid",
   "reviewQuiz.themes.reread": "Reread the key takeaways",
   "reviewQuiz.themes.allGood": "Every topic of this quiz is solid: well done.",
-  "reviewQuiz.themes.weighting": "The courses with your lowest exam scores get more questions. This quiz never changes the status of a course.",
+  "reviewQuiz.themes.weighting": "The courses with your lowest exam scores and your latest wrong answers in this quiz get more questions. This quiz never changes the status of a course.",
   "reviews.newLater.one": "{count} more new card will join your reviews in the next days (at most {limit} new cards a day).",
   "reviews.newLater.other": "{count} more new cards will join your reviews in the next days (at most {limit} new cards a day).",
   "reviews.estimate.one": "{count} card to review: about {minutes} min.",

@@ -11,7 +11,7 @@
     <p v-if="loading" data-test="quiz-loading">{{ t('reviewQuiz.loading') }}</p>
 
     <UiCard v-else-if="empty" tone="primary" data-test="quiz-empty">
-      <EmptyState>{{ t('reviewQuiz.empty', { min: MIN_QUIZ_COURSES }) }}</EmptyState>
+      <EmptyState>{{ emptyMin == null ? emptyMessage : t('reviewQuiz.empty', { min: emptyMin }) }}</EmptyState>
       <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
     </UiCard>
 
@@ -79,12 +79,15 @@ import { formatPercent, t } from '../i18n'
 import '../examMessages'
 import { contentLang, watchContentLanguage } from '../contentLanguage'
 import { quizIds, quizScore, withQuizTexts } from '../reviewQuizLanguage'
-import { DEFAULT_REVIEW_THRESHOLD_PERCENT, MIN_QUIZ_COURSES, quizThemes } from '../reviewQuizThemes'
+import { DEFAULT_REVIEW_THRESHOLD_PERCENT, quizMinCourses, quizThemes } from '../reviewQuizThemes'
 
 const roadmapStore = useRoadmapStore()
 const quiz = ref(null)
 const loading = ref(true)
 const empty = ref(false)
+// Story #163 : seuil du 404 REVIEW_QUIZ_EMPTY (params.min), sinon celui de la roadmap ; inconnu => message du serveur.
+const emptyMin = ref(null)
+const emptyMessage = ref('')
 const error = ref(null)
 // résultats par identifiant de quiz (courseId:questionId) et réponses données (pour relire la correction)
 const results = ref({})
@@ -112,7 +115,12 @@ async function load() {
     quiz.value = await api.getReviewQuiz(roadmapStore.roadmapId || undefined)
   } catch (e) {
     quiz.value = null
-    if (e.code === 'REVIEW_QUIZ_EMPTY') empty.value = true
+    if (e.code === 'REVIEW_QUIZ_EMPTY') {
+      empty.value = true
+      const min = Number(e.params?.min)
+      emptyMin.value = Number.isInteger(min) && min > 0 ? min : quizMinCourses(roadmapStore.roadmap)
+      emptyMessage.value = e.message
+    }
     else if (e.status !== 401) error.value = e.message
   } finally {
     loading.value = false

@@ -33,7 +33,9 @@ import org.springframework.stereotype.Service;
  * Story #65 : ouvert à partir de {@link ReviewQuizPlan#MIN_VALIDATED_COURSES} cours validés ; tirage PONDÉRÉ par la
  * moyenne des tentatives d'examen de chaque cours ({@link ExamStatistics#byCourse}, 1 agrégation ; sans tentative =
  * {@link ExamService#PASS_THRESHOLD_PERCENT}) : les cours aux scores les plus faibles fournissent plus de questions.
- * Aucune écriture de progression : le statut des cours ne change jamais.
+ * Story #163 : chaque réponse (hors {@code reread}) est aussi notée dans {@link ReviewQuizScores} (dernières réponses
+ * par cours) et combinée au score d'examen ({@link ReviewQuizPlan#weightingScore}) : un cours raté au quiz revient
+ * plus souvent même si son examen était bon. Aucune écriture de progression : le statut des cours ne change jamais.
  */
 @Service
 public class ReviewQuizService {
@@ -45,20 +47,22 @@ public class ReviewQuizService {
     private final ExamBank bank;
     private final LearningActivity activity;
     private final ExamStatistics statistics;
+    private final ReviewQuizScores scores;
     private final RandomGenerator random;
 
     @Autowired
     public ReviewQuizService(RoadmapService roadmaps, ExamBank bank, LearningActivity activity,
-                             ExamStatistics statistics) {
-        this(roadmaps, bank, activity, statistics, new Random());
+                             ExamStatistics statistics, ReviewQuizScores scores) {
+        this(roadmaps, bank, activity, statistics, scores, new Random());
     }
 
     ReviewQuizService(RoadmapService roadmaps, ExamBank bank, LearningActivity activity, ExamStatistics statistics,
-                      RandomGenerator random) {
+                      ReviewQuizScores scores, RandomGenerator random) {
         this.roadmaps = roadmaps;
         this.bank = bank;
         this.activity = activity;
         this.statistics = statistics;
+        this.scores = scores;
         this.random = random;
     }
 
@@ -81,9 +85,13 @@ public class ReviewQuizService {
         Map<String, Integer> examScores = new HashMap<>();
         statistics.byCourse(userId, banks.keySet()).stream().filter(c -> c.attempts() > 0)
                 .forEach(c -> examScores.put(c.courseId(), c.averageScorePercent()));
+        Map<String, ReviewQuizScore> quizScores = scores.of(userId, banks.keySet());
         Map<String, Integer> weightedScores = new HashMap<>();
-        banks.keySet().forEach(c -> weightedScores.put(c,
-                examScores.getOrDefault(c, ExamService.PASS_THRESHOLD_PERCENT)));
+        banks.keySet().forEach(c -> {
+            ReviewQuizScore s = quizScores.get(c);
+            weightedScores.put(c, ReviewQuizPlan.weightingScore(examScores.get(c), ExamService.PASS_THRESHOLD_PERCENT,
+                    s == null ? 0 : s.correct(), s == null ? 0 : s.answered()));
+        });
         int wanted = count == null ? DEFAULT_QUESTIONS : Math.max(1, Math.min(MAX_QUESTIONS, count));
         List<ReviewQuizPlan.Pick> picks = ReviewQuizPlan.draw(banks, weightedScores, wanted, random);
         List<ReviewQuiz.QuizQuestion> questions = picks.stream()
@@ -92,7 +100,8 @@ public class ReviewQuizService {
         Map<String, Integer> perCourse = new LinkedHashMap<>();
         picks.forEach(p -> perCourse.merge(p.courseId(), 1, Integer::sum));
         List<ReviewQuiz.Theme> themes = validated.stream().filter(perCourse::containsKey)
-                .map(c -> new ReviewQuiz.Theme(c, courseTitle(roadmap, c), examScores.get(c), perCourse.get(c)))
+                .map(c -> theme(c, courseTitle(roadmap, c), examScores.get(c), perCourse.get(c), quizScores.get(c),
+                        weightedScores.get(c)))
                 .toList();
         return new ReviewQuiz(id, validated.size(), questions, false, themes, ReviewQuizPlan.MIN_VALIDATED_COURSES,
                 ReviewQuizPlan.REVIEW_THRESHOLD_PERCENT);
@@ -136,9 +145,18 @@ public class ReviewQuizService {
         boolean correct = q.accepts(given);
         if (!request.isReread()) {
             activity.record(userId, ActivityKind.REVIEW_QUIZ_ANSWER);
+            scores.record(userId, key[0], correct);
         }
         return new ReviewQuizResult(request.questionId(), key[0], q.id(), given, correct, q.expectedAnswer(),
                 q.servedExpectedLabel(), q.servedExplanation(), q.section());
+    }
+
+    private static ReviewQuiz.Theme theme(String courseId, String title, Integer examScore, int questions,
+                                          ReviewQuizScore quiz, int weighting) {
+        Integer quizPercent = quiz == null || quiz.answered() == 0 ? null
+                : (int) Math.round(quiz.correct() * 100.0 / quiz.answered());
+        return new ReviewQuiz.Theme(courseId, title, examScore, questions, quizPercent,
+                quiz == null ? 0 : quiz.answered(), weighting);
     }
 
     private Optional<Question> question(String courseId, String questionId) {

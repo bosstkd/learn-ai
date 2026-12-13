@@ -130,4 +130,29 @@ class ReviewQuizPlanTest {
         }
         assertThat(ReviewQuizPlan.draw(banks, Map.of(), 10, new Random(1))).hasSize(4);
     }
+
+    @Test
+    void storyOneSixtyThreeQuizAnswersAreCombinedWithTheExamScore() {
+        // sans réponse au quiz : score d'examen, ou score par défaut
+        assertThat(ReviewQuizPlan.weightingScore(60, 80, 0, 0)).isEqualTo(60);
+        assertThat(ReviewQuizPlan.weightingScore(null, 80, 0, 0)).isEqualTo(80);
+        // examen compté comme 5 réponses : (100 x 5 + 0) / 15 = 33
+        assertThat(ReviewQuizPlan.weightingScore(100, 80, 0, 10)).isEqualTo(33);
+        // (40 x 5 + 100 x 10) / 15 = 80
+        assertThat(ReviewQuizPlan.weightingScore(40, 80, 10, 10)).isEqualTo(80);
+        // (80 x 5 + 100 x 1) / 6 = 83,3
+        assertThat(ReviewQuizPlan.weightingScore(null, 80, 1, 1)).isEqualTo(83);
+        // bornes : plus de justes que de réponses, valeurs négatives, score hors 0..100
+        assertThat(ReviewQuizPlan.weightingScore(150, 80, 20, 5)).isEqualTo(100);
+        assertThat(ReviewQuizPlan.weightingScore(-10, 80, -3, 5)).isZero();
+        // un cours bien réussi à l'examen mais raté au quiz pèse plus qu'un cours moyen à l'examen réussi au quiz
+        assertThat(ReviewQuizPlan.weight(ReviewQuizPlan.weightingScore(100, 80, 0, 10)))
+                .isGreaterThan(ReviewQuizPlan.weight(ReviewQuizPlan.weightingScore(60, 80, 10, 10)));
+    }
+
+    @Test
+    void storyOneSixtyThreeTheMinimumIsTheOneSentByTheRoadmap() {
+        assertThat(ReviewQuizPlan.MIN_VALIDATED_COURSES)
+                .isEqualTo(com.learnai.roadmap.RoadmapResponse.REVIEW_QUIZ_MIN_COURSES).isEqualTo(2);
+    }
 }

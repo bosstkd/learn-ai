@@ -1,6 +1,7 @@
 package com.learnai.quiz;
 
 import com.learnai.exam.ExamDefinition.Question;
+import com.learnai.roadmap.RoadmapResponse;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,8 +19,9 @@ import java.util.random.RandomGenerator;
  * Story #65 : règles PURES du quiz de révision mixte.
  * <ul>
  *   <li>ouvert à partir de {@link #MIN_VALIDATED_COURSES} cours validés (avec examen) ;</li>
- *   <li>SÉLECTION PONDÉRÉE : poids d'un cours = {@link #BASE_WEIGHT} + (100 - score) ({@link #weight}), score = moyenne
- *   des tentatives d'examen du cours (sans tentative, validé par le positionnement : {@code defaultScore}) ;</li>
+ *   <li>SÉLECTION PONDÉRÉE : poids d'un cours = {@link #BASE_WEIGHT} + (100 - score) ({@link #weight}), score =
+ *   {@link #weightingScore} : moyenne des tentatives d'examen du cours (sans tentative, validé par le positionnement :
+ *   {@code defaultScore}) combinée aux dernières réponses au quiz mixte (story #163) ;</li>
  *   <li>RÉPARTITION ({@link #allocate}) : chaque cours a au moins une question si le nombre le permet (entrelacement),
  *   le reste par la méthode de Sainte-Laguë (plus forte moyenne {@code poids / (2 x attribuées + 1)}), dans la limite
  *   de la banque ; égalité : score le plus faible, puis identifiant ;</li>
@@ -31,9 +33,15 @@ import java.util.random.RandomGenerator;
  */
 public final class ReviewQuizPlan {
 
-    public static final int MIN_VALIDATED_COURSES = 2;
+    /** Story #163 : valeur UNIQUE, exposée à l'écran par la roadmap ({@code reviewQuizMinCourses}). */
+    public static final int MIN_VALIDATED_COURSES = RoadmapResponse.REVIEW_QUIZ_MIN_COURSES;
     public static final int BASE_WEIGHT = 10;
     public static final int REVIEW_THRESHOLD_PERCENT = 60;
+    /**
+     * Story #163 : poids du score d'examen dans {@link #weightingScore}, exprimé en nombre de réponses au quiz : avec
+     * 10 réponses récentes, le quiz compte pour 2/3 et l'examen pour 1/3.
+     */
+    public static final int EXAM_WEIGHT_IN_ANSWERS = 5;
 
     private ReviewQuizPlan() {
     }
@@ -49,6 +57,24 @@ public final class ReviewQuizPlan {
     /** Poids d'un cours : plus le score est faible, plus il pèse ; jamais nul. */
     public static int weight(int scorePercent) {
         return BASE_WEIGHT + (100 - Math.max(0, Math.min(100, scorePercent)));
+    }
+
+    /**
+     * Story #163 : score retenu pour la pondération = moyenne PONDÉRÉE du score d'examen ({@code examScore}, compté
+     * comme {@link #EXAM_WEIGHT_IN_ANSWERS} réponses ; null = {@code defaultScore}) et des réponses récentes au quiz
+     * mixte ({@code quizCorrect} justes sur {@code quizAnswered}), arrondie, bornée à 0..100. Sans réponse au quiz =
+     * score d'examen.
+     */
+    public static int weightingScore(Integer examScore, int defaultScore, int quizCorrect, int quizAnswered) {
+        int exam = Math.max(0, Math.min(100, examScore == null ? defaultScore : examScore));
+        int answered = Math.max(0, quizAnswered);
+        if (answered == 0) {
+            return exam;
+        }
+        int correct = Math.max(0, Math.min(answered, quizCorrect));
+        long numerator = (long) exam * EXAM_WEIGHT_IN_ANSWERS + 100L * correct;
+        long denominator = EXAM_WEIGHT_IN_ANSWERS + answered;
+        return (int) Math.round((double) numerator / denominator);
     }
 
     /** Nombre de questions par cours (ordre des candidats conservé ; cours à 0 absents). */

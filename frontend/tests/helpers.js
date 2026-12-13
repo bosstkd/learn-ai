@@ -55,6 +55,7 @@ export function sampleRoadmap(overrides = {}) {
     title: 'AI Engineer Roadmap',
     description: 'From Python to production AI.',
     progress: { validatedCourses: 2, totalCourses: 5, percent: 40 },
+    reviewQuizMinCourses: 2,
     steps: [
       {
         id: 'python', order: 1, title: 'Python', description: 'Learn Python.', status: 'VALIDATED',
