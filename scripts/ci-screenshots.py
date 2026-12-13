@@ -16,7 +16,9 @@ IMPORTE cet artefact de façon contrôlée, pour qu'un humain le relise puis le 
                               d'IA ; une capture réimportée ensuite redevient « à relire »
   progress [--sheet FICHE] [--json]
                               story #162 : avancement de la relecture d'après la fiche en cours de remplissage :
-                              cases cochées / total par écran, fiche périmée ou absente ; « ready » = review possible
+                              cases cochées / total par écran, fiche périmée ou absente ; « ready » = review possible ;
+                              story #164 : « reviewed » = registre de relecture à jour pour tout le jeu (no-set |
+                              no-sheet | stale | in-progress | ready | reviewed)
   import --zip FICHIER [--sheet-out FICHE]
                               importe l'artefact téléchargé à la main (page du passage GitHub Actions)
   fetch [--run-id N]          télécharge le dernier artefact (ou celui du passage N) par l'API GitHub : jeton dans
@@ -249,6 +251,9 @@ def show_progress(root, sheet, as_json):
     expected, present, missing, extra, rendering = status(root)
     if missing or extra or not rendering or not present:
         result = {'state': 'no-set', 'ticked': 0, 'total': len(expected), 'screens': {}, 'stale': []}
+    elif not unreviewed(fingerprints(root), read_review(root)):
+        # Story #164 : registre de relecture à jour pour CHAQUE capture => plus rien à faire (à committer).
+        result = {'state': 'reviewed', 'ticked': len(present), 'total': len(present), 'screens': {}, 'stale': []}
     elif not os.path.isfile(sheet):
         result = {'state': 'no-sheet', 'ticked': 0, 'total': len(present), 'screens': {}, 'stale': []}
     else:

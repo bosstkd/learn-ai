@@ -258,6 +258,9 @@ describe('ci-screenshots.py', () => {
       const done = run(b.shots, ['progress'])
       assert.match(done.stdout, /relecture ready \(2\/2/)
       assert.match(done.stdout, /review --sheet/)
+      // Story #164 : relecture inscrite pour tout le jeu => « reviewed » (plus rien à faire, sauf committer)
+      assert.equal(run(b.shots, ['review', '--sheet', sheetFile, '--reviewer', 'Dr Expert']).status, 0)
+      assert.deepEqual(progress(), { state: 'reviewed', ticked: 2, total: 2, screens: {}, stale: [] })
       // un réimport changé rend la fiche périmée
       const changed = { ...valid(), 'charter/login-fr-mobile.png': Buffer.concat([PNG, Buffer.from([7])]) }
       const other = join(b.dir, 'other.md')

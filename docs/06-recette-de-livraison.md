@@ -125,3 +125,15 @@ Certaines vérifications ne peuvent pas être faites par l'outillage du dépôt 
 
 Le nom inscrit pour une relecture humaine ne doit pas mentionner d'outil d'IA : les scripts refusent sinon l'inscription.
 
+### Suivi des trois relectures (traductions, glossaire, jeu CI)
+
+`python3 scripts/human-reviews.py` réunit en un seul tableau les trois relectures humaines outillées par `translation-review.py` et `ci-screenshots.py`, et donne pour chacune la prochaine commande à lancer :
+
+| Action | États possibles | Exemple de commande proposée |
+| --- | --- | --- |
+| `translations` (unités cours, roadmap, positionnement) | `not-started`, `in-progress`, `ready`, `done` | `translation-review.py sheet --pending`, puis `record --ready --kind human --sheet review-sheets/translations` |
+| `glossary` (`glossary:definitions`) | idem | `translation-review.py record glossary:definitions --kind human --sheet …` |
+| `ci-screenshots` (jeu `ci/charter/`) | idem | job e2e `update_screenshots`, `ci-screenshots.py fetch`, puis `review --sheet …` et commit |
+
+`ready` signifie que toutes les cases sont cochées et qu'il ne reste qu'à inscrire la relecture ; `done` que la relecture humaine est inscrite et à jour (pour le jeu CI, `ci-screenshots.py progress` affiche alors `reviewed` ; penser à committer `e2e/tests/__screenshots__/ci/`). Options : `--json`, `--sheets DIR`, `--ci-sheet FICHE`, `--strict` (code 1 s'il reste une relecture : utilisé par `./devpilot-verify.sh` quand `LEARNAI_RELEASE=1`). Le script ne modifie rien ; il est aussi affiché dans le résumé du passage de la CI.
+

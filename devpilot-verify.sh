@@ -67,6 +67,13 @@ else
   # Story #126 : avertit tant que l'artefact e2e-screenshot-references-ci n'est pas relu et committé.
   python3 -I "$ROOT/scripts/ci-screenshots.py" check
 fi
+# Story #164 : tableau unique des relectures humaines restantes (traductions, glossaire, jeu CI) et commande suivante ;
+# --strict (code 1 s'il en reste) seulement pour une diffusion publique.
+if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
+  python3 -I "$ROOT/scripts/human-reviews.py" --strict
+else
+  python3 -I "$ROOT/scripts/human-reviews.py"
+fi
 
 echo "== Bac à sable des exercices de code : notation, délai, sécurité (réseau, fichiers système, processus) =="
 # Story #61 : mêmes tests que dans l'image sandbox (RUN_TESTS=true) + exercices livrés exécutés pour de vrai.
