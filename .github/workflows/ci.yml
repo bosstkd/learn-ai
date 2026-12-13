@@ -184,7 +184,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-report-${{ strategy.job-index }}
-          path: smoke-report.txt
+          # story #161 : + passages réels du bac à sable (uid 1001, isolation) et diagnostic de l'hôte
+          path: |
+            smoke-report.txt
+            sandbox-smoke-report.jsonl
+            sandbox-smoke-report-host.json
 
   # Story #155 : construction RÉELLE des images avec leurs tests (RUN_TESTS=true, sans cache) : tests Java, tests vrai
   # MongoDB dans l'image (mongod de l'image MongoDB), TOUS les tests Vitest (contexte racine), tests du bac à sable ;

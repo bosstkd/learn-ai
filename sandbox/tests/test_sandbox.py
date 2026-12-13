@@ -336,6 +336,47 @@ class IsolationTest(unittest.TestCase):
             import shutil
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_story_161_the_kernel_mode_accepts_landlock_or_the_gvisor_kernel(self):
+        harness = harness_module()
+        gvisor = "Linux version 4.4.0 #1 SMP Sun Jan 10 15:06:54 PST 2016\n"
+        self.assertTrue(harness.gvisor_detected(gvisor))
+        self.assertFalse(harness.gvisor_detected("Linux version 6.8.0-45-generic (buildd@lcy02) #45-Ubuntu SMP"))
+        self.assertFalse(harness.gvisor_detected(None))
+        for mode, isolation, accepted in [
+                ("required", "landlock-v4", True), ("required", "gvisor (none: ENOSYS)", False),
+                ("kernel", "landlock-v6", True), ("kernel", "gvisor (none: ENOSYS)", True),
+                ("kernel", "none: ENOSYS", False), ("auto", "none: ENOSYS", True), ("off", "off", True)]:
+            self.assertEqual(harness.accepted_isolation(mode, isolation), accepted, (mode, isolation))
+        self.assertTrue(sandbox_server.isolation_decision("kernel", "gvisor (none: errno 38)")[0])
+        self.assertTrue(sandbox_server.isolation_decision("kernel", "landlock-v3")[0])
+        start, message = sandbox_server.isolation_decision("kernel", "none: errno 1")
+        self.assertFalse(start)
+        self.assertIn("Landlock or gVisor", message)
+        self.assertFalse(sandbox_server.isolation_decision("required", "gvisor (none: errno 38)")[0])
+
+    def test_story_161_the_isolation_probe_reports_whether_the_server_would_start(self):
+        import contextlib
+        import io
+        original = sandbox_server.probe_isolation
+        try:
+            for measured, mode, code in [("none: errno 1", "required", 2), ("landlock-v6", "required", 0),
+                                         ("gvisor (none: errno 38)", "kernel", 0), ("none: errno 1", "auto", 0)]:
+                sandbox_server.probe_isolation = lambda m=measured, **_: m
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(sandbox_server.main(["--probe-isolation", "--isolation", mode]), code)
+                report = json.loads(out.getvalue())
+                self.assertEqual((report["mode"], report["measured"], report["start"], report["uid"]),
+                                 (mode, measured, code == 0, os.geteuid()))
+        finally:
+            sandbox_server.probe_isolation = original
+        # mesure réelle sur cette machine (Landlock ou non) : une ligne JSON cohérente avec la décision
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = sandbox_server.main(["--probe-isolation", "--isolation", "required"])
+        report = json.loads(out.getvalue())
+        self.assertEqual(code == 0, report["measured"].startswith("landlock"))
+
     def test_landlock_alone_keeps_the_shared_queue_and_the_server_out_of_reach(self):
         import subprocess
         work = tempfile.mkdtemp(prefix="learnai-run-")

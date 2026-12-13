@@ -282,6 +282,11 @@ app:
     # Story #157 : temps d'apprentissage (déjà crédité) dont l'écriture a échoué : gardé en mémoire et réécrit à cet
     # intervalle, dans le jour de l'action.
     retry-interval: ${STUDY_TIME_RETRY_INTERVAL:PT1M}
+  reading:
+    # Story #161 : une section n'est TERMINÉE (série) que si sa fin a été vue ET si le temps de lecture ACTIF
+    # crédité sur elle atteint son nombre de mots lu à cette vitesse de survol (mots/min ; borné à 5..120 s) :
+    # un défilement rapide jusqu'en bas ne suffit plus. 0 = pas de temps minimal.
+    completion-skim-words-per-minute: ${READING_COMPLETION_SKIM_WPM:600}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.

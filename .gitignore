@@ -42,3 +42,6 @@ delivery-reports/
 # Captures des tests navigateur du front (scripts/browser-tests.sh --captures les copie dans docs/captures/)
 frontend/tests-browser/__captures__/
 frontend/tests-browser/__screenshots__/
+
+# Story #161 : rapports du contrôle Docker du bac à sable
+sandbox-smoke-report*.json*

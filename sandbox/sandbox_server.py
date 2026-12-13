@@ -17,7 +17,8 @@ Story #156 : sans `cap_add` (refusé par DevPilot), le serveur ne peut pas chang
 sous l'uid 1001 du serveur. La séparation d'avec la file partagée et les autres exécutions est donc confiée au
 noyau par LANDLOCK (sans privilège) : `CODE_SANDBOX_ISOLATION` = `required` (défaut des compose : le serveur
 refuse de démarrer si Landlock est indisponible, plus rien n'est exécuté), `auto` (exécute quand même, signalé),
-`off`. Au démarrage, une exécution d'essai mesure l'isolation réelle, écrite dans le battement (`isolation`) et
+`off`, et (story #161) `kernel` = Landlock OU noyau gVisor (runtime `runsc` : pas de Landlock, mais le code
+n'atteint que le noyau simulé). Au démarrage, une exécution d'essai mesure l'isolation réelle, écrite dans le battement (`isolation`) et
 dans chaque résultat. Un runtime de conteneur type gVisor (`SANDBOX_RUNTIME=runsc`) s'y ajoute si l'hôte l'a.
 """
 
@@ -47,7 +48,7 @@ HEARTBEAT_MAX_AGE_SECONDS = 10
 JOB_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 UNPRIVILEGED_ID = 65534
 TIMEOUT_MESSAGE = "Time limit exceeded ({seconds} s): the program was stopped."
-ISOLATION_MODES = ("auto", "required", "off")
+ISOLATION_MODES = ("auto", "required", "kernel", "off")
 PROBE_REQUEST = {"code": "x = 1", "tests": [{"name": "probe", "code": "assert x == 1"}], "timeoutSeconds": 5}
 
 
@@ -268,16 +269,34 @@ def isolation_decision(mode, measured):
         return True, "sandbox: Landlock isolation disabled (CODE_SANDBOX_ISOLATION=off)"
     if measured and measured.startswith("landlock"):
         return True, f"sandbox: runs isolated by {measured}"
-    if mode == "required":
-        return False, f"sandbox: Landlock isolation required but unavailable ({measured}): refusing to start"
+    if mode == "kernel" and measured and measured.startswith("gvisor"):
+        return True, f"sandbox: runs isolated by the gVisor kernel ({measured})"
+    if mode in ("required", "kernel"):
+        wanted = "Landlock" if mode == "required" else "Landlock or gVisor"
+        return False, (f"sandbox: {wanted} isolation required but unavailable ({measured}): refusing to start "
+                       "(scripts/sandbox-host-check.py explains why)")
     return True, (f"sandbox: WARNING Landlock isolation unavailable ({measured}): learner code can reach "
                   "the shared queue (CODE_SANDBOX_ISOLATION=auto)")
 
 
 def probe_isolation(python=None, mode="auto"):
     """Exécution d'essai : isolation réellement obtenue par le harnais (ou "none: ...")."""
-    result = run(dict(PROBE_REQUEST), python, "auto" if mode == "required" else mode)
+    result = run(dict(PROBE_REQUEST), python, "auto" if mode in ("required", "kernel") else mode)
     return result.get("isolation") or f"none: probe {result.get('status')}"
+
+
+def probe_report(mode, python=None):
+    """Story #161 : essai d'isolation dans le conteneur (même runtime, profil seccomp, utilisateur que le service) ;
+    une ligne JSON {mode, measured, uid, start, message} ; code 0 si le serveur démarrerait, 2 sinon. Utilisé par
+    scripts/sandbox-host-check.py avant le déploiement : la recette ne démarre jamais un bac à sable qui refuserait."""
+    if mode not in ISOLATION_MODES:
+        print(json.dumps({"mode": mode, "start": False, "message": "unknown isolation mode"}), flush=True)
+        return 2
+    measured = probe_isolation(python=python, mode=mode) if mode != "off" else "off"
+    start, message = isolation_decision(mode, measured)
+    print(json.dumps({"mode": mode, "measured": measured, "uid": os.geteuid(), "start": start,
+                      "message": message}), flush=True)
+    return 0 if start else 2
 
 
 def serve(root, workers=2, stop=None, poll_seconds=0.05, python=None, isolation="auto", measured=None):
@@ -331,13 +350,17 @@ def main(argv=None):
     parser.add_argument("--workers", type=int, default=int(os.environ.get("CODE_SANDBOX_WORKERS", "2")))
     parser.add_argument("--isolation", default=os.environ.get("CODE_SANDBOX_ISOLATION", "auto"))
     parser.add_argument("--healthcheck", action="store_true")
+    parser.add_argument("--probe-isolation", action="store_true",
+                        help="story #161: measure the isolation in THIS container, print JSON, exit 0 if it would start")
     args = parser.parse_args(argv)
     if args.healthcheck:
         return 0 if healthy(args.dir) else 1
+    if args.probe_isolation:
+        return probe_report(args.isolation)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
     if args.isolation not in ISOLATION_MODES:
-        parser.error("--isolation (CODE_SANDBOX_ISOLATION) must be auto, required or off")
+        parser.error("--isolation (CODE_SANDBOX_ISOLATION) must be auto, required, kernel or off")
     if os.geteuid() != 0:
         print(f"sandbox: running without privileges (uid {os.geteuid()}), exercises run with the server's own "
               "user", flush=True)

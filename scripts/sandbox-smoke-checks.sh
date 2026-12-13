@@ -12,7 +12,9 @@
 #
 # Variables : SANDBOX_EXEC (préfixe de commande dans le conteneur sandbox ; vide = local), BACKEND_EXEC (idem
 # backend), SANDBOX_QUEUE (/var/lib/learnai-sandbox), SANDBOX_EXPECTED_UID (1001), SANDBOX_EXPECTED_ISOLATION
-# (landlock | any, défaut landlock), SANDBOX_SMOKE_LABEL (sandbox), SANDBOX_SMOKE_TIMEOUT (30 s).
+# (landlock | kernel (story #161 : Landlock ou noyau gVisor) | any, défaut landlock), SANDBOX_SMOKE_LABEL (sandbox),
+# SANDBOX_SMOKE_TIMEOUT (30 s), SANDBOX_SMOKE_REPORT (story #161 : fichier auquel une ligne JSON {label, uid,
+# isolation, runIsolation, escapeBlocked, at} est AJOUTÉE si tout passe : preuve d'un passage réel, gardée par la CI).
 # Prérequis : python3 sur la machine qui lance le script (lecture du JSON). Code non nul au premier échec.
 set -euo pipefail
 
@@ -34,7 +36,14 @@ d = json.load(sys.stdin)
 print(eval(sys.argv[1], {"d": d}))' "$1"
 }
 
-case "$EXPECTED_ISOLATION" in landlock|any) ;; *) fail "SANDBOX_EXPECTED_ISOLATION doit valoir landlock ou any" ;; esac
+case "$EXPECTED_ISOLATION" in landlock|kernel|any) ;; *) fail "SANDBOX_EXPECTED_ISOLATION doit valoir landlock, kernel ou any" ;; esac
+isolated() { # isolated <isolation mesurée> : conforme à l'attente ?
+  case "$EXPECTED_ISOLATION:$1" in
+    any:*|landlock:landlock-v*|kernel:landlock-v*|kernel:gvisor*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+case "$EXPECTED_ISOLATION" in landlock) WANTED="Landlock" ;; kernel) WANTED="Landlock ou gVisor" ;; *) WANTED="any" ;; esac
 command -v python3 >/dev/null 2>&1 || fail "python3 est requis"
 
 # --- 1. Battement : serveur vivant, uid, isolation ------------------------------------------------------------
@@ -50,9 +59,7 @@ age="$(printf '%s' "$beat" | json_field 'int(__import__("time").time() * 1000) -
 server_uid="$(printf '%s' "$beat" | json_field 'd.get("uid", "absent")')"
 [ "$server_uid" = "$EXPECTED_UID" ] || fail "le serveur tourne sous l'uid $server_uid (attendu $EXPECTED_UID)"
 isolation="$(printf '%s' "$beat" | json_field 'd.get("isolation", "absent")')"
-if [ "$EXPECTED_ISOLATION" = "landlock" ]; then
-  case "$isolation" in landlock-v*) ;; *) fail "isolation Landlock absente : $isolation" ;; esac
-fi
+isolated "$isolation" || fail "isolation $WANTED absente : $isolation"
 log "OK  $LABEL : serveur vivant sous l'uid $server_uid, isolation $isolation"
 if [ -n "${SANDBOX_EXEC:-}" ]; then
   exec_uid="$(in_sandbox id -u)"
@@ -91,9 +98,7 @@ ok="$(result_of "$RUN_ID-ok")"
 summary="$(printf '%s' "$ok" | json_field '"%s %s/%s" % (d["status"], d["passed"], d["total"])')"
 [ "$summary" = "ok 2/2" ] || fail "exécution réelle : $summary (attendu ok 2/2) : $ok"
 run_isolation="$(printf '%s' "$ok" | json_field 'd.get("isolation")')"
-if [ "$EXPECTED_ISOLATION" = "landlock" ]; then
-  case "$run_isolation" in landlock-v*) ;; *) fail "exécution non isolée par Landlock : $run_isolation" ;; esac
-fi
+isolated "$run_isolation" || fail "exécution non isolée par $WANTED : $run_isolation"
 log "OK  $LABEL : travail déposé par le backend exécuté (2/2, isolation $run_isolation), résultat de l'uid $EXPECTED_UID"
 
 submit "$RUN_ID-escape" '' "open('$QUEUE/heartbeat').read()"
@@ -104,3 +109,10 @@ case "$verdict" in
   *) fail "le code de l'apprenant a pu lire la file partagée : $verdict" ;;
 esac
 log "OK  $LABEL : la file partagée est inaccessible au code de l'apprenant"
+if [ -n "${SANDBOX_SMOKE_REPORT:-}" ]; then
+  python3 -c 'import json, sys, time
+print(json.dumps({"label": sys.argv[1], "uid": int(sys.argv[2]), "isolation": sys.argv[3], "runIsolation": sys.argv[4],
+                  "expectedIsolation": sys.argv[5], "escapeBlocked": True, "at": int(time.time() * 1000)}))' \
+    "$LABEL" "$server_uid" "$isolation" "$run_isolation" "$EXPECTED_ISOLATION" >> "$SANDBOX_SMOKE_REPORT"
+  log "OK  $LABEL : passage consigné dans $SANDBOX_SMOKE_REPORT"
+fi

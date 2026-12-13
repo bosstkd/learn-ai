@@ -226,9 +226,11 @@ class DashboardIntegrationTest extends SharedContextIntegrationTest {
     void finishingASectionCountsAsTodaysActivity() throws Exception {
         mvc.perform(get("/api/dashboard").header("X-Time-Zone", ZONE).cookie(Sessions.cookie(token)))
                 .andExpect(jsonPath("$.streak.activeToday").value(false));
+        com.learnai.support.ReadingTime.enough(mongo, userId, "python-basics", 1); // story #161
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());
+        com.learnai.support.ReadingTime.enough(mongo, userId, "python-basics", 2); // story #161
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());
@@ -262,6 +264,7 @@ class DashboardIntegrationTest extends SharedContextIntegrationTest {
         assertThat(mongo.findById(LearningDay.key(userId, today().toString()), LearningDay.class).kinds())
                 .containsExactly(ActivityKind.SECTION_READ);
 
+        com.learnai.support.ReadingTime.enough(mongo, userId, "python-basics", 2); // story #161
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"section\":2,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());
@@ -355,10 +358,12 @@ class DashboardIntegrationTest extends SharedContextIntegrationTest {
                 .containsExactly(ActivityKind.SECTION_READ);
         assertThat(dashboard().at("/streak/activeToday").asBoolean()).isFalse();
 
+        com.learnai.support.ReadingTime.enough(mongo, userId, "python-basics", 1); // story #161
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1,\"scroll\":100,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());
         assertThat(dashboard().at("/streak/activeToday").asBoolean()).isTrue();
+        com.learnai.support.ReadingTime.enough(mongo, userId, "python-basics", 1); // story #161
         mvc.perform(put("/api/progress/python-basics").cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());

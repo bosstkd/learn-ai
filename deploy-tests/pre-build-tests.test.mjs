@@ -36,7 +36,7 @@ function withBox(fn) {
   const run = (name, env = {}, args = [], path = `${bin}:/usr/bin:/bin`) => {
     const r = spawnSync(process.env.BASH_BIN ?? '/bin/bash', [script(name), ...args], {
       encoding: 'utf8',
-      env: { PATH: path, DOCKER: join(bin, 'docker'), CPUINFO: avx, ENV_FILE: join(dir, 'absent'), ...env }
+      env: { PATH: path, DOCKER: join(bin, 'docker'), CPUINFO: avx, ENV_FILE: join(dir, 'absent'), SANDBOX_HOST_CHECK: 'true', ...env }
     })
     const builds = existsSync(log + '.env') ? readFileSync(log + '.env', 'utf8').trim().split('\n') : []
     return { ...r, builds, calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] }

@@ -271,14 +271,16 @@ async function markStarted(courseId) {
 async function saveSection(courseId, order, scroll = null, anchor = null, reachedEnd = false) {
   try {
     const result = await api.saveCourseProgress(courseId, order, scroll, anchor, reachedEnd)
-    if (course.value?.id !== courseId) return
+    if (course.value?.id !== courseId) return null
     readSet.value = Array.isArray(result?.readSections)
       ? new Set(result.readSections)
       : new Set([...readSet.value, order])
     if (result?.status) course.value = { ...course.value, status: result.status }
     if (result?.started) await roadmap.load()
+    return result ?? null
   } catch {
     // position non enregistrée : sans effet sur l'affichage
+    return null
   }
 }
 
@@ -381,6 +383,37 @@ function saveScroll() {
 // Story #156 : section TERMINÉE (série) quand la fin de son contenu (dernier point clé) est visible, une fois par
 // section et par affichage du cours ; jamais pendant le rappel « livre fermé » (contenu masqué).
 const endsSent = new Set()
+// Story #161 : le serveur ne termine la section qu'avec assez de temps de lecture ACTIF crédité sur elle. Le temps
+// accumulé est donc déclaré (et attendu) AVANT la fin vue ; fin vue trop tôt (défilement rapide) => renvoyée après
+// le temps manquant (`completionAvailableInSeconds`), seulement si de la lecture active a eu lieu entre-temps.
+let lastReadingReport = Promise.resolve()
+let readSinceEndAttempt = 0
+let endRetryTimer = null
+function cancelEndRetry() {
+  clearTimeout(endRetryTimer)
+  endRetryTimer = null
+}
+async function sendSectionEnd(courseId, order, percent, anchor) {
+  studyTimer.flush()
+  readSinceEndAttempt = 0
+  await lastReadingReport
+  const result = await saveSection(courseId, order, percent, anchor, true)
+  const wait = result?.completionAvailableInSeconds
+  if (result?.sectionCompleted === false && Number.isInteger(wait) && wait > 0) scheduleEndRetry(courseId, order, wait)
+}
+function scheduleEndRetry(courseId, order, seconds) {
+  cancelEndRetry()
+  endRetryTimer = setTimeout(() => {
+    endRetryTimer = null
+    if (course.value?.id !== courseId || current.value?.order !== order || recallClosedBook.value) return
+    // aucune lecture active depuis la dernière tentative (page laissée ouverte) : rien envoyé, nouvelle attente
+    if (readSinceEndAttempt + studyTimer.pendingSeconds() < 1) return scheduleEndRetry(courseId, order, seconds)
+    const percent = currentScrollPercent()
+    const anchor = currentAnchor()
+    lastSentScroll = positionKey(percent ?? 0, anchor)
+    sendSectionEnd(courseId, order, percent, anchor)
+  }, seconds * 1000)
+}
 function checkSectionEnd() {
   if (recallClosedBook.value) return
   const courseId = course.value?.id
@@ -393,7 +426,7 @@ function checkSectionEnd() {
   const percent = currentScrollPercent()
   const anchor = currentAnchor()
   lastSentScroll = positionKey(percent ?? 0, anchor)
-  saveSection(courseId, order, percent, anchor, true)
+  sendSectionEnd(courseId, order, percent, anchor)
 }
 
 // Contenu rendu : retour à la position enregistrée, puis fin de section peut-être déjà visible (section courte).
@@ -460,9 +493,13 @@ function heartbeat() {
 // Story #63 : temps ACTIF passé sur chaque section (onglet visible, interaction récente), déclaré à chaque battement,
 // au changement de section, au départ de la page. Story #157 : tranche en échec gardée puis renvoyée (file).
 const studyTimer = createStudyTimer({
-  send: (courseId, section, seconds, options) => { reportReadingTime(courseId, section, seconds, options) }
+  send: (courseId, section, seconds, options) => {
+    readSinceEndAttempt += seconds
+    lastReadingReport = reportReadingTime(courseId, section, seconds, options)
+  }
 })
 watch(() => [course.value?.id, current.value?.order], ([courseId, order]) => {
+  cancelEndRetry() // story #161 : la fin vue en attente ne concerne que la section affichée
   if (courseId && Number.isInteger(order)) studyTimer.start(courseId, order)
   else studyTimer.stop()
 }, { immediate: true })
@@ -495,6 +532,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onActivity)
   document.removeEventListener('visibilitychange', onVisibility)
   clearInterval(heartbeatTimer)
+  cancelEndRetry()
   studyTimer.stop({ keepalive: true })
   flushScroll() // quitter la page enregistre la dernière position
   leaveView()

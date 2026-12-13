@@ -4,7 +4,7 @@
 // en local contre un vrai nginx (deploy-tests/real-nginx.test.mjs).
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -89,9 +89,11 @@ function run(env = {}) {
     const result = spawnSync('bash', [SCRIPT], {
       encoding: 'utf8',
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_LOG: log, SMOKE_HTTP_PORT: '', SMOKE_HTTPS_PORT: '',
-        SMOKE_SANDBOX: '0', ...env }
+        SMOKE_SANDBOX: '0', SMOKE_SANDBOX_REPORT: join(dir, 'sandbox-smoke-report.jsonl'), ...env }
     })
-    return { ...result, calls: readFileSync(log, 'utf8') }
+    const reportFile = join(dir, 'sandbox-smoke-report.jsonl')
+    const report = existsSync(reportFile) ? readFileSync(reportFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
+    return { ...result, calls: readFileSync(log, 'utf8'), report }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -221,6 +223,13 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
         assert.match(r.stdout, /OK {2}devpilot sandbox : la file partagée est inaccessible/)
         assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml exec -T backend sh -c/)
         assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml exec -T sandbox id -u/)
+        // story #161 : chaque passage réel est consigné (uid, isolation, file protégée) pour la CI
+        assert.deepEqual(r.report.map((p) => p.label), ['recette sandbox', 'devpilot sandbox'])
+        for (const pass of r.report) {
+          assert.equal(String(pass.uid), currentUid())
+          assert.equal(pass.escapeBlocked, true)
+        }
+        assert.match(r.stdout, /bac à sable : \{.*"verdict"/) // diagnostic de l'hôte en tête
       } finally {
         await sandbox.stop()
       }
@@ -241,6 +250,7 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
   test('la CI (job images) exécute ce script et conserve sa sortie (trace des exécutions réelles)', () => {
     const ci = read('.github/workflows/ci.yml')
     assert.match(ci, /bash scripts\/docker-smoke-test\.sh 2>&1 \| tee smoke-report\.txt/)
+    assert.match(ci, /sandbox-smoke-report\.jsonl/) // story #161 : passages réels du bac à sable gardés
     assert.match(ci, /name: smoke-report-/)
   })
 

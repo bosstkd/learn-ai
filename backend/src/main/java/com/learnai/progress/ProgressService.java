@@ -47,6 +47,29 @@ public class ProgressService {
 
     private final LearningActivity activity;
 
+    /** Story #161 : temps de lecture crédité (absent = pas de temps minimal, tests unitaires). */
+    private com.learnai.activity.StudyTime studyTime;
+    private int skimWordsPerMinute = ReadingCompletion.DEFAULT_SKIM_WORDS_PER_MINUTE;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStudyTime(com.learnai.activity.StudyTime studyTime) {
+        this.studyTime = studyTime;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setSkimWordsPerMinute(
+            @org.springframework.beans.factory.annotation.Value("${app.reading.completion-skim-words-per-minute:600}")
+            int wordsPerMinute) {
+        this.skimWordsPerMinute = wordsPerMinute;
+    }
+
+    /** Tests : vitesse de survol (0 = pas de temps minimal) ; renvoie la précédente. */
+    int useSkimWordsPerMinute(int wordsPerMinute) {
+        int previous = skimWordsPerMinute;
+        skimWordsPerMinute = wordsPerMinute;
+        return previous;
+    }
+
     public ProgressService(RoadmapService roadmapService, CourseProgressRepository progressRepository,
                            MongoTemplate mongo, Clock clock, CourseReadingService readingService,
                            LearningActivity activity) {
@@ -211,8 +234,9 @@ public class ProgressService {
                                       ReadingAnchor anchor, String viewId, boolean reachedEnd) {
         RoadmapResponse roadmap = roadmapService.roadmapForCourse(userId, courseId);
         Status status = CourseService.requireAccessible(roadmap, courseId).course().status();
+        // story #161 : fin vue + temps de lecture actif suffisant (sinon simple lecture, temps manquant renvoyé)
         CourseReadingProgress reading = readingService.markReadOfAccessibleCourse(userId, courseId, section, viewId,
-                reachedEnd);
+                reachedEnd, s -> missingReadingSeconds(userId, courseId, s.order(), s.wordCount()));
         CourseProgress previous;
         try {
             previous = upsertLastSection(userId, courseId, section, scroll, anchor);
@@ -225,7 +249,17 @@ public class ProgressService {
                 : ActivityKind.SECTION_READ);
         boolean started = previous == null && status == Status.AVAILABLE;
         return new CourseResume(courseId, started ? Status.IN_PROGRESS : status, started, section,
-                reading.readSections(), reading.totalSections(), reading.allSectionsRead(), scroll, anchor);
+                reading.readSections(), reading.totalSections(), reading.allSectionsRead(), scroll, anchor,
+                reading.sectionCompleted(), reading.completionWaitSeconds() > 0 ? reading.completionWaitSeconds()
+                : null);
+    }
+
+    private int missingReadingSeconds(String userId, String courseId, int section, int wordCount) {
+        int required = ReadingCompletion.requiredSeconds(wordCount, skimWordsPerMinute);
+        if (required == 0 || studyTime == null) {
+            return 0;
+        }
+        return ReadingCompletion.missingSeconds(required, studyTime.readingSeconds(userId, courseId, section));
     }
 
     private CourseProgress upsertLastSection(String userId, String courseId, int section, Integer scroll,

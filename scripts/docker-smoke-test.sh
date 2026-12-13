@@ -21,7 +21,9 @@
 # Variables : SMOKE_HTTP_PORT (18080), SMOKE_HTTPS_PORT (18443), SMOKE_PROJECT (learn-ai-smoke),
 #             SMOKE_DEVPILOT (1), SMOKE_KEEP (0), SMOKE_WAIT_TIMEOUT (300), MONGO_IMAGE (défaut du compose),
 #             SMOKE_SANDBOX (1), SMOKE_SANDBOX_QUEUE (/var/lib/learnai-sandbox), SMOKE_SANDBOX_UID (1001),
-#             SMOKE_SANDBOX_ISOLATION (landlock en recette ; la pile DevPilot accepte « any »).
+#             SMOKE_SANDBOX_ISOLATION (landlock en recette, kernel si SANDBOX_RUNTIME=runsc ; la pile DevPilot
+#             accepte « any »), SMOKE_SANDBOX_REPORT (story #161 : rapport JSON des passages réels du bac à sable,
+#             défaut sandbox-smoke-report.jsonl, gardé par la CI avec le diagnostic de l'hôte).
 # Prérequis : Docker avec le plugin compose v2, curl, python3. Code de sortie non nul au premier contrôle en échec.
 # La CI conserve la sortie complète (artefact smoke-report-*) : trace de chaque exécution réelle.
 set -euo pipefail
@@ -34,6 +36,10 @@ DEVPILOT="${SMOKE_DEVPILOT:-1}"
 KEEP="${SMOKE_KEEP:-0}"
 WAIT_TIMEOUT="${SMOKE_WAIT_TIMEOUT:-300}"
 SANDBOX="${SMOKE_SANDBOX:-1}"
+SANDBOX_REPORT="${SMOKE_SANDBOX_REPORT:-$ROOT/sandbox-smoke-report.jsonl}"
+# Story #161 : recette sous gVisor (SANDBOX_RUNTIME=runsc, CODE_SANDBOX_ISOLATION=kernel) => Landlock OU gVisor.
+RECETTE_ISOLATION=landlock
+[ "${SANDBOX_RUNTIME:-runc}" = "runsc" ] && RECETTE_ISOLATION=kernel
 WORK="$(mktemp -d)"
 STARTED=()
 FAILED=0
@@ -68,6 +74,11 @@ trap cleanup EXIT
 log "préflight : $(docker --version 2>&1 || echo 'docker absent') ; $(docker compose version 2>&1 || echo 'compose v2 absent')"
 docker compose version >/dev/null 2>&1 || fail "Docker avec le plugin compose v2 est requis"
 command -v curl >/dev/null 2>&1 || fail "curl est requis"
+if [ "$SANDBOX" = "1" ]; then
+  # Story #161 : diagnostic de l'hôte (noyau, Landlock, seccomp, runtimes) consigné avec les passages réels.
+  : > "$SANDBOX_REPORT"
+  log "bac à sable : $(python3 "$ROOT/scripts/sandbox-host-check.py" --json 2>/dev/null | tee "${SANDBOX_REPORT%.jsonl}-host.json" || echo 'diagnostic impossible')"
+fi
 
 # Story #156 : bac à sable lancé pour de vrai (contrôles communs avec deploy-tests/sandbox-smoke.test.mjs).
 sandbox_checks() { # sandbox_checks <projet> <fichier> <libellé> <isolation attendue>
@@ -76,7 +87,7 @@ sandbox_checks() { # sandbox_checks <projet> <fichier> <libellé> <isolation att
   BACKEND_EXEC="docker compose -p $1 -f $ROOT/$2 exec -T backend" \
   SANDBOX_QUEUE="${SMOKE_SANDBOX_QUEUE:-/var/lib/learnai-sandbox}" \
   SANDBOX_EXPECTED_UID="${SMOKE_SANDBOX_UID:-1001}" \
-  SANDBOX_EXPECTED_ISOLATION="$4" SANDBOX_SMOKE_LABEL="$3" \
+  SANDBOX_EXPECTED_ISOLATION="$4" SANDBOX_SMOKE_LABEL="$3" SANDBOX_SMOKE_REPORT="$SANDBOX_REPORT" \
     bash "$ROOT/scripts/sandbox-smoke-checks.sh" || fail "$3 : bac à sable (scripts/sandbox-smoke-checks.sh)"
 }
 
@@ -130,7 +141,7 @@ log "OK  recette : nginx -t"
 SMOKE_HTTPS_BASE="$BASE" SMOKE_HTTP_BASE="http://localhost:$HTTP_PORT" SMOKE_LABEL=recette \
   bash "$ROOT/scripts/smoke-checks.sh" || fail "recette : contrôles HTTP (scripts/smoke-checks.sh)"
 
-sandbox_checks "$PROJECT" docker-compose.yml "recette sandbox" "${SMOKE_SANDBOX_ISOLATION:-landlock}"
+sandbox_checks "$PROJECT" docker-compose.yml "recette sandbox" "${SMOKE_SANDBOX_ISOLATION:-$RECETTE_ISOLATION}"
 
 # --- Service acme (profil) : image construite, certbot présent (aucune demande réelle de certificat) ---------
 compose "$PROJECT" docker-compose.yml --profile acme build acme || fail "image acme : construction en échec"

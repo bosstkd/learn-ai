@@ -67,10 +67,24 @@ public class CourseReadingService {
      */
     public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order, String viewId,
                                                             boolean reachedEnd) {
+        return markReadOfAccessibleCourse(userId, courseId, order, viewId, reachedEnd, section -> 0);
+    }
+
+    /**
+     * Comme ci-dessus ; story #161 : {@code missingReadingSeconds} donne, pour la section, les secondes de lecture
+     * active qui manquent encore (0 = assez lue) ; appelé seulement si {@code reachedEnd}. Fin vue trop tôt (défilement
+     * rapide jusqu'en bas) => la section n'est PAS terminée et {@link CourseReadingProgress#completionWaitSeconds()}
+     * indique le temps manquant (le navigateur renverra la fin vue plus tard).
+     */
+    public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order, String viewId,
+                                                            boolean reachedEnd,
+                                                            java.util.function.ToIntFunction<CourseSection> missingReadingSeconds) {
         List<CourseSection> sections = sectionsOf(courseId);
-        if (sections.stream().noneMatch(s -> s.order() == order)) {
-            throw new SectionNotFoundException();
-        }
+        CourseSection section = sections.stream().filter(s -> s.order() == order).findFirst()
+                .orElseThrow(SectionNotFoundException::new);
+        int wait = reachedEnd ? Math.max(0, missingReadingSeconds.applyAsInt(section)) : 0;
+        boolean asked = reachedEnd;
+        reachedEnd = reachedEnd && wait == 0;
         CourseReading before;
         try {
             before = addRead(userId, courseId, order, reachedEnd);
@@ -94,7 +108,10 @@ public class CourseReadingService {
         // Story #125 : section affichée (dans n'importe quel onglet) => un rappel « livre fermé » en cours sur
         // cette section ne l'est plus.
         events.publishEvent(new SectionDisplayed(userId, courseId, order, clock.instant(), viewId));
-        return progress(courseId, sections, read).withNewlyRead(newlyRead).withNewlyCompleted(newlyCompleted);
+        boolean completed = newlyCompleted || (before != null && before.completedSections() != null
+                && before.completedSections().contains(order));
+        return progress(courseId, sections, read).withNewlyRead(newlyRead).withNewlyCompleted(newlyCompleted)
+                .withCompletion(completed, asked && !completed ? wait : 0);
     }
 
     private CourseReading addRead(String userId, String courseId, int order, boolean reachedEnd) {

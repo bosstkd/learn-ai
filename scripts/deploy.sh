@@ -26,6 +26,12 @@
 #   construction des images (argument de build RUN_TESTS=true des Dockerfiles, « docker compose build » d'abord :
 #   échec => code 5, aucune image, rien n'est démarré). DEPLOY_TESTS=auto (défaut : hôte si les outils y sont, sinon
 #   images) | host (--tests-on-host : outils exigés) | images (--tests-in-images). PRE_BUILD_TESTS (tests) => hôte.
+#   Story #161 : avant toute action sur la pile, le bac à sable des exercices de code doit pouvoir démarrer isolé
+#   comme demandé (CODE_SANDBOX_ISOLATION, défaut required = Landlock ; kernel = Landlock ou gVisor avec
+#   SANDBOX_RUNTIME=runsc) : scripts/sandbox-host-check.py --probe (noyau, modules de sécurité, profil seccomp,
+#   runtimes, puis ESSAI RÉEL dans le conteneur sandbox) ; refus => code 6, rien n'est démarré (sinon il s'arrêterait
+#   et les exercices répondraient 503). SANDBOX_HOST_CHECK remplace la commande (tests) ; DEPLOY_SANDBOX_CHECK=0 saute
+#   le contrôle (ATTENTION affichée).
 #   COMPOSE_FILE (défaut docker-compose.yml), arguments supplémentaires transmis à « docker compose up ».
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -154,6 +160,18 @@ else
       echo "deploy: démarré (journal de « docker compose build » ci-dessus)." >&2
       exit 5
     fi
+  fi
+fi
+if [ "${DEPLOY_SANDBOX_CHECK:-1}" = "0" ]; then
+  echo "deploy: ATTENTION : isolation du bac à sable NON vérifiée (DEPLOY_SANDBOX_CHECK=0) ; s'il la refuse au"
+  echo "deploy: démarrage, les exercices de code répondront 503."
+else
+  echo "deploy: contrôle de l'isolation du bac à sable des exercices de code (scripts/sandbox-host-check.py --probe)"
+  if ! DOCKER="$DOCKER" ${SANDBOX_HOST_CHECK:-python3 "$ROOT/scripts/sandbox-host-check.py" --probe --compose "${COMPOSE_FILE:-docker-compose.yml}"}; then
+    echo "deploy: le bac à sable des exercices de code refuserait de démarrer sur cet hôte (isolation" >&2
+    echo "deploy: CODE_SANDBOX_ISOLATION=${CODE_SANDBOX_ISOLATION:-required} impossible) : voir les conseils ci-dessus" >&2
+    echo "deploy: (docs/02-installation.md, « Bac à sable des exercices de code »). Rien n'a été démarré." >&2
+    exit 6
   fi
 fi
 IMAGE="$(sh "$ROOT/scripts/mongo-image.sh")"

@@ -246,6 +246,8 @@ services:
       CODE_SANDBOX_WORKERS: ${CODE_SANDBOX_WORKERS:-2}
       # Story #156 : isolation du noyau Landlock de chaque exécution (sans capacité : fichiers limités au dossier de
       # l'exécution, file partagée inaccessible, signaux vers le serveur interdits) ; refus de démarrer sans Landlock (aucun code exécuté).
+      # Story #161 : `kernel` = Landlock OU gVisor (avec SANDBOX_RUNTIME=runsc, qui n'a pas Landlock) ; scripts/deploy.sh
+      # vérifie l'hôte et fait un essai réel dans ce conteneur avant de démarrer (scripts/sandbox-host-check.py).
       CODE_SANDBOX_ISOLATION: ${CODE_SANDBOX_ISOLATION:-required}
     volumes:
       - sandbox-queue:/var/lib/learnai-sandbox

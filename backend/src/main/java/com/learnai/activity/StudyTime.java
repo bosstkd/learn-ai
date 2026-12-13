@@ -248,6 +248,23 @@ public class StudyTime {
         }
     }
 
+    /**
+     * Story #161 : secondes de lecture ({@link StudySource#READING}) créditées à l'apprenant sur une section, tous
+     * jours confondus (1 requête ; quelques documents : un par jour de lecture de la section).
+     */
+    public long readingSeconds(String userId, String courseId, int section) {
+        Query query = Query.query(Criteria.where("userId").is(userId).and("source").is(StudySource.READING.name())
+                .and("courseId").is(courseId).and("section").is(section));
+        query.fields().include("seconds");
+        long total = 0;
+        for (Document doc : mongo.find(query, Document.class, StudyTimeEntry.COLLECTION)) {
+            if (doc.get("seconds") instanceof Number n) {
+                total += n.longValue();
+            }
+        }
+        return total;
+    }
+
     /** Temps de la semaine de {@code today} (1 agrégation). */
     public WeeklyStudyTime week(String userId, LocalDate today) {
         LocalDate start = WeeklyStudyTime.weekStart(today);

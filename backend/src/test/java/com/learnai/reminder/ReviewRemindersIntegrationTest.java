@@ -509,6 +509,7 @@ class ReviewRemindersIntegrationTest extends SharedContextIntegrationTest {
                         .unset(User.REVIEW_REMINDER_NEXT_AT), User.class);
         mailer.clear();
         // Fin de la section vue pour la première fois = section terminée : pas de rappel ce jour-là.
+        com.learnai.support.ReadingTime.enough(mongo, userId, COURSE, 1); // story #161 : temps de lecture suffisant
         mvc.perform(put("/api/progress/" + COURSE).cookie(Sessions.cookie(token))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"section\":1,\"reachedEnd\":true}"))
                 .andExpect(status().isOk());

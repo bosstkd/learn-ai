@@ -77,7 +77,33 @@ FS_REFER, FS_TRUNCATE, FS_IOCTL_DEV = 1 << 13, 1 << 14, 1 << 15
 FS_READ_ONLY = FS_EXECUTE | FS_READ_FILE | FS_READ_DIR
 NET_TCP = 1 | 2  # bind, connect
 SCOPE_ALL = 1 | 2  # sockets UNIX abstraites, signaux
-ISOLATION_MODES = ("auto", "required", "off")
+ISOLATION_MODES = ("auto", "required", "kernel", "off")
+# Story #161 : gVisor (runtime runsc) remplace le noyau de l'hôte par le sien ; il n'offre pas Landlock mais annonce
+# toujours cette version fixe dans /proc/version (pkg/sentry : Sysname/Release/Version du noyau simulé).
+GVISOR_KERNEL_VERSION = "#1 SMP Sun Jan 10 15:06:54 PST 2016"
+
+
+def gvisor_detected(proc_version):
+    """Story #161 (pur) : le processus tourne-t-il dans le noyau simulé de gVisor ?"""
+    return isinstance(proc_version, str) and GVISOR_KERNEL_VERSION in proc_version
+
+
+def read_proc_version(path="/proc/version"):
+    try:
+        with open(path, encoding="utf-8") as source:
+            return source.read(512)
+    except OSError:
+        return ""
+
+
+def accepted_isolation(mode, isolation):
+    """Story #161 (pur) : l'isolation obtenue satisfait-elle le mode ? `required` = Landlock ; `kernel` = Landlock
+    ou noyau gVisor ; `auto`/`off` = toujours."""
+    if mode == "required":
+        return isolation.startswith("landlock")
+    if mode == "kernel":
+        return isolation.startswith(("landlock", "gvisor"))
+    return True
 
 
 def landlock_plan(abi):
@@ -297,7 +323,11 @@ def main():
     os.dup2(devnull, 1)
     os.dup2(devnull, 2)
     os.close(devnull)
+    proc_version = read_proc_version()
     isolation = "off" if mode == "off" else restrict_with_landlock(workdir, standard_library_dirs())
+    if isolation.startswith("none") and gvisor_detected(proc_version):
+        # story #161 : pas de Landlock dans gVisor, mais le code de l'apprenant ne touche que le noyau simulé
+        isolation = "gvisor (" + isolation + ")"
     captured = CappedOutput(MAX_CAPTURED_OUTPUT)
     sys.stdout = captured
     sys.stderr = captured
@@ -316,7 +346,7 @@ def main():
     describe_error = describe
     total = len(tests)
     emit({"event": "start", "total": total, "isolation": isolation})
-    if mode == "required" and not isolation.startswith("landlock"):
+    if not accepted_isolation(mode, isolation):
         # story #156 : isolation exigée mais impossible => le code de l'apprenant n'est PAS exécuté
         emit({"event": "done", "passed": 0, "total": total, "error": "Sandbox isolation unavailable: " + isolation,
               "output": "", "outputTruncated": False})

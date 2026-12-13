@@ -461,6 +461,97 @@ describe('CourseView', () => {
     }
   })
 
+  // Story #161 : fin vue trop tôt (défilement rapide) => pas terminée ; le temps de lecture est déclaré AVANT la fin
+  // vue, puis la fin est renvoyée après le temps manquant, seulement s'il y a eu de la lecture active entre-temps.
+  it('sends the reading time before the end of the section and resends the end after the missing reading time (story #161)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1] }))
+    const serve = fetchMock.getMockImplementation()
+    let ends = 0
+    fetchMock.mockImplementation((url, options = {}) => {
+      const body = options.body ? JSON.parse(options.body) : {}
+      if (/\/api\/progress\/[^/]+$/.test(url) && body.reachedEnd) {
+        ends += 1
+        return jsonResponse(200, { courseId: 'python-basics', status: 'IN_PROGRESS', started: false, lastSection: 1,
+          readSections: [1], totalSections: 2, allSectionsRead: false,
+          sectionCompleted: ends > 1, completionAvailableInSeconds: ends > 1 ? null : 30 })
+      }
+      return serve(url, options)
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    const { wrapper } = await openCourse('/courses/python-basics?section=1')
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    try {
+      const calls = () => fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/progress/'))
+        .map(([url, o]) => (url.endsWith('/time') ? 'time' : JSON.parse(o.body).reachedEnd ? 'end' : 'visit'))
+      const section = wrapper.get('[data-test="course-section"]').element
+      const content = wrapper.get('[data-test="course-glossary-scope"]').element
+      section.getBoundingClientRect = () => ({ top: -750, height: 2500 })
+      content.getBoundingClientRect = () => ({ top: -1400, height: 2300, bottom: 900 })
+      await vi.advanceTimersByTimeAsync(5000) // 5 s de lecture active
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(0)
+      await flushPromises()
+      // temps de lecture déclaré PUIS fin vue
+      expect(calls().filter((c) => c !== 'visit')).toEqual(['time', 'end'])
+      // lecture active (interaction il y a moins de 2 min) : la fin est renvoyée au bout du temps manquant, avec le
+      // temps lu avant elle
+      await vi.advanceTimersByTimeAsync(30_000)
+      await flushPromises()
+      expect(calls().filter((c) => c !== 'visit').slice(-2)).toEqual(['time', 'end'])
+      expect(ends).toBe(2)
+      // terminée : plus rien
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(ends).toBe(2)
+    } finally {
+      innerHeight.mockRestore()
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops resending the end of the section while the page is left open without reading (story #161)', async () => {
+    loginAs()
+    serveCourse(fetchMock, sampleCourse({ status: 'IN_PROGRESS', readSections: [1] }))
+    const serve = fetchMock.getMockImplementation()
+    let ends = 0
+    fetchMock.mockImplementation((url, options = {}) => {
+      const body = options.body ? JSON.parse(options.body) : {}
+      if (/\/api\/progress\/[^/]+$/.test(url) && body.reachedEnd) {
+        ends += 1
+        return jsonResponse(200, { courseId: 'python-basics', status: 'IN_PROGRESS', started: false, lastSection: 1,
+          readSections: [1], totalSections: 2, allSectionsRead: false, sectionCompleted: false,
+          completionAvailableInSeconds: 30 })
+      }
+      return serve(url, options)
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    const { wrapper } = await openCourse('/courses/python-basics?section=1')
+    const innerHeight = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1000)
+    try {
+      wrapper.get('[data-test="course-section"]').element.getBoundingClientRect = () => ({ top: -750, height: 2500 })
+      wrapper.get('[data-test="course-glossary-scope"]').element.getBoundingClientRect = () => ({ top: -1400, height: 2300, bottom: 900 })
+      window.dispatchEvent(new Event('scroll'))
+      // l'apprenant reste actif 2 min après sa dernière interaction (STUDY_IDLE_MS), puis plus rien n'est lu
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      await flushPromises()
+      const afterIdle = ends
+      expect(afterIdle).toBeGreaterThan(1)
+      expect(afterIdle).toBeLessThanOrEqual(6)
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(ends).toBe(afterIdle)
+      // il reprend sa lecture : la fin est de nouveau renvoyée
+      window.dispatchEvent(new Event('keydown'))
+      await vi.advanceTimersByTimeAsync(60_000)
+      await flushPromises()
+      expect(ends).toBeGreaterThan(afterIdle)
+    } finally {
+      innerHeight.mockRestore()
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('restores the reading anchor (same block, same part of it) before the section percentage (story #112)', async () => {
     loginAs()
     const scrollTo = vi.fn()
