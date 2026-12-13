@@ -270,7 +270,50 @@ public final class TechnicalTerms {
         return checks;
     }
 
+    /**
+     * Story #160 : DÉCISIONS DE SENS EN ATTENTE, une par couple (leçon, terme partagé) que {@link #issues(Map)} refuse
+     * faute de décision : autre sens présumé sans ligne écrite ({@link Presumption#OTHER_SENSE}) ou même sens présumé
+     * alors que la leçon française n'annote pas la 1re occurrence ({@link Presumption#SAME_SENSE} : l'heuristique a
+     * pu rater un autre sens). Chacune porte les deux lignes possibles ; {@code scripts/term-senses.py decide}
+     * écrit celle choisie par le rédacteur dans le glossaire (plus d'édition à la main). Pur.
+     */
+    public List<SenseDecision> pendingDecisions(Map<String, Lesson> lessons) {
+        List<SenseDecision> decisions = new ArrayList<>();
+        issues(lessons, new ArrayList<>(), decisions);
+        return decisions;
+    }
+
+    /** Story #160 : ce que l'heuristique présume d'un terme partagé non tranché. */
+    public enum Presumption { OTHER_SENSE, SAME_SENSE }
+
+    /** Story #160 : décision de sens attendue du rédacteur (voir {@link #pendingDecisions(Map)}). */
+    public record SenseDecision(String courseId, String english, List<String> french, Presumption presumption,
+                                double similarity, boolean comparable, Set<String> annotatedIn) {
+
+        private Term term() {
+            return new Term(french, List.of(english));
+        }
+
+        /** Ligne à ajouter si la leçon emploie le terme dans un AUTRE sens. */
+        public String otherSenseLine() {
+            return new LessonExclusion(courseId, term()).line();
+        }
+
+        /**
+         * Ligne à ajouter si l'autre sens présumé est faux (même sens) ; {@code null} pour un même sens présumé :
+         * il suffit alors d'annoter la leçon française.
+         */
+        public String sameSenseLine() {
+            return presumption == Presumption.OTHER_SENSE ? new SenseConfirmation(courseId, term()).line() : null;
+        }
+    }
+
     private Map<String, List<String>> issues(Map<String, Lesson> lessons, List<SenseCheck> senseReport) {
+        return issues(lessons, senseReport, new ArrayList<>());
+    }
+
+    private Map<String, List<String>> issues(Map<String, Lesson> lessons, List<SenseCheck> senseReport,
+                                             List<SenseDecision> decisions) {
         Map<String, List<Term>> harvested = new LinkedHashMap<>();
         lessons.forEach((id, l) -> harvested.put(id, annotated(l.french(), l.english())));
         Map<String, Set<String>> annotatedIn = new LinkedHashMap<>();
@@ -334,7 +377,19 @@ public final class TechnicalTerms {
                             new java.util.TreeSet<>(annotatedIn.get(term.english().get(0)))) + similarityNote(senses.get(id + "|"
                             + term.english().get(0))) + "; if this lesson uses "
                             + "it in another sense, add \"" + new LessonExclusion(id, term).line()
-                            + "\" to i18n/glossary-fr.txt)"));
+                            + "\" to i18n/glossary-fr.txt, or run scripts/term-senses.py decide " + id + " \""
+                            + term.english().get(0) + "\" other)", term -> {
+                        if (!sharedTerms.contains(term)) {
+                            return;
+                        }
+                        String en = term.english().get(0);
+                        SenseCheck check = senses.get(id + "|" + en);
+                        if (decisions.stream().noneMatch(d -> d.courseId().equals(id) && d.english().equals(en))) {
+                            decisions.add(new SenseDecision(id, en, term.french(), Presumption.SAME_SENSE,
+                                    check == null ? 0 : check.similarity(), check != null && check.comparable(),
+                                    new java.util.TreeSet<>(annotatedIn.get(en))));
+                        }
+                    }));
             for (String en : unbolded(lesson.french(), lesson.english(), all)) {
                 found.add("course:" + id + ": \"(" + en + ")\" annotates a term that is neither in bold nor in the "
                         + "glossary: write **terme (" + en + ")** (or add it to the glossary)");
@@ -353,7 +408,10 @@ public final class TechnicalTerms {
                     + MIN_SENSE_SIMILARITY + "); the heuristic never decides alone: add \""
                     + new LessonExclusion(id, term).line() + "\" (other sense) or \""
                     + new SenseConfirmation(id, term).line() + "\" (same sense, the term is then required) to "
-                    + "i18n/glossary-fr.txt");
+                    + "i18n/glossary-fr.txt, or run scripts/term-senses.py decide " + id + " \"" + en
+                    + "\" other|same");
+            decisions.add(new SenseDecision(id, en, List.copyOf(french), Presumption.OTHER_SENSE, check.similarity(),
+                    check.comparable(), check.annotatedIn()));
         });
         for (SenseConfirmation c : senseConfirmations) {
             if (!usedConfirmations.contains(c)) {
@@ -409,11 +467,12 @@ public final class TechnicalTerms {
 
     /** Écarts à la règle dans la leçon {@code markdown} (vide = conforme), chacun préfixé par {@code course:<id>}. */
     public List<String> issues(String courseId, String markdown) {
-        return issues(courseId, markdown, term -> "");
+        return issues(courseId, markdown, term -> "", term -> { });
     }
 
     /** {@link #issues(String, String)} avec un complément de message par terme (story #143). */
-    private List<String> issues(String courseId, String markdown, java.util.function.Function<Term, String> hint) {
+    private List<String> issues(String courseId, String markdown, java.util.function.Function<Term, String> hint,
+                                java.util.function.Consumer<Term> firstNotAnnotated) {
         String body = body(markdown);
         List<String> issues = new ArrayList<>();
         List<int[]> spans = spans(body);
@@ -428,6 +487,7 @@ public final class TechnicalTerms {
                 }
                 boolean annotated = englishPattern(term).matcher(body.substring(m.end())).lookingAt();
                 if (first && !annotated) {
+                    firstNotAnnotated.accept(term);
                     issues.add("course:" + courseId + ": first \"" + m.group() + "\" must be followed by ("
                             + term.english().get(0) + ")" + hint.apply(term));
                 } else if (!first && annotated) {

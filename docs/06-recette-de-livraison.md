@@ -118,7 +118,7 @@ Certaines vérifications ne peuvent pas être faites par l'outillage du dépôt 
 | --- | --- | --- | --- |
 | Relecture des cours anglais (25) | relecture assistée par IA | `python3 scripts/course-review.py check --require-human` | `course-review.py sheet --pending`, cocher, puis `record <ids> --kind human --sheet FICHE` |
 | Traductions françaises (27 unités cours, roadmap, positionnement) | relecture assistée par IA | `python3 scripts/translation-review.py check --require-human` | `translation-review.py sheet --pending`, cocher, puis `record <unité> --kind human --reviewer NOM --notes TEXTE --sheet FICHE` |
-| Définitions du glossaire (`glossary:definitions`, 61 définitions) | relecture assistée par IA | même commande | `translation-review.py sheet glossary:definitions`, cocher chaque définition, puis `record glossary:definitions --kind human … --sheet FICHE` |
+| Définitions du glossaire (`glossary:definitions`, 61 définitions et 3 décisions de sens par leçon) | relecture assistée par IA | même commande | `translation-review.py sheet glossary:definitions`, cocher chaque définition et chaque décision de sens (`{sense:…}`), puis `record glossary:definitions --kind human … --sheet FICHE` |
 | Jeu de captures de la CI (`e2e/tests/__screenshots__/ci/charter/`) | absent | `python3 scripts/ci-screenshots.py check --strict` | lancer le job e2e de la CI (`update_screenshots`), `ci-screenshots.py fetch` (ou `import --zip`), `sheet`, relire, `review --sheet --reviewer --notes`, committer |
 | Lecteurs d'écran (bouton Copier) | 0/5 combinaisons | `python3 scripts/screen-reader-check.py check --strict` | voir « Vérification manuelle avec des lecteurs d'écran » |
 

@@ -179,6 +179,29 @@ class TranslationReviewRegisterTest {
         assertThat(missing).as("English content without French translation").isEmpty();
     }
 
+    /** Story #160 : jetons {@code sense:<cours>:<terme anglais>} des décisions de sens (calcul du script). */
+    static List<String> senseTokens(String glossary) {
+        List<String> tokens = new ArrayList<>();
+        java.util.regex.Pattern decision = java.util.regex.Pattern.compile(
+                "^([!=])\\s*([a-z0-9]+(?:-[a-z0-9]+)*):\\s+(.+?)\\s+=\\s+(.+)$");
+        for (String line : glossary.split("\n")) {
+            java.util.regex.Matcher m = decision.matcher(line.strip());
+            if (m.matches()) {
+                String english = m.group(4).split("\\|")[0].strip().toLowerCase(java.util.Locale.ROOT);
+                tokens.add("sense:" + m.group(2) + ":" + english.replaceAll("[^a-z0-9]+", "-")
+                        .replaceAll("(^-|-$)", ""));
+            }
+        }
+        return tokens;
+    }
+
+    @Test
+    void storyOneSixtyEverySenseDecisionIsAnItemOfTheGlossaryReview() {
+        assertThat(senseTokens("# c\n!statistique = statistic\n!llm-x: paramètres = parameters\n"
+                + "=ml: mise à l'échelle|passage = Feature scaling|scaling\npoids = weights\n"))
+                .containsExactly("sense:llm-x:parameters", "sense:ml:feature-scaling");
+    }
+
     /**
      * Story #142 : les définitions du glossaire (anglais ET français, rédigées avec l'IA) sont dans le registre :
      * modifier une définition ou une équivalence rend l'unité « à relire » ; une relecture humaine doit confirmer
@@ -199,6 +222,8 @@ class TranslationReviewRegisterTest {
             List<String> confirmed = new ArrayList<>();
             entry.path("humanConfirmations").forEach(c -> confirmed.add(c.asText()));
             assertThat(confirmed).containsAll(ids.stream().map(id -> "definition:" + id).toList());
+            // Story #160 : et chaque décision de sens écrite (!<id>: / =<id>:), comme la fiche du script
+            assertThat(confirmed).containsAll(senseTokens(Files.readString(RESOURCES.resolve(GLOSSARY_FILES.get(1)))));
         }
 
         // modifier une définition OU une équivalence change l'empreinte

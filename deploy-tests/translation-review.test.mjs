@@ -125,7 +125,10 @@ describe('translation-review.py', () => {
     assert.match(sheet, /\{definition:neural-network\} neural network = réseau de neurones — EN: A model made of layers\. — FR: Modèle en couches\./)
     assert.match(sheet, /\{definition:token\} token = jeton/)
     assert.equal((sheet.match(/\{definition:/g) || []).length, 2)
-    assert.doesNotMatch(sheet, /intro:/)
+    // Story #160 : chaque décision de sens est une case à confirmer (jamais une définition)
+    assert.match(sheet, /\{sense:intro:neural-network\} !intro: réseau = neural network — other sense/)
+    assert.match(sheet, /\{sense:intro:token\} =intro: jetons = token — same sense/)
+    assert.doesNotMatch(sheet, /\{definition:intro/)
     assert.doesNotMatch(sheet, /accepted-answers/)
     // une case retirée (définition non confirmée) est refusée
     writeFileSync(sheetFile, sheet.replaceAll('- [ ]', '- [x]').replace(/^.*\{definition:token\}.*$/m, ''))
@@ -133,7 +136,8 @@ describe('translation-review.py', () => {
     assert.match(run(dir, ...human).stderr, /removed from the sheet, e\.g\. definition:token/)
     writeFileSync(sheetFile, sheet.replaceAll('- [ ]', '- [x]'))
     assert.equal(run(dir, ...human).status, 0)
-    assert.deepEqual(register(dir)['glossary:definitions'].humanConfirmations, ['definition:neural-network', 'definition:token'])
+    assert.deepEqual(register(dir)['glossary:definitions'].humanConfirmations,
+      ['definition:neural-network', 'definition:token', 'sense:intro:neural-network', 'sense:intro:token'])
 
     // une équivalence modifiée rend le glossaire « à relire »
     writeFileSync(join(dir, RES, 'i18n/glossary-fr.txt'), 'réseau neuronal = neural network\njeton = token\n')

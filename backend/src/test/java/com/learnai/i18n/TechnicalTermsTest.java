@@ -49,6 +49,8 @@ class TechnicalTermsTest {
         assertThat(lessons).as("at least one French lesson is shipped").isNotEmpty();
         // Story #139/#141 : glossaire + termes annotés en gras (de la leçon et des autres leçons qui emploient le
         // terme anglais) + aucune annotation sans gras d'un terme inconnu
+        // Story #160 : rapport des décisions en attente, lu par scripts/term-senses.py (écrit AVANT l'assertion).
+        writeDecisionReport(terms.pendingDecisions(lessons));
         List<String> issues = new ArrayList<>();
         terms.issues(lessons).values().forEach(issues::addAll);
         assertThat(issues).isEmpty();
@@ -205,7 +207,8 @@ class TechnicalTermsTest {
         assertThat(shared.get("b")).isEmpty();
         assertThat(shared.get("c")).containsExactly("course:c: first \"poids\" must be followed by (weights) "
                 + "(term annotated in bold in a, b; too little context to tell the senses apart; if this lesson uses "
-                + "it in another sense, add \"!c: poids = weights\" to i18n/glossary-fr.txt)");
+                + "it in another sense, add \"!c: poids = weights\" to i18n/glossary-fr.txt, or run "
+                + "scripts/term-senses.py decide c \"weights\" other)");
         assertThat(shared.get("d")).isEmpty();
 
         // annoté dans UNE seule leçon : la règle ne vaut que pour elle
@@ -415,6 +418,113 @@ class TechnicalTermsTest {
                 "!llm-how-llms-work: paramètres = parameters",
                 "!ml-regression-classification: mise à l'échelle|passage à l'échelle = scaling",
                 "!ml-unsupervised: mise à l'échelle|passage à l'échelle = scaling");
+    }
+
+    /** Story #160 : rapport lu par {@code scripts/term-senses.py} (calcul de {@code inputsSha256} identique). */
+    static final Path DECISION_REPORT = Path.of("target/shared-term-decisions.json");
+    static final Path RESOURCES = Path.of("src/main/resources");
+
+    static String inputsSha256() throws IOException {
+        List<Path> files = new ArrayList<>();
+        files.add(GLOSSARY);
+        for (Path dir : List.of(FRENCH_COURSES, ENGLISH_COURSES)) {
+            try (Stream<Path> list = Files.list(dir)) {
+                list.filter(f -> f.toString().endsWith(".md")).forEach(files::add);
+            }
+        }
+        List<String> lines = new ArrayList<>();
+        for (Path f : files) {
+            lines.add(RESOURCES.relativize(f).toString().replace('\\', '/') + ":" + sha256(Files.readAllBytes(f)));
+        }
+        java.util.Collections.sort(lines);
+        return sha256((String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void writeDecisionReport(List<TechnicalTerms.SenseDecision> decisions) throws IOException {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (TechnicalTerms.SenseDecision d : decisions) {
+            Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("courseId", d.courseId());
+            item.put("english", d.english());
+            item.put("french", d.french());
+            item.put("presumption", d.presumption().name());
+            item.put("similarity", d.similarity());
+            item.put("comparable", d.comparable());
+            item.put("annotatedIn", List.copyOf(d.annotatedIn()));
+            item.put("otherSenseLine", d.otherSenseLine());
+            item.put("sameSenseLine", d.sameSenseLine());
+            items.add(item);
+        }
+        Map<String, Object> report = new java.util.LinkedHashMap<>();
+        report.put("format", "learnai-shared-term-decisions/1");
+        report.put("inputsSha256", inputsSha256());
+        report.put("decisions", items);
+        Files.createDirectories(DECISION_REPORT.getParent());
+        new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter()
+                .writeValue(DECISION_REPORT.toFile(), report);
+    }
+
+    @Test
+    void storyOneSixtyAPresumedOtherSenseIsAPendingDecisionWithBothLines() {
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons("# C\n\n## S\n\nSoulever des poids lourds.\n", GYM);
+        assertThat(SAMPLE.issues(lessons).get("c")).singleElement().asString()
+                .contains("scripts/term-senses.py decide c \"weights\" other|same");
+        assertThat(SAMPLE.pendingDecisions(lessons)).singleElement().satisfies(d -> {
+            assertThat(d.courseId()).isEqualTo("c");
+            assertThat(d.english()).isEqualTo("weights");
+            assertThat(d.presumption()).isEqualTo(TechnicalTerms.Presumption.OTHER_SENSE);
+            assertThat(d.annotatedIn()).containsExactly("a", "b");
+            assertThat(d.otherSenseLine()).isEqualTo("!c: poids = weights");
+            assertThat(d.sameSenseLine()).isEqualTo("=c: poids = weights");
+        });
+        // La ligne proposée, ajoutée au glossaire, tranche : plus aucune décision en attente ni écart.
+        TechnicalTerms decided = TechnicalTerms.parse("classe = class\n!c: poids = weights\n");
+        assertThat(decided.pendingDecisions(lessons)).isEmpty();
+        assertThat(decided.issues(lessons).values().stream().flatMap(List::stream)).isEmpty();
+    }
+
+    @Test
+    void storyOneSixtyAnOtherSenseMissedByTheHeuristicIsAPendingDecisionToo() {
+        // Le contexte anglais ressemble (même sens présumé) mais le traducteur n'annote pas : l'heuristique a pu
+        // rater un autre sens ; la décision est proposée et l'outil peut l'écrire.
+        Map<String, TechnicalTerms.Lesson> lessons = senseLessons("# C\n\n## S\n\nLes poids changent.\n",
+                NEURAL.replace("Each layer", "A convolutional layer"));
+        assertThat(SAMPLE.issues(lessons).get("c")).singleElement().asString()
+                .contains("scripts/term-senses.py decide c \"weights\" other");
+        assertThat(SAMPLE.pendingDecisions(lessons)).singleElement().satisfies(d -> {
+            assertThat(d.presumption()).isEqualTo(TechnicalTerms.Presumption.SAME_SENSE);
+            assertThat(d.comparable()).isTrue();
+            assertThat(d.otherSenseLine()).isEqualTo("!c: poids = weights");
+            assertThat(d.sameSenseLine()).isNull();
+        });
+        TechnicalTerms excluded = TechnicalTerms.parse("classe = class\n!c: poids = weights\n");
+        assertThat(excluded.pendingDecisions(lessons)).isEmpty();
+        // Annoter la leçon (même sens) solde aussi la décision.
+        Map<String, TechnicalTerms.Lesson> annotated = senseLessons(
+                "# C\n\n## S\n\nLes poids (weights) changent.\n", NEURAL.replace("Each layer", "A convolutional layer"));
+        assertThat(SAMPLE.pendingDecisions(annotated)).isEmpty();
+    }
+
+    @Test
+    void storyOneSixtyNoShippedLessonWaitsForASenseDecision() throws IOException {
+        Map<String, TechnicalTerms.Lesson> lessons = new TreeMap<>();
+        try (Stream<Path> files = Files.list(FRENCH_COURSES)) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".md")).toList()) {
+                String id = file.getFileName().toString().replaceAll("\\.md$", "");
+                lessons.put(id, new TechnicalTerms.Lesson(Files.readString(file, StandardCharsets.UTF_8),
+                        Files.readString(ENGLISH_COURSES.resolve(id + ".md"), StandardCharsets.UTF_8)));
+            }
+        }
+        assertThat(glossary().pendingDecisions(lessons)).isEmpty();
+        assertThat(inputsSha256()).matches("[0-9a-f]{64}");
     }
 
     @Test

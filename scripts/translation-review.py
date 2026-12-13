@@ -125,6 +125,27 @@ def glossary_items(root):
         fr_term = french.get(t["term"].lower(), "?")
         found["definition:" + term_slug(t["term"])] = (f"{t['term']} = {fr_term} — EN: {d.get('en', '')} — FR: "
                                                        f"{d.get('fr') or '(missing)'}")
+    found.update(sense_items(eq))
+    return found
+
+
+SENSE_DECISION = re.compile(r"^([!=])\s*([a-z0-9]+(?:-[a-z0-9]+)*):\s+(.+?)\s+=\s+(.+)$")
+
+
+def sense_items(glossary):
+    """Story #160 : une case par DÉCISION DE SENS propre à une leçon (« !<id>: … » autre sens, « =<id>: … » même
+    sens) : {sense:<id>:<terme anglais>} ; l'expert confirme chaque décision écrite (scripts/term-senses.py)."""
+    found = {}
+    if not glossary.exists():
+        return found
+    for line in glossary.read_text(encoding="utf-8").splitlines():
+        m = SENSE_DECISION.match(line.strip())
+        if not m:
+            continue
+        mark, course, english = m.group(1), m.group(2), m.group(4).split("|")[0].strip()
+        meaning = ("other sense: the lesson does NOT use the shared technical term" if mark == "!"
+                   else "same sense: the shared technical term is required in this lesson")
+        found[f"sense:{course}:{term_slug(english)}"] = f"{line.strip()} — {meaning}"
     return found
 
 
@@ -241,6 +262,10 @@ def render_sheet(root, unit, files):
     if definitions:
         lines += ["", "## Glossary definitions (English term = French term, both definitions)", ""]
         lines += [f"- [ ] {{{k}}} {v}" for k, v in definitions.items()]
+    senses = {k: v for k, v in found.items() if k.startswith("sense:")}
+    if senses:
+        lines += ["", "## Sense decisions per lesson (shared terms: other sense excluded, same sense required)", ""]
+        lines += [f"- [ ] {{{k}}} {v}" for k, v in senses.items()]
     if terms:
         lines += ["", "## Technical terms (French term, English term in parentheses)", ""]
         lines += [f"- [ ] {{{k}}} {v}" for k, v in terms.items()]
