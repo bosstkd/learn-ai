@@ -1050,7 +1050,7 @@ Une carte a UN identifiant quelle que soit la langue : seuls ses textes changent
 
 ## GET /api/reviews/quiz
 
-Quiz de révision MIXTE : questions des banques d'examen de TOUS les cours validés de la roadmap (`roadmapId` facultatif, défaut = roadmap par défaut), prises à tour de rôle d'un cours à l'autre (un cours ne revient qu'après les autres, sauf s'ils sont épuisés), questions et options mélangées. Paramètre `count` facultatif (défaut 10, borné à 1..20). Le quiz ne compte ni pour les examens ni pour la répétition espacée ; rien n'est écrit au tirage. Textes (énoncés, options, titres des cours) dans la langue résolue, repli anglais noté dans `localization.fallbackFields` (`question:<id>.*`, `course:<id>.title`) ; deux questions de même identifiant (dans deux cours) ne sont jamais tirées ensemble. Cookie de session requis.
+Quiz de révision MIXTE : questions des banques d'examen des cours validés de la roadmap (`roadmapId` facultatif, défaut = roadmap par défaut) ; il faut AU MOINS 2 cours validés (avec examen). Tirage PONDÉRÉ : poids d'un cours = 10 + (100 - score), score = moyenne de ses tentatives d'examen (80 sans tentative, cours validé par le positionnement) ; chaque cours reçoit au moins une question (si le nombre le permet), le reste est réparti proportionnellement aux poids (méthode de Sainte-Laguë, dans la limite de la banque) ; les questions de chaque cours sont réparties régulièrement sur le quiz (entrelacement), questions et options mélangées. Exemple : moyenne 60 contre 100 => 8 questions contre 2. Paramètre `count` facultatif (défaut 10, borné à 1..20). Le quiz ne compte ni pour les examens ni pour la répétition espacée et ne change jamais le statut d'un cours ; rien n'est écrit au tirage. `courses` = un thème par cours tiré (`examScorePercent` null = aucune tentative, `questions` = nombre de questions) ; `reviewThresholdPercent` (60) = seuil STRICT sous lequel l'écran signale un thème à retravailler (bilan calculé par l'écran d'après les corrections). Textes (énoncés, options, titres des cours) dans la langue résolue, repli anglais noté dans `localization.fallbackFields` (`question:<id>.*`, `course:<id>.title`) ; deux questions de même identifiant (dans deux cours) ne sont jamais tirées ensemble. Cookie de session requis.
 
 ```json
 {
@@ -1061,6 +1061,12 @@ Quiz de révision MIXTE : questions des banques d'examen de TOUS les cours valid
     { "id": "python-basics:types", "courseId": "python-basics", "courseTitle": "Python Basics",
       "question": { "id": "types", "prompt": "…", "options": [{ "id": "a", "label": "…" }], "type": "CHOICE", "maxAnswerLength": null } }
   ],
+  "courses": [
+    { "courseId": "python-basics", "courseTitle": "Python Basics", "examScorePercent": 60, "questions": 8 },
+    { "courseId": "python-data-structures", "courseTitle": "Python Data Structures", "examScorePercent": 100, "questions": 2 }
+  ],
+  "minValidatedCourses": 2,
+  "reviewThresholdPercent": 60,
   "localization": { "language": "en", "fallback": false, "fallbackFields": [], "fields": 12 }
 }
 ```
@@ -1069,7 +1075,7 @@ Quiz de révision MIXTE : questions des banques d'examen de TOUS les cours valid
 |---|---|---|
 | 200 | Quiz tiré | voir ci-dessus |
 | 401 | Session absente ou invalide | `{ "message": "Authentication required.", "errors": {} }` |
-| 404 | Aucun cours validé (avec examen) dans la roadmap | `{ "code": "REVIEW_QUIZ_EMPTY", … }` |
+| 404 | Moins de 2 cours validés (avec examen) dans la roadmap | `{ "code": "REVIEW_QUIZ_EMPTY", "params": { "min": 2 }, … }` |
 | 404 | Roadmap inconnue | `{ "code": "ROADMAP_NOT_FOUND", … }` |
 
 ## GET /api/reviews/quiz/questions

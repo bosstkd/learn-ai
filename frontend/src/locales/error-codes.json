@@ -402,8 +402,8 @@
     "params" : [ ]
   }, {
     "code" : "REVIEW_QUIZ_EMPTY",
-    "message" : "Validate a course to practise with the mixed review quiz.",
-    "params" : [ ]
+    "message" : "Validate at least {min} courses to practise with the mixed review quiz.",
+    "params" : [ "min" ]
   }, {
     "code" : "REVIEW_QUIZ_QUESTION_NOT_FOUND",
     "message" : "This quiz question is not part of your reviews.",

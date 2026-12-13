@@ -338,13 +338,13 @@ Votre messagerie peut aussi proposer son propre bouton **Se désabonner** à cô
 
 ## S'entraîner avec le quiz de révision mixte
 
-Dès qu'un cours est validé, l'encadré des flashcards de la roadmap propose le lien **Practise with a mixed quiz** (« S'entraîner avec un quiz mixte »).
+L'encadré des flashcards de la roadmap propose le bouton **Practise with a mixed quiz** (« S'entraîner avec un quiz mixte »). Il reste grisé tant que vous n'avez pas validé au moins 2 cours (par examen ou par le questionnaire de positionnement) ; un message indique combien de cours sont déjà validés.
 
-1. Cliquez sur le lien : le quiz réunit 10 questions prises dans les examens de tous les cours que vous avez validés, en alternant les cours (passer d'un sujet à l'autre aide à retenir plus longtemps). Le nom du cours d'origine est indiqué au-dessus de chaque question.
+1. Cliquez sur le bouton : le quiz réunit 10 questions prises dans les examens des cours que vous avez validés. Les cours où vos scores d'examen sont les plus faibles reçoivent plus de questions (chaque cours en reçoit au moins une), et les cours sont entremêlés (passer d'un sujet à l'autre aide à retenir plus longtemps). Le nom du cours d'origine est indiqué au-dessus de chaque question.
 2. Répondez à une question puis cliquez sur **Check my answer** : la correction s'affiche aussitôt (bonne réponse et explication).
-3. Une fois toutes les questions répondues, votre score s'affiche ; **New quiz** tire de nouvelles questions.
+3. Une fois toutes les questions répondues, votre score s'affiche avec le **résultat par thème** (un thème par cours) : nombre de bonnes réponses et pourcentage. Un thème sous 60 % de bonnes réponses est marqué **To work on** (« À retravailler ») et placé en tête, avec le lien **Reread the key takeaways** vers les points clés du cours ; les autres sont marqués **Solid** (« Acquis »). **New quiz** tire de nouvelles questions.
 
-Ce quiz est un entraînement : il ne compte ni pour vos examens ni pour vos flashcards, mais une réponse compte comme un jour d'apprentissage dans votre série. Si vous changez la langue de l'interface pendant le quiz, les questions et les corrections sont réaffichées dans la nouvelle langue sans perdre vos réponses. Sans cours validé, la page vous invite d'abord à réussir l'examen d'un cours.
+Ce quiz est un entraînement : il ne change jamais le statut de vos cours (un cours validé le reste, même avec de mauvaises réponses) et ne compte ni pour vos examens ni pour vos flashcards, mais une réponse compte comme un jour d'apprentissage dans votre série. Si vous changez la langue de l'interface pendant le quiz, les questions et les corrections sont réaffichées dans la nouvelle langue sans perdre vos réponses. Avec moins de 2 cours validés, la page vous invite d'abord à en valider d'autres.
 
 ## Le quiz de rappel de la semaine
 

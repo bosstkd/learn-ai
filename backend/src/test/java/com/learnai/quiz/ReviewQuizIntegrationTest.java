@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.exam.ExamBank;
+import com.learnai.exam.ExamAttempt;
 import com.learnai.exam.ExamDefinition;
 import com.learnai.i18n.ContentLanguage;
 import com.learnai.progress.CourseProgress;
@@ -95,6 +96,54 @@ class ReviewQuizIntegrationTest extends SharedContextIntegrationTest {
         String body = mvc.perform(get("/api/reviews/quiz").cookie(session)).andExpect(status().isNotFound())
                 .andReturn().getResponse().getContentAsString();
         assertThat(json.readTree(body).get("code").asText()).isEqualTo("REVIEW_QUIZ_EMPTY");
+    }
+
+    @Test
+    void storySixtyFiveOneValidatedCourseIsNotEnoughForTheMixedQuiz() throws Exception {
+        validate(OOP);
+        String body = mvc.perform(get("/api/reviews/quiz").cookie(session)).andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode error = json.readTree(body);
+        assertThat(error.get("code").asText()).isEqualTo("REVIEW_QUIZ_EMPTY");
+        assertThat(error.at("/params/min").asInt()).isEqualTo(ReviewQuizPlan.MIN_VALIDATED_COURSES);
+    }
+
+    @Test
+    void storySixtyFiveTenQuestionsFavourTheWeakestCourseAndNothingIsValidatedOrChanged() throws Exception {
+        validate(OOP, DATA);
+        mongo.insert(new ExamAttempt(null, userId, OOP, Instant.now(), 2, 5, 40, false, List.of()));
+        mongo.insert(new ExamAttempt(null, userId, OOP, Instant.now(), 4, 5, 80, true, List.of()));
+        mongo.insert(new ExamAttempt(null, userId, DATA, Instant.now(), 5, 5, 100, true, List.of()));
+        Query mine = new Query(org.springframework.data.mongodb.core.query.Criteria.where("userId").is(userId));
+        long attemptsBefore = mongo.count(mine, ExamAttempt.class);
+        List<CourseProgress> progressBefore = progress.findAll();
+
+        JsonNode quiz = read(get("/api/reviews/quiz"));
+        assertThat(quiz.get("questions")).hasSize(ReviewQuizService.DEFAULT_QUESTIONS);
+        assertThat(quiz.get("minValidatedCourses").asInt()).isEqualTo(2);
+        assertThat(quiz.get("reviewThresholdPercent").asInt()).isEqualTo(ReviewQuizPlan.REVIEW_THRESHOLD_PERCENT);
+        Map<String, Integer> perCourse = new java.util.HashMap<>();
+        quiz.get("questions").forEach(q -> perCourse.merge(q.get("courseId").asText(), 1, Integer::sum));
+        // moyenne OOP 60 (poids 50) contre DATA 100 (poids 10) : 8 questions pour OOP, 2 pour DATA
+        assertThat(perCourse).containsEntry(OOP, 8).containsEntry(DATA, 2);
+        Map<String, JsonNode> themes = new java.util.HashMap<>();
+        quiz.get("courses").forEach(t -> themes.put(t.get("courseId").asText(), t));
+        assertThat(themes.get(OOP).get("examScorePercent").asInt()).isEqualTo(60);
+        assertThat(themes.get(OOP).get("questions").asInt()).isEqualTo(8);
+        assertThat(themes.get(DATA).get("examScorePercent").asInt()).isEqualTo(100);
+        assertThat(themes.get(DATA).get("courseTitle").asText()).isNotBlank();
+
+        // répondre faux partout : aucune tentative d'examen, aucun statut de cours modifié
+        for (JsonNode q : quiz.get("questions")) {
+            JsonNode question = q.get("question");
+            String given = "SHORT_ANSWER".equals(question.get("type").asText()) ? "definitely wrong"
+                    : question.get("options").get(0).get("id").asText();
+            answer(q.get("id").asText(), given, "en");
+        }
+        assertThat(mongo.count(mine, ExamAttempt.class)).isEqualTo(attemptsBefore);
+        assertThat(progress.findAll()).usingRecursiveFieldByFieldElementComparator()
+                .containsExactlyInAnyOrderElementsOf(progressBefore);
+        mongo.remove(mine, ExamAttempt.class);
     }
 
     @Test

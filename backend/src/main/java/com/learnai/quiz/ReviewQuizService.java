@@ -6,12 +6,12 @@ import com.learnai.exam.ExamBank;
 import com.learnai.exam.ExamDefinition;
 import com.learnai.exam.ExamDefinition.Question;
 import com.learnai.exam.ExamResponse;
+import com.learnai.exam.ExamService;
+import com.learnai.exam.ExamStatistics;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +30,10 @@ import org.springframework.stereotype.Service;
  * seulement (identique en FR/EN, réponses courtes acceptées dans les deux langues). Ne compte pas pour les examens ni
  * pour la répétition espacée ; seule écriture : le jour d'apprentissage ({@link ActivityKind#REVIEW_QUIZ_ANSWER}), sauf correction relue
  * ({@code reread}) après un changement de langue.
+ * Story #65 : ouvert à partir de {@link ReviewQuizPlan#MIN_VALIDATED_COURSES} cours validés ; tirage PONDÉRÉ par la
+ * moyenne des tentatives d'examen de chaque cours ({@link ExamStatistics#byCourse}, 1 agrégation ; sans tentative =
+ * {@link ExamService#PASS_THRESHOLD_PERCENT}) : les cours aux scores les plus faibles fournissent plus de questions.
+ * Aucune écriture de progression : le statut des cours ne change jamais.
  */
 @Service
 public class ReviewQuizService {
@@ -40,23 +44,27 @@ public class ReviewQuizService {
     private final RoadmapService roadmaps;
     private final ExamBank bank;
     private final LearningActivity activity;
+    private final ExamStatistics statistics;
     private final RandomGenerator random;
 
     @Autowired
-    public ReviewQuizService(RoadmapService roadmaps, ExamBank bank, LearningActivity activity) {
-        this(roadmaps, bank, activity, new Random());
+    public ReviewQuizService(RoadmapService roadmaps, ExamBank bank, LearningActivity activity,
+                             ExamStatistics statistics) {
+        this(roadmaps, bank, activity, statistics, new Random());
     }
 
-    ReviewQuizService(RoadmapService roadmaps, ExamBank bank, LearningActivity activity, RandomGenerator random) {
+    ReviewQuizService(RoadmapService roadmaps, ExamBank bank, LearningActivity activity, ExamStatistics statistics,
+                      RandomGenerator random) {
         this.roadmaps = roadmaps;
         this.bank = bank;
         this.activity = activity;
+        this.statistics = statistics;
         this.random = random;
     }
 
     /**
      * @param count nombre de questions voulu (absent = {@link #DEFAULT_QUESTIONS}, borné à 1..{@link #MAX_QUESTIONS})
-     * @throws EmptyReviewQuizException aucun cours validé avec examen (404)
+     * @throws EmptyReviewQuizException moins de {@link ReviewQuizPlan#MIN_VALIDATED_COURSES} cours validés avec examen (404)
      */
     public ReviewQuiz quiz(String userId, String roadmapId, Integer count) {
         String id = RoadmapService.roadmapIdOrDefault(roadmapId);
@@ -67,14 +75,27 @@ public class ReviewQuizService {
             bank.find(courseId).map(ExamDefinition::questions).filter(q -> !q.isEmpty())
                     .ifPresent(q -> banks.put(courseId, q));
         }
-        if (banks.isEmpty()) {
+        if (banks.size() < ReviewQuizPlan.MIN_VALIDATED_COURSES) {
             throw new EmptyReviewQuizException();
         }
+        Map<String, Integer> examScores = new HashMap<>();
+        statistics.byCourse(userId, banks.keySet()).stream().filter(c -> c.attempts() > 0)
+                .forEach(c -> examScores.put(c.courseId(), c.averageScorePercent()));
+        Map<String, Integer> weightedScores = new HashMap<>();
+        banks.keySet().forEach(c -> weightedScores.put(c,
+                examScores.getOrDefault(c, ExamService.PASS_THRESHOLD_PERCENT)));
         int wanted = count == null ? DEFAULT_QUESTIONS : Math.max(1, Math.min(MAX_QUESTIONS, count));
-        List<ReviewQuiz.QuizQuestion> questions = draw(banks, wanted, random).stream()
+        List<ReviewQuizPlan.Pick> picks = ReviewQuizPlan.draw(banks, weightedScores, wanted, random);
+        List<ReviewQuiz.QuizQuestion> questions = picks.stream()
                 .map(p -> view(roadmap, p.courseId(), p.question(), shuffled(p.question().options(), random)))
                 .toList();
-        return new ReviewQuiz(id, validated.size(), questions, false);
+        Map<String, Integer> perCourse = new LinkedHashMap<>();
+        picks.forEach(p -> perCourse.merge(p.courseId(), 1, Integer::sum));
+        List<ReviewQuiz.Theme> themes = validated.stream().filter(perCourse::containsKey)
+                .map(c -> new ReviewQuiz.Theme(c, courseTitle(roadmap, c), examScores.get(c), perCourse.get(c)))
+                .toList();
+        return new ReviewQuiz(id, validated.size(), questions, false, themes, ReviewQuizPlan.MIN_VALIDATED_COURSES,
+                ReviewQuizPlan.REVIEW_THRESHOLD_PERCENT);
     }
 
     /** Textes des questions {@code ids} (au plus {@link #MAX_QUESTIONS}) dans la langue de la requête ; rien écrit. */
@@ -118,47 +139,6 @@ public class ReviewQuizService {
         }
         return new ReviewQuizResult(request.questionId(), key[0], q.id(), given, correct, q.expectedAnswer(),
                 q.servedExpectedLabel(), q.servedExplanation(), q.section());
-    }
-
-    /** Question tirée : cours + question. */
-    record Pick(String courseId, Question question) {
-    }
-
-    /**
-     * Tirage (pur) : cours et questions mélangés, puis pris À TOUR DE RÔLE (un cours ne revient qu'après les autres,
-     * sauf s'ils sont épuisés) ; un identifiant de question déjà tiré (même id dans deux cours) est sauté, pour que
-     * la localisation par question ({@code question:<id>.*}) reste sans ambiguïté.
-     */
-    static List<Pick> draw(Map<String, List<Question>> banks, int count, RandomGenerator random) {
-        List<String> courses = new ArrayList<>(banks.keySet());
-        shuffle(courses, random);
-        Map<String, Deque<Question>> queues = new LinkedHashMap<>();
-        for (String c : courses) {
-            List<Question> qs = new ArrayList<>(banks.get(c));
-            shuffle(qs, random);
-            queues.put(c, new ArrayDeque<>(qs));
-        }
-        List<Pick> picks = new ArrayList<>();
-        Set<String> used = new HashSet<>();
-        boolean progressed = true;
-        while (picks.size() < count && progressed) {
-            progressed = false;
-            for (String c : courses) {
-                if (picks.size() >= count) {
-                    break;
-                }
-                Deque<Question> queue = queues.get(c);
-                while (!queue.isEmpty()) {
-                    Question q = queue.poll();
-                    if (used.add(q.id())) {
-                        picks.add(new Pick(c, q));
-                        progressed = true;
-                        break;
-                    }
-                }
-            }
-        }
-        return picks;
     }
 
     private Optional<Question> question(String courseId, String questionId) {
@@ -206,15 +186,9 @@ public class ReviewQuizService {
                 .map(RoadmapResponse.CourseView::title).findFirst().orElse(null);
     }
 
-    private static <T> void shuffle(List<T> list, RandomGenerator random) {
-        for (int i = list.size() - 1; i > 0; i--) {
-            Collections.swap(list, i, random.nextInt(i + 1));
-        }
-    }
-
     private static List<ExamDefinition.Option> shuffled(List<ExamDefinition.Option> options, RandomGenerator random) {
         List<ExamDefinition.Option> copy = new ArrayList<>(options);
-        shuffle(copy, random);
+        ReviewQuizPlan.shuffle(copy, random);
         return List.copyOf(copy);
     }
 }

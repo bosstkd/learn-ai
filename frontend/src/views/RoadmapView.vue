@@ -63,7 +63,12 @@
         <p data-test="flashcards-count">{{ tn('roadmap.flashcards.due', roadmap.flashcardsDue) }}</p>
         <RouterLink v-if="roadmap.flashcardsDue > 0" :to="{ name: 'reviews' }" class="course-link" data-test="start-flashcards">{{ t('roadmap.flashcards.start') }}</RouterLink>
         <p v-else class="roadmap-hint" data-test="flashcards-none">{{ t('roadmap.flashcards.none') }}</p>
-        <RouterLink v-if="roadmap.progress.validatedCourses > 0" :to="{ name: 'review-quiz' }" class="course-link" data-test="start-review-quiz">{{ t('roadmap.flashcards.quiz') }}</RouterLink>
+        <!-- Story #65 : quiz mixte ouvert à partir de MIN_QUIZ_COURSES cours validés, bouton désactivé avant. -->
+        <RouterLink v-if="quizUnlocked" :to="{ name: 'review-quiz' }" class="course-link" data-test="start-review-quiz">{{ t('roadmap.flashcards.quiz') }}</RouterLink>
+        <template v-else-if="roadmap.progress.validatedCourses > 0">
+          <UiButton variant="secondary" disabled aria-describedby="review-quiz-locked" data-test="start-review-quiz">{{ t('roadmap.flashcards.quiz') }}</UiButton>
+          <p id="review-quiz-locked" class="roadmap-hint" data-test="review-quiz-locked">{{ t('roadmap.flashcards.quizLocked', { min: MIN_QUIZ_COURSES, count: roadmap.progress.validatedCourses }) }}</p>
+        </template>
       </UiCard>
 
       <UiCard v-if="roadmap.reviews?.length" class="roadmap-banner reviews-due" tone="warning" :level="2" :title="t('roadmap.reviews.title')" data-test="reviews-due">
@@ -97,6 +102,7 @@ import UiCard from '../components/ui/UiCard.vue'
 import UiField from '../components/ui/UiField.vue'
 import UiProgress from '../components/ui/UiProgress.vue'
 import { formatDay, resumeRoute } from '../components/statuses'
+import { MIN_QUIZ_COURSES, quizUnlockedFor } from '../reviewQuizThemes'
 import { useRoadmapStore } from '../stores/roadmap'
 import { formatPercent, t, tn } from '../i18n'
 
@@ -107,6 +113,7 @@ const isDefault = computed(() => !roadmap.value || roadmap.value.id === defaultI
 // Flashcards : compteur affiché dès qu'un cours de la roadmap est validé (son paquet n'est plus vide).
 const showFlashcards = computed(() =>
   typeof roadmap.value?.flashcardsDue === 'number' && (roadmap.value.flashcardsDue > 0 || roadmap.value.progress.validatedCourses > 0))
+const quizUnlocked = computed(() => quizUnlockedFor(roadmap.value?.progress?.validatedCourses))
 // Cours à reprendre (story #25) : « Section 2 of 4 » (nombre de sections inconnu : « Section 2 »).
 const resumeSection = computed(() => {
   const resume = roadmap.value?.resume

@@ -6,6 +6,7 @@ import { flushPromises } from '@vue/test-utils'
 import { jsonResponse, loginAs, mountAt, sampleRoadmap, settle } from './helpers'
 import { CONTENT_LANGUAGE_HEADER } from '../src/services/api'
 import { quizIds, quizScore, withQuizTexts } from '../src/reviewQuizLanguage'
+import { MIN_QUIZ_COURSES, quizThemes, quizUnlockedFor } from '../src/reviewQuizThemes'
 import { setLocale } from '../src/i18n'
 
 const TEXTS = {
@@ -88,6 +89,35 @@ describe('reviewQuizLanguage (pure)', () => {
   })
 })
 
+describe('reviewQuizThemes (pure, story #65)', () => {
+  const q = (courseId, n, title = courseId) => ({ id: `${courseId}:${n}`, courseId, courseTitle: title })
+
+  it('opens the quiz from two validated courses only', () => {
+    expect(MIN_QUIZ_COURSES).toBe(2)
+    expect(quizUnlockedFor(0)).toBe(false)
+    expect(quizUnlockedFor(1)).toBe(false)
+    expect(quizUnlockedFor(2)).toBe(true)
+    expect(quizUnlockedFor(undefined)).toBe(false)
+  })
+
+  it('scores each topic and lists the ones to work on first, weakest first', () => {
+    const questions = [q('a', 1), q('b', 1), q('a', 2), q('c', 1), q('b', 2), q('a', 3), q('c', 2)]
+    const results = {
+      'a:1': { correct: true }, 'a:2': { correct: true }, 'a:3': { correct: false },
+      'b:1': { correct: false }, 'b:2': { correct: false },
+      'c:1': { correct: true }, 'c:2': { correct: false }
+    }
+    const themes = quizThemes(questions, results, 60)
+    expect(themes.map((t) => [t.courseId, t.correct, t.total, t.percent, t.toReview])).toEqual([
+      ['b', 0, 2, 0, true], ['c', 1, 2, 50, true], ['a', 2, 3, 67, false]])
+    // le seuil est strict : 60 % pile = acquis
+    expect(quizThemes([q('x', 1), q('x', 2), q('x', 3), q('x', 4), q('x', 5)],
+      { 'x:1': { correct: true }, 'x:2': { correct: true }, 'x:3': { correct: true } }, 60)[0].toReview).toBe(false)
+    // question non répondue = non réussie, comptée dans le total
+    expect(quizThemes([q('y', 1), q('y', 2)], { 'y:1': { correct: true } })[0]).toMatchObject({ answered: 1, total: 2, percent: 50 })
+  })
+})
+
 describe('ReviewQuizView', () => {
   let fetchMock
 
@@ -122,6 +152,17 @@ describe('ReviewQuizView', () => {
     expect(posts.map(([, o]) => JSON.parse(o.body))).toEqual([
       { questionId: 'python-basics:types', answer: 'a' }, { questionId: 'python-data:order', answer: 'false' }])
     expect(wrapper.get('[data-test="quiz-score"]').text()).toBe('You got 1 of 2 right.')
+    // story #65 : résultat par thème, thème raté en tête avec un lien vers ses points clés
+    const themes = wrapper.findAll('[data-test^="quiz-theme-python"]').filter((w) => w.attributes('data-review'))
+    expect(themes.map((w) => w.attributes('data-test'))).toEqual(['quiz-theme-python-data', 'quiz-theme-python-basics'])
+    expect(wrapper.get('[data-test="quiz-theme-python-data"]').attributes('data-review')).toBe('true')
+    expect(wrapper.get('[data-test="quiz-theme-state-python-data"]').text()).toBe('To work on')
+    expect(wrapper.get('[data-test="quiz-theme-review-python-data"]').attributes('href')).toBe('/courses/python-data/takeaways')
+    expect(wrapper.get('[data-test="quiz-theme-score-python-basics"]').text()).toBe('1 of 1 right (100%)')
+    expect(wrapper.get('[data-test="quiz-theme-state-python-basics"]').text()).toBe('Solid')
+    expect(wrapper.find('[data-test="quiz-theme-review-python-basics"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="quiz-themes-ok"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="quiz-themes-rule"]').text()).toContain('60%')
 
     await wrapper.get('[data-test="quiz-again"]').trigger('click')
     await flushPromises()
@@ -132,7 +173,7 @@ describe('ReviewQuizView', () => {
   it('explains that a course must be validated first when there is no quiz', async () => {
     serve(fetchMock, { empty: true })
     const { wrapper } = await open()
-    expect(wrapper.get('[data-test="quiz-empty"]').text()).toContain('pass a course exam first')
+    expect(wrapper.get('[data-test="quiz-empty"]').text()).toContain('validate at least 2 courses')
     expect(wrapper.find('[data-test="quiz-error"]').exists()).toBe(false)
   })
 

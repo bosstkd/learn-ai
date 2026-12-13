@@ -361,6 +361,21 @@ describe('RoadmapView — roadmap selector and refused session', () => {
     expect(wrapper.get('[data-test="start-review-quiz"]').text()).toBe('Practise with a mixed quiz')
   })
 
+  it('disables the mixed quiz button while fewer than two courses are validated (story #65)', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({
+      flashcardsDue: 3, progress: { validatedCourses: 1, totalCourses: 5, percent: 20 }
+    })))
+    const { wrapper } = await openRoadmap()
+    const button = wrapper.get('[data-test="start-review-quiz"]')
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('href')).toBeUndefined()
+    expect(button.attributes('aria-describedby')).toBe('review-quiz-locked')
+    expect(wrapper.get('[data-test="review-quiz-locked"]').text())
+      .toBe('Validate at least 2 courses to unlock the mixed quiz (1 validated so far).')
+  })
+
   it('hides the flashcards while no course of the roadmap is validated', async () => {
     loginAs()
     fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({

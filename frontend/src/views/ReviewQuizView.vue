@@ -1,4 +1,5 @@
-<!-- Story #140 : quiz de révision MIXTE : questions des examens de tous les cours validés, alternées d'un cours à
+<!-- Story #140 : quiz de révision MIXTE : questions des examens des cours validés (story #65 : au moins 2, tirage
+     pondéré vers les scores d'examen les plus faibles, bilan par thème à la fin), alternées d'un cours à
      l'autre (pratique entrelacée), corrigées une à une (POST reviews/quiz/answers) ; ne compte ni pour les examens ni
      pour les flashcards. Textes dans la langue affichée (attribut lang, mention de repli par question) ; changement de
      langue => énoncés relus en place (GET reviews/quiz/questions) et corrections relues (reread), réponses gardées. -->
@@ -10,7 +11,7 @@
     <p v-if="loading" data-test="quiz-loading">{{ t('reviewQuiz.loading') }}</p>
 
     <UiCard v-else-if="empty" tone="primary" data-test="quiz-empty">
-      <EmptyState>{{ t('reviewQuiz.empty') }}</EmptyState>
+      <EmptyState>{{ t('reviewQuiz.empty', { min: MIN_QUIZ_COURSES }) }}</EmptyState>
       <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
     </UiCard>
 
@@ -43,6 +44,19 @@
       </ol>
       <UiCard v-if="finished" tone="primary" data-test="quiz-summary">
         <p data-test="quiz-score">{{ t('reviewQuiz.summary', { correct: score.correct, total: questions.length }) }}</p>
+        <!-- Story #65 : résultat par thème (cours), thèmes à retravailler d'abord avec un lien vers leurs points clés. -->
+        <h2 class="review-quiz-themes-title">{{ t('reviewQuiz.themes.title') }}</h2>
+        <p class="hint" data-test="quiz-themes-rule">{{ t('reviewQuiz.themes.rule', { threshold: formatPercent(threshold) }) }}</p>
+        <p v-if="!themesToReview" data-test="quiz-themes-ok">{{ t('reviewQuiz.themes.allGood') }}</p>
+        <ul class="review-quiz-themes" data-test="quiz-themes">
+          <li v-for="theme in themes" :key="theme.courseId" class="review-quiz-theme" :data-test="`quiz-theme-${theme.courseId}`" :data-review="String(theme.toReview)">
+            <span class="review-quiz-theme-title" :lang="contentLang(quiz.localization, `course:${theme.courseId}.title`)">{{ theme.courseTitle }}</span>
+            <span :data-test="`quiz-theme-score-${theme.courseId}`">{{ t('reviewQuiz.themes.score', { correct: theme.correct, total: theme.total, percent: formatPercent(theme.percent) }) }}</span>
+            <UiBadge :tone="theme.toReview ? 'warning' : 'success'" :data-test="`quiz-theme-state-${theme.courseId}`">{{ theme.toReview ? t('reviewQuiz.themes.toReview') : t('reviewQuiz.themes.ok') }}</UiBadge>
+            <RouterLink v-if="theme.toReview" :to="{ name: 'course-takeaways', params: { courseId: theme.courseId } }" class="course-link" :data-test="`quiz-theme-review-${theme.courseId}`">{{ t('reviewQuiz.themes.reread') }}</RouterLink>
+          </li>
+        </ul>
+        <p class="hint" data-test="quiz-weighting">{{ t('reviewQuiz.themes.weighting') }}</p>
         <UiButton data-test="quiz-again" @click="load">{{ t('reviewQuiz.again') }}</UiButton>
         <RouterLink :to="{ name: 'roadmap' }" class="course-link" data-test="back-to-roadmap">{{ t('reviews.backToRoadmap') }}</RouterLink>
       </UiCard>
@@ -58,12 +72,14 @@ import EmptyState from '../components/EmptyState.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiCard from '../components/ui/UiCard.vue'
+import UiBadge from '../components/ui/UiBadge.vue'
 import * as api from '../services/api'
 import { useRoadmapStore } from '../stores/roadmap'
-import { t } from '../i18n'
+import { formatPercent, t } from '../i18n'
 import '../examMessages'
 import { contentLang, watchContentLanguage } from '../contentLanguage'
 import { quizIds, quizScore, withQuizTexts } from '../reviewQuizLanguage'
+import { DEFAULT_REVIEW_THRESHOLD_PERCENT, MIN_QUIZ_COURSES, quizThemes } from '../reviewQuizThemes'
 
 const roadmapStore = useRoadmapStore()
 const quiz = ref(null)
@@ -79,8 +95,11 @@ const correctionLocalizations = ref({})
 const questions = computed(() => quiz.value?.questions ?? [])
 const score = computed(() => quizScore(results.value))
 const finished = computed(() => questions.value.length > 0 && score.value.answered === questions.value.length)
+const threshold = computed(() => quiz.value?.reviewThresholdPercent ?? DEFAULT_REVIEW_THRESHOLD_PERCENT)
+const themes = computed(() => quizThemes(questions.value, results.value, threshold.value))
+const themesToReview = computed(() => themes.value.filter((theme) => theme.toReview).length)
 
-// 401 : interception globale ; 404 REVIEW_QUIZ_EMPTY : aucun cours validé.
+// 401 : interception globale ; 404 REVIEW_QUIZ_EMPTY : moins de 2 cours validés (story #65).
 async function load() {
   loading.value = true
   error.value = null
