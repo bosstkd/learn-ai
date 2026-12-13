@@ -51,6 +51,7 @@ import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { HOME, safeRedirect } from '../router'
 import { t } from '../i18n'
+import '../accessMessages'
 
 const router = useRouter()
 const route = useRoute()

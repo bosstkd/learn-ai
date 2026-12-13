@@ -158,6 +158,46 @@ class EmailHtmlTest {
         assertThat(MimeBodies.plain(sent.get(1))).contains("Mail queue stuck");
     }
 
+    /**
+     * Story #158 (dette « thème non appliqué aux emails ») : CHAQUE email envoyé à un apprenant par le vrai mailer
+     * SMTP (vérification, compte existant, réinitialisation, rappel de révision, rappel quotidien) part en
+     * multipart texte + HTML, dans la langue du profil, avec l'en-tête aux couleurs de la charte (jetons du thème
+     * clair du fichier partagé) ; jamais de texte brut seul.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "fr"})
+    void everyLearnerEmailSentBySmtpIsHtmlInTheCharterColours(String language) throws Exception {
+        List<jakarta.mail.internet.MimeMessage> sent = new ArrayList<>();
+        org.springframework.mail.javamail.JavaMailSenderImpl sender =
+                new org.springframework.mail.javamail.JavaMailSenderImpl() {
+                    @Override
+                    public void send(jakarta.mail.internet.MimeMessage message) {
+                        sent.add(message);
+                    }
+                };
+        SmtpVerificationMailer mailer = new SmtpVerificationMailer(sender, "noreply@x.org", "learn AI",
+                Duration.ofDays(1), Duration.ofHours(1), TEMPLATES);
+        EmailContext ctx = EmailContext.of(language, "Europe/Paris", Instant.parse("2026-12-12T10:00:00Z"));
+        mailer.sendVerification("ada@x.org", "https://x.org/verify-email?token=abc&lang=" + language, ctx);
+        mailer.sendAccountExists("ada@x.org", "https://x.org/?lang=" + language, ctx);
+        mailer.sendPasswordReset("ada@x.org", "https://x.org/reset-password?token=def&lang=" + language, ctx);
+        mailer.sendReviewReminder("ada@x.org", "https://x.org/reviews?lang=" + language,
+                "https://x.org/unsubscribe?token=u.s&lang=" + language, null, 4, 2, ctx);
+        mailer.sendReviewReminder("ada@x.org", "https://x.org/reviews?lang=" + language,
+                "https://x.org/unsubscribe?token=u.s&lang=" + language,
+                "https://x.org/courses/python-basics?lang=" + language, 0, 0, ctx);
+        assertThat(sent).hasSize(5);
+        String headerStart = TOKENS.value("light", "gradient-header-start").orElseThrow().toLowerCase();
+        String text = TOKENS.value("light", "color-text").orElseThrow().toLowerCase();
+        for (jakarta.mail.internet.MimeMessage message : sent) {
+            String subject = message.getSubject();
+            String html = MimeBodies.html(message).orElseThrow(() -> new AssertionError("no HTML part: " + subject));
+            assertThat(MimeBodies.plain(message)).as(subject).isNotBlank();
+            assertThat(html).as(subject).contains("<html lang=\"" + language + "\">").doesNotContain("var(--");
+            assertThat(html.toLowerCase()).as(subject).contains(headerStart).contains(text);
+        }
+    }
+
     // --- outils ------------------------------------------------------------------------------------------------
 
     record TextRun(String text, String color, List<String> backgrounds) {

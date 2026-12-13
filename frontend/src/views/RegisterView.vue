@@ -69,6 +69,7 @@ import UiCard from '../components/ui/UiCard.vue'
 import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { t } from '../i18n'
+import '../accessMessages'
 import { PASSWORD_MIN_LENGTH, validateEmail, validatePassword } from '../validation'
 
 const auth = useAuthStore()

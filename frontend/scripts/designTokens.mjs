@@ -91,3 +91,62 @@ export function sharedTokens(tokens) {
     themes: { light: pick('light'), dark: pick('dark') }
   }
 }
+
+// Story #158 : règle des 300 ms. Toute micro-animation dure au plus MICRO_ANIMATION_MAX_MS ; une animation plus
+// longue n'est admise que si son jeton de durée est déclaré EXCEPTION, dans un commentaire de tokens.css :
+//   @long-animation --nom-du-jeton max=800ms reason="justification (au moins LONG_ANIMATION_MIN_REASON caractères)"
+// avec un plafond absolu LONG_ANIMATION_CAP_MS. Exception inutile (jeton absent ou <= 300 ms) ou en double = refusée.
+export const MICRO_ANIMATION_MAX_MS = 300
+export const LONG_ANIMATION_CAP_MS = 1000
+export const LONG_ANIMATION_MIN_REASON = 40
+
+/** Durée CSS (« 720ms », « 0.3s ») en millisecondes, NaN si ce n'en est pas une. */
+export function durationMs(value) {
+  const m = /^\s*(\d*\.?\d+)(ms|s)\s*$/.exec(String(value))
+  if (!m) return NaN
+  return m[2] === 'ms' ? parseFloat(m[1]) : parseFloat(m[1]) * 1000
+}
+
+/** Exceptions déclarées dans les commentaires de tokens.css : [{token, maxMs, reason}]. */
+export function longAnimationExceptions(css) {
+  const out = []
+  for (const comment of css.matchAll(/\/\*([\s\S]*?)\*\//g)) {
+    for (const m of comment[1].matchAll(/@long-animation\s+(--[\w-]+)\s+max=(\S+)\s+reason="([^"]*)"/g)) {
+      out.push({ token: m[1], maxMs: durationMs(m[2]), reason: m[3].replace(/\s+/g, ' ').trim() })
+    }
+  }
+  return out
+}
+
+/** Problèmes de la règle des 300 ms dans le texte de tokens.css (vide = conforme). */
+export function animationDurationProblems(css) {
+  const { light, dark } = parseTokens(css)
+  const exceptions = longAnimationExceptions(css)
+  const problems = []
+  const byToken = new Map()
+  for (const e of exceptions) {
+    if (byToken.has(e.token)) problems.push(`${e.token}: exception declared twice`)
+    byToken.set(e.token, e)
+    if (!(e.maxMs > MICRO_ANIMATION_MAX_MS) || e.maxMs > LONG_ANIMATION_CAP_MS) {
+      problems.push(`${e.token}: exception max must be between ${MICRO_ANIMATION_MAX_MS} and ${LONG_ANIMATION_CAP_MS} ms`)
+    }
+    if (e.reason.length < LONG_ANIMATION_MIN_REASON) problems.push(`${e.token}: exception needs a reason of at least ${LONG_ANIMATION_MIN_REASON} characters`)
+  }
+  const used = new Set()
+  for (const map of [light, dark]) {
+    for (const [name, value] of map) {
+      for (const d of value.matchAll(/(?<![\w-])(\d*\.?\d+)(ms|s)\b/g)) {
+        const ms = durationMs(d[0])
+        if (ms <= MICRO_ANIMATION_MAX_MS) continue
+        const exception = byToken.get(name)
+        if (!exception) problems.push(`${name}: ${d[0]} exceeds ${MICRO_ANIMATION_MAX_MS} ms without a declared @long-animation exception`)
+        else {
+          used.add(name)
+          if (ms > exception.maxMs) problems.push(`${name}: ${d[0]} exceeds its exception max (${exception.maxMs} ms)`)
+        }
+      }
+    }
+  }
+  for (const e of exceptions) if (!used.has(e.token)) problems.push(`${e.token}: unused @long-animation exception (no duration above ${MICRO_ANIMATION_MAX_MS} ms)`)
+  return problems
+}

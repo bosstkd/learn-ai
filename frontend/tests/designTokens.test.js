@@ -3,9 +3,10 @@
 import { describe, expect, it } from 'vitest'
 import { globSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { readTokens, resolvedTheme, colorTokens, TOKENS_FILE } from '../scripts/designTokens.mjs'
+import { readTokens, resolvedTheme, colorTokens, TOKENS_FILE, animationDurationProblems, longAnimationExceptions, durationMs } from '../scripts/designTokens.mjs'
 import { SHARED_TOKENS_FILE, sharedTokensText } from '../scripts/export-tokens.mjs'
 import { FONT_BUDGET_BYTES } from '../scripts/bundleBudget.mjs'
+import { MAX_LINE_CHARACTERS, NARROWEST_TEXT_TO_ZERO_RATIO, measureInCh, narrowingLetterSpacing, worstCaseLineCharacters } from '../scripts/readingMeasure.mjs'
 
 const FRONTEND = join(import.meta.dirname, '..')
 const tokens = readTokens()
@@ -53,9 +54,9 @@ describe('charte v2 : jetons et thème sombre (story #149)', () => {
     expect(readFileSync(SHARED_TOKENS_FILE, 'utf8'), 'npm run export:tokens').toBe(sharedTokensText())
   })
 
-  // Story #151 : seule exception, la célébration de la réussite d'un examen (<= 800 ms).
-  const CELEBRATION = '--duration-celebration'
-  it('every micro-animation lasts at most 300 ms, the exam celebration at most 800 ms', () => {
+  // Story #151 / #158 : la célébration de la réussite d'un examen est une exception DÉCLARÉE (@long-animation dans
+  // tokens.css, justification + plafond) ; toute nouvelle animation longue doit l'être de la même façon.
+  it('every micro-animation lasts at most 300 ms; longer ones are declared, justified exceptions (story #158)', () => {
     const ms = (v) => (v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000)
     for (const name of ['--duration-fast', '--duration-base', '--duration-slow']) expect(ms(tokens.light.get(name))).toBeLessThanOrEqual(300)
     // nulle part ailleurs une durée écrite en dur (transitions et animations passent par les jetons)
@@ -66,12 +67,66 @@ describe('charte v2 : jetons et thème sombre (story #149)', () => {
         for (const d of m[1].matchAll(/(?<![\w-])(\d*\.?\d+)(ms|s)\b/g)) expect(ms(d[0]), `${file} : ${m[0]}`).toBeLessThanOrEqual(300)
       }
     }
-    // jetons qui contiennent une durée littérale
-    for (const [name, value] of tokens.light) {
-      const max = name === CELEBRATION ? 800 : 300
-      for (const d of value.matchAll(/(?<![\w-])(\d*\.?\d+)(ms|s)\b/g)) expect(ms(d[0]), name).toBeLessThanOrEqual(max)
-    }
-    expect(ms(tokens.light.get(CELEBRATION))).toBeGreaterThan(300)
+    // jetons : seules les exceptions déclarées dépassent 300 ms, chacune sous son plafond
+    expect(animationDurationProblems(css)).toEqual([])
+    const exceptions = longAnimationExceptions(css)
+    expect(exceptions.map((e) => e.token)).toEqual(['--duration-celebration'])
+    expect(exceptions[0].maxMs).toBe(800)
+    expect(ms(tokens.light.get('--duration-celebration'))).toBeGreaterThan(300)
+  })
+
+  describe('the 300 ms rule refuses an undeclared or badly declared long animation (story #158)', () => {
+    const REASON = 'A long enough justification explaining why this animation must exceed 300 ms.'
+    const sheet = (declarations, comment = '') => `:root, [data-theme='light'] {\n  /* ${comment} */\n  ${declarations}\n}\n[data-theme='dark'] { }`
+
+    it('parses durations', () => {
+      expect(durationMs('720ms')).toBe(720)
+      expect(durationMs('0.3s')).toBe(300)
+      expect(durationMs('fast')).toBeNaN()
+    })
+
+    it('accepts short durations and a declared exception under its max', () => {
+      expect(animationDurationProblems(sheet('--duration-a: 200ms; --duration-b: 0.3s;'))).toEqual([])
+      expect(animationDurationProblems(sheet('--duration-long: 600ms;', `@long-animation --duration-long max=700ms reason="${REASON}"`))).toEqual([])
+    })
+
+    it('refuses a new long animation without exception, even inside a composed token', () => {
+      expect(animationDurationProblems(sheet('--duration-intro: 450ms;'))).toEqual(['--duration-intro: 450ms exceeds 300 ms without a declared @long-animation exception'])
+      expect(animationDurationProblems(sheet('--animation-intro: intro 1s ease both;'))).toHaveLength(1)
+    })
+
+    it('refuses a value above the exception max, a missing reason, an excessive max, a duplicate or an unused exception', () => {
+      expect(animationDurationProblems(sheet('--duration-long: 900ms;', `@long-animation --duration-long max=800ms reason="${REASON}"`)))
+        .toEqual(['--duration-long: 900ms exceeds its exception max (800 ms)'])
+      expect(animationDurationProblems(sheet('--duration-long: 600ms;', '@long-animation --duration-long max=800ms reason="looks nice"')))
+        .toEqual(['--duration-long: exception needs a reason of at least 40 characters'])
+      expect(animationDurationProblems(sheet('--duration-long: 600ms;', `@long-animation --duration-long max=2s reason="${REASON}"`))[0]).toMatch(/max must be between/)
+      const twice = `@long-animation --duration-long max=800ms reason="${REASON}" @long-animation --duration-long max=800ms reason="${REASON}"`
+      expect(animationDurationProblems(sheet('--duration-long: 600ms;', twice))).toEqual(['--duration-long: exception declared twice'])
+      expect(animationDurationProblems(sheet('--duration-long: 200ms;', `@long-animation --duration-long max=800ms reason="${REASON}"`)))
+        .toEqual(['--duration-long: unused @long-animation exception (no duration above 300 ms)'])
+    })
+  })
+})
+
+// Story #158 : la mesure en ch dépend de la police système ; elle est bornée pour la police la plus étroite admise.
+describe('lesson measure independent of the system font (story #158)', () => {
+  it('the lesson measure holds at most 75 characters per line even with the narrowest admitted font', () => {
+    const measure = measureInCh(tokens.light.get('--layout-measure'))
+    expect(measure).toBeGreaterThan(0)
+    expect(worstCaseLineCharacters(measure)).toBeLessThanOrEqual(MAX_LINE_CHARACTERS)
+    // pas trop étroite pour autant : environ 60 caractères avec une police système courante (rapport ~0,85)
+    expect(measure / 0.85).toBeGreaterThanOrEqual(58)
+  })
+
+  it('pure helpers', () => {
+    expect(measureInCh('56ch')).toBe(56)
+    expect(measureInCh('30em')).toBeNaN()
+    // l'ancienne mesure (56ch) aurait pu donner 84 caractères avec une police étroite
+    expect(worstCaseLineCharacters(56)).toBe(84)
+    expect(worstCaseLineCharacters(52)).toBe(78)
+    expect(worstCaseLineCharacters(50)).toBe(75)
+    expect(narrowingLetterSpacing(8, 10)).toBeCloseTo(NARROWEST_TEXT_TO_ZERO_RATIO * 10 - 8)
   })
 })
 

@@ -12,6 +12,7 @@ import { examMessages } from '../src/examMessages'
 import { adminMessages } from '../src/adminMessages'
 import { styleguideMessages } from '../src/styleguideMessages'
 import { dashboardMessages } from '../src/dashboardMessages'
+import { accessMessages } from '../src/accessMessages'
 
 // Lettres accentuées ou ligaturées : absentes du catalogue anglais et des gabarits.
 const NON_ENGLISH = /[À-ÖØ-öø-ÿŒœ]/
@@ -212,7 +213,7 @@ describe('i18n', () => {
   // Story #114 : le bundle d'entrée est proche de sa limite ; les textes des écrans chargés à la demande vivent dans
   // des catalogues séparés (adminMessages, learningMessages, examMessages, accountMessages), jamais importés par le code d'entrée.
   describe('texts of lazy screens stay out of the entry bundle', () => {
-    const LAZY_CATALOGS = { adminMessages, learningMessages, examMessages, accountMessages, styleguideMessages, dashboardMessages }
+    const LAZY_CATALOGS = { adminMessages, learningMessages, examMessages, accountMessages, styleguideMessages, dashboardMessages, accessMessages }
     // Fonctions pures partagées appelées SEULEMENT par des écrans paresseux (ExamView, FlashcardReviewView), qui
     // importent eux-mêmes le catalogue avant tout appel : le fichier est dans l'entrée, les textes non.
     const RUNTIME_ONLY_USERS = { 'components/statuses.js': ['exam.', 'reviews.'] }
@@ -277,6 +278,18 @@ describe('i18n', () => {
       expect(Object.keys(entry).filter((k) => k.startsWith('dashboard.'))).toEqual([])
       expect(Object.keys(dashboardMessages.en).length).toBeGreaterThan(40)
       expect(Object.keys(dashboardMessages.en).every((k) => k.startsWith('dashboard.'))).toBe(true)
+    })
+
+    // Story #158 : marge du bundle d'entrée : la présentation publique (AuthHero) et les écrans d'accès (connexion,
+    // inscription, vérification, mots de passe), tous paresseux, ont leurs textes dans un catalogue chargé à la demande.
+    it('public presentation and access screen texts live in their own lazy catalog, not in the entry catalog', () => {
+      const ACCESS = ['auth.hero.', 'login.', 'register.', 'verify.', 'forgotPassword.', 'resetPassword.', 'changePassword.', 'resend.', 'validation.']
+      const entry = JSON.parse(readFileSync(join(SRC, 'locales', 'en.json'), 'utf8'))
+      expect(Object.keys(entry).filter((k) => ACCESS.some((p) => k.startsWith(p)))).toEqual([])
+      expect(Object.keys(accessMessages.en).every((k) => ACCESS.some((p) => k.startsWith(p)))).toBe(true)
+      for (const p of ACCESS) expect(Object.keys(accessMessages.en).some((k) => k.startsWith(p)), p).toBe(true)
+      const closure = [...entryClosure()].map(rel)
+      for (const lazy of ['components/AuthHero.vue', 'views/LoginView.vue', 'views/RegisterView.vue', 'validation.js']) expect(closure).not.toContain(lazy)
     })
 
     it('lazy catalogs do not redefine keys of the entry catalog', () => {

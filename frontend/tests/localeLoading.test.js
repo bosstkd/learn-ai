@@ -28,7 +28,7 @@ describe('lazy catalogs of the inactive language (story #122)', () => {
     expect(await i18n.changeLocale('fr')).toBe('fr')
     expect(i18n.isLocaleLoaded('fr')).toBe(true)
     expect(Object.keys(i18n.catalog('fr')).sort()).toEqual(Object.keys(entryEn).sort())
-    expect(i18n.t('validation.passwordTooLong', { max: 72 })).toBe('Le mot de passe ne doit pas dépasser 72 caractères.')
+    expect(i18n.t('nav.logout')).toBe('Se déconnecter')
     expect(document.documentElement.lang).toBe('fr')
     i18n.setLocale('en')
   })

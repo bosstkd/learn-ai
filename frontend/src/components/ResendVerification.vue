@@ -25,6 +25,7 @@ import UiButton from './ui/UiButton.vue'
 import UiField from './ui/UiField.vue'
 import { resendVerification, successMessage } from '../services/api'
 import { t } from '../i18n'
+import '../accessMessages'
 import { validateEmail } from '../validation'
 
 const props = defineProps({ email: { type: String, default: '' } })
@@ -42,7 +43,7 @@ async function submit() {
   sending.value = true
   try {
     const response = await resendVerification(address)
-    done.value = successMessage(response) ?? t('resend.done')
+    done.value = successMessage(response) ?? t('success.AUTH_VERIFICATION_RESENT')
   } catch (e) {
     error.value = e.message
   } finally {

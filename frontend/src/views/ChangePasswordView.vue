@@ -58,6 +58,7 @@ import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { HOME, safeRedirect } from '../router'
 import { t } from '../i18n'
+import '../accessMessages'
 import { PASSWORD_MIN_LENGTH, validateEmail, validatePassword } from '../validation'
 
 const route = useRoute()
@@ -77,7 +78,7 @@ function validate() {
   errors.currentPassword = currentPassword.value ? null : t('validation.currentPasswordRequired')
   errors.newPassword = validatePassword(newPassword.value)
   if (!errors.newPassword && newPassword.value === currentPassword.value) {
-    errors.newPassword = t('validation.passwordUnchanged')
+    errors.newPassword = t('errors.AUTH_PASSWORD_UNCHANGED')
   }
   errors.confirmPassword = confirmPassword.value === newPassword.value ? null : t('validation.passwordsDiffer')
   return !Object.values(errors).some(Boolean)

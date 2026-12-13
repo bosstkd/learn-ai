@@ -9,12 +9,13 @@ import accountFr from '../src/locales/account/fr.json'
 import adminFr from '../src/locales/admin/fr.json'
 import styleguideFr from '../src/locales/styleguide/fr.json'
 import dashboardFr from '../src/locales/dashboard/fr.json'
+import accessFr from '../src/locales/access/fr.json'
 
 // Story #122 : en production, le français est chargé à la demande (morceaux séparés, src/i18n.js loadLocale) ;
 // les tests l'ont tout de suite (setLocale('fr') synchrone, comme avant). Le chargement à la demande lui-même est
 // vérifié par tests/localeLoading.test.js (module i18n neuf, sans ce préchargement).
 for (const [part, messages] of Object.entries({
-  entry: fr, learning: learningFr, exam: examFr, account: accountFr, admin: adminFr, styleguide: styleguideFr, dashboard: dashboardFr
+  entry: fr, learning: learningFr, exam: examFr, account: accountFr, admin: adminFr, styleguide: styleguideFr, dashboard: dashboardFr, access: accessFr
 })) addMessages('fr', messages, part)
 
 document.cookie = 'XSRF-TOKEN=test-csrf-token; path=/'

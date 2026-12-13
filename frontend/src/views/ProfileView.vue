@@ -108,6 +108,7 @@ import * as api from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'
+import '../accessMessages'
 import '../accountMessages'
 import { PASSWORD_MIN_LENGTH, validatePassword } from '../validation'
 
@@ -129,7 +130,7 @@ function validatePasswordForm() {
   passwordErrors.currentPassword = password.current ? null : t('validation.currentPasswordRequired')
   passwordErrors.newPassword = validatePassword(password.next)
   if (!passwordErrors.newPassword && password.next === password.current) {
-    passwordErrors.newPassword = t('validation.passwordUnchanged')
+    passwordErrors.newPassword = t('errors.AUTH_PASSWORD_UNCHANGED')
   }
   passwordErrors.confirmPassword = password.confirm === password.next ? null : t('validation.passwordsDiffer')
   return !Object.values(passwordErrors).some(Boolean)

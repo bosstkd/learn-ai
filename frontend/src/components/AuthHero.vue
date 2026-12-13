@@ -20,4 +20,5 @@
 import IllustrationWelcome from './illustrations/IllustrationWelcome.vue'
 import { IconArrowRight, IconBook, IconSparkles } from './icons'
 import { t } from '../i18n'
+import '../accessMessages'
 </script>

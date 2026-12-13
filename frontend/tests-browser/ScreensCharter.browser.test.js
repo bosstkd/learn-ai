@@ -21,6 +21,7 @@ import { useThemeStore } from '../src/stores/theme'
 import { AA_TEXT, contrast, gradientStops } from '../src/contrast.js'
 import '../src/style.css'
 import { backgroundBehind, clippedTexts, offscreen } from './screenChecks.js'
+import { MAX_LINE_CHARACTERS, NARROWEST_TEXT_TO_ZERO_RATIO, narrowingLetterSpacing } from '../scripts/readingMeasure.mjs'
 import { jsonResponse, loginAs, sampleCourse, sampleCourseTakeaways, sampleDashboard, sampleRoadmaps, settle } from '../tests/helpers'
 
 const THEMES = ['light', 'dark']
@@ -28,7 +29,6 @@ const LANGS = ['en', 'fr']
 const WIDTHS = [375, 1280]
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const CAPTURES = import.meta.env.VITE_CAPTURES || ''
-const MAX_LINE_CHARACTERS = 75
 
 // --- Contenu réaliste (le français est plus long) --------------------------------------------------------------
 const PROSE = {
@@ -326,6 +326,43 @@ describe('lesson reading comfort at 1280 px (story #150)', () => {
     // la mesure s'applique au texte, pas au bloc de code (il garde la largeur de la section)
     const code = root.querySelector('[data-test="code-block"]').getBoundingClientRect().width
     expect(code).toBeGreaterThanOrEqual(paragraph.getBoundingClientRect().width)
+  })
+})
+
+/** Largeur (px) d'un texte sur une ligne, dans la police calculée de `el` (letter-spacing compris). */
+function textWidth(el, text) {
+  const style = getComputedStyle(el)
+  const probe = document.createElement('span')
+  probe.textContent = text
+  Object.assign(probe.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', font: style.font, letterSpacing: style.letterSpacing })
+  el.appendChild(probe)
+  const width = probe.getBoundingClientRect().width
+  probe.remove()
+  return width
+}
+
+// Story #158 : l'unité ch suit la police système du navigateur de test ; une police plus étroite que la sienne
+// (lettres plus fines que son « 0 ») donnerait plus de caractères par ligne. On SIMULE la police la plus étroite
+// admise (rapport largeur moyenne / « 0 » = NARROWEST_TEXT_TO_ZERO_RATIO, via letter-spacing, qui ne change pas ch)
+// et la limite de 75 caractères doit tenir.
+describe('lesson measure with a narrower system font (story #158)', () => {
+  it.each(LANGS)('%s: lines stay within 75 characters with the narrowest admitted font', async (language) => {
+    const root = await open('lesson', { width: 1280, language })
+    const blocks = [...root.querySelectorAll('[data-test="course-section"] [data-test="markdown"] > :is(p, ul), [data-test="key-takeaways"] li')]
+    const paragraph = blocks[0]
+    const sample = paragraph.textContent.trim()
+    const zero = textWidth(paragraph, '0'.repeat(100)) / 100
+    const average = textWidth(paragraph, sample) / sample.length
+    // la police du navigateur de test est plus large que la plus étroite admise : la simulation la rétrécit
+    expect(average / zero).toBeGreaterThan(NARROWEST_TEXT_TO_ZERO_RATIO)
+    const spacing = narrowingLetterSpacing(average, zero)
+    for (const block of blocks) block.style.letterSpacing = `${spacing}px`
+    const narrowed = textWidth(paragraph, sample) / sample.length
+    expect(narrowed / zero).toBeCloseTo(NARROWEST_TEXT_TO_ZERO_RATIO, 1)
+    const lengths = blocks.map(longestLine)
+    for (const n of lengths) expect(n).toBeLessThanOrEqual(MAX_LINE_CHARACTERS)
+    // la simulation produit bien des lignes plus longues qu'avec la police réelle
+    expect(Math.max(...lengths)).toBeGreaterThanOrEqual(60)
   })
 })
 
