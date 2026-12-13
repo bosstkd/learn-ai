@@ -8,6 +8,12 @@ import MarkdownContent from '../src/components/MarkdownContent.vue'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+// Cours réels (backend) : tout langage de bloc de code utilisé doit être coloré (ex. dockerfile de mlops-model-serving).
+const COURSES_DIR = resolve(process.cwd(), '../backend/src/main/resources/courses') + '/'
+// Story #155 : jamais sautés, y compris dans l'image (frontend/Dockerfile, RUN_TESTS=true : contexte racine, cours
+// copiés à la même place relative) ; cours absents = échec.
+const courseFiles = readdirSync(COURSES_DIR).filter((f) => f.endsWith('.md'))
+
 async function render(source) {
   const div = document.createElement('div')
   div.innerHTML = await prepareMarkdown(source)
@@ -225,9 +231,6 @@ describe('MarkdownContent', () => {
   })
 })
 
-// Cours réels (backend) : tout langage de bloc de code utilisé doit être coloré (ex. dockerfile de mlops-model-serving).
-const COURSES_DIR = resolve(process.cwd(), '../backend/src/main/resources/courses') + '/'
-const courseFiles = readdirSync(COURSES_DIR).filter((f) => f.endsWith('.md'))
 const FENCE_LANGUAGE = /^ {0,3}(?:`{3,}|~{3,})[ \t]*([^\s`{]+)/gm
 
 describe('highlighting of the real courses', () => {

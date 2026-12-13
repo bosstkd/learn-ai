@@ -1,0 +1,137 @@
+{
+  "courseId": "math-probability",
+  "questions": [
+    {
+      "id": "s1-complement-rule",
+      "section": 1,
+      "prompt": "Si un événement `A` a pour probabilité `P(A) = 0.3`, quelle est la probabilité que `A` ne se produise pas ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`0.3`"
+        },
+        {
+          "id": "b",
+          "label": "`0.7`"
+        },
+        {
+          "id": "c",
+          "label": "`0.09`"
+        },
+        {
+          "id": "d",
+          "label": "`1.3`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "D'après la règle du complément, `P(not A) = 1 - P(A)`, donc la probabilité vaut `1 - 0.3 = 0.7`."
+    },
+    {
+      "id": "s1-model-estimates-features-given-label",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Un modèle supervisé estime `P(x | y)`, la probabilité des caractéristiques d'entrée sachant l'étiquette.",
+      "correctOptionId": "false",
+      "explanation": "Le conditionnement va dans l'autre sens : un modèle supervisé estime `P(y | x)`, la probabilité d'une étiquette sachant les caractéristiques d'entrée."
+    },
+    {
+      "id": "s2-discrete-variable-function",
+      "section": 2,
+      "prompt": "Quelle fonction décrit une variable aléatoire discrète comme le nombre de clics sur une publicité ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une densité de probabilité"
+        },
+        {
+          "id": "b",
+          "label": "Une fonction de perte cumulée"
+        },
+        {
+          "id": "c",
+          "label": "Une fonction de masse"
+        },
+        {
+          "id": "d",
+          "label": "Une fonction de sortie softmax"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Une variable aléatoire discrète prend des valeurs dénombrables et est décrite par une fonction de masse `P(X = x)` ; une densité sert pour les variables continues."
+    },
+    {
+      "id": "s2-training-loss-expectation",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "La perte d'entraînement est une espérance que l'on approche par la perte moyenne sur les exemples d'entraînement.",
+      "correctOptionId": "true",
+      "explanation": "La perte d'entraînement est la perte moyenne sur la loi des données, donc une espérance, que l'on estime par la moyenne sur nos exemples d'entraînement."
+    },
+    {
+      "id": "s3-counts-per-interval",
+      "section": 3,
+      "prompt": "Quelle loi modélise des nombres d'événements sur un intervalle fixe, comme des requêtes par seconde ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Bernoulli"
+        },
+        {
+          "id": "b",
+          "label": "Uniforme"
+        },
+        {
+          "id": "c",
+          "label": "Catégorielle"
+        },
+        {
+          "id": "d",
+          "label": "Poisson"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "La loi de Poisson décrit des nombres d'événements sur un intervalle fixe, de moyenne `lambda`."
+    },
+    {
+      "id": "s3-normal-one-sigma",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Environ 95 % des valeurs d'une loi normale se situent à moins d'un écart type de la moyenne.",
+      "correctOptionId": "false",
+      "explanation": "Environ 68 % des valeurs se situent à moins d'un écart type de la moyenne ; environ 95 % à moins de deux écarts types."
+    },
+    {
+      "id": "s4-naive-bayes-assumption",
+      "section": 4,
+      "prompt": "Que suppose le classifieur Bayes naïf au sujet des caractéristiques ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elles sont indépendantes sachant la classe"
+        },
+        {
+          "id": "b",
+          "label": "Elles suivent toutes une loi normale"
+        },
+        {
+          "id": "c",
+          "label": "Elles sont indépendantes de la classe"
+        },
+        {
+          "id": "d",
+          "label": "Elles ont la même probabilité a priori"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Bayes naïf, souvent utilisé pour filtrer le spam, applique le théorème de Bayes et suppose les caractéristiques indépendantes une fois la classe connue."
+    },
+    {
+      "id": "s4-likelihood-definition",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans le théorème de Bayes, la vraisemblance `P(E | H)` est la probabilité des observations si l'hypothèse est vraie.",
+      "correctOptionId": "true",
+      "explanation": "La vraisemblance mesure la probabilité des observations `E` quand l'hypothèse `H` est vraie ; combinée à la probabilité a priori, elle donne la probabilité a posteriori."
+    }
+  ]
+}

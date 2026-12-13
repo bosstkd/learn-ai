@@ -1,0 +1,137 @@
+{
+  "courseId": "llm-embeddings-rag",
+  "questions": [
+    {
+      "id": "s1-normalised-cosine",
+      "section": 1,
+      "prompt": "Quand les vecteurs de plongement sont normalisés à une longueur de 1, à quoi se réduit la similarité cosinus ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Au produit scalaire des vecteurs"
+        },
+        {
+          "id": "b",
+          "label": "À la distance euclidienne entre eux"
+        },
+        {
+          "id": "c",
+          "label": "À la somme des deux vecteurs"
+        },
+        {
+          "id": "d",
+          "label": "Au nombre de mots en commun"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La similarité cosinus divise le produit scalaire par les deux longueurs, donc avec des vecteurs de longueur 1 c'est simplement le produit scalaire, peu coûteux à calculer."
+    },
+    {
+      "id": "s1-keep-old-vectors",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Après être passé à un nouveau modèle de plongement, on peut garder tels quels les vecteurs des documents existants.",
+      "correctOptionId": "false",
+      "explanation": "Les vecteurs issus de modèles différents ne sont pas comparables, donc il faut recalculer tous les plongements quand on change de modèle de plongement."
+    },
+    {
+      "id": "s2-ivf-clusters",
+      "section": 2,
+      "prompt": "Quelle technique de plus proches voisins approchés regroupe les vecteurs en groupes et ne cherche que dans les groupes les plus proches de la requête ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "HNSW"
+        },
+        {
+          "id": "b",
+          "label": "La quantification"
+        },
+        {
+          "id": "c",
+          "label": "IVF"
+        },
+        {
+          "id": "d",
+          "label": "La recherche exhaustive"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "IVF (inverted file, fichier inversé) regroupe les vecteurs en groupes et ne cherche que dans les plus proches de la requête, tandis que HNSW parcourt un graphe à plusieurs niveaux."
+    },
+    {
+      "id": "s2-metadata-filters",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Des filtres sur les métadonnées peuvent restreindre une recherche vectorielle aux documents qu'un utilisateur a le droit de lire.",
+      "correctOptionId": "true",
+      "explanation": "Les bases de données vectorielles stockent avec chaque vecteur des métadonnées comme les droits d'accès, et des filtres sur ces métadonnées restreignent ce qu'une recherche peut renvoyer."
+    },
+    {
+      "id": "s3-indexing-stored",
+      "section": 3,
+      "prompt": "Pendant la phase d'indexation du RAG, que stocke-t-on pour chaque fragment ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Uniquement le titre de son document"
+        },
+        {
+          "id": "b",
+          "label": "Son vecteur, son texte et ses métadonnées"
+        },
+        {
+          "id": "c",
+          "label": "La réponse que le LLM a générée pour lui"
+        },
+        {
+          "id": "d",
+          "label": "Une copie affinée des poids du modèle"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Pendant l'indexation, on calcule le plongement de chaque fragment et on le stocke sous la forme vecteur + texte + métadonnées, prêt à être récupéré au moment de la requête."
+    },
+    {
+      "id": "s3-reindex-to-update",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Avec le RAG, mettre à jour les connaissances du système peut se résumer à réindexer un document.",
+      "correctOptionId": "true",
+      "explanation": "Comme les connaissances sont récupérées au moment de la requête au lieu d'être apprises dans les poids, réindexer un document suffit à mettre à jour les réponses."
+    },
+    {
+      "id": "s4-chunking-approach",
+      "section": 4,
+      "prompt": "Selon la leçon, quelle façon de découper les documents en fragments fonctionne généralement le mieux ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des blocs fixes d'exactement 100 caractères"
+        },
+        {
+          "id": "b",
+          "label": "Un seul fragment par document entier"
+        },
+        {
+          "id": "c",
+          "label": "Des découpes aléatoires sans aucun chevauchement"
+        },
+        {
+          "id": "d",
+          "label": "Un découpage selon les titres et les paragraphes"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Découper selon la structure du document, comme les titres et les paragraphes, fait généralement mieux qu'un nombre fixe de caractères, et ajouter le titre à chaque fragment aide."
+    },
+    {
+      "id": "s4-failures-from-llm",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "La plupart des échecs d'un RAG viennent du LLM plutôt que de la récupération.",
+      "correctOptionId": "false",
+      "explanation": "La plupart des échecs viennent de la récupération : si le bon fragment n'est pas récupéré, le modèle ne peut pas répondre correctement."
+    }
+  ]
+}

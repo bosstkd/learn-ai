@@ -95,7 +95,19 @@ describe('ExamView', () => {
     await answer(wrapper, { q1: 'a', q2: 'b' })
 
     expect(wrapper.get('[data-test="exam-score"]').text()).toContain('Not passed yet — 1/2 (50%)')
-    expect(wrapper.get('[data-test="correction-status-q2"]').text()).toBe('✗ Incorrect.')
+    expect(wrapper.get('[data-test="correction-status-q2"]').text()).toBe('Incorrect.')
+    // Story #151 : juste/faux distingués sans la couleur : icône de forme différente + texte
+    expect(wrapper.get('[data-test="correction-status-q2"] [data-icon]').attributes('data-icon')).toBe('cross')
+    expect(wrapper.get('[data-test="correction-status-q1"]').text()).toBe('Correct.')
+    expect(wrapper.get('[data-test="correction-status-q1"] [data-icon]').attributes('data-icon')).toBe('check')
+    expect(wrapper.get('[data-test="option-mark-q2-a"]').text()).toBe('Correct answer')
+    expect(wrapper.get('[data-test="option-mark-q2-b"]').text()).toBe('Your answer, incorrect')
+    expect(wrapper.get('[data-test="option-mark-q2-b"] [data-icon]').attributes('data-icon')).toBe('cross')
+    expect(wrapper.get('[data-test="option-mark-q1-a"] [data-icon]').attributes('data-icon')).toBe('check')
+    expect(wrapper.find('[data-test="option-mark-q1-b"]').exists()).toBe(false)
+    // échec : aucune célébration
+    expect(wrapper.find('[data-test="exam-celebration"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="illustration-success"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="explanation-q2"]').text()).toBe('Why: Because q2.')
     expect(fetchMock).toHaveBeenCalledTimes(2) // pas de rechargement de la roadmap
 
@@ -195,6 +207,7 @@ describe('ExamView', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(fetchMock.mock.calls[0][0]).toBe('/api/exams/python-basics/attempts/latest')
       expect(wrapper.get('[data-test="exam-correction-restored"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="exam-correction-approximate"]').exists()).toBe(false) // copie figée
       expect(wrapper.get('[data-test="exam-score"]').text()).toContain('1/2 (50%)')
       expect(wrapper.get('[data-test="given-q2"]').text()).toBe('Your answer: q2 B')
       expect(wrapper.get('[data-test="option-q2-b"]').element.checked).toBe(true)
@@ -205,6 +218,16 @@ describe('ExamView', () => {
       const again = await openExam('/courses/python-basics/exam?correction=1')
       expect(fetchMock).not.toHaveBeenCalled()
       expect(again.wrapper.get('[data-test="exam-result"]').exists()).toBe(true)
+    })
+
+    // Story #157 : tentative antérieure à la copie figée : questions reconstituées, signalées comme approchées.
+    it('says when the questions of an old attempt are reconstructed', async () => {
+      fetchMock.mockReturnValueOnce(jsonResponse(200, {
+        exam: sampleExam(), answers: { q1: 'a', q2: 'b' }, result: sampleExamResult(false),
+        attemptedAt: '2026-01-06T10:00:00Z', questionsSource: 'JOURNAL'
+      }))
+      const { wrapper } = await openExam('/courses/python-basics/exam?correction=1')
+      expect(wrapper.get('[data-test="exam-correction-approximate"]').text()).toContain('closely as the history allows')
     })
 
     it('loads the exam normally when the server correction cannot be read', async () => {
@@ -298,6 +321,9 @@ describe('ExamView', () => {
 
     expect(wrapper.get('[data-test="exam-status"]').text()).toBe('Course validated')
     expect(wrapper.get('[data-test="exam-mistakes"]').text()).toBe('Every answer is correct.')
+    // Story #151 : réussite => illustration + célébration
+    expect(wrapper.get('[data-test="exam-celebration"]').text()).toBe('Well done, exam passed!')
+    expect(wrapper.find('[data-test="exam-celebration"] [data-test="illustration-success"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="exam-review-sections"]').exists()).toBe(false)
     expect(wrapper.find('[data-test^="review-section-"]').exists()).toBe(false)
   })
@@ -363,7 +389,9 @@ describe('ExamView', () => {
     expect(wrapper.get('[data-test="expected-s1"]').text()).toBe('Correct answer: def')
     expect(wrapper.get('[data-test="correction-s1"]').text()).toContain('Functions start with')
     expect(wrapper.get('[data-test="answer-s1"]').classes()).toContain('exam-answer--wrong')
-    expect(wrapper.get('[data-test="question-s1"]').attributes('disabled')).toBeDefined()
+    // story #151 : le champ est désactivé (pas le fieldset : le bouton Copier de la correction reste actif)
+    expect(wrapper.get('[data-test="answer-s1"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-test="question-s1"]').attributes('disabled')).toBeUndefined()
   })
 
   it('tells when a course has no exam yet', async () => {

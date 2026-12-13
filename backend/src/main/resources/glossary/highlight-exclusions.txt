@@ -1,0 +1,8 @@
+# Story #148 : exclusions du SURLIGNAGE du glossaire, par leçon.
+# Format : <courseId> | <fr|en|all> | <terme anglais du glossaire> | <raison>
+# Un mot du glossaire employé dans un AUTRE SENS dans une leçon n'y est ni surligné ni relié à sa définition.
+# Toute exclusion doit servir (le terme apparaît dans la leçon de cette langue) : vérifié par HighlightExclusionsTest.
+ml-model-evaluation | all | class | "class" / "classe" = category predicted by a classifier, not a programming class
+ml-regression-classification | all | class | "class" / "classe" = category predicted by a classifier
+dl-cnn | all | class | "class" / "classe" = image category (one logit per class)
+math-probability | all | class | "class" / "classe" = category in naive Bayes, not a programming class

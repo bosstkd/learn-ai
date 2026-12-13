@@ -4,6 +4,8 @@ import com.learnai.error.FieldErrors;
 import com.learnai.error.ErrorCode;
 import com.learnai.activity.LearningActivity;
 import com.learnai.activity.ActivityKind;
+import com.learnai.activity.StudySource;
+import com.learnai.activity.StudyTime;
 import com.learnai.course.CourseReadingService;
 import com.learnai.course.CourseReviews;
 import com.learnai.course.CourseService;
@@ -83,10 +85,15 @@ public class ExamService {
     private final ExamReviewSchedules schedules;
     private final CourseReadingService readings;
     private final CourseReviews reviews;
-    private final Clock clock;
+    private volatile Clock clock;
     private final RandomGenerator random;
     private final Duration retryDelay;
     private final LearningActivity activity;
+    private StudyTime studyTime;
+    private ExamQuestionRevisionRepository revisions;
+
+    /** Story #63 : temps d'examen le plus long crédité pour une tentative (tirage ancien = page laissée ouverte). */
+    public static final Duration MAX_EXAM_STUDY_TIME = Duration.ofMinutes(30);
     private final ApplicationEventPublisher events;
 
     @Autowired
@@ -97,6 +104,19 @@ public class ExamService {
                        ApplicationEventPublisher events) {
         this(bank, roadmapService, progressService, attempts, draws, schedules, readings, reviews, clock,
                 new Random(), retryDelay, activity, events);
+    }
+
+    /**
+     * Story #145 : remplace l'horloge du service (tests : délai après échec vérifié à la SECONDE près, sans dépendre
+     * du temps réel écoulé entre deux requêtes) ; renvoie la précédente pour la rétablir.
+     */
+    Clock useClock(Clock newClock) {
+        if (newClock == null) {
+            throw new IllegalArgumentException("clock");
+        }
+        Clock previous = clock;
+        clock = newClock;
+        return previous;
     }
 
     ExamService(ExamBank bank, RoadmapService roadmapService, ProgressService progressService,
@@ -150,6 +170,33 @@ public class ExamService {
                 history, exam.questions().size(), repeated, recalled);
     }
 
+    /**
+     * Story #130 : textes du tirage EN COURS dans la langue du contenu de la requête, SANS nouveau tirage (langue
+     * changée entre le chargement et l'envoi) : mêmes identifiants, questions dans l'ordre du tirage, options dans
+     * l'ordre du fichier (le client garde son ordre et ne remplace que les textes). Rien écrit ; le score ne dépend
+     * que des identifiants. Mêmes 403/404 que l'examen ; 409 {@link StaleExamException} sans tirage en cours.
+     */
+    public ExamResponse currentDraw(String userId, String courseId) {
+        RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
+        CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap.current(), courseId);
+        ExamDefinition exam = bank.find(courseId).orElseThrow(ExamNotFoundException::new);
+        ExamDraw drawn = draws.findById(ExamDraw.key(userId, courseId)).orElseThrow(StaleExamException::new);
+        Map<String, ExamDefinition.Question> byId = new HashMap<>();
+        exam.questions().forEach(q -> byId.put(q.id(), q));
+        List<ExamResponse.QuestionView> questions = new ArrayList<>();
+        for (String id : drawn.questionIds()) {
+            ExamDefinition.Question q = byId.get(id);
+            if (q == null) {
+                throw new StaleExamException();
+            }
+            questions.add(ExamResponse.QuestionView.of(q, q.options()));
+        }
+        ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
+                clock.instant(), retryDelay);
+        return new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT, questions, history,
+                exam.questions().size());
+    }
+
     /** Historique des tentatives ; 429 si la dernière est un échec trop récent (story #23). */
     private ExamHistory requireRetryAllowed(List<ExamAttempt> previous, Instant now) {
         ExamHistory history = ExamHistory.of(previous, now, retryDelay);
@@ -185,8 +232,12 @@ public class ExamService {
         requireRetryAllowed(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 clock.instant());
         // Story #39 : titres des sections du cours, pour renvoyer chaque question vers la section à relire.
-        ExamResult graded = grade(exam, drawn.questionIds(), answers, readings.sectionTitles(courseId),
-                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order, title));
+        // Story #128 : titres affichés dans la langue du contenu, relecture vérifiée sur les titres anglais.
+        CourseReadingService.SectionTitles sectionTitles = readings.localizedSectionTitles(courseId);
+        Map<Integer, String> englishTitles = sectionTitles.english();
+        ExamResult graded = grade(exam, drawn.questionIds(), answers, sectionTitles.served(),
+                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order,
+                        englishTitles.get(order)));
         // Validation d'abord : une tentative réussie n'est enregistrée que si le cours a bien été validé
         // (403 si un nouveau positionnement vient de le verrouiller).
         CourseValidation validation = graded.passed()
@@ -195,19 +246,34 @@ public class ExamService {
         attempts.insert(new ExamAttempt(null, userId, courseId, now, graded.correct(), graded.total(),
                 graded.scorePercent(), graded.passed(), graded.corrections().stream()
                         .filter(c -> !c.correct()).map(ExamResult.Correction::questionId).toList(),
-                List.copyOf(drawn.questionIds()), givenAnswers(graded.corrections())));
+                List.copyOf(drawn.questionIds()), givenAnswers(graded.corrections()),
+                askedQuestions(exam, drawn.questionIds())));
         draws.deleteByIdAndDrawnAt(drawn.id(), drawn.drawnAt());
         // Story #112 : les questions posées programment leurs flashcards (révision, pas nouvelle carte).
         Map<String, Boolean> answered = new LinkedHashMap<>();
         graded.corrections().forEach(c -> answered.put(c.questionId(), c.correct()));
         events.publishEvent(new ExamAnswered(userId, courseId, answered, timeZone));
         activity.record(userId, ActivityKind.EXAM_ATTEMPT); // story #29 : jour d'apprentissage
+        if (studyTime != null) { // story #63 : temps de l'examen = tirage -> correction, plafonné
+            studyTime.credit(userId, StudySource.EXAM, courseId, examDuration(drawn.drawnAt(), now));
+        }
         ExamHistory history = ExamHistory.of(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, courseId),
                 now, retryDelay);
         // Échéance de révision lue par la roadmap (état dérivé des tentatives, recalculé en entier).
         schedules.record(userId, courseId, history);
         return new ExamResult(graded.courseId(), graded.correct(), graded.total(), graded.scorePercent(),
                 graded.passThresholdPercent(), graded.passed(), graded.corrections(), validation, history);
+    }
+
+    /**
+     * Story #64 : copie figée (format fichier) des questions posées, dans l'ordre du tirage : une modification
+     * ultérieure de la banque (cours publié modifié par un administrateur) ne change pas la correction réaffichée.
+     */
+    static List<ExamAdminRequests.AdminQuestion> askedQuestions(ExamDefinition exam, List<String> asked) {
+        Map<String, ExamDefinition.Question> byId = new HashMap<>();
+        exam.questions().forEach(q -> byId.put(q.id(), q));
+        return asked.stream().map(byId::get).filter(java.util.Objects::nonNull)
+                .map(ExamAdminRequests.AdminQuestion::of).toList();
     }
 
     /** Réponses données (telles que corrigées : texte tapé sans espaces de bord), dans l'ordre de correction. */
@@ -218,8 +284,9 @@ public class ExamService {
     /**
      * Story #113 : correction de la DERNIÈRE tentative, reconstituée côté serveur à partir des réponses enregistrées
      * dans {@code exam_attempts} (lien ouvert dans un autre onglet, navigateur rouvert). Score, total et réussite
-     * = ceux ENREGISTRÉS ; questions, bonnes réponses, explications et sections = contenu ACTUEL de la banque
-     * (question renommée suivie par {@code formerIds}, question retirée depuis omise). Pas de nouveau tirage, rien
+     * = ceux ENREGISTRÉS ; story #64 : questions, bonnes réponses et explications = COPIE FIGÉE de la tentative
+     * (modifications ultérieures de la banque sans effet ; titres de section = cours actuel) ; tentative antérieure
+     * sans copie : contenu ACTUEL de la banque (question renommée suivie par {@code formerIds}, retirée omise). Pas de nouveau tirage, rien
      * écrit ; mêmes 403/404 que l'examen (cours verrouillé, inconnu, sans examen).
      *
      * @throws ExamCorrectionNotFoundException aucune tentative, ou dernière tentative antérieure à la story #113
@@ -232,12 +299,20 @@ public class ExamService {
         if (all.isEmpty() || all.get(all.size() - 1).answers() == null) {
             throw new ExamCorrectionNotFoundException();
         }
-        ExamAttempt last = all.get(all.size() - 1).withCurrentIds(exam.currentIdsByFormerId());
-        Map<Integer, String> titles = readings.sectionTitles(courseId);
-        List<ExamResult.Correction> corrections = replay(exam, last, titles,
-                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order, title));
+        ExamAttempt recorded = all.get(all.size() - 1);
+        // Story #64 : tentative avec copie figée => corrigée telle qu'elle a été posée (identifiants d'alors).
+        // Story #157 : sans copie, questions reconstituées depuis le journal des versions (sinon banque actuelle).
+        ExamAttemptReconstruction.Result rebuilt = ExamAttemptReconstruction.reconstruct(recorded, exam,
+                recorded.askedQuestions() != null || revisions == null ? List.of()
+                        : revisions.findByQuestionKeyIn(ExamAttemptReconstruction.questionKeys(recorded)));
+        ExamAttempt last = rebuilt.attempt();
+        CourseReadingService.SectionTitles sectionTitles = readings.localizedSectionTitles(courseId);
+        Map<Integer, String> englishTitles = sectionTitles.english();
+        List<ExamResult.Correction> corrections = replay(exam, last, sectionTitles.served(),
+                (q, order, title) -> reviews.sectionLinkConfirmed(courseId, q.id(), q.prompt(), order,
+                        englishTitles.get(order)));
         Map<String, ExamDefinition.Question> byId = new HashMap<>();
-        exam.questions().forEach(q -> byId.put(q.id(), q));
+        questionsOf(exam, last).forEach(q -> byId.put(q.id(), q));
         List<ExamResponse.QuestionView> questions = corrections.stream()
                 .map(c -> byId.get(c.questionId())).map(q -> ExamResponse.QuestionView.of(q, q.options())).toList();
         Map<String, String> answers = new LinkedHashMap<>();
@@ -246,11 +321,12 @@ public class ExamService {
         ExamResult result = new ExamResult(courseId, last.correct(), last.total(), last.scorePercent(),
                 PASS_THRESHOLD_PERCENT, last.passed(), corrections, null, history);
         return new LatestExamCorrection(new ExamResponse(courseId, access.course().title(), PASS_THRESHOLD_PERCENT,
-                questions, history, exam.questions().size()), answers, result, last.attemptedAt());
+                questions, history, exam.questions().size()), answers, result, last.attemptedAt(), rebuilt.source());
     }
 
     /**
-     * Correction (pure) d'une tentative ENREGISTRÉE avec le contenu actuel de la banque : une correction par
+     * Correction (pure) d'une tentative ENREGISTRÉE avec sa copie figée des questions (story #64), sinon le contenu
+     * actuel de la banque : une correction par
      * question posée encore présente, dans l'ordre de présentation ; une réponse devenue invalide (option retirée)
      * est simplement fausse (jamais d'erreur 400 : la tentative est déjà corrigée et notée).
      */
@@ -258,7 +334,7 @@ public class ExamService {
                                               Map<Integer, String> sectionTitles,
                                               ExamResult.LinkConfirmations confirmations) {
         Map<String, ExamDefinition.Question> bank = new LinkedHashMap<>();
-        exam.questions().forEach(q -> bank.put(q.id(), q));
+        questionsOf(exam, attempt).forEach(q -> bank.put(q.id(), q));
         Map<String, String> given = attempt.answersById();
         List<String> asked = attempt.questionIds() != null ? attempt.questionIds() : List.copyOf(given.keySet());
         List<ExamResult.Correction> corrections = new ArrayList<>();
@@ -272,9 +348,17 @@ public class ExamService {
                     ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section()),
                             confirmations.confirmed(q, q.section(), sectionTitles.get(q.section()))) : null;
             corrections.add(new ExamResult.Correction(q.id(), answer, q.correctOptionId(), q.accepts(answer),
-                    q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null, section));
+                    q.servedExplanation(), q.isShortAnswer() ? q.servedExpectedAnswer() : null, section));
         }
         return corrections;
+    }
+
+    /**
+     * Questions servant à recorriger une tentative : sa copie figée si elle en a une (story #64), sinon la banque
+     * actuelle (tentative antérieure).
+     */
+    static List<ExamDefinition.Question> questionsOf(ExamDefinition exam, ExamAttempt attempt) {
+        return attempt.askedQuestions() != null ? attempt.questionsAsAsked() : exam.questions();
     }
 
     /** Tentatives dont les questions renommées depuis portent leur identifiant actuel (pur, story #100). */
@@ -487,7 +571,7 @@ public class ExamService {
                     ? new ExamResult.SectionLink(q.section(), sectionTitles.get(q.section()),
                             confirmations.confirmed(q, q.section(), sectionTitles.get(q.section()))) : null;
             corrections.add(new ExamResult.Correction(q.id(), q.isShortAnswer() ? answer.strip() : answer,
-                    q.correctOptionId(), ok, q.explanation(), q.isShortAnswer() ? q.expectedAnswer() : null,
+                    q.correctOptionId(), ok, q.servedExplanation(), q.isShortAnswer() ? q.servedExpectedAnswer() : null,
                     section));
         }
         for (String id : given.keySet()) {
@@ -502,5 +586,26 @@ public class ExamService {
         boolean passed = passes(correct, total);
         return new ExamResult(exam.courseId(), correct, total, correct * 100 / total, PASS_THRESHOLD_PERCENT,
                 passed, corrections, null);
+    }
+
+    /** Story #157 : journal des versions (facultatif : absent dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRevisions(ExamQuestionRevisionRepository revisions) {
+        this.revisions = revisions;
+    }
+
+    /** Story #63 : temps d'apprentissage (facultatif : absent dans les tests unitaires). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setStudyTime(StudyTime studyTime) {
+        this.studyTime = studyTime;
+    }
+
+    /** Durée créditée d'un examen (pur) : du tirage à la correction, entre 0 et {@link #MAX_EXAM_STUDY_TIME}. */
+    public static Duration examDuration(Instant drawnAt, Instant correctedAt) {
+        if (drawnAt == null || correctedAt == null || correctedAt.isBefore(drawnAt)) {
+            return Duration.ZERO;
+        }
+        Duration d = Duration.between(drawnAt, correctedAt);
+        return d.compareTo(MAX_EXAM_STUDY_TIME) > 0 ? MAX_EXAM_STUDY_TIME : d;
     }
 }

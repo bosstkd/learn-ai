@@ -13,12 +13,28 @@ public final class ContentAdmin {
      * Création ({@code id} obligatoire, slug) ou modification d'un cours ; {@code roadmapId} absent = roadmap de
      * l'étape ; {@code markdown} absent à la modification = contenu inchangé.
      */
-    public record CourseRequest(String id, String stepId, String title, String summary, String markdown) {
+    public record CourseRequest(String id, String stepId, String title, String summary, String markdown,
+                                String titleFr, String summaryFr, String markdownFr) {
+
+        /**
+         * Sans variante française (story #131 : {@code titleFr}/{@code summaryFr}/{@code markdownFr} absents =
+         * variante française INCHANGÉE ; chaîne vide = variante retirée).
+         */
+        public CourseRequest(String id, String stepId, String title, String summary, String markdown) {
+            this(id, stepId, title, summary, markdown, null, null, null);
+        }
     }
 
-    /** Création ou modification d'une étape ; {@code prerequisites} absent = étape précédente, {@code []} = aucun. */
+    /**
+     * Création ou modification d'une étape ; {@code prerequisites} absent = étape précédente, {@code []} = aucun ;
+     * story #131 : {@code titleFr}/{@code descriptionFr} comme pour les cours (absent = inchangé, vide = retiré).
+     */
     public record StepRequest(String id, String roadmapId, String title, String description,
-                              List<String> prerequisites) {
+                              List<String> prerequisites, String titleFr, String descriptionFr) {
+
+        public StepRequest(String id, String roadmapId, String title, String description, List<String> prerequisites) {
+            this(id, roadmapId, title, description, prerequisites, null, null);
+        }
     }
 
     /** {@code courseId} facultatif (story #115) : exceptions de langue du cours édité. */
@@ -57,10 +73,34 @@ public final class ContentAdmin {
      * Étape ; {@code hiddenFromLearners} = aucun cours publié (étape en préparation) ; story #114 :
      * {@code fileUpdatePending} = le fichier livré a une version plus récente, ignorée parce que l'étape est gérée en
      * ligne ; {@code revertible} = étape des fichiers gérée en ligne (peut être rendue à son fichier).
+     * Story #153 : {@code hiddenFromLearners} = aussi vrai pour un module retiré ({@code published} faux).
      */
     public record StepItem(String id, int order, String title, String description, List<String> prerequisites,
                            boolean createdOnline, boolean editedOnline, boolean hiddenFromLearners,
-                           List<CourseItem> courses, boolean fileUpdatePending, boolean revertible) {
+                           List<CourseItem> courses, boolean fileUpdatePending, boolean revertible,
+                           String titleFr, String descriptionFr, boolean published, String publication) {
+
+        /**
+         * Story #153 : {@code published} = publication PROPRE au module (faux = retiré par un admin) ;
+         * {@code publication} = état vu par les apprenants ({@code RoadmapCatalog.ModulePublication} :
+         * PUBLISHED, NO_PUBLISHED_COURSE, UNPUBLISHED). Constructeur 13 args = publié et visible (sauf caché).
+         */
+        public StepItem(String id, int order, String title, String description, List<String> prerequisites,
+                        boolean createdOnline, boolean editedOnline, boolean hiddenFromLearners,
+                        List<CourseItem> courses, boolean fileUpdatePending, boolean revertible,
+                        String titleFr, String descriptionFr) {
+            this(id, order, title, description, prerequisites, createdOnline, editedOnline, hiddenFromLearners,
+                    courses, fileUpdatePending, revertible, titleFr, descriptionFr, true,
+                    hiddenFromLearners ? "NO_PUBLISHED_COURSE" : "PUBLISHED");
+        }
+
+        /** Sans variantes françaises (story #131 : {@code titleFr}/{@code descriptionFr}, {@code null} = absente). */
+        public StepItem(String id, int order, String title, String description, List<String> prerequisites,
+                        boolean createdOnline, boolean editedOnline, boolean hiddenFromLearners,
+                        List<CourseItem> courses, boolean fileUpdatePending, boolean revertible) {
+            this(id, order, title, description, prerequisites, createdOnline, editedOnline, hiddenFromLearners,
+                    courses, fileUpdatePending, revertible, null, null);
+        }
     }
 
     /**
@@ -69,7 +109,15 @@ public final class ContentAdmin {
      */
     public record CourseItem(String id, int order, String title, String summary, boolean published,
                              boolean createdOnline, boolean editedOnline, boolean hasExam, boolean fileUpdatePending,
-                             boolean revertible) {
+                             boolean revertible, int missingTranslations) {
+
+        /** Story #131 : {@code missingTranslations} = nombre de textes français absents du cours (0 = traduit). */
+        public CourseItem(String id, int order, String title, String summary, boolean published,
+                          boolean createdOnline, boolean editedOnline, boolean hasExam, boolean fileUpdatePending,
+                          boolean revertible) {
+            this(id, order, title, summary, published, createdOnline, editedOnline, hasExam, fileUpdatePending,
+                    revertible, 0);
+        }
     }
 
     /**
@@ -77,13 +125,51 @@ public final class ContentAdmin {
      * {@code revertible} ; {@code contentSha256} = empreinte de la version affichée (relecture) ; {@code review} =
      * relecture de la version actuelle ; {@code reviewRequired} = {@code CONTENT_REQUIRE_HUMAN_REVIEW}. Story #115 :
      * {@code languageIssues} = problèmes du contrôle d'anglais (titre, résumé, contenu, examen, cartes saisies en
-     * ligne) ; non vide => publication bloquée ({@code NOT_ENGLISH}).
+     * ligne) ; non vide => publication bloquée ({@code NOT_ENGLISH}). Story #127 : {@code blockers} = mêmes motifs
+     * que {@code publicationBlockers} (anglais, conservé), avec leur code et leurs paramètres.
      */
     public record CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,
                                boolean published, boolean createdOnline, boolean editedOnline, String markdown,
                                boolean hasContent, boolean hasExam, List<String> publicationBlockers,
                                boolean fileUpdatePending, boolean revertible, String contentSha256,
-                               ReviewView review, boolean reviewRequired, List<String> languageIssues) {
+                               ReviewView review, boolean reviewRequired, List<String> languageIssues,
+                               List<Blocker> blockers, List<String> missingTranslations, String titleFr,
+                               String summaryFr, String markdownFr) {
+
+        /** Sans variantes françaises saisies (story #131 : {@code titleFr}/{@code summaryFr}/{@code markdownFr}). */
+        public CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,
+                            boolean published, boolean createdOnline, boolean editedOnline, String markdown,
+                            boolean hasContent, boolean hasExam, List<String> publicationBlockers,
+                            boolean fileUpdatePending, boolean revertible, String contentSha256,
+                            ReviewView review, boolean reviewRequired, List<String> languageIssues,
+                            List<Blocker> blockers, List<String> missingTranslations) {
+            this(id, roadmapId, stepId, order, title, summary, published, createdOnline, editedOnline, markdown,
+                    hasContent, hasExam, publicationBlockers, fileUpdatePending, revertible, contentSha256, review,
+                    reviewRequired, languageIssues, blockers, missingTranslations, null, null, null);
+        }
+
+        /** Sans rapport de traduction (story #128 : {@code missingTranslations} = textes français absents). */
+        public CourseDetail(String id, String roadmapId, String stepId, int order, String title, String summary,
+                            boolean published, boolean createdOnline, boolean editedOnline, String markdown,
+                            boolean hasContent, boolean hasExam, List<String> publicationBlockers,
+                            boolean fileUpdatePending, boolean revertible, String contentSha256,
+                            ReviewView review, boolean reviewRequired, List<String> languageIssues,
+                            List<Blocker> blockers) {
+            this(id, roadmapId, stepId, order, title, summary, published, createdOnline, editedOnline, markdown,
+                    hasContent, hasExam, publicationBlockers, fileUpdatePending, revertible, contentSha256, review,
+                    reviewRequired, languageIssues, blockers, List.of());
+        }
+    }
+
+    /**
+     * Story #127 : motif de blocage de la publication PAR CODE ({@code code} = {@link com.learnai.error.ErrorCode},
+     * {@code params} = ses paramètres, {@code message} = texte anglais formaté, identique à
+     * {@code publicationBlockers}) : le front l'affiche dans la langue de l'interface ({@code errors.<code>}).
+     */
+    public record Blocker(String code, String message, java.util.Map<String, Object> params) {
+        public static Blocker of(com.learnai.error.ErrorCode code, java.util.Map<String, Object> params) {
+            return new Blocker(code.name(), code.format(params), java.util.Map.copyOf(params));
+        }
     }
 
     /**

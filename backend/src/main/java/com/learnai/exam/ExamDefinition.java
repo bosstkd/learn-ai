@@ -35,11 +35,20 @@ public record ExamDefinition(String courseId, List<Question> questions) {
     public static final int MAX_ACCEPTED_ANSWER_LENGTH = 40;
 
     /**
-     * Taille minimale de la banque des examens livrés (2 x {@link #QUESTIONS_PER_ATTEMPT}) : deux passages
-     * successifs peuvent ne partager aucune question. Vérifiée par {@code ExamQualityTest} (pas au démarrage : un
-     * examen de test peut être plus petit).
+     * Story #153 (DÉCISION : seuil de 15 conservé, la story #45 demandait « au moins 10 ») : nombre de passages
+     * successifs SANS AUCUNE question répétée qu'une banque minimale garantit à un apprenant qui réussit ses
+     * réponses : le premier passage puis deux nouvelles tentatives (une banque de 10 ne garantit que deux passages,
+     * le troisième repose forcément des questions : {@code ExamServiceTest.theMinimumBankGivesThreePassesWithout…}).
      */
-    public static final int MIN_BANK_SIZE = 2 * QUESTIONS_PER_ATTEMPT;
+    public static final int DISTINCT_PASSES = 3;
+
+    /**
+     * Taille minimale de la banque des examens livrés et seuil de PUBLICATION d'un cours en ligne (story #57 :
+     * « tirées aléatoirement d'une banque d'au moins 15 questions ») = {@link #DISTINCT_PASSES} x
+     * {@link #QUESTIONS_PER_ATTEMPT} = 15 (>= 10 exigé par la story #45). Vérifiée par {@code ExamQualityTest} (pas au
+     * démarrage : un examen de test peut être plus petit).
+     */
+    public static final int MIN_BANK_SIZE = DISTINCT_PASSES * QUESTIONS_PER_ATTEMPT;
 
     /** Temps estimé pour répondre à une question (lecture, réflexion, relecture de la correction). */
     public static final int MINUTES_PER_QUESTION = 1;
@@ -95,7 +104,10 @@ public record ExamDefinition(String courseId, List<Question> questions) {
      */
     public record Question(String id, String prompt, List<Option> options, String correctOptionId,
                            String explanation, QuestionType type, List<String> acceptedAnswers, Integer section,
-                           List<String> formerIds) {
+                           List<String> formerIds,
+                           @com.fasterxml.jackson.annotation.JsonInclude(
+                                   com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                           Translation fr) {
 
         public Question {
             type = type == null ? QuestionType.CHOICE : type;
@@ -105,6 +117,87 @@ public record ExamDefinition(String courseId, List<Question> questions) {
             }
             acceptedAnswers = acceptedAnswers == null ? List.of() : List.copyOf(acceptedAnswers);
             formerIds = formerIds == null ? List.of() : List.copyOf(formerIds);
+            fr = fr == null || fr.isEmpty() ? null : fr;
+        }
+
+        /** Question sans variante française (story #128). */
+        public Question(String id, String prompt, List<Option> options, String correctOptionId,
+                        String explanation, QuestionType type, List<String> acceptedAnswers, Integer section,
+                        List<String> formerIds) {
+            this(id, prompt, options, correctOptionId, explanation, type, acceptedAnswers, section, formerIds, null);
+        }
+
+        /** Même question avec la variante française {@code translation} ({@code null} = aucune). */
+        public Question withFr(Translation translation) {
+            return new Question(id, prompt, options, correctOptionId, explanation, type, acceptedAnswers, section,
+                    formerIds, translation);
+        }
+
+        /** Énoncé par langue. */
+        public com.learnai.i18n.LocalizedText promptText() {
+            return com.learnai.i18n.LocalizedText.of(prompt, fr == null ? null : fr.prompt());
+        }
+
+        /** Explication par langue. */
+        public com.learnai.i18n.LocalizedText explanationText() {
+            return com.learnai.i18n.LocalizedText.of(explanation, fr == null ? null : fr.explanation());
+        }
+
+        /** Libellé par langue de l'option {@code optionId} ({@code null} si inconnue). */
+        public com.learnai.i18n.LocalizedText optionLabel(String optionId) {
+            for (Option o : options) {
+                if (o.id().equals(optionId)) {
+                    String french = isTrueFalse() ? TRUE_FALSE_LABELS_FR.get(o.id())
+                            : fr == null ? null : fr.optionLabel(o.id());
+                    return com.learnai.i18n.LocalizedText.of(o.label(), french);
+                }
+            }
+            return null;
+        }
+
+        /** Réponses acceptées par langue. */
+        public com.learnai.i18n.LocalizedList acceptedAnswersText() {
+            return new com.learnai.i18n.LocalizedList(acceptedAnswers, fr == null ? null : fr.acceptedAnswers());
+        }
+
+        /** Énoncé SERVI dans la langue du contenu de la requête (story #128, repli noté). */
+        public String servedPrompt() {
+            return com.learnai.i18n.ContentLocale.text("question:" + id + ".prompt", promptText());
+        }
+
+        /** Explication servie (story #128). */
+        public String servedExplanation() {
+            return com.learnai.i18n.ContentLocale.text("question:" + id + ".explanation", explanationText());
+        }
+
+        /** Options {@code ordered} (même ordre) avec leurs libellés servis (story #128). */
+        public List<Option> servedOptions(List<Option> ordered) {
+            return ordered.stream().map(o -> new Option(o.id(), servedLabel(o.id(), o.label()))).toList();
+        }
+
+        private String servedLabel(String optionId, String english) {
+            com.learnai.i18n.LocalizedText label = optionLabel(optionId);
+            return label == null ? english
+                    : com.learnai.i18n.ContentLocale.text("question:" + id + ".options." + optionId, label);
+        }
+
+        /** Réponse attendue servie : première réponse acceptée de la langue servie, ou identifiant de l'option. */
+        public String servedExpectedAnswer() {
+            if (!isShortAnswer()) {
+                return correctOptionId;
+            }
+            List<String> served = com.learnai.i18n.ContentLocale.list("question:" + id + ".acceptedAnswers",
+                    acceptedAnswersText());
+            return served.isEmpty() ? expectedAnswer() : served.get(0);
+        }
+
+        /** Libellé servi de la bonne réponse (option juste, ou première réponse acceptée). */
+        public String servedExpectedLabel() {
+            if (isShortAnswer()) {
+                return servedExpectedAnswer();
+            }
+            return options.stream().filter(o -> o.id().equals(correctOptionId)).findFirst()
+                    .map(o -> servedLabel(o.id(), o.label())).orElse(correctOptionId);
         }
 
         /** Question sans ancien identifiant. */
@@ -165,16 +258,52 @@ public record ExamDefinition(String courseId, List<Question> questions) {
                 return answer.equals(correctOptionId);
             }
             String given = normalizeAnswer(answer);
-            return acceptedAnswers.stream().anyMatch(a -> normalizeAnswer(a).equals(given));
+            // story #128 : une réponse juste est acceptée dans toute langue fournie
+            return acceptedAnswersText().all().stream().anyMatch(a -> normalizeAnswer(a).equals(given));
+        }
+    }
+
+    /** Libellés français des options fixes d'une question vrai/faux (story #128). */
+    public static final java.util.Map<String, String> TRUE_FALSE_LABELS_FR = java.util.Map.of(TRUE, "Vrai", FALSE, "Faux");
+
+    /**
+     * Variante française d'une question (story #128), au FORMAT DU FICHIER ({@code i18n/fr/exams/<courseId>.json}) :
+     * énoncé, libellés des options (mêmes identifiants que l'anglais), explication, réponses acceptées. Tout champ
+     * peut manquer (anglais servi, signalé) ; la structure (identifiants, bonne réponse) est celle de l'anglais.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public record Translation(String prompt, List<Option> options, String explanation, List<String> acceptedAnswers) {
+
+        public Translation {
+            prompt = blankToNull(prompt);
+            explanation = blankToNull(explanation);
+            options = options == null ? List.of() : List.copyOf(options);
+            acceptedAnswers = acceptedAnswers == null ? List.of() : List.copyOf(acceptedAnswers);
+        }
+
+        public boolean isEmpty() {
+            return prompt == null && explanation == null && acceptedAnswers.isEmpty()
+                    && options.stream().allMatch(o -> o.label() == null || o.label().isBlank());
+        }
+
+        /** Libellé français de l'option {@code optionId} ({@code null} si absent). */
+        public String optionLabel(String optionId) {
+            return options.stream().filter(o -> o.id().equals(optionId)).map(Option::label)
+                    .map(Translation::blankToNull).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        }
+
+        private static String blankToNull(String value) {
+            return value == null || value.isBlank() ? null : value;
         }
     }
 
     private static final Pattern WRAPPING = Pattern.compile("^[`'\"\u2018\u2019\u201C\u201D]+|[`'\"\u2018\u2019\u201C\u201D]+$");
     private static final Pattern INNER_HYPHEN = Pattern.compile("(?<=\\p{L})-(?=\\p{L})");
     private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
 
     /**
-     * Forme comparée d'une réponse courte (fonction pure) : NFKC, minuscules, espaces de début/fin, guillemets ou
+     * Forme comparée d'une réponse courte (fonction pure) : NFKC, accents retirés (NFD, story #130), minuscules, espaces de début/fin, guillemets ou
      * accents graves englobants, point final et {@code ()} final ignorés, trait d'union entre lettres = espace,
      * espaces multiples réduits. {@code "`len()`."} et {@code "LEN"} sont équivalents.
      */
@@ -182,7 +311,10 @@ public record ExamDefinition(String courseId, List<Question> questions) {
         if (answer == null) {
             return "";
         }
-        String s = Normalizer.normalize(answer, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).strip();
+        // Story #130 : accents ignorés (NFD puis marques diacritiques retirées) : « réseau » = « reseau ».
+        String s = Normalizer.normalize(answer, Normalizer.Form.NFKC);
+        s = DIACRITICS.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("");
+        s = Normalizer.normalize(s, Normalizer.Form.NFC).toLowerCase(Locale.ROOT).strip();
         String previous;
         do {
             previous = s;
@@ -211,6 +343,8 @@ public record ExamDefinition(String courseId, List<Question> questions) {
             require(notBlank(q.id()) && ids.add(q.id()), "question ids must be unique and not blank");
             validateQuestion(q);
         }
+        // story #128 : variantes françaises rattachées cohérentes avec l'anglais (choix, bonne réponse…)
+        ExamTranslations.check("exam:" + courseId, questions).requireConsistent();
         Set<String> former = new HashSet<>();
         for (Question q : questions) {
             for (String old : q.formerIds()) {

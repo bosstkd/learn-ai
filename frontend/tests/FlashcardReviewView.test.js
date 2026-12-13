@@ -44,6 +44,44 @@ describe('FlashcardReviewView', () => {
     vi.unstubAllGlobals()
   })
 
+  it('story #59: a card generated from a key takeaway is labelled and shows the blank, then the full point', async () => {
+    const takeaway = {
+      id: 'python-basics:takeaway-s3-2', courseId: 'python-basics', courseTitle: 'Python Basics',
+      front: 'Control flow — A _____ loop walks any sequence.', back: 'A `for` loop walks any sequence.',
+      explanation: 'Key takeaway 2 of 4 from section 3, "Control flow".',
+      isNew: true, state: null, keyTakeaway: true, nextIntervals: { AGAIN: 1, HARD: 1, GOOD: 1, EASY: 1 }
+    }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards({ cards: [takeaway, ...sampleFlashcards().cards] })))
+    const { wrapper } = await openReviews()
+
+    expect(wrapper.get('[data-test="card-key-takeaway"]').text()).toBe('Key takeaway')
+    expect(wrapper.get('[data-test="card-front"]').text()).toContain('_____')
+    await reveal(wrapper)
+    expect(wrapper.get('[data-test="card-back"] code').text()).toBe('for')
+    expect(wrapper.get('[data-test="card-explanation"]').text()).toContain('section 3')
+    for (const rating of ['again', 'hard', 'good', 'easy']) {
+      expect(wrapper.find(`[data-test="rate-${rating}"]`).exists()).toBe(true)
+    }
+  })
+
+  it('story #60: a card added from the glossary is labelled as a glossary term, even without a validated course', async () => {
+    const term = {
+      id: 'glossary:token', courseId: 'glossary', courseTitle: null, front: 'token', back: 'A piece of text.',
+      explanation: 'French equivalent: jeton.', isNew: true, state: null, nextIntervals: { AGAIN: 1, HARD: 1, GOOD: 1, EASY: 1 }
+    }
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards({ validatedCourses: 0, dueCount: 1, cards: [term] })))
+    const { wrapper } = await openReviews()
+    expect(wrapper.get('[data-test="card-course"]').text()).toBe('Glossary term')
+    expect(wrapper.get('[data-test="card-front"]').text()).toBe('token')
+    expect(wrapper.find('[data-test="reviews-no-deck"]').exists()).toBe(false)
+  })
+
+  it('story #59: an exam card carries no key takeaway label', async () => {
+    fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards()))
+    const { wrapper } = await openReviews()
+    expect(wrapper.find('[data-test="card-key-takeaway"]').exists()).toBe(false)
+  })
+
   it('shows the front of the first due card, then its back and the rating buttons', async () => {
     fetchMock.mockReturnValue(jsonResponse(200, sampleFlashcards()))
     const { wrapper } = await openReviews()
@@ -288,10 +326,11 @@ describe('FlashcardReviewView', () => {
     expect(wrapper.get('[data-test="reviews-summary"]').text()).toBe('Well done: you reviewed 20 cards today.')
     expect(wrapper.get('[data-test="reviews-duration"]').text()).toBe('Session time: 8 min 00 s.')
     expect(wrapper.find('[data-test="reviews-estimate"]').exists()).toBe(false)
-    // Story #125 : la durée mesurée est enregistrée côté serveur (une fois, à la fin de la séance).
+    // Story #125/#126 : la séance ouverte par le serveur est enregistrée une fois, à la fin ; le navigateur ne
+    // déclare ni durée ni nombre de cartes (mesurés par le serveur).
     const sessions = posts.filter(([url]) => url === '/api/reviews/sessions')
     expect(sessions).toHaveLength(1)
-    expect(JSON.parse(sessions[0][1].body)).toEqual({ reviewedCards: 20, durationMs: 480_000 })
+    expect(JSON.parse(sessions[0][1].body)).toEqual({ sessionId: 'session-1' })
   })
 
   it('estimates the session with the budget per card measured by the server (story #125)', async () => {
@@ -300,6 +339,21 @@ describe('FlashcardReviewView', () => {
     })))
     const { wrapper } = await openReviews()
     expect(wrapper.get('[data-test="reviews-estimate"]').text()).toBe('20 cards to review: about 14 min.')
+  })
+
+  it('records nothing when the server opened no session', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleFlashcards({ sessionId: null })))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: 'python-basics:types', rating: 'GOOD', repeatToday: false, card: null }))
+      .mockReturnValueOnce(jsonResponse(200, { cardId: 'python-basics:range', rating: 'GOOD', repeatToday: false, card: null }))
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({ flashcardsDue: 0 })))
+    const { wrapper } = await openReviews()
+    for (let i = 0; i < 2; i += 1) {
+      await wrapper.get('[data-test="show-answer"]').trigger('click')
+      await wrapper.get('[data-test="rate-good"]').trigger('click')
+      await flushPromises()
+    }
+    expect(wrapper.find('[data-test="reviews-summary"]').exists()).toBe(true)
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/reviews/sessions')).toHaveLength(0)
   })
 
   it('does not record a session in which no card was rated', async () => {

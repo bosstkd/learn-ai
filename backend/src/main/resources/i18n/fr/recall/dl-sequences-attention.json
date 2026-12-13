@@ -1,0 +1,137 @@
+{
+  "courseId": "dl-sequences-attention",
+  "questions": [
+    {
+      "id": "s1-same-weights-any-length",
+      "section": 1,
+      "prompt": "Pourquoi un seul réseau récurrent peut-il gérer des séquences de n'importe quelle longueur ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il stocke une matrice de poids par position"
+        },
+        {
+          "id": "b",
+          "label": "Il complète d'abord chaque séquence jusqu'à une taille fixe"
+        },
+        {
+          "id": "c",
+          "label": "Il réutilise les mêmes poids à chaque pas"
+        },
+        {
+          "id": "d",
+          "label": "Il traite toutes les positions en parallèle"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Les mêmes poids `W_h` et `W_x` sont appliqués à chaque pas : un seul petit ensemble de paramètres fonctionne donc quelle que soit la longueur de la séquence."
+    },
+    {
+      "id": "s1-gates-fully-solve",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Les portes des réseaux LSTM et GRU règlent complètement le problème d'évanouissement des gradients des réseaux récurrents.",
+      "correctOptionId": "false",
+      "explanation": "Les portes qui décident quoi garder ou oublier aident, mais la leçon précise qu'elles ne règlent pas complètement le problème."
+    },
+    {
+      "id": "s2-softmax-role",
+      "section": 2,
+      "prompt": "Dans l'attention, que fait le softmax aux scores requête-clé ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il les trie du plus pertinent au moins pertinent"
+        },
+        {
+          "id": "b",
+          "label": "Il les divise par la dimension des clés"
+        },
+        {
+          "id": "c",
+          "label": "Il ne garde que le score le plus élevé"
+        },
+        {
+          "id": "d",
+          "label": "Il les transforme en poids dont la somme vaut 1"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Le softmax convertit les scores de produit scalaire en poids dont la somme vaut 1, et la sortie est la somme des valeurs pondérée par ces poids."
+    },
+    {
+      "id": "s2-one-step-path",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans l'auto-attention, le chemin entre deux mots éloignés ne fait qu'un seul pas.",
+      "correctOptionId": "true",
+      "explanation": "Chaque jeton peut directement voir tous les autres : le chemin fait donc un pas au lieu de jusqu'à `n` pas dans un RNN."
+    },
+    {
+      "id": "s3-feed-forward-per-token",
+      "section": 3,
+      "prompt": "Dans un bloc Transformer, comment le réseau feed-forward position par position est-il appliqué ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Seulement au dernier jeton de la séquence"
+        },
+        {
+          "id": "b",
+          "label": "À chaque jeton indépendamment"
+        },
+        {
+          "id": "c",
+          "label": "À tous les jetons à la fois, via les poids d'attention"
+        },
+        {
+          "id": "d",
+          "label": "Seulement entre l'encodeur et le décodeur"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le réseau feed-forward est formé de deux couches linéaires avec une non-linéarité, appliquées à chaque jeton indépendamment."
+    },
+    {
+      "id": "s3-encoder-only-both-directions",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Les Transformers à encodeur seul lisent tout le texte dans les deux sens et conviennent à la classification et aux plongements.",
+      "correctOptionId": "true",
+      "explanation": "Les modèles à encodeur seul voient le texte entier dans les deux sens, ce qui les rend adaptés à la classification et aux plongements."
+    },
+    {
+      "id": "s4-reduce-generation-cost",
+      "section": 4,
+      "prompt": "Quelle technique d'ingénierie citée dans la leçon réduit le coût de l'attention pendant la génération ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La mise en cache des clés et des valeurs"
+        },
+        {
+          "id": "b",
+          "label": "L'ajout de têtes d'attention supplémentaires"
+        },
+        {
+          "id": "c",
+          "label": "Le retrait des connexions résiduelles"
+        },
+        {
+          "id": "d",
+          "label": "Le doublement de la fenêtre de contexte"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Mettre en cache les clés et les valeurs calculées pour les jetons précédents évite de les recalculer, en plus des noyaux efficaces et de l'attention creuse ou à fenêtre glissante."
+    },
+    {
+      "id": "s4-scaling-levels-off",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Les performances d'un Transformer tendent à plafonner rapidement quand on ajoute des paramètres, des données et du calcul.",
+      "correctOptionId": "false",
+      "explanation": "La leçon explique que les performances continuent de s'améliorer de façon prévisible quand les paramètres, les données et le calcul augmentent, ce qui a porté la croissance des grands modèles de langage."
+    }
+  ]
+}

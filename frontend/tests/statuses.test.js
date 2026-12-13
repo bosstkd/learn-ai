@@ -219,6 +219,18 @@ describe('reading anchor inside a section (story #112)', () => {
   })
 })
 
+describe('end of a section seen (story #156)', () => {
+  it('is reached only once the bottom of the rendered content is inside the window', async () => {
+    const { sectionEndReached } = await import('../src/components/statuses')
+    expect(sectionEndReached({ top: -1400, height: 2300, bottom: 900 }, 1000)).toBe(true)
+    expect(sectionEndReached({ top: 100, height: 500, bottom: 600 }, 1000)).toBe(true) // section courte
+    expect(sectionEndReached({ top: -700, height: 2300, bottom: 1600 }, 1000)).toBe(false)
+    expect(sectionEndReached({ top: 0, height: 0, bottom: 0 }, 1000)).toBe(false) // pas encore rendue
+    expect(sectionEndReached({ top: -3000, height: 2000, bottom: -1000 }, 1000)).toBe(false) // déjà dépassée
+    expect(sectionEndReached(null, 1000)).toBe(false)
+  })
+})
+
 describe('scroll position inside a section (story #110)', () => {
   it('measures how far the section is scrolled, as a whole percentage', async () => {
     const { sectionScrollPercent } = await import('../src/components/statuses')
@@ -251,7 +263,7 @@ describe('exam correction links (story #27)', () => {
 })
 
 describe('content administration helpers (story #30)', async () => {
-  const { adminErrorMessage, examTemplate } = await import('../src/components/adminContent')
+  const { adminErrorMessage, blockerLabels, examTemplate } = await import('../src/components/adminContent')
   it('joins the field errors of the server to its message', () => {
     expect(adminErrorMessage({ status: 400, message: 'Invalid course.', fieldErrors: { title: 'Required.', stepId: 'Unknown.' } }))
       .toBe('Invalid course. Required. Unknown.')
@@ -259,11 +271,30 @@ describe('content administration helpers (story #30)', async () => {
     expect(adminErrorMessage({ status: 409, message: 'A course cannot be published without an exam.', fieldErrors: {} }))
       .toBe('A course cannot be published without an exam.')
   })
-  it('offers an exam template drawn like a real attempt: 3 choices, 1 true/false, 1 short answer', () => {
-    const template = examTemplate()
-    expect(template.map((q) => q.id)).toEqual(['q1', 'q2', 'q3', 'tf1', 'sa1'])
-    expect(new Set(template.map((q) => q.prompt)).size).toBe(5)
+  it('offers a publishable exam template sized by the server (story #57/#127), mixing the three types', () => {
+    const template = examTemplate(15)
+    expect(template.map((q) => q.id)).toEqual([...Array.from({ length: 13 }, (_, i) => `q${i + 1}`), 'tf1', 'sa1'])
+    expect(new Set(template.map((q) => q.prompt)).size).toBe(15)
     expect(template[0].options.map((o) => o.label)).toHaveLength(3)
+    // story #127 : aucune taille écrite côté front, elle suit celle du serveur
+    expect(examTemplate(20)).toHaveLength(20)
+    expect(() => examTemplate(undefined)).toThrow()
+  })
+  it('translates the publication blockers by code (story #127)', async () => {
+    const { setLocale } = await import('../src/i18n')
+    const course = {
+      publicationBlockers: ['A course cannot be published until its exam bank has at least 17 questions.', 'Unknown.'],
+      blockers: [
+        { code: 'CONTENT_EXAM_TOO_SMALL', message: 'A course cannot be published until its exam bank has at least 17 questions.', params: { min: 17 } },
+        { code: 'CONTENT_SOMETHING_NEW', message: 'Unknown.', params: {} }
+      ]
+    }
+    expect(blockerLabels(course)).toEqual(course.publicationBlockers)
+    setLocale('fr')
+    expect(blockerLabels(course)).toEqual([
+      'Un cours ne peut pas être publié tant que la banque de son examen compte moins de 17 questions.', 'Unknown.'
+    ])
+    expect(blockerLabels({ publicationBlockers: ['Old server.'] })).toEqual(['Old server.'])
   })
 })
 

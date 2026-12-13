@@ -103,10 +103,31 @@ export function getExpertReviewSheet() {
 }
 
 /**
+ * Story #121 : banques de rappel modifiées en ligne absentes des fichiers livrés : {fileName, format,
+ * edits[{courseId, fingerprint, fileFingerprint, updatedAt, base|null, edited}]} (pour course-review.py adopt-recall).
+ */
+export function getRecallEdits() {
+  return request('admin/recall/edits', { method: 'GET' })
+}
+
+/**
  * Story #125 : durées des séances de révision enregistrées et budget par carte calibré : {secondsPerCard, measured,
  * sessions, learners, cards, medianSecondsPerCard|null, p90SecondsPerCard|null, targetSessions,
  * targetSessionsWithinTarget, ignoredSessions, since}.
  */
 export function getReviewTiming() {
   return request('admin/review-timing', { method: 'GET' })
+}
+
+/**
+ * Story #138 : seuils du calibrage revus par un administrateur ({minSessions, minLearners, maxSecondsPerCard}),
+ * appliqués tout de suite ; renvoie le nouveau calibrage (+ `configuredThresholds`, `thresholdsReview`).
+ */
+export function saveReviewTimingThresholds(thresholds) {
+  return request('admin/review-timing/thresholds', { method: 'PUT', body: JSON.stringify(thresholds) })
+}
+
+/** Story #138 : retour aux seuils de la configuration (variables d'environnement). */
+export function resetReviewTimingThresholds() {
+  return request('admin/review-timing/thresholds', { method: 'DELETE' })
 }

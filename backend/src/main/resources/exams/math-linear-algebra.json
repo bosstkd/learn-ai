@@ -241,6 +241,52 @@
       "correctOptionId": "false",
       "explanation": "The product AB needs the number of columns of A to equal the number of rows of B; a (4, 2) matrix times a (2, 5) matrix gives a (4, 5) matrix.",
       "section": 3
+    },
+    {
+      "id": "scale",
+      "prompt": "What do you get when you scale the vector `(1, -3)` by the number 2?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(2, -6)`"
+        },
+        {
+          "id": "b",
+          "label": "`(3, -1)`"
+        },
+        {
+          "id": "c",
+          "label": "`(2, -3)`"
+        },
+        {
+          "id": "d",
+          "label": "`(1, -3, 1, -3)`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Scaling multiplies every component by the number, so each coordinate doubles.",
+      "section": 1
+    },
+    {
+      "id": "tf-product-order",
+      "type": "TRUE_FALSE",
+      "prompt": "For two square matrices `A` and `B`, the products `AB` and `BA` are always equal.",
+      "correctOptionId": "false",
+      "explanation": "Matrix multiplication is not commutative: in general `AB` differs from `BA`, even when both products exist.",
+      "section": 3
+    },
+    {
+      "id": "dot-product-name",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the operation that multiplies the matching components of two vectors and sums the results?",
+      "acceptedAnswers": [
+        "dot product",
+        "the dot product",
+        "inner product",
+        "scalar product"
+      ],
+      "explanation": "The dot product measures how aligned two vectors are; divided by their norms it gives the cosine similarity.",
+      "section": 2
     }
   ]
 }

@@ -19,8 +19,16 @@ public final class InMemoryMongo {
     }
 
     public static void register(DynamicPropertyRegistry registry) {
+        register(registry, "learnai-test");
+    }
+
+    /**
+     * Base PROPRE au contexte (story #131) : pour un contexte configuré autrement (sans traductions…) dont les
+     * données de démarrage ne doivent pas se mêler à celles des autres tests.
+     */
+    public static void register(DynamicPropertyRegistry registry, String database) {
         registry.add("spring.data.mongodb.host", ADDRESS::getHostString);
         registry.add("spring.data.mongodb.port", ADDRESS::getPort);
-        registry.add("spring.data.mongodb.database", () -> "learnai-test");
+        registry.add("spring.data.mongodb.database", () -> database);
     }
 }

@@ -239,6 +239,50 @@
       "correctOptionId": "false",
       "explanation": "A constant does not change, so its derivative is 0; for example, the derivative of 3x + 5 is 3 because the 5 contributes nothing.",
       "section": 1
+    },
+    {
+      "id": "exp-derivative",
+      "prompt": "What is the derivative of the exponential function `e^x`?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`e^x`"
+        },
+        {
+          "id": "b",
+          "label": "`x e^(x - 1)`"
+        },
+        {
+          "id": "c",
+          "label": "`1 / x`"
+        },
+        {
+          "id": "d",
+          "label": "`e^(x + 1) / (x + 1)`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "The exponential is its own derivative: its slope at every point equals its value.",
+      "section": 1
+    },
+    {
+      "id": "tf-million-gradient",
+      "type": "TRUE_FALSE",
+      "prompt": "A model with a million weights has a gradient with a million components, one per weight.",
+      "correctOptionId": "true",
+      "explanation": "The gradient stacks one partial derivative for each parameter, so it has exactly as many numbers as the model has weights.",
+      "section": 2
+    },
+    {
+      "id": "learning-rate",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which hyperparameter, written eta in the update rule of gradient descent, controls the step size?",
+      "acceptedAnswers": [
+        "learning rate",
+        "the learning rate"
+      ],
+      "explanation": "The learning rate scales each step: too small makes training slow, too large makes it diverge.",
+      "section": 4
     }
   ]
 }

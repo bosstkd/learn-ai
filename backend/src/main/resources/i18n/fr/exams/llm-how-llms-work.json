@@ -1,0 +1,296 @@
+{
+  "courseId": "llm-how-llms-work",
+  "questions": [
+    {
+      "id": "token",
+      "prompt": "Que lit réellement un LLM ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des phrases entières, une à la fois"
+        },
+        {
+          "id": "b",
+          "label": "Des jetons, souvent des morceaux de mots"
+        },
+        {
+          "id": "c",
+          "label": "Uniquement des lettres isolées"
+        },
+        {
+          "id": "d",
+          "label": "Les pixels du texte affiché"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le texte est découpé en jetons avant d'entrer dans le modèle.",
+      "section": 1
+    },
+    {
+      "id": "pretrain",
+      "prompt": "Quel est l'objectif de pré-entraînement de la plupart des LLM ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Prédire le jeton suivant"
+        },
+        {
+          "id": "b",
+          "label": "Classer des images"
+        },
+        {
+          "id": "c",
+          "label": "Trier des documents"
+        },
+        {
+          "id": "d",
+          "label": "Traduire uniquement du code en texte"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le modèle apprend en prédisant le jeton suivant sur d'immenses corpus de textes.",
+      "section": 2
+    },
+    {
+      "id": "context",
+      "prompt": "Qu'arrive-t-il au texte situé au-delà de la fenêtre de contexte ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le modèle le lit plus tard"
+        },
+        {
+          "id": "b",
+          "label": "Le modèle ne peut pas le voir"
+        },
+        {
+          "id": "c",
+          "label": "Il est compressé automatiquement sans perte"
+        },
+        {
+          "id": "d",
+          "label": "Il est traduit"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Seuls les jetons présents dans la fenêtre de contexte sont accessibles au modèle.",
+      "section": 3
+    },
+    {
+      "id": "temperature",
+      "prompt": "Quel est l'effet d'une température d'échantillonnage plus élevée ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle rend les sorties plus aléatoires"
+        },
+        {
+          "id": "b",
+          "label": "Elle rend les sorties déterministes"
+        },
+        {
+          "id": "c",
+          "label": "Elle réduit la fenêtre de contexte"
+        },
+        {
+          "id": "d",
+          "label": "Elle accélère l'entraînement"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Une température plus élevée aplatit les probabilités, donc les jetons moins probables sont choisis plus souvent.",
+      "section": 4
+    },
+    {
+      "id": "letters",
+      "prompt": "Pourquoi un LLM peut-il avoir du mal à compter les lettres d'un mot ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il voit des identifiants de jetons pour des morceaux de mots, pas les caractères individuels"
+        },
+        {
+          "id": "b",
+          "label": "Son vocabulaire ne contient que des mots entiers, donc les lettres ne sont jamais stockées"
+        },
+        {
+          "id": "c",
+          "label": "Compter demande une température plus élevée que le réglage d'échantillonnage par défaut"
+        },
+        {
+          "id": "d",
+          "label": "Ses données d'entraînement ont été purgées de tout texte qui épelle les mots lettre par lettre"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le découpage en sous-mots transforme un mot en un ou quelques identifiants, donc les caractères qu'ils contiennent ne sont jamais vus directement. Inverser une chaîne est difficile pour la même raison.",
+      "section": 1
+    },
+    {
+      "id": "assistant",
+      "prompt": "Qu'apportent l'ajustement aux instructions et l'ajustement aux préférences à un modèle de base pré-entraîné ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des connaissances nouvelles sur les événements survenus après la date limite"
+        },
+        {
+          "id": "b",
+          "label": "Une fenêtre de contexte plus grande pour les longues conversations"
+        },
+        {
+          "id": "c",
+          "label": "Le comportement d'un assistant utile qui suit les demandes"
+        },
+        {
+          "id": "d",
+          "label": "Un découpeur en jetons capable de traiter des mots jamais vus à l'entraînement"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un modèle de base n'est qu'un compléteur de texte ; l'entraîner sur des instructions accompagnées de bonnes réponses, puis sur des préférences humaines, en fait un assistant. Sa date limite de connaissances ne change pas.",
+      "section": 2
+    },
+    {
+      "id": "window-budget",
+      "prompt": "Quels jetons comptent dans la fenêtre de contexte d'un appel unique ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Seulement les instructions système et le dernier message de l'utilisateur"
+        },
+        {
+          "id": "b",
+          "label": "Seulement la sortie générée, puisque l'entrée est mise en cache"
+        },
+        {
+          "id": "c",
+          "label": "Seulement les jetons d'entrée, car la sortie est produite ensuite"
+        },
+        {
+          "id": "d",
+          "label": "Toute l'entrée, historique compris, plus la sortie générée"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "La fenêtre doit contenir à la fois le prompt et la réponse, donc un long prompt laisse moins de place à la sortie. Les tours précédents ne sont visibles que s'ils sont renvoyés.",
+      "section": 3
+    },
+    {
+      "id": "kv-cache",
+      "prompt": "À quoi sert le cache KV pendant la génération ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "À stocker les conversations passées pour que le modèle s'en souvienne entre deux appels"
+        },
+        {
+          "id": "b",
+          "label": "À réutiliser les clés et les valeurs des jetons précédents pour que chaque nouveau jeton coûte moins cher"
+        },
+        {
+          "id": "c",
+          "label": "À mettre en cache les réponses finales aux prompts fréquents pour se passer complètement du modèle"
+        },
+        {
+          "id": "d",
+          "label": "À garder le vocabulaire en mémoire pour que le découpage en jetons soit plus rapide"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les clés et les valeurs des positions passées ne changent pas, donc seule l'attention de la nouvelle position doit être calculée. Cela ne donne au modèle aucune mémoire entre deux appels.",
+      "section": 3
+    },
+    {
+      "id": "bpe",
+      "type": "SHORT_ANSWER",
+      "prompt": "Nommez la méthode de découpage en sous-mots qui part des octets isolés et fusionne de façon répétée la paire adjacente la plus fréquente en un nouveau jeton.",
+      "acceptedAnswers": [
+        "Byte Pair Encoding",
+        "BPE",
+        "encodage par paires d'octets",
+        "codage par paires d'octets"
+      ],
+      "explanation": "Avec le Byte Pair Encoding, les mots courants deviennent un seul jeton tandis que les mots rares sont découpés en morceaux, et la méthode peut toujours se rabattre sur les octets.",
+      "section": 1
+    },
+    {
+      "id": "greedy-decoding",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle stratégie de décodage choisit toujours le jeton suivant le plus probable ?",
+      "acceptedAnswers": [
+        "le décodage glouton",
+        "décodage glouton",
+        "glouton",
+        "greedy decoding",
+        "greedy"
+      ],
+      "explanation": "Le décodage glouton est déterministe mais souvent répétitif ; une température proche de 0 donne le même comportement.",
+      "section": 4
+    },
+    {
+      "id": "tf-tokeniser-counts",
+      "type": "TRUE_FALSE",
+      "prompt": "La même phrase peut utiliser un nombre de jetons différent avec deux découpeurs en jetons différents.",
+      "correctOptionId": "true",
+      "explanation": "Chaque modèle a son propre vocabulaire, donc le nombre de jetons, et le coût et le contexte qu'ils occupent, dépendent du découpeur en jetons.",
+      "section": 1
+    },
+    {
+      "id": "tf-memory-between-calls",
+      "type": "TRUE_FALSE",
+      "prompt": "Un LLM garde en mémoire les conversations passées entre des appels d'API distincts.",
+      "correctOptionId": "false",
+      "explanation": "Chaque appel ne voit que les jetons envoyés avec lui, donc une application de chat doit renvoyer l'historique qu'elle veut que le modèle utilise.",
+      "section": 3
+    },
+    {
+      "id": "top-p",
+      "prompt": "Que garde l'échantillonnage top-p avant de choisir le jeton suivant ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le plus petit ensemble de jetons dont la somme des probabilités atteint p"
+        },
+        {
+          "id": "b",
+          "label": "Tous les jetons du vocabulaire dont la probabilité est inférieure à p, triés par ordre alphabétique"
+        },
+        {
+          "id": "c",
+          "label": "Les p jetons les plus probables"
+        },
+        {
+          "id": "d",
+          "label": "Uniquement le jeton le plus probable"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le top-p, aussi appelé échantillonnage par noyau (nucleus sampling), adapte le nombre de candidats au degré de confiance du modèle.",
+      "section": 4
+    },
+    {
+      "id": "tf-knowledge-cutoff",
+      "type": "TRUE_FALSE",
+      "prompt": "Un LLM connaît les événements survenus après sa date limite de connaissances.",
+      "correctOptionId": "false",
+      "explanation": "Un modèle ne sait que ce qui figurait dans ses données d'entraînement ; les faits récents doivent être fournis dans le prompt.",
+      "section": 2
+    },
+    {
+      "id": "self-supervised",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on un entraînement dans lequel les étiquettes viennent des données elles-mêmes, comme dans la prédiction du jeton suivant ?",
+      "acceptedAnswers": [
+        "l'apprentissage auto-supervisé",
+        "apprentissage auto-supervisé",
+        "auto-supervisé",
+        "autosupervisé",
+        "self-supervised learning",
+        "self-supervised"
+      ],
+      "explanation": "Le jeton suivant du texte sert d'étiquette, donc le pré-entraînement n'a besoin d'aucune annotation humaine.",
+      "section": 2
+    }
+  ]
+}

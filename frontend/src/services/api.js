@@ -2,6 +2,10 @@
 // Authentification : le JWT est dans un cookie HttpOnly posé par le backend, envoyé automatiquement
 // par le navigateur (même origine) ; il n'est jamais lisible ni stocké par le JavaScript.
 import { codeText, currentLocale, t } from '../i18n'
+import { contentLanguage } from '../contentLanguage'
+
+/** Story #129 : en-tête de la langue de contenu voulue (`fr`|`en`), lu par le serveur avant la langue du compte. */
+export const CONTENT_LANGUAGE_HEADER = 'X-Content-Language'
 
 export class ApiError extends Error {
   /**
@@ -10,11 +14,13 @@ export class ApiError extends Error {
    * unreadSections : 403 « examen avant la fin de la lecture », [{order, title}] (sinon []) ;
    * retryAvailableAt : 429 « examen repassé trop tôt après un échec », date ISO de fin du délai (sinon null) ;
    * code : code stable renvoyé par l'API (story #117, ex. EXAM_NOT_FOUND ; null sans réponse du serveur) ;
-   * serverMessage : message anglais de secours du serveur (journalisation ; jamais affiché s'il y a un code).
+   * serverMessage : message anglais de secours du serveur (journalisation ; jamais affiché s'il y a un code) ;
+   * params : paramètres du message (story #163, ex. {min} de REVIEW_QUIZ_EMPTY ; {} sinon).
    */
   constructor(status, message, fieldErrors = {}, missingPrerequisites = [], unreadSections = [], retryAvailableAt = null,
-    code = null, serverMessage = null) {
+    code = null, serverMessage = null, params = {}) {
     super(message)
+    this.params = params
     this.code = code
     this.serverMessage = serverMessage
     this.retryAvailableAt = retryAvailableAt
@@ -84,7 +90,11 @@ async function fetchCsrfToken() {
 }
 
 async function send(path, options, csrfToken) {
-  const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(options.headers || {}) }
+  // Story #129 : langue de CONTENU = langue affichée par l'interface (prioritaire côté serveur sur celle du compte)
+  const headers = {
+    'Content-Type': 'application/json', Accept: 'application/json', [CONTENT_LANGUAGE_HEADER]: contentLanguage(),
+    ...(options.headers || {})
+  }
   if (csrfToken) headers[CSRF_HEADER] = csrfToken
   try {
     return await fetch(apiUrl(path), { ...options, credentials: 'same-origin', cache: 'no-store', headers })
@@ -145,7 +155,8 @@ export async function request(path, options = {}) {
       Array.isArray(data?.unreadSections) ? data.unreadSections : [],
       typeof data?.retryAvailableAt === 'string' ? data.retryAvailableAt : null,
       typeof data?.code === 'string' ? data.code : null,
-      typeof data?.message === 'string' ? data.message : null
+      typeof data?.message === 'string' ? data.message : null,
+      data?.params && typeof data.params === 'object' ? data.params : {}
     )
   }
   return data
@@ -211,6 +222,14 @@ export function resetPassword(token, newPassword) {
   return request('auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) })
 }
 
+/**
+ * Story #146 : désactive les rappels de révision avec le jeton signé du lien de l'email (sans session).
+ * 200 {code: REVIEW_REMINDERS_UNSUBSCRIBED}, 400 errors.token (lien invalide).
+ */
+export function unsubscribeReminders(token) {
+  return request(`reminders/unsubscribe?token=${encodeURIComponent(token)}`, { method: 'POST' })
+}
+
 /** Révoque la session côté serveur et efface le cookie. */
 export function logout() {
   return request('auth/logout', { method: 'POST' })
@@ -242,16 +261,112 @@ export function startCourse(courseId) {
  * marquée lue ; le cours devient commencé s'il était disponible. Renvoie
  * {courseId, status, started, lastSection, readSections, totalSections, allSectionsRead}.
  */
-export function saveCourseProgress(courseId, section, scroll = null, anchor = null) {
+export function saveCourseProgress(courseId, section, scroll = null, anchor = null, reachedEnd = false) {
   // Story #110 : `scroll` = défilement dans la section (0..100), absent = haut de la section.
   // Story #112 : `anchor` = {block, blockKey, blockOffset} (bloc en haut de la fenêtre), restauré en priorité.
+  // Story #156 : `reachedEnd` = la fin de la section a été vue (section TERMINÉE pour la série).
   const body = Number.isInteger(scroll) ? { section, scroll } : { section }
+  if (reachedEnd) body.reachedEnd = true
   if (anchor && Number.isInteger(anchor.block)) {
     body.block = anchor.block
     if (anchor.blockKey) body.blockKey = anchor.blockKey
     body.blockOffset = anchor.blockOffset ?? 0
   }
-  return request(`progress/${encodeURIComponent(courseId)}`, { method: 'PUT', body: JSON.stringify(body) })
+  return request(`progress/${encodeURIComponent(courseId)}`, {
+    method: 'PUT', body: JSON.stringify(body), headers: viewHeaders()
+  })
+}
+
+/**
+ * Story #126 : identifiant de l'ONGLET, envoyé avec les sections affichées et le démarrage d'un rappel « livre
+ * fermé » : le serveur sait si la section est ouverte dans un AUTRE onglet.
+ * Story #138 : identifiant propre à CHAQUE document. Un onglet DUPLIQUÉ reçoit une copie du sessionStorage de
+ * l'original : l'identifiant mémorisé n'est donc repris QUE pour un rechargement de la page (même onglet), sinon un
+ * nouvel identifiant est tiré (et mémorisé pour le prochain rechargement).
+ */
+export const VIEW_ID_HEADER = 'X-View-Id'
+const VIEW_ID_STORAGE_KEY = 'learnai.viewId'
+const VIEW_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/
+let documentViewId = null
+
+function newViewId() {
+  return globalThis.crypto?.randomUUID?.() ?? `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+}
+
+/** Type de chargement du document (`navigate`, `reload`, `back_forward`…), null si inconnu. */
+export function navigationType() {
+  try {
+    return globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Identifiant à utiliser (pur) : le mémorisé seulement s'il est valide ET que la page a été rechargée. */
+export function chooseViewId(stored, navigation, fresh) {
+  return navigation === 'reload' && VIEW_ID_PATTERN.test(stored ?? '') ? stored : fresh
+}
+
+export function viewId() {
+  if (documentViewId) return documentViewId
+  let stored = null
+  try {
+    stored = sessionStorage.getItem(VIEW_ID_STORAGE_KEY)
+  } catch {
+    stored = null
+  }
+  documentViewId = chooseViewId(stored, navigationType(), newViewId())
+  try {
+    sessionStorage.setItem(VIEW_ID_STORAGE_KEY, documentViewId)
+  } catch {
+    // sans sessionStorage : identifiant gardé pour ce document seulement
+  }
+  return documentViewId
+}
+
+function viewHeaders() {
+  const id = viewId()
+  return id ? { [VIEW_ID_HEADER]: id } : {}
+}
+
+/**
+ * Story #138 : battement de l'onglet qui affiche toujours la section `section` du cours, toutes les
+ * `VIEW_HEARTBEAT_MS` : un onglet fermé sans signal de départ cesse de compter après 3 minutes (serveur). Échec à
+ * ignorer par l'appelant.
+ */
+export const VIEW_HEARTBEAT_MS = 60_000
+
+/**
+ * Story #63 : secondes de lecture ACTIVE de la section `section` depuis la déclaration précédente (1..300) ;
+ * `keepalive` pour partir aussi pendant la fermeture de la page. Réponse {courseId, section, creditedSeconds}.
+ */
+export function reportStudyTime(courseId, section, seconds, { keepalive = false } = {}) {
+  return request(`progress/${encodeURIComponent(courseId)}/time`, {
+    method: 'POST', body: JSON.stringify({ section, seconds }), keepalive
+  })
+}
+
+/** Story #157 : temps actif d'une activité sans mesure serveur (quiz, glossaire, exercice de code). */
+export function reportActivityTime(activity, seconds, { keepalive = false } = {}) {
+  return request('study-time/activity', {
+    method: 'POST', body: JSON.stringify({ activity, seconds }), keepalive
+  })
+}
+
+export function keepCourseView(courseId, section) {
+  return request(`courses/${encodeURIComponent(courseId)}/view`, {
+    method: 'PUT', body: JSON.stringify({ section }), headers: viewHeaders()
+  })
+}
+
+/**
+ * Story #126 : l'onglet quitte le cours (page fermée ou autre page) : il n'affiche plus de section. `keepalive`
+ * pour partir aussi pendant la fermeture de la page ; échec ignoré.
+ */
+export function leaveCourseView(courseId) {
+  return request(`courses/${encodeURIComponent(courseId)}/view`, {
+    method: 'DELETE', headers: viewHeaders(), keepalive: true
+  })
 }
 
 /**
@@ -275,6 +390,14 @@ export function getCourse(courseId) {
  */
 export function getExam(courseId) {
   return request(`exams/${encodeURIComponent(courseId)}`, { method: 'GET' })
+}
+
+/**
+ * Story #130 : textes du tirage EN COURS dans la langue affichée (langue changée avant l'envoi), sans nouveau tirage :
+ * mêmes identifiants de questions et d'options. 409 s'il n'y a plus de tirage.
+ */
+export function getExamDraw(courseId) {
+  return request(`exams/${encodeURIComponent(courseId)}/draw`, { method: 'GET' })
 }
 
 /**
@@ -330,6 +453,24 @@ export function getLatestExamCorrection(courseId) {
 }
 
 /**
+ * Story #61 : exercice de code de l'examen (si `exam.codeExercise`) : {courseId, exerciseId, title, prompt (Markdown),
+ * starterCode, tests (noms), timeoutSeconds, maxCodeLength, sandboxAvailable, best, last ({passed, total, at} | null),
+ * lastCode, runs, localization}. Mêmes 403/404 que l'examen ; 404 CODE_EXERCISE_NOT_FOUND sans exercice.
+ */
+export function getCodeExercise(courseId) {
+  return request(`exams/${encodeURIComponent(courseId)}/exercise`, { method: 'GET' })
+}
+
+/**
+ * Story #61 : exécute le code dans le bac à sable (10 s au plus) : {status OK|TIMEOUT|ERROR, passed, total, allPassed,
+ * tests [{name, passed, message}], error, output, outputTruncated, durationMs, timeoutSeconds, best}. 400 code vide ou
+ * trop long, 429 exécution précédente en cours, 503 bac à sable arrêté ou saturé.
+ */
+export function runCodeExercise(courseId, code) {
+  return request(`exams/${encodeURIComponent(courseId)}/exercise/runs`, { method: 'POST', body: JSON.stringify({ code }) })
+}
+
+/**
  * Historique des tentatives d'examen d'un cours : {attempts, passedAttempts, bestScorePercent, lastScorePercent,
  * averageScorePercent, lastAttemptAt, reviewLevel, nextReviewAt, reviewDue, recent[]}. 404 si pas d'examen.
  */
@@ -381,13 +522,94 @@ function timeZoneHeaders() {
  * pas validé.
  */
 /**
- * Story #125 : durée d'une séance de révision terminée, mesurée dans le navigateur et enregistrée côté serveur
- * (calibrage du budget par carte) : {reviewedCards, verifiedCards, durationMs, secondsPerCard}.
+ * Story #125/#126 : séance de révision terminée, enregistrée côté serveur (calibrage du budget par carte). La séance
+ * est ouverte par `getDueFlashcards` (`sessionId`) ; durée et nombre de notes sont MESURÉS PAR LE SERVEUR :
+ * {reviewedCards, verifiedCards, durationMs, secondsPerCard}.
  */
-export function recordReviewSession(reviewedCards, durationMs, roadmapId) {
-  const body = { reviewedCards, durationMs: Math.round(durationMs) }
-  if (roadmapId) body.roadmapId = roadmapId
-  return request('reviews/sessions', { method: 'POST', body: JSON.stringify(body) })
+export function recordReviewSession(sessionId) {
+  return request('reviews/sessions', { method: 'POST', body: JSON.stringify({ sessionId }) })
+}
+
+/**
+ * Story #132 : textes des cartes `ids` dans la langue affichée (en-tête X-Content-Language), sans nouvelle séance ni
+ * écriture : {roadmapId, cards [{id, courseId, courseTitle, front, back, explanation}], localization}.
+ */
+export function getFlashcardTexts(ids, roadmapId) {
+  const query = `ids=${(ids ?? []).map(encodeURIComponent).join(',')}`
+  const path = withRoadmap('reviews/cards', roadmapId)
+  return request(`${path}${path.includes('?') ? '&' : '?'}${query}`, { method: 'GET' })
+}
+
+/**
+ * Story #142 : glossaire complet ({query, total, terms[{id, term, englishForms, frenchTerm, definition}],
+ * localization}) : terme anglais de référence, définition dans la langue affichée (X-Content-Language).
+ */
+export function getGlossary() {
+  return request('glossary', { method: 'GET' })
+}
+
+/** Story #60 : ids des termes du glossaire déjà ajoutés aux flashcards de l'apprenant ({termIds}). */
+export function getGlossaryFlashcards() {
+  return request('glossary/flashcards', { method: 'GET' })
+}
+
+/**
+ * Story #60 : ajoute le terme `term` (id ou forme anglaise) aux flashcards de l'apprenant, en un clic (idempotent) :
+ * {termId, cardId, added, addedAt} ; 404 GLOSSARY_TERM_NOT_FOUND.
+ */
+export function addGlossaryFlashcard(term) {
+  return request('glossary/flashcards', { method: 'POST', body: JSON.stringify({ term }) })
+}
+
+/** Story #145 : retire un terme du glossaire des flashcards de l'apprenant (idempotent ; état de révision gardé). */
+export function removeGlossaryFlashcard(termId) {
+  return request(`glossary/flashcards/${encodeURIComponent(termId)}`, { method: 'DELETE' })
+}
+
+/**
+ * Story #140 : quiz de révision MIXTE (questions des examens de tous les cours validés, alternées) :
+ * {roadmapId, validatedCourses, countsTowardsExam, questions[{id: courseId:questionId, courseId, courseTitle,
+ * question: {id, prompt, options, type, maxAnswerLength}}], localization}. 404 REVIEW_QUIZ_EMPTY sans cours validé.
+ */
+export function getReviewQuiz(roadmapId) {
+  return request(withRoadmap('reviews/quiz', roadmapId), { method: 'GET' })
+}
+
+/** Story #140 : textes des questions `ids` du quiz mixte dans la langue affichée (rien écrit). */
+export function getReviewQuizTexts(ids, roadmapId) {
+  const query = `ids=${(ids ?? []).map(encodeURIComponent).join(',')}`
+  const path = withRoadmap('reviews/quiz/questions', roadmapId)
+  return request(`${path}${path.includes('?') ? '&' : '?'}${query}`, { method: 'GET' })
+}
+
+/**
+ * Story #140 : correction d'une question du quiz mixte ({id, courseId, questionId, givenAnswer, correct,
+ * expectedAnswer, expectedLabel, explanation, section}) ; `reread` = correction relue dans une autre langue.
+ */
+export function answerReviewQuiz(questionId, answer, reread = false) {
+  return request('reviews/quiz/answers', {
+    method: 'POST', body: JSON.stringify(reread ? { questionId, answer, reread: true } : { questionId, answer })
+  })
+}
+
+/**
+ * Story #48 : quiz de rappel HEBDOMADAIRE (5 questions d'au moins 2 modules validés, créé au premier appel de la
+ * semaine puis figé) : {roadmapId, weekStart, nextWeekStart, reviewThresholdPercent, completed, summary|null,
+ * questions[{id, stepId, stepTitle, courseId, courseTitle, question, correction|null}], localization}.
+ * 404 WEEKLY_QUIZ_LOCKED avec moins de 2 modules validés.
+ */
+export function getWeeklyQuiz(roadmapId) {
+  return request(withRoadmap('reviews/weekly-quiz', roadmapId), { method: 'GET', headers: timeZoneHeaders() })
+}
+
+/**
+ * Story #48 : correction d'une question du quiz hebdomadaire (une seule réponse par question ; renvoyée de nouveau
+ * ensuite) ; `completed` + `summary` (scores par module, flashcards remises en révision) à la dernière.
+ */
+export function answerWeeklyQuiz(questionId, answer, roadmapId) {
+  return request(withRoadmap('reviews/weekly-quiz/answers', roadmapId), {
+    method: 'POST', body: JSON.stringify({ questionId, answer }), headers: timeZoneHeaders()
+  })
 }
 
 export function reviewFlashcard(cardId, rating) {
@@ -406,6 +628,15 @@ export function getSectionRecall(courseId, section) {
 }
 
 /**
+ * Story #139 : corrections ({questionId, expectedAnswer, expectedLabel, explanation}) des questions de rappel `ids`
+ * DÉJÀ répondues de la section, dans la langue affichée (après un changement de langue) ; rien n'est écrit.
+ */
+export function getRecallCorrections(courseId, section, ids) {
+  const query = `ids=${(ids ?? []).map(encodeURIComponent).join(',')}`
+  return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall/corrections?${query}`)
+}
+
+/**
  * Réponse à la question de rappel (identifiant d'option ou texte) : {questionId, givenAnswer, correct,
  * expectedAnswer, expectedLabel, explanation, review: {cardId, scheduled, rating, intervalDays, dueAt}} ;
  * enregistrée et reportée dans la répétition espacée. 409 si la question n'est plus celle de la section.
@@ -417,12 +648,14 @@ export function answerSectionRecall(courseId, section, questionId, answer) {
 }
 
 /**
- * Story #125 : démarre le rappel « livre fermé » de la section ({courseId, section, startedAt}). Le serveur ne compte
- * une réponse « livre fermé » que si la section n'est pas réaffichée ensuite (même dans un autre onglet).
+ * Story #125 : démarre le rappel « livre fermé » de la section ({courseId, section, startedAt, closedBook,
+ * openElsewhere}). Le serveur ne compte une réponse « livre fermé » que si la section n'est pas réaffichée ensuite
+ * (même dans un autre onglet), si le cours n'est pas relu par l'API, et (story #126) si aucun autre onglet ne
+ * l'affiche au démarrage (`openElsewhere`).
  */
 export function startSectionRecall(courseId, section) {
   return request(`courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(section)}/recall/start`, {
-    method: 'POST'
+    method: 'POST', headers: viewHeaders()
   })
 }
 
@@ -439,6 +672,27 @@ export function skipSectionRecall(courseId, section, questionIds) {
  */
 export function saveLocale(locale) {
   return request('me/locale', { method: 'PATCH', body: JSON.stringify({ locale }) })
+}
+
+/**
+ * Story #149 : thème de l'interface du compte connecté : PATCH /api/me/theme {theme: 'light'|'dark'|null (système)}
+ * => {theme}. 400 errors{theme} si la valeur n'est pas prise en charge.
+ */
+export function saveTheme(theme) {
+  return request('me/theme', { method: 'PATCH', body: JSON.stringify({ theme }) })
+}
+
+/**
+ * Story #32 : préférences de rappel de révision du compte : {enabled, hour (heure locale 0..23), timeZone,
+ * lastSentDay (AAAA-MM-JJ | null)}.
+ */
+export function getReviewReminders() {
+  return request('me/review-reminders', { method: 'GET' })
+}
+
+/** Story #32 : enregistre {enabled, hour} ; renvoie les préférences enregistrées. */
+export function saveReviewReminders(enabled, hour) {
+  return request('me/review-reminders', { method: 'PUT', body: JSON.stringify({ enabled, hour }) })
 }
 
 /** Utilisateur connecté : {id, email, admin, locale} (locale null tant qu'aucune langue n'est enregistrée). */

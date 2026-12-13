@@ -1,0 +1,137 @@
+{
+  "courseId": "dl-cnn",
+  "questions": [
+    {
+      "id": "s1-early-layers",
+      "section": 1,
+      "prompt": "Dans un CNN entraîné, que détectent généralement les premières couches ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des objets entiers comme des chats ou des voitures"
+        },
+        {
+          "id": "b",
+          "label": "Des motifs simples comme des contours"
+        },
+        {
+          "id": "c",
+          "label": "Des parties d'objets comme des yeux et des roues"
+        },
+        {
+          "id": "d",
+          "label": "La classe finale de l'image entière"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les caractéristiques sont hiérarchiques : les premières couches détectent des contours, les couches intermédiaires les combinent en textures et en parties, et les couches profondes réagissent à des objets entiers."
+    },
+    {
+      "id": "s1-beyond-images",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Les convolutions ne servent qu'aux images et ne sont jamais appliquées à l'audio ni aux séries temporelles.",
+      "correctOptionId": "false",
+      "explanation": "Les convolutions 1D servent à l'audio et aux séries temporelles, et les convolutions 3D à la vidéo et à l'imagerie médicale."
+    },
+    {
+      "id": "s2-stride-two",
+      "section": 2,
+      "prompt": "Quel est l'effet d'un pas de `2` sur la résolution de la carte de caractéristiques de sortie ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il double la résolution"
+        },
+        {
+          "id": "b",
+          "label": "Il laisse la résolution inchangée"
+        },
+        {
+          "id": "c",
+          "label": "Il divise la résolution par deux"
+        },
+        {
+          "id": "d",
+          "label": "Il la réduit à une seule valeur"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Le pas est le nombre de pixels dont le noyau se déplace à chaque étape ; avancer de deux pixels à la fois divise la résolution par deux."
+    },
+    {
+      "id": "s2-kernel-depth",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Avec une entrée RVB, chaque noyau d'une couche de convolution couvre les trois canaux d'entrée.",
+      "correctOptionId": "true",
+      "explanation": "Avec plusieurs canaux d'entrée, le noyau a la même profondeur que l'entrée et somme sur tous les canaux, ce qui produit un canal de sortie."
+    },
+    {
+      "id": "s3-global-average-pooling",
+      "section": 3,
+      "prompt": "En quoi le global average pooling transforme-t-il une carte de caractéristiques de forme `(C, H, W)` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "En un vecteur de longueur `C`"
+        },
+        {
+          "id": "b",
+          "label": "En une carte de forme `(C, H/2, W/2)`"
+        },
+        {
+          "id": "c",
+          "label": "En un seul nombre pour toute la carte"
+        },
+        {
+          "id": "d",
+          "label": "En une matrice de forme `(H, W)`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le global average pooling réduit chaque canal entier à un nombre par la moyenne : `C` canaux donnent donc un vecteur de longueur `C` juste avant le classifieur."
+    },
+    {
+      "id": "s3-channels-shrink",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Dans un CNN classique, le nombre de canaux diminue généralement à mesure que la résolution baisse.",
+      "correctOptionId": "false",
+      "explanation": "Un CNN classique répète convolution, activation et pooling, en doublant le nombre de canaux à mesure que la résolution diminue."
+    },
+    {
+      "id": "s4-fine-tune",
+      "section": 4,
+      "prompt": "Après avoir entraîné la nouvelle tête d'un réseau pré-entraîné, comment affiner tout le réseau ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Avec un taux d'apprentissage élevé pour s'adapter vite"
+        },
+        {
+          "id": "b",
+          "label": "Après avoir réinitialisé tous les poids du backbone"
+        },
+        {
+          "id": "c",
+          "label": "En gardant gelée chaque couche du backbone"
+        },
+        {
+          "id": "d",
+          "label": "Avec un faible taux d'apprentissage"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Entraînez d'abord la nouvelle tête, puis affinez éventuellement tout le réseau avec un faible taux d'apprentissage pour ne pas détruire les caractéristiques pré-entraînées."
+    },
+    {
+      "id": "s4-confusion-matrix",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Une matrice de confusion par classe aide à repérer les classes qu'un classifieur d'images confond.",
+      "correctOptionId": "true",
+      "explanation": "En plus de l'exactitude, le cours recommande une matrice de confusion par classe pour voir quelles classes sont confondues."
+    }
+  ]
+}

@@ -7,9 +7,9 @@ import com.learnai.mail.EmailKind;
 import com.learnai.mail.MailQueue;
 import com.learnai.mail.OutgoingEmail;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.MutableClock;
 import com.learnai.support.RecordingMailer;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.time.Duration;
@@ -19,24 +19,14 @@ import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Dette « comptes jamais confirmés conservés » : purge des comptes inactifs après la durée de rétention. */
-@SpringBootTest
-@AutoConfigureMockMvc
-class UnverifiedAccountPurgeIntegrationTest {
+class UnverifiedAccountPurgeIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String PASSWORD = "secret123456";
 
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

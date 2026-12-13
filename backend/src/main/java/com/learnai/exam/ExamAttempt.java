@@ -16,12 +16,17 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * {@code answers} (story #113) : réponses DONNÉES, dans l'ordre de présentation (identifiant d'option ou texte tapé),
  * pour réafficher la correction côté serveur ({@code GET /api/exams/{id}/attempts/latest}) ; {@code null} pour une
  * tentative antérieure. Liste plutôt que dictionnaire : un identifiant de question ne devient jamais une clé MongoDB.
+ * {@code askedQuestions} (story #64) : COPIE FIGÉE des questions posées, telles qu'elles étaient à la correction
+ * (format fichier, variante française comprise) : la correction réaffichée d'une tentative passée ne change pas quand
+ * un administrateur modifie ou retire ensuite ces questions (cours publié) ; {@code null} pour une tentative antérieure
+ * (correction relue dans la banque actuelle).
  */
 @Document(collection = "exam_attempts")
 @CompoundIndex(name = "ix_exam_attempts_user_course_date", def = "{'userId': 1, 'courseId': 1, 'attemptedAt': -1}")
 public record ExamAttempt(@Id String id, String userId, String courseId, Instant attemptedAt, int correct, int total,
                           int scorePercent, boolean passed, List<String> missedQuestionIds,
-                          List<String> questionIds, List<GivenAnswer> answers) {
+                          List<String> questionIds, List<GivenAnswer> answers,
+                          List<ExamAdminRequests.AdminQuestion> askedQuestions) {
 
     /** Réponse donnée à une question de la tentative. */
     public record GivenAnswer(String questionId, String answer) {
@@ -42,6 +47,20 @@ public record ExamAttempt(@Id String id, String userId, String courseId, Instant
                        int scorePercent, boolean passed, List<String> missedQuestionIds, List<String> questionIds) {
         this(id, userId, courseId, attemptedAt, correct, total, scorePercent, passed, missedQuestionIds, questionIds,
                 null);
+    }
+
+    /** Tentative sans copie figée des questions posées (format antérieur à la story #64). */
+    public ExamAttempt(String id, String userId, String courseId, Instant attemptedAt, int correct, int total,
+                       int scorePercent, boolean passed, List<String> missedQuestionIds, List<String> questionIds,
+                       List<GivenAnswer> answers) {
+        this(id, userId, courseId, attemptedAt, correct, total, scorePercent, passed, missedQuestionIds, questionIds,
+                answers, null);
+    }
+
+    /** Questions posées telles qu'à la correction (story #64), dans l'ordre enregistré ; vide si non conservées. */
+    public List<ExamDefinition.Question> questionsAsAsked() {
+        return askedQuestions == null ? List.of()
+                : askedQuestions.stream().map(q -> q.toQuestion(q.id())).toList();
     }
 
     /** Réponses données, par identifiant de question (vide si inconnues). */
@@ -67,7 +86,8 @@ public record ExamAttempt(@Id String id, String userId, String courseId, Instant
         return new ExamAttempt(id, userId, courseId, attemptedAt, correct, total, scorePercent, passed,
                 translated(missedQuestionIds, currentIdByFormerId), translated(questionIds, currentIdByFormerId),
                 answers == null ? null : answers.stream().map(a -> new GivenAnswer(
-                        currentIdByFormerId.getOrDefault(a.questionId(), a.questionId()), a.answer())).toList());
+                        currentIdByFormerId.getOrDefault(a.questionId(), a.questionId()), a.answer())).toList(),
+                askedQuestions);
     }
 
     private static List<String> translated(List<String> ids, java.util.Map<String, String> currentIdByFormerId) {

@@ -19,7 +19,9 @@ public class RecordingMailer implements VerificationMailer {
     public record Sent(String to, String link) {
 
         public String token() {
-            return link.substring(link.indexOf("token=") + "token=".length());
+            String rest = link.substring(link.indexOf("token=") + "token=".length());
+            int end = rest.indexOf('&'); // story #132 : « &lang=fr » après le jeton
+            return end < 0 ? rest : rest.substring(0, end);
         }
     }
 
@@ -27,6 +29,7 @@ public class RecordingMailer implements VerificationMailer {
     private final List<Sent> accountNotices = new ArrayList<>();
     private final List<Sent> operatorAlerts = new ArrayList<>();
     private final List<Sent> passwordResets = new ArrayList<>();
+    private final List<Reminder> reminders = new ArrayList<>();
     private boolean failNext;
     /** Story #117 : langue, fuseau et expiration du dernier email de chaque destinataire. */
     private final java.util.Map<String, com.learnai.mail.EmailContext> contexts = new java.util.HashMap<>();
@@ -81,6 +84,58 @@ public class RecordingMailer implements VerificationMailer {
         contexts.put(to, context);
     }
 
+    /** Story #32 : rappel de révision envoyé (lien de révision, cartes dues, langue/fuseau). */
+    public record Reminder(String to, String link, int dueCount, com.learnai.mail.EmailContext context,
+                           String unsubscribeLink, String courseLink, int streak) {
+
+        public Reminder(String to, String link, int dueCount, com.learnai.mail.EmailContext context,
+                        String unsubscribeLink, String courseLink) {
+            this(to, link, dueCount, context, unsubscribeLink, courseLink, 0);
+        }
+
+        /** Story #146 : jeton du lien de désinscription (jusqu'au « & »). */
+        public String unsubscribeToken() {
+            String rest = unsubscribeLink.substring(unsubscribeLink.indexOf("token=") + "token=".length());
+            int amp = rest.indexOf('&');
+            return amp < 0 ? rest : rest.substring(0, amp);
+        }
+    }
+
+    @Override
+    public synchronized void sendReviewReminder(String to, String link, int dueCount,
+                                                com.learnai.mail.EmailContext context) {
+        sendReviewReminder(to, link, null, dueCount, context);
+    }
+
+    @Override
+    public synchronized void sendReviewReminder(String to, String link, String unsubscribeLink, int dueCount,
+                                                com.learnai.mail.EmailContext context) {
+        sendReviewReminder(to, link, unsubscribeLink, null, dueCount, context);
+    }
+
+    @Override
+    public synchronized void sendReviewReminder(String to, String link, String unsubscribeLink, String courseLink,
+                                                int dueCount, com.learnai.mail.EmailContext context) {
+        sendReviewReminder(to, link, unsubscribeLink, courseLink, dueCount, 0, context);
+    }
+
+    /** Story #62 : rappel quotidien avec la série en cours. */
+    @Override
+    public synchronized void sendReviewReminder(String to, String link, String unsubscribeLink, String courseLink,
+                                                int dueCount, int streak, com.learnai.mail.EmailContext context) {
+        if (failNext) {
+            failNext = false;
+            throw new MailDeliveryException("SMTP down", new RuntimeException("simulated"));
+        }
+        reminders.add(new Reminder(to, link, dueCount, context, unsubscribeLink, courseLink, streak));
+        contexts.put(to, context);
+    }
+
+    /** Rappels de révision envoyés à {@code to} (ordre d'envoi). */
+    public synchronized List<Reminder> reminders(String to) {
+        return reminders.stream().filter(r -> r.to().equals(to)).toList();
+    }
+
     /** Langue et fuseau du dernier email envoyé à {@code to} (story #117). */
     public synchronized Optional<com.learnai.mail.EmailContext> lastContext(String to) {
         return Optional.ofNullable(contexts.get(to));
@@ -119,6 +174,7 @@ public class RecordingMailer implements VerificationMailer {
         accountNotices.clear();
         operatorAlerts.clear();
         passwordResets.clear();
+        reminders.clear();
         contexts.clear();
         failNext = false;
     }

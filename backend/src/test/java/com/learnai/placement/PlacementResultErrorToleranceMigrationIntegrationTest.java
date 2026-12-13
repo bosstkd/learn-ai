@@ -6,7 +6,7 @@ import com.learnai.migration.DataMigrationRunner;
 import com.learnai.placement.PlacementAssessment.DomainAssessment;
 import com.learnai.placement.PlacementResult.CourseRef;
 import com.learnai.progress.CourseProgressRepository;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.SharedContextIntegrationTest;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
@@ -15,25 +15,17 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Migration 007 : les résultats passés avec 3 questions par thème (3/3 exigé à l'époque) profitent de la tolérance
  * d'une erreur, comme les nouveaux passages (4/5).
  */
-@SpringBootTest
-class PlacementResultErrorToleranceMigrationIntegrationTest {
+class PlacementResultErrorToleranceMigrationIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String TWO_OF_THREE = "aaaaaaaaaaaaaaaaaaaaaaab";
     private static final String ONE_OF_THREE = "bbbbbbbbbbbbbbbbbbbbbbbc";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MongoTemplate mongo;

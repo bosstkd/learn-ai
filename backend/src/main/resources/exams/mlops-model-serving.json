@@ -238,6 +238,50 @@
       "correctOptionId": "false",
       "explanation": "Invalid or missing fields can produce silent nonsense predictions or crashes; the API should reject them with a clear error before calling the model.",
       "section": 2
+    },
+    {
+      "id": "secrets",
+      "prompt": "How should secrets reach a model service that runs in a container?",
+      "options": [
+        {
+          "id": "a",
+          "label": "As environment variables at run time"
+        },
+        {
+          "id": "b",
+          "label": "Written into the image during the build"
+        },
+        {
+          "id": "c",
+          "label": "Stored in the `requirements.txt` file of the project next to the pinned dependencies"
+        },
+        {
+          "id": "d",
+          "label": "Hard-coded in the model file"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Secrets baked into an image leak to anyone who can pull it, so pass them in when the container starts.",
+      "section": 3
+    },
+    {
+      "id": "tf-batch-simpler",
+      "type": "TRUE_FALSE",
+      "prompt": "When nobody needs the answer within seconds, batch inference is usually simpler and cheaper than online serving.",
+      "correctOptionId": "true",
+      "explanation": "Batch scoring runs on a schedule, which avoids keeping a low-latency service up and makes debugging easier.",
+      "section": 1
+    },
+    {
+      "id": "kubernetes",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which orchestrator, named in the lesson, handles scaling, restarts and rolling updates of containers?",
+      "acceptedAnswers": [
+        "Kubernetes",
+        "k8s"
+      ],
+      "explanation": "Kubernetes runs many copies of a container, restarts failed ones and replaces versions gradually.",
+      "section": 3
     }
   ]
 }

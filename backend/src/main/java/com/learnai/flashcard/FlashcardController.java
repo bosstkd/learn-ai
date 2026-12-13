@@ -30,7 +30,9 @@ public class FlashcardController {
     public DueFlashcards due(@AuthenticationPrincipal String userId,
                              @RequestParam(required = false) String roadmapId,
                              @RequestHeader(value = LearnerTimeZones.HEADER, required = false) String timeZone) {
-        return service.due(userId, roadmapId, timeZone).withTiming(sessions.calibration());
+        DueFlashcards due = service.due(userId, roadmapId, timeZone).withTiming(sessions.calibration());
+        // Story #126 : une séance avec des cartes est ouverte côté serveur (durée mesurée par le serveur).
+        return due.cards().isEmpty() ? due : due.withSession(sessions.start(userId, due.roadmapId()).id());
     }
 
     @PostMapping("/api/reviews/{cardId}")
@@ -39,6 +41,17 @@ public class FlashcardController {
                                                  @RequestHeader(value = LearnerTimeZones.HEADER, required = false)
                                                  String timeZone) {
         return service.review(userId, cardId, request == null ? null : request.rating(), timeZone);
+    }
+
+    /**
+     * Story #132 : textes des cartes {@code ids} (séparés par des virgules) dans la langue de la requête, sans
+     * nouvelle séance ni écriture (changement de langue pendant une révision).
+     */
+    @GetMapping("/api/reviews/cards")
+    public CardTexts texts(@AuthenticationPrincipal String userId,
+                           @RequestParam(required = false) String roadmapId,
+                           @RequestParam(required = false) java.util.List<String> ids) {
+        return service.texts(userId, roadmapId, ids);
     }
 
     public record ReviewRequest(String rating) {

@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { setLocale } from '../src/i18n'
 import { jsonResponse, loginAs, mountAt, sampleRoadmap, sampleRoadmaps } from './helpers'
+import { WARM_UP_TIMEOUT_MS, warmUp } from './warmUp'
 
 const ADMIN = { id: 'a1', email: 'admin@example.com', admin: true }
 const NO_EXAM = 'A course cannot be published without an exam.'
@@ -33,7 +35,7 @@ function sampleDetail(overrides = {}) {
   }
 }
 
-const emptyBank = { courseId: 'vector-db', fingerprint: 'fp0', valid: false, published: false, questionsPerAttempt: 0, questions: [] }
+const emptyBank = { courseId: 'vector-db', fingerprint: 'fp0', valid: false, published: false, questionsPerAttempt: 0, questions: [], minBankSize: 15 }
 const emptyDeck = { courseId: 'vector-db', served: false, cards: [] }
 
 /** Répond selon méthode + chemin ; `routes` = {'GET admin/courses': () => réponse}. */
@@ -54,6 +56,9 @@ const bodyOf = (fetchMock, key) => {
 }
 
 describe('AdminContentView', () => {
+  // story #159 : écrans d'administration et aperçu Markdown chargés à froid UNE fois, hors du délai du premier test
+  beforeAll(() => warmUp({ routes: ['/admin', '/admin/content'], markdown: [MARKDOWN] }), WARM_UP_TIMEOUT_MS)
+
   let fetchMock
 
   beforeEach(() => {
@@ -97,6 +102,49 @@ describe('AdminContentView', () => {
     expect(wrapper.get('[data-test="content-step-python"]').find('[data-test="step-hidden"]').exists()).toBe(false)
   })
 
+  it('withdraws a module, then refuses to publish one without a published course (story #153)', async () => {
+    const withdrawn = sampleStructure()
+    withdrawn.steps[0] = { ...withdrawn.steps[0], published: false, publication: 'UNPUBLISHED', hiddenFromLearners: true }
+    let current = sampleStructure()
+    const { wrapper } = await mountContent({
+      'GET admin/courses?roadmapId=ai-engineer': () => jsonResponse(200, current),
+      'POST admin/steps/python/unpublish': () => {
+        current = withdrawn
+        return jsonResponse(200, withdrawn.steps[0])
+      },
+      'POST admin/steps/python/publish': () => jsonResponse(200, sampleStructure().steps[0]),
+      'POST admin/steps/vectors/publish': () => jsonResponse(409, {
+        code: 'CONTENT_STEP_NOT_PUBLISHABLE', message: 'Publish at least one course of this module first.', errors: {}
+      })
+    })
+    const badge = () => wrapper.get('[data-test="step-publication-python"]')
+    expect(badge().attributes('data-state')).toBe('PUBLISHED')
+    expect(badge().text()).toBe('Module published')
+    expect(wrapper.get('[data-test="step-publication-vectors"]').attributes('data-state')).toBe('NO_PUBLISHED_COURSE')
+
+    await wrapper.get('[data-test="content-step-unpublish-python"]').trigger('click')
+    await flushPromises()
+    expect(calls(fetchMock)).toContain('POST admin/steps/python/unpublish')
+    expect(badge().attributes('data-state')).toBe('UNPUBLISHED')
+    expect(badge().text()).toBe('Module withdrawn')
+    expect(wrapper.get('[data-test="content-step-python"]').get('[data-test="step-hidden"]').text())
+      .toBe('Hidden from learners with all its courses')
+    expect(wrapper.find('[data-test="content-step-unpublish-python"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="content-step-publish-python"]').exists()).toBe(true)
+
+    const vectors = { ...sampleStructure().steps[1], published: false, publication: 'UNPUBLISHED' }
+    current = { ...withdrawn, steps: [withdrawn.steps[0], vectors] }
+    await wrapper.get('[data-test="content-step-publish-python"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="content-step-publish-vectors"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="content-error"]').text()).toBe('Publish at least one course of this module first.')
+
+    setLocale('fr')
+    await flushPromises()
+    expect(badge().text()).toBe('Module retiré')
+  })
+
   it('is linked from the administration page', async () => {
     loginAs(ADMIN)
     fetchMock.mockReturnValueOnce(jsonResponse(200, { count: 0, edits: [] }))
@@ -131,7 +179,8 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="course-editor"] form').trigger('submit')
     await flushPromises()
     expect(bodyOf(fetchMock, 'POST admin/courses')).toEqual({
-      id: 'vector-db', stepId: 'vectors', title: 'Vector databases', summary: '', markdown: MARKDOWN
+      id: 'vector-db', stepId: 'vectors', title: 'Vector databases', summary: '', markdown: MARKDOWN,
+      titleFr: '', summaryFr: '', markdownFr: ''
     })
     expect(wrapper.get('[data-test="course-saved"]').text()).toBe('Saved.')
     expect(wrapper.find('[data-test="content-error"]').exists()).toBe(false)
@@ -169,13 +218,15 @@ describe('AdminContentView', () => {
 
     await wrapper.get('[data-test="exam-template"]').trigger('click')
     const template = JSON.parse(wrapper.get('[data-test="exam-json"]').element.value)
-    expect(template).toHaveLength(5)
-    expect(template.map((q) => q.type || 'CHOICE')).toEqual(['CHOICE', 'CHOICE', 'CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER'])
+    // Story #57 : banque publiable d'au moins 15 questions, les trois types représentés.
+    expect(template).toHaveLength(15)
+    expect(template.map((q) => q.type || 'CHOICE')).toEqual([...Array(13).fill('CHOICE'), 'TRUE_FALSE', 'SHORT_ANSWER'])
+    expect(new Set(template.map((q) => q.id)).size).toBe(15)
     await wrapper.get('[data-test="exam-save"]').trigger('click')
     await flushPromises()
     expect(bodyOf(fetchMock, 'PUT admin/exams/courses/vector-db')).toEqual({ fingerprint: 'fp0', questions: template })
     expect(wrapper.get('[data-test="exam-saved"]').exists()).toBe(true)
-    expect(wrapper.get('[data-test="exam-valid"]').text()).toBe('Exam ready: 5 questions.')
+    expect(wrapper.get('[data-test="exam-valid"]').text()).toBe('Exam ready: 15 questions.')
     expect(wrapper.get('[data-test="course-publish"]').attributes('disabled')).toBeUndefined()
 
     await wrapper.get('[data-test="course-publish"]').trigger('click')
@@ -187,6 +238,27 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="course-unpublish"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-test="course-status"]').text()).toContain('Learners cannot see this course.')
+  })
+
+  // Story #127 : motifs de blocage traduits par code, modèle d'examen à la taille donnée par le serveur.
+  it('shows the publication blockers in the interface language and sizes the exam template from the server', async () => {
+    const { wrapper } = await mountContent({
+      'GET admin/courses/vector-db': () => jsonResponse(200, sampleDetail({
+        hasExam: true,
+        publicationBlockers: ['A course cannot be published until its exam bank has at least 17 questions.'],
+        blockers: [{ code: 'CONTENT_EXAM_TOO_SMALL', message: 'A course cannot be published until its exam bank has at least 17 questions.', params: { min: 17 } }]
+      })),
+      'GET admin/exams/courses/vector-db': () => jsonResponse(200, { ...emptyBank, minBankSize: 17 })
+    })
+    await wrapper.get('[data-test="content-edit-vector-db"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="course-blockers"]').text()).toBe('A course cannot be published until its exam bank has at least 17 questions.')
+    setLocale('fr')
+    await flushPromises()
+    expect(wrapper.get('[data-test="course-blockers"]').text())
+      .toBe('Un cours ne peut pas être publié tant que la banque de son examen compte moins de 17 questions.')
+    await wrapper.get('[data-test="exam-template"]').trigger('click')
+    expect(JSON.parse(wrapper.get('[data-test="exam-json"]').element.value)).toHaveLength(17)
   })
 
   it('refuses an exam that is not a JSON list without calling the server', async () => {
@@ -220,7 +292,9 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="card-back"]').setValue('Back.')
     await wrapper.get('[data-test="card-form"]').trigger('submit')
     await flushPromises()
-    expect(bodyOf(fetchMock, 'POST admin/flashcards')).toEqual({ courseId: 'vector-db', front: 'Front?', back: 'Back.', explanation: '' })
+    expect(bodyOf(fetchMock, 'POST admin/flashcards')).toEqual({
+      courseId: 'vector-db', front: 'Front?', back: 'Back.', explanation: '', frontFr: '', backFr: '', explanationFr: ''
+    })
     expect(wrapper.get('[data-test="card-abc"]').text()).toContain('written here')
 
     await wrapper.get('[data-test="card-edit-abc"]').trigger('click')
@@ -228,7 +302,9 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="card-back"]').setValue('Better back.')
     await wrapper.get('[data-test="card-form"]').trigger('submit')
     await flushPromises()
-    expect(bodyOf(fetchMock, 'PUT admin/flashcards/vector-db/abc')).toEqual({ front: 'Front?', back: 'Better back.', explanation: '' })
+    expect(bodyOf(fetchMock, 'PUT admin/flashcards/vector-db/abc')).toEqual({
+      front: 'Front?', back: 'Better back.', explanation: '', frontFr: '', backFr: '', explanationFr: ''
+    })
 
     await wrapper.get('[data-test="card-delete-abc"]').trigger('click')
     await flushPromises()
@@ -255,7 +331,9 @@ describe('AdminContentView', () => {
     await wrapper.get('[data-test="step-form"] form').trigger('submit')
     await flushPromises()
     const bodies = fetchMock.mock.calls.filter(([url, o = {}]) => o.method === 'POST' && String(url).endsWith('admin/steps')).map(([, o]) => JSON.parse(o.body))
-    expect(bodies[1]).toEqual({ id: 'agents', roadmapId: 'ai-engineer', title: 'Agents', description: '', prerequisites: ['python'] })
+    expect(bodies[1]).toEqual({
+      id: 'agents', roadmapId: 'ai-engineer', title: 'Agents', description: '', titleFr: '', descriptionFr: '', prerequisites: ['python']
+    })
     expect(wrapper.find('[data-test="step-form"]').exists()).toBe(false)
     expect(calls(fetchMock).filter((c) => c.startsWith('GET admin/courses?roadmapId=ai-engineer'))).toHaveLength(1)
     expect(wrapper.find('[data-test="content-error"]').exists()).toBe(false)

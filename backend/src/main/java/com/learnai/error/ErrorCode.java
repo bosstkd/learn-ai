@@ -82,6 +82,14 @@ public enum ErrorCode {
     EXAM_SHORT_ANSWER_REQUIRED("Please type a short answer."),
     EXAM_SHORT_ANSWER_TOO_LONG("Your answer is too long ({max} characters at most)."),
     EXAM_QUESTION_NOT_FOUND("Exam question not found."),
+    /** Story #61 : exercice de code d'un examen. */
+    CODE_EXERCISE_NOT_FOUND("This exam has no code exercise."),
+    CODE_EXERCISE_INVALID("Invalid code submission."),
+    CODE_EXERCISE_CODE_REQUIRED("Write some code before running the tests."),
+    CODE_EXERCISE_CODE_TOO_LONG("Your code is too long ({max} characters at most)."),
+    CODE_EXERCISE_RUN_IN_PROGRESS("Your previous run is not finished yet."),
+    CODE_SANDBOX_UNAVAILABLE("Code cannot be run right now. Please try again later."),
+    CODE_SANDBOX_BUSY("Many learners are running code right now. Please try again in a few seconds."),
     EXAM_MERGE_CONFLICT_NOT_FOUND("Merge conflict not found."),
     EXAM_REVIEW_ITEM_NOT_FOUND("Review item not found."),
     EXAM_INVALID_QUESTION("Invalid exam question."),
@@ -111,8 +119,34 @@ public enum ErrorCode {
     FLASHCARD_NOT_FOUND("Flashcard not found."),
     FLASHCARD_NOT_IN_DECK("Validate this course to add its flashcards to your deck."),
     FLASHCARD_NOT_DUE("This flashcard is not due yet."),
+    /** Story #126 : séance de révision inconnue, déjà enregistrée ou trop ancienne. */
+    REVIEW_SESSION_NOT_FOUND("No review session to record."),
     FLASHCARD_INVALID_RATING("Invalid rating."),
     FLASHCARD_RATING_CHOICES("Choose AGAIN, HARD, GOOD or EASY."),
+    /** Story #146 : lien de désinscription des rappels de révision inconnu ou altéré. */
+    REVIEW_REMINDER_UNSUBSCRIBE_INVALID("This unsubscribe link is invalid. Turn reminders off from your profile."),
+
+    // --- Glossaire et quiz de révision mixte (story #140)
+    GLOSSARY_TERM_NOT_FOUND("Glossary term not found."),
+    // Story #145 : glossaire saisi en ligne (administration)
+    GLOSSARY_INVALID_TERM("Invalid glossary term."),
+    GLOSSARY_TERM_EXISTS("This term is already in the glossary."),
+    GLOSSARY_TERM_RENAMED("The first English form identifies the term and cannot change."),
+    GLOSSARY_FORM_USED("One of these English forms already belongs to another term."),
+    GLOSSARY_FORMS_DUPLICATE("Enter each form only once."),
+    GLOSSARY_FORMS_TOO_LONG("Enter at most {count} forms of at most {max} characters."),
+    GLOSSARY_DEFINITION_TOO_LONG("Enter at most {max} characters."),
+    GLOSSARY_SHIPPED_TERM("A shipped glossary term cannot be removed online; edit it instead."),
+    GLOSSARY_DEFINITION_NOT_ENGLISH("Write the definition in correct British English: {detail}"),
+    GLOSSARY_DEFINITION_NOT_PLAIN("Write the definition in simple English (level B1): {detail}"),
+    GLOSSARY_REVIEW_SHIPPED_TERM("A shipped glossary term is reviewed in the translation register, not online."),
+    GLOSSARY_REVIEW_STALE("This term has changed since it was loaded, please reload it."),
+    GLOSSARY_REVIEW_INCOMPLETE("Check every point of the review."),
+    REVIEW_QUIZ_EMPTY("Validate at least {min} courses to practise with the mixed review quiz."),
+    REVIEW_QUIZ_QUESTION_NOT_FOUND("This quiz question is not part of your reviews."),
+    REVIEW_QUIZ_INVALID_ANSWER("Invalid quiz answer."),
+    WEEKLY_QUIZ_LOCKED("Validate at least {min} modules to unlock the weekly review quiz."),
+    WEEKLY_QUIZ_STALE("This week's quiz has changed, please reload it."),
 
     // --- Rappel de fin de section
     RECALL_QUESTION_NOT_FOUND("No recall question for this section."),
@@ -132,6 +166,11 @@ public enum ErrorCode {
     CONTENT_STEP_NOT_FOUND("Step not found."),
     CONTENT_FLASHCARD_NOT_FOUND("Flashcard not found."),
     CONTENT_NO_EXAM("A course cannot be published without an exam."),
+    /**
+     * Story #57 : banque d'au moins {@code ExamDefinition.MIN_BANK_SIZE} questions. Story #127 : nombre jamais écrit
+     * ici, paramètre {@code min} (= {@code ExamDefinition.MIN_BANK_SIZE}, posé par {@code ContentAdminService}).
+     */
+    CONTENT_EXAM_TOO_SMALL("A course cannot be published until its exam bank has at least {min} questions."),
     CONTENT_NO_CONTENT("A course cannot be published without content."),
     CONTENT_PUBLISHED_KEEPS_EXAM("A published course must keep its exam: unpublish it first."),
     CONTENT_DELETE_PUBLISHED("Unpublish the course before deleting it."),
@@ -139,11 +178,15 @@ public enum ErrorCode {
     CONTENT_STEP_FROM_FILES("This step comes from the seed files and cannot be deleted."),
     CONTENT_STEP_HAS_COURSES("Move or delete the courses of this step first."),
     CONTENT_STEP_REQUIRED("Other steps require this step: change their prerequisites first."),
+    /** Story #153 : publication d'un module sans aucun cours publié. */
+    CONTENT_STEP_NOT_PUBLISHABLE("Publish at least one course of this module first."),
     CONTENT_REVERT_CREATED_ONLINE("This was created online: there is no delivered file to go back to."),
     CONTENT_REVERT_NOT_IN_FILES("This is no longer in the delivered files."),
     CONTENT_REVIEW_FROM_FILES("This course uses its delivered file: its review is recorded with "
             + "scripts/course-review.py."),
     CONTENT_REVIEW_STALE("The course changed since it was displayed: reload it and review it again."),
+    /** Story #128 : variante française divergente de l'anglais (identifiants fautifs dans {@code detail}). */
+    CONTENT_TRANSLATION_INCONSISTENT("The French translation does not match the English content: {detail}"),
     CONTENT_NOT_ENGLISH("A course cannot be published until its texts pass the English check."),
     CONTENT_NOT_REVIEWED("A human review of the current version is required before publishing "
             + "(CONTENT_REQUIRE_HUMAN_REVIEW)."),

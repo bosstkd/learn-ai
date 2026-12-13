@@ -238,6 +238,52 @@
       "correctOptionId": "false",
       "explanation": "Data processing, feature code and model behaviour can all be tested: unit tests, data checks and behavioural tests run in CI.",
       "section": 2
+    },
+    {
+      "id": "three-loops",
+      "prompt": "A mature ML system runs three loops. Which ones?",
+      "options": [
+        {
+          "id": "a",
+          "label": "CI, continuous training and CD"
+        },
+        {
+          "id": "b",
+          "label": "Unit tests, smoke tests and load tests that run before every single deployment"
+        },
+        {
+          "id": "c",
+          "label": "Training, testing and deleting"
+        },
+        {
+          "id": "d",
+          "label": "Data, code and models"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "CI tests every change, continuous training produces new candidate models, and CD ships the ones that pass.",
+      "section": 1
+    },
+    {
+      "id": "tf-pipeline-file",
+      "type": "TRUE_FALSE",
+      "prompt": "A CI pipeline is usually defined in a file committed with the code, such as a GitHub Actions workflow.",
+      "correctOptionId": "true",
+      "explanation": "Keeping the pipeline next to the code means it is reviewed, versioned and reproduced like any other change.",
+      "section": 3
+    },
+    {
+      "id": "manual-approval",
+      "type": "SHORT_ANSWER",
+      "prompt": "For a high-impact model, which human step may be required before promotion, with the evaluation report attached?",
+      "acceptedAnswers": [
+        "manual approval",
+        "human approval",
+        "approval",
+        "sign-off"
+      ],
+      "explanation": "A manual approval adds human judgement where an automatic quality gate is not enough on its own.",
+      "section": 4
     }
   ]
 }

@@ -14,7 +14,17 @@ public final class ExamAdminRequests {
      */
     public record AdminQuestion(String id, String type, String prompt, List<ExamDefinition.Option> options,
                                 String correctOptionId, List<String> acceptedAnswers, String explanation,
-                                Integer section, List<String> formerIds) {
+                                Integer section, List<String> formerIds,
+                                @com.fasterxml.jackson.annotation.JsonInclude(
+                                        com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                ExamDefinition.Translation fr) {
+
+        /** Question sans variante française (story #128). */
+        public AdminQuestion(String id, String type, String prompt, List<ExamDefinition.Option> options,
+                             String correctOptionId, List<String> acceptedAnswers, String explanation,
+                             Integer section, List<String> formerIds) {
+            this(id, type, prompt, options, correctOptionId, acceptedAnswers, explanation, section, formerIds, null);
+        }
 
         /**
          * Question du modèle, identifiant {@code questionId} ({@code type} absent = CHOICE).
@@ -30,7 +40,7 @@ public final class ExamAdminRequests {
             return new AdminQuestion(q.id(), choice ? null : q.type().name(), q.prompt(),
                     choice ? List.copyOf(q.options()) : null, q.correctOptionId(),
                     q.acceptedAnswers().isEmpty() ? null : List.copyOf(q.acceptedAnswers()), q.explanation(),
-                    q.section(), q.formerIds().isEmpty() ? null : List.copyOf(q.formerIds()));
+                    q.section(), q.formerIds().isEmpty() ? null : List.copyOf(q.formerIds()), q.fr());
         }
 
         public ExamDefinition.Question toQuestion(String questionId) {
@@ -42,7 +52,7 @@ public final class ExamAdminRequests {
                 throw new InvalidExamQuestionException("type", ErrorCode.EXAM_UNKNOWN_QUESTION_TYPE);
             }
             return new ExamDefinition.Question(questionId, prompt, options, correctOptionId, explanation, parsed,
-                    acceptedAnswers, section, formerIds);
+                    acceptedAnswers, section, formerIds, fr);
         }
     }
 

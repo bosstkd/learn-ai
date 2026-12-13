@@ -4,11 +4,12 @@
 // en local contre un vrai nginx (deploy-tests/real-nginx.test.mjs).
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, writeFileSync, chmodSync, rmSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { currentUid, landlockAvailable, missingPython, startSandbox } from './lib/sandbox-server.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SCRIPT = join(ROOT, 'scripts/docker-smoke-test.sh')
@@ -17,11 +18,19 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf8')
 // Double de `docker` : journalise ses arguments ; `exec ... wget` renvoie les réponses du conteneur web.
 const FAKE_DOCKER = `#!/usr/bin/env bash
 echo "docker $*" >> "$FAKE_LOG"
+# Story #156 : commandes dans les conteneurs backend/sandbox exécutées sur cette machine (vrai bac à sable local).
+case " $* " in
+  *" exec -T sandbox "*|*" exec -T backend "*)
+    while [ "$1" != "-T" ]; do shift; done; shift 2; exec "$@" ;;
+esac
 [ "$1 $2" = "compose version" ] && [ "\${FAKE_NO_COMPOSE:-0}" = "1" ] && exit 1
 case " $* " in
   *" up "*) [ "\${FAKE_UP_FAILS:-0}" = "1" ] && exit 1 ;;
 esac
 case " $* " in
+  *" exec "*"smoke-auth"*) [ "\${FAKE_SCENARIO:-ok}" = "auth-open" ] && echo 'smoke-auth: open' || echo 'smoke-auth: refused' ;;
+  *" exec "*"replaceOne"*) echo 'smoke-persistence: written' ;;
+  *" exec "*"countDocuments({_id: 'marker'"*) [ "\${FAKE_SCENARIO:-ok}" = "data-lost" ] && echo 'smoke-persistence: missing' || echo 'smoke-persistence: found' ;;
   *" exec "*" nginx -t "*) [ "\${FAKE_SCENARIO:-ok}" = "nginx-invalid" ] && exit 1 ;;
   *" exec "*"/api/health"*) echo '{"status":"UP"}' ;;
   *" exec "*"localhost:8080/ "*) echo '<script type="module" src="/test/learn-ai/assets/index-1.js"></script>' ;;
@@ -79,9 +88,12 @@ function run(env = {}) {
     writeFileSync(log, '')
     const result = spawnSync('bash', [SCRIPT], {
       encoding: 'utf8',
-      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_LOG: log, SMOKE_HTTP_PORT: '', SMOKE_HTTPS_PORT: '', ...env }
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_LOG: log, SMOKE_HTTP_PORT: '', SMOKE_HTTPS_PORT: '',
+        SMOKE_SANDBOX: '0', SMOKE_SANDBOX_REPORT: join(dir, 'sandbox-smoke-report.jsonl'), ...env }
     })
-    return { ...result, calls: readFileSync(log, 'utf8') }
+    const reportFile = join(dir, 'sandbox-smoke-report.jsonl')
+    const report = existsSync(reportFile) ? readFileSync(reportFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
+    return { ...result, calls: readFileSync(log, 'utf8'), report }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -108,6 +120,35 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     // Volumes de test supprimés pour les deux projets.
     assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml down -v/)
     assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml down -v/)
+  })
+
+  test('story #31 : MongoDB authentifié par identifiants injectés, données conservées après redémarrage', () => {
+    const r = run()
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.stdout, /MongoDB exige les identifiants injectés/)
+    assert.match(r.stdout, /données MongoDB conservées après redémarrage/)
+    const lines = r.calls.split('\n')
+    const write = lines.findIndex((l) => l.includes('replaceOne'))
+    const down = lines.findIndex((l, i) => i > write && /docker-compose\.yml down$/.test(l))
+    const up = lines.findIndex((l, i) => i > down && /docker-compose\.yml up -d --wait/.test(l))
+    const reread = lines.findIndex((l, i) => i > up && l.includes("countDocuments({_id: 'marker'"))
+    assert.ok(write >= 0 && down > write && up > down && reread > up, r.calls)
+    // Identifiants lus dans le conteneur : aucun mot de passe sur la ligne de commande de l'hôte.
+    assert.match(r.calls, /exec -T mongo sh -c [\s\S]*?-p "\$MONGO_INITDB_ROOT_PASSWORD"/)
+    assert.match(read('scripts/docker-smoke-test.sh'), /MONGODB_PASSWORD="\$\(od -An -N24 -tx1 \/dev\/urandom/,
+      'mot de passe aléatoire propre à chaque exécution, jamais écrit dans le dépôt')
+  })
+
+  test('échec si MongoDB accepte un accès sans identifiants', () => {
+    const r = run({ FAKE_SCENARIO: 'auth-open' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /MongoDB accessible sans identifiants/)
+  })
+
+  test('échec si la donnée témoin a disparu après redémarrage', () => {
+    const r = run({ FAKE_SCENARIO: 'data-lost' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /donnée MongoDB perdue après redémarrage/)
   })
 
   test('échec si nginx -t refuse la configuration', () => {
@@ -169,9 +210,47 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     assert.doesNotMatch(r.calls, /down -v/)
   })
 
+  // Story #156 : bac à sable RÉELLEMENT lancé (ici : vrai serveur local derrière le faux docker).
+  test('bac à sable : contrôles réels pour les deux piles (uid du serveur, travail du backend, file protégée)',
+    { skip: missingPython() }, async () => {
+      const landlock = landlockAvailable()
+      const sandbox = await startSandbox(landlock ? 'required' : 'auto')
+      try {
+        const r = run({ SMOKE_SANDBOX: '1', SMOKE_SANDBOX_QUEUE: sandbox.queue, SMOKE_SANDBOX_UID: currentUid(),
+          ...(landlock ? {} : { SMOKE_SANDBOX_ISOLATION: 'any' }) })
+        assert.equal(r.status, 0, r.stdout + r.stderr)
+        assert.match(r.stdout, /OK {2}recette sandbox : serveur vivant/)
+        assert.match(r.stdout, /OK {2}devpilot sandbox : la file partagée est inaccessible/)
+        assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml exec -T backend sh -c/)
+        assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml exec -T sandbox id -u/)
+        // story #161 : chaque passage réel est consigné (uid, isolation, file protégée) pour la CI
+        assert.deepEqual(r.report.map((p) => p.label), ['recette sandbox', 'devpilot sandbox'])
+        for (const pass of r.report) {
+          assert.equal(String(pass.uid), currentUid())
+          assert.equal(pass.escapeBlocked, true)
+        }
+        assert.match(r.stdout, /bac à sable : \{.*"verdict"/) // diagnostic de l'hôte en tête
+      } finally {
+        await sandbox.stop()
+      }
+    })
+
+  test('bac à sable : échec si le serveur ne tourne pas sous l\'uid 1001', { skip: missingPython() }, async () => {
+    const sandbox = await startSandbox()
+    try {
+      const r = run({ SMOKE_SANDBOX: '1', SMOKE_SANDBOX_QUEUE: sandbox.queue, SMOKE_SANDBOX_ISOLATION: 'any',
+        SMOKE_SANDBOX_UID: currentUid() === '1001' ? '1002' : '1001' })
+      assert.notEqual(r.status, 0)
+      assert.match(r.stderr, /recette sandbox : le serveur tourne sous l'uid/)
+    } finally {
+      await sandbox.stop()
+    }
+  })
+
   test('la CI (job images) exécute ce script et conserve sa sortie (trace des exécutions réelles)', () => {
     const ci = read('.github/workflows/ci.yml')
     assert.match(ci, /bash scripts\/docker-smoke-test\.sh 2>&1 \| tee smoke-report\.txt/)
+    assert.match(ci, /sandbox-smoke-report\.jsonl/) // story #161 : passages réels du bac à sable gardés
     assert.match(ci, /name: smoke-report-/)
   })
 

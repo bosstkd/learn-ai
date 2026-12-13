@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Compile le projet et lance tous les tests automatisés (sans Docker ni service externe).
 # DOCKER_SMOKE=1 : ajoute le contrôle de démarrage réel de la pile Docker (scripts/docker-smoke-test.sh).
+# IMAGE_TESTS=1 : ajoute la construction Docker RÉELLE des images avec leurs tests (RUN_TESTS=true, sans cache ;
+#                  scripts/image-tests-build.sh, ~15 min) ; 0 (défaut) : sautée (toujours exécutée par la CI).
 # DEPLOY_REAL_TOOLS=0 : saute les tests avec le vrai nginx / certbot / Pebble (sinon téléchargés une fois et exigés).
 # REAL_MONGO=auto (défaut) : tests sur un vrai MongoDB sans Docker (scripts/real-mongo-tests.sh : 7.0 si le
 #                  processeur le permet (AVX), sinon 4.4 ; REAL_MONGO_VERSION pour imposer ; Linux x86_64/aarch64 et
@@ -9,8 +11,12 @@
 # MONGO_UPGRADE_TEST=auto (défaut) : montée de version RÉELLE des données 4.4 -> 7.0 (scripts/mongo-upgrade-test.sh),
 #                  exécutée dès que la machine le permet (Docker accessible + AVX), sinon sautée avec la raison ;
 #                  1 : exigée ; 0 : sautée. Toujours exécutée par la CI.
+# LOCALIZED_MIGRATION_TEST=auto (défaut) : story #128, migration 014-localized-content jouée DEUX FOIS sur une copie
+#                  restaurée par mongorestore (scripts/localized-migration-test.sh, Docker), nombres et échéances
+#                  comparés ; exécutée si Docker est accessible, sinon sautée avec la raison ; 1 : exigée ; 0 : sautée.
 # LEARNAI_RELEASE=1 : diffusion publique : exige en plus que chaque cours ait été relu par un expert humain dans sa
-#                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py).
+#                  version actuelle (registre backend/src/main/resources/course-reviews.json, scripts/course-review.py)
+#                  et que chaque traduction française l'ait été aussi (translation-reviews.json, translation-review.py).
 # E2E=auto (défaut) : test navigateur Playwright (scripts/e2e.sh) : connexion + tableau de bord de 100 modules en
 #                  moins de 2 s (médiane, client distant simulé), parcours bilingue, page de référence /styleguide
 #                  (axe-core WCAG AA, pseudo-langue +40 %, focus, cibles 44 px ; story #119), SANS Docker (vrai MongoDB 4.4 local, backend,
@@ -28,7 +34,16 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 # Agrégateur Maven racine (pom.xml) : la bibliothèque partagée prose-markdown est construite dans le MÊME réacteur
 # que ses consommateurs (aucun « mvn install » préalable, toujours la version actuelle de ses sources).
 echo "== Bibliothèque partagée prose-markdown + backend : compilation + tests (réacteur Maven racine) =="
-(cd "$ROOT" && mvn -B -q -pl prose-markdown,backend verify)
+# Story #157 : en cas d'échec, diagnostic COURT en fin de journal (mémoire, rapports surefire de CETTE exécution,
+# JVM de test tué) : un journal tronqué suffit alors à confirmer ou écarter la piste mémoire. Écrit aussi dans
+# backend/target/test-failure-report.txt.
+JAVA_TESTS_STARTED=$(date +%s)
+python3 "$ROOT/scripts/test-failure-report.py" --root "$ROOT" --modules "" | sed -n '2,3p' || true
+if ! (cd "$ROOT" && mvn -B -q -pl prose-markdown,backend verify); then
+  python3 "$ROOT/scripts/test-failure-report.py" --root "$ROOT" --since "$JAVA_TESTS_STARTED" \
+    --out "$ROOT/backend/target/test-failure-report.txt" || true
+  exit 1
+fi
 
 echo "== Cours : grammaire, style et orthographe en anglais britannique (LanguageTool, projet content-check) =="
 (cd "$ROOT" && mvn -B -q -pl content-check -am verify)
@@ -37,13 +52,25 @@ python3 -I "$ROOT/scripts/check-code-blocks.py"
 if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
   echo "== Diffusion publique : relecture humaine de chaque cours exigée (LEARNAI_RELEASE=1) =="
   python3 "$ROOT/scripts/course-review.py" check --require-human
+  echo "== Diffusion publique : relecture humaine de chaque traduction française exigée (story #139) =="
+  python3 -I "$ROOT/scripts/translation-review.py" check --require-human
   echo "== Diffusion publique : vérification manuelle par lecteurs d'écran du bouton Copy exigée =="
   python3 "$ROOT/scripts/screen-reader-check.py" check --strict
+  echo "== Diffusion publique : jeu de captures de référence de la CI committé (job e2e) =="
+  python3 -I "$ROOT/scripts/ci-screenshots.py" check --strict
 else
   python3 "$ROOT/scripts/course-review.py" check
+  # Story #139 : chaque traduction française (et sa source anglaise) tracée par une relecture à jour.
+  python3 -I "$ROOT/scripts/translation-review.py" check
   # Story #111 : simple avertissement hors diffusion publique (vérification manuelle à consigner).
   python3 "$ROOT/scripts/screen-reader-check.py" check
+  # Story #126 : avertit tant que l'artefact e2e-screenshot-references-ci n'est pas relu et committé.
+  python3 -I "$ROOT/scripts/ci-screenshots.py" check
 fi
+
+echo "== Bac à sable des exercices de code : notation, délai, sécurité (réseau, fichiers système, processus) =="
+# Story #61 : mêmes tests que dans l'image sandbox (RUN_TESTS=true) + exercices livrés exécutés pour de vrai.
+python3 -m unittest discover -s "$ROOT/sandbox/tests"
 
 echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="
 npm ci --prefix "$ROOT/deploy-tests" --no-audit --no-fund
@@ -64,10 +91,14 @@ npm run check:locales
 # story #118 : ESLint @intlify/vue-i18n (no-raw-text + no-missing-keys) sur les écrans
 npm run lint:i18n
 # story #120 : stylelint, aucune couleur ni taille en dur sur les écrans migrés vers la charte
+# story #149 : couleurs littérales interdites hors de src/styles/tokens.css (thème sombre compris)
 npm run lint:style
+# story #149 : fichier de jetons partagé avec le serveur (emails) à jour
+node scripts/export-tokens.mjs --check
 npm test
 # build de PRODUCTION (sans STYLEGUIDE) : check:bundle vérifie aussi que la page /styleguide en est absente (story #119)
 BASE_HREF=/test/learn-ai/ npm run build
+# story #149 : + budget CSS (<= 60 Ko gzip), polices (<= 120 Ko), aucune ressource externe, script anti-flash
 npm run check:bundle
 
 case "${BROWSER_TESTS:-auto}" in
@@ -114,6 +145,20 @@ case "${MONGO_UPGRADE_TEST:-auto}" in
   *) echo "MONGO_UPGRADE_TEST doit valoir auto, 1 ou 0 (reçu : $MONGO_UPGRADE_TEST)" >&2; exit 2 ;;
 esac
 
+case "${LOCALIZED_MIGRATION_TEST:-auto}" in
+  1) echo "== Migration des contenus localisés sur une copie restaurée (Docker) (LOCALIZED_MIGRATION_TEST=1) =="
+    bash "$ROOT/scripts/localized-migration-test.sh" ;;
+  auto)
+    if L10N_REASON="$(bash "$ROOT/scripts/localized-migration-test.sh" --supported 2>&1)"; then
+      echo "== Migration des contenus localisés sur une copie restaurée (Docker) (LOCALIZED_MIGRATION_TEST=auto) =="
+      bash "$ROOT/scripts/localized-migration-test.sh"
+    else
+      echo "(migration sur copie restaurée SAUTÉE : $L10N_REASON ; elle tourne dans la CI)"
+    fi ;;
+  0) echo "(LOCALIZED_MIGRATION_TEST=0 : migration sur copie restaurée SAUTÉE)" ;;
+  *) echo "LOCALIZED_MIGRATION_TEST doit valoir auto, 1 ou 0 (reçu : $LOCALIZED_MIGRATION_TEST)" >&2; exit 2 ;;
+esac
+
 case "${E2E:-auto}" in
   1)
     echo "== Test navigateur de bout en bout : 100 modules < 2 s, client distant simulé (E2E=1) =="
@@ -133,5 +178,12 @@ if [ "${DOCKER_SMOKE:-0}" = "1" ]; then
   echo "== Démarrage Docker réel : HTTPS, redirection, CSRF, devpilot (DOCKER_SMOKE=1) =="
   bash "$ROOT/scripts/docker-smoke-test.sh"
 fi
+
+case "${IMAGE_TESTS:-0}" in
+  1) echo "== Construction Docker réelle des images avec leurs tests (RUN_TESTS=true) (IMAGE_TESTS=1) =="
+    bash "$ROOT/scripts/image-tests-build.sh" ;;
+  0) echo "(IMAGE_TESTS=0 : construction réelle des images avec tests SAUTÉE ; elle tourne dans la CI)" ;;
+  *) echo "IMAGE_TESTS doit valoir 1 ou 0 (reçu : $IMAGE_TESTS)" >&2; exit 2 ;;
+esac
 
 echo "== OK : compilation et tests réussis =="

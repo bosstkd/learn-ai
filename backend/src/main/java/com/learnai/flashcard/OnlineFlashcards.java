@@ -44,8 +44,14 @@ public class OnlineFlashcards {
         int position = first;
         for (OnlineFlashcard card : cards) {
             result.add(new Flashcard(Flashcard.onlineIdOf(card.courseId(), card.cardId()), card.courseId(), null,
-                    position++, card.front().trim(), card.back().trim(), card.explanation()));
+                    position++, com.learnai.i18n.LocalizedText.of(card.front().trim(), trimmed(card.frontFr())),
+                    com.learnai.i18n.LocalizedText.of(card.back().trim(), trimmed(card.backFr())),
+                    com.learnai.i18n.LocalizedText.of(card.explanation(), trimmed(card.explanationFr())), null));
         }
         return result;
+    }
+
+    private static String trimmed(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

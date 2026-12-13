@@ -44,6 +44,20 @@ export const useLocaleStore = defineStore('locale', {
       if (this.locale !== locale) changeLocale(this.locale) // choix plus récent pendant le chargement
       return applied
     },
+    /**
+     * Story #132 : lien d'email (`?lang=fr|en`, langue du compte destinataire, `EmailLinks` côté serveur) : la page
+     * s'ouvre dans cette langue, connexion comprise. Ce n'est PAS un choix explicite (rien n'est enregistré sur le
+     * compte) ; connecté avec une langue de profil, le profil l'emporte (déjà appliqué).
+     */
+    async fromLink(locale) {
+      if (!isSupportedLocale(locale)) return
+      const profile = useAuthStore().isAuthenticated ? useAuthStore().user?.locale : null
+      if (isSupportedLocale(profile)) return
+      if (locale !== this.locale) {
+        this.notice = null
+        await this.apply(locale)
+      }
+    },
     /** Choix de l'utilisateur dans le sélecteur. */
     async choose(locale) {
       if (!isSupportedLocale(locale) || locale === this.locale) return

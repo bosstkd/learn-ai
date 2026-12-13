@@ -97,6 +97,13 @@ public class RecallBankAdmin {
                 questions, englishIssues(courseId, safeQuestions(questions)));
     }
 
+    /** Story #128 : cohérence des variantes françaises de la banque de rappel EN BASE (publication). */
+    public com.learnai.i18n.TranslationConsistency.Report translationReport(String courseId) {
+        return banks.findById(courseId)
+                .map(e -> ExamTranslations.check("recall:" + courseId, safeQuestions(e.questions())))
+                .orElse(com.learnai.i18n.TranslationConsistency.Report.empty());
+    }
+
     /** Problèmes de langue de la banque de rappel EN BASE du cours (vide = anglais correct ou pas de banque). */
     public List<String> englishIssues(String courseId) {
         return banks.findById(courseId).map(e -> englishIssues(courseId, safeQuestions(e.questions())))
@@ -246,6 +253,18 @@ public class RecallBankAdmin {
             banks.deleteById(courseId);
             events.publishEvent(new ExamBankChanged(Set.of(courseId)));
         });
+    }
+
+    /**
+     * Story #121 : banques modifiées en ligne absentes des fichiers livrés, au format des fichiers, pour
+     * {@code course-review.py adopt-recall} ({@link RecallEdits}).
+     */
+    public RecallEdits.Export edits() {
+        List<RecallBankEntry> entries = banks.findAll();
+        List<RecallEdits.Edit> edits = RecallEdits.of(entries, files.all(), (courseId, fingerprint) ->
+                revisions.findById(RecallBankRevision.idOf(courseId, fingerprint))
+                        .map(RecallBankRevision::questions).orElse(null));
+        return new RecallEdits.Export(RecallEdits.FILE_NAME, RecallEdits.FORMAT, edits);
     }
 
     /** Journal des versions du cours, plus récente d'abord. */

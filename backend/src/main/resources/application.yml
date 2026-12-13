@@ -13,6 +13,11 @@ spring:
       auto-index-creation: true
 
 app:
+  mongodb:
+    # Accès authentifié (story #31) : vide = sans authentification ; utilisateur sans mot de passe => démarrage refusé.
+    username: ${MONGODB_USERNAME:}
+    password: ${MONGODB_PASSWORD:}
+    authentication-database: ${MONGODB_AUTH_DATABASE:admin}
   jwt:
     # Expiration glissante : la session expire après JWT_TTL sans requête authentifiée.
     # Secret HMAC (>= 32 octets) fourni par variable d'environnement (prioritaire).
@@ -173,6 +178,11 @@ app:
     # Diffusion publique : true => démarrage refusé si un cours livré n'a pas de relecture HUMAINE de sa version
     # actuelle (registre classpath:course-reviews.json, scripts/course-review.py record --kind human).
     require-human-review: ${CONTENT_REQUIRE_HUMAN_REVIEW:false}
+    # Story #128 : langue du contenu = langue du compte, puis Accept-Language, puis anglais ; la langue du compte
+    # est réutilisée pendant ce délai par chaque instance (PT0S = lecture à chaque requête de contenu).
+    locale-cache-ttl: ${CONTENT_LOCALE_CACHE_TTL:PT30S}
+    # Story #128 : variantes françaises du contenu (mêmes formats que les fichiers anglais), contrôlées au démarrage.
+    translations-dir: ${CONTENT_TRANSLATIONS_DIR:classpath*:i18n/fr}
   exams:
     # Un fichier JSON d'examen par cours (nom = identifiant du cours), validé au démarrage.
     pattern: ${EXAM_PATTERN:classpath*:exams/*.json}
@@ -182,10 +192,29 @@ app:
     # interface d'administration, qui journalise chaque enregistrement) est inscrite au plus après ce délai ; les
     # modifications faites avec scripts/mongosh/learnai-exam-edit.js sont toutes inscrites (file exam_question_direct_edits).
     journal-sweep-interval: ${EXAM_JOURNAL_SWEEP_INTERVAL:PT10S}
+  exercises:
+    # Story #61 : exercice de code noté de certains examens, un fichier JSON par cours (nom = identifiant du cours),
+    # validé au démarrage (titre/énoncé anglais + variante fr, code de départ, solution jamais servie, tests).
+    pattern: ${CODE_EXERCISE_PATTERN:classpath*:exercises/*.json}
+  code-sandbox:
+    # Story #61 : dossier de la FILE partagée avec le conteneur « sandbox » (volume nommé ; vide = exercices non
+    # exécutables, 503 CODE_SANDBOX_UNAVAILABLE). Le bac à sable n'a aucun réseau : tout passe par ce dossier.
+    dir: ${CODE_SANDBOX_DIR:}
+    # Délai maximal d'une exécution (10 s au plus, imposé aussi par le bac à sable).
+    timeout: ${CODE_SANDBOX_TIMEOUT:PT10S}
+    # Exécutions simultanées acceptées par ce backend (au-delà : 503 CODE_SANDBOX_BUSY + Retry-After).
+    max-concurrent: ${CODE_SANDBOX_MAX_CONCURRENT:4}
+    # Battement du bac à sable plus ancien => considéré arrêté (503 immédiat au lieu d'attendre le délai).
+    heartbeat-max-age: ${CODE_SANDBOX_HEARTBEAT_MAX_AGE:PT15S}
   recall:
     # Banque de RAPPEL de fin de section, séparée de l'examen (story #110) : un fichier JSON par cours (nom =
     # identifiant du cours), validé au démarrage ; chaque question est aussi une flashcard.
     pattern: ${RECALL_PATTERN:classpath*:recall/*.json}
+  glossary:
+    # Glossaire (story #145) : termes livrés + termes saisis EN LIGNE (collection glossary_terms) gardés en mémoire
+    # au plus ce délai (une saisie faite sur une autre instance s'applique au plus après lui ; PT0S = relus à chaque
+    # appel).
+    cache-ttl: ${GLOSSARY_CACHE_TTL:PT10S}
   admin:
     # Comptes administrateurs (emails séparés par des virgules, vide = aucun) : accès à /api/admin/** et à l'écran
     # « Admin » (modifications de la banque d'examen, conflits de fusion, édition journalisée des questions).
@@ -225,6 +254,20 @@ app:
     # et durée pendant laquelle chaque instance réutilise le calibrage calculé.
     timing-window: ${REVIEW_TIMING_WINDOW:P30D}
     timing-cache-ttl: ${REVIEW_TIMING_CACHE_TTL:PT10M}
+    # Story #126 : seuils du calibrage (valeurs de départ, à revoir avec les données réelles : voir l'écran Admin)
+    timing-min-sessions: ${REVIEW_TIMING_MIN_SESSIONS:20}
+    timing-min-learners: ${REVIEW_TIMING_MIN_LEARNERS:5}
+    timing-max-seconds-per-card: ${REVIEW_TIMING_MAX_SECONDS_PER_CARD:300}
+    # Story #126 : séance de révision ouverte par le serveur (durée mesurée côté serveur), oubliée après ce délai
+    session-max-duration: ${REVIEW_SESSION_MAX_DURATION:PT4H}
+  reminders:
+    # Story #32 : rappels de révision par email (préférence de chaque apprenant) ; false = aucun envoi depuis cette
+    # instance. Intervalle de la tâche qui détecte les cartes dues (un rappel part au plus ce délai après l'heure).
+    enabled: ${REVIEW_REMINDERS_ENABLED:true}
+    interval: ${REVIEW_REMINDERS_INTERVAL:PT10M}
+    # Story #146 : compte sans carte due relu au plus tard après ce délai (cours validé dans la journée) ; les
+    # autres comptes ne sont relus qu'à leur échéance enregistrée (users.reviewReminderNextAt).
+    nothing-due-recheck: ${REVIEW_REMINDERS_NOTHING_DUE_RECHECK:PT1H}
   time-zones:
     # Story #113 : journal des jours d'apprentissage : le fuseau de l'apprenant lu en base est réutilisé pendant
     # ce délai par chaque instance (pas de lecture supplémentaire à chaque action ; PT0S = lecture à chaque fois).
@@ -235,6 +278,15 @@ app:
     # Au démarrage, les jours des actions de cette période sont reconstitués depuis les traces des actions
     # (tentatives, réponses, états de révision, lectures) : répare une écriture perdue (arrêt brutal). PT0S = off.
     repair-window: ${LEARNING_DAYS_REPAIR_WINDOW:P2D}
+  study-time:
+    # Story #157 : temps d'apprentissage (déjà crédité) dont l'écriture a échoué : gardé en mémoire et réécrit à cet
+    # intervalle, dans le jour de l'action.
+    retry-interval: ${STUDY_TIME_RETRY_INTERVAL:PT1M}
+  reading:
+    # Story #161 : une section n'est TERMINÉE (série) que si sa fin a été vue ET si le temps de lecture ACTIF
+    # crédité sur elle atteint son nombre de mots lu à cette vitesse de survol (mots/min ; borné à 5..120 s) :
+    # un défilement rapide jusqu'en bas ne suffit plus. 0 = pas de temps minimal.
+    completion-skim-words-per-minute: ${READING_COMPLETION_SKIM_WPM:600}
   placement:
     # Questionnaires de positionnement, un par roadmap (<roadmapId>.json), validés au démarrage.
     # PLACEMENT_FILE (ancien nom, un seul fichier) reste accepté.

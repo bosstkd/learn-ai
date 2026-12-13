@@ -16,8 +16,10 @@ import com.learnai.course.CourseContentRepository;
 import com.learnai.course.CourseContentSeeder;
 import com.learnai.course.OnlineCourseReview;
 import com.learnai.course.OnlineCourseReviews;
+import com.learnai.error.ErrorCode;
 import com.learnai.exam.ExamBankChanged;
 import com.learnai.exam.ExamBankSeeder;
+import com.learnai.exam.ExamDefinition;
 import com.learnai.exam.ExamQuestion;
 import com.learnai.exam.ExamQuestionRemoval;
 import com.learnai.exam.ExamQuestionRemovalRepository;
@@ -33,12 +35,13 @@ import com.learnai.roadmap.RoadmapSeeder;
 import com.learnai.roadmap.Step;
 import com.learnai.roadmap.StepRepository;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.AdminContextIntegrationTest;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
 import com.learnai.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,16 +49,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -66,9 +65,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * un cours non publié reste invisible des apprenants ; endpoints réservés au rôle ADMIN ; le chargement des fichiers
  * au démarrage respecte ce qui a été modifié en ligne.
  */
-@SpringBootTest(properties = "app.admin.emails=Admin@Example.com, other@example.com")
-@AutoConfigureMockMvc
-class ContentAdminIntegrationTest {
+class ContentAdminIntegrationTest extends AdminContextIntegrationTest {
 
     private static final String STEP = "online-step";
     private static final String COURSE = "online-course";
@@ -103,10 +100,6 @@ class ContentAdminIntegrationTest {
             - Measure recall before choosing one.
             """;
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;
@@ -199,9 +192,10 @@ class ContentAdminIntegrationTest {
         return ids;
     }
 
+    /** Banque publiable (story #57 : au moins {@link ExamDefinition#MIN_BANK_SIZE} questions) : choix, vrai/faux, réponse courte. */
     static List<Map<String, Object>> examQuestions() {
         List<Map<String, Object>> list = new ArrayList<>();
-        for (int i = 1; i <= 3; i++) {
+        for (int i = 1; i <= ExamDefinition.MIN_BANK_SIZE - 2; i++) {
             list.add(Map.of("id", "q" + i, "prompt", "Question number " + i + "?",
                     "options", List.of(Map.of("id", "a", "label", "Answer A" + i), Map.of("id", "b", "label", "B" + i)),
                     "correctOptionId", "a", "explanation", "Because of reason " + i + ".", "section", 1));
@@ -231,6 +225,227 @@ class ContentAdminIntegrationTest {
         mvc.perform(withJson(post("/api/admin/flashcards"), Map.of()).cookie(learner))
                 .andExpect(status().isForbidden());
         assertThat(courses.findById("python-basics").orElseThrow().isEditedOnline()).isFalse();
+    }
+
+    /**
+     * Story #45 (critères d'acceptation) : seul un ADMIN administre ; une leçon s'enregistre en brouillon (non publiée,
+     * invisible, modifiable) puis se publie ; un module (étape) n'apparaît aux apprenants qu'avec un cours publié, donc
+     * avec au moins 10 questions d'examen : le seuil de publication {@link ExamDefinition#MIN_BANK_SIZE} (story #57)
+     * est plus strict que 10, une banque de 10 questions ne suffit pas.
+     */
+    @Test
+    void storyFortyFiveDraftThenPublishAndAModuleNeedsAtLeastTenExamQuestions() throws Exception {
+        assertThat(ExamDefinition.MIN_BANK_SIZE).isGreaterThanOrEqualTo(10);
+
+        // un apprenant ne crée ni module ni leçon
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                "prerequisites", List.of())).cookie(learner)).andExpect(status().isForbidden());
+        assertThat(steps.existsById(STEP)).isFalse();
+
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                        "description", "Search by meaning.", "prerequisites", List.of())).cookie(admin))
+                .andExpect(status().isCreated());
+        // brouillon : enregistré, non publié, puis modifié sans être publié
+        mvc.perform(withJson(post("/api/admin/courses"), Map.of("id", COURSE, "stepId", STEP,
+                        "title", "Vector databases", "summary", "Draft.", "markdown", MARKDOWN)).cookie(admin))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.published").value(false));
+        mvc.perform(withJson(put("/api/admin/courses/" + COURSE), Map.of("stepId", STEP, "title", "Vector stores",
+                        "summary", "Second draft.", "markdown", MARKDOWN)).cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(false))
+                .andExpect(jsonPath("$.title").value("Vector stores"));
+        assertThat(learnerStepIds()).doesNotContain(STEP);
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isNotFound());
+
+        // 9 puis 10 questions : banque servie mais module non publiable
+        String fingerprint = detailBank(COURSE).get("fingerprint").asText();
+        for (int size : List.of(9, 10)) {
+            List<Map<String, Object>> bank = new ArrayList<>(examQuestions().subList(0, size - 2));
+            bank.addAll(examQuestions().subList(ExamDefinition.MIN_BANK_SIZE - 2, ExamDefinition.MIN_BANK_SIZE));
+            fingerprint = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                            Map.of("fingerprint", fingerprint, "questions", bank)).cookie(admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.questions.length()").value(size))
+                    .andReturn()).get("fingerprint").asText();
+            mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("CONTENT_EXAM_TOO_SMALL"));
+            assertThat(learnerStepIds()).doesNotContain(STEP);
+        }
+
+        // banque complète : publiée, le module apparaît
+        mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                Map.of("fingerprint", fingerprint, "questions", examQuestions())).cookie(admin))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(true));
+        assertThat(learnerStepIds()).contains(STEP);
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Vector stores"));
+        assertThat(questions.findByCourseIdOrderByPositionAsc(COURSE)).hasSizeGreaterThanOrEqualTo(10);
+    }
+
+    /**
+     * Story #64 (critères d'acceptation) : seul un ADMIN administre ; un cours s'enregistre en brouillon puis se publie,
+     * seulement avec au moins 15 questions d'examen ; une modification de l'examen d'un cours PUBLIÉ ne change ni le
+     * score ni la correction réaffichée d'une tentative passée (copie figée des questions posées).
+     */
+    @Test
+    void storySixtyFourEditingAPublishedCourseLeavesPastExamAttemptsUntouched() throws Exception {
+        assertThat(ExamDefinition.MIN_BANK_SIZE).isEqualTo(15);
+        mvc.perform(withJson(post("/api/admin/courses"), Map.of("id", COURSE, "stepId", "python",
+                "title", "Vector databases", "markdown", MARKDOWN)).cookie(learner)).andExpect(status().isForbidden());
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                "description", "Search by meaning.", "prerequisites", List.of())).cookie(admin))
+                .andExpect(status().isCreated());
+        mvc.perform(withJson(post("/api/admin/courses"), Map.of("id", COURSE, "stepId", STEP,
+                        "title", "Vector databases", "summary", "Draft.", "markdown", MARKDOWN)).cookie(admin))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.published").value(false));
+        mvc.perform(get("/api/courses/" + COURSE).cookie(learner)).andExpect(status().isNotFound());
+
+        // 14 questions : refusé ; 15 : publié
+        String fingerprint = detailBank(COURSE).get("fingerprint").asText();
+        List<Map<String, Object>> fourteen = new ArrayList<>(examQuestions().subList(0, 12));
+        fourteen.addAll(examQuestions().subList(ExamDefinition.MIN_BANK_SIZE - 2, ExamDefinition.MIN_BANK_SIZE));
+        fingerprint = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                        Map.of("fingerprint", fingerprint, "questions", fourteen)).cookie(admin))
+                .andExpect(status().isOk()).andReturn()).get("fingerprint").asText();
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONTENT_EXAM_TOO_SMALL"));
+        fingerprint = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                        Map.of("fingerprint", fingerprint, "questions", examQuestions())).cookie(admin))
+                .andExpect(status().isOk()).andReturn()).get("fingerprint").asText();
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(learner))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(true));
+
+        // l'apprenant lit le cours puis réussit l'examen
+        JsonNode course = body(mvc.perform(get("/api/courses/" + COURSE).cookie(learner))
+                .andExpect(status().isOk()).andReturn());
+        for (JsonNode section : course.get("sections")) {
+            mvc.perform(withJson(put("/api/progress/" + COURSE), Map.of("section", section.get("order").asInt()))
+                    .cookie(learner)).andExpect(status().isOk());
+        }
+        JsonNode exam = body(mvc.perform(get("/api/exams/" + COURSE).cookie(learner))
+                .andExpect(status().isOk()).andReturn());
+        Map<String, String> answers = new LinkedHashMap<>();
+        Map<String, String> prompts = new LinkedHashMap<>();
+        exam.get("questions").forEach(q -> {
+            String id = q.get("id").asText();
+            answers.put(id, id.equals("tf") ? "true" : id.equals("sa") ? "numbers" : "a");
+            prompts.put(id, q.get("prompt").asText());
+        });
+        JsonNode graded = body(mvc.perform(withJson(post("/api/exams/" + COURSE + "/attempts"),
+                        Map.of("answers", answers)).cookie(learner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passed").value(true)).andReturn());
+
+        // l'admin modifie TOUTES les questions du cours publié : énoncés, bonnes réponses, explications
+        List<Map<String, Object>> edited = new ArrayList<>();
+        for (Map<String, Object> q : examQuestions()) {
+            Map<String, Object> copy = new LinkedHashMap<>(q);
+            copy.put("prompt", q.get("id").equals("tf") ? "Approximate indexes are slower."
+                    : q.get("prompt").toString().replace("?", " in the new version?"));
+            copy.put("explanation", "The explanation was rewritten.");
+            if (q.get("id").equals("tf")) {
+                copy.put("correctOptionId", "false");
+            } else if (q.get("id").equals("sa")) {
+                copy.put("acceptedAnswers", List.of("vectors"));
+            } else {
+                copy.put("correctOptionId", "b");
+            }
+            edited.add(copy);
+        }
+        mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                Map.of("fingerprint", fingerprint, "questions", edited)).cookie(admin)).andExpect(status().isOk());
+
+        // la tentative passée est inchangée : score, réussite, correction et énoncés d'alors
+        JsonNode latest = body(mvc.perform(get("/api/exams/" + COURSE + "/attempts/latest").cookie(learner))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(latest.at("/result/corrections")).isEqualTo(graded.get("corrections"));
+        assertThat(latest.at("/result/correct").asInt()).isEqualTo(graded.get("correct").asInt());
+        assertThat(latest.at("/result/passed").asBoolean()).isTrue();
+        latest.at("/exam/questions").forEach(q ->
+                assertThat(q.get("prompt").asText()).isEqualTo(prompts.get(q.get("id").asText())));
+        mvc.perform(get("/api/exams/" + COURSE + "/attempts").cookie(learner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.attempts").value(1))
+                .andExpect(jsonPath("$.bestScorePercent").value(100));
+        assertThat(learnerCourseStatus(COURSE)).isEqualTo("VALIDATED");
+        mongo.remove(new Query(org.springframework.data.mongodb.core.query.Criteria.where("courseId").is(COURSE)),
+                com.learnai.exam.ExamAttempt.class);
+    }
+
+    private String learnerCourseStatus(String courseId) throws Exception {
+        JsonNode roadmap = body(mvc.perform(get("/api/roadmap").cookie(learner)).andExpect(status().isOk()).andReturn());
+        for (JsonNode step : roadmap.get("steps")) {
+            for (JsonNode c : step.get("courses")) {
+                if (c.get("id").asText().equals(courseId)) {
+                    return c.get("status").asText();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Story #153 : un module (étape) a son propre état de publication : retiré, il disparaît pour les apprenants avec
+     * ses cours (404), y compris après un redémarrage (seeders) ; republié, il revient ; un module sans cours publié
+     * ne se publie pas (409) ; la structure d'administration expose {@code published} et {@code publication}.
+     */
+    @Test
+    void storyOneFiftyThreeAModuleIsUnpublishedAndPublishedOnItsOwn() throws Exception {
+        assertThat(learnerStepIds()).contains("python");
+        mvc.perform(post("/api/admin/steps/python/unpublish").cookie(learner)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/steps/unknown-step/unpublish").cookie(admin)).andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/admin/steps/python/unpublish").cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(false))
+                .andExpect(jsonPath("$.publication").value("UNPUBLISHED"))
+                .andExpect(jsonPath("$.hiddenFromLearners").value(true));
+        assertThat(learnerStepIds()).doesNotContain("python").isNotEmpty();
+        assertThat(learnerCourseIds()).doesNotContain("python-basics");
+        mvc.perform(get("/api/courses/python-basics").cookie(learner)).andExpect(status().isNotFound());
+        assertThat(courses.findById("python-basics").orElseThrow().isPublished()).isTrue(); // cours inchangé
+
+        // redémarrage : la base fait foi
+        roadmapSeeder.load(roadmapSeeder.readDefault());
+        assertThat(learnerStepIds()).doesNotContain("python");
+        JsonNode structure = body(mvc.perform(get("/api/admin/courses").cookie(admin)).andExpect(status().isOk())
+                .andReturn());
+        JsonNode python = null;
+        for (JsonNode step : structure.get("steps")) {
+            if (step.get("id").asText().equals("python")) {
+                python = step;
+            } else {
+                assertThat(step.get("published").asBoolean()).isTrue();
+            }
+        }
+        assertThat(python).isNotNull();
+        assertThat(python.get("publication").asText()).isEqualTo("UNPUBLISHED");
+        assertThat(python.get("courses").size()).isPositive();
+
+        // une modification du module garde sa publication
+        mvc.perform(withJson(put("/api/admin/steps/python"), Map.of("title", "Python again",
+                        "description", "Edited.")).cookie(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(false));
+
+        mvc.perform(post("/api/admin/steps/python/publish").cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(true))
+                .andExpect(jsonPath("$.publication").value("PUBLISHED"));
+        assertThat(learnerStepIds()).contains("python");
+        mvc.perform(get("/api/courses/python-basics").cookie(learner)).andExpect(status().isOk());
+
+        // module créé en ligne sans cours publié : non publiable, état explicite
+        mvc.perform(withJson(post("/api/admin/steps"), Map.of("id", STEP, "title", "Vector search",
+                        "prerequisites", List.of())).cookie(admin))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.publication").value("NO_PUBLISHED_COURSE"));
+        mvc.perform(post("/api/admin/steps/" + STEP + "/unpublish").cookie(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.publication").value("UNPUBLISHED"));
+        mvc.perform(post("/api/admin/steps/" + STEP + "/publish").cookie(admin)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONTENT_STEP_NOT_PUBLISHABLE"));
+    }
+
+    private JsonNode detailBank(String courseId) throws Exception {
+        return body(mvc.perform(get("/api/admin/exams/courses/" + courseId).cookie(admin))
+                .andExpect(status().isOk()).andReturn());
     }
 
     @Test
@@ -286,11 +501,41 @@ class ContentAdminIntegrationTest {
         mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
                         Map.of("fingerprint", fingerprint, "questions", examQuestions().subList(0, 2))).cookie(admin))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.questions").exists());
+        // story #57 : banque valide mais de moins de 15 questions => servie, mais le cours n'est pas publiable
+        List<Map<String, Object>> small = new ArrayList<>(examQuestions().subList(0, 3));
+        small.addAll(examQuestions().subList(ExamDefinition.MIN_BANK_SIZE - 2, ExamDefinition.MIN_BANK_SIZE));
+        JsonNode smallBank = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
+                        Map.of("fingerprint", fingerprint, "questions", small)).cookie(admin))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(smallBank.get("valid").asBoolean()).isTrue();
+        assertThat(smallBank.get("minBankSize").asInt()).isEqualTo(ExamDefinition.MIN_BANK_SIZE);
+        String tooSmall = "A course cannot be published until its exam bank has at least "
+                + ExamDefinition.MIN_BANK_SIZE + " questions.";
+        JsonNode smallDetail = detail(COURSE);
+        assertThat(smallDetail.get("publicationBlockers").toString()).contains(tooSmall);
+        // story #127 : motifs par code + paramètres (traduits par le front), taille venant de la constante
+        JsonNode blocker = null;
+        for (JsonNode b : smallDetail.get("blockers")) {
+            if ("CONTENT_EXAM_TOO_SMALL".equals(b.get("code").asText())) {
+                blocker = b;
+            }
+        }
+        assertThat(blocker).isNotNull();
+        assertThat(blocker.get("params").get("min").asInt()).isEqualTo(ExamDefinition.MIN_BANK_SIZE);
+        assertThat(blocker.get("message").asText()).isEqualTo(tooSmall);
+        mvc.perform(post("/api/admin/courses/" + COURSE + "/publish").cookie(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONTENT_EXAM_TOO_SMALL"))
+                .andExpect(jsonPath("$.message").value(tooSmall))
+                .andExpect(jsonPath("$.params.min").value(ExamDefinition.MIN_BANK_SIZE))
+                .andExpect(jsonPath("$.errors.exam").value(tooSmall))
+                .andExpect(jsonPath("$.fieldParams.exam.min").value(ExamDefinition.MIN_BANK_SIZE));
+        fingerprint = smallBank.get("fingerprint").asText();
         bank = body(mvc.perform(withJson(put("/api/admin/exams/courses/" + COURSE),
                         Map.of("fingerprint", fingerprint, "questions", examQuestions())).cookie(admin))
                 .andExpect(status().isOk()).andReturn());
         assertThat(bank.get("valid").asBoolean()).isTrue();
-        assertThat(bank.get("questions")).hasSize(5);
+        assertThat(bank.get("questions")).hasSize(ExamDefinition.MIN_BANK_SIZE);
         assertThat(questions.findByCourseIdOrderByPositionAsc(COURSE)).extracting(ExamQuestion::sourceSha256)
                 .containsOnlyNulls();
         // banque affichée périmée => 409
@@ -375,6 +620,9 @@ class ContentAdminIntegrationTest {
                         "title", "Python basics (edited)", "summary", detail.get("summary").asText(),
                         "markdown", markdown)).cookie(admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.editedOnline").value(true));
+        // Story #59 : les flashcards des points clés suivent aussitôt le contenu enregistré.
+        assertThat(flashcards.findById(com.learnai.flashcard.Flashcard.takeawayIdOf("python-basics", 1, 1))
+                .orElseThrow().front()).contains("(edited) — ");
 
         // redémarrage : les fichiers ne remplacent pas ce qui a été modifié en ligne
         roadmapSeeder.load(roadmapSeeder.readDefault());
@@ -602,7 +850,7 @@ class ContentAdminIntegrationTest {
                 .andExpect(jsonPath("$.courseId").value(COURSE))
                 .andExpect(jsonPath("$.markdown").value(MARKDOWN))
                 .andExpect(jsonPath("$.exam.courseId").value(COURSE))
-                .andExpect(jsonPath("$.exam.questions.length()").value(5));
+                .andExpect(jsonPath("$.exam.questions.length()").value(ExamDefinition.MIN_BANK_SIZE));
 
         // relecture : tous les points, version affichée
         String sha = detail.get("contentSha256").asText();

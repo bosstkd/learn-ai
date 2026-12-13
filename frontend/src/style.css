@@ -1,6 +1,6 @@
 /* Story #119/#120/#122 : charte visuelle (variables CSS), reset/typographie, styles communs et feuilles de TOUS les
    écrans (src/styles/screens/ : accès, positionnement, roadmap, lecture de cours et points clés, examen, flashcards,
-   tableau de bord, profil, administration). Aucune règle en dur : ces fichiers n'utilisent que des variables de
+   tableau de bord, profil, administration, glossaire). Aucune règle en dur : ces fichiers n'utilisent que des variables de
    src/styles/tokens.css (npm run lint:style, stylelint.config.mjs, qui contrôle aussi ce fichier). */
 @import './styles/tokens.css';
 @import './styles/base.css';
@@ -14,3 +14,4 @@
 @import './styles/screens/dashboard.css';
 @import './styles/screens/account.css';
 @import './styles/screens/admin.css';
+@import './styles/screens/glossary.css';

@@ -32,9 +32,12 @@ public class FlashcardRoadmapState implements LearnerFlashcards {
     private final Clock clock;
     private final LearnerTimeZones zones;
     private final int newPerDay;
+    private final GlossaryFlashcards glossary;
 
     public FlashcardRoadmapState(FlashcardRepository cards, MongoTemplate mongo, Clock clock, LearnerTimeZones zones,
-                                 @Value("${app.flashcards.new-per-day:20}") int newPerDay) {
+                                 @Value("${app.flashcards.new-per-day:20}") int newPerDay,
+                                 GlossaryFlashcards glossary) {
+        this.glossary = glossary;
         if (newPerDay < 1) {
             throw new IllegalArgumentException("app.flashcards.new-per-day (FLASHCARDS_NEW_PER_DAY) must be >= 1.");
         }
@@ -45,12 +48,9 @@ public class FlashcardRoadmapState implements LearnerFlashcards {
         this.newPerDay = newPerDay;
     }
 
-    /** Tableau de bord : fuseau retenu pour l'apprenant (1 lecture de plus si un cours est validé). */
+    /** Tableau de bord : fuseau retenu pour l'apprenant (story #60 : cartes du glossaire comprises). */
     @Override
     public int dueCount(String userId, Collection<String> courseIds) {
-        if (courseIds.isEmpty()) {
-            return 0;
-        }
         return session(userId, courseIds, zones.zone(userId)).cards().size();
     }
 
@@ -72,10 +72,17 @@ public class FlashcardRoadmapState implements LearnerFlashcards {
      * commencer le jour à cet instant, story #99).
      */
     public FlashcardDeck.Session session(String userId, Collection<String> courseIds, LearnerZone zone) {
-        if (courseIds.isEmpty()) {
+        // Story #60 : cartes personnelles du glossaire (1 requête), présentes quelle que soit la roadmap, après
+        // celles des cours.
+        List<Flashcard> personal = glossary.cardsOf(userId);
+        if (courseIds.isEmpty() && personal.isEmpty()) {
             return new FlashcardDeck.Session(List.of(), 0);
         }
-        List<String> ids = List.copyOf(courseIds);
+        List<String> ids = new java.util.ArrayList<>(courseIds);
+        if (!personal.isEmpty()) {
+            ids.remove(Flashcard.GLOSSARY_COURSE);
+            ids.add(Flashcard.GLOSSARY_COURSE);
+        }
         Instant now = clock.instant();
         Instant today = zone.dayStart(now);
         Query query = Query.query(Criteria.where("userId").is(userId).orOperator(
@@ -84,7 +91,10 @@ public class FlashcardRoadmapState implements LearnerFlashcards {
         Set<String> courses = new HashSet<>(ids);
         List<ReviewState> ofCourses = states.stream().filter(s -> courses.contains(s.courseId())).toList();
         int allowed = newPerDay - introducedSince(states, today);
-        return FlashcardDeck.session(ids, cards.findByCourseIdInAndRetiredAtIsNull(ids), ofCourses, now, allowed);
+        List<Flashcard> all = new java.util.ArrayList<>(courseIds.isEmpty() ? List.of()
+                : cards.findByCourseIdInAndRetiredAtIsNull(List.copyOf(courseIds)));
+        all.addAll(personal);
+        return FlashcardDeck.session(ids, all, ofCourses, now, allowed);
     }
 
     /** Début du jour suivant (quand une nouvelle carte refusée aujourd'hui pourra être introduite). */

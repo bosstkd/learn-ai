@@ -70,7 +70,8 @@ public class PlacementService {
      * @throws PlacementQuestionnaireNotFoundException roadmap sans questionnaire (404)
      */
     public QuestionnaireResponse questionnaire(String roadmapId) {
-        return QuestionnaireResponse.of(questionnaires.require(roadmapId).definition());
+        return QuestionnaireResponse.of(questionnaires.require(roadmapId).definition(),
+                questionnaires.french(roadmapId));
     }
 
     /** Dernier résultat sur cette roadmap ; 404 (questionnaire ou résultat absent). */
@@ -110,9 +111,11 @@ public class PlacementService {
     public PlacementResponse submit(String userId, String roadmapId, Map<String, String> answers) {
         PlacementQuestionnaire questionnaire = questionnaires.require(roadmapId);
         PlacementDefinition definition = questionnaire.definition();
-        // Story #30 : un cours non publié est invisible des apprenants, le positionnement ne le valide pas.
+        // Story #30 : un cours non publié est invisible des apprenants, le positionnement ne le valide pas ;
+        // story #153 : ni un cours d'un module retiré (cours SERVIS seulement).
+        Set<String> served = roadmapService.servedCourseIds(questionnaire.roadmapId());
         List<Course> courses = courseRepository.findByRoadmapIdOrderByOrderAsc(questionnaire.roadmapId()).stream()
-                .filter(Course::isPublished).toList();
+                .filter(c -> served.contains(c.getId())).toList();
         Map<String, List<String>> coursesByStep = courses.stream().collect(Collectors.groupingBy(
                 Course::getStepId, LinkedHashMap::new, Collectors.mapping(Course::getId, Collectors.toList())));
         // Validation des réponses avant toute écriture.
@@ -127,7 +130,7 @@ public class PlacementService {
         Map<String, Course> courseById = courses.stream().collect(Collectors.toMap(Course::getId, Function.identity()));
         List<CourseRef> validated = assessment.coursesToValidate().stream()
                 .filter(courseId -> !validatedByExam.contains(courseId))
-                .map(courseId -> new CourseRef(courseId, courseById.get(courseId).getTitle()))
+                .map(courseId -> new CourseRef(courseId, courseById.get(courseId).servedTitle()))
                 .toList();
         Set<String> validatedIds = validated.stream().map(CourseRef::id).collect(Collectors.toSet());
 

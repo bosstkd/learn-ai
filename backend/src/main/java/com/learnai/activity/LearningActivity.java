@@ -154,21 +154,35 @@ public class LearningActivity {
         mongo.upsert(query, update, LearningDay.class);
     }
 
-    /** Jours actifs de l'apprenant, du plus récent au plus ancien (projection sur {@code day}, index). */
+    /**
+     * Story #32 : l'apprenant a-t-il fait l'une des actions {@code kinds} le jour {@code day} (jour civil de son
+     * fuseau, comme à l'écriture) ? 1 lecture par clé.
+     */
+    public boolean didOn(String userId, LocalDate day, java.util.Collection<ActivityKind> kinds) {
+        Query query = Query.query(Criteria.where("_id").is(LearningDay.key(userId, day.toString()))
+                .and("kinds").in(kinds.stream().map(Enum::name).toList()));
+        return mongo.exists(query, LearningDay.COLLECTION);
+    }
+
+    /** Jours qui comptent pour la série, du plus récent au plus ancien (story #62). */
     public List<LocalDate> activeDays(String userId) {
         return history(userId).days();
     }
 
     /**
-     * Jours actifs (du plus récent au plus ancien) et dernier jour RECONSTITUÉ ({@code rebuilt}, story #113 ;
-     * {@code null} si aucun) : 1 lecture indexée, projection {@code day}/{@code rebuilt}.
+     * Jours qui COMPTENT pour la série (story #62 : {@link LearningStreak#counts}, du plus récent au plus ancien) et
+     * dernier jour RECONSTITUÉ ({@code rebuilt}, story #113 ; {@code null} si aucun) : 1 lecture indexée, projection
+     * {@code day}/{@code kinds}/{@code rebuilt}.
      */
     public History history(String userId) {
         Query query = Query.query(Criteria.where("userId").is(userId)).with(Sort.by(Sort.Direction.DESC, "day"));
-        query.fields().include("day", "rebuilt");
+        query.fields().include("day", "kinds", "rebuilt");
         List<LocalDate> days = new ArrayList<>();
         LocalDate rebuiltUntil = null;
         for (Document d : mongo.find(query, Document.class, LearningDay.COLLECTION)) {
+            if (!LearningStreak.counts(d.getList("kinds", String.class))) {
+                continue; // story #62 : section seulement affichée, quiz passé
+            }
             LocalDate day = LocalDate.parse(d.getString("day"));
             days.add(day);
             if (rebuiltUntil == null && Boolean.TRUE.equals(d.get("rebuilt"))) {

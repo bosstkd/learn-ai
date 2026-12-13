@@ -2,7 +2,8 @@
   Bouton de la charte (story #119). Variantes : primary (action principale), secondary, ghost (action discrète),
   danger (action destructrice). États : normal, survol (:hover), focus clavier (:focus-visible, anneau visible sur
   tout fond), désactivé (attribut disabled), erreur (`error` : bordure et texte d'erreur, ex. action à refaire).
-  Zone tactile >= 44 x 44 px. Le libellé passe à la ligne au lieu d'être tronqué.
+  Zone tactile >= 44 x 44 px. Le libellé passe à la ligne au lieu d'être tronqué. Story #149 : primary en dégradé
+  (--gradient-primary), slot facultatif d'icône (composants src/components/icons/) avant le libellé.
   Les classes is-hover / is-focus forcent l'apparence d'un état (page de référence /styleguide).
 -->
 <template>
@@ -34,14 +35,17 @@ defineProps({
 .ui-button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   width: auto; max-width: 100%; min-width: var(--touch-target); min-height: var(--touch-target);
-  padding: var(--space-2) var(--space-4); border: var(--border-width-medium) solid transparent; border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4); border: var(--border-width-medium) solid transparent; border-radius: var(--radius-md);
   font-family: var(--font-family-base); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight); text-align: center; white-space: normal; overflow-wrap: anywhere;
-  cursor: pointer; transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 .ui-button--block { display: flex; width: 100%; }
-.ui-button--primary { background: var(--color-primary); color: var(--color-text-inverse); }
-.ui-button--primary:hover:not(:disabled), .ui-button--primary.is-hover { background: var(--color-primary-hover); }
+/* Story #149 : bouton principal en DÉGRADÉ (primaire -> accent), halo au survol. */
+.ui-button--primary { background: var(--color-primary); background-image: var(--gradient-primary); color: var(--color-text-inverse); }
+.ui-button--primary:hover:not(:disabled), .ui-button--primary.is-hover { background-image: var(--gradient-primary-hover); box-shadow: var(--shadow-glow); }
+.ui-button--primary:focus-visible, .ui-button--primary.is-focus { box-shadow: var(--focus-ring); }
 .ui-button--secondary { background: var(--color-surface); color: var(--color-primary-strong); border-color: var(--color-primary); }
 .ui-button--secondary:hover:not(:disabled), .ui-button--secondary.is-hover { background: var(--color-primary-soft); }
 .ui-button--secondary[aria-pressed='true'] { background: var(--color-primary); color: var(--color-text-inverse); }

@@ -8,8 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.User;
 import com.learnai.user.UserRepository;
 import java.time.Instant;
@@ -17,12 +17,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -31,18 +27,12 @@ import org.springframework.test.web.servlet.ResultActions;
  * Dette « Anciens mots de passe courts » : un compte créé avec 10 ou 11 caractères ne peut plus ouvrir de session
  * (403) tant qu'il n'a pas changé son mot de passe via {@code POST /api/auth/change-password}.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class LegacyPasswordIntegrationTest {
+class LegacyPasswordIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String EMAIL = "old@example.com";
     private static final String SHORT = "abcdef1234"; // 10 caractères, ancienne règle
     private static final String NEW = "a-much-longer-passw0rd";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

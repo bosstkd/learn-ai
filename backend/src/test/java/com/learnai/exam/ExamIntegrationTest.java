@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,9 +19,9 @@ import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.roadmap.CourseRepository;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -32,11 +33,7 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -45,17 +42,13 @@ import org.springframework.test.web.servlet.ResultActions;
  * Examen de fin de cours : {@code GET /api/exams/{courseId}}, {@code POST /api/exams/{courseId}/attempts}, protégés
  * comme le cours et, story #22, servis seulement une fois toutes les sections lues.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class ExamIntegrationTest {
-
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
+class ExamIntegrationTest extends SharedContextIntegrationTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private ExamService examService;
 
     @Autowired
     private RecordingMailer mailer;
@@ -80,6 +73,12 @@ class ExamIntegrationTest {
 
     @Autowired
     private ExamDrawRepository draws;
+
+    @Autowired
+    private ExamBank examBank;
+
+    @Autowired
+    private ExamQuestionRevisionRepository revisionJournal;
 
     @Autowired
     private ExamReviewScheduleMigration scheduleMigration;
@@ -159,7 +158,7 @@ class ExamIntegrationTest {
     private void waitOutRetryDelay() {
         attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
                 a.attemptedAt().minus(ExamHistory.RETRY_DELAY), a.correct(), a.total(), a.scorePercent(),
-                a.passed(), a.missedQuestionIds(), a.questionIds(), a.answers())).toList());
+                a.passed(), a.missedQuestionIds(), a.questionIds(), a.answers(), a.askedQuestions())).toList());
     }
 
     /** Réponses justes aux premières questions de la banque, SANS charger l'examen (cours verrouillé). */
@@ -405,6 +404,25 @@ class ExamIntegrationTest {
             String expected = given.get(id).strip();
             assertThat(latest.at("/answers/" + id).asText()).isEqualTo(expected);
         }
+        assertThat(latest.at("/questionsSource").asText()).isEqualTo("FROZEN");
+
+        // Story #157 : tentative ANTÉRIEURE à la copie figée => questions reconstituées par le journal des versions.
+        ExamDefinition bankNow = examBank.find("python-basics").orElseThrow();
+        java.time.Instant before = recorded.attemptedAt().minus(java.time.Duration.ofDays(1));
+        // journal jamais effacé : versions laissées par d'autres tests du contexte partagé retirées pour ces questions
+        revisionJournal.deleteAll(revisionJournal.findByQuestionKeyIn(
+                asked.stream().map(id -> "python-basics:" + id).toList()));
+        bankNow.questions().stream().filter(q -> asked.contains(q.id())).forEach(q -> revisionJournal.save(
+                ExamQuestionRevision.of(ExamQuestion.of("python-basics", 0, q), ExamQuestionRevision.Origin.FILE,
+                        before)));
+        attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
+                a.attemptedAt(), a.correct(), a.total(), a.scorePercent(), a.passed(), a.missedQuestionIds(),
+                a.questionIds(), a.answers())).toList());
+        com.fasterxml.jackson.databind.JsonNode rebuilt = json.readTree(mvc.perform(
+                        get("/api/exams/python-basics/attempts/latest").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(rebuilt.at("/questionsSource").asText()).isEqualTo("JOURNAL");
+        assertThat(rebuilt.at("/result/corrections")).isEqualTo(graded.get("corrections"));
 
         // Tentative antérieure à l'enregistrement des réponses : rien à réafficher.
         attempts.saveAll(attempts.findAll().stream().map(a -> new ExamAttempt(a.id(), a.userId(), a.courseId(),
@@ -623,6 +641,72 @@ class ExamIntegrationTest {
                 .andExpect(jsonPath("$.history.retryAvailableAt").doesNotExist());
     }
 
+    /**
+     * Story #58 (acceptation de bout en bout) : après un échec, chaque question montre la réponse donnée, la bonne
+     * réponse, l'explication et la section du cours ; une nouvelle tentative est refusée jusqu'à la dernière seconde
+     * des 30 minutes puis acceptée avec un NOUVEAU tirage ; l'historique garde les deux scores.
+     */
+    @Test
+    void storyFiftyEightCorrectionThenRetryAfterExactlyThirtyMinutesWithANewDrawAndHistory() throws Exception {
+        // Story #145 : horloge du service FIGÉE => bornes exactes, quel que soit le temps réel écoulé entre requêtes.
+        java.time.Instant start = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        com.learnai.support.MutableClock clock = new com.learnai.support.MutableClock(start);
+        java.time.Clock previous = examService.useClock(clock);
+        try {
+            storyFiftyEight(clock, start);
+        } finally {
+            examService.useClock(previous);
+        }
+    }
+
+    private void storyFiftyEight(com.learnai.support.MutableClock clock, java.time.Instant start) throws Exception {
+        List<String> first = load("python-basics");
+        MvcResult graded = submit("python-basics", answersFor("python-basics", first, 2)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(false)).andReturn();
+        com.fasterxml.jackson.databind.JsonNode corrections = json.readTree(graded.getResponse().getContentAsString())
+                .get("corrections");
+        assertThat(corrections).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT);
+        Set<String> missed = new HashSet<>();
+        corrections.forEach(c -> {
+            assertThat(c.get("answer").asText()).isNotBlank();            // ma réponse
+            assertThat(c.get("expectedAnswer").asText()).isNotBlank();    // la bonne réponse
+            assertThat(c.get("explanation").asText()).isNotBlank();       // l'explication
+            assertThat(c.get("section").get("order").asInt()).isPositive(); // la section à relire
+            if (!c.get("correct").asBoolean()) {
+                missed.add(c.get("questionId").asText());
+            }
+        });
+        assertThat(missed).hasSize(3);
+
+        assertThat(attempts.findAll()).allMatch(a -> a.attemptedAt().equals(start));
+        // Une seconde avant la fin des 30 minutes : toujours refusé, aucun tirage ; fin annoncée = 30 min pile.
+        clock.advance(ExamHistory.RETRY_DELAY.minusSeconds(1));
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "1"))
+                .andExpect(jsonPath("$.retryAvailableAt").value(start.plus(ExamHistory.RETRY_DELAY).toString()));
+        assertThat(draws.findAll()).isEmpty();
+        // Une milliseconde avant : encore refusé (borne exacte).
+        clock.advance(java.time.Duration.ofMillis(999));
+        mvc.perform(get("/api/exams/python-basics").cookie(Sessions.cookie(token)))
+                .andExpect(status().isTooManyRequests());
+        // 30 minutes pile : nouveau tirage, avec des questions jamais posées.
+        clock.advance(java.time.Duration.ofMillis(1));
+        List<String> second = load("python-basics");
+        assertThat(second).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT).isNotEqualTo(first);
+        assertThat(second.stream().filter(q -> !first.contains(q)).count()).isGreaterThanOrEqualTo(
+                ExamDefinition.QUESTIONS_PER_ATTEMPT - ExamService.immediateRecalls(ExamDefinition.QUESTIONS_PER_ATTEMPT));
+        assertThat(second.stream().filter(first::contains)).allMatch(missed::contains); // seules les ratées reviennent
+
+        submit("python-basics", answersFor("python-basics", second, 5)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(true));
+        mvc.perform(get("/api/exams/python-basics/attempts").cookie(Sessions.cookie(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attempts").value(2))
+                .andExpect(jsonPath("$.recent[0].scorePercent").value(100))
+                .andExpect(jsonPath("$.recent[1].scorePercent").value(40));
+    }
+
     @Test
     void aSecondSubmissionOfTheSameDrawRightAfterAFailureIsRefused() throws Exception {
         List<String> drawn = load("python-basics");
@@ -728,7 +812,7 @@ class ExamIntegrationTest {
             submit("python-basics", answersFor("python-basics", drawn, drawn.size())).andExpect(status().isOk())
                     .andExpect(jsonPath("$.total").value(ExamDefinition.QUESTIONS_PER_ATTEMPT));
         }
-        // Story #38 : la banque (12 questions) n'est pas un multiple de 5 : les passages complets sont disjoints.
+        // Story #57 : banque de 15 questions (9 choix, 3 vrai/faux, 3 réponses courtes) : 3 passages complets disjoints.
         assertThat(seen).hasSize(bank / ExamDefinition.QUESTIONS_PER_ATTEMPT * ExamDefinition.QUESTIONS_PER_ATTEMPT);
         assertThat(attempts.findByUserIdAndCourseIdOrderByAttemptedAtAsc(userId, "python-basics"))
                 .allSatisfy(a -> assertThat(a.questionIds()).hasSize(ExamDefinition.QUESTIONS_PER_ATTEMPT));
@@ -839,7 +923,12 @@ class ExamIntegrationTest {
         com.fasterxml.jackson.databind.JsonNode deck = json.readTree(due.getResponse().getContentAsString());
         int newCards = deck.get("newCount").asInt() + deck.get("newLaterCount").asInt();
         assertThat(newCards).isEqualTo(cardsOfCourse - ExamDefinition.QUESTIONS_PER_ATTEMPT);
-        assertThat(newCards).isLessThan(deck.get("newPerDay").asInt());
+        // Story #59 : les cartes des points clés s'y ajoutent (au-delà du plafond : jours suivants, newLaterCount) ;
+        // hors elles, un cours validé reste sous le plafond quotidien.
+        long takeawayCards = flashcards.findByCourseIdInAndRetiredAtIsNull(List.of(course)).stream()
+                .filter(com.learnai.flashcard.Flashcard::takeaway).count();
+        assertThat(takeawayCards).isPositive();
+        assertThat(newCards - takeawayCards).isLessThan(deck.get("newPerDay").asInt());
         deck.get("cards").forEach(c -> {
             if (c.get("isNew").asBoolean()) {
                 assertThat(asked.stream().map(q -> com.learnai.flashcard.Flashcard.idOf(course, q)))

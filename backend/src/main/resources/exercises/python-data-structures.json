@@ -1,0 +1,34 @@
+{
+  "courseId": "python-data-structures",
+  "id": "word-frequencies",
+  "title": "Count word frequencies",
+  "prompt": "Write a function `word_frequencies(text)` that returns a dictionary mapping each word of `text` to the number of times it appears.\n\n- Words are separated by whitespace.\n- Count words without regard to case: `\"Data\"` and `\"data\"` are the same word, stored in lower case.\n- An empty text gives an empty dictionary.\n\nThen write `most_common(text, n)` that returns the `n` most frequent words as a list of `(word, count)` tuples, most frequent first; ties are broken alphabetically.",
+  "fr": {
+    "title": "Compter la fréquence des mots",
+    "prompt": "Écrivez une fonction `word_frequencies(text)` qui renvoie un dictionnaire associant chaque mot de `text` à son nombre d'apparitions.\n\n- Les mots sont séparés par des espaces.\n- Les mots sont comptés sans tenir compte de la casse : `\"Data\"` et `\"data\"` sont le même mot, enregistré en minuscules.\n- Un texte vide donne un dictionnaire vide.\n\nÉcrivez ensuite `most_common(text, n)` qui renvoie les `n` mots les plus fréquents sous forme de liste de tuples `(mot, nombre)`, du plus fréquent au moins fréquent ; à égalité, par ordre alphabétique."
+  },
+  "starterCode": "def word_frequencies(text):\n    counts = {}\n    # Fill the dictionary.\n    return counts\n\n\ndef most_common(text, n):\n    # Use word_frequencies and sorted().\n    return []\n",
+  "solution": "def word_frequencies(text):\n    counts = {}\n    for word in text.lower().split():\n        counts[word] = counts.get(word, 0) + 1\n    return counts\n\n\ndef most_common(text, n):\n    counts = word_frequencies(text)\n    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:n]\n",
+  "tests": [
+    {
+      "name": "counts repeated words",
+      "code": "assert word_frequencies(\"a b a\") == {\"a\": 2, \"b\": 1}, \"word_frequencies('a b a') should return {'a': 2, 'b': 1}\""
+    },
+    {
+      "name": "ignores case",
+      "code": "assert word_frequencies(\"Data data DATA\") == {\"data\": 3}, \"words should be counted in lower case\""
+    },
+    {
+      "name": "an empty text gives an empty dictionary",
+      "code": "assert word_frequencies(\"\") == {}, \"word_frequencies('') should return {}\""
+    },
+    {
+      "name": "most common words first",
+      "code": "assert most_common(\"to be or not to be\", 2) == [(\"be\", 2), (\"to\", 2)], \"most_common should sort by count, then alphabetically\""
+    },
+    {
+      "name": "most_common never returns more than n words",
+      "code": "assert len(most_common(\"x y z\", 2)) == 2, \"most_common(text, 2) should return 2 tuples\""
+    }
+  ]
+}

@@ -1,0 +1,297 @@
+{
+  "courseId": "ml-regression-classification",
+  "questions": [
+    {
+      "id": "linear",
+      "prompt": "La régression linéaire prédit :",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une étiquette de classe"
+        },
+        {
+          "id": "b",
+          "label": "Une valeur continue"
+        },
+        {
+          "id": "c",
+          "label": "Un cluster"
+        },
+        {
+          "id": "d",
+          "label": "Une distribution de probabilité sur des images"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La régression linéaire produit un nombre sur une échelle continue.",
+      "section": 1
+    },
+    {
+      "id": "logistic",
+      "prompt": "Que produit la régression logistique avant l'application du seuil ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une probabilité entre 0 et 1"
+        },
+        {
+          "id": "b",
+          "label": "N'importe quel nombre réel, positif ou négatif"
+        },
+        {
+          "id": "c",
+          "label": "Un indice de cluster"
+        },
+        {
+          "id": "d",
+          "label": "Un arbre de décision"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La fonction sigmoïde transforme le score en probabilité.",
+      "section": 2
+    },
+    {
+      "id": "tree",
+      "prompt": "Comment un arbre de décision fait-il une prédiction ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "En faisant la moyenne des étiquettes de tous les exemples d'entraînement"
+        },
+        {
+          "id": "b",
+          "label": "Par une suite de questions sur les variables"
+        },
+        {
+          "id": "c",
+          "label": "En calculant des gradients"
+        },
+        {
+          "id": "d",
+          "label": "En devinant au hasard"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chaque nœud découpe les données selon une variable jusqu'à ce qu'une feuille donne la réponse.",
+      "section": 3
+    },
+    {
+      "id": "boosting",
+      "prompt": "Comment le boosting construit-il son ensemble ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Chaque nouveau modèle corrige les erreurs des précédents"
+        },
+        {
+          "id": "b",
+          "label": "Tous les modèles sont entraînés indépendamment sur des échantillons aléatoires des données"
+        },
+        {
+          "id": "c",
+          "label": "Il utilise un seul arbre profond"
+        },
+        {
+          "id": "d",
+          "label": "Il retire des variables au hasard"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le boosting entraîne les modèles séquentiellement sur les erreurs restantes.",
+      "section": 4
+    },
+    {
+      "id": "gini",
+      "prompt": "Que vous apprend une impureté de Gini de 0 sur un nœud d'un arbre de décision ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ses exemples sont répartis équitablement entre toutes les classes"
+        },
+        {
+          "id": "b",
+          "label": "Le découpage a été choisi au hasard parmi les variables"
+        },
+        {
+          "id": "c",
+          "label": "Tous ses exemples appartiennent à la même classe"
+        },
+        {
+          "id": "d",
+          "label": "Le nœud a atteint la profondeur maximale autorisée"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'impureté de Gini vaut un moins la somme des carrés des parts de chaque classe : elle n'est nulle que lorsqu'une classe a une part de 1. La construction de l'arbre cherche des découpages qui rendent les nœuds enfants aussi purs que possible.",
+      "section": 3
+    },
+    {
+      "id": "forest",
+      "prompt": "Que réduit surtout une forêt aléatoire par rapport à un seul arbre profond ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le biais, en ajustant chaque arbre aux résidus des autres"
+        },
+        {
+          "id": "b",
+          "label": "Le temps d'entraînement, en utilisant moins d'arbres, plus petits"
+        },
+        {
+          "id": "c",
+          "label": "Le besoin de données étiquetées, en regroupant d'abord les exemples"
+        },
+        {
+          "id": "d",
+          "label": "La variance, en moyennant de nombreux arbres dont les erreurs diffèrent"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Une forêt aléatoire est un bagging : des arbres entraînés sur des rééchantillonnages avec des sous-ensembles aléatoires de variables font des erreurs différentes, et leur moyenne annule une grande partie de la variance. Ajuster les résidus, c'est ce que fait le boosting pour réduire le biais.",
+      "section": 4
+    },
+    {
+      "id": "threshold",
+      "prompt": "Que se passe-t-il quand vous abaissez le seuil d'un classifieur par régression logistique de 0,5 à 0,3 ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Davantage d'exemples sont prédits positifs : le rappel augmente au détriment de la précision"
+        },
+        {
+          "id": "b",
+          "label": "Moins d'exemples sont prédits positifs : la précision augmente au détriment du rappel"
+        },
+        {
+          "id": "c",
+          "label": "Les poids du modèle sont réentraînés pour que la perte diminue"
+        },
+        {
+          "id": "d",
+          "label": "La frontière de décision devient courbe au lieu d'être une droite"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Avec un seuil plus bas, davantage de probabilités comptent comme classe 1 : moins de positifs sont manqués, mais davantage de fausses alertes apparaissent. Les poids ne changent pas ; seule la règle de décision se déplace.",
+      "section": 2
+    },
+    {
+      "id": "polynomial",
+      "prompt": "Comment une régression linéaire peut-elle épouser une relation courbe entre une variable et la cible ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Remplacer l'erreur quadratique moyenne par l'entropie croisée binaire"
+        },
+        {
+          "id": "b",
+          "label": "Ajouter des variables polynomiales en gardant le modèle linéaire en ses poids"
+        },
+        {
+          "id": "c",
+          "label": "Appliquer une sigmoïde à la prédiction pour que la sortie se courbe"
+        },
+        {
+          "id": "d",
+          "label": "Baisser le taux d'apprentissage pour que la descente de gradient suive la courbe"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Des variables comme le carré d'une entrée permettent à la prédiction de se courber, mais elle reste une somme pondérée : l'entraînement et l'interprétation restent ceux d'un modèle linéaire.",
+      "section": 1
+    },
+    {
+      "id": "sigmoid-name",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle fonction comprime le score linéaire de la régression logistique dans l'intervalle entre 0 et 1 ?",
+      "acceptedAnswers": [
+        "la sigmoïde",
+        "sigmoïde",
+        "fonction sigmoïde",
+        "la fonction sigmoïde",
+        "fonction logistique",
+        "la fonction logistique",
+        "sigmoid"
+      ],
+      "explanation": "La sigmoïde transforme n'importe quel score réel en probabilité, que l'on compare ensuite à un seuil pour choisir la classe.",
+      "section": 2
+    },
+    {
+      "id": "bagging-name",
+      "type": "SHORT_ANSWER",
+      "prompt": "Nommez la technique d'ensemble qui entraîne de nombreux modèles indépendamment, chacun sur un rééchantillonnage aléatoire des données, puis fait la moyenne de leurs prédictions.",
+      "acceptedAnswers": [
+        "bagging",
+        "le bagging",
+        "bootstrap aggregating",
+        "agrégation bootstrap"
+      ],
+      "explanation": "Le bagging (bootstrap aggregating) fait la moyenne de modèles indépendants pour que leurs erreurs individuelles se compensent ; une forêt aléatoire est un bagging d'arbres profonds.",
+      "section": 4
+    },
+    {
+      "id": "tf-deep-tree",
+      "type": "TRUE_FALSE",
+      "prompt": "Un arbre de décision que l'on laisse grandir sans limite peut s'ajuster presque parfaitement à ses données d'entraînement.",
+      "correctOptionId": "true",
+      "explanation": "Avec assez de découpages, chaque feuille finit pure : un arbre profond mémorise le bruit. Limitez sa profondeur ou combinez de nombreux arbres.",
+      "section": 3
+    },
+    {
+      "id": "tf-tree-scaling",
+      "type": "TRUE_FALSE",
+      "prompt": "Changer l'échelle d'une variable modifie les prédictions d'un arbre de décision.",
+      "correctOptionId": "false",
+      "explanation": "Un arbre ne fait que comparer chaque variable à un seuil : changer l'échelle déplace le seuil mais laisse les découpages et les prédictions inchangés.",
+      "section": 3
+    },
+    {
+      "id": "residuals",
+      "prompt": "Qu'examiner après avoir ajusté une régression linéaire pour repérer un motif que le modèle a manqué ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les résidus"
+        },
+        {
+          "id": "b",
+          "label": "L'impureté de Gini de chaque feuille"
+        },
+        {
+          "id": "c",
+          "label": "Le taux d'apprentissage"
+        },
+        {
+          "id": "d",
+          "label": "Le nombre d'arbres de la forêt entraînés sur des rééchantillonnages"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les résidus sont les écarts entre les prédictions et les cibles ; un motif visible révèle une variable ou une courbe manquante.",
+      "section": 1
+    },
+    {
+      "id": "tf-logistic-classifier",
+      "type": "TRUE_FALSE",
+      "prompt": "Malgré son nom, la régression logistique est un modèle de classification.",
+      "correctOptionId": "true",
+      "explanation": "La régression logistique produit la probabilité d'une classe et utilise une frontière de décision linéaire pour séparer les classes.",
+      "section": 2
+    },
+    {
+      "id": "boosting-name",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle technique d'ensemble ajoute de petits arbres les uns après les autres, chacun corrigeant les erreurs de l'ensemble courant ?",
+      "acceptedAnswers": [
+        "boosting",
+        "le boosting",
+        "gradient boosting",
+        "le gradient boosting",
+        "boosting de gradient"
+      ],
+      "explanation": "Le boosting réduit surtout le biais, et il lui faut un arrêt précoce sur un jeu de validation pour éviter le surapprentissage.",
+      "section": 4
+    }
+  ]
+}

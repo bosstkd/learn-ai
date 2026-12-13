@@ -5,6 +5,8 @@
 // var(--…). Tolérés : 0, %, fr, vw/vh, durées, nombres sans unité (opacité, flex), mots-clés (transparent,
 // currentColor, inherit), largeurs des requêtes média (px : var() y est impossible). Les attributs style="" des
 // gabarits sont contrôlés aussi (postcss-html). Un nouvel écran est couvert d'office (tests/styleLint.test.js).
+// Story #149 : charte v2 : couleurs littérales interdites partout hors de tokens.css (seule source, thème sombre
+// compris) ; la CI (job frontend) et devpilot-verify.sh échouent à la moindre violation.
 
 /** Fichiers soumis à la règle (relatifs à frontend/). */
 export const CHARTER_FILES = [
@@ -14,7 +16,9 @@ export const CHARTER_FILES = [
   'src/styles/screens/*.css',
   'src/App.vue',
   'src/components/**/*.vue',
-  'src/views/*.vue'
+  'src/views/*.vue',
+  // Story #149 : la page d'accueil HTML aussi (script anti-flash du thème : aucun style en ligne n'y est admis en dur)
+  'index.html'
 ]
 
 /** Unités de longueur interdites hors de tokens.css. */

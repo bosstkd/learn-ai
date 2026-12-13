@@ -52,28 +52,78 @@ public class CourseReadingService {
      * @throws SectionNotFoundException le cours n'a pas cette section
      */
     public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order) {
+        return markReadOfAccessibleCourse(userId, courseId, order, null);
+    }
+
+    /** Comme {@link #markReadOfAccessibleCourse(String, String, int)}, depuis l'onglet {@code viewId} (story #126). */
+    public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order, String viewId) {
+        return markReadOfAccessibleCourse(userId, courseId, order, viewId, false);
+    }
+
+    /**
+     * Comme ci-dessus ; story #156 : {@code reachedEnd} = la fin de la section a été vue à l'écran => section
+     * TERMINÉE ({@code completedSections}, {@code $addToSet} atomique) ; la PREMIÈRE fois, sa date est ajoutée à
+     * {@code completionDates} (2e écriture, seulement ce jour-là) et {@code newlyCompleted} est vrai.
+     */
+    public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order, String viewId,
+                                                            boolean reachedEnd) {
+        return markReadOfAccessibleCourse(userId, courseId, order, viewId, reachedEnd, section -> 0);
+    }
+
+    /**
+     * Comme ci-dessus ; story #161 : {@code missingReadingSeconds} donne, pour la section, les secondes de lecture
+     * active qui manquent encore (0 = assez lue) ; appelé seulement si {@code reachedEnd}. Fin vue trop tôt (défilement
+     * rapide jusqu'en bas) => la section n'est PAS terminée et {@link CourseReadingProgress#completionWaitSeconds()}
+     * indique le temps manquant (le navigateur renverra la fin vue plus tard).
+     */
+    public CourseReadingProgress markReadOfAccessibleCourse(String userId, String courseId, int order, String viewId,
+                                                            boolean reachedEnd,
+                                                            java.util.function.ToIntFunction<CourseSection> missingReadingSeconds) {
         List<CourseSection> sections = sectionsOf(courseId);
-        if (sections.stream().noneMatch(s -> s.order() == order)) {
-            throw new SectionNotFoundException();
-        }
-        CourseReading saved;
+        CourseSection section = sections.stream().filter(s -> s.order() == order).findFirst()
+                .orElseThrow(SectionNotFoundException::new);
+        int wait = reachedEnd ? Math.max(0, missingReadingSeconds.applyAsInt(section)) : 0;
+        boolean asked = reachedEnd;
+        reachedEnd = reachedEnd && wait == 0;
+        CourseReading before;
         try {
-            saved = addRead(userId, courseId, order);
+            before = addRead(userId, courseId, order, reachedEnd);
         } catch (DuplicateKeyException e) {
-            saved = addRead(userId, courseId, order); // upsert concurrent : le document existe désormais
+            before = addRead(userId, courseId, order, reachedEnd); // upsert concurrent : le document existe désormais
+        }
+        boolean newlyCompleted = reachedEnd && (before == null || before.completedSections() == null
+                || !before.completedSections().contains(order));
+        if (newlyCompleted) { // un seul appel concurrent voit la section absente ($addToSet atomique)
+            mongo.updateFirst(Query.query(Criteria.where("_id").is(CourseReading.key(userId, courseId))),
+                    new Update().push("completionDates", java.util.Date.from(clock.instant())), CourseReading.class);
+        }
+        // Story #62 : document AVANT l'écriture => la section était-elle déjà lue ? (un seul appel concurrent la
+        // voit absente : $addToSet atomique)
+        List<Integer> previous = before == null || before.readSections() == null ? List.of() : before.readSections();
+        boolean newlyRead = !previous.contains(order);
+        List<Integer> read = new ArrayList<>(previous);
+        if (newlyRead) {
+            read.add(order);
         }
         // Story #125 : section affichée (dans n'importe quel onglet) => un rappel « livre fermé » en cours sur
         // cette section ne l'est plus.
-        events.publishEvent(new SectionDisplayed(userId, courseId, order, clock.instant()));
-        return progress(courseId, sections, saved.readSections());
+        events.publishEvent(new SectionDisplayed(userId, courseId, order, clock.instant(), viewId));
+        boolean completed = newlyCompleted || (before != null && before.completedSections() != null
+                && before.completedSections().contains(order));
+        return progress(courseId, sections, read).withNewlyRead(newlyRead).withNewlyCompleted(newlyCompleted)
+                .withCompletion(completed, asked && !completed ? wait : 0);
     }
 
-    private CourseReading addRead(String userId, String courseId, int order) {
+    private CourseReading addRead(String userId, String courseId, int order, boolean reachedEnd) {
+        Update update = new Update().addToSet("readSections", order).set("userId", userId).set("courseId", courseId)
+                .set("updatedAt", clock.instant());
+        if (reachedEnd) {
+            update.addToSet("completedSections", order);
+        }
         return mongo.findAndModify(
                 Query.query(Criteria.where("_id").is(CourseReading.key(userId, courseId))),
-                new Update().addToSet("readSections", order).set("userId", userId).set("courseId", courseId)
-                        .set("updatedAt", clock.instant()),
-                FindAndModifyOptions.options().upsert(true).returnNew(true), CourseReading.class);
+                update,
+                FindAndModifyOptions.options().upsert(true).returnNew(false), CourseReading.class);
     }
 
     /** Numéros des sections lues par l'apprenant (croissants ; vide si aucune). */
@@ -103,6 +153,30 @@ public class CourseReadingService {
         Map<Integer, String> titles = new LinkedHashMap<>();
         sectionsOf(courseId).forEach(s -> titles.put(s.order(), s.title()));
         return titles;
+    }
+
+    /**
+     * Story #128 : titres des sections par langue (1 lecture) : {@link SectionTitles#english()} pour les contrôles
+     * (relectures, empreintes), {@link SectionTitles#served()} pour l'affichage (langue du contenu, repli noté).
+     */
+    public SectionTitles localizedSectionTitles(String courseId) {
+        return new SectionTitles(courseId, sectionsOf(courseId));
+    }
+
+    /** Titres de sections d'un cours, en anglais ou servis. */
+    public record SectionTitles(String courseId, List<CourseSection> sections) {
+
+        public Map<Integer, String> english() {
+            Map<Integer, String> titles = new LinkedHashMap<>();
+            sections.forEach(s -> titles.put(s.order(), s.title()));
+            return titles;
+        }
+
+        public Map<Integer, String> served() {
+            Map<Integer, String> titles = new LinkedHashMap<>();
+            sections.forEach(s -> titles.put(s.order(), s.servedTitle(courseId)));
+            return titles;
+        }
     }
 
     /** Sections non lues (fonction pure), dans l'ordre du cours. */

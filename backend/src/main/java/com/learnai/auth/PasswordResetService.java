@@ -82,7 +82,7 @@ public class PasswordResetService {
         Instant expiresAt = now.plus(tokenTtl);
         user.requirePasswordReset(EmailVerificationService.hash(token), now, expiresAt);
         users.save(user);
-        mail.enqueue(AccountEmails.of(EmailKind.PASSWORD_RESET, user, link(token), expiresAt, timeZones));
+        mail.enqueue(AccountEmails.of(EmailKind.PASSWORD_RESET, user, link(token, user.getLocale()), expiresAt, timeZones));
     }
 
     /**
@@ -107,6 +107,12 @@ public class PasswordResetService {
 
     /** Lien absolu fondé sur l'adresse publique ({@link PublicAddress}, jamais sur la requête en cours). */
     String link(String token) {
-        return verification.baseUrl() + "reset-password?token=" + token;
+        return link(token, null);
+    }
+
+    /** Story #132 : lien portant la langue du compte ({@link com.learnai.mail.EmailLinks}). */
+    String link(String token, String accountLocale) {
+        return com.learnai.mail.EmailLinks.of(verification.baseUrl(), "reset-password",
+                java.util.Map.of("token", token), accountLocale);
     }
 }

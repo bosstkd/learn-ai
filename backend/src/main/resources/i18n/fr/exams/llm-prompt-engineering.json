@@ -1,0 +1,299 @@
+{
+  "courseId": "llm-prompt-engineering",
+  "questions": [
+    {
+      "id": "clear",
+      "prompt": "Quel prompt a le plus de chances de donner une réponse utile ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Résume l'email suivant, merci beaucoup d'avance pour ton aide !"
+        },
+        {
+          "id": "b",
+          "label": "Résume cet email en trois puces pour un manager débordé."
+        },
+        {
+          "id": "c",
+          "label": "Fais quelque chose avec ça."
+        },
+        {
+          "id": "d",
+          "label": "Email ?"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Des instructions claires précisent la tâche, le format et le public.",
+      "section": 1
+    },
+    {
+      "id": "fewshot",
+      "prompt": "Que sont des exemples few-shot ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des exemples d'entrées avec leurs sorties attendues, montrés dans le prompt"
+        },
+        {
+          "id": "b",
+          "label": "Un moyen de mettre à jour les poids du modèle avec quelques exemples"
+        },
+        {
+          "id": "c",
+          "label": "Un réglage qui limite la réponse à quelques phrases courtes"
+        },
+        {
+          "id": "d",
+          "label": "Un filtre de sécurité qui bloque les prompts courts écrits par des attaquants"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Montrer des exemples oriente le modèle vers le format attendu.",
+      "section": 2
+    },
+    {
+      "id": "structured",
+      "prompt": "Pourquoi demander une sortie JSON avec un schéma défini ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour rendre la réponse plus longue et plus détaillée"
+        },
+        {
+          "id": "b",
+          "label": "Pour que le code puisse analyser et valider la réponse"
+        },
+        {
+          "id": "c",
+          "label": "Pour cacher la réponse à l'utilisateur final"
+        },
+        {
+          "id": "d",
+          "label": "Parce que les réponses JSON sont toujours exemptes d'erreurs factuelles"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les sorties structurées peuvent être vérifiées et utilisées par des programmes.",
+      "section": 3
+    },
+    {
+      "id": "injection",
+      "prompt": "Qu'est-ce que l'injection de prompt ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une astuce qui accélère le découpage en jetons des longs prompts"
+        },
+        {
+          "id": "b",
+          "label": "Un texte non fiable qui tente de passer outre les instructions"
+        },
+        {
+          "id": "c",
+          "label": "Une technique d'affinage qui injecte de nouvelles connaissances dans les poids"
+        },
+        {
+          "id": "d",
+          "label": "Un type de plongement"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les entrées provenant des utilisateurs ou de documents peuvent contenir des instructions qui détournent le modèle.",
+      "section": 4
+    },
+    {
+      "id": "delimiters",
+      "prompt": "Pourquoi entourer les données d'entrée de délimiteurs comme des balises ou des triples guillemets ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Pour éviter que le modèle confonde les données avec les instructions"
+        },
+        {
+          "id": "b",
+          "label": "Pour réduire le nombre de jetons facturés pour les données à chaque appel"
+        },
+        {
+          "id": "c",
+          "label": "Pour que le modèle considère les données comme plus importantes que les règles"
+        },
+        {
+          "id": "d",
+          "label": "Pour chiffrer les données sensibles afin que le fournisseur ne puisse pas les lire"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Des frontières nettes montrent où finissent les instructions et où commencent les données. Elles aident aussi, sans protéger complètement, contre les instructions cachées dans un texte non fiable.",
+      "section": 1
+    },
+    {
+      "id": "step-by-step",
+      "prompt": "Quand le fait de demander au modèle de raisonner par étapes intermédiaires aide-t-il le plus ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Sur de courtes tâches d'extraction avec un format de sortie JSON strict"
+        },
+        {
+          "id": "b",
+          "label": "Sur des tâches de raisonnement en plusieurs étapes, comme des problèmes de maths ou de la planification"
+        },
+        {
+          "id": "c",
+          "label": "Sur des tâches où le coût par appel doit être le plus bas possible"
+        },
+        {
+          "id": "d",
+          "label": "Sur de simples recherches, où la réponse est un seul mot tiré du texte"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La chaîne de pensée laisse au modèle la place de dérouler des étapes intermédiaires avant de répondre. Ce raisonnement supplémentaire coûte des jetons, donc demandez la réponse finale dans une partie séparée et étiquetée.",
+      "section": 2
+    },
+    {
+      "id": "compare-prompts",
+      "prompt": "Comment vérifier qu'un prompt modifié fonctionne vraiment mieux ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'essayer sur une entrée typique et comparer les deux réponses à l'œil"
+        },
+        {
+          "id": "b",
+          "label": "Demander au modèle s'il préfère le nouveau prompt à l'ancien"
+        },
+        {
+          "id": "c",
+          "label": "Exécuter les deux versions sur le même jeu d'évaluation et comparer les scores"
+        },
+        {
+          "id": "d",
+          "label": "Vérifier que le nouveau prompt est plus long et donne des instructions plus détaillées"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un seul exemple chanceux ne prouve rien ; un ensemble d'entrées réalistes avec leurs sorties attendues mesure l'effet réel. Changez une seule chose à la fois pour que la cause reste claire.",
+      "section": 4
+    },
+    {
+      "id": "json-mode",
+      "prompt": "Que garantit un simple mode JSON à propos de la sortie ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Que chaque champ de votre schéma est présent avec le bon type"
+        },
+        {
+          "id": "b",
+          "label": "Que les valeurs sont exactes sur le fond et sûres à utiliser"
+        },
+        {
+          "id": "c",
+          "label": "Qu'aucune injection de prompt ne peut atteindre le résultat analysé"
+        },
+        {
+          "id": "d",
+          "label": "Seulement que la sortie est un JSON syntaxiquement valide"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Respecter un schéma exige une fonctionnalité de sortie structurée, et même dans ce cas le contenu peut être faux. Le code doit toujours valider le résultat et prévoir les échecs.",
+      "section": 3
+    },
+    {
+      "id": "zero-shot",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on le fait de donner des instructions à un modèle sans aucun exemple d'entrée et de sortie ?",
+      "acceptedAnswers": [
+        "le zero-shot prompting",
+        "zero-shot prompting",
+        "zero-shot",
+        "zero shot",
+        "prompting zero-shot",
+        "requête sans exemple"
+      ],
+      "explanation": "Le zero-shot prompting repose uniquement sur les instructions ; ajouter quelques paires d'exemples le transforme en few-shot prompting.",
+      "section": 2
+    },
+    {
+      "id": "in-context-learning",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle capacité permet à un modèle de déduire un schéma à partir d'exemples donnés dans le prompt, sans qu'aucun poids soit mis à jour ?",
+      "acceptedAnswers": [
+        "l'apprentissage en contexte",
+        "apprentissage en contexte",
+        "apprentissage contextuel",
+        "in-context learning",
+        "ICL"
+      ],
+      "explanation": "L'apprentissage en contexte a lieu au moment de l'utilisation du modèle : les exemples orientent la réponse, mais le modèle lui-même ne change pas.",
+      "section": 2
+    },
+    {
+      "id": "tf-audience",
+      "type": "TRUE_FALSE",
+      "prompt": "Indiquer au modèle quel est le public et à quoi sert la sortie améliore généralement la réponse.",
+      "correctOptionId": "true",
+      "explanation": "Un contexte comme le public, l'objectif et la longueur attendue permet au modèle de choisir le bon niveau de détail au lieu de deviner.",
+      "section": 1
+    },
+    {
+      "id": "tf-injection-instruction",
+      "type": "TRUE_FALSE",
+      "prompt": "Demander au modèle d'ignorer les instructions malveillantes suffit à empêcher l'injection de prompt.",
+      "correctOptionId": "false",
+      "explanation": "Des instructions seules ne peuvent pas arrêter complètement l'injection ; limitez ce que le modèle peut faire, séparez les données non fiables par des délimiteurs et vérifiez les sorties.",
+      "section": 4
+    },
+    {
+      "id": "way-out",
+      "prompt": "Comment un prompt peut-il réduire les réponses inventées quand l'information nécessaire manque ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "En autorisant le modèle à répondre 'unknown'"
+        },
+        {
+          "id": "b",
+          "label": "En augmentant la température"
+        },
+        {
+          "id": "c",
+          "label": "En supprimant la description du format de sortie"
+        },
+        {
+          "id": "d",
+          "label": "En répétant la question trois fois à la fin de chaque prompt sans exception"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Donner au modèle une porte de sortie signifie qu'il n'a plus à deviner quand les données ne contiennent pas la réponse.",
+      "section": 1
+    },
+    {
+      "id": "tf-one-change",
+      "type": "TRUE_FALSE",
+      "prompt": "Quand on itère sur un prompt, il faut changer une seule chose à la fois et mesurer les résultats sur l'ensemble du jeu d'évaluation.",
+      "correctOptionId": "true",
+      "explanation": "Changer plusieurs choses à la fois masque le changement qui a aidé, et quelques exemples ne suffisent pas pour juger.",
+      "section": 4
+    },
+    {
+      "id": "chain-of-thought",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle la technique de prompting qui demande au modèle de raisonner étape par étape avant de répondre ?",
+      "acceptedAnswers": [
+        "la chaîne de pensée",
+        "chaîne de pensée",
+        "chaîne de raisonnement",
+        "chain-of-thought",
+        "chain of thought",
+        "chain-of-thought prompting",
+        "CoT"
+      ],
+      "explanation": "La chaîne de pensée peut améliorer la justesse sur les raisonnements en plusieurs étapes, au prix de sorties plus longues.",
+      "section": 2
+    }
+  ]
+}

@@ -12,9 +12,9 @@ import com.learnai.course.CourseReading;
 import com.learnai.course.CourseReadingRepository;
 import com.learnai.course.CourseSection;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.time.Instant;
 import java.util.List;
@@ -24,12 +24,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.IndexInfo;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -37,16 +33,10 @@ import org.springframework.test.web.servlet.MvcResult;
  * Banque de questions EN BASE (collection {@code exam_questions}) : écrite au démarrage depuis les fichiers
  * d'examen ({@link ExamBankSeeder}), c'est elle (et non les fichiers en mémoire) que servent les routes d'examen.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class ExamBankIntegrationTest {
+class ExamBankIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String COURSE = "python-basics";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

@@ -241,6 +241,51 @@
       "correctOptionId": "false",
       "explanation": "For independent events you multiply: rolling two sixes with two fair dice has a probability of 1/6 x 1/6 = 1/36.",
       "section": 1
+    },
+    {
+      "id": "standard-deviation",
+      "prompt": "How is the standard deviation of a random variable related to its variance?",
+      "options": [
+        {
+          "id": "a",
+          "label": "It is the square root of the variance"
+        },
+        {
+          "id": "b",
+          "label": "It is the variance divided by the mean of the variable"
+        },
+        {
+          "id": "c",
+          "label": "It is twice the variance"
+        },
+        {
+          "id": "d",
+          "label": "It is the variance squared"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Taking the square root brings the spread back to the unit of the variable itself.",
+      "section": 2
+    },
+    {
+      "id": "tf-central-limit",
+      "type": "TRUE_FALSE",
+      "prompt": "By the central limit theorem, the average of many independent variables tends to follow a normal distribution.",
+      "correctOptionId": "true",
+      "explanation": "This is why normal distributions appear so often, for example in measurement errors and sample means.",
+      "section": 3
+    },
+    {
+      "id": "posterior",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which probability, proportional to the likelihood times the prior, expresses the updated belief once the evidence is known?",
+      "acceptedAnswers": [
+        "posterior",
+        "the posterior",
+        "posterior probability"
+      ],
+      "explanation": "Bayes' theorem turns the prior into the posterior by weighting it with the likelihood of the evidence.",
+      "section": 4
     }
   ]
 }

@@ -237,6 +237,50 @@
       "correctOptionId": "false",
       "explanation": "Choosing settings by looking at the test score leaks information into the model, so that score becomes optimistic; tune on a validation set instead.",
       "section": 2
+    },
+    {
+      "id": "fold-spread",
+      "prompt": "Besides the mean score, what should you report from k-fold cross-validation to show how stable the model is?",
+      "options": [
+        {
+          "id": "a",
+          "label": "The standard deviation of the fold scores"
+        },
+        {
+          "id": "b",
+          "label": "The best fold score only"
+        },
+        {
+          "id": "c",
+          "label": "The training time"
+        },
+        {
+          "id": "d",
+          "label": "The score on the test set, computed once for each fold and then averaged"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "A large spread between folds means the estimate depends heavily on which examples land in the validation fold.",
+      "section": 3
+    },
+    {
+      "id": "tf-baseline",
+      "type": "TRUE_FALSE",
+      "prompt": "A new model should always be compared with a simple baseline, such as predicting the majority class.",
+      "correctOptionId": "true",
+      "explanation": "A baseline shows whether a score is actually good: 99% accuracy means little if always predicting the majority class also scores 99%.",
+      "section": 4
+    },
+    {
+      "id": "pipeline",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which scikit-learn object chains preprocessing steps and a model so that the preprocessing is fitted on the training data only?",
+      "acceptedAnswers": [
+        "Pipeline",
+        "sklearn.pipeline.Pipeline"
+      ],
+      "explanation": "Inside a `Pipeline`, each preprocessing step is refitted on the training part of every split, which prevents leakage.",
+      "section": 2
     }
   ]
 }

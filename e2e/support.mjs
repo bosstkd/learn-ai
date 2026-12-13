@@ -39,7 +39,9 @@ function verificationToken(email) {
 
 /** Compte actif créé par l'API (inscription avec preuve de travail puis vérification de l'email). */
 export async function registerAccount(request) {
-  const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`
+  // Longueur FIXE (aléa sur 6 chiffres) : l'email s'affiche dans la barre du haut, masquée dans les captures ;
+  // une longueur variable la faisait passer sur 1 ou 2 lignes et décalait toute la capture de référence.
+  const email = `e2e-${Date.now()}-${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}@example.com`
   // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
   const csrf = await (await request.get('api/auth/csrf')).json()
   const headers = { [csrf.headerName]: csrf.token }

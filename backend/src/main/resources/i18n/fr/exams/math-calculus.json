@@ -1,0 +1,299 @@
+{
+  "courseId": "math-calculus",
+  "questions": [
+    {
+      "id": "deriv",
+      "prompt": "Quelle est la dérivée de x au carré ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "x"
+        },
+        {
+          "id": "b",
+          "label": "2x"
+        },
+        {
+          "id": "c",
+          "label": "x au carré"
+        },
+        {
+          "id": "d",
+          "label": "2"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La règle de la puissance donne 2x.",
+      "section": 1
+    },
+    {
+      "id": "gradient",
+      "prompt": "Vers quoi pointe le gradient d'une fonction ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Vers la direction de plus forte augmentation"
+        },
+        {
+          "id": "b",
+          "label": "Vers le minimum de la fonction"
+        },
+        {
+          "id": "c",
+          "label": "Vers la direction dans laquelle la fonction ne varie pas"
+        },
+        {
+          "id": "d",
+          "label": "Vers l'origine du repère"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le gradient pointe vers la montée ; la descente de gradient va dans le sens opposé.",
+      "section": 2
+    },
+    {
+      "id": "chain",
+      "prompt": "Quelle règle calcule la dérivée d'une composition de fonctions ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La règle du produit"
+        },
+        {
+          "id": "b",
+          "label": "La règle de dérivation en chaîne"
+        },
+        {
+          "id": "c",
+          "label": "La règle de la somme"
+        },
+        {
+          "id": "d",
+          "label": "La règle du quotient"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La règle de dérivation en chaîne multiplie les dérivées des fonctions imbriquées.",
+      "section": 3
+    },
+    {
+      "id": "lr",
+      "prompt": "Que se passe-t-il quand le taux d'apprentissage de la descente de gradient est beaucoup trop grand ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'entraînement converge toujours plus vite"
+        },
+        {
+          "id": "b",
+          "label": "Les pas peuvent dépasser le minimum et diverger"
+        },
+        {
+          "id": "c",
+          "label": "Le gradient devient exactement nul après un pas"
+        },
+        {
+          "id": "d",
+          "label": "Rien ne change, seule la durée d'entraînement varie"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Des pas trop grands sautent par-dessus le minimum et la perte peut exploser.",
+      "section": 4
+    },
+    {
+      "id": "partial",
+      "prompt": "Quelle est la dérivée partielle de x au carré fois y plus 3y par rapport à x ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2xy"
+        },
+        {
+          "id": "b",
+          "label": "x au carré plus 3"
+        },
+        {
+          "id": "c",
+          "label": "2x"
+        },
+        {
+          "id": "d",
+          "label": "2xy plus 3"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Pour dériver par rapport à x, on traite y comme une constante : le terme x au carré fois y donne 2xy, et le terme 3y, qui ne contient pas x, apporte 0.",
+      "section": 2
+    },
+    {
+      "id": "finite-difference",
+      "prompt": "Comment vérifier numériquement une fonction de gradient écrite à la main ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Vérifier que le gradient est nul au point de départ de l'entraînement"
+        },
+        {
+          "id": "b",
+          "label": "La comparer à une différence finie calculée avec un pas h minuscule"
+        },
+        {
+          "id": "c",
+          "label": "Vérifier que la perte diminue après chaque pas d'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "Exécuter deux fois la passe avant et vérifier que les sorties sont égales"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Une différence finie comme (f(x + h) - f(x - h)) / 2h approche la dérivée directement à partir de la fonction : un grand écart révèle un bogue dans le gradient écrit à la main.",
+      "section": 1
+    },
+    {
+      "id": "backprop",
+      "prompt": "Que fait la rétropropagation dans un réseau de neurones ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle essaie des poids au hasard et garde ceux qui donnent la perte la plus faible"
+        },
+        {
+          "id": "b",
+          "label": "Elle exécute le réseau à l'envers pour reconstruire les entrées d'origine"
+        },
+        {
+          "id": "c",
+          "label": "Elle applique la règle de dérivation en chaîne de la perte jusqu'à chaque poids"
+        },
+        {
+          "id": "d",
+          "label": "Elle baisse le taux d'apprentissage dès que la perte cesse de diminuer"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "La rétropropagation multiplie les dérivées locales le long du réseau et réutilise les résultats intermédiaires : le gradient complet coûte à peu près autant qu'une passe avant.",
+      "section": 3
+    },
+    {
+      "id": "sgd",
+      "prompt": "Pourquoi la descente de gradient stochastique calcule-t-elle chaque pas sur un petit mini-batch ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Cela donne le gradient exact de la perte sur tout le jeu de données"
+        },
+        {
+          "id": "b",
+          "label": "Cela garantit d'atteindre le minimum global de la perte"
+        },
+        {
+          "id": "c",
+          "label": "Cela dispense complètement de choisir un taux d'apprentissage"
+        },
+        {
+          "id": "d",
+          "label": "Chaque pas coûte bien moins cher qu'avec tout le jeu de données"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Un mini-batch donne une estimation du gradient plus bruitée mais bien moins coûteuse, et ce bruit peut même aider l'optimiseur à sortir de régions médiocres de la surface de perte.",
+      "section": 4
+    },
+    {
+      "id": "power-rule",
+      "type": "SHORT_ANSWER",
+      "prompt": "Nommez la règle de dérivation selon laquelle la dérivée de x puissance n est n fois x puissance n moins un.",
+      "acceptedAnswers": [
+        "la règle de la puissance",
+        "règle de la puissance",
+        "règle des puissances",
+        "la règle des puissances",
+        "règle de puissance",
+        "power rule"
+      ],
+      "explanation": "C'est la règle de la puissance qui explique que la dérivée de x au carré soit 2x : l'exposant descend devant et diminue de un.",
+      "section": 1
+    },
+    {
+      "id": "autodiff",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle technique permet à des frameworks comme PyTorch de calculer les gradients à votre place ?",
+      "acceptedAnswers": [
+        "la différentiation automatique",
+        "différentiation automatique",
+        "dérivation automatique",
+        "la dérivation automatique",
+        "automatic differentiation",
+        "autodiff",
+        "autograd"
+      ],
+      "explanation": "La différentiation automatique applique systématiquement la règle de dérivation en chaîne aux opérations enregistrées : vous n'écrivez jamais la rétropropagation à la main.",
+      "section": 3
+    },
+    {
+      "id": "tf-flat-minimum",
+      "type": "TRUE_FALSE",
+      "prompt": "En un minimum d'une fonction lisse, la dérivée est nulle.",
+      "correctOptionId": "true",
+      "explanation": "La tangente est horizontale en un minimum, donc la pente est nulle ; c'est pourquoi les pas de la descente de gradient deviennent minuscules à son approche.",
+      "section": 1
+    },
+    {
+      "id": "tf-constant-derivative",
+      "type": "TRUE_FALSE",
+      "prompt": "La dérivée d'une fonction constante vaut 1.",
+      "correctOptionId": "false",
+      "explanation": "Une constante ne varie pas, donc sa dérivée vaut 0 ; par exemple, la dérivée de 3x + 5 est 3, car le 5 n'apporte rien.",
+      "section": 1
+    },
+    {
+      "id": "exp-derivative",
+      "prompt": "Quelle est la dérivée de la fonction exponentielle `e^x` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`e^x`"
+        },
+        {
+          "id": "b",
+          "label": "`x e^(x - 1)`"
+        },
+        {
+          "id": "c",
+          "label": "`1 / x`"
+        },
+        {
+          "id": "d",
+          "label": "`e^(x + 1) / (x + 1)`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "L'exponentielle est sa propre dérivée : sa pente en chaque point est égale à sa valeur.",
+      "section": 1
+    },
+    {
+      "id": "tf-million-gradient",
+      "type": "TRUE_FALSE",
+      "prompt": "Un modèle à un million de poids a un gradient à un million de composantes, une par poids.",
+      "correctOptionId": "true",
+      "explanation": "Le gradient empile une dérivée partielle par paramètre : il contient exactement autant de nombres que le modèle a de poids.",
+      "section": 2
+    },
+    {
+      "id": "learning-rate",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel hyperparamètre, noté eta dans la règle de mise à jour de la descente de gradient, règle la taille du pas ?",
+      "acceptedAnswers": [
+        "le taux d'apprentissage",
+        "taux d'apprentissage",
+        "pas d'apprentissage",
+        "le pas d'apprentissage",
+        "learning rate"
+      ],
+      "explanation": "Le taux d'apprentissage règle chaque pas : trop petit, l'entraînement est lent ; trop grand, il diverge.",
+      "section": 4
+    }
+  ]
+}

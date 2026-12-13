@@ -48,6 +48,18 @@ public class OutboxEmail {
     /** Story #117 : fuseau du destinataire (dates de l'email ; absent = UTC). */
     private String timeZone;
 
+    /** Story #32 : nombre écrit dans l'email (cartes dues d'un rappel de révision), absent sinon. */
+    private Integer count;
+
+    /** Story #62 : série de jours d'apprentissage écrite dans un rappel, absente sinon. */
+    private Integer streak;
+
+    /** Story #146 : page de désinscription d'un rappel, chiffrée (données associées = {@code _id|unsubscribe}). */
+    private String sealedUnsubscribeLink;
+
+    /** Story #147 : leçon en cours d'un rappel, chiffrée (données associées = {@code _id|course}). */
+    private String sealedCourseLink;
+
     protected OutboxEmail() {
     }
 
@@ -61,6 +73,11 @@ public class OutboxEmail {
         this.expiresAt = email.expiresAt();
         this.locale = email.locale();
         this.timeZone = email.timeZone();
+        this.count = email.count();
+        this.streak = email.streak();
+        this.sealedUnsubscribeLink = email.unsubscribeLink() == null ? null
+                : sealer.seal(email.unsubscribeLink(), id + "|unsubscribe");
+        this.sealedCourseLink = email.courseLink() == null ? null : sealer.seal(email.courseLink(), id + "|course");
     }
 
     /** Langue, fuseau et date d'expiration du texte (email mis en file avant la story #117 : anglais, UTC). */
@@ -93,6 +110,24 @@ public class OutboxEmail {
         return sealer.open(sealedLink, id);
     }
 
+    /** Story #146 : page de désinscription en clair (null : autre type, ou rappel mis en file avant #146). */
+    String unsubscribeLink(LinkSealer sealer) {
+        return sealedUnsubscribeLink == null ? null : sealer.open(sealedUnsubscribeLink, id + "|unsubscribe");
+    }
+
+    /** Story #147 : leçon à reprendre en clair (null : autre type, aucune leçon en cours, ou mis en file avant). */
+    String courseLink(LinkSealer sealer) {
+        return sealedCourseLink == null ? null : sealer.open(sealedCourseLink, id + "|course");
+    }
+
+    public String getSealedCourseLink() {
+        return sealedCourseLink;
+    }
+
+    public String getSealedUnsubscribeLink() {
+        return sealedUnsubscribeLink;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -111,6 +146,14 @@ public class OutboxEmail {
 
     public String getLastError() {
         return lastError;
+    }
+
+    public Integer getCount() {
+        return count;
+    }
+
+    public Integer getStreak() {
+        return streak;
     }
 
     public Instant getExpiresAt() {

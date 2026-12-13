@@ -334,6 +334,28 @@ class CourseReviewRegisterTest {
         }
     }
 
+    /**
+     * Story #121 : une banque de RAPPEL modifiée en ligne reportée dans son fichier ({@code course-review.py
+     * adopt-recall}) est tracée ({@code recallDatabaseEdits}) : empreinte en ligne, questions reportées (toutes dans
+     * le fichier relu), date.
+     */
+    @Test
+    void recallDatabaseEditsReportedInTheFilesAreTraced() {
+        for (String id : courseIds) {
+            JsonNode edits = reviews.path(id).path("recallDatabaseEdits");
+            if (edits.isMissingNode()) {
+                continue;
+            }
+            assertThat(edits.isArray()).as(id + " recallDatabaseEdits").isTrue();
+            edits.forEach(edit -> {
+                assertThat(edit.path("fingerprint").asText()).as(id + " fingerprint").matches("[0-9a-f]{64}");
+                assertThat(edit.path("questions").isArray()).as(id + " questions").isTrue();
+                assertThat(LocalDate.parse(edit.path("adoptedAt").asText())).as(id + " adoptedAt")
+                        .isBeforeOrEqualTo(LocalDate.now().plusDays(1));
+            });
+        }
+    }
+
     /** Story #99 : empreintes identiques à celles du script (valeurs calculées par course-review.py). */
     @Test
     void itemFingerprintsMatchTheReviewScript() {
@@ -391,7 +413,7 @@ class CourseReviewRegisterTest {
                 assertThat(review.has("humanConfirmations")).as(id + ": confirmations without a human review").isFalse();
             }
         }
-        // 50 affirmations vrai/faux (2 par cours) et 300 liens à confirmer dans les cours livrés (12 par cours ; story
+        // 75 affirmations vrai/faux (3 par cours) et 375 liens à confirmer dans les cours livrés (15 par cours, story #57 ; story
         // #110 : les 2 questions ajoutées par la story #56 pour le rappel sont retirées, le rappel a sa propre banque)
         int trueFalse = 0;
         int links = 0;
@@ -399,8 +421,8 @@ class CourseReviewRegisterTest {
             trueFalse += toConfirm(id).get("trueFalseStatements").size();
             links += toConfirm(id).get("sectionLinks").size();
         }
-        assertThat(trueFalse).isEqualTo(2 * courseIds.size());
-        assertThat(links).isEqualTo(12 * courseIds.size());
+        assertThat(trueFalse).isEqualTo(3 * courseIds.size());
+        assertThat(links).isEqualTo(15 * courseIds.size());
         // Story #98 : chaque point clé (3 à 5 par section) et chaque flashcard rédigée est aussi à confirmer.
         int takeaways = 0;
         int cards = 0;

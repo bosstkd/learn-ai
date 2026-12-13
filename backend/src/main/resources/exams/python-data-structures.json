@@ -237,6 +237,50 @@
       "correctOptionId": "false",
       "explanation": "Indexing starts at 0, so `items[0]` is the first item and `items[-1]` is the last one.",
       "section": 1
+    },
+    {
+      "id": "membership",
+      "prompt": "Which structure suits fast membership tests on a large collection of unique usernames?",
+      "options": [
+        {
+          "id": "a",
+          "label": "A list sorted by insertion time"
+        },
+        {
+          "id": "b",
+          "label": "A set"
+        },
+        {
+          "id": "c",
+          "label": "A tuple"
+        },
+        {
+          "id": "d",
+          "label": "A dictionary that maps each username to the list of all its previous names"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "A set stores unique values and checks whether a value is present very quickly, whatever its size.",
+      "section": 2
+    },
+    {
+      "id": "tf-comprehension-kinds",
+      "type": "TRUE_FALSE",
+      "prompt": "The comprehension syntax can also build sets and dictionaries, not only lists.",
+      "correctOptionId": "true",
+      "explanation": "Braces give a set comprehension, and a `key: value` pair inside braces gives a dictionary comprehension.",
+      "section": 3
+    },
+    {
+      "id": "append",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which list method adds one item at the end of a list?",
+      "acceptedAnswers": [
+        "append",
+        "list.append"
+      ],
+      "explanation": "`scores.append(x)` modifies the list in place, adding `x` after the last item.",
+      "section": 1
     }
   ]
 }

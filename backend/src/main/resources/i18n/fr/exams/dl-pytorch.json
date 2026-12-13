@@ -1,0 +1,294 @@
+{
+  "courseId": "dl-pytorch",
+  "questions": [
+    {
+      "id": "tensor",
+      "prompt": "Qu'est-ce qu'un tenseur PyTorch ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Un tableau multidimensionnel qui peut s'exécuter sur un GPU"
+        },
+        {
+          "id": "b",
+          "label": "Un outil de tracé qui dessine les courbes d'entraînement d'un modèle"
+        },
+        {
+          "id": "c",
+          "label": "Une classe de jeu de données qui charge des batchs depuis le disque"
+        },
+        {
+          "id": "d",
+          "label": "Un format de fichier pour enregistrer des modèles entraînés"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les tenseurs sont des tableaux avec prise en charge du GPU et différentiation automatique.",
+      "section": 1
+    },
+    {
+      "id": "autograd",
+      "prompt": "Que fait loss.backward() ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il applique la règle de mise à jour à chaque poids"
+        },
+        {
+          "id": "b",
+          "label": "Il calcule les gradients de la perte"
+        },
+        {
+          "id": "c",
+          "label": "Il remet à zéro les gradients rangés dans chaque paramètre"
+        },
+        {
+          "id": "d",
+          "label": "Il enregistre les poids du modèle sur le disque"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "autograd remplit l'attribut .grad de chaque paramètre.",
+      "section": 2
+    },
+    {
+      "id": "zero",
+      "prompt": "Pourquoi appeler optimizer.zero_grad() à chaque itération ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les gradients s'accumulent par défaut"
+        },
+        {
+          "id": "b",
+          "label": "Pour remettre les poids à leurs valeurs initiales"
+        },
+        {
+          "id": "c",
+          "label": "Pour arrêter l'entraînement quand la perte cesse de baisser"
+        },
+        {
+          "id": "d",
+          "label": "Pour libérer la mémoire GPU occupée par les données"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Sans cet appel, les gradients des étapes précédentes s'ajoutent aux nouveaux.",
+      "section": 2
+    },
+    {
+      "id": "step",
+      "prompt": "Quel appel met à jour les poids du modèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "model.forward()"
+        },
+        {
+          "id": "b",
+          "label": "loss.item()"
+        },
+        {
+          "id": "c",
+          "label": "optimizer.step()"
+        },
+        {
+          "id": "d",
+          "label": "torch.tensor()"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "optimizer.step() applique la règle de mise à jour à l'aide des gradients.",
+      "section": 4
+    },
+    {
+      "id": "logits",
+      "prompt": "Pourquoi la dernière couche doit-elle produire des logits bruts quand vous utilisez `nn.CrossEntropyLoss` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les logits occupent bien moins de mémoire GPU que les probabilités"
+        },
+        {
+          "id": "b",
+          "label": "La perte attend des cibles one-hot, qui exigent des scores bruts"
+        },
+        {
+          "id": "c",
+          "label": "Une couche softmax ne peut pas être placée dans `nn.Sequential`"
+        },
+        {
+          "id": "d",
+          "label": "La perte applique déjà `log_softmax` en interne"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Ajouter votre propre softmax l'appliquerait deux fois et fausserait la perte et ses gradients. Les cibles sont des indices de classe de type `int64`, pas des vecteurs one-hot.",
+      "section": 3
+    },
+    {
+      "id": "eval",
+      "prompt": "Que change `model.eval()` avant la validation ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il fait passer le dropout et la normalisation par batch en mode inférence"
+        },
+        {
+          "id": "b",
+          "label": "Il désactive le suivi des gradients pour économiser la mémoire pendant l'inférence"
+        },
+        {
+          "id": "c",
+          "label": "Il calcule l'exactitude du modèle sur le jeu de validation"
+        },
+        {
+          "id": "d",
+          "label": "Il gèle les poids pour que `optimizer.step()` ne puisse plus les modifier"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Certaines couches se comportent différemment à l'entraînement et à l'inférence, et oublier `eval()` donne des scores de validation bruités. Le suivi des gradients est une autre question, réglée par `torch.no_grad()`.",
+      "section": 4
+    },
+    {
+      "id": "nograd",
+      "prompt": "Pourquoi placer le code d'évaluation dans `with torch.no_grad():` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Cela remet à zéro les gradients rangés pendant la dernière étape d'entraînement"
+        },
+        {
+          "id": "b",
+          "label": "Cela désactive le dropout pour rendre les prédictions déterministes"
+        },
+        {
+          "id": "c",
+          "label": "Cela arrête l'enregistrement du graphe de calcul, d'où un gain de mémoire et de temps"
+        },
+        {
+          "id": "d",
+          "label": "Cela déplace chaque tenseur sur le CPU avant de calculer les prédictions"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'évaluation n'appelle jamais `backward()` : enregistrer les opérations pour autograd ne ferait que gaspiller mémoire et temps. La remise à zéro des gradients est le rôle de `optimizer.zero_grad()`.",
+      "section": 2
+    },
+    {
+      "id": "overfit",
+      "prompt": "Que signifie le fait qu'un modèle n'arrive pas à surapprendre un seul petit batch ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le modèle généralise bien et il est prêt pour un long entraînement"
+        },
+        {
+          "id": "b",
+          "label": "Il y a un bug dans le modèle, la perte ou le pipeline de données"
+        },
+        {
+          "id": "c",
+          "label": "Le planificateur du taux d'apprentissage a besoin d'un échauffement plus long"
+        },
+        {
+          "id": "d",
+          "label": "Le batch est trop petit : davantage d'époques régleront le problème"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Un réseau qui fonctionne doit amener la perte près de zéro sur quelques exemples après quelques centaines d'étapes. S'il n'y arrive pas, entraîner plus longtemps n'aidera pas : corrigez le bug avant tout long entraînement.",
+      "section": 3
+    },
+    {
+      "id": "dataloader",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle classe PyTorch sert les exemples d'entraînement en mini-batchs mélangés dans la boucle d'entraînement ?",
+      "acceptedAnswers": [
+        "DataLoader",
+        "le DataLoader",
+        "chargeur de données",
+        "data loader",
+        "torch.utils.data.DataLoader"
+      ],
+      "explanation": "La classe `DataLoader` enveloppe un jeu de données et fournit des batchs de la taille choisie, éventuellement mélangés, prêts pour la passe avant.",
+      "section": 4
+    },
+    {
+      "id": "detach",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle méthode de tenseur renvoie un tenseur détaché du graphe de calcul, par exemple pour journaliser une valeur ?",
+      "acceptedAnswers": [
+        "detach",
+        ".detach",
+        "detach()",
+        ".detach()"
+      ],
+      "explanation": "Appeler `.detach()` donne un tenseur qu'autograd ne suit plus : le journaliser ou le tracer ne garde donc pas le graphe en mémoire.",
+      "section": 2
+    },
+    {
+      "id": "tf-grad-accumulates",
+      "type": "TRUE_FALSE",
+      "prompt": "Par défaut, PyTorch ajoute les nouveaux gradients à ceux déjà rangés dans l'attribut `.grad`.",
+      "correctOptionId": "true",
+      "explanation": "Les gradients s'accumulent d'un appel à `backward()` à l'autre : c'est pourquoi la boucle d'entraînement les efface avant chaque passe arrière.",
+      "section": 2
+    },
+    {
+      "id": "tf-eval-no-grad",
+      "type": "TRUE_FALSE",
+      "prompt": "Appeler `model.eval()` empêche PyTorch de suivre les gradients.",
+      "correctOptionId": "false",
+      "explanation": "`model.eval()` fait seulement passer des couches comme le dropout en mode inférence ; le suivi des gradients est désactivé par `torch.no_grad()`.",
+      "section": 4
+    },
+    {
+      "id": "device",
+      "prompt": "Que doit-on vérifier pour deux tenseurs avant que PyTorch puisse les combiner dans une même opération ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ils doivent être sur le même périphérique"
+        },
+        {
+          "id": "b",
+          "label": "Ils doivent tous deux avoir `requires_grad=True`"
+        },
+        {
+          "id": "c",
+          "label": "Ils doivent avoir été créés par le même `nn.Module` pendant la passe avant"
+        },
+        {
+          "id": "d",
+          "label": "Ils doivent tous deux être de type `int64`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Mélanger un tenseur sur CPU et un tenseur sur GPU lève une erreur : déplacez-les d'abord avec `.to(device)`.",
+      "section": 1
+    },
+    {
+      "id": "tf-adamw-default",
+      "type": "TRUE_FALSE",
+      "prompt": "AdamW est un choix par défaut courant pour mettre à jour les poids des modèles PyTorch pendant l'entraînement.",
+      "correctOptionId": "true",
+      "explanation": "AdamW adapte le pas de chaque paramètre et découple la décroissance des poids ; son taux d'apprentissage reste l'hyperparamètre clé à régler.",
+      "section": 3
+    },
+    {
+      "id": "state-dict",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle méthode du modèle renvoie les poids que vous enregistrez à la meilleure époque de validation ?",
+      "acceptedAnswers": [
+        "state_dict",
+        "model.state_dict",
+        "state_dict()",
+        "model.state_dict()"
+      ],
+      "explanation": "`model.state_dict()` renvoie un dictionnaire de tenseurs que `torch.save` écrit et que `load_state_dict` restaure.",
+      "section": 4
+    }
+  ]
+}

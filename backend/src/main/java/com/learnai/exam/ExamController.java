@@ -1,5 +1,6 @@
 package com.learnai.exam;
 
+import com.learnai.exercise.CodeExerciseCatalog;
 import com.learnai.user.LearnerTimeZones;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,15 +20,31 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExamController {
 
     private final ExamService examService;
+    private final CodeExerciseCatalog exercises;
 
-    public ExamController(ExamService examService) {
+    public ExamController(ExamService examService, CodeExerciseCatalog exercises) {
         this.examService = examService;
+        this.exercises = exercises;
+    }
+
+    /** Story #61 : signale l'exercice de code du cours (l'interface ne le demande que s'il existe). */
+    private ExamResponse withExercise(ExamResponse response) {
+        return response.withCodeExercise(exercises.find(response.courseId()).isPresent());
     }
 
     /** Questions de l'examen, sans les bonnes réponses. */
     @GetMapping("/api/exams/{courseId}")
     public ExamResponse exam(@AuthenticationPrincipal String userId, @PathVariable String courseId) {
-        return examService.exam(userId, courseId);
+        return withExercise(examService.exam(userId, courseId));
+    }
+
+    /**
+     * Story #130 : textes du tirage en cours dans la langue du contenu (changement de langue avant l'envoi), sans
+     * nouveau tirage ; 409 s'il n'y a plus de tirage en cours.
+     */
+    @GetMapping("/api/exams/{courseId}/draw")
+    public ExamResponse currentDraw(@AuthenticationPrincipal String userId, @PathVariable String courseId) {
+        return withExercise(examService.currentDraw(userId, courseId));
     }
 
     /** Tentatives précédentes (10 dernières), statistiques et prochaine révision espacée ; 404 examen inconnu. */
@@ -40,7 +57,9 @@ public class ExamController {
     @GetMapping("/api/exams/{courseId}/attempts/latest")
     public LatestExamCorrection latestCorrection(@AuthenticationPrincipal String userId,
                                                  @PathVariable String courseId) {
-        return examService.latestCorrection(userId, courseId);
+        LatestExamCorrection latest = examService.latestCorrection(userId, courseId);
+        return new LatestExamCorrection(withExercise(latest.exam()), latest.answers(), latest.result(),
+                latest.attemptedAt(), latest.questionsSource());
     }
 
     /**

@@ -238,6 +238,51 @@
       "correctOptionId": "false",
       "explanation": "Python uses indentation: the lines indented under the `if` line form its block, and the block ends where the indentation returns.",
       "section": 1
+    },
+    {
+      "id": "remainder",
+      "prompt": "Which value does the remainder expression `17 % 5` compute in Python?",
+      "options": [
+        {
+          "id": "a",
+          "label": "2"
+        },
+        {
+          "id": "b",
+          "label": "3"
+        },
+        {
+          "id": "c",
+          "label": "3.4"
+        },
+        {
+          "id": "d",
+          "label": "12"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "`17 // 5` is 3 and `3 * 5` is 15, so the remainder left over is 2.",
+      "section": 2
+    },
+    {
+      "id": "tf-and",
+      "type": "TRUE_FALSE",
+      "prompt": "The `and` operator gives `True` only when both of its conditions are true.",
+      "correctOptionId": "true",
+      "explanation": "With `and`, one false condition is enough to make the whole expression false; `or` needs only one true condition.",
+      "section": 3
+    },
+    {
+      "id": "f-string",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of a string literal prefixed with `f` that inserts values written between braces?",
+      "acceptedAnswers": [
+        "f-string",
+        "f-strings",
+        "formatted string literal"
+      ],
+      "explanation": "An f-string such as `f\"{name} has {layers} layers\"` builds a readable message from variables.",
+      "section": 2
     }
   ]
 }

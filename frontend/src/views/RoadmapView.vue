@@ -1,13 +1,17 @@
 <!-- Story #120 : roadmap sur la charte (cartes, badges d'état, barre de progression de src/components/ui/). -->
 <template>
   <section class="roadmap">
-    <h1 class="roadmap-heading" data-test="roadmap-heading">{{ heading }}</h1>
+    <h1 class="roadmap-heading ui-gradient-title" data-test="roadmap-heading">{{ heading }}</h1>
 
     <div v-if="store.roadmaps.length > 1" class="roadmap-picker">
-      <label for="roadmap-select">{{ t('roadmap.picker') }}</label>
-      <select id="roadmap-select" data-test="roadmap-select" :value="roadmap?.id ?? ''" @change="choose($event.target.value)">
-        <option v-for="r in store.roadmaps" :key="r.id" :value="r.id">{{ r.title }}</option>
-      </select>
+      <UiField
+        id="roadmap-select"
+        :label="t('roadmap.picker')"
+        :model-value="roadmap?.id ?? ''"
+        :options="roadmapOptions"
+        test-id="roadmap-select"
+        @update:model-value="choose"
+      />
     </div>
 
     <p v-if="store.loading && !roadmap" role="status" data-test="loading">{{ t('roadmap.loading') }}</p>
@@ -20,7 +24,8 @@
     </UiAlert>
 
     <template v-if="roadmap">
-      <p class="roadmap-description" data-test="roadmap-description" lang="en">{{ roadmap.description }}</p>
+      <p class="roadmap-description" data-test="roadmap-description" :lang="contentLang(roadmap.localization, `roadmap:${roadmap.id}.description`)">{{ roadmap.description }}</p>
+      <ContentFallbackNotice :localization="roadmap.localization" :field="`roadmap:${roadmap.id}.description`" />
 
       <UiCard class="roadmap-progress" tone="success" data-test="overall-progress">
         <UiProgress :label="t('roadmap.overallProgress')" :value="roadmap.progress.percent" tone="success" value-test="progress-percent" />
@@ -46,7 +51,7 @@
 
       <UiCard v-if="roadmap.resume" class="roadmap-banner resume" tone="primary" :level="2" :title="t('roadmap.resume.title')" data-test="resume">
         <p>
-          <strong data-test="resume-course" lang="en">{{ roadmap.resume.courseTitle }}</strong> ·
+          <strong data-test="resume-course" :lang="contentLang(roadmap.localization, `course:${roadmap.resume.courseId}.title`)">{{ roadmap.resume.courseTitle }}</strong> ·
           <span data-test="resume-section">{{ resumeSection }}</span>
         </p>
         <template #footer>
@@ -58,6 +63,12 @@
         <p data-test="flashcards-count">{{ tn('roadmap.flashcards.due', roadmap.flashcardsDue) }}</p>
         <RouterLink v-if="roadmap.flashcardsDue > 0" :to="{ name: 'reviews' }" class="course-link" data-test="start-flashcards">{{ t('roadmap.flashcards.start') }}</RouterLink>
         <p v-else class="roadmap-hint" data-test="flashcards-none">{{ t('roadmap.flashcards.none') }}</p>
+        <!-- Story #65 : quiz mixte ouvert à partir de reviewQuizMinCourses cours validés (seuil envoyé par le serveur, story #163), bouton désactivé avant. -->
+        <RouterLink v-if="quizUnlocked" :to="{ name: 'review-quiz' }" class="course-link" data-test="start-review-quiz">{{ t('roadmap.flashcards.quiz') }}</RouterLink>
+        <template v-else-if="roadmap.progress.validatedCourses > 0">
+          <UiButton variant="secondary" disabled aria-describedby="review-quiz-locked" data-test="start-review-quiz">{{ t('roadmap.flashcards.quiz') }}</UiButton>
+          <p id="review-quiz-locked" class="roadmap-hint" data-test="review-quiz-locked">{{ t('roadmap.flashcards.quizLocked', { min: quizMin, count: roadmap.progress.validatedCourses }) }}</p>
+        </template>
       </UiCard>
 
       <UiCard v-if="roadmap.reviews?.length" class="roadmap-banner reviews-due" tone="warning" :level="2" :title="t('roadmap.reviews.title')" data-test="reviews-due">
@@ -70,8 +81,10 @@
         </ul>
       </UiCard>
 
-      <ol class="step-path" data-test="steps">
-        <RoadmapStep v-for="step in roadmap.steps" :key="step.id" :step="step" />
+      <!-- Story #150 : roadmap sans module = état vide illustré. -->
+      <EmptyState v-if="!roadmap.steps?.length" test-id="roadmap-empty">{{ t('roadmap.empty') }}</EmptyState>
+      <ol v-else class="step-path" data-test="steps" :aria-label="t('roadmap.journey')">
+        <RoadmapStep v-for="step in roadmap.steps" :key="step.id" :step="step" :localization="roadmap.localization ?? null" />
       </ol>
     </template>
   </section>
@@ -80,11 +93,16 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import RoadmapStep from '../components/RoadmapStep.vue'
+import EmptyState from '../components/EmptyState.vue'
+import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
+import { contentLang, watchContentLanguage } from '../contentLanguage'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiCard from '../components/ui/UiCard.vue'
+import UiField from '../components/ui/UiField.vue'
 import UiProgress from '../components/ui/UiProgress.vue'
 import { formatDay, resumeRoute } from '../components/statuses'
+import { quizMinCourses, quizUnlockedFor } from '../reviewQuizThemes'
 import { useRoadmapStore } from '../stores/roadmap'
 import { formatPercent, t, tn } from '../i18n'
 
@@ -95,6 +113,8 @@ const isDefault = computed(() => !roadmap.value || roadmap.value.id === defaultI
 // Flashcards : compteur affiché dès qu'un cours de la roadmap est validé (son paquet n'est plus vide).
 const showFlashcards = computed(() =>
   typeof roadmap.value?.flashcardsDue === 'number' && (roadmap.value.flashcardsDue > 0 || roadmap.value.progress.validatedCourses > 0))
+const quizMin = computed(() => quizMinCourses(roadmap.value))
+const quizUnlocked = computed(() => quizUnlockedFor(roadmap.value?.progress?.validatedCourses, quizMin.value))
 // Cours à reprendre (story #25) : « Section 2 of 4 » (nombre de sections inconnu : « Section 2 »).
 const resumeSection = computed(() => {
   const resume = roadmap.value?.resume
@@ -113,6 +133,9 @@ async function reload() {
   await store.load()
 }
 
+// Story #126 : sélecteur de la charte (UiField `options`), plus de select natif.
+const roadmapOptions = computed(() => store.roadmaps.map((r) => ({ value: r.id, label: r.title })))
+
 async function choose(id) {
   store.select(id === defaultId.value ? null : id)
   await store.load()
@@ -120,6 +143,13 @@ async function choose(id) {
 
 // Rechargée à chaque affichage : le pourcentage reflète les derniers cours validés. La liste des roadmaps
 // (sélecteur, affiché s'il y en a plusieurs) est demandée ensuite, une fois par session.
+// Story #129 : langue changée => titres et descriptions des modules relus dans la nouvelle langue (progression et
+// déblocage inchangés : seule la langue des textes diffère). La roadmap affichée reste visible pendant le rechargement.
+watchContentLanguage(async () => {
+  await store.load()
+  if (store.roadmaps.length) await store.loadRoadmaps()
+})
+
 onMounted(async () => {
   await reload()
   if (store.roadmap && !store.roadmaps.length) await store.loadRoadmaps()

@@ -4,7 +4,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, staticClosure, staticViewImports } from './bundleBudget.mjs'
+import { createRequire } from 'node:module'
+import {
+  CSS_BUDGET_GZIP_KB, FONTS_DIR, LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, charterFonts, entitiesTableMarker,
+  externalUrls, fontBudget, staticClosure, staticViewImports, themeBootProblems
+} from './bundleBudget.mjs'
 
 // Story #115 : entrée ~75 kB gzip (outils de développement Vue retirés du build, API d'administration à part).
 // Story #116 : + vue-i18n (build runtime, ~14 kB gzip) et les textes français (~3 kB) => entrée ~93 kB, page de cours
@@ -15,12 +19,13 @@ import { LAZY_PAGES, LIMITS, baseComponentsMissingBeforeStyles, budget, staticCl
 // Story #123 : cœur de highlight.js chargé à la demande (seulement si un bloc de code a un langage connu) => page de
 // cours ~62,8 kB (marge ~9 kB) ; une marge de la page de cours inférieure à MARGIN_WARNING_KB est signalée aussi.
 // Story #124 : limites, marge et calcul des morceaux de la page dans bundleBudget.mjs (pur, testé).
+// Story #138 : table des entités HTML de markdown-it remplacée par le décodeur du navigateur => page de cours ~53 kB.
 const warnings = []
 // Catalogues de textes des écrans chargés à la demande : aucun de leurs textes ne doit finir dans le bundle d'entrée.
 // Story #116 : catalogues JSON src/locales/<écran>/{en,fr}.json (importés par src/*Messages.js).
-const LAZY_CATALOGS = ['admin', 'learning', 'exam', 'account', 'styleguide'].flatMap((d) => ['en', 'fr'].map((l) => `src/locales/${d}/${l}.json`))
+const LAZY_CATALOGS = ['admin', 'learning', 'exam', 'account', 'styleguide', 'dashboard', 'access'].flatMap((d) => ['en', 'fr'].map((l) => `src/locales/${d}/${l}.json`))
 // Story #122 : textes français (langue inactive par défaut), chargés à la demande, jamais dans l'entrée ni la page de cours.
-const FRENCH_CATALOGS = ['src/locales/fr.json', ...['admin', 'learning', 'exam', 'account', 'styleguide'].map((d) => `src/locales/${d}/fr.json`)]
+const FRENCH_CATALOGS = ['src/locales/fr.json', ...['admin', 'learning', 'exam', 'account', 'styleguide', 'dashboard', 'access'].map((d) => `src/locales/${d}/fr.json`)]
 /** Textes assez longs pour être caractéristiques (les plus courts, « Save »…, existent aussi ailleurs). */
 function lazyTexts(file) {
   return Object.values(JSON.parse(readFileSync(file, 'utf8')))
@@ -50,6 +55,13 @@ if (course) {
   if (code.includes('KaTeX parse error')) errors.push(`${course} embeds KaTeX`)
   if (!code.includes('math_inline')) errors.push(`${course} does not contain the formula detection rules`)
   if (code.includes('nonlocal')) errors.push(`${course} embeds the Python highlighting language`)
+  // Story #138 : la table des entités HTML (~13 kB gzip) est remplacée par le décodeur du navigateur.
+  const tableFile = join(createRequire(import.meta.url).resolve('markdown-it').replace(/[\\/]dist[\\/].*$|[\\/]index\.c?js$/, ''),
+    'node_modules', 'entities', 'dist', 'generated', 'decode-data-html.js')
+  let marker = null
+  try { marker = entitiesTableMarker(readFileSync(tableFile, 'utf8')) } catch { marker = null }
+  if (!marker) errors.push(`HTML entities table not found in ${tableFile} (update scripts/check-bundle.mjs)`)
+  else if (code.includes(marker)) errors.push(`${course} embeds the HTML entities table (markdown-it must use src/domEntities.js)`)
   if (code.includes('highlightAuto')) errors.push(`${course} embeds the highlight.js core (load it on demand, src/markdown.js)`)
   for (const catalog of FRENCH_CATALOGS) {
     const leaked = lazyTexts(catalog).filter((text) => code.includes(text))
@@ -117,6 +129,27 @@ for (const lang of ['python', 'sql', 'yaml', 'haskell', 'lua', 'elixir']) only(`
 const katexCss = files.filter((f) => f.endsWith('.css') && readFileSync(join(dir, f), 'utf8').includes('KaTeX_AMS'))
 if (!katexCss.length) errors.push('KaTeX CSS chunk not found')
 if (katexCss.some((f) => f.startsWith('CourseView-') || f.startsWith('index-'))) errors.push('KaTeX CSS is not split')
+
+// Story #149 : budget CSS (feuille principale <= 60 Ko gzip), polices de la charte (<= 120 Ko, 2 familles au plus),
+// aucune ressource externe (CSS, page), script anti-flash du thème en ligne avant tout style.
+if (!entryCss) errors.push('entry CSS (index-*.css) not found')
+else {
+  const cssKb = gzipKb(entryCss)
+  if (cssKb > CSS_BUDGET_GZIP_KB) errors.push(`${entryCss} is ${cssKb.toFixed(1)} kB gzip (max ${CSS_BUDGET_GZIP_KB})`)
+  console.log(`${entryCss}: ${cssKb.toFixed(1)} kB gzip (max ${CSS_BUDGET_GZIP_KB}, margin ${(CSS_BUDGET_GZIP_KB - cssKb).toFixed(1)} kB)`)
+}
+const distRoot = process.argv[2] || 'dist'
+let fontFiles = []
+try { fontFiles = charterFonts(readdirSync(join(distRoot, FONTS_DIR))) } catch { fontFiles = [] }
+const fonts = fontBudget(Object.fromEntries(fontFiles.map((f) => [f, statSync(join(distRoot, FONTS_DIR, f)).size])))
+if (fonts.error) errors.push(fonts.error)
+else console.log(`charter fonts (${fontFiles.join(', ')}): ${(fonts.total / 1024).toFixed(1)} kB (max 120)`)
+const html = readFileSync(join(distRoot, 'index.html'), 'utf8')
+for (const problem of themeBootProblems(html)) errors.push(`index.html: ${problem}`)
+for (const file of files.filter((f) => f.endsWith('.css')).concat('../index.html')) {
+  const external = externalUrls(readFileSync(join(dir, file), 'utf8'))
+  if (external.length) errors.push(`${file} loads external resources: ${external.join(', ')}`)
+}
 
 for (const warning of warnings) console.warn(`WARNING (bundle margin): ${warning}`)
 if (errors.length) {

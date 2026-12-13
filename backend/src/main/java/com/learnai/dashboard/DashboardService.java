@@ -2,8 +2,11 @@ package com.learnai.dashboard;
 
 import com.learnai.activity.LearningActivity;
 import com.learnai.activity.LearningStreak;
+import com.learnai.activity.StudyTime;
+import com.learnai.activity.WeeklyStudyTime;
 import com.learnai.exam.ExamStatistics;
 import com.learnai.flashcard.FlashcardRoadmapState;
+import com.learnai.quiz.WeeklyQuizService;
 import com.learnai.roadmap.LearnerReviews;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapService;
@@ -21,7 +24,9 @@ import org.springframework.stereotype.Service;
  * ({@link LearningStreak#of}), les flashcards dues ({@link FlashcardRoadmapState}, 1 lecture) et les révisions
  * d'examen dues (1 lecture) ; ces deux dernières seulement si un cours est validé. Story #44 : modules validés,
  * action principale (révisions du jour sinon prochaine leçon) et prochaine leçon, calculés par {@link DashboardPlan}
- * (pur, sans lecture supplémentaire).
+ * (pur, sans lecture supplémentaire). Story #48 : état du quiz hebdomadaire (1 lecture si au moins 2 modules
+ * validés). Story #63 : scores par module (même agrégation par cours que le résumé) et temps de la semaine
+ * (1 agrégation sur {@code study_time}).
  */
 @Service
 public class DashboardService {
@@ -32,11 +37,20 @@ public class DashboardService {
     private final FlashcardRoadmapState flashcards;
     private final LearnerReviews reviews;
     private final LearnerTimeZones zones;
+    private final WeeklyQuizService weeklyQuiz;
     private final Clock clock;
+    private StudyTime studyTime;
+
+    /** Story #63 : temps d'apprentissage de la semaine (facultatif : absent = 0). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setStudyTime(StudyTime studyTime) {
+        this.studyTime = studyTime;
+    }
 
     public DashboardService(RoadmapService roadmaps, ExamStatistics exams, LearningActivity activity,
                             FlashcardRoadmapState flashcards, LearnerReviews reviews, LearnerTimeZones zones,
-                            Clock clock) {
+                            WeeklyQuizService weeklyQuiz, Clock clock) {
+        this.weeklyQuiz = weeklyQuiz;
         this.roadmaps = roadmaps;
         this.exams = exams;
         this.activity = activity;
@@ -69,8 +83,13 @@ public class DashboardService {
         DashboardAction nextLesson = DashboardPlan.nextLesson(roadmap);
         DashboardAction primary = DashboardPlan.primary(flashcardsDue, examReviewsDue,
                 examReviews.isEmpty() ? null : examReviews.get(0), nextLesson);
-        return new Dashboard(roadmap.id(), roadmap.title(), roadmap.progress(), exams.summary(userId, courseIds),
+        // story #63 : UNE agrégation par cours sert au résumé global ET aux scores par module
+        List<ExamStatistics.CourseScores> perCourse = exams.byCourse(userId, courseIds);
+        WeeklyStudyTime week = studyTime == null ? WeeklyStudyTime.of(today, List.of())
+                : studyTime.week(userId, today);
+        return new Dashboard(roadmap.id(), roadmap.title(), roadmap.progress(), ExamStatistics.summaryOf(perCourse),
                 streak, zone.zone().getId(), flashcardsDue, examReviewsDue, DashboardPlan.modules(roadmap), primary,
-                nextLesson);
+                nextLesson, weeklyQuiz.status(userId, roadmap, zone), DashboardPlan.moduleScores(roadmap, perCourse),
+                week);
     }
 }

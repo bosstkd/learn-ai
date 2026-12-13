@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import highlightLanguages from './highlightLanguages.mjs'
 import mathRules from './mathRules.mjs'
+import { markdownItEntities } from './domEntities.mjs'
 import { styleguideEnabled } from './styleguideFlag.mjs'
 
 // BASE_HREF : préfixe d'URL sous lequel l'interface est servie (ex. /test/learn-ai/). Défaut « / ».
@@ -38,10 +39,17 @@ export default defineConfig(({ command }) => ({
     __LEARNAI_STYLEGUIDE__: JSON.stringify(styleguideEnabled(command))
   },
   base: normalizeBase(process.env.BASE_HREF),
-  plugins: [vue(), highlightLanguages(), mathRules()],
+  plugins: [vue(), highlightLanguages(), mathRules(), markdownItEntities()],
   build: {
     rollupOptions: {
       output: {
+        // Story #149 : polices de la charte (src/assets/fonts/) dans assets/fonts/ : budget (check-bundle.mjs) et
+        // cache immutable dédié (nginx/locations.conf). Les polices de KaTeX restent avec leur feuille, à la demande.
+        assetFileNames(asset) {
+          const names = [...(asset.originalFileNames ?? []), ...(asset.names ?? []), asset.name ?? '']
+          if (names.some((n) => /(space-grotesk|jetbrains-mono)-latin-[\w-]+\.woff2$/.test(n))) return 'assets/fonts/[name]-[hash][extname]'
+          return 'assets/[name]-[hash][extname]'
+        },
         // KaTeX (JS) dans un morceau nommé, chargé seulement par une section qui contient une formule.
         manualChunks(id) {
           // Assistants CommonJS de Rollup (partagés par highlight.js, markdown-it et KaTeX) : morceau à part, sinon
@@ -61,5 +69,10 @@ export default defineConfig(({ command }) => ({
     include: ['tests/**/*.test.js'],
     // Cookie CSRF déjà posé (comme après la première réponse de l'API) : pas d'appel GET /api/auth/csrf imprévu.
     setupFiles: ['tests/setup.js'],
+    // Story #159 : marge pour une machine saturée (CI, devpilot-verify en parallèle de Maven) : le test le plus lent
+    // mesuré au calme prend ~1 s une fois les écrans préchauffés (tests/warmUp.js) ; 5 s par défaut ne laissaient
+    // pas assez de marge. Vérifié par tests/warmUp.test.js.
+    testTimeout: 15_000,
+    hookTimeout: 30_000
   }
 }))

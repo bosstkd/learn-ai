@@ -33,6 +33,7 @@ import UiCard from '../components/ui/UiCard.vue'
 import UiField from '../components/ui/UiField.vue'
 import * as api from '../services/api'
 import { t } from '../i18n'
+import '../accessMessages'
 import { validateEmail } from '../validation'
 
 const route = useRoute()

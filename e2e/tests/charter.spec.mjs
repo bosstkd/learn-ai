@@ -7,6 +7,9 @@
 // - captures de RÉFÉRENCE de chaque écran (deux tailles, deux langues) : e2e/tests/__screenshots__/charter/ (voir
 //   captures.mjs : comparées quand la machine rend le texte comme celle qui les a enregistrées, réécrites par
 //   E2E_UPDATE_SCREENSHOTS=1) ;
+// - story #142 : quiz de révision MIXTE (questions FIXES, voir stableReviewQuiz, une question corrigée) et glossaire
+//   (liste complète) contrôlés comme les autres écrans (axe, largeur, pseudo-langue, captures `review-quiz-*`,
+//   `glossary-*`) ;
 // - bouton « Copy » des blocs de code toujours ancré en haut à droite, utilisable au clavier et au toucher, et qui
 //   signale un échec (#106/#107).
 import { test, expect } from '@playwright/test'
@@ -26,6 +29,13 @@ const COURSE = 'python-basics'
 // Réponses du questionnaire livré (comme bilingual.spec.mjs) : l'étape Python validée par le positionnement.
 const PLACEMENT = JSON.parse(readFileSync(join(ROOT, 'backend', 'src', 'main', 'resources', 'placement', 'ai-engineer.json'), 'utf8'))
 const PROGRAMMING = Object.fromEntries(PLACEMENT.domains.find((d) => d.id === 'programming').knowledge.map((q) => [q.id, q.correctOptionId]))
+/**
+ * Story #142 : questions FIXES du quiz mixte (le tirage est aléatoire : une capture de référence exige le même
+ * contenu à chaque passage) : un choix, un vrai/faux et une réponse courte de deux cours validés par le positionnement.
+ */
+const QUIZ_IDS = ['python-basics:why', 'python-data-structures:tf-unique-keys', 'python-basics:docstring']
+const QUIZ_CHOICE = { id: 'why', answer: JSON.parse(readFileSync(join(ROOT, 'backend', 'src', 'main', 'resources', 'exams', 'python-basics.json'), 'utf8'))
+  .questions.find((q) => q.id === 'why').correctOptionId }
 /** Éléments dont le texte change d'un passage à l'autre (email du compte créé) : masqués sur les captures. */
 const DYNAMIC = ['[data-test="current-user"]']
 
@@ -119,6 +129,40 @@ async function openCourse(page) {
   await expect(page.locator('[data-test="section-recall"]')).toBeVisible()
 }
 
+/**
+ * Story #142 : le vrai tirage du quiz mixte (GET reviews/quiz) est servi avec les questions QUIZ_IDS, relues par le
+ * vrai serveur (GET reviews/quiz/questions : textes dans la langue de la requête, options dans l'ordre du fichier) ;
+ * les corrections restent celles du serveur (POST reviews/quiz/answers).
+ */
+async function stableReviewQuiz(page) {
+  await page.route((url) => url.pathname.endsWith('/api/reviews/quiz'), async (route) => {
+    const real = await route.fetch()
+    const quiz = await real.json()
+    const textsUrl = new URL(route.request().url())
+    textsUrl.pathname += '/questions'
+    textsUrl.searchParams.set('ids', QUIZ_IDS.join(','))
+    const texts = await (await route.fetch({ url: textsUrl.toString() })).json()
+    expect(texts.questions.map((q) => q.id), 'questions fixes du quiz mixte').toEqual(QUIZ_IDS)
+    await route.fulfill({ response: real, json: { ...quiz, questions: texts.questions, localization: texts.localization } })
+  })
+}
+
+/** Quiz mixte affiché (questions fixes) ; `answer` : la question à choix est corrigée (bonne réponse). */
+async function openReviewQuiz(page, { answer = false } = {}) {
+  await page.goto('reviews/quiz')
+  await expect(page.locator('[data-test="quiz-item-2"]')).toBeVisible()
+  if (!answer) return
+  await page.locator(`[data-test="recall-option-${QUIZ_CHOICE.id}-${QUIZ_CHOICE.answer}"]`).check()
+  await page.locator(`[data-test="recall-submit-${QUIZ_CHOICE.id}"]`).click()
+  await expect(page.locator(`[data-test="recall-status-${QUIZ_CHOICE.id}"]`)).toBeVisible()
+}
+
+/** Glossaire affiché (liste complète). */
+async function openGlossary(page) {
+  await page.goto('glossary')
+  await expect(page.locator('[data-test="glossary-term-neural-network"]')).toBeVisible()
+}
+
 for (const lang of ['en', 'fr']) {
   test(`charter screens in ${lang === 'fr' ? 'French' : 'English'}: axe-core WCAG AA, no horizontal scroll, reference captures`,
     async ({ browser, baseURL, request }, testInfo) => {
@@ -167,6 +211,18 @@ for (const lang of ['en', 'fr']) {
         await expect(page.locator('[data-test="takeaways-section-1"]')).toBeVisible()
         await expect(page.locator('[data-test="takeaways-section-1"] [data-test="markdown"]').first()).not.toHaveAttribute('aria-busy', 'true')
         await checkScreen(page, testInfo, 'takeaways', lang)
+
+        // --- story #142 : quiz de révision mixte (cours validés par le positionnement), une question corrigée
+        await stableReviewQuiz(page)
+        await openReviewQuiz(page)
+        await expectAccessible(page, `review-quiz unanswered (${lang})`)
+        await openReviewQuiz(page, { answer: true })
+        await expect(page.locator('[data-test="quiz-progress"]')).toContainText('1')
+        await checkScreen(page, testInfo, 'review-quiz', lang)
+
+        // --- story #142 : glossaire (liste complète)
+        await openGlossary(page)
+        await checkScreen(page, testInfo, 'glossary', lang)
       } finally {
         await context.close()
       }
@@ -205,6 +261,11 @@ test('charter screens in the pseudo-language (+40%): no horizontal scroll at 375
     await page.goto(`courses/${COURSE}/takeaways`)
     await expect(page.locator('[data-test="takeaways-section-1"]')).toBeVisible()
     await checkPseudo(page, 'takeaways')
+    await stableReviewQuiz(page)
+    await openReviewQuiz(page, { answer: true })
+    await checkPseudo(page, 'review-quiz')
+    await openGlossary(page)
+    await checkPseudo(page, 'glossary')
   } finally {
     await context.close()
   }

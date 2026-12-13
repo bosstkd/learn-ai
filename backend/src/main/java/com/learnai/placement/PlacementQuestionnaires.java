@@ -49,6 +49,43 @@ public class PlacementQuestionnaires {
         return byRoadmap;
     }
 
+    /** Story #128 : textes français par roadmap (fichiers {@code i18n/fr/placement/<roadmapId>.json}). */
+    private Map<String, PlacementTranslations.French> french = Map.of();
+
+    /**
+     * Story #128 : lit et CONTRÔLE les variantes françaises (divergence ou roadmap sans questionnaire anglais =>
+     * démarrage refusé, identifiant cité ; textes absents signalés).
+     */
+    @Autowired(required = false)
+    public void setTranslations(com.learnai.i18n.ContentTranslations translations, ObjectMapper objectMapper) {
+        Map<String, PlacementTranslations.French> read = new LinkedHashMap<>();
+        translations.files("placement", "json").forEach((roadmapId, resource) -> {
+            PlacementQuestionnaire english = byRoadmap.get(roadmapId);
+            if (english == null) {
+                throw new com.learnai.i18n.TranslationConsistency.TranslationMismatchException(java.util.List.of(
+                        "placement:" + roadmapId + ": no English questionnaire for this French file"));
+            }
+            try (java.io.InputStream in = resource.getInputStream()) {
+                PlacementTranslations.French fr = PlacementTranslations.of(roadmapId, english.definition(),
+                        objectMapper.readValue(in, PlacementDefinition.class));
+                if (!fr.report().missing().isEmpty()) {
+                    org.slf4j.LoggerFactory.getLogger(PlacementQuestionnaires.class).warn(
+                            "Placement '{}': {} French text(s) missing (English served): {}", roadmapId,
+                            fr.report().missing().size(), fr.report().missing());
+                }
+                read.put(roadmapId, fr);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException("Cannot read French placement " + roadmapId, e);
+            }
+        });
+        this.french = Map.copyOf(read);
+    }
+
+    /** Textes français du questionnaire de la roadmap (vide si aucun). */
+    public PlacementTranslations.French french(String roadmapId) {
+        return french.getOrDefault(RoadmapService.roadmapIdOrDefault(roadmapId), PlacementTranslations.French.none());
+    }
+
     /** Questionnaire de la roadmap ({@code null}/vide = roadmap par défaut), s'il existe. */
     public Optional<PlacementQuestionnaire> find(String roadmapId) {
         return Optional.ofNullable(byRoadmap.get(RoadmapService.roadmapIdOrDefault(roadmapId)));

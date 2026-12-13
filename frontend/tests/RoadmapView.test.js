@@ -254,6 +254,9 @@ describe('RoadmapView — roadmap selector and refused session', () => {
     const { wrapper } = await openRoadmap()
 
     const select = wrapper.get('[data-test="roadmap-select"]')
+    // Story #126 : champ de la charte (UiField), libellé visible relié au select.
+    expect(select.classes()).toContain('ui-field-control')
+    expect(wrapper.get('.roadmap-picker label').attributes('for')).toBe(select.attributes('id'))
     expect(select.findAll('option').map((o) => o.text())).toEqual(['AI Engineer Roadmap', 'Data Roadmap'])
     await select.setValue('data')
     await flushPromises()
@@ -353,6 +356,42 @@ describe('RoadmapView — roadmap selector and refused session', () => {
     expect(wrapper.get('[data-test="flashcards-count"]').text()).toBe('0 cards to review today')
     expect(wrapper.get('[data-test="flashcards-none"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="start-flashcards"]').exists()).toBe(false)
+    // story #140 : quiz de révision mixte proposé dès qu'un cours est validé, même sans carte due
+    expect(wrapper.get('[data-test="start-review-quiz"]').attributes('href')).toBe('/reviews/quiz')
+    expect(wrapper.get('[data-test="start-review-quiz"]').text()).toBe('Practise with a mixed quiz')
+  })
+
+  it('disables the mixed quiz button while fewer than two courses are validated (story #65)', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({
+      flashcardsDue: 3, progress: { validatedCourses: 1, totalCourses: 5, percent: 20 }
+    })))
+    const { wrapper } = await openRoadmap()
+    const button = wrapper.get('[data-test="start-review-quiz"]')
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('href')).toBeUndefined()
+    expect(button.attributes('aria-describedby')).toBe('review-quiz-locked')
+    expect(wrapper.get('[data-test="review-quiz-locked"]').text())
+      .toBe('Validate at least 2 courses to unlock the mixed quiz (1 validated so far).')
+  })
+
+  it('takes the mixed quiz threshold from the roadmap sent by the server (story #163)', async () => {
+    loginAs()
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({
+      flashcardsDue: 3, reviewQuizMinCourses: 3, progress: { validatedCourses: 2, totalCourses: 5, percent: 40 }
+    })))
+    let { wrapper } = await openRoadmap()
+    expect(wrapper.get('[data-test="start-review-quiz"]').element.tagName).toBe('BUTTON')
+    expect(wrapper.get('[data-test="review-quiz-locked"]').text())
+      .toBe('Validate at least 3 courses to unlock the mixed quiz (2 validated so far).')
+
+    // seuil absent (ancien serveur) : lien proposé dès un cours validé, le serveur tranche
+    fetchMock.mockReturnValue(jsonResponse(200, sampleRoadmap({
+      flashcardsDue: 3, reviewQuizMinCourses: undefined, progress: { validatedCourses: 1, totalCourses: 5, percent: 20 }
+    })));
+    ({ wrapper } = await openRoadmap())
+    expect(wrapper.get('[data-test="start-review-quiz"]').attributes('href')).toBe('/reviews/quiz')
   })
 
   it('hides the flashcards while no course of the roadmap is validated', async () => {

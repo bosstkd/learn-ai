@@ -1,8 +1,12 @@
 <template>
   <header class="topbar">
-    <span class="brand">{{ t('app.brand') }}</span>
+    <span class="brand"><IconSparkles />{{ t('app.brand') }}</span>
     <!-- story #116 : toujours visible, connecté ou non, en haut à droite (y compris à 375 px, jamais replié) -->
-    <LanguageSwitcher />
+    <!-- story #149 : bascule de thème à côté, mêmes règles -->
+    <div class="topbar-preferences">
+      <ThemeSwitcher />
+      <LanguageSwitcher />
+    </div>
     <nav v-if="auth.isAuthenticated" class="topbar-nav">
       <RouterLink :to="{ name: 'dashboard' }" class="topbar-link" data-test="nav-dashboard">{{ t('nav.dashboard') }}</RouterLink>
       <RouterLink :to="{ name: 'roadmap' }" class="topbar-link" data-test="nav-roadmap">{{ t('nav.roadmap') }}</RouterLink>
@@ -21,6 +25,11 @@
     {{ t('language.saveFailed') }}
     <button type="button" class="inline-link" data-test="language-save-retry" :disabled="locale.saving" @click="locale.retry()">{{ t('language.retry') }}</button>
   </p>
+  <!-- Story #149 : thème non enregistré sur le compte (choix local conservé). -->
+  <p v-if="theme.saveFailed" class="language-banner alert" role="alert" data-test="theme-save-failed">
+    {{ t('theme.saveFailed') }}
+    <button type="button" class="inline-link" data-test="theme-save-retry" :disabled="theme.saving" @click="theme.retry()">{{ t('theme.retry') }}</button>
+  </p>
   <main class="content">
     <RouterView />
   </main>
@@ -31,13 +40,17 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useRoadmapStore } from './stores/roadmap'
 import { useLocaleStore } from './stores/locale'
+import { useThemeStore } from './stores/theme'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import ThemeSwitcher from './components/ThemeSwitcher.vue'
+import IconSparkles from './components/icons/IconSparkles.vue'
 import { t } from './i18n'
 
 const auth = useAuthStore()
 const router = useRouter()
 const roadmap = useRoadmapStore()
 const locale = useLocaleStore()
+const theme = useThemeStore()
 
 function languageName(code) {
   return code === 'fr' ? t('language.name.fr') : t('language.name.en')

@@ -1,6 +1,7 @@
 // Story #119 : page de référence de la charte (/styleguide, environnements de test seulement : build STYLEGUIDE=true
 // des piles e2e) dans un vrai Chromium, projets desktop (1280 px) et mobile (375 px) :
-// - axe-core (WCAG 2.0/2.1 A et AA) : AUCUNE violation, contraste compris, en anglais et en français ;
+// - axe-core (WCAG 2.0/2.1 A et AA) : AUCUNE violation, contraste compris, en anglais et en français, en thème clair
+//   et en thème sombre (story #149, ?theme=light|dark) ;
 // - pseudo-langue allongée de 40 % : libellés passés à la ligne, sans troncature, sans chevauchement, sans défilement
 //   horizontal ;
 // - focus clavier visible sur chaque élément interactif atteint par Tab ;
@@ -14,8 +15,9 @@ test.skip(REMOTE, 'page /styleguide absente des builds de production (STYLEGUIDE
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
 /** Ouvre la page de référence dans une langue (en | fr | pseudo) et attend son rendu. */
-async function openStyleguide(page, lang) {
-  await page.goto(`styleguide?lang=${lang}`)
+async function openStyleguide(page, lang, theme = 'light') {
+  await page.goto(`styleguide?lang=${lang}&theme=${theme}`)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
   const title = page.locator('[data-test="styleguide-title"]')
   await expect(title).toBeVisible()
   const expected = { en: 'Style guide', fr: 'Charte graphique' }[lang]
@@ -24,9 +26,10 @@ async function openStyleguide(page, lang) {
   await expect(page.locator('html')).toHaveAttribute('lang', { en: 'en', fr: 'fr', pseudo: 'en-XA' }[lang])
 }
 
-for (const lang of ['en', 'fr']) {
-  test(`style guide (${lang}): no WCAG AA violation, colour contrast included (axe-core)`, async ({ page }) => {
-    await openStyleguide(page, lang)
+for (const theme of ['light', 'dark']) for (const lang of ['en', 'fr']) {
+  test(`style guide (${lang}, ${theme} theme): no WCAG AA violation, colour contrast included (axe-core)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' }) // animations d'apparition terminées avant l'analyse
+    await openStyleguide(page, lang, theme)
     const results = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze()
     const summary = results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} — ${n.failureSummary}`).join(' | ')}`)
     expect(summary, 'violations axe-core').toEqual([])
@@ -85,12 +88,12 @@ test('style guide in the pseudo-language (+40%): labels wrap, never truncated no
   await expect(nav).toContainText('ẋẋẋẋẋ')
 })
 
-test('style guide: keyboard focus is visible on every interactive element', async ({ page }) => {
-  await openStyleguide(page, 'en')
+for (const theme of ['light', 'dark']) test(`style guide (${theme} theme): keyboard focus is visible on every interactive element`, async ({ page }) => {
+  await openStyleguide(page, 'en', theme)
   await page.locator('body').click({ position: { x: 1, y: 1 } })
   const seen = []
   const invisible = []
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 500; i++) {
     await page.keyboard.press('Tab')
     const focused = await page.evaluate(() => {
       const el = document.activeElement
@@ -123,7 +126,7 @@ test('style guide: keyboard focus is visible on every interactive element', asyn
 test('style guide: touch areas of buttons and links are at least 44 x 44 px', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'zones tactiles : mesurées sur mobile (375 px)')
   await openStyleguide(page, 'en')
-  const small = await page.evaluate(() => [...document.querySelectorAll('.ui-button, .ui-badge-remove, .ui-alert-dismiss, .ui-nav-link, .ui-header-brand, .language-option, .styleguide-toc a')]
+  const small = await page.evaluate(() => [...document.querySelectorAll('.ui-button, .ui-badge-remove, .ui-alert-dismiss, .ui-nav-link, .ui-header-brand, .language-option, .theme-option, .styleguide-toc a')]
     .filter((el) => el.getClientRects().length)
     .map((el) => ({ el: `${[...el.classList].join('.')} "${el.textContent.trim()}"`, box: el.getBoundingClientRect() }))
     .filter(({ box }) => box.width < 44 - 0.5 || box.height < 44 - 0.5)

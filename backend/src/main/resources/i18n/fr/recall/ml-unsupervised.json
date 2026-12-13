@@ -1,0 +1,137 @@
+{
+  "courseId": "ml-unsupervised",
+  "questions": [
+    {
+      "id": "s1-hard-to-evaluate",
+      "section": 1,
+      "prompt": "Pourquoi les résultats de l'apprentissage non supervisé sont-ils plus difficiles à évaluer que ceux de l'apprentissage supervisé ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les algorithmes convergent rarement vers une réponse stable et reproductible"
+        },
+        {
+          "id": "b",
+          "label": "Il faut beaucoup plus d'exemples étiquetés pour les tester"
+        },
+        {
+          "id": "c",
+          "label": "Il n'y a pas de vérité terrain à laquelle les comparer"
+        },
+        {
+          "id": "d",
+          "label": "Leurs sorties sont toujours exprimées en probabilités"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Sans étiquettes, il n'y a pas de vérité terrain : vous vous appuyez sur des scores internes, l'inspection visuelle et surtout des experts du domaine."
+    },
+    {
+      "id": "s1-ticket-grouping",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Regrouper des tickets de support par sujet est un exemple de réduction de dimension.",
+      "correctOptionId": "false",
+      "explanation": "Regrouper des exemples semblables, comme des tickets par sujet ou des clients en segments, relève du partitionnement."
+    },
+    {
+      "id": "s2-centroid-update",
+      "section": 2,
+      "prompt": "Lors de la deuxième étape de chaque itération de k-means, où chaque centroïde se déplace-t-il ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Vers le point du cluster le plus éloigné de lui"
+        },
+        {
+          "id": "b",
+          "label": "Vers la médiane de tout le jeu de données"
+        },
+        {
+          "id": "c",
+          "label": "Vers une nouvelle position aléatoire dans les données"
+        },
+        {
+          "id": "d",
+          "label": "Vers la moyenne des points qui lui sont affectés"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "k-means alterne l'affectation de chaque point à son centroïde le plus proche et le déplacement de chaque centroïde à la moyenne des points qui lui sont affectés."
+    },
+    {
+      "id": "s2-gaussian-mixture-soft",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "Les modèles de mélange gaussien donnent à chaque point une appartenance souple et probabiliste aux clusters.",
+      "correctOptionId": "true",
+      "explanation": "Contrairement à k-means, qui affecte chaque point à exactement un cluster, les modèles de mélange gaussien donnent des appartenances aux clusters souples et probabilistes."
+    },
+    {
+      "id": "s3-components-eigenvectors",
+      "section": 3,
+      "prompt": "Mathématiquement, que sont les composantes principales trouvées par l'ACP ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les vecteurs propres de la matrice de covariance"
+        },
+        {
+          "id": "b",
+          "label": "Les centroïdes trouvés en lançant k-means"
+        },
+        {
+          "id": "c",
+          "label": "Les lignes des données de plus grande norme"
+        },
+        {
+          "id": "d",
+          "label": "Les variables d'origine de plus forte variance"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les composantes principales sont les vecteurs propres de la matrice de covariance, et chaque valeur propre donne la variance le long de sa composante."
+    },
+    {
+      "id": "s3-variance-share",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "`PCA(n_components=0.95)` conserve toujours exactement 95 composantes principales.",
+      "correctOptionId": "false",
+      "explanation": "Une valeur entre `0` et `1` est une part de variance : l'ACP garde autant de composantes que nécessaire pour conserver 95 % de la variance."
+    },
+    {
+      "id": "s4-contamination",
+      "section": 4,
+      "prompt": "Que fixe le paramètre `contamination` d'`IsolationForest` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le nombre d'arbres aléatoires à construire"
+        },
+        {
+          "id": "b",
+          "label": "La part attendue d'anomalies dans les données"
+        },
+        {
+          "id": "c",
+          "label": "La profondeur maximale autorisée pour chaque arbre"
+        },
+        {
+          "id": "d",
+          "label": "La mise à l'échelle appliquée à chaque variable"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le paramètre `contamination` fixe la part attendue d'anomalies, et donc le seuil ; réglez-le avec des experts du domaine."
+    },
+    {
+      "id": "s4-autoencoder-error",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Un autoencodeur signale une entrée comme inhabituelle quand son erreur de reconstruction est élevée.",
+      "correctOptionId": "true",
+      "explanation": "Un autoencodeur apprend à reconstruire les données normales : les entrées inhabituelles sont mal reconstruites et obtiennent une erreur de reconstruction élevée."
+    }
+  ]
+}

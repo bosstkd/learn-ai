@@ -1,5 +1,6 @@
 package com.learnai.roadmap;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.List;
 
@@ -19,6 +20,19 @@ import java.util.List;
 public record RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
                               PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable,
                               List<DueReview> reviews, int flashcardsDue, Resume resume) {
+
+    /**
+     * Story #163 : cours validés (avec examen) exigés pour ouvrir le quiz de révision mixte. Valeur UNIQUE (reprise par
+     * {@code quiz/ReviewQuizPlan.MIN_VALIDATED_COURSES}) envoyée à l'écran par {@link #reviewQuizMinCourses()} :
+     * l'interface n'en garde aucune copie.
+     */
+    public static final int REVIEW_QUIZ_MIN_COURSES = 2;
+
+    /** Story #163 : seuil d'ouverture du quiz mixte, sérialisé dans chaque réponse de roadmap. */
+    @JsonProperty("reviewQuizMinCourses")
+    public int reviewQuizMinCourses() {
+        return REVIEW_QUIZ_MIN_COURSES;
+    }
 
     public RoadmapResponse(String id, String title, String description, Progress progress, List<StepView> steps,
                            PlacementSummary placement, Instant placementSkippedAt, boolean placementAvailable,

@@ -45,9 +45,13 @@ test('the FR | EN switcher sits at the top right of the header, works with the k
     await page.locator('[data-test="email"]').fill('kept@example.com')
     await markPage(page)
 
-    // Tab depuis le haut de la page : premier élément atteint = « FR » ; Entrée l'active
+    // Tab depuis le haut de la page : story #149, la bascule de thème (3 boutons) précède « FR » ; Entrée l'active
     // point de départ de la navigation au clavier : la marque (non focalisable) en haut à gauche
     await page.locator('header .brand').click()
+    for (const theme of ['system', 'light', 'dark']) {
+      await page.keyboard.press('Tab')
+      await expect(page.locator(`[data-test="theme-${theme}"]`)).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await expect(option(page, 'fr')).toBeFocused()
     await page.keyboard.press('Enter')
@@ -165,6 +169,12 @@ test('changing the language keeps the position in the lesson and the exam answer
       return data
     }, COURSE)
     expect(course.sections.length).toBeGreaterThan(2)
+    // le contenu est livré traduit : après le passage en français, la même section s'affiche dans sa variante FR
+    const frenchTitle = await page.evaluate(async (id) => {
+      const data = await (await fetch(`api/courses/${id}`, { headers: { 'X-Content-Language': 'fr' } })).json()
+      return data.sections[1].title
+    }, COURSE)
+    expect(frenchTitle).not.toBe(course.sections[1].title)
 
     await page.goto(`courses/${COURSE}?section=2`)
     const title = page.locator('[data-test="section-title"]')
@@ -173,7 +183,7 @@ test('changing the language keeps the position in the lesson and the exam answer
     await markPage(page)
     await option(page, 'fr').click()
     await expect(page.locator('[data-test="section-position"]')).toContainText(`Section 2 sur ${course.sections.length}`)
-    await expect(title).toHaveText(course.sections[1].title)
+    await expect(title).toHaveText(frenchTitle)
     expect(new URL(page.url()).searchParams.get('section')).toBe('2')
     await expect(option(page, 'fr')).toBeFocused()
     await expectNotReloaded(page)

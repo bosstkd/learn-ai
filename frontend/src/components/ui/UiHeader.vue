@@ -1,5 +1,5 @@
 <!--
-  En-tête de la charte (story #119) : barre du haut sur fond sombre (--color-header) : marque (lien vers l'accueil,
+  En-tête de la charte (story #119) : barre du haut sur fond sombre (story #149 : --gradient-header, texte --color-header-text) : marque (lien vers l'accueil,
   `brandHref` ou route `brandTo`), navigation (slot default, ex. UiNav inverse) et actions (slot actions, ex. langue,
   déconnexion). États du lien de marque : normal, survol (souligné), focus clavier (anneau clair), désactivé
   (`disabled` : marque en texte simple, sans lien). `error` : liseré et message d'état (slot status, role=alert),
@@ -31,7 +31,7 @@ defineProps({
 </script>
 
 <style>
-.ui-header { background: var(--color-header); color: var(--color-text-inverse); border-bottom: var(--border-width-thick) solid transparent; }
+.ui-header { background: var(--color-header); background-image: var(--gradient-header); color: var(--color-header-text); border-bottom: var(--border-width-thick) solid transparent; }
 .ui-header--error { border-bottom-color: var(--color-header-error-border); }
 .ui-header-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0;
@@ -39,10 +39,10 @@ defineProps({
 }
 .ui-header-brand {
   display: inline-flex; align-items: center; min-height: var(--touch-target); padding: 0 var(--space-1);
-  color: var(--color-text-inverse); font-size: var(--font-size-lg); font-weight: var(--font-weight-bold);
+  color: var(--color-header-text); font-family: var(--font-family-heading); font-size: var(--font-size-lg); font-weight: var(--font-weight-bold);
   text-decoration: none; border-radius: var(--radius-sm); overflow-wrap: anywhere;
 }
-a.ui-header-brand:hover, .ui-header.is-hover a.ui-header-brand { color: var(--color-text-inverse); text-decoration: underline; text-underline-offset: var(--text-underline-offset); }
+a.ui-header-brand:hover, .ui-header.is-hover a.ui-header-brand { color: var(--color-header-text); text-decoration: underline; text-underline-offset: var(--text-underline-offset); }
 .ui-header-brand:focus-visible, .ui-header.is-focus a.ui-header-brand { outline: var(--border-width-medium) solid transparent; box-shadow: var(--focus-ring-inverse); }
 .ui-header-nav { flex: 1 1 auto; min-width: 0; }
 .ui-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; min-width: 0; }

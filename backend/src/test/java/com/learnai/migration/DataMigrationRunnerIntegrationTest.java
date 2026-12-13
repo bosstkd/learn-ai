@@ -5,26 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.learnai.placement.PlacementResultStepIdMigration;
 import com.learnai.placement.PlacementResultVersionMigration;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.SharedContextIntegrationTest;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /** Journal des migrations : chaque migration s'exécute une fois par base, dans l'ordre de ses identifiants. */
-@SpringBootTest
-class DataMigrationRunnerIntegrationTest {
-
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
+class DataMigrationRunnerIntegrationTest extends SharedContextIntegrationTest {
 
     @Autowired
     private DataMigrationRunner runner;
@@ -42,7 +33,10 @@ class DataMigrationRunnerIntegrationTest {
                 com.learnai.exam.ExamReviewScheduleMigration.ID,
                 com.learnai.progress.ProgressSectionCopiesMigration.ID,
                 com.learnai.activity.LearningDaysMigration.ID,
-                com.learnai.activity.LearningDaysMoreSourcesMigration.ID);
+                com.learnai.activity.LearningDaysMoreSourcesMigration.ID,
+                com.learnai.content.LocalizedContentMigration.ID,
+                com.learnai.activity.StreakSectionCompletionsMigration.ID,
+                com.learnai.progress.LegacySectionCompletionsMigration.ID);
         assertThat(runner.known()).as("migrations 005 (story #90) et 006 (story #91) retirées")
                 .doesNotContain("005-progress-legacy-placement-format",
                         com.learnai.mail.UnsealedOutboxPurge.REMOVED_MIGRATION);

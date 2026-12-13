@@ -237,6 +237,50 @@
       "correctOptionId": "false",
       "explanation": "Each head has its own projections, so different heads can attend to different relations between tokens; their outputs are then combined.",
       "section": 3
+    },
+    {
+      "id": "stable-stacks",
+      "prompt": "What keeps deep stacks of Transformer blocks stable during training?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Residual connections and layer normalisation"
+        },
+        {
+          "id": "b",
+          "label": "Removing every feed-forward network from the blocks so that only attention remains"
+        },
+        {
+          "id": "c",
+          "label": "A causal mask on every layer"
+        },
+        {
+          "id": "d",
+          "label": "A larger vocabulary"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Residual connections give gradients a direct path, and layer normalisation keeps the activations on a steady scale.",
+      "section": 3
+    },
+    {
+      "id": "tf-bottleneck",
+      "type": "TRUE_FALSE",
+      "prompt": "A recurrent encoder-decoder squeezes the whole input sequence into a single vector.",
+      "correctOptionId": "true",
+      "explanation": "This fixed-size vector is a bottleneck for long inputs, which is the problem attention was introduced to remove.",
+      "section": 1
+    },
+    {
+      "id": "scaled-dot-product",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the name of the attention formula `softmax(QK^T / sqrt(d_k)) V`?",
+      "acceptedAnswers": [
+        "scaled dot-product attention",
+        "scaled dot-product"
+      ],
+      "explanation": "Scaled dot-product attention compares queries with keys, scales the scores, applies a softmax and averages the values.",
+      "section": 2
     }
   ]
 }

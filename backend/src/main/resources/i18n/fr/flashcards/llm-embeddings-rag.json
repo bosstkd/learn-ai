@@ -1,0 +1,29 @@
+{
+  "courseId": "llm-embeddings-rag",
+  "cards": [
+    {
+      "id": "rag-indexing",
+      "front": "Quelles sont les étapes d'indexation d'un système RAG ?",
+      "back": "Charger et nettoyer les documents, les découper en morceaux (chunks), puis calculer l'embedding des morceaux et les stocker",
+      "explanation": "Au moment de la requête, les k meilleurs morceaux sont récupérés et placés dans le prompt."
+    },
+    {
+      "id": "chunk-size",
+      "front": "Que se passe-t-il quand les morceaux (chunks) sont trop grands ?",
+      "back": "Le signal pertinent est dilué",
+      "explanation": "À l'inverse, des morceaux trop petits perdent le contexte : la taille des morceaux se règle d'après les métriques de récupération."
+    },
+    {
+      "id": "faithfulness",
+      "front": "Quelle métrique de réponse vérifie que chaque affirmation est étayée par les sources récupérées ?",
+      "back": "La fidélité (faithfulness)",
+      "explanation": "La pertinence vérifie que la réponse traite la question ; le recall@k évalue la récupération elle-même."
+    },
+    {
+      "id": "rag-failures",
+      "front": "D'où viennent la plupart des échecs d'un système RAG ?",
+      "back": "De la récupération, pas du LLM",
+      "explanation": "Si aucun morceau pertinent n'atteint le prompt, le modèle ne peut pas donner de réponse fondée sur les sources."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 <template>
   <!-- HTML produit par renderMarkdown : le HTML brut du Markdown y est échappé. Chaque bloc de code est un
        emplacement (data-code-block) où est monté le composant unique CodeBlock (bouton « Copy » compris). -->
-  <div ref="root" class="markdown" data-test="markdown" lang="en" :aria-busy="pending ? 'true' : undefined" v-html="html"></div>
+  <div ref="root" class="markdown" data-test="markdown" :lang="lang" :aria-busy="pending ? 'true' : undefined" v-html="html"></div>
 </template>
 
 <script setup>
@@ -9,7 +9,11 @@ import { getCurrentInstance, h, nextTick, onBeforeUnmount, ref, render, watch } 
 import { codeBlockOfSlot, isReady, prepareMarkdown, renderMarkdown } from '../markdown'
 import CodeBlock from './CodeBlock.vue'
 
-const props = defineProps({ source: { type: String, default: '' } })
+const props = defineProps({
+  source: { type: String, default: '' },
+  // Story #128 : langue réelle du contenu servi (anglais par défaut, `contentLang`)
+  lang: { type: String, default: 'en' },
+})
 const emit = defineEmits(['rendered', 'copied'])
 
 const root = ref(null)

@@ -113,9 +113,28 @@ public class SectionRecallService {
      * que le quiz. Les réponses suivantes ne comptent « livre fermé » que si la section n'est pas réaffichée.
      */
     public ClosedBookStart start(String userId, String courseId, int order) {
+        return start(userId, courseId, order, null);
+    }
+
+    /**
+     * Story #126 : démarrage depuis l'onglet {@code viewId} ; si la section est encore ouverte dans un autre onglet
+     * (ou l'onglet est inconnu), les réponses ne compteront pas « livre fermé ».
+     */
+    public ClosedBookStart start(String userId, String courseId, int order, String viewId) {
         requireSection(userId, courseId, order);
-        ClosedBookSession session = closedBook.start(userId, courseId, order);
-        return new ClosedBookStart(courseId, order, session.startedAt());
+        ClosedBookSessions.Started started = closedBook.start(userId, courseId, order, viewId);
+        return new ClosedBookStart(courseId, order, started.session().startedAt(), started.closedBook(),
+                started.openElsewhere());
+    }
+
+    /** Story #126 : l'onglet {@code viewId} quitte le cours (aucun contrôle d'accès : supprime seulement sa trace). */
+    /** Story #138 : battement de l'onglet (voir {@link ClosedBookSessions#heartbeat}). */
+    public void heartbeat(String userId, String courseId, String viewId, int section) {
+        closedBook.heartbeat(userId, courseId, viewId, section);
+    }
+
+    public void leave(String userId, String courseId, String viewId) {
+        closedBook.leave(userId, courseId, viewId);
     }
 
     /**
@@ -143,7 +162,7 @@ public class SectionRecallService {
     /** Statistiques des mini-quiz du cours pour l'apprenant (story #28) : mêmes 403/404 que le cours, 2 lectures. */
     public RecallStats stats(String userId, String courseId) {
         CourseService.requireAccessible(roadmaps.roadmapForCourse(userId, courseId), courseId);
-        return stats(courseId, readings.sectionTitles(courseId), answers.findByUserIdAndCourseId(userId, courseId),
+        return stats(courseId, readings.localizedSectionTitles(courseId).served(), answers.findByUserIdAndCourseId(userId, courseId),
                 skips.findByUserIdAndCourseId(userId, courseId));
     }
 
@@ -199,14 +218,42 @@ public class SectionRecallService {
                 ? FlashcardService.RecallScheduling.notScheduled(cardId)
                 : flashcards.recordRecall(userId, cardId, correct, timeZone);
         activity.record(userId, ActivityKind.RECALL_ANSWER); // story #29 : jour d'apprentissage
-        return new RecallResult(courseId, order, q.id(), given, correct, q.expectedAnswer(), expectedLabel(q),
-                q.explanation(), review, hidden);
+        return new RecallResult(courseId, order, q.id(), given, correct, q.expectedAnswer(), q.servedExpectedLabel(),
+                q.servedExplanation(), review, hidden);
+    }
+
+    /** Story #139 : nombre maximal de questions demandées par {@link #corrections}. */
+    public static final int MAX_CORRECTIONS = 20;
+
+    /**
+     * Story #139 : textes des corrections des questions {@code questionIds} déjà répondues par l'apprenant dans la
+     * section, dans la langue de la requête (après un changement de langue). Mêmes 403/404 que le quiz ; 400
+     * {@code errors.ids} si la liste est vide ou dépasse {@link #MAX_CORRECTIONS} ; question inconnue ou jamais
+     * répondue : omise. 2 lectures (banque, réponses), aucune écriture.
+     */
+    public RecallCorrections corrections(String userId, String courseId, int order, List<String> questionIds) {
+        List<String> ids = questionIds == null ? List.of()
+                : questionIds.stream().filter(id -> id != null && !id.isBlank()).map(String::strip).distinct().toList();
+        if (ids.isEmpty() || ids.size() > MAX_CORRECTIONS) {
+            throw new InvalidRecallAnswerException("ids");
+        }
+        requireSection(userId, courseId, order);
+        java.util.Set<String> answered = new java.util.HashSet<>();
+        answers.findByUserIdAndCourseIdAndSection(userId, courseId, order).forEach(a -> answered.add(a.questionId()));
+        Map<String, Question> byId = new HashMap<>();
+        candidates(courseId, order).forEach(q -> byId.put(q.id(), q));
+        List<RecallCorrections.Correction> corrections = ids.stream()
+                .filter(answered::contains).map(byId::get).filter(java.util.Objects::nonNull)
+                .map(q -> new RecallCorrections.Correction(q.id(), q.expectedAnswer(), q.servedExpectedLabel(),
+                        q.servedExplanation()))
+                .toList();
+        return new RecallCorrections(courseId, order, corrections);
     }
 
     /** Contrôle d'accès au cours puis existence de la section ; renvoie son titre. */
     private String requireSection(String userId, String courseId, int order) {
         CourseService.requireAccessible(roadmaps.roadmapForCourse(userId, courseId), courseId);
-        String title = readings.sectionTitles(courseId).get(order);
+        String title = readings.localizedSectionTitles(courseId).served().get(order);
         if (title == null) {
             throw new SectionNotFoundException();
         }

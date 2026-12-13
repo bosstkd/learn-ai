@@ -1,0 +1,293 @@
+{
+  "courseId": "math-statistics",
+  "questions": [
+    {
+      "id": "median",
+      "prompt": "Quelle statistique est la plus robuste aux valeurs extrêmes ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La moyenne"
+        },
+        {
+          "id": "b",
+          "label": "La médiane"
+        },
+        {
+          "id": "c",
+          "label": "Le maximum"
+        },
+        {
+          "id": "d",
+          "label": "L'étendue"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La médiane dépend du milieu des données, pas des valeurs extrêmes.",
+      "section": 1
+    },
+    {
+      "id": "sample",
+      "prompt": "Que devient en général l'erreur type quand l'échantillon grandit ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elle augmente"
+        },
+        {
+          "id": "b",
+          "label": "Elle diminue"
+        },
+        {
+          "id": "c",
+          "label": "Elle reste identique"
+        },
+        {
+          "id": "d",
+          "label": "Elle devient négative"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'erreur type diminue avec la racine carrée de la taille de l'échantillon.",
+      "section": 2
+    },
+    {
+      "id": "pvalue",
+      "prompt": "Une p-value inférieure au seuil choisi (souvent 0,05) signifie :",
+      "options": [
+        {
+          "id": "a",
+          "label": "Qu'il est prouvé que l'hypothèse nulle est fausse"
+        },
+        {
+          "id": "b",
+          "label": "Que les données seraient peu probables si l'hypothèse nulle était vraie"
+        },
+        {
+          "id": "c",
+          "label": "Que la probabilité que l'hypothèse nulle soit vraie est inférieure à 5 %"
+        },
+        {
+          "id": "d",
+          "label": "Que l'effet est assez grand pour compter en pratique"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Une petite p-value signifie que l'observation est surprenante sous l'hypothèse nulle.",
+      "section": 4
+    },
+    {
+      "id": "ci",
+      "prompt": "Que décrit un intervalle de confiance à 95 % ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une plage construite de sorte que 95 % de ces plages contiennent la vraie valeur"
+        },
+        {
+          "id": "b",
+          "label": "La plage qui contient 95 % des points de données individuels de l'échantillon"
+        },
+        {
+          "id": "c",
+          "label": "L'erreur d'une prédiction isolée, avec une certitude de 95 %"
+        },
+        {
+          "id": "d",
+          "label": "L'exactitude d'un modèle sur 95 % du jeu de test"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les 95 % se rapportent à la procédure qui construit l'intervalle.",
+      "section": 3
+    },
+    {
+      "id": "sqrt-n",
+      "prompt": "Combien de données en plus faut-il pour diviser par deux l'erreur type d'une moyenne ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Deux fois plus"
+        },
+        {
+          "id": "b",
+          "label": "Seize fois plus"
+        },
+        {
+          "id": "c",
+          "label": "Quatre fois plus"
+        },
+        {
+          "id": "d",
+          "label": "Trois fois plus"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'erreur type vaut s divisé par la racine carrée de n : la précision ne croît donc qu'avec la racine carrée de la taille de l'échantillon, et diviser l'erreur par deux demande quatre fois plus de données.",
+      "section": 2
+    },
+    {
+      "id": "bootstrap",
+      "prompt": "Comment le bootstrap construit-il un intervalle de confiance pour une statistique comme la médiane ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il découpe les données en k blocs et fait la moyenne de la statistique calculée sur chaque bloc"
+        },
+        {
+          "id": "b",
+          "label": "Il applique la formule de la moyenne plus ou moins 1,96 fois l'erreur type"
+        },
+        {
+          "id": "c",
+          "label": "Il retire les valeurs aberrantes et recalcule la statistique sur les données restantes"
+        },
+        {
+          "id": "d",
+          "label": "Il rééchantillonne les données avec remise et prend des centiles des résultats"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Recalculer la statistique sur de nombreux rééchantillons tirés avec remise donne une approximation de sa distribution d'échantillonnage : la méthode fonctionne même quand aucune formule de l'intervalle n'est disponible.",
+      "section": 3
+    },
+    {
+      "id": "type-one",
+      "prompt": "Qu'est-ce qu'une erreur de type I dans un test d'hypothèse ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Rejeter une hypothèse nulle qui est en réalité vraie"
+        },
+        {
+          "id": "b",
+          "label": "Ne pas détecter un effet qui existe réellement"
+        },
+        {
+          "id": "c",
+          "label": "Choisir un seuil de signification beaucoup trop strict"
+        },
+        {
+          "id": "d",
+          "label": "Recueillir un échantillon qui n'est pas représentatif"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Une erreur de type I est un faux positif et son taux est égal au seuil de signification alpha, alors que passer à côté d'un effet réel est une erreur de type II.",
+      "section": 4
+    },
+    {
+      "id": "multiple-tests",
+      "prompt": "Vous testez 20 métriques avec un seuil de signification de 0,05 et exactement une ressort significative. Que devez-vous en conclure ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'effet est prouvé réel, puisque sa p-value est inférieure à 0,05"
+        },
+        {
+          "id": "b",
+          "label": "Environ un tel résultat est attendu par le seul effet du hasard avec 20 tests"
+        },
+        {
+          "id": "c",
+          "label": "Les 19 autres métriques prouvent que leurs hypothèses nulles sont vraies"
+        },
+        {
+          "id": "d",
+          "label": "Le test avait trop de puissance et doit être refait avec moins de données"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Même sans aucun effet réel, 20 tests à 0,05 produisent environ un faux positif : une correction comme celle de Bonferroni (ici p inférieure à 0,0025) est nécessaire avant de s'y fier.",
+      "section": 4
+    },
+    {
+      "id": "p-hacking",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on le fait de tester de nombreuses variantes ou métriques jusqu'à ce que l'une d'elles ressorte significative ?",
+      "acceptedAnswers": [
+        "p-hacking",
+        "le p-hacking",
+        "piratage de p-value"
+      ],
+      "explanation": "Avec assez de tests, le hasard seul produit un faux positif : des corrections comme celle de Bonferroni sont donc nécessaires quand on teste beaucoup de choses.",
+      "section": 4
+    },
+    {
+      "id": "power",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on la probabilité qu'un test détecte un effet réel, égale à 1 moins bêta ?",
+      "acceptedAnswers": [
+        "la puissance",
+        "puissance",
+        "puissance statistique",
+        "la puissance statistique",
+        "power",
+        "statistical power"
+      ],
+      "explanation": "La puissance est le complément du taux d'erreur de type II ; elle augmente avec la taille de l'échantillon et la taille de l'effet.",
+      "section": 4
+    },
+    {
+      "id": "tf-sd-unit",
+      "type": "TRUE_FALSE",
+      "prompt": "L'écart type s'exprime dans la même unité que les données.",
+      "correctOptionId": "true",
+      "explanation": "C'est la racine carrée de la variance, qui est en unités au carré ; l'écart type de tailles mesurées en centimètres est lui aussi en centimètres.",
+      "section": 1
+    },
+    {
+      "id": "tf-p-value-meaning",
+      "type": "TRUE_FALSE",
+      "prompt": "Une p-value de 0,03 signifie qu'il y a 3 % de chances que l'hypothèse nulle soit vraie.",
+      "correctOptionId": "false",
+      "explanation": "Une p-value est la probabilité d'obtenir des données au moins aussi extrêmes que les vôtres si l'hypothèse nulle était vraie ; elle ne dit rien directement de la probabilité que l'hypothèse soit vraie.",
+      "section": 4
+    },
+    {
+      "id": "skew",
+      "prompt": "Que signale en général un grand écart entre la moyenne et la médiane d'une variable ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une distribution asymétrique"
+        },
+        {
+          "id": "b",
+          "label": "Une distribution parfaitement normale"
+        },
+        {
+          "id": "c",
+          "label": "Un échantillon trop grand"
+        },
+        {
+          "id": "d",
+          "label": "Que la médiane a été calculée sur un autre jeu de données que la moyenne"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Quelques valeurs extrêmes éloignent la moyenne de la médiane ; appliquer un logarithme rend souvent une telle variable plus symétrique.",
+      "section": 1
+    },
+    {
+      "id": "tf-correlation-causation",
+      "type": "TRUE_FALSE",
+      "prompt": "Une forte corrélation entre deux variables prouve que l'une est la cause de l'autre.",
+      "correctOptionId": "false",
+      "explanation": "Corrélation n'est pas causalité : les deux variables peuvent augmenter ensemble pour une raison commune.",
+      "section": 1
+    },
+    {
+      "id": "selection-bias",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel est le nom du biais qui apparaît quand la façon de choisir un échantillon le rend non représentatif de la population ?",
+      "acceptedAnswers": [
+        "biais de sélection",
+        "le biais de sélection",
+        "selection bias"
+      ],
+      "explanation": "Un modèle entraîné sur un échantillon biaisé apprend les particularités de cet échantillon au lieu des régularités de la population.",
+      "section": 2
+    }
+  ]
+}

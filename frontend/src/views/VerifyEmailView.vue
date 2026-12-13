@@ -40,6 +40,7 @@ import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'
+import '../accessMessages'
 
 const route = useRoute()
 const router = useRouter()

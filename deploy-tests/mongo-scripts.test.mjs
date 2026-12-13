@@ -27,7 +27,7 @@ case "$*" in
     touch "$FAKE_LOG.inv" ;;
   exec*learnai-upgrade-seed*) echo "learnai-upgrade-seed: 2" ;;
   exec*learnai-upgrade-check*) echo "learnai-upgrade-check: \${FAKE_CHECK:-OK} fcv=7.0 users=2" ;;
-  "compose exec -T mongo mongodump"*) [ "\${FAKE_DUMP_FAILS:-0}" = "1" ] || echo "ARCHIVE-BYTES" ;;
+  "compose exec -T mongo"*mongodump*) [ "\${FAKE_DUMP_FAILS:-0}" = "1" ] || echo "ARCHIVE-BYTES" ;;
   info) [ "\${FAKE_DOCKER_DENIED:-0}" = "1" ] && { echo "permission denied" >&2; exit 1; } ;;
 esac
 exit 0
@@ -46,7 +46,7 @@ function withBox(fn) {
   const run = (name, env = {}, args = []) => {
     const r = spawnSync('bash', [script(name), ...args], {
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, DOCKER: docker, FAKE_LOG: log, MONGO_UPGRADE_WAIT_TRIES: '2', ...env }
+      env: { PATH: process.env.PATH, DOCKER: docker, FAKE_LOG: log, MONGO_UPGRADE_WAIT_TRIES: '2', PRE_BUILD_TESTS: 'true', SANDBOX_HOST_CHECK: 'true', ...env }
     })
     return { ...r, calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] }
   }
@@ -92,7 +92,7 @@ describe('scripts/deploy.sh', () => {
     assert.equal(required.calls.length, warned.calls.length, 'pile non démarrée (aucun appel à docker)')
 
     // diffusion publique : pas de compte de recette attendu
-    const pub = run('deploy.sh', { CPUINFO: avx, ENV_FILE: envFile, COURSE_REVIEW_CHECK: 'true' }, ['--public'])
+    const pub = run('deploy.sh', { CPUINFO: avx, ENV_FILE: envFile, COURSE_REVIEW_CHECK: 'true', TRANSLATION_REVIEW_CHECK: 'true' }, ['--public'])
     assert.equal(pub.status, 0, pub.stderr)
     assert.doesNotMatch(pub.stdout, /compte de recette/)
   }))
@@ -159,6 +159,9 @@ describe('scripts/deploy.sh', () => {
     const first = r.calls.findIndex((c) => c.endsWith('mongo:5.0'))
     const last = r.calls.findIndex((c) => c.endsWith('mongo:7.0'))
     assert.ok(dump >= 0 && dump < first && first < last, r.calls.join('\n'))
+    // Story #31 : identifiants MongoDB lus dans le conteneur, jamais sur la ligne de commande de l'hôte.
+    assert.match(r.calls[dump], /MONGO_INITDB_ROOT_USERNAME:\+--username/)
+    assert.match(r.calls[dump], /--archive/)
     assert.equal(r.calls.at(-1), 'docker compose up -d --build')
     assert.match(r.stdout, /image MongoDB mongo:7/)
   }))
@@ -195,7 +198,7 @@ describe('scripts/deploy.sh', () => {
 
   test('--public avec relecture humaine : backend démarré avec CONTENT_REQUIRE_HUMAN_REVIEW=true', () =>
     withBox(({ run, avx, dir }) => {
-      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true' },
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true', TRANSLATION_REVIEW_CHECK: 'true' },
         ['--public', '--build-arg-ignored'])
       assert.equal(r.status, 0, r.stderr)
       assert.ok(r.calls.includes('docker compose up -d --build --build-arg-ignored'), r.calls.join('\n'))
@@ -215,8 +218,34 @@ describe('scripts/deploy.sh', () => {
       assert.equal(r.status === 0, check.status === 0, r.stdout + r.stderr)
     }))
 
+  // Story #141 : la diffusion publique exige AUSSI la relecture humaine de chaque traduction française.
+  test('--public refuse de déployer sans relecture humaine des traductions : code 3, rien n\'est démarré', () =>
+    withBox(({ run, avx }) => {
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true',
+        TRANSLATION_REVIEW_CHECK: 'false' }, ['--public'])
+      assert.equal(r.status, 3)
+      assert.match(r.stderr, /traduction française/)
+      assert.match(r.stderr, /translation-review\.py sheet --pending/)
+      assert.match(r.stderr, /record <unité> --kind human/)
+      assert.deepEqual(r.calls, [])
+    }))
+
+  test('--public par défaut : contrôle réel du registre des traductions (translation-review.py --require-human)', () =>
+    withBox(({ run, avx }) => {
+      const check = spawnSync('python3', [script('translation-review.py'), 'check', '--require-human'],
+        { encoding: 'utf8' })
+      const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true' },
+        ['--public'])
+      // Même verdict que le registre (aujourd'hui : traductions seulement « ai-assisted » => refus).
+      assert.equal(r.status === 0, check.status === 0, r.stdout + r.stderr)
+      if (check.status !== 0) {
+        assert.equal(r.status, 3)
+        assert.deepEqual(r.calls, [])
+      }
+    }))
+
   test('--public et --upgrade-mongo se combinent dans n\'importe quel ordre', () => withBox(({ run, avx }) => {
-    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true' },
+    const r = run('deploy.sh', { CPUINFO: avx, FAKE_MONGO_IMAGE: 'mongo:7', COURSE_REVIEW_CHECK: 'true', TRANSLATION_REVIEW_CHECK: 'true' },
       ['--upgrade-mongo', '--public'])
     assert.equal(r.status, 0, r.stderr)
     assert.ok(r.calls.includes('docker compose up -d --build'), r.calls.join('\n'))
@@ -360,6 +389,34 @@ describe('scripts/real-mongo-tests.sh (tests vrai MongoDB sans Docker)', () => {
       const call = readFileSync(log, 'utf8')
       assert.match(call, /-Dtest=Real\*IntegrationTest,\*RealMongoIntegrationTest/)
       assert.match(call, /LEARNAI_TEST_MONGO=db\.local:27017/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('story #155 : REAL_MONGO_MAVEN_PROJECT=backend (image) = backend/pom.xml seul, bibliothèque déjà installée', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'learnai-realmongo-'))
+    try {
+      const mvn = join(dir, 'mvn')
+      writeFileSync(mvn, '#!/usr/bin/env bash\necho "mvn $*" >> "$FAKE_LOG"\n')
+      chmodSync(mvn, 0o755)
+      const log = join(dir, 'log')
+      const run = (project) => spawnSync('bash', [script('real-mongo-tests.sh')], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, MVN: mvn, FAKE_LOG: log, LEARNAI_TEST_MONGO: 'db.local:27017',
+          ...(project ? { REAL_MONGO_MAVEN_PROJECT: project } : {}) }
+      })
+      const image = run('backend')
+      assert.equal(image.status, 0, image.stderr)
+      const call = readFileSync(log, 'utf8')
+      assert.match(call, /-f \S*\/backend\/pom\.xml test -Dtest=Real\*IntegrationTest,\*RealMongoIntegrationTest/)
+      assert.doesNotMatch(call, /-am/)
+      rmSync(log)
+      assert.equal(run('').status, 0)
+      assert.match(readFileSync(log, 'utf8'), /-f \S*\/pom\.xml -pl backend -am test/)
+      const invalid = run('other')
+      assert.notEqual(invalid.status, 0)
+      assert.match(invalid.stderr, /REAL_MONGO_MAVEN_PROJECT invalide/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

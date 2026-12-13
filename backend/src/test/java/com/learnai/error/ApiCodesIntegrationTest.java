@@ -9,9 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.learnai.auth.LoginAttemptRepository;
 import com.learnai.mail.EmailContext;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserLocales;
 import com.learnai.user.UserRepository;
 import java.time.ZoneId;
@@ -19,27 +19,17 @@ import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Story #117 : chaque réponse d'erreur porte un {@code code} stable (le message anglais reste présent), les erreurs de
  * champ sont codées, les messages de succès aussi ; les emails partent dans la langue et le fuseau du profil.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class ApiCodesIntegrationTest {
+class ApiCodesIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String PASSWORD = "correct-horse-123";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;

@@ -1,5 +1,6 @@
 package com.learnai.dashboard;
 
+import com.learnai.exam.ExamStatistics;
 import com.learnai.roadmap.RoadmapResponse;
 import com.learnai.roadmap.RoadmapResponse.CourseView;
 import com.learnai.roadmap.RoadmapResponse.StepView;
@@ -87,5 +88,46 @@ public final class DashboardPlan {
         public static ModuleProgress of(int validated, int total) {
             return new ModuleProgress(validated, total, total == 0 ? 0 : (int) (validated * 100L / total));
         }
+    }
+
+    /**
+     * Story #63 : score moyen PAR MODULE (étape avec au moins un cours, ordre du parcours) : moyenne arrondie de
+     * TOUTES les tentatives d'examen des cours du module (même règle que le score moyen global), {@code null} sans
+     * tentative ; avec les cours validés du module et son statut.
+     */
+    public static java.util.List<ModuleScore> moduleScores(RoadmapResponse roadmap,
+                                                          java.util.Collection<ExamStatistics.CourseScores> perCourse) {
+        java.util.Map<String, ExamStatistics.CourseScores> byId = new java.util.HashMap<>();
+        perCourse.forEach(c -> byId.put(c.courseId(), c));
+        java.util.List<ModuleScore> modules = new java.util.ArrayList<>();
+        for (StepView step : roadmap.steps()) {
+            if (step.courses().isEmpty()) {
+                continue;
+            }
+            int attempts = 0;
+            int passed = 0;
+            long scoreSum = 0;
+            int validated = 0;
+            for (CourseView course : step.courses()) {
+                if (course.status() == Status.VALIDATED) {
+                    validated++;
+                }
+                ExamStatistics.CourseScores scores = byId.get(course.id());
+                if (scores != null) {
+                    attempts += scores.attempts();
+                    passed += scores.passedAttempts();
+                    scoreSum += scores.scoreSum();
+                }
+            }
+            Integer average = attempts == 0 ? null : (int) Math.round((double) scoreSum / attempts);
+            modules.add(new ModuleScore(step.id(), step.title(), step.status(), validated, step.courses().size(),
+                    attempts, passed, average));
+        }
+        return java.util.List.copyOf(modules);
+    }
+
+    /** Story #63 : score moyen d'un module ({@code averageScorePercent} null sans tentative). */
+    public record ModuleScore(String stepId, String title, Status status, int validatedCourses, int totalCourses,
+                              int attempts, int passedAttempts, Integer averageScorePercent) {
     }
 }

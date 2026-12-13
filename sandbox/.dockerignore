@@ -1,0 +1,3 @@
+# Contexte de l'image du bac à sable : seulement le serveur, le harnais et leurs tests.
+**/__pycache__
+**/*.pyc

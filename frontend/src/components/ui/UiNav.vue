@@ -66,10 +66,10 @@ a.ui-nav-link:hover, .ui-nav-link.is-hover { background: var(--color-primary-sof
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--size-icon-sm); height: var(--size-icon-sm);
   border-radius: 50%; background: var(--color-error); color: var(--color-text-inverse); font-size: var(--font-size-xs); font-weight: var(--font-weight-bold);
 }
-.ui-nav--inverse .ui-nav-link, .ui-nav--inverse a.ui-nav-link:hover, .ui-nav--inverse .ui-nav-link.is-hover { color: var(--color-text-inverse); }
+.ui-nav--inverse .ui-nav-link, .ui-nav--inverse a.ui-nav-link:hover, .ui-nav--inverse .ui-nav-link.is-hover { color: var(--color-header-text); }
 .ui-nav--inverse a.ui-nav-link:hover, .ui-nav--inverse .ui-nav-link.is-hover { background: var(--color-overlay-inverse); }
 .ui-nav--inverse .ui-nav-link:focus-visible, .ui-nav--inverse .ui-nav-link.is-focus { box-shadow: var(--focus-ring-inverse); }
 .ui-nav--inverse .ui-nav-link--disabled { color: var(--color-header-muted); }
 .ui-nav--inverse .ui-nav-link--error { color: var(--color-header-error); }
-.ui-nav--inverse .ui-nav-error { background: var(--color-header-error); color: var(--color-error-strong); }
+.ui-nav--inverse .ui-nav-error { background: var(--color-header-error); color: var(--color-on-header-error); }
 </style>

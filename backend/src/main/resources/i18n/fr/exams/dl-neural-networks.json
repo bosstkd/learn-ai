@@ -1,0 +1,297 @@
+{
+  "courseId": "dl-neural-networks",
+  "questions": [
+    {
+      "id": "activation",
+      "prompt": "Pourquoi les réseaux de neurones ont-ils besoin de fonctions d'activation non linéaires ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elles rendent chaque couche plus rapide à calculer sur un GPU"
+        },
+        {
+          "id": "b",
+          "label": "Des couches linéaires empilées se réduiraient à un seul modèle linéaire"
+        },
+        {
+          "id": "c",
+          "label": "Elles gardent les poids petits et empêchent le surapprentissage"
+        },
+        {
+          "id": "d",
+          "label": "Elles ramènent les entrées à une moyenne nulle et une variance unitaire avant l'entraînement"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les non-linéarités permettent au réseau de représenter des fonctions complexes.",
+      "section": 2
+    },
+    {
+      "id": "relu",
+      "prompt": "Que renvoie ReLU pour une entrée négative ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'entrée"
+        },
+        {
+          "id": "b",
+          "label": "1"
+        },
+        {
+          "id": "c",
+          "label": "0"
+        },
+        {
+          "id": "d",
+          "label": "-1"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "ReLU(x) = max(0, x).",
+      "section": 2
+    },
+    {
+      "id": "backprop",
+      "prompt": "Que calcule la rétropropagation ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les gradients de la perte par rapport aux poids"
+        },
+        {
+          "id": "b",
+          "label": "Les prédictions du réseau pour tout un batch d'entrées"
+        },
+        {
+          "id": "c",
+          "label": "Le meilleur taux d'apprentissage pour l'époque suivante"
+        },
+        {
+          "id": "d",
+          "label": "Les poids mis à jour, sans aucun gradient"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La rétropropagation applique la règle de dérivation en chaîne depuis la sortie jusqu'à chaque poids.",
+      "section": 4
+    },
+    {
+      "id": "loss",
+      "prompt": "Quelle perte est habituelle pour la classification ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'erreur quadratique moyenne"
+        },
+        {
+          "id": "b",
+          "label": "L'entropie croisée"
+        },
+        {
+          "id": "c",
+          "label": "L'exactitude"
+        },
+        {
+          "id": "d",
+          "label": "L'erreur absolue médiane"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'entropie croisée compare les probabilités prédites à la vraie classe.",
+      "section": 3
+    },
+    {
+      "id": "xor",
+      "prompt": "Pourquoi un perceptron seul ne peut-il pas résoudre le problème du XOR ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le XOR exige un taux d'apprentissage bien plus grand que celui qu'un perceptron seul peut utiliser"
+        },
+        {
+          "id": "b",
+          "label": "Un perceptron n'a pas de biais, donc sa frontière passe toujours par l'origine"
+        },
+        {
+          "id": "c",
+          "label": "Le XOR n'est pas linéairement séparable, et un perceptron trace une seule frontière droite"
+        },
+        {
+          "id": "d",
+          "label": "Le XOR a plus de deux entrées, alors qu'un perceptron en accepte exactement deux"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Aucune droite ne sépare les points (0,1) et (1,0) de (0,0) et (1,1). Empiler des neurones en couches cachées avec des activations non linéaires rend de telles frontières possibles.",
+      "section": 1
+    },
+    {
+      "id": "rate",
+      "prompt": "Que se passe-t-il généralement quand le taux d'apprentissage est beaucoup trop grand ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "L'entraînement converge sans à-coups mais demande beaucoup plus d'époques"
+        },
+        {
+          "id": "b",
+          "label": "Le réseau cesse d'utiliser ses fonctions d'activation"
+        },
+        {
+          "id": "c",
+          "label": "Les gradients disparaissent dans les premières couches"
+        },
+        {
+          "id": "d",
+          "label": "L'entraînement oscille ou diverge au lieu de se stabiliser"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Chaque mise à jour déplace les poids du taux d'apprentissage multiplié par le gradient : des pas trop grands dépassent le minimum encore et encore. Un taux d'apprentissage trop petit pose le problème inverse : l'entraînement se traîne.",
+      "section": 3
+    },
+    {
+      "id": "output",
+      "prompt": "Quelle activation de sortie et quelle perte conviennent à un classifieur à 10 classes ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une sortie softmax avec une perte d'entropie croisée"
+        },
+        {
+          "id": "b",
+          "label": "Une sortie sigmoïde avec une perte d'erreur quadratique moyenne"
+        },
+        {
+          "id": "c",
+          "label": "Une sortie ReLU avec une perte d'entropie croisée"
+        },
+        {
+          "id": "d",
+          "label": "Aucune activation avec une perte d'erreur quadratique moyenne"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Softmax transforme les 10 scores en distribution de probabilité, et l'entropie croisée punit fortement les mauvaises réponses données avec assurance. Aucune activation avec l'erreur quadratique moyenne est le choix habituel en régression.",
+      "section": 3
+    },
+    {
+      "id": "sigmoid",
+      "prompt": "Pourquoi des couches cachées à sigmoïde rendent-elles les réseaux profonds difficiles à entraîner ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Leur sortie peut être négative, ce qui rend la perte instable"
+        },
+        {
+          "id": "b",
+          "label": "Leur gradient est minuscule pour les grandes entrées, si bien que les gradients des premières couches disparaissent"
+        },
+        {
+          "id": "c",
+          "label": "Leur gradient vaut toujours 1, si bien que les poids croissent sans limite"
+        },
+        {
+          "id": "d",
+          "label": "Elles ne sont pas dérivables, donc la rétropropagation doit sauter ces couches"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La rétropropagation multiplie les dérivées de chaque couche, et la dérivée de la sigmoïde est proche de zéro quand elle sature. ReLU, dont le gradient vaut 1 pour les entrées positives, évite l'essentiel de ce rétrécissement.",
+      "section": 2
+    },
+    {
+      "id": "universal-approximation",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel théorème affirme qu'un perceptron multicouche doté de suffisamment d'unités cachées peut approcher n'importe quelle fonction continue ?",
+      "acceptedAnswers": [
+        "le théorème d'approximation universelle",
+        "théorème d'approximation universelle",
+        "approximation universelle",
+        "universal approximation theorem",
+        "universal approximation"
+      ],
+      "explanation": "Des couches cachées à activations non linéaires donnent à un MLP assez de pouvoir expressif pour approcher n'importe quelle fonction continue, avec suffisamment d'unités.",
+      "section": 1
+    },
+    {
+      "id": "epoch",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment appelle-t-on un passage complet sur les données d'entraînement ?",
+      "acceptedAnswers": [
+        "une époque",
+        "époque",
+        "l'époque",
+        "epoch"
+      ],
+      "explanation": "La descente de gradient par mini-batch met à jour les poids de nombreuses fois par époque, une fois pour chaque batch d'exemples.",
+      "section": 3
+    },
+    {
+      "id": "tf-relu-gradient",
+      "type": "TRUE_FALSE",
+      "prompt": "Le gradient de ReLU est nul pour les entrées négatives.",
+      "correctOptionId": "true",
+      "explanation": "ReLU est plate en dessous de zéro : une unité dont l'entrée reste négative ne renvoie aucun gradient ; une telle unité peut cesser d'apprendre.",
+      "section": 2
+    },
+    {
+      "id": "tf-descent-direction",
+      "type": "TRUE_FALSE",
+      "prompt": "La descente de gradient déplace chaque poids dans le même sens que le gradient de la perte.",
+      "correctOptionId": "false",
+      "explanation": "Le gradient pointe vers la plus forte hausse de la perte : la descente de gradient avance donc en sens inverse, à l'échelle du taux d'apprentissage.",
+      "section": 3
+    },
+    {
+      "id": "layer",
+      "prompt": "Que calcule chaque couche d'un perceptron multicouche ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une somme pondérée de ses entrées plus un biais, passée dans une activation"
+        },
+        {
+          "id": "b",
+          "label": "La moyenne de ses entrées, triées de la plus grande valeur à la plus petite avant d'être transmise"
+        },
+        {
+          "id": "c",
+          "label": "Un choix aléatoire parmi ses entrées"
+        },
+        {
+          "id": "d",
+          "label": "La dérivée de la perte"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Chaque couche calcule `h = f(Wx + b)` et transmet `h` à la couche suivante.",
+      "section": 1
+    },
+    {
+      "id": "tf-softmax-regression",
+      "type": "TRUE_FALSE",
+      "prompt": "Un réseau qui prédit le prix d'une maison devrait se terminer par une activation softmax.",
+      "correctOptionId": "false",
+      "explanation": "Softmax transforme des scores en probabilités de classes ; une sortie de régression comme un prix n'utilise aucune activation.",
+      "section": 2
+    },
+    {
+      "id": "chain-rule",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle règle du calcul différentiel la rétropropagation applique-t-elle à rebours, couche par couche ?",
+      "acceptedAnswers": [
+        "la règle de dérivation en chaîne",
+        "règle de dérivation en chaîne",
+        "dérivation en chaîne",
+        "règle de la chaîne",
+        "la règle de la chaîne",
+        "dérivation des fonctions composées",
+        "chain rule"
+      ],
+      "explanation": "La règle de dérivation en chaîne multiplie des dérivées locales : le gradient de chaque poids s'obtient en une seule passe arrière.",
+      "section": 4
+    }
+  ]
+}

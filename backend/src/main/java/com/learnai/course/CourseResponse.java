@@ -1,5 +1,6 @@
 package com.learnai.course;
 
+import com.learnai.glossary.GlossaryResponse;
 import com.learnai.roadmap.CourseDuration;
 import com.learnai.roadmap.Status;
 import java.util.List;
@@ -20,20 +21,33 @@ import java.util.List;
  * priorité (indépendant de la largeur d'écran ; bloc retrouvé par son empreinte si le contenu a changé).
  * {@code lessonSummary} (story #41) : résumé de la leçon (3 à 5 points essentiels), affiché à la fin du cours avant
  * l'accès à l'examen ; vide si le contenu n'est pas rédigé.
+ * {@code glossary} (story #60) : termes du glossaire employés dans le texte servi (sections, points clés, résumé),
+ * avec leur définition ANGLAISE et leur équivalent français ; l'interface les met en évidence (infobulle).
  */
 public record CourseResponse(String id, String stepId, String stepTitle, int order, String title, String summary,
                              int durationMinutes, Status status, List<CourseSection> sections,
                              CourseDuration duration, List<Integer> readSections, CourseReviews.Review review,
                              Integer lastSection, Integer lastSectionScroll, ReadingAnchor lastSectionAnchor,
-                             List<String> lessonSummary) {
+                             List<String> lessonSummary, List<GlossaryResponse.Term> glossary) {
 
     public CourseResponse {
+        glossary = glossary == null ? List.of() : List.copyOf(glossary);
         lessonSummary = lessonSummary == null ? List.of() : List.copyOf(lessonSummary);
         lastSectionScroll = lastSection == null ? null : lastSectionScroll;
         lastSectionAnchor = lastSection == null ? null : lastSectionAnchor;
         duration = duration == null ? CourseDuration.content(durationMinutes, 0) : duration;
         readSections = readSections == null ? List.of() : List.copyOf(readSections);
         review = review == null ? CourseReviews.Review.NONE : review;
+    }
+
+    /** Story #60 : sans termes du glossaire (16 args). */
+    public CourseResponse(String id, String stepId, String stepTitle, int order, String title, String summary,
+                          int durationMinutes, Status status, List<CourseSection> sections,
+                          CourseDuration duration, List<Integer> readSections, CourseReviews.Review review,
+                          Integer lastSection, Integer lastSectionScroll, ReadingAnchor lastSectionAnchor,
+                          List<String> lessonSummary) {
+        this(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections, duration, readSections,
+                review, lastSection, lastSectionScroll, lastSectionAnchor, lessonSummary, null);
     }
 
     public CourseResponse(String id, String stepId, String stepTitle, int order, String title, String summary,
@@ -82,18 +96,24 @@ public record CourseResponse(String id, String stepId, String stepTitle, int ord
 
     public CourseResponse withReadSections(List<Integer> read) {
         return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
-                duration, read, review, lastSection, lastSectionScroll, lastSectionAnchor, lessonSummary);
+                duration, read, review, lastSection, lastSectionScroll, lastSectionAnchor, lessonSummary, glossary);
     }
 
     public CourseResponse withReview(CourseReviews.Review value) {
         return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
-                duration, readSections, value, lastSection, lastSectionScroll, lastSectionAnchor, lessonSummary);
+                duration, readSections, value, lastSection, lastSectionScroll, lastSectionAnchor, lessonSummary, glossary);
+    }
+
+    /** Story #60 : termes du glossaire présents dans le cours (définition anglaise), mis en évidence par l'interface. */
+    public CourseResponse withGlossary(List<GlossaryResponse.Term> terms) {
+        return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
+                duration, readSections, review, lastSection, lastSectionScroll, lastSectionAnchor, lessonSummary, terms);
     }
 
     /** Résumé de la leçon (story #41). */
     public CourseResponse withLessonSummary(List<String> points) {
         return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
-                duration, readSections, review, lastSection, lastSectionScroll, lastSectionAnchor, points);
+                duration, readSections, review, lastSection, lastSectionScroll, lastSectionAnchor, points, glossary);
     }
 
     /** Position de lecture : retenue seulement si la section existe encore dans le cours. */
@@ -116,7 +136,7 @@ public record CourseResponse(String id, String stepId, String stepTitle, int ord
     public CourseResponse withPosition(Integer section, Integer scrollPercent, ReadingAnchor anchor) {
         Integer kept = section != null && sections.stream().anyMatch(s -> s.order() == section) ? section : null;
         return new CourseResponse(id, stepId, stepTitle, order, title, summary, durationMinutes, status, sections,
-                duration, readSections, review, kept, kept == null ? null : scrollPercent, anchor, lessonSummary);
+                duration, readSections, review, kept, kept == null ? null : scrollPercent, anchor, lessonSummary, glossary);
     }
 
     public CourseResponse(String id, String stepId, String stepTitle, int order, String title, String summary,

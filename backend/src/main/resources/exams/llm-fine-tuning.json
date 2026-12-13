@@ -241,6 +241,50 @@
       "correctOptionId": "false",
       "explanation": "Knowledge that changes often belongs in a RAG index, which can be updated at once; fine-tuning suits a stable style, format or task.",
       "section": 1
+    },
+    {
+      "id": "lora-share",
+      "prompt": "With `d = k = 4096` and rank `r = 8`, roughly what share of the parameters of the full matrix does LoRA train?",
+      "options": [
+        {
+          "id": "a",
+          "label": "About 0.39%"
+        },
+        {
+          "id": "b",
+          "label": "About 39%"
+        },
+        {
+          "id": "c",
+          "label": "About 3.9%"
+        },
+        {
+          "id": "d",
+          "label": "Exactly half of them, one half for each of the two small matrices"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "LoRA trains `r(d + k) = 65,536` values instead of `d * k`, about 16.8 million, which is about 0.39%.",
+      "section": 3
+    },
+    {
+      "id": "tf-imitates-errors",
+      "type": "TRUE_FALSE",
+      "prompt": "A fine-tuned model imitates the errors and tone of its training outputs as well as their good parts.",
+      "correctOptionId": "true",
+      "explanation": "The model learns to reproduce its training outputs exactly, so every flaw in the dataset turns into a flaw in the model.",
+      "section": 2
+    },
+    {
+      "id": "rag-instead",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which approach should you use instead of fine-tuning to keep a model informed about facts that change often?",
+      "acceptedAnswers": [
+        "RAG",
+        "retrieval-augmented generation"
+      ],
+      "explanation": "RAG fetches the latest documents at query time, so updating a fact only means re-indexing a document.",
+      "section": 1
     }
   ]
 }

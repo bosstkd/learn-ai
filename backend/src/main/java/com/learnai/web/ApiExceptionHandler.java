@@ -92,7 +92,9 @@ public class ApiExceptionHandler {
     @ExceptionHandler({InvalidPasswordException.class, InvalidExamAnswersException.class,
             InvalidPlacementAnswersException.class, InvalidRegistrationProofException.class,
             com.learnai.exam.InvalidExamQuestionException.class,
-            com.learnai.recall.InvalidRecallAnswerException.class})
+            com.learnai.recall.InvalidRecallAnswerException.class,
+            com.learnai.quiz.InvalidQuizAnswerException.class,
+            com.learnai.exercise.InvalidCodeSubmissionException.class})
     public ResponseEntity<ApiError> handleBadRequest(CodedException e) {
         return respond(HttpStatus.BAD_REQUEST, e);
     }
@@ -108,6 +110,14 @@ public class ApiExceptionHandler {
             com.learnai.auth.InvalidPasswordResetTokenException e) {
         return ResponseEntity.badRequest()
                 .body(ApiError.of(e).withFields(FieldErrors.of("token", ErrorCode.AUTH_RESET_TOKEN_INVALID)));
+    }
+
+    /** Story #146 : lien de désinscription des rappels invalide. */
+    @ExceptionHandler(com.learnai.reminder.InvalidUnsubscribeTokenException.class)
+    public ResponseEntity<ApiError> handleInvalidUnsubscribeToken(
+            com.learnai.reminder.InvalidUnsubscribeTokenException e) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(e).withFields(FieldErrors.of("token", ErrorCode.REVIEW_REMINDER_UNSUBSCRIBE_INVALID)));
     }
 
     /** Adresse publique des liens des emails refusée (story #96). */
@@ -180,7 +190,12 @@ public class ApiExceptionHandler {
             com.learnai.course.SectionNotFoundException.class, CourseNotFoundException.class,
             PlacementQuestionnaireNotFoundException.class, PlacementNotFoundException.class,
             com.learnai.flashcard.FlashcardNotFoundException.class,
-            com.learnai.recall.RecallQuestionNotFoundException.class})
+            com.learnai.flashcard.ReviewSessionNotFoundException.class,
+            com.learnai.recall.RecallQuestionNotFoundException.class,
+            com.learnai.glossary.GlossaryTermNotFoundException.class,
+            com.learnai.quiz.QuizQuestionNotFoundException.class, com.learnai.quiz.EmptyReviewQuizException.class,
+            com.learnai.quiz.WeeklyQuizLockedException.class,
+            com.learnai.exercise.CodeExerciseNotFoundException.class})
     public ResponseEntity<ApiError> handleNotFound(CodedException e) {
         return respond(HttpStatus.NOT_FOUND, e);
     }
@@ -190,7 +205,8 @@ public class ApiExceptionHandler {
     /** 409 : tirage d'examen, question de rappel, carte ou élément d'administration plus à jour. */
     @ExceptionHandler({com.learnai.exam.StaleExamException.class, com.learnai.exam.StaleExamEditException.class,
             com.learnai.flashcard.FlashcardNotDueException.class,
-            com.learnai.recall.StaleRecallQuestionException.class})
+            com.learnai.recall.StaleRecallQuestionException.class,
+            com.learnai.quiz.WeeklyQuizStaleException.class})
     public ResponseEntity<ApiError> handleConflict(CodedException e) {
         return respond(HttpStatus.CONFLICT, e);
     }
@@ -218,6 +234,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(e.status()).body(ApiError.of(e));
     }
 
+    /** Story #145 : glossaire en ligne : 400 (errors par champ) ou 409 (terme livré). */
+    @ExceptionHandler(com.learnai.glossary.GlossaryAdminException.class)
+    public ResponseEntity<ApiError> handleGlossaryAdmin(com.learnai.glossary.GlossaryAdminException e) {
+        return ResponseEntity.status(e.status()).body(ApiError.of(e));
+    }
+
     // ------------------------------------------------------------------ 429 / 503 + Retry-After
 
     /** 429 + Retry-After (secondes) : trop d'échecs de connexion consécutifs. */
@@ -236,6 +258,19 @@ public class ApiExceptionHandler {
     /** 503 : trop de comptes en attente de confirmation (story #96), quel que soit l'email. */
     @ExceptionHandler(com.learnai.auth.SignupsPausedException.class)
     public ResponseEntity<ApiError> handleSignupsPaused(com.learnai.auth.SignupsPausedException e) {
+        return retryLater(HttpStatus.SERVICE_UNAVAILABLE, e.getRetryAfter(), ApiError.of(e));
+    }
+
+    /** Story #61 : 429, exécution précédente du même apprenant pas encore finie. */
+    @ExceptionHandler(com.learnai.exercise.CodeRunInProgressException.class)
+    public ResponseEntity<ApiError> handleCodeRunInProgress(com.learnai.exercise.CodeRunInProgressException e) {
+        return retryLater(HttpStatus.TOO_MANY_REQUESTS, java.time.Duration.ofSeconds(2), ApiError.of(e));
+    }
+
+    /** Story #61 : 503 + Retry-After, bac à sable arrêté, sans réponse ou saturé. */
+    @ExceptionHandler(com.learnai.exercise.CodeSandboxUnavailableException.class)
+    public ResponseEntity<ApiError> handleCodeSandboxUnavailable(
+            com.learnai.exercise.CodeSandboxUnavailableException e) {
         return retryLater(HttpStatus.SERVICE_UNAVAILABLE, e.getRetryAfter(), ApiError.of(e));
     }
 

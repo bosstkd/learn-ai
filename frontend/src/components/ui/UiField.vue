@@ -6,6 +6,7 @@
   du champ et de son message d'erreur ; événement blur (validation à la sortie du champ).
   Story #124 : `options` [{value, label}] => liste déroulante (select) ; `spellcheck` transmis aussi à la zone de
   texte ; `code` => police à chasse fixe (JSON, Markdown collés tels quels) : plus aucun champ natif dans les écrans.
+  Story #61 : événement `keydown` de la zone de texte (éditeur de code : tabulation, indentation).
 -->
 <template>
   <div class="ui-field" :class="{ 'ui-field--error': !!error, 'ui-field--disabled': disabled }">
@@ -43,6 +44,7 @@
       :spellcheck="spellcheck === null ? undefined : String(spellcheck)"
       :data-test="testId || undefined"
       @input="emit('update:modelValue', $event.target.value)"
+      @keydown="emit('keydown', $event)"
       @blur="emit('blur', $event)"
     ></textarea>
     <input
@@ -95,7 +97,7 @@ const props = defineProps({
   /** Story #120 : data-test du champ (et `<testId>-error` du message d'erreur), pour les tests des écrans. */
   testId: { type: String, default: '' }
 })
-const emit = defineEmits(['update:modelValue', 'blur', 'change'])
+const emit = defineEmits(['update:modelValue', 'blur', 'change', 'keydown'])
 
 const generated = useId()
 const fieldId = computed(() => props.id || `ui-field-${generated}`)

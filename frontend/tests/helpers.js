@@ -55,6 +55,7 @@ export function sampleRoadmap(overrides = {}) {
     title: 'AI Engineer Roadmap',
     description: 'From Python to production AI.',
     progress: { validatedCourses: 2, totalCourses: 5, percent: 40 },
+    reviewQuizMinCourses: 2,
     steps: [
       {
         id: 'python', order: 1, title: 'Python', description: 'Learn Python.', status: 'VALIDATED',
@@ -213,6 +214,8 @@ export function sampleFlashcards(overrides = {}) {
     validatedCourses: 2,
     secondsPerCard: 25,
     secondsPerCardMeasured: false,
+    // Story #126 : séance ouverte par le serveur (durée mesurée côté serveur).
+    sessionId: 'session-1',
     newLaterCount: 0,
     newPerDay: 20,
     cards: [
@@ -296,6 +299,19 @@ export function sampleDashboard(overrides = {}) {
     modules: { validatedModules: 1, totalModules: 6, percent: 16 },
     primaryAction: { kind: 'REVIEW_FLASHCARDS', courseId: null, courseTitle: null, stepId: null, section: null, count: 4 },
     nextLesson: { kind: 'CONTINUE_COURSE', courseId: 'python-data-structures', courseTitle: 'Python data structures', stepId: 'python', section: 2, count: 0 },
+    weeklyQuiz: { state: 'LOCKED', weekStart: '2026-11-30', nextWeekStart: '2026-12-07', validatedModules: 1, minModules: 2, answered: 0, total: 0, scorePercent: null, modulesToReview: 0 },
+    // Story #63 : score moyen par module et temps de la semaine
+    moduleScores: [
+      { stepId: 'python', title: 'Python', status: 'IN_PROGRESS', validatedCourses: 2, totalCourses: 4, attempts: 3, passedAttempts: 2, averageScorePercent: 73 },
+      { stepId: 'mathematics', title: 'Mathematics', status: 'LOCKED', validatedCourses: 0, totalCourses: 4, attempts: 0, passedAttempts: 0, averageScorePercent: null }
+    ],
+    studyTime: {
+      weekStart: '2026-11-30',
+      weekEnd: '2026-12-06',
+      totalSeconds: 5400,
+      days: week.map((d, i) => ({ day: d.day, seconds: [0, 0, 0, 0, 1200, 600, 3600][i] })),
+      bySource: { READING: 3000, EXAM: 600, REVIEW: 1800 }
+    },
     ...overrides
   }
 }

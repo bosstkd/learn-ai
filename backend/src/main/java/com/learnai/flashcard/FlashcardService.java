@@ -43,12 +43,16 @@ public class FlashcardService {
     private final FlashcardStateBackups backups;
 
     private final LearningActivity activity;
+    private final ReviewSessions sessions;
+    private final GlossaryFlashcards glossary;
 
     public FlashcardService(FlashcardRepository cards, ReviewStateRepository states, FlashcardRoadmapState deck,
                             RoadmapService roadmaps, MongoTemplate mongo, Clock clock, LearnerTimeZones zones,
                             NewCardQuota quota, FlashcardStateBackups backups,
-                            LearningActivity activity) {
+                            LearningActivity activity, ReviewSessions sessions, GlossaryFlashcards glossary) {
+        this.glossary = glossary;
         this.activity = activity;
+        this.sessions = sessions;
         this.quota = quota;
         this.backups = backups;
         this.cards = cards;
@@ -91,6 +95,40 @@ public class FlashcardService {
                 deck.newPerDay(), DueFlashcards.TimeZoneView.of(zoneStatus));
     }
 
+    /** Story #132 : nombre maximal de cartes dont les textes sont relus en une requête. */
+    public static final int MAX_TEXTS = 200;
+
+    /**
+     * Story #132 : textes (recto, verso, explication, titre du cours) des cartes {@code ids} dans la langue de la
+     * requête, pour relire une séance commencée après un changement de langue SANS en ouvrir une nouvelle : rien
+     * n'est écrit (ni état SM-2, ni séance, ni quota, ni jour d'apprentissage) ; même identifiant dans toutes les
+     * langues. Seules les cartes en service des cours validés de la roadmap sont renvoyées (les autres sont
+     * ignorées) ; au plus {@link #MAX_TEXTS} identifiants distincts lus.
+     */
+    public CardTexts texts(String userId, String roadmapId, List<String> ids) {
+        String id = RoadmapService.roadmapIdOrDefault(roadmapId);
+        List<String> wanted = ids == null ? List.of()
+                : ids.stream().filter(s -> s != null && !s.isBlank()).distinct().limit(MAX_TEXTS).toList();
+        if (wanted.isEmpty()) {
+            return new CardTexts(id, List.of());
+        }
+        RoadmapResponse roadmap = roadmaps.progressOf(userId, id);
+        java.util.Set<String> validated = new java.util.HashSet<>(RoadmapService.validatedCourseIds(roadmap));
+        Map<String, Flashcard> found = new HashMap<>();
+        cards.findAllById(wanted).forEach(c -> found.put(c.id(), c));
+        // Story #60 : cartes du glossaire ajoutées par l'apprenant.
+        if (wanted.stream().anyMatch(w -> Flashcard.glossaryTermOf(w) != null)) {
+            glossary.cardsOf(userId).forEach(c -> found.put(c.id(), c));
+            validated.add(Flashcard.GLOSSARY_COURSE);
+        }
+        List<CardTexts.CardText> texts = wanted.stream().map(found::get)
+                .filter(c -> c != null && c.active() && validated.contains(c.courseId()))
+                .map(c -> new CardTexts.CardText(c.id(), c.courseId(), courseTitle(roadmap, c.courseId()),
+                        c.servedFront(), c.servedBack(), c.servedExplanation()))
+                .toList();
+        return new CardTexts(id, texts);
+    }
+
     public ReviewOutcome review(String userId, String cardId, String ratingValue) {
         return review(userId, cardId, ratingValue, null);
     }
@@ -112,9 +150,12 @@ public class FlashcardService {
     public ReviewOutcome review(String userId, String cardId, String ratingValue, String timeZone) {
         Rating rating = Rating.parse(ratingValue).orElseThrow(InvalidRatingException::new);
         LearnerTimeZones.parse(timeZone); // 400 avant toute lecture
-        Flashcard card = cards.findById(cardId).filter(Flashcard::active).orElseThrow(FlashcardNotFoundException::new);
-        RoadmapResponse roadmap = roadmaps.roadmapForCourse(userId, card.courseId());
-        if (!RoadmapService.validatedCourseIds(roadmap).contains(card.courseId())) {
+        // Story #60 : carte du glossaire = seulement si l'apprenant a ajouté le terme (aucun cours à valider).
+        boolean personal = Flashcard.glossaryTermOf(cardId) != null;
+        Flashcard card = (personal ? glossary.card(userId, cardId) : cards.findById(cardId))
+                .filter(Flashcard::active).orElseThrow(FlashcardNotFoundException::new);
+        RoadmapResponse roadmap = personal ? null : roadmaps.roadmapForCourse(userId, card.courseId());
+        if (!personal && !RoadmapService.validatedCourseIds(roadmap).contains(card.courseId())) {
             throw new FlashcardNotInDeckException();
         }
         Instant now = clock.instant();
@@ -151,6 +192,7 @@ public class FlashcardService {
         }
         backups.save(updated); // story #100 : copie de secours (déploiement progressif)
         activity.record(userId, ActivityKind.FLASHCARD_REVIEW, zone); // story #29 : jour d'apprentissage
+        sessions.countRating(userId, now); // story #126 : notes et durée des séances comptées par le serveur
         boolean repeatToday = updated.isRepeat(now);
         DueFlashcards.CardView again = repeatToday
                 ? DueFlashcards.CardView.of(card, updated, courseTitle(roadmap, card.courseId()), now) : null;
@@ -267,6 +309,9 @@ public class FlashcardService {
     }
 
     private static String courseTitle(RoadmapResponse roadmap, String courseId) {
+        if (roadmap == null) {
+            return null;
+        }
         return roadmap.steps().stream().flatMap(s -> s.courses().stream()).filter(c -> c.id().equals(courseId))
                 .map(RoadmapResponse.CourseView::title).findFirst().orElse(null);
     }

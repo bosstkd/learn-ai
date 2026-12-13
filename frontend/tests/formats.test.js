@@ -7,6 +7,7 @@ import {
 } from '../src/i18n'
 import { attemptsSummary, formatDateTime, formatDay, formatTime, weekdayLabel } from '../src/components/statuses'
 import '../src/examMessages'
+import '../src/dashboardMessages'
 
 // espace fine insécable (U+202F) d'Intl en français, avant « % » et entre les milliers
 const NNBSP = '\u202f'

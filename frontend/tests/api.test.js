@@ -112,3 +112,54 @@ describe('api client', () => {
     await expect(api.getCourse('nope')).rejects.toMatchObject({ status: 404, missingPrerequisites: [] })
   })
 })
+
+// Story #138 : un onglet DUPLIQUÉ reçoit une copie du sessionStorage : l'identifiant mémorisé n'est repris que
+// pour un rechargement, sinon l'onglet dupliqué partagerait l'identifiant de l'original.
+describe('tab identifier (story #138)', () => {
+  afterEach(() => {
+    sessionStorage.clear()
+    vi.restoreAllMocks()
+  })
+
+  it('reuses the remembered id only when the page is reloaded', () => {
+    expect(api.chooseViewId('tab-one-0001', 'reload', 'fresh-0000001')).toBe('tab-one-0001')
+    expect(api.chooseViewId('tab-one-0001', 'navigate', 'fresh-0000001')).toBe('fresh-0000001')
+    expect(api.chooseViewId('tab-one-0001', 'back_forward', 'fresh-0000001')).toBe('fresh-0000001')
+    expect(api.chooseViewId('tab-one-0001', null, 'fresh-0000001')).toBe('fresh-0000001')
+    expect(api.chooseViewId('bad id!', 'reload', 'fresh-0000001')).toBe('fresh-0000001')
+    expect(api.chooseViewId(null, 'reload', 'fresh-0000001')).toBe('fresh-0000001')
+  })
+
+  it('gives a duplicated tab its own id, keeps it for the whole page, and keeps it across a reload', async () => {
+    sessionStorage.setItem('learnai.viewId', 'original-tab-01') // copié de l'onglet d'origine
+    vi.resetModules()
+    const duplicate = await import('../src/services/api')
+    const id = duplicate.viewId()
+    expect(id).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+    expect(id).not.toBe('original-tab-01')
+    expect(duplicate.viewId()).toBe(id)
+    expect(sessionStorage.getItem('learnai.viewId')).toBe(id)
+
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type: 'reload' }])
+    vi.resetModules()
+    const reloaded = await import('../src/services/api')
+    expect(reloaded.navigationType()).toBe('reload')
+    expect(reloaded.viewId()).toBe(id)
+  })
+
+  it('sends the heartbeat of the shown section with the tab id', async () => {
+    const fetchMock = vi.fn().mockReturnValue(Promise.resolve(new Response(null, { status: 204 })))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await api.keepCourseView('python basics', 3)
+      const [url, options] = fetchMock.mock.calls[0]
+      expect(url).toBe('/api/courses/python%20basics/view')
+      expect(options.method).toBe('PUT')
+      expect(JSON.parse(options.body)).toEqual({ section: 3 })
+      expect(options.headers['X-View-Id']).toBe(api.viewId())
+      expect(api.VIEW_HEARTBEAT_MS).toBe(60_000)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

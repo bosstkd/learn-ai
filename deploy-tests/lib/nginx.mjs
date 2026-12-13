@@ -119,6 +119,12 @@ export const RULES = {
   include: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'include __FILE__;' },
   set_real_ip_from: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'set_real_ip_from 10.0.0.0/8;' },
   real_ip_header: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'real_ip_header X-Forwarded-For;' },
+  gzip: { contexts: ['http', 'server', 'location'], args: [1, 1], values: ['on', 'off'], example: 'gzip on;' },
+  gzip_vary: { contexts: ['http', 'server', 'location'], args: [1, 1], values: ['on', 'off'], example: 'gzip_vary on;' },
+  gzip_proxied: { contexts: ['http', 'server', 'location'], args: [1, 9], example: 'gzip_proxied any;' },
+  gzip_comp_level: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'gzip_comp_level 5;' },
+  gzip_min_length: { contexts: ['http', 'server', 'location'], args: [1, 1], example: 'gzip_min_length 1024;' },
+  gzip_types: { contexts: ['http', 'server', 'location'], args: [1, 20], example: 'gzip_types text/css application/json;' },
   real_ip_recursive: { contexts: ['http', 'server', 'location'], args: [1, 1], values: ['on', 'off'], example: 'real_ip_recursive on;' }
 }
 

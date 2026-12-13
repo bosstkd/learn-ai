@@ -69,7 +69,9 @@ function commonComposeChecks(file) {
   // story #115 : contexte = racine (bibliothèque prose-markdown + backend, .dockerignore en liste blanche)
   assert.equal(backend.build.context, '.')
   assert.equal(backend.build.dockerfile, 'backend/Dockerfile')
-  assert.equal(web.build.context, './frontend')
+  // story #155 : contexte racine aussi pour l'interface (tests de l'image qui lisent les cours du backend)
+  assert.equal(web.build.context, '.')
+  assert.equal(web.build.dockerfile, 'frontend/Dockerfile')
   assert.ok('BASE_HREF' in web.build.args)
   assert.ok('STYLEGUIDE' in web.build.args, 'page de référence /styleguide : choix explicite (story #119)')
   // Ordre de démarrage : mongo sain -> backend sain -> web.
@@ -82,6 +84,19 @@ function commonComposeChecks(file) {
   const rawEnv = environmentOf(raw.services.backend)
   assert.equal(rawEnv.JWT_SECRET, '${JWT_SECRET:-}')
   assert.equal(rawEnv.MAIL_PASSWORD, '${MAIL_PASSWORD:-}')
+  // Story #31 : accès MongoDB injecté par l'environnement, mêmes variables pour le serveur et le backend, sans
+  // valeur par défaut (vide = sans authentification) ; jamais de mot de passe écrit dans le fichier.
+  assert.equal(rawEnv.MONGODB_USERNAME, '${MONGODB_USERNAME:-}')
+  assert.equal(rawEnv.MONGODB_PASSWORD, '${MONGODB_PASSWORD:-}')
+  assert.equal(env.MONGODB_AUTH_DATABASE, 'admin')
+  const rawMongoEnv = environmentOf(raw.services.mongo)
+  assert.equal(rawMongoEnv.MONGO_INITDB_ROOT_USERNAME, '${MONGODB_USERNAME:-}')
+  assert.equal(rawMongoEnv.MONGO_INITDB_ROOT_PASSWORD, '${MONGODB_PASSWORD:-}')
+  const secured = compose(file, { MONGODB_USERNAME: 'learnai', MONGODB_PASSWORD: 'from-env' }).config.services
+  assert.equal(environmentOf(secured.mongo).MONGO_INITDB_ROOT_USERNAME, 'learnai')
+  assert.equal(environmentOf(secured.mongo).MONGO_INITDB_ROOT_PASSWORD, 'from-env')
+  assert.equal(environmentOf(secured.backend).MONGODB_USERNAME, 'learnai')
+  assert.equal(environmentOf(secured.backend).MONGODB_PASSWORD, 'from-env')
   for (const name of ['MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_ADDRESS', 'APP_PUBLIC_URL']) {
     assert.match(rawEnv[name], new RegExp(`^\\$\\{${name}:-`), `${name} transmis au backend et surchargeable`)
   }
@@ -233,12 +248,12 @@ describe('Dockerfiles multi-stage', () => {
       const froms = dockerfile.match(/^FROM /gm) ?? []
       assert.ok(froms.length >= 2, 'au moins deux étapes')
       assert.match(dockerfile, /^FROM \S+ AS build$/m)
-      assert.match(dockerfile, /COPY --from=build /)
+      assert.match(dockerfile, /COPY --from=(build|tested) /)
       assert.match(dockerfile, /^HEALTHCHECK /m)
-      // backend : contexte = racine du dépôt (story #115), .dockerignore racine en liste blanche
-      const ignore = read(dir === 'backend' ? '.dockerignore' : `${dir}/.dockerignore`)
-      if (dir === 'backend') assert.match(ignore, /^\*$/m)
-      else assert.match(ignore, /node_modules/)
+      // contexte = racine du dépôt (story #115 backend, #155 web), .dockerignore racine en liste blanche
+      const ignore = read('.dockerignore')
+      assert.match(ignore, /^\*$/m)
+      assert.match(ignore, /^frontend\/node_modules$/m)
     })
   }
 
@@ -248,9 +263,9 @@ describe('Dockerfiles multi-stage', () => {
 
   test("l'image web embarque la configuration Nginx, le script TLS et la surveillance du certificat", () => {
     const dockerfile = read('frontend/Dockerfile')
-    assert.match(dockerfile, /COPY nginx\/locations\.conf nginx\/http\.conf nginx\/https\.conf \/etc\/nginx\/learnai\//)
+    assert.match(dockerfile, /COPY frontend\/nginx\/locations\.conf frontend\/nginx\/http\.conf frontend\/nginx\/https\.conf \/etc\/nginx\/learnai\//)
     assert.match(dockerfile, /\/docker-entrypoint\.d\/40-learnai-site\.sh/)
-    assert.match(dockerfile, /COPY --chmod=755 nginx\/learnai-cert-watch\.sh \/usr\/local\/bin\/learnai-cert-watch\.sh/)
+    assert.match(dockerfile, /COPY --chmod=755 frontend\/nginx\/learnai-cert-watch\.sh \/usr\/local\/bin\/learnai-cert-watch\.sh/)
     assert.match(dockerfile, /apk add --no-cache openssl ca-certificates/)
     assert.match(dockerfile, /\/var\/www\/acme/)
     assert.match(dockerfile, /ARG BASE_HREF=\//)
@@ -364,7 +379,23 @@ describe('Nginx (gabarits)', () => {
     assert.deepEqual(args(location(server, '/'), 'try_files'), ['$uri', '$uri/', '/index.html'])
     assert.deepEqual(args(location(server, '/'), 'add_header'), ['Cache-Control', 'no-store'])
     assert.deepEqual(args(location(server, '/assets/'), 'expires'), ['1y'])
+    // story #149 : polices de la charte servies avec un cache immutable explicite
+    assert.deepEqual(args(location(server, '/assets/fonts/'), 'add_header'), ['Cache-Control', 'public, max-age=31536000, immutable'])
+    assert.deepEqual(args(location(server, '/assets/fonts/'), 'try_files'), ['$uri', '=404'])
     assert.deepEqual(args(location(server, '= /nginx-health'), 'return'), ['200', 'ok\n'])
+  })
+
+  test('compression gzip des fichiers statiques et des réponses de l\'API relayées (story #31)', () => {
+    for (const server of [serverOn(http, 8080), serverOn(https, 8443)]) {
+      assert.deepEqual(args(server, 'gzip'), ['on'])
+      assert.deepEqual(args(server, 'gzip_vary'), ['on'])
+      assert.deepEqual(args(server, 'gzip_proxied'), ['any'], 'réponses de /api (relayées) compressées aussi')
+      const types = args(server, 'gzip_types')
+      for (const type of ['text/css', 'application/javascript', 'application/json', 'image/svg+xml']) {
+        assert.ok(types.includes(type), `${type} non compressé`)
+      }
+      assert.ok(!types.some((t) => t.startsWith('image/png') || t.startsWith('font/')), 'formats déjà compressés')
+    }
   })
 
   test('mode HTTP : un seul serveur sur 8080 avec les emplacements communs, sans TLS', () => {

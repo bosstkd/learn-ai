@@ -27,8 +27,8 @@ import com.learnai.progress.CourseProgressRepository;
 import com.learnai.progress.LegacyProgressFormatRepair;
 import com.learnai.progress.ProgressService;
 import com.learnai.roadmap.ProgressStatus;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.time.Instant;
 import java.util.List;
@@ -38,24 +38,13 @@ import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-class PlacementIntegrationTest {
-
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
+class PlacementIntegrationTest extends SharedContextIntegrationTest {
 
     @Autowired
     private MockMvc mvc;

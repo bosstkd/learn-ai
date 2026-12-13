@@ -251,11 +251,16 @@ describe('AdminView', () => {
     fetchMock.mockReturnValueOnce(jsonResponse(200, {
       secondsPerCard: 18, measured: true, sessions: 21, learners: 5, cards: 410, medianSecondsPerCard: 17.5,
       p90SecondsPerCard: 31, targetSessions: 20, targetSessionsWithinTarget: 15, ignoredSessions: 2,
-      since: '2026-11-08T10:00:00Z'
+      since: '2026-11-08T10:00:00Z', thresholds: { minSessions: 20, minLearners: 5, maxSecondsPerCard: 300 },
+      suggestedMaxSecondsPerCard: 86.5
     }))
     await wrapper.get('[data-test="review-timing-load"]').trigger('click')
     await flushPromises()
     expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/review-timing')
+    // Story #126 : seuils configurés et plafond suggéré par les mesures.
+    expect(wrapper.get('[data-test="review-timing-thresholds"]').text())
+      .toContain('at least 20 proven sessions from 5 learners; sessions slower than 300 s per card are ignored.')
+    expect(wrapper.get('[data-test="review-timing-suggested-max"]').text()).toContain('86.5 s per card')
     expect(wrapper.get('[data-test="review-timing-budget"]').text()).toBe('Time budget per card shown to learners: 18 s.')
     expect(wrapper.get('[data-test="review-timing-source"]').text()).toBe('Measured on real sessions.')
     expect(wrapper.get('[data-test="review-timing-sample"]').text()).toContain('21 sessions by 5 learners, 410 cards rated')
@@ -275,6 +280,7 @@ describe('AdminView', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="review-timing-source"]').text()).toBe('Default hypothesis: not enough measured sessions yet.')
     expect(wrapper.find('[data-test="review-timing-median"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="review-timing-suggested-max"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="review-timing-no-target"]').text()).toBe('No measured session of at least 20 cards yet.')
 
     const again = await mountAdmin([])
@@ -282,6 +288,66 @@ describe('AdminView', () => {
     await again.wrapper.get('[data-test="review-timing-load"]').trigger('click')
     await flushPromises()
     expect(again.wrapper.find('[data-test="review-timing-error"]').exists()).toBe(true)
+  })
+
+  // --- Story #138 : seuils du calibrage confrontés aux mesures et revus en ligne ---
+
+  it('lets an administrator review the calibration rules against the measures, then go back to the configuration', async () => {
+    const configured = { minSessions: 20, minLearners: 5, maxSecondsPerCard: 300 }
+    const measures = {
+      secondsPerCard: 25, measured: false, sessions: 6, learners: 3, cards: 120, medianSecondsPerCard: 12,
+      p90SecondsPerCard: 20, targetSessions: 6, targetSessionsWithinTarget: 6, ignoredSessions: 1,
+      since: '2026-11-08T10:00:00Z', thresholds: configured, suggestedMaxSecondsPerCard: 86.5,
+      configuredThresholds: configured, thresholdsReview: null
+    }
+    const { wrapper } = await mountAdmin([])
+    fetchMock.mockReturnValueOnce(jsonResponse(200, measures))
+    await wrapper.get('[data-test="review-timing-load"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="review-timing-not-reviewed"]').text()).toContain('nobody has reviewed them yet')
+    expect(wrapper.find('[data-test="review-timing-reset"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="review-timing-min-sessions"]').element.value).toBe('20')
+    expect(wrapper.get('[data-test="review-timing-max-seconds"]').element.value).toBe('300')
+
+    await wrapper.get('[data-test="review-timing-min-sessions"]').setValue('6')
+    await wrapper.get('[data-test="review-timing-min-learners"]').setValue('3')
+    await wrapper.get('[data-test="review-timing-use-suggested"]').trigger('click')
+    expect(wrapper.get('[data-test="review-timing-max-seconds"]').element.value).toBe('87')
+    const revised = { minSessions: 6, minLearners: 3, maxSecondsPerCard: 87 }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, {
+      ...measures, measured: true, secondsPerCard: 12, thresholds: revised,
+      thresholdsReview: { reviewedBy: 'owner@example.com', reviewedAt: '2026-12-08T10:00:00Z', sessionsAtReview: 6, learnersAtReview: 3, suggestedMaxAtReview: 86.5 }
+    }))
+    await wrapper.get('[data-test="review-timing-form"]').trigger('submit')
+    await flushPromises()
+    const [url, options] = fetchMock.mock.calls[3]
+    expect(url).toBe('/api/admin/review-timing/thresholds')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual(revised)
+    expect(wrapper.get('[data-test="review-timing-saved"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="review-timing-reviewed"]').text())
+      .toContain('Rules reviewed by owner@example.com')
+    expect(wrapper.get('[data-test="review-timing-reviewed"]').text()).toContain('6 sessions from 3 learners')
+    expect(wrapper.find('[data-test="review-timing-not-reviewed"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="review-timing-budget"]').text()).toBe('Time budget per card shown to learners: 12 s.')
+    expect(wrapper.get('[data-test="review-timing-reset"]').text()).toContain('20 sessions, 5 learners, 300 s')
+
+    // Valeur refusée : message du champ.
+    fetchMock.mockReturnValueOnce(jsonResponse(400, {
+      code: 'FIELD_INVALID', message: 'Invalid request.', errors: { minSessions: 'Minimum sessions must be at least 1.' }
+    }))
+    await wrapper.get('[data-test="review-timing-min-sessions"]').setValue('0')
+    await wrapper.get('[data-test="review-timing-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="review-timing-min-sessions-error"]').text()).toContain('at least 1')
+    expect(wrapper.find('[data-test="review-timing-error"]').exists()).toBe(true)
+
+    fetchMock.mockReturnValueOnce(jsonResponse(200, measures))
+    await wrapper.get('[data-test="review-timing-reset"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls[5][1].method).toBe('DELETE')
+    expect(wrapper.get('[data-test="review-timing-not-reviewed"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="review-timing-min-sessions"]').element.value).toBe('20')
   })
 
   // --- Story #103 : relecture experte en ligne ---
@@ -317,6 +383,40 @@ describe('AdminView', () => {
     expect(url).toBe('/api/admin/reviews/items/recall/python-basics/s1-why')
     expect(JSON.parse(options.body)).toEqual({ sha256: 'c'.repeat(64), confirmed: true })
     expect(item.get('[data-test="review-item-confirmed"]').text()).toContain('Confirmed by admin@example.com')
+  })
+
+  // Story #121 : rappel créé ou modifié en ligne proposé à la relecture, export pour adopt-recall.
+  it('flags recall questions edited online and downloads the online recall edits for the files', async () => {
+    const { wrapper } = await mountAdmin([])
+    const recall = { kind: 'recall', courseId: 'python-basics', questionId: 's1-new', sha256: 'd'.repeat(64), prompt: 'Created online.', answer: 'true', explanation: 'Online.', section: 1, sectionTitle: 'Running Python', confirmation: null, options: null, online: true }
+    const shipped = { ...recall, questionId: 's1-old', online: false }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { pending: 2, confirmedOnline: 0, items: [recall, shipped], onlineRecall: 1 }))
+    await wrapper.get('[data-test="expert-review-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="review-item-recall-python-basics-s1-new"]').get('[data-test="review-item-online"]').text())
+      .toContain('not in the delivered recall file yet')
+    expect(wrapper.get('[data-test="review-item-recall-python-basics-s1-old"]').find('[data-test="review-item-online"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="expert-review-adopt-hint"]').text()).toContain('course-review.py adopt-recall --edits recall-edits.json')
+
+    const created = []
+    vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn((blob) => { created.push(blob); return 'blob:x' }), revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const edits = { fileName: 'recall-edits.json', format: 'learnai-recall-edits/1', edits: [{ courseId: 'python-basics', fingerprint: 'f'.repeat(64), fileFingerprint: 'e'.repeat(64), updatedAt: '2026-12-08T10:00:00Z', base: [], edited: [] }] }
+    fetchMock.mockReturnValueOnce(jsonResponse(200, edits))
+    await wrapper.get('[data-test="expert-review-recall-edits"]').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/admin/recall/edits')
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(await created[0].text())).toEqual(edits)
+    expect(wrapper.get('[data-test="expert-review-recall-edits-count"]').text()).toBe('1 course has online recall edits to report into its file.')
+
+    // rien à reporter : aucun fichier téléchargé
+    fetchMock.mockReturnValueOnce(jsonResponse(200, { ...edits, edits: [] }))
+    await wrapper.get('[data-test="expert-review-recall-edits"]').trigger('click')
+    await flushPromises()
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-test="expert-review-recall-edits-count"]').text()).toBe('0 courses have online recall edits to report into their files.')
+    click.mockRestore()
   })
 
   it('lets the expert confirm items one by one and download the ticked sheet', async () => {

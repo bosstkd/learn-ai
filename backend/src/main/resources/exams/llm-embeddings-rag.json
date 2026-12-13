@@ -240,6 +240,51 @@
       "correctOptionId": "false",
       "explanation": "RAG leaves the model unchanged: it retrieves relevant chunks at question time and adds them to the prompt.",
       "section": 3
+    },
+    {
+      "id": "answer-quality",
+      "prompt": "Which qualities are used to evaluate the answers of a RAG system, as opposed to its retrieval?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Faithfulness and relevance"
+        },
+        {
+          "id": "b",
+          "label": "Recall@k only"
+        },
+        {
+          "id": "c",
+          "label": "The number of chunks stored in the vector index"
+        },
+        {
+          "id": "d",
+          "label": "The size of the model"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Faithfulness checks that the answer sticks to the retrieved context, and relevance checks that it addresses the question.",
+      "section": 4
+    },
+    {
+      "id": "tf-hnsw-exact",
+      "type": "TRUE_FALSE",
+      "prompt": "An HNSW index guarantees the exact k nearest neighbours of every query.",
+      "correctOptionId": "false",
+      "explanation": "HNSW is an approximate index: it gives up a little recall in exchange for a large speed-up.",
+      "section": 2
+    },
+    {
+      "id": "citations",
+      "type": "SHORT_ANSWER",
+      "prompt": "What does a RAG prompt ask the model to add to its answer so that each claim can be traced back to a retrieved chunk?",
+      "acceptedAnswers": [
+        "citations",
+        "citation",
+        "references"
+      ],
+      "explanation": "Citations let users check the source of each statement and make hallucinations easier to spot.",
+      "section": 3
     }
   ]
 }

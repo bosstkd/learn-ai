@@ -1,0 +1,86 @@
+# Story #129 : glossaire des termes techniques de l'IA (français = anglais), contrôlé dans chaque leçon française
+# (i18n/fr/courses/*.md) par com.learnai.i18n.TechnicalTerms : la PREMIÈRE occurrence du terme français dans le
+# corps de la leçon (hors titres, blocs et extraits de code, résumé de leçon) est suivie du terme anglais entre
+# parenthèses, « réseau de neurones (neural network) » ; les suivantes, jamais.
+# Format : formes françaises séparées par | = formes anglaises séparées par | (pluriel régulier en s/x accepté).
+# Un terme identique dans les deux langues (module, instance, script…) n'a pas sa place ici.
+# Story #139 : la règle vaut AUSSI, dans sa leçon, pour tout terme annoté en gras par le traducteur
+# « **terme (english term)** » dont le terme anglais figure dans la leçon anglaise (récolte automatique) : ce
+# glossaire ne liste que les termes à vérifier dans TOUTES les leçons. Une ligne « !français = anglais » exclut une
+# annotation de la récolte (mot courant employé ailleurs dans la leçon dans un autre sens).
+# Story #141 : « **terme** (english) » est aussi récolté ; une annotation SANS gras d'un terme absent de ce glossaire
+# est refusée (l'étendue du terme français doit être marquée) ; un terme annoté en gras dans au moins 2 leçons vaut
+# dans TOUTE leçon dont la leçon anglaise emploie le terme anglais (à forme française différente, celle de la leçon
+# l'emporte).
+# Story #143 : si une leçon emploie un terme partagé dans un AUTRE sens, « !<id du cours>: français = anglais »
+# retire ce terme de CETTE leçon seulement (le message d'erreur donne la ligne exacte) ; exclusion inutile = refusée.
+# Story #154 : l'heuristique de sens (contexte des mots) ne décide plus seule : quand elle présume un autre sens, la
+# décision est écrite ici, « !<id>: … » (autre sens) ou « =<id>: français = anglais » (même sens : terme imposé).
+# Décisions relues : « sampling parameters » = réglages de génération (pas les paramètres appris) ; « feature
+# scaling » = mise à l'échelle des variables (pas le passage à l'échelle d'un modèle ou d'un service).
+!llm-how-llms-work: paramètres = parameters
+!ml-regression-classification: mise à l'échelle|passage à l'échelle = scaling
+!ml-unsupervised: mise à l'échelle|passage à l'échelle = scaling
+!statistique = statistic
+!enregistrée = registered
+apprentissage automatique = machine learning
+apprentissage profond = deep learning
+apprentissage supervisé = supervised learning
+apprentissage non supervisé = unsupervised learning
+attribut = attribute
+bibliothèque = library|libraries
+classe = class|classes
+constructeur = constructor
+descente de gradient = gradient descent
+environnement virtuel|environnements virtuels = virtual environment
+époque = epoch
+fonction d'activation|fonctions d'activation = activation function
+héritage = inheritance
+jeton = token
+méthode = method
+modèle = model
+objet = object
+paquet = package
+plongement = embedding
+réseau de neurones|réseaux de neurones = neural network
+rétropropagation = backpropagation
+surapprentissage = overfitting
+sous-apprentissage = underfitting
+taux d'apprentissage = learning rate
+affinage = fine-tuning
+analyse en composantes principales = principal component analysis
+arbre de décision|arbres de décision = decision tree
+auto-attention = self-attention
+base de données vectorielle|bases de données vectorielles = vector database
+conteneur = container
+décodeur = decoder
+dérive des données = data drift
+dérivée = derivative
+écart type|écarts types = standard deviation
+encodeur = encoder
+fenêtre de contexte = context window
+fonction de perte|fonctions de perte = loss function
+forêt aléatoire|forêts aléatoires = random forest
+génération augmentée par récupération = retrieval-augmented generation
+hyperparamètre = hyperparameter
+inférence = inference
+intégration continue = continuous integration
+intervalle de confiance|intervalles de confiance = confidence interval
+jeu d'entraînement|jeux d'entraînement = training set
+jeu de test|jeux de test = test set
+jeu de validation|jeux de validation = validation set
+loi normale = normal distribution
+matrice de confusion|matrices de confusion = confusion matrix
+mécanisme d'attention|mécanismes d'attention = attention mechanism
+partitionnement = clustering
+point de terminaison|points de terminaison = endpoint
+produit scalaire|produits scalaires = dot product
+réduction de dimension = dimensionality reduction
+régression linéaire = linear regression
+régression logistique = logistic regression
+régularisation = regularisation|regularization
+similarité cosinus = cosine similarity
+suivi des expériences = experiment tracking
+tenseur = tensor
+valeur propre|valeurs propres = eigenvalue
+vraisemblance = likelihood

@@ -9,7 +9,7 @@ export const LIMITS = { courseViewGzipKb: 72, entryGzipKb: 100 }
 // Story #125 : TOUTES les pages sont chargées à la demande, y compris le tableau de bord (page d'accueil) : le
 // bundle d'entrée ne contient que la coque (App, routeur, stores, i18n, composants de base).
 export const LAZY_PAGES = ['DashboardView', 'RoadmapView', 'LoginView', 'RegisterView', 'CourseView', 'ExamView',
-  'FlashcardReviewView', 'ProfileView']
+  'FlashcardReviewView', 'ReviewQuizView', 'WeeklyQuizView', 'GlossaryView', 'ProfileView', 'UnsubscribeView']
 
 // Composants de base dont le CSS doit rester dans l'entrée, AVANT les feuilles d'écran (src/style.css) : chargé plus
 // tard avec une page, il écraserait les règles d'écran de même spécificité (ex. marges de .auth-card).
@@ -53,4 +53,66 @@ export function staticClosure(start, files, read) {
     }
   }
   return [...seen]
+}
+
+/**
+ * Story #138 : début (64 caractères) de la table de décodage des entités HTML du paquet « entities » (source du
+ * fichier generated/decode-data-html.js) ; null si introuvable. markdown-it utilise src/domEntities.js à la place
+ * (frontend/domEntities.mjs) : ce marqueur ne doit plus apparaître dans la page de cours (~13 kB gzip gagnés).
+ */
+export function entitiesTableMarker(generatedSource) {
+  const m = /decodeTrieDict\(\s*"((?:[^"\\]|\\.){64})/.exec(generatedSource ?? '')
+  return m ? m[1] : null
+}
+
+// Story #149 : budgets de la charte v2, contrôlés par check-bundle.mjs (CI + devpilot-verify) :
+// - feuille de style PRINCIPALE (index-*.css du build) <= 60 Ko compressés (gzip) ;
+// - polices de la charte (dist/assets/fonts/*.woff2, deux familles au plus) <= 120 Ko au total.
+export const CSS_BUDGET_GZIP_KB = 60
+export const FONT_BUDGET_BYTES = 120 * 1024
+/** Dossier des polices de la charte dans le build (vite.config.js assetFileNames ; Nginx : cache immutable). */
+export const FONTS_DIR = 'assets/fonts'
+
+/** Polices de la charte du build (pur : noms de fichiers relatifs à dist/assets/fonts). */
+export function charterFonts(fontFiles) {
+  return fontFiles.filter((f) => f.endsWith('.woff2'))
+}
+
+/** Constat sur les polices (pur) : {error} | {}. `sizes` = {fichier: octets}. */
+export function fontBudget(sizes) {
+  const files = Object.keys(sizes)
+  const total = Object.values(sizes).reduce((sum, n) => sum + n, 0)
+  if (!files.length) return { error: `no charter font in dist/${FONTS_DIR}`, total }
+  const families = new Set(files.map((f) => f.replace(/-latin-.*$/, '')))
+  if (families.size > 2) return { error: `${families.size} font families (max 2): ${[...families].join(', ')}`, total }
+  if (total > FONT_BUDGET_BYTES) return { error: `fonts weigh ${(total / 1024).toFixed(1)} kB (max ${FONT_BUDGET_BYTES / 1024})`, total }
+  return { total }
+}
+
+/** Adresses EXTERNES chargées par un texte CSS/HTML (pur) : url(//…), url(http…), @import distant, <link>/<script> distants. */
+export function externalUrls(text) {
+  const found = []
+  for (const m of String(text).matchAll(/url\(\s*['"]?((?:https?:)?\/\/[^'")\s]+)/gi)) found.push(m[1])
+  for (const m of String(text).matchAll(/<(?:link|script|img)\b[^>]*\b(?:href|src)=["']((?:https?:)?\/\/[^"']+)/gi)) found.push(m[1])
+  for (const m of String(text).matchAll(/@import\s+["']((?:https?:)?\/\/[^"']+)/gi)) found.push(m[1])
+  return found
+}
+
+/**
+ * Script anti-flash (pur : source de dist/index.html) : il doit être en ligne, dans <head>, AVANT toute feuille de
+ * style et tout script module. Renvoie la liste des problèmes (vide = conforme).
+ */
+export function themeBootProblems(html) {
+  const problems = []
+  const boot = /<script data-theme-boot>([\s\S]*?)<\/script>/.exec(html)
+  if (!boot) return ['inline theme script (data-theme-boot) missing from index.html']
+  const at = boot.index
+  const head = html.indexOf('</head>')
+  if (head < 0 || at > head) problems.push('theme script is not in <head>')
+  const firstStyle = html.search(/<link[^>]+rel=["']stylesheet|<style\b/)
+  if (firstStyle >= 0 && firstStyle < at) problems.push('a stylesheet is loaded before the theme script')
+  const firstModule = html.search(/<script[^>]+type=["']module/)
+  if (firstModule >= 0 && firstModule < at) problems.push('a module script runs before the theme script')
+  if (!boot[1].includes("setAttribute('data-theme'")) problems.push('theme script does not set data-theme')
+  return problems
 }

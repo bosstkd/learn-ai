@@ -42,9 +42,22 @@ public class AuthoredFlashcards {
     }
 
     private final Map<String, Deck> decks;
+    /** Story #128 : cartes françaises par cours puis identifiant de carte. */
+    private final Map<String, Map<String, Card>> french;
 
     public AuthoredFlashcards(ObjectMapper objectMapper, ResourcePatternResolver resolver, ExamCatalog exams,
-                              @Value("${app.flashcards.pattern:classpath*:flashcards/*.json}") String pattern)
+                              String pattern) throws IOException {
+        this(objectMapper, resolver, exams, pattern, com.learnai.i18n.ContentTranslations.none());
+    }
+
+    /**
+     * {@code translations} (story #128) : fichiers {@code i18n/fr/flashcards/<courseId>.json} (même format) ;
+     * cartes différentes de l'anglais (identifiant inconnu ou absent) => démarrage refusé, textes absents signalés.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthoredFlashcards(ObjectMapper objectMapper, ResourcePatternResolver resolver, ExamCatalog exams,
+                              @Value("${app.flashcards.pattern:classpath*:flashcards/*.json}") String pattern,
+                              com.learnai.i18n.ContentTranslations translations)
             throws IOException {
         Map<String, Deck> read = new TreeMap<>();
         for (Resource resource : resolver.getResources(pattern)) {
@@ -58,6 +71,50 @@ public class AuthoredFlashcards {
             read.put(courseId, deck);
         }
         this.decks = Collections.unmodifiableMap(read);
+        Map<String, Map<String, Card>> fr = new TreeMap<>();
+        List<String> errors = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        translations.files("flashcards", "json").forEach((courseId, resource) -> {
+            Deck english = read.get(courseId);
+            Deck deck = read(objectMapper, resource);
+            com.learnai.i18n.TranslationConsistency.Report report = compare(courseId, english, deck);
+            errors.addAll(report.errors());
+            missing.addAll(report.missing());
+            Map<String, Card> byId = new java.util.HashMap<>();
+            if (deck.cards() != null) {
+                deck.cards().forEach(c -> byId.put(c.id(), c));
+            }
+            fr.put(courseId, byId);
+        });
+        new com.learnai.i18n.TranslationConsistency.Report(errors, missing).requireConsistent();
+        if (!missing.isEmpty()) {
+            org.slf4j.LoggerFactory.getLogger(AuthoredFlashcards.class)
+                    .warn("Authored flashcards: {} French text(s) missing (English served): {}", missing.size(), missing);
+        }
+        this.french = Collections.unmodifiableMap(fr);
+    }
+
+    /** Contrôle d'un paquet français contre l'anglais (pur, story #128). */
+    static com.learnai.i18n.TranslationConsistency.Report compare(String courseId, Deck english, Deck french) {
+        String scope = "flashcards:" + courseId;
+        if (english == null) {
+            return new com.learnai.i18n.TranslationConsistency.Report(
+                    List.of(scope + ": no English flashcards for this French file"), List.of());
+        }
+        List<com.learnai.i18n.TranslationConsistency.QuestionShape> en = english.cards().stream()
+                .map(c -> shape(c)).toList();
+        List<com.learnai.i18n.TranslationConsistency.QuestionShape> fr = french == null || french.cards() == null
+                ? List.of() : french.cards().stream().filter(java.util.Objects::nonNull).map(c -> shape(c)).toList();
+        return com.learnai.i18n.TranslationConsistency.questions(scope, en, fr);
+    }
+
+    private static com.learnai.i18n.TranslationConsistency.QuestionShape shape(Card c) {
+        Map<String, String> texts = new java.util.LinkedHashMap<>();
+        texts.put("front", c.front());
+        texts.put("back", c.back());
+        texts.put("explanation", c.explanation());
+        return new com.learnai.i18n.TranslationConsistency.QuestionShape(c.id(), null, List.of(), null, false,
+                List.of(), texts);
     }
 
     private static Deck read(ObjectMapper objectMapper, Resource resource) {
@@ -105,9 +162,16 @@ public class AuthoredFlashcards {
         }
         List<Flashcard> cards = new ArrayList<>();
         int position = firstPosition;
+        Map<String, Card> fr = french.getOrDefault(courseId, Map.of());
         for (Card card : deck.cards()) {
+            Card f = fr.get(card.id());
             cards.add(new Flashcard(Flashcard.authoredIdOf(courseId, card.id()), courseId, null, position++,
-                    card.front().trim(), card.back().trim(), card.explanation()));
+                    com.learnai.i18n.LocalizedText.of(card.front().trim(), f == null || f.front() == null ? null
+                            : f.front().trim()),
+                    com.learnai.i18n.LocalizedText.of(card.back().trim(), f == null || f.back() == null ? null
+                            : f.back().trim()),
+                    com.learnai.i18n.LocalizedText.of(card.explanation(), f == null ? null : f.explanation()),
+                    null));
         }
         return cards;
     }

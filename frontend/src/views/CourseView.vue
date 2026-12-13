@@ -22,12 +22,14 @@
 
     <template v-else-if="course">
       <header class="course-header" data-test="course-header">
-        <p class="course-step" lang="en">{{ course.stepTitle }}</p>
+        <p class="course-step" :lang="contentLang(course.localization, `step:${course.stepId}.title`)">{{ course.stepTitle }}</p>
         <div class="course-title-row">
-          <h1 data-test="course-heading" lang="en">{{ course.title }}</h1>
-          <EnglishContentBadge />
+          <h1 class="ui-gradient-title" data-test="course-heading" :lang="contentLang(course.localization, `course:${course.id}.title`)">{{ course.title }}</h1>
+          <EnglishContentBadge :localization="course.localization" :scope="[`course:${course.id}`]" />
         </div>
-        <p class="course-summary-text" lang="en">{{ course.summary }}</p>
+        <p class="course-summary-text" :lang="contentLang(course.localization, `course:${course.id}.summary`)">{{ course.summary }}</p>
+        <!-- Story #129 : mention de repli À L'ENDROIT du bloc servi en anglais (titre, résumé, section, points…). -->
+        <ContentFallbackNotice :localization="course.localization" :field="[`course:${course.id}.title`, `course:${course.id}.summary`]" />
         <p class="course-facts">
           <!-- Durée = lecture + pratique (contenu) + examen : la même que dans la roadmap, détaillée ici. -->
           <span v-if="course.durationMinutes > 0" data-test="course-duration">⏱ {{ t('course.duration', { duration: formatDuration(course.durationMinutes) }) }}<span
@@ -42,9 +44,7 @@
       <!-- Relecture éditoriale de la version actuelle : signalée tant qu'un expert humain ne l'a pas relue. -->
       <p v-if="reviewNotice" class="course-notice course-review-notice" role="note" data-test="course-review-notice">{{ reviewNotice }}</p>
 
-      <p v-if="!sections.length" class="course-notice" data-test="course-empty">
-        {{ t('course.empty') }}
-      </p>
+      <EmptyState v-if="!sections.length" test-id="course-empty">{{ t('course.empty') }}</EmptyState>
 
       <!-- Position de lecture restaurée (story #55) : le cours rouvert sans ?section reprend à la dernière section. -->
       <p v-if="resumed" class="course-notice course-resumed" role="status" data-test="course-resumed">
@@ -67,7 +67,7 @@
                 :data-test="`toc-${s.order}`"
                 @click="goTo(i)"
               >
-                <span class="toc-title" lang="en">{{ s.title }}</span>
+                <span class="toc-title" :lang="contentLang(course.localization, `course:${course.id}.section:${s.order}.title`)">{{ s.title }}</span>
                 <span class="toc-time">{{ t('duration.minutes', { minutes: s.readingMinutes }) }}<span
                   v-if="readSet.has(s.order)" class="toc-read" :data-test="`toc-read-${s.order}`"> · {{ t('course.sectionRead') }}</span></span>
               </button>
@@ -80,12 +80,16 @@
           <div class="section-progress" aria-hidden="true">
             <div class="section-progress-fill" :style="{ width: `${((index + 1) * 100) / sections.length}%` }"></div>
           </div>
-          <h2 :id="`section-title-${current.order}`" data-test="section-title" lang="en">{{ current.title }}</h2>
+          <h2 :id="`section-title-${current.order}`" data-test="section-title" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.title`)">{{ current.title }}</h2>
           <!-- Story #43 : quiz de rappel commencé => section masquée (réponse de mémoire) jusqu'à la dernière réponse. -->
           <p v-if="recallClosedBook" class="course-notice" role="status" data-test="section-hidden">{{ t('course.sectionHidden') }}</p>
           <template v-else>
-            <MarkdownContent :source="current.markdown" @rendered="restoreScroll" />
-            <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" />
+            <ContentFallbackNotice :localization="course.localization" :field="[`course:${course.id}.section:${current.order}.title`, `course:${course.id}.section:${current.order}.markdown`]" />
+            <!-- Story #60 : termes du glossaire mis en évidence (survol, focus ou tap => infobulle GlossaryTooltip). -->
+            <div ref="contentEl" v-glossary="course.glossary ?? []" class="course-glossary-scope" data-test="course-glossary-scope">
+              <MarkdownContent :source="current.markdown" :lang="contentLang(course.localization, `course:${course.id}.section:${current.order}.markdown`)" @rendered="onRendered" />
+              <KeyTakeaways :points="current.keyTakeaways ?? []" :heading-id="`takeaways-${current.order}`" :localization="course.localization" :field="`course:${course.id}.section:${current.order}.keyTakeaways`" />
+            </div>
           </template>
           <!-- Mini-quiz de rappel (story #56/#28), après les points clés et avant de passer à la section suivante. -->
           <SectionRecall
@@ -100,7 +104,7 @@
           <div v-if="isLast && !recallClosedBook" class="course-end" data-test="course-end">
             <p>{{ t('course.end') }}</p>
             <!-- Story #41 : résumé de la leçon, affiché avant l'accès à l'examen. -->
-            <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-end" intro />
+            <LessonSummary :points="course.lessonSummary ?? []" heading-id="lesson-summary-end" intro :localization="course.localization" :field="`course:${course.id}.lessonSummary`" />
             <p v-if="hasTakeaways">
               <RouterLink :to="takeawaysRoute" data-test="review-takeaways">{{ t('course.reviewTakeaways') }} →</RouterLink>
             </p>
@@ -124,23 +128,31 @@
           <p v-else-if="recallBlocked && recallPending" class="course-hint recall-required" role="alert" data-test="recall-required">{{ t('recall.required') }}</p>
         </article>
       </div>
+      <GlossaryTooltip />
     </template>
   </section>
 </template>
 
 <script setup>
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownContent from '../components/MarkdownContent.vue'
 import KeyTakeaways from '../components/KeyTakeaways.vue'
 import LessonSummary from '../components/LessonSummary.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
+import ContentFallbackNotice from '../components/ContentFallbackNotice.vue'
+import { contentLang, watchContentLanguage } from '../contentLanguage'
 import SectionRecall from '../components/SectionRecall.vue'
+import GlossaryTooltip from '../components/GlossaryTooltip.vue'
+import { vGlossary } from '../directives/glossary'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import * as api from '../services/api'
+import { createStudyTimer } from '../studyTimer'
+import { reportReadingTime } from '../studyTimeReporter'
 import { useRoadmapStore } from '../stores/roadmap'
-import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways, readingAnchor, anchorScrollY } from '../components/statuses'
+import { correctionRoute, durationBreakdown, formatDuration, isEmptyStepPrerequisite, prerequisiteKey, prerequisiteLabel, sectionEndReached, sectionScrollPercent, sectionScrollY, sectionsWithTakeaways, readingAnchor, anchorScrollY } from '../components/statuses'
 import { t, tn } from '../i18n'
 import '../learningMessages'
 
@@ -154,6 +166,7 @@ const course = ref(null)
 const loading = ref(false)
 const error = ref(null)
 const sectionEl = ref(null)
+const contentEl = ref(null)
 const recallEl = ref(null)
 // Question de rappel de la section (story #56) : tant qu'elle attend une première réponse, « Next » la montre au
 // lieu de changer de section (le sommaire reste libre).
@@ -255,21 +268,26 @@ async function markStarted(courseId) {
 // Chaque section affichée est enregistrée (story #25) : dernière section ouverte (bouton « Continue » de la
 // roadmap) et section lue. Un cours disponible devient alors commencé : la roadmap est rechargée. Un échec
 // n'empêche pas la lecture (nouvel envoi au prochain changement de section ; 401 : géré par le client API).
-async function saveSection(courseId, order, scroll = null, anchor = null) {
+async function saveSection(courseId, order, scroll = null, anchor = null, reachedEnd = false) {
   try {
-    const result = await api.saveCourseProgress(courseId, order, scroll, anchor)
-    if (course.value?.id !== courseId) return
+    const result = await api.saveCourseProgress(courseId, order, scroll, anchor, reachedEnd)
+    if (course.value?.id !== courseId) return null
     readSet.value = Array.isArray(result?.readSections)
       ? new Set(result.readSections)
       : new Set([...readSet.value, order])
     if (result?.status) course.value = { ...course.value, status: result.status }
     if (result?.started) await roadmap.load()
+    return result ?? null
   } catch {
     // position non enregistrée : sans effet sur l'affichage
+    return null
   }
 }
 
-watch(() => route.params.courseId, (id) => id && load(), { immediate: true })
+watch(() => route.params.courseId, (id, previous) => {
+  if (previous && previous !== id) leaveView(previous)
+  if (id) load()
+}, { immediate: true })
 watch(() => [course.value?.id, current.value?.order], ([courseId, order], previous) => {
   if (!courseId || order === undefined) return
   if (previous && previous[0] === courseId && previous[1] === order) return
@@ -280,6 +298,35 @@ watch(() => [course.value?.id, current.value?.order], ([courseId, order], previo
   lastSentScroll = positionKey(restore?.percent ?? 0, restore?.anchor ?? null)
   saveSection(courseId, order, restore ? restore.percent : null, restore?.anchor ?? null)
 })
+
+// --- Story #129 : langue changée au milieu d'une leçon => texte rechargé dans la nouvelle langue, MÊME section et
+// même endroit de la section (ancre de lecture), sans retour au début, sans écran de chargement ni nouvel
+// enregistrement de progression (la section affichée ne change pas). Échec : le texte actuel reste affiché.
+let languageReload = 0
+async function reloadForLanguage() {
+  const previous = course.value
+  if (!previous || loading.value) return
+  const ticket = ++languageReload
+  const order = current.value?.order
+  const markdown = current.value?.markdown
+  const position = recallClosedBook.value ? null : { percent: currentScrollPercent() ?? 0, anchor: currentAnchor() }
+  try {
+    const fresh = await api.getCourse(previous.id)
+    if (ticket !== languageReload || course.value?.id !== previous.id) return
+    // Sans ?section, la section affichée reste celle-ci (même si la position enregistrée n'a pas suivi).
+    const lastSection = requestedIndex.value === null && order !== undefined ? order : fresh.lastSection
+    readSet.value = new Set([...readSet.value, ...(fresh.readSections ?? [])])
+    const freshSection = (fresh.sections ?? []).find((s) => s.order === order)
+    // Le contenu change de hauteur : retour au même bloc une fois le nouveau texte rendu (rendered).
+    pendingRestore.value = position && freshSection && freshSection.markdown !== markdown
+      ? { order, percent: position.percent, anchor: position.anchor, silent: true }
+      : null
+    course.value = { ...fresh, lastSection }
+  } catch {
+    // texte précédent conservé (401 : géré par le client API)
+  }
+}
+watchContentLanguage(reloadForLanguage)
 
 // --- Story #110 : défilement DANS la section, enregistré et restauré ---
 const pendingRestore = ref(null)
@@ -333,7 +380,64 @@ function saveScroll() {
   saveSection(courseId, order, percent, anchor)
 }
 
+// Story #156 : section TERMINÉE (série) quand la fin de son contenu (dernier point clé) est visible, une fois par
+// section et par affichage du cours ; jamais pendant le rappel « livre fermé » (contenu masqué).
+const endsSent = new Set()
+// Story #161 : le serveur ne termine la section qu'avec assez de temps de lecture ACTIF crédité sur elle. Le temps
+// accumulé est donc déclaré (et attendu) AVANT la fin vue ; fin vue trop tôt (défilement rapide) => renvoyée après
+// le temps manquant (`completionAvailableInSeconds`), seulement si de la lecture active a eu lieu entre-temps.
+let lastReadingReport = Promise.resolve()
+let readSinceEndAttempt = 0
+let endRetryTimer = null
+function cancelEndRetry() {
+  clearTimeout(endRetryTimer)
+  endRetryTimer = null
+}
+async function sendSectionEnd(courseId, order, percent, anchor) {
+  studyTimer.flush()
+  readSinceEndAttempt = 0
+  await lastReadingReport
+  const result = await saveSection(courseId, order, percent, anchor, true)
+  const wait = result?.completionAvailableInSeconds
+  if (result?.sectionCompleted === false && Number.isInteger(wait) && wait > 0) scheduleEndRetry(courseId, order, wait)
+}
+function scheduleEndRetry(courseId, order, seconds) {
+  cancelEndRetry()
+  endRetryTimer = setTimeout(() => {
+    endRetryTimer = null
+    if (course.value?.id !== courseId || current.value?.order !== order || recallClosedBook.value) return
+    // aucune lecture active depuis la dernière tentative (page laissée ouverte) : rien envoyé, nouvelle attente
+    if (readSinceEndAttempt + studyTimer.pendingSeconds() < 1) return scheduleEndRetry(courseId, order, seconds)
+    const percent = currentScrollPercent()
+    const anchor = currentAnchor()
+    lastSentScroll = positionKey(percent ?? 0, anchor)
+    sendSectionEnd(courseId, order, percent, anchor)
+  }, seconds * 1000)
+}
+function checkSectionEnd() {
+  if (recallClosedBook.value) return
+  const courseId = course.value?.id
+  const order = current.value?.order
+  const el = contentEl.value
+  if (!courseId || order === undefined || !el?.getBoundingClientRect) return
+  const key = `${courseId}|${order}`
+  if (endsSent.has(key) || !sectionEndReached(el.getBoundingClientRect(), window.innerHeight)) return
+  endsSent.add(key)
+  const percent = currentScrollPercent()
+  const anchor = currentAnchor()
+  lastSentScroll = positionKey(percent ?? 0, anchor)
+  sendSectionEnd(courseId, order, percent, anchor)
+}
+
+// Contenu rendu : retour à la position enregistrée, puis fin de section peut-être déjà visible (section courte).
+function onRendered() {
+  restoreScroll()
+  checkSectionEnd()
+}
+
 function onScroll() {
+  studyTimer.touch()
+  checkSectionEnd()
   if (pendingRestore.value) return // la page n'est pas encore revenue à la position enregistrée
   clearTimeout(scrollTimer)
   scrollTimer = setTimeout(saveScroll, SCROLL_SAVE_DELAY_MS)
@@ -354,7 +458,7 @@ function restoreScroll() {
   const rect = el.getBoundingClientRect()
   const y = byAnchor ?? sectionScrollY(rect.top + scrollY, rect.height, window.innerHeight, restore.percent)
   window.scrollTo?.({ top: y, behavior: 'auto' })
-  scrollRestored.value = true
+  if (!restore.silent) scrollRestored.value = true
 }
 
 function flushScroll() {
@@ -364,13 +468,73 @@ function flushScroll() {
   }
 }
 
+// Story #126 : l'onglet quitte le cours => le serveur oublie la section qu'il affichait (rappel « livre fermé » :
+// une section ouverte dans un AUTRE onglet au démarrage n'est pas « livre fermé »). Échec ignoré.
+function leaveView(courseId = course.value?.id) {
+  if (courseId) api.leaveCourseView(courseId).catch(() => {})
+}
+
+function onPageHide() {
+  studyTimer.flush({ keepalive: true })
+  flushScroll()
+  leaveView()
+}
+
+// Story #138 : battement de l'onglet (section toujours affichée) : sans lui, un onglet fermé sans signal de départ
+// (pagehide perdu) compterait comme « ouvert » ; le serveur l'oublie après quelques battements manqués.
+let heartbeatTimer = null
+function heartbeat() {
+  const courseId = course.value?.id
+  const order = current.value?.order
+  if (courseId && Number.isInteger(order)) api.keepCourseView(courseId, order).catch(() => {})
+  studyTimer.flush()
+}
+
+// Story #63 : temps ACTIF passé sur chaque section (onglet visible, interaction récente), déclaré à chaque battement,
+// au changement de section, au départ de la page. Story #157 : tranche en échec gardée puis renvoyée (file).
+const studyTimer = createStudyTimer({
+  send: (courseId, section, seconds, options) => {
+    readSinceEndAttempt += seconds
+    lastReadingReport = reportReadingTime(courseId, section, seconds, options)
+  }
+})
+watch(() => [course.value?.id, current.value?.order], ([courseId, order]) => {
+  cancelEndRetry() // story #161 : la fin vue en attente ne concerne que la section affichée
+  if (courseId && Number.isInteger(order)) studyTimer.start(courseId, order)
+  else studyTimer.stop()
+}, { immediate: true })
+function onActivity() {
+  studyTimer.touch()
+}
+function onVisibility() {
+  studyTimer.setVisible(document.visibilityState !== 'hidden')
+}
+
+// Page revenue du cache de navigation : la vue a été oubliée au départ (pagehide), elle est redéclarée.
+function onPageShow(event) {
+  if (event.persisted) heartbeat()
+}
+
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('pagehide', flushScroll)
+  window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageShow)
+  window.addEventListener('keydown', onActivity)
+  window.addEventListener('pointerdown', onActivity)
+  document.addEventListener('visibilitychange', onVisibility)
+  heartbeatTimer = setInterval(heartbeat, api.VIEW_HEARTBEAT_MS)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('pagehide', flushScroll)
+  window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('pageshow', onPageShow)
+  window.removeEventListener('keydown', onActivity)
+  window.removeEventListener('pointerdown', onActivity)
+  document.removeEventListener('visibilitychange', onVisibility)
+  clearInterval(heartbeatTimer)
+  cancelEndRetry()
+  studyTimer.stop({ keepalive: true })
   flushScroll() // quitter la page enregistre la dernière position
+  leaveView()
 })
 </script>

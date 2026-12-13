@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import SectionRecall from '../src/components/SectionRecall.vue'
 import { jsonResponse, sampleRecall, sampleRecallResult } from './helpers'
+import { setLocale } from '../src/i18n'
 
 // Story #56/#28 : mini-quiz de fin de section (2 à 3 questions), correction immédiate, hors score d'examen,
 // réponses enregistrées (POST), quiz qu'on peut passer (choix enregistré : POST .../skip).
@@ -81,6 +82,27 @@ describe('SectionRecall', () => {
     expect(wrapper.find('[data-test="recall-open-book-braces"]').exists()).toBe(false)
   })
 
+  it('sends the tab id with the start and warns when the section is still open in another tab (story #126)', async () => {
+    startMock.mockReturnValueOnce(jsonResponse(200, {
+      courseId: 'python-basics', section: 1, startedAt: '2026-12-08T10:00:00Z', closedBook: false, openElsewhere: true
+    }))
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
+    const wrapper = await mountRecall()
+    await flushPromises()
+    const tab = startMock.mock.calls[0][1].headers['X-View-Id']
+    expect(tab).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+    expect(sessionStorage.getItem('learnai.viewId')).toBe(tab)
+    expect(wrapper.get('[data-test="recall-open-elsewhere"]').text()).toContain('open in another tab')
+    expect(wrapper.find('[data-test="recall-form-why"]').exists()).toBe(true)
+  })
+
+  it('does not warn when no other tab shows the section', async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
+    const wrapper = await mountRecall()
+    await flushPromises()
+    expect(wrapper.find('[data-test="recall-open-elsewhere"]').exists()).toBe(false)
+  })
+
   it('keeps the quiz usable when the closed-book start cannot be saved', async () => {
     startMock.mockReturnValueOnce(jsonResponse(503, { message: 'Down', errors: {} }))
     fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRecall()))
@@ -114,6 +136,11 @@ describe('SectionRecall', () => {
     expect(wrapper.get('[data-test="recall-review-why"]').text()).toBe('Added to your spaced repetition: you will see this question again in 1 day.')
     expect(wrapper.get('[data-test="recall-option-why-b"]').element.closest('label').classList).toContain('exam-option--correct')
     expect(wrapper.get('[data-test="recall-option-why-a"]').element.closest('label').classList).toContain('exam-option--wrong')
+    // Story #151 : icône + texte, pas la couleur seule
+    expect(wrapper.get('[data-test="recall-status-why"] [data-icon]').attributes('data-icon')).toBe('cross')
+    expect(wrapper.get('[data-test="recall-option-mark-why-b"]').text()).toBe('Correct answer')
+    expect(wrapper.get('[data-test="recall-option-mark-why-a"]').text()).toBe('Your answer, incorrect')
+    expect(wrapper.get('[data-test="recall-option-mark-why-a"] [data-icon]').attributes('data-icon')).toBe('cross')
     expect(wrapper.get('[data-test="recall-question-why"] fieldset').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="recall-submit-why"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="recall-progress"]').text()).toBe('1 of 2 answered')
@@ -263,5 +290,71 @@ describe('SectionRecall', () => {
     expect(wrapper.get('[data-test="recall-reloaded"]').text()).toBe('This quiz has changed: here are the current questions.')
     expect(wrapper.find('[data-test="recall-question-why"]').exists()).toBe(false)
     expect(wrapper.find('input[name="recall-other"]').exists()).toBe(true)
+  })
+
+  // Story #139 : la correction d'une question déjà répondue est relue dans la nouvelle langue (seuls les textes).
+  // Faux serveur routé par URL (des composants d'autres tests encore montés réagissent aussi au changement de langue).
+  function routed({ corrections }) {
+    const french = sampleRecall({
+      localization: { language: 'fr', fallback: false, fallbackFields: [] },
+      questions: [
+        { ...sampleRecall().questions[0], prompt: "Pourquoi Python est-il le langage principal de l'IA ?",
+          options: [{ id: 'a', label: 'Le langage le plus rapide' }, { id: 'b', label: 'Ses bibliothèques, comme `numpy`' }] },
+        { ...sampleRecall().questions[1], prompt: 'Python utilise des accolades pour délimiter les blocs.' }
+      ]
+    })
+    let quizzes = 0
+    fetchMock.mockImplementation((url, options) => {
+      const u = String(url)
+      if (u.includes('/recall/corrections')) return corrections()
+      if (options?.method === 'POST') return jsonResponse(200, sampleRecallResult(false))
+      quizzes++
+      return jsonResponse(200, quizzes === 1 ? sampleRecall() : french)
+    })
+  }
+  const correctionCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).includes('/recall/corrections'))
+
+  it('translates the correction of an answered question again when the language changes', async () => {
+    routed({
+      corrections: () => jsonResponse(200, {
+        courseId: 'python-basics', section: 1,
+        corrections: [{ questionId: 'why', expectedAnswer: 'b', expectedLabel: 'Ses bibliothèques, comme `numpy`',
+          explanation: 'Python est choisi pour son écosystème, pas pour sa vitesse brute.' }],
+        localization: { language: 'fr', fallback: false, fallbackFields: [] }
+      })
+    })
+    const wrapper = await mountRecall()
+    await wrapper.get('[data-test="recall-option-why-a"]').setValue(true)
+    await wrapper.get('[data-test="recall-form-why"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test="recall-explanation-why"]').text()).toContain('Python is chosen for its ecosystem')
+
+    setLocale('fr')
+    await vi.waitFor(() => expect(wrapper.get('[data-test="recall-explanation-why"]').text()).toContain('Python est choisi pour son écosystème'))
+
+    expect(correctionCalls().map(([u]) => u)).toContain('/api/courses/python-basics/sections/1/recall/corrections?ids=why')
+    expect(wrapper.get('[data-test="recall-explanation-why"] [lang]').attributes('lang')).toBe('fr')
+    expect(wrapper.get('[data-test="recall-expected-why"]').text()).toContain('Ses bibliothèques')
+    // réponse donnée relue avec les libellés traduits, verdict gardé, aucune nouvelle réponse envoyée
+    expect(wrapper.get('[data-test="recall-given-why"]').text()).toContain('Le langage le plus rapide')
+    expect(wrapper.get('[data-test="recall-status-why"]').text()).toBe('Pas tout à fait.')
+    expect(posts()).toHaveLength(1)
+    // la question non répondue n'est pas corrigée, son énoncé est traduit
+    expect(wrapper.find('[data-test="recall-feedback-braces"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="recall-prompt-braces"]').text()).toContain('accolades')
+    wrapper.unmount()
+  })
+
+  it('keeps the previous correction texts when they cannot be read again', async () => {
+    routed({ corrections: () => jsonResponse(500, { code: 'X', message: 'boom' }) })
+    const wrapper = await mountRecall()
+    await wrapper.get('[data-test="recall-option-why-a"]').setValue(true)
+    await wrapper.get('[data-test="recall-form-why"]').trigger('submit')
+    await flushPromises()
+    setLocale('fr')
+    await vi.waitFor(() => expect(correctionCalls()).not.toHaveLength(0))
+    await flushPromises()
+    expect(wrapper.get('[data-test="recall-explanation-why"]').text()).toContain('Python is chosen for its ecosystem')
+    wrapper.unmount()
   })
 })

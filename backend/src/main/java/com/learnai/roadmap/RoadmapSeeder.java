@@ -66,6 +66,33 @@ public class RoadmapSeeder implements ApplicationRunner {
         this.pruneRemoved = pruneRemoved;
     }
 
+    /** Story #128 : variantes françaises ({@code i18n/fr/roadmap/<roadmapId>.json}) ; aucune sans ce bean. */
+    private com.learnai.i18n.ContentTranslations translations = com.learnai.i18n.ContentTranslations.none();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTranslations(com.learnai.i18n.ContentTranslations translations) {
+        this.translations = translations;
+    }
+
+    /** Textes français de la roadmap {@code definition}, contrôlés contre l'anglais (story #128). */
+    RoadmapTranslations.Texts frenchOf(RoadmapDefinition definition) {
+        String text = translations.texts("roadmap", "json").get(definition.id());
+        if (text == null) {
+            return RoadmapTranslations.Texts.none();
+        }
+        try {
+            RoadmapTranslations.Texts texts = RoadmapTranslations.of(definition,
+                    objectMapper.readValue(text, RoadmapDefinition.class));
+            if (!texts.report().missing().isEmpty()) {
+                log.warn("Roadmap '{}': {} French text(s) missing (English served): {}", definition.id(),
+                        texts.report().missing().size(), texts.report().missing());
+            }
+            return texts;
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException("Cannot read French roadmap " + definition.id(), e);
+        }
+    }
+
     @Override
     public void run(ApplicationArguments args) throws IOException {
         if (!enabled) {
@@ -73,6 +100,13 @@ public class RoadmapSeeder implements ApplicationRunner {
             return;
         }
         List<RoadmapDefinition> definitions = readAll();
+        Set<String> known = definitions.stream().map(RoadmapDefinition::id).collect(Collectors.toSet());
+        List<String> orphans = translations.texts("roadmap", "json").keySet().stream()
+                .filter(id -> !known.contains(id)).map(id -> "roadmap:" + id + ": no English roadmap for this French file")
+                .toList();
+        if (!orphans.isEmpty()) {
+            throw new com.learnai.i18n.TranslationConsistency.TranslationMismatchException(orphans);
+        }
         for (RoadmapDefinition definition : definitions) {
             load(definition);
             log.info("Roadmap '{}' loaded: {} steps, {} courses.", definition.id(), definition.steps().size(),
@@ -183,6 +217,7 @@ public class RoadmapSeeder implements ApplicationRunner {
     public void load(RoadmapDefinition definition) {
         validate(definition);
         String roadmapId = definition.id();
+        RoadmapTranslations.Texts french = frenchOf(definition); // divergence => rien n'est écrit
 
         List<Step> stored = stepRepository.findByRoadmapIdOrderByOrderAsc(roadmapId);
         java.util.Map<String, Step> onlineSteps = new java.util.LinkedHashMap<>();
@@ -213,7 +248,7 @@ public class RoadmapSeeder implements ApplicationRunner {
                 steps.add(online.withFileTracking(tracking).with(++stepOrder, online.getPrerequisites()));
             } else {
                 steps.add(Step.fromFile(s.id(), roadmapId, ++stepOrder, s.title(), s.description(), s.prerequisites(),
-                        stepSha));
+                        stepSha).withFrench(french.title("step:" + s.id()), french.description("step:" + s.id())));
             }
             int courseOrder = 0;
             for (CourseDefinition c : s.courses()) {
@@ -232,7 +267,8 @@ public class RoadmapSeeder implements ApplicationRunner {
                     fileSequence.add(onlineCourse.withFileTracking(tracking));
                 } else {
                     fileSequence.add(Course.fromFile(c.id(), roadmapId, s.id(), courseOrder, c.title(), c.summary(),
-                            courseSha));
+                            courseSha).withFrench(french.title("course:" + c.id()),
+                            french.description("course:" + c.id())));
                 }
             }
         }
@@ -255,7 +291,9 @@ public class RoadmapSeeder implements ApplicationRunner {
                     + "current delivered file as their base (not reported as newer): {}", roadmapId,
                     adoptedBaselines.size(), adoptedBaselines);
         }
-        roadmapRepository.save(new Roadmap(roadmapId, definition.title(), definition.description()));
+        roadmapRepository.save(Roadmap.localized(roadmapId,
+                com.learnai.i18n.LocalizedText.of(definition.title(), french.title("roadmap")),
+                com.learnai.i18n.LocalizedText.of(definition.description(), french.description("roadmap"))));
         stepRepository.saveAll(steps);
         courseRepository.saveAll(courses);
         stepRepository.deleteByRoadmapIdAndIdNotIn(roadmapId, steps.stream().map(Step::getId).toList());

@@ -60,9 +60,11 @@ public class ExamBankAdmin {
 
     /**
      * Banque d'un cours au format des fichiers ; {@code valid} = servie aux apprenants (condition de publication).
+     * Story #127 : {@code minBankSize} = {@link ExamDefinition#MIN_BANK_SIZE} (seule source : le modèle d'examen du
+     * front en dépend).
      */
     public record BankView(String courseId, String fingerprint, boolean valid, boolean published,
-                           int questionsPerAttempt, List<Map<String, Object>> questions) {
+                           int questionsPerAttempt, List<Map<String, Object>> questions, int minBankSize) {
     }
 
     /** @throws CourseNotFoundException cours inconnu (publié ou non) */
@@ -71,7 +73,7 @@ public class ExamBankAdmin {
         List<ExamQuestion> bank = questions.findByCourseIdOrderByPositionAsc(courseId);
         return new BankView(courseId, fingerprintOf(bank), isValid(courseId, bank), course.isPublished(),
                 Math.min(ExamDefinition.QUESTIONS_PER_ATTEMPT, bank.size()),
-                bank.stream().map(ExamEditsEndpoint::fileFormat).toList());
+                bank.stream().map(ExamEditsEndpoint::fileFormat).toList(), ExamDefinition.MIN_BANK_SIZE);
     }
 
     /**
@@ -176,6 +178,12 @@ public class ExamBankAdmin {
         return text.toString();
     }
 
+    /** Story #128 : cohérence des variantes françaises de l'examen EN BASE (publication). */
+    public com.learnai.i18n.TranslationConsistency.Report translationReport(String courseId) {
+        return ExamTranslations.check("exam:" + courseId, questions.findByCourseIdOrderByPositionAsc(courseId).stream()
+                .map(ExamQuestion::toQuestion).toList());
+    }
+
     /** Story #115 : problèmes de langue de l'examen EN BASE du cours (vide = anglais correct ou pas d'examen). */
     public List<String> englishIssues(String courseId) {
         List<ExamDefinition.Question> bank = questions.findByCourseIdOrderByPositionAsc(courseId).stream()
@@ -210,9 +218,7 @@ public class ExamBankAdmin {
         for (int i = 0; i < proposed.size(); i++) {
             ExamDefinition.Question q = proposed.get(i);
             ExamQuestion before = existing.get(q.id());
-            wanted.add(new ExamQuestion(ExamQuestion.idOf(courseId, q.id()), courseId, q.id(), i, q.type(),
-                    q.prompt(), q.options(), q.correctOptionId(), q.acceptedAnswers(), q.explanation(), q.section(),
-                    q.formerIds(), before == null ? null : before.sourceSha256()));
+            wanted.add(ExamQuestion.from(courseId, q.id(), i, q, before == null ? null : before.sourceSha256()));
         }
         return wanted;
     }
@@ -254,7 +260,16 @@ public class ExamBankAdmin {
 
     /** L'examen du cours est-il servi aux apprenants (banque en base valide) ? */
     public boolean hasExam(String courseId) {
-        return isValid(courseId, questions.findByCourseIdOrderByPositionAsc(courseId));
+        return servedBankSize(courseId) > 0;
+    }
+
+    /**
+     * Nombre de questions de la banque SERVIE (0 si aucune ou invalide), 1 lecture. Story #57 : un cours ne se publie
+     * qu'avec une banque d'au moins {@link ExamDefinition#MIN_BANK_SIZE} questions.
+     */
+    public int servedBankSize(String courseId) {
+        List<ExamQuestion> bank = questions.findByCourseIdOrderByPositionAsc(courseId);
+        return isValid(courseId, bank) ? bank.size() : 0;
     }
 
     private void written(String courseId) {

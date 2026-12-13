@@ -205,6 +205,34 @@
     "message" : "Exam question not found.",
     "params" : [ ]
   }, {
+    "code" : "CODE_EXERCISE_NOT_FOUND",
+    "message" : "This exam has no code exercise.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_EXERCISE_INVALID",
+    "message" : "Invalid code submission.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_EXERCISE_CODE_REQUIRED",
+    "message" : "Write some code before running the tests.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_EXERCISE_CODE_TOO_LONG",
+    "message" : "Your code is too long ({max} characters at most).",
+    "params" : [ "max" ]
+  }, {
+    "code" : "CODE_EXERCISE_RUN_IN_PROGRESS",
+    "message" : "Your previous run is not finished yet.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_SANDBOX_UNAVAILABLE",
+    "message" : "Code cannot be run right now. Please try again later.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_SANDBOX_BUSY",
+    "message" : "Many learners are running code right now. Please try again in a few seconds.",
+    "params" : [ ]
+  }, {
     "code" : "EXAM_MERGE_CONFLICT_NOT_FOUND",
     "message" : "Merge conflict not found.",
     "params" : [ ]
@@ -301,12 +329,96 @@
     "message" : "This flashcard is not due yet.",
     "params" : [ ]
   }, {
+    "code" : "REVIEW_SESSION_NOT_FOUND",
+    "message" : "No review session to record.",
+    "params" : [ ]
+  }, {
     "code" : "FLASHCARD_INVALID_RATING",
     "message" : "Invalid rating.",
     "params" : [ ]
   }, {
     "code" : "FLASHCARD_RATING_CHOICES",
     "message" : "Choose AGAIN, HARD, GOOD or EASY.",
+    "params" : [ ]
+  }, {
+    "code" : "REVIEW_REMINDER_UNSUBSCRIBE_INVALID",
+    "message" : "This unsubscribe link is invalid. Turn reminders off from your profile.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_TERM_NOT_FOUND",
+    "message" : "Glossary term not found.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_INVALID_TERM",
+    "message" : "Invalid glossary term.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_TERM_EXISTS",
+    "message" : "This term is already in the glossary.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_TERM_RENAMED",
+    "message" : "The first English form identifies the term and cannot change.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_FORM_USED",
+    "message" : "One of these English forms already belongs to another term.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_FORMS_DUPLICATE",
+    "message" : "Enter each form only once.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_FORMS_TOO_LONG",
+    "message" : "Enter at most {count} forms of at most {max} characters.",
+    "params" : [ "count", "max" ]
+  }, {
+    "code" : "GLOSSARY_DEFINITION_TOO_LONG",
+    "message" : "Enter at most {max} characters.",
+    "params" : [ "max" ]
+  }, {
+    "code" : "GLOSSARY_SHIPPED_TERM",
+    "message" : "A shipped glossary term cannot be removed online; edit it instead.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_DEFINITION_NOT_ENGLISH",
+    "message" : "Write the definition in correct British English: {detail}",
+    "params" : [ "detail" ]
+  }, {
+    "code" : "GLOSSARY_DEFINITION_NOT_PLAIN",
+    "message" : "Write the definition in simple English (level B1): {detail}",
+    "params" : [ "detail" ]
+  }, {
+    "code" : "GLOSSARY_REVIEW_SHIPPED_TERM",
+    "message" : "A shipped glossary term is reviewed in the translation register, not online.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_REVIEW_STALE",
+    "message" : "This term has changed since it was loaded, please reload it.",
+    "params" : [ ]
+  }, {
+    "code" : "GLOSSARY_REVIEW_INCOMPLETE",
+    "message" : "Check every point of the review.",
+    "params" : [ ]
+  }, {
+    "code" : "REVIEW_QUIZ_EMPTY",
+    "message" : "Validate at least {min} courses to practise with the mixed review quiz.",
+    "params" : [ "min" ]
+  }, {
+    "code" : "REVIEW_QUIZ_QUESTION_NOT_FOUND",
+    "message" : "This quiz question is not part of your reviews.",
+    "params" : [ ]
+  }, {
+    "code" : "REVIEW_QUIZ_INVALID_ANSWER",
+    "message" : "Invalid quiz answer.",
+    "params" : [ ]
+  }, {
+    "code" : "WEEKLY_QUIZ_LOCKED",
+    "message" : "Validate at least {min} modules to unlock the weekly review quiz.",
+    "params" : [ "min" ]
+  }, {
+    "code" : "WEEKLY_QUIZ_STALE",
+    "message" : "This week's quiz has changed, please reload it.",
     "params" : [ ]
   }, {
     "code" : "RECALL_QUESTION_NOT_FOUND",
@@ -369,6 +481,10 @@
     "message" : "A course cannot be published without an exam.",
     "params" : [ ]
   }, {
+    "code" : "CONTENT_EXAM_TOO_SMALL",
+    "message" : "A course cannot be published until its exam bank has at least {min} questions.",
+    "params" : [ "min" ]
+  }, {
     "code" : "CONTENT_NO_CONTENT",
     "message" : "A course cannot be published without content.",
     "params" : [ ]
@@ -397,6 +513,10 @@
     "message" : "Other steps require this step: change their prerequisites first.",
     "params" : [ ]
   }, {
+    "code" : "CONTENT_STEP_NOT_PUBLISHABLE",
+    "message" : "Publish at least one course of this module first.",
+    "params" : [ ]
+  }, {
     "code" : "CONTENT_REVERT_CREATED_ONLINE",
     "message" : "This was created online: there is no delivered file to go back to.",
     "params" : [ ]
@@ -412,6 +532,10 @@
     "code" : "CONTENT_REVIEW_STALE",
     "message" : "The course changed since it was displayed: reload it and review it again.",
     "params" : [ ]
+  }, {
+    "code" : "CONTENT_TRANSLATION_INCONSISTENT",
+    "message" : "The French translation does not match the English content: {detail}",
+    "params" : [ "detail" ]
   }, {
     "code" : "CONTENT_NOT_ENGLISH",
     "message" : "A course cannot be published until its texts pass the English check.",
@@ -516,6 +640,10 @@
   }, {
     "code" : "AUTH_PASSWORD_RESET_REQUESTED",
     "message" : "If an account uses this address, a link to choose a new password is on its way.",
+    "params" : [ ]
+  }, {
+    "code" : "REVIEW_REMINDERS_UNSUBSCRIBED",
+    "message" : "You will no longer receive review reminders.",
     "params" : [ ]
   } ]
 }

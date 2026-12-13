@@ -12,7 +12,8 @@
     "test:browser": "vitest run --config vitest.browser.config.js",
     "check:locales": "node scripts/check-locales.mjs",
     "lint:i18n": "eslint src",
-    "lint:style": "node scripts/lint-style.mjs"
+    "lint:style": "node scripts/lint-style.mjs",
+    "export:tokens": "node scripts/export-tokens.mjs"
   },
   "dependencies": {
     "@vscode/markdown-it-katex": "^1.1.2",
@@ -29,6 +30,7 @@
     "@vitejs/plugin-vue": "^6.0.11",
     "@vitest/browser": "3.2.7",
     "@vue/test-utils": "^2.6.0",
+    "axe-core": "4.14.1",
     "eslint": "^9.39.5",
     "jsdom": "^31.0.1",
     "jsonc-eslint-parser": "^3.3.2",

@@ -230,6 +230,21 @@ describe('UiProgress', () => {
     expect(off.get('[role="progressbar"]').attributes('aria-disabled')).toBe('true')
     expect(mount(UiProgress, { props: { label: 'x', tone: 'success' } }).classes()).toContain('ui-progress--success')
   })
+
+  it('story #152: value read as text, displayed value, hidden label and test ids', () => {
+    const w = mount(UiProgress, {
+      props: { label: 'Courses validated', value: 40, valueText: '2 of 5 courses validated, 40%', labelHidden: true, displayValue: 'No exam yet', fillTest: 'fill', valueTest: 'value', trackTest: 'track' }
+    })
+    const bar = w.get('[data-test="track"]')
+    expect(bar.attributes('aria-valuetext')).toBe('2 of 5 courses validated, 40%')
+    const label = w.get(`#${bar.attributes('aria-labelledby')}`)
+    expect(label.text()).toBe('Courses validated')
+    expect(label.classes()).toContain('visually-hidden')
+    expect(w.get('[data-test="value"]').text()).toBe('No exam yet')
+    expect(w.get('[data-test="fill"]').attributes('style')).toContain('width: 40%')
+    // sans valueText : le pourcentage
+    expect(mount(UiProgress, { props: { label: 'x', value: 10 } }).get('[role="progressbar"]').attributes('aria-valuetext')).toBe('10%')
+  })
 })
 
 describe('UiAlert', () => {

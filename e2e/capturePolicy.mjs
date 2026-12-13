@@ -34,17 +34,29 @@ export function sameRendering(a, b) {
 }
 
 /**
+ * Story #149 : jeu EN ATTENTE D'ACCEPTATION (`pendingAcceptance` dans son rendering.json) : ses références montrent
+ * l'ancienne charte ; les nouvelles ne sont figées qu'après acceptation de la story. Tant que la marque est là, chaque
+ * capture est JOINTE au rapport (jamais comparée ni réenregistrée), sauf réenregistrement demandé
+ * (E2E_UPDATE_SCREENSHOTS=1), qui fige le nouveau jeu et retire la marque.
+ */
+export function pendingAcceptance(recorded) {
+  return typeof recorded?.pendingAcceptance === 'string' && recorded.pendingAcceptance.trim() ? recorded.pendingAcceptance : null
+}
+
+/**
  * Décision (pure) pour une capture :
  * - 'off' : captures désactivées ;
  * - 'record' : enregistrée (E2E_UPDATE_SCREENSHOTS=1, ou référence absente hors mode strict : amorçage d'un jeu) ;
  * - 'record-and-fail' : référence absente en mode strict (CI) : enregistrée pour l'artefact, puis échec ;
  * - 'compare' : comparée à la référence (même rendu que le jeu) ;
  * - 'fail' : rendu différent du jeu en mode strict (CI) ;
- * - 'attach' : rendu différent hors mode strict : capture jointe au rapport, test poursuivi.
+ * - 'attach' : rendu différent hors mode strict, ou jeu en attente d'acceptation (story #149) : capture jointe au
+ *   rapport, test poursuivi.
  */
 export function captureAction({ off = false, update = false, referenceExists, recorded, current, strict = false }) {
   if (off) return 'off'
   if (update) return 'record'
+  if (pendingAcceptance(recorded)) return 'attach'
   if (!referenceExists) return strict ? 'record-and-fail' : 'record'
   if (sameRendering(recorded, current)) return 'compare'
   return strict ? 'fail' : 'attach'

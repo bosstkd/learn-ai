@@ -1,0 +1,298 @@
+{
+  "courseId": "math-linear-algebra",
+  "questions": [
+    {
+      "id": "dot",
+      "prompt": "Quel est le produit scalaire de (1, 2) et (3, 4) ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "10"
+        },
+        {
+          "id": "b",
+          "label": "11"
+        },
+        {
+          "id": "c",
+          "label": "14"
+        },
+        {
+          "id": "d",
+          "label": "7"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "1 fois 3 plus 2 fois 4 donne 11.",
+      "section": 2
+    },
+    {
+      "id": "orth",
+      "prompt": "Que signifie un produit scalaire nul entre deux vecteurs non nuls ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ils sont égaux"
+        },
+        {
+          "id": "b",
+          "label": "Ils pointent dans des sens opposés"
+        },
+        {
+          "id": "c",
+          "label": "Ils sont orthogonaux"
+        },
+        {
+          "id": "d",
+          "label": "L'un des deux est plus long"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un produit scalaire nul signifie que les vecteurs sont perpendiculaires.",
+      "section": 2
+    },
+    {
+      "id": "shape",
+      "prompt": "Une matrice de dimensions (2, 3) multipliée par une matrice de dimensions (3, 4) donne une matrice de dimensions :",
+      "options": [
+        {
+          "id": "a",
+          "label": "(2, 4)"
+        },
+        {
+          "id": "b",
+          "label": "(3, 3)"
+        },
+        {
+          "id": "c",
+          "label": "(4, 2)"
+        },
+        {
+          "id": "d",
+          "label": "Le produit n'est pas défini"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les dimensions intérieures doivent coïncider, et le résultat garde les dimensions extérieures.",
+      "section": 3
+    },
+    {
+      "id": "cosine",
+      "prompt": "Quelle mesure compare la direction de deux vecteurs quelle que soit leur longueur ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La distance euclidienne entre leurs extrémités"
+        },
+        {
+          "id": "b",
+          "label": "La similarité cosinus"
+        },
+        {
+          "id": "c",
+          "label": "La somme de leurs éléments"
+        },
+        {
+          "id": "d",
+          "label": "La transposée de la matrice"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La similarité cosinus divise le produit scalaire par le produit des normes.",
+      "section": 2
+    },
+    {
+      "id": "norm",
+      "prompt": "Quelle est la longueur (norme) du vecteur `(3, 4)` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`7`"
+        },
+        {
+          "id": "b",
+          "label": "`25`"
+        },
+        {
+          "id": "c",
+          "label": "`5`"
+        },
+        {
+          "id": "d",
+          "label": "`12`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "La norme est la racine carrée de la somme des carrés des composantes : `sqrt(9 + 16) = 5`.",
+      "section": 1
+    },
+    {
+      "id": "order",
+      "prompt": "Quelle affirmation sur le produit matriciel `AB` est vraie en général ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`AB` est égal à `BA` pour toutes les matrices carrées"
+        },
+        {
+          "id": "b",
+          "label": "`AB` est défini dès que les deux matrices ont le même nombre de coefficients"
+        },
+        {
+          "id": "c",
+          "label": "`AB` est le produit terme à terme de `A` et `B`"
+        },
+        {
+          "id": "d",
+          "label": "`AB` et `BA` peuvent différer : l'ordre compte"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "La multiplication matricielle n'est pas commutative, et `BA` peut même ne pas être défini quand les dimensions ne correspondent pas.",
+      "section": 3
+    },
+    {
+      "id": "transpose",
+      "prompt": "Quelle identité est vérifiée par la transposée d'un produit de deux matrices ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(AB)^T = B^T A^T`"
+        },
+        {
+          "id": "b",
+          "label": "`(AB)^T = A^T B^T`"
+        },
+        {
+          "id": "c",
+          "label": "`(AB)^T = AB`"
+        },
+        {
+          "id": "d",
+          "label": "`(AB)^T = BA`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Transposer un produit inverse l'ordre des facteurs, ce qui garde les dimensions intérieures compatibles.",
+      "section": 3
+    },
+    {
+      "id": "matrix-vector",
+      "prompt": "Avec `W = [[1, 2], [0, 1]]` et `x = [3, 4]`, que vaut `W @ x` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`[3, 10]`"
+        },
+        {
+          "id": "b",
+          "label": "`[11, 4]`"
+        },
+        {
+          "id": "c",
+          "label": "`[3, 8]`"
+        },
+        {
+          "id": "d",
+          "label": "`[11, 10]`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Chaque coefficient est le produit scalaire d'une ligne de `W` par `x` : `1*3 + 2*4 = 11` et `0*3 + 1*4 = 4`.",
+      "section": 3
+    },
+    {
+      "id": "identity",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle matrice carrée particulière laisse chaque vecteur inchangé quand elle le multiplie ?",
+      "acceptedAnswers": [
+        "la matrice identité",
+        "matrice identité",
+        "identité",
+        "l'identité",
+        "matrice unité",
+        "identity matrix",
+        "I"
+      ],
+      "explanation": "La matrice identité a des 1 sur sa diagonale et des 0 ailleurs, donc `I x = x` pour tout vecteur `x`.",
+      "section": 3
+    },
+    {
+      "id": "cosine-opposite",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle est la similarité cosinus de deux vecteurs qui pointent exactement dans des sens opposés ?",
+      "acceptedAnswers": [
+        "-1",
+        "-1.0",
+        "-1,0",
+        "moins un",
+        "moins 1"
+      ],
+      "explanation": "La similarité cosinus va de -1 pour des sens opposés à 1 pour une même direction, car le cosinus de 180 degrés vaut -1.",
+      "section": 2
+    },
+    {
+      "id": "tf-self-dot",
+      "type": "TRUE_FALSE",
+      "prompt": "Le produit scalaire d'un vecteur avec lui-même est égal au carré de sa longueur.",
+      "correctOptionId": "true",
+      "explanation": "Il additionne les carrés des composantes : pour (6, 8), le produit scalaire avec lui-même vaut 36 + 64 = 100, le carré de la longueur 10.",
+      "section": 2
+    },
+    {
+      "id": "tf-same-rows",
+      "type": "TRUE_FALSE",
+      "prompt": "Deux matrices quelconques peuvent être multipliées dès qu'elles ont le même nombre de lignes.",
+      "correctOptionId": "false",
+      "explanation": "Le produit AB exige que le nombre de colonnes de A soit égal au nombre de lignes de B ; une matrice (4, 2) multipliée par une matrice (2, 5) donne une matrice (4, 5).",
+      "section": 3
+    },
+    {
+      "id": "scale",
+      "prompt": "Qu'obtient-on en multipliant le vecteur `(1, -3)` par le nombre 2 ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(2, -6)`"
+        },
+        {
+          "id": "b",
+          "label": "`(3, -1)`"
+        },
+        {
+          "id": "c",
+          "label": "`(2, -3)`"
+        },
+        {
+          "id": "d",
+          "label": "`(1, -3, 1, -3)`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Multiplier par un nombre multiplie chaque composante par ce nombre : chaque coordonnée double.",
+      "section": 1
+    },
+    {
+      "id": "tf-product-order",
+      "type": "TRUE_FALSE",
+      "prompt": "Pour deux matrices carrées `A` et `B`, les produits `AB` et `BA` sont toujours égaux.",
+      "correctOptionId": "false",
+      "explanation": "La multiplication matricielle n'est pas commutative : en général `AB` diffère de `BA`, même quand les deux produits existent.",
+      "section": 3
+    },
+    {
+      "id": "dot-product-name",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle l'opération qui multiplie les composantes correspondantes de deux vecteurs et additionne les résultats ?",
+      "acceptedAnswers": [
+        "le produit scalaire",
+        "produit scalaire",
+        "produit intérieur",
+        "dot product",
+        "inner product"
+      ],
+      "explanation": "Le produit scalaire mesure à quel point deux vecteurs sont alignés ; divisé par leurs normes, il donne la similarité cosinus.",
+      "section": 2
+    }
+  ]
+}

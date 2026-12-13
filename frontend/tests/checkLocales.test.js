@@ -29,16 +29,16 @@ describe('check-locales (CI)', () => {
     expect(checkLocales(LOCALES_DIR)).toEqual([])
     const result = run(LOCALES_DIR)
     expect(result.status).toBe(0)
-    expect(result.stdout).toMatch(/6 catalog pair\(s\)/)
+    expect(result.stdout).toMatch(/8 catalog pair\(s\)/)
   })
 
   it('fails when a key is deliberately removed from fr.json', () => {
     const dir = copy()
-    edit(join(dir, 'fr.json'), (data) => delete data['login.title'])
-    expect(checkLocales(dir)).toEqual(['.: "login.title" is in en.json but not in fr.json'])
+    edit(join(dir, 'fr.json'), (data) => delete data['nav.logout'])
+    expect(checkLocales(dir)).toEqual(['.: "nav.logout" is in en.json but not in fr.json'])
     const result = run(dir)
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain('"login.title" is in en.json but not in fr.json')
+    expect(result.stderr).toContain('"nav.logout" is in en.json but not in fr.json')
   })
 
   it('fails when a key exists only in en.json of a lazy screen, or only in fr.json', () => {
@@ -54,12 +54,12 @@ describe('check-locales (CI)', () => {
 
   it('fails on an empty value, a non-text value or a missing catalog', () => {
     const dir = copy()
-    edit(join(dir, 'en.json'), (data) => { data['login.title'] = '  ' })
-    edit(join(dir, 'fr.json'), (data) => { data['login.intro'] = 3 })
+    edit(join(dir, 'en.json'), (data) => { data['nav.logout'] = '  ' })
+    edit(join(dir, 'fr.json'), (data) => { data['nav.profile'] = 3 })
     writeFileSync(join(dir, 'learning', 'fr.json'), 'not json')
     const errors = checkLocales(dir)
-    expect(errors).toContain('./en.json: "login.title" is empty')
-    expect(errors).toContain('./fr.json: "login.intro" is not a text')
+    expect(errors).toContain('./en.json: "nav.logout" is empty')
+    expect(errors).toContain('./fr.json: "nav.profile" is not a text')
     expect(errors.some((e) => e.includes('learning') && e.includes('invalid JSON'))).toBe(true)
     expect(run(dir).status).toBe(1)
   })

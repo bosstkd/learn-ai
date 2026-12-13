@@ -240,6 +240,50 @@
       "correctOptionId": "false",
       "explanation": "Each registration creates a new numbered version and old versions stay unchanged, so you can always compare them or go back.",
       "section": 4
+    },
+    {
+      "id": "log-metric",
+      "prompt": "Which call logs the value of a metric from a training script with MLflow?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`mlflow.log_params`"
+        },
+        {
+          "id": "b",
+          "label": "`mlflow.log_metric`"
+        },
+        {
+          "id": "c",
+          "label": "`mlflow.save`"
+        },
+        {
+          "id": "d",
+          "label": "`git commit --all --message metrics`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "`mlflow.log_metric` records one metric, while `mlflow.log_params` records the hyperparameters of the run.",
+      "section": 3
+    },
+    {
+      "id": "tf-config-change",
+      "type": "TRUE_FALSE",
+      "prompt": "Changing only the configuration of a training run, with the same code and data, can change the resulting model.",
+      "correctOptionId": "true",
+      "explanation": "A model is the product of code, data and configuration, so a new learning rate or seed is enough to change it.",
+      "section": 1
+    },
+    {
+      "id": "dvc",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which tool keeps small pointer files in Git while the data itself lives in remote storage?",
+      "acceptedAnswers": [
+        "DVC",
+        "Data Version Control"
+      ],
+      "explanation": "DVC versions large data alongside the code: Git tracks the pointers and the remote storage holds the files.",
+      "section": 2
     }
   ]
 }

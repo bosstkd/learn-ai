@@ -44,6 +44,58 @@ public class ExamStatistics {
         }
     }
 
+    /** Story #63 : tentatives d'UN cours (agrégées) : nombre, réussites, somme et meilleur score. */
+    public record CourseScores(String courseId, int attempts, int passedAttempts, long scoreSum, int bestScorePercent) {
+
+        /** Score moyen arrondi des tentatives du cours. */
+        public int averageScorePercent() {
+            return attempts <= 0 ? 0 : (int) Math.round((double) scoreSum / attempts);
+        }
+    }
+
+    /** Résumé global déduit des agrégats par cours (pur ; mêmes règles que {@link #summary}). */
+    public static Summary summaryOf(Collection<CourseScores> perCourse) {
+        long attempts = 0;
+        long passed = 0;
+        long scoreSum = 0;
+        long bestSum = 0;
+        long courses = 0;
+        for (CourseScores c : perCourse) {
+            if (c.attempts() <= 0) {
+                continue;
+            }
+            attempts += c.attempts();
+            passed += c.passedAttempts();
+            scoreSum += c.scoreSum();
+            bestSum += c.bestScorePercent();
+            courses++;
+        }
+        return Summary.of(attempts, passed, courses, scoreSum, bestSum);
+    }
+
+    /**
+     * Story #63 : PIPELINE D'AGRÉGATION par cours ({@code $match} apprenant + cours, {@code $group} par cours) ;
+     * cours sans tentative absents ; aucune requête si la liste est vide.
+     */
+    public java.util.List<CourseScores> byCourse(String userId, Collection<String> courseIds) {
+        if (courseIds.isEmpty()) {
+            return java.util.List.of();
+        }
+        Aggregation pipeline = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("userId").is(userId).and("courseId").in(courseIds)),
+                Aggregation.group("courseId")
+                        .count().as("attempts")
+                        .sum(ConditionalOperators.when(Criteria.where("passed").is(true)).then(1).otherwise(0))
+                        .as("passed")
+                        .sum("scorePercent").as("scoreSum")
+                        .max("scorePercent").as("best"),
+                Aggregation.sort(org.springframework.data.domain.Sort.Direction.ASC, "_id"));
+        return mongo.aggregate(pipeline, "exam_attempts", Document.class).getMappedResults().stream()
+                .map(d -> new CourseScores(String.valueOf(d.get("_id")), (int) number(d, "attempts"),
+                        (int) number(d, "passed"), number(d, "scoreSum"), (int) number(d, "best")))
+                .toList();
+    }
+
     /** Tentatives de l'apprenant sur les cours {@code courseIds} ; aucune requête si la liste est vide. */
     public Summary summary(String userId, Collection<String> courseIds) {
         if (courseIds.isEmpty()) {

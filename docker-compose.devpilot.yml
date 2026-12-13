@@ -6,6 +6,12 @@ services:
     # Sur une machine AVX : MONGO_IMAGE=mongo:7 (cible ; version testée en CI, voir docs/02-installation.md).
     image: ${MONGO_IMAGE:-mongo:4.4}
     restart: unless-stopped
+    environment:
+      # Accès authentifié (story #31) : MONGODB_USERNAME + MONGODB_PASSWORD (.env, jamais versionnés) créent le
+      # compte administrateur au PREMIER démarrage d'un volume vide et activent l'authentification ; vides = sans
+      # authentification (réseau interne). Volume existant : créer le compte d'abord (docs/02-installation.md).
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_USERNAME:-}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD:-}
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -20,11 +26,20 @@ services:
       # Racine du dépôt (bibliothèque prose-markdown + backend ; liste blanche .dockerignore), story #115.
       context: .
       dockerfile: backend/Dockerfile
+      args:
+        # Story #153 : true => tests Java exécutés pendant la construction (échec = aucune image). Valeurs : true|false.
+        RUN_TESTS: ${RUN_TESTS:-false}
+        # Story #155 : serveur des tests vrai MongoDB de l'image (même image que le service mongo).
+        REAL_MONGO_IMAGE: ${MONGO_IMAGE:-mongo:4.4}
     restart: unless-stopped
     environment:
       MONGODB_HOST: mongo
       MONGODB_PORT: "27017"
       MONGODB_DATABASE: learnai
+      # Identifiants MongoDB injectés par l'environnement (mêmes variables que le service mongo).
+      MONGODB_USERNAME: ${MONGODB_USERNAME:-}
+      MONGODB_PASSWORD: ${MONGODB_PASSWORD:-}
+      MONGODB_AUTH_DATABASE: ${MONGODB_AUTH_DATABASE:-admin}
       # Secret >= 32 caractères (openssl rand -base64 48) dans .env ; sinon secret généré au premier
       # démarrage dans JWT_SECRET_FILE (volume backend-secrets) : sessions conservées au redémarrage.
       # Sans l'un ni l'autre, l'image refuse de démarrer (JWT_SECRET_REQUIRED=true).
@@ -80,6 +95,10 @@ services:
       ACCEPTANCE_ACCOUNT_EXPECTED: ${ACCEPTANCE_ACCOUNT_EXPECTED:-true}
       # Chargement idempotent de la roadmap de base au démarrage.
       ROADMAP_SEED: ${ROADMAP_SEED:-true}
+      # Story #61 : file partagée avec le bac à sable des exercices de code (volume sandbox-queue) ; délai <= 10 s.
+      CODE_SANDBOX_DIR: /var/lib/learnai-sandbox
+      CODE_SANDBOX_TIMEOUT: ${CODE_SANDBOX_TIMEOUT:-PT10S}
+      CODE_SANDBOX_MAX_CONCURRENT: ${CODE_SANDBOX_MAX_CONCURRENT:-4}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
       MAIL_HOST: ${MAIL_HOST:-smtp.ionos.fr}
       MAIL_PORT: ${MAIL_PORT:-587}
@@ -98,6 +117,9 @@ services:
       MAIL_VOLUME_MAX: ${MAIL_VOLUME_MAX:-500}
       MAIL_VOLUME_WINDOW: ${MAIL_VOLUME_WINDOW:-PT1H}
       MAIL_ALERT_TO: ${MAIL_ALERT_TO:-}
+      REVIEW_REMINDERS_ENABLED: ${REVIEW_REMINDERS_ENABLED:-true}
+      REVIEW_REMINDERS_INTERVAL: ${REVIEW_REMINDERS_INTERVAL:-PT10M}
+      REVIEW_REMINDERS_NOTHING_DUE_RECHECK: ${REVIEW_REMINDERS_NOTHING_DUE_RECHECK:-PT1H}
       MAIL_ALERT_INTERVAL: ${MAIL_ALERT_INTERVAL:-PT1H}
       # Canal d'alerte INDÉPENDANT du SMTP (prévient aussi quand le SMTP est en panne) : webhook entrant
       # (Slack, Mattermost, ntfy…) ; l'URL contient souvent un secret : .env uniquement. Vide = pas de webhook.
@@ -117,6 +139,7 @@ services:
     volumes:
       - backend-secrets:/var/lib/learnai
       - proxy-secret:/var/lib/learnai-proxy
+      - sandbox-queue:/var/lib/learnai-sandbox
     depends_on:
       mongo:
         condition: service_healthy
@@ -125,8 +148,12 @@ services:
 
   web:
     build:
-      context: ./frontend
+      # Story #155 : contexte = racine (tests de l'image qui lisent les cours du backend), .dockerignore en liste blanche
+      context: .
+      dockerfile: frontend/Dockerfile
       args:
+        # Story #153 : true => tests Vitest exécutés pendant la construction (échec = aucune image).
+        RUN_TESTS: ${RUN_TESTS:-false}
         BASE_HREF: ${BASE_HREF:-/test/learn-ai/}
         # Environnement de test : page de référence de la charte /test/learn-ai/styleguide (story #119).
         STYLEGUIDE: ${STYLEGUIDE:-true}
@@ -148,7 +175,49 @@ services:
     expose:
       - "8080"
 
+  sandbox:
+    # Story #61 : bac à sable d'exécution Python des exercices de code. AUCUN réseau joignable (seul membre du réseau
+    # interne sandbox-isolated) : il échange avec le backend par une file de fichiers sur le volume nommé
+    # sandbox-queue. Système de fichiers en lecture seule, /tmp en mémoire, AUCUNE capacité, utilisateur non root ;
+    # nombre de processus, mémoire et CPU bornés.
+    build:
+      context: ./sandbox
+      args:
+        RUN_TESTS: ${RUN_TESTS:-false}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    # Aucune capacité ajoutée (cap_add refusé) : le serveur et chaque exécution tournent sous l'utilisateur 1001
+    # (non root, celui qui possède la file partagée avec le backend).
+    user: "1001:1001"
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
+    environment:
+      CODE_SANDBOX_DIR: /var/lib/learnai-sandbox
+      # Exécutions simultanées (chacune : 10 s, 512 Mo, aucun nouveau processus).
+      CODE_SANDBOX_WORKERS: ${CODE_SANDBOX_WORKERS:-2}
+      # Story #156 : isolation du noyau Landlock de chaque exécution (sans capacité : fichiers limités au dossier de
+      # l'exécution, file partagée inaccessible, signaux vers le serveur interdits) ; auto ici (noyau/seccomp de l'hôte de test inconnus : signalé dans le journal et le battement).
+      CODE_SANDBOX_ISOLATION: ${CODE_SANDBOX_ISOLATION:-auto}
+    volumes:
+      - sandbox-queue:/var/lib/learnai-sandbox
+    networks:
+      - sandbox-isolated
+
 volumes:
   mongo-data:
   backend-secrets:
   proxy-secret:
+  sandbox-queue:
+
+networks:
+  # Story #61 : réseau INTERNE (aucune sortie) dont le bac à sable est le seul membre : il ne joint rien, ni Internet,
+  # ni le backend, ni MongoDB. Les autres services restent sur le réseau par défaut.
+  sandbox-isolated:
+    internal: true

@@ -15,7 +15,15 @@ import java.util.Map;
  */
 public record DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses,
                             List<CardView> cards, int newLaterCount, int newPerDay, TimeZoneView timeZone,
-                            int secondsPerCard, boolean secondsPerCardMeasured) {
+                            int secondsPerCard, boolean secondsPerCardMeasured, String sessionId) {
+
+    /** Story #126 : sans séance ouverte (11e champ {@code sessionId} null). */
+    public DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses, List<CardView> cards,
+                         int newLaterCount, int newPerDay, TimeZoneView timeZone, int secondsPerCard,
+                         boolean secondsPerCardMeasured) {
+        this(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay, timeZone,
+                secondsPerCard, secondsPerCardMeasured, null);
+    }
 
     public DueFlashcards(String roadmapId, int dueCount, int newCount, int validatedCourses, List<CardView> cards,
                          int newLaterCount, int newPerDay, TimeZoneView timeZone) {
@@ -31,7 +39,16 @@ public record DueFlashcards(String roadmapId, int dueCount, int newCount, int va
     /** Même session avec le budget par carte du calibrage. */
     public DueFlashcards withTiming(ReviewTiming.Calibration timing) {
         return new DueFlashcards(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay,
-                timeZone, timing.secondsPerCard(), timing.measured());
+                timeZone, timing.secondsPerCard(), timing.measured(), sessionId);
+    }
+
+    /**
+     * Story #126 : même session avec la séance de révision ouverte par le serveur ({@code sessionId}, à renvoyer à
+     * {@code POST /api/reviews/sessions} en fin de séance).
+     */
+    public DueFlashcards withSession(String id) {
+        return new DueFlashcards(roadmapId, dueCount, newCount, validatedCourses, cards, newLaterCount, newPerDay,
+                timeZone, secondsPerCard, secondsPerCardMeasured, id);
     }
 
     /**
@@ -53,7 +70,14 @@ public record DueFlashcards(String roadmapId, int dueCount, int newCount, int va
      */
     public record CardView(String id, String courseId, String courseTitle, String front, String back,
                            String explanation, boolean isNew, StateView state, Map<Rating, Integer> nextIntervals,
-                           boolean repeat) {
+                           boolean repeat, boolean keyTakeaway) {
+
+        /** Story #59 : {@code keyTakeaway} = carte générée à partir d'un point clé (constructeur 10 args = false). */
+        public CardView(String id, String courseId, String courseTitle, String front, String back,
+                        String explanation, boolean isNew, StateView state, Map<Rating, Integer> nextIntervals,
+                        boolean repeat) {
+            this(id, courseId, courseTitle, front, back, explanation, isNew, state, nextIntervals, repeat, false);
+        }
 
         static CardView of(FlashcardDeck.DueCard due, String courseTitle, Instant now) {
             return of(due.card(), due.state(), courseTitle, now);
@@ -65,8 +89,10 @@ public record DueFlashcards(String roadmapId, int dueCount, int newCount, int va
                             s.lastRating());
             boolean repeat = s != null && s.isRepeat(now);
             Sm2.State sm2 = s == null ? Sm2.State.NEW : s.sm2();
-            return new CardView(c.id(), c.courseId(), courseTitle, c.front(), c.back(), c.explanation(), s == null,
-                    state, repeat ? Sm2.previewRepeatIntervals(sm2) : Sm2.previewIntervals(sm2), repeat);
+            return new CardView(c.id(), c.courseId(), courseTitle, c.servedFront(), c.servedBack(), c.servedExplanation(),
+                    s == null,
+                    state, repeat ? Sm2.previewRepeatIntervals(sm2) : Sm2.previewIntervals(sm2), repeat,
+                    c.takeaway());
         }
     }
 

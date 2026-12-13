@@ -1,0 +1,297 @@
+{
+  "courseId": "ml-fundamentals",
+  "questions": [
+    {
+      "id": "supervised",
+      "prompt": "Quelle tâche relève de l'apprentissage supervisé ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Regrouper des clients en segments sans étiquettes"
+        },
+        {
+          "id": "b",
+          "label": "Prédire le prix de maisons à partir d'exemples étiquetés"
+        },
+        {
+          "id": "c",
+          "label": "Compresser des images en moins de dimensions"
+        },
+        {
+          "id": "d",
+          "label": "Trouver des transactions inhabituelles sans aucune étiquette"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "L'apprentissage supervisé apprend à partir d'exemples accompagnés de la réponse attendue.",
+      "section": 2
+    },
+    {
+      "id": "overfit",
+      "prompt": "Un modèle est excellent sur les données d'entraînement mais mauvais sur de nouvelles données. Il est :",
+      "options": [
+        {
+          "id": "a",
+          "label": "En sous-apprentissage"
+        },
+        {
+          "id": "b",
+          "label": "En surapprentissage"
+        },
+        {
+          "id": "c",
+          "label": "Bien calibré"
+        },
+        {
+          "id": "d",
+          "label": "Non supervisé"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le surapprentissage signifie que le modèle a mémorisé les données d'entraînement au lieu de généraliser.",
+      "section": 3
+    },
+    {
+      "id": "bias",
+      "prompt": "Un biais élevé conduit en général :",
+      "options": [
+        {
+          "id": "a",
+          "label": "Au sous-apprentissage"
+        },
+        {
+          "id": "b",
+          "label": "Au surapprentissage"
+        },
+        {
+          "id": "c",
+          "label": "À une exactitude parfaite"
+        },
+        {
+          "id": "d",
+          "label": "À une fuite de données"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Un modèle trop simple passe à côté de la structure des données.",
+      "section": 3
+    },
+    {
+      "id": "regularisation",
+      "prompt": "Quelle technique aide contre le surapprentissage ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ajouter des variables sans limite"
+        },
+        {
+          "id": "b",
+          "label": "La régularisation"
+        },
+        {
+          "id": "c",
+          "label": "Entraîner plus longtemps sans validation"
+        },
+        {
+          "id": "d",
+          "label": "Supprimer le jeu de test"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La régularisation pénalise les modèles trop complexes.",
+      "section": 4
+    },
+    {
+      "id": "hyperparameter",
+      "prompt": "Lequel de ces éléments est un hyperparamètre plutôt qu'un paramètre appris ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les poids d'un modèle de régression linéaire"
+        },
+        {
+          "id": "b",
+          "label": "Les seuils de découpage appris dans un arbre"
+        },
+        {
+          "id": "c",
+          "label": "La profondeur maximale d'un arbre de décision"
+        },
+        {
+          "id": "d",
+          "label": "Le terme de biais ajouté par chaque neurone"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Un hyperparamètre est choisi avant l'entraînement et réglé sur des données de validation, alors que les poids, les biais et les seuils de découpage sont appris pendant l'entraînement.",
+      "section": 1
+    },
+    {
+      "id": "regression-task",
+      "prompt": "Prédire la température de demain en degrés est quel type de tâche ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une régression"
+        },
+        {
+          "id": "b",
+          "label": "Une classification"
+        },
+        {
+          "id": "c",
+          "label": "Un partitionnement"
+        },
+        {
+          "id": "d",
+          "label": "De l'apprentissage par renforcement"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "La cible est un nombre continu appris à partir d'exemples étiquetés : c'est donc une régression ; prédire une catégorie comme chaud ou froid serait une classification.",
+      "section": 2
+    },
+    {
+      "id": "self-supervised",
+      "prompt": "Comment les grands modèles de langage sont-ils pré-entraînés ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Par apprentissage par renforcement, à partir d'une récompense donnée pour chaque phrase"
+        },
+        {
+          "id": "b",
+          "label": "Par partitionnement des phrases en groupes de sujets semblables"
+        },
+        {
+          "id": "c",
+          "label": "Par apprentissage supervisé sur des textes étiquetés à la main"
+        },
+        {
+          "id": "d",
+          "label": "Par apprentissage auto-supervisé, en prédisant le mot suivant d'un texte"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "L'apprentissage auto-supervisé crée les étiquettes à partir des données elles-mêmes : le mot suivant d'une phrase est la cible, ce qui permet d'utiliser d'énormes quantités de texte non étiqueté.",
+      "section": 2
+    },
+    {
+      "id": "lambda",
+      "prompt": "Que se passe-t-il en général quand on augmente la force de régularisation lambda d'une régression ridge ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le modèle devient plus flexible : le biais baisse et la variance augmente"
+        },
+        {
+          "id": "b",
+          "label": "Le modèle devient plus simple : le biais augmente et la variance baisse"
+        },
+        {
+          "id": "c",
+          "label": "Le biais et la variance baissent tous deux, donc l'erreur de test diminue toujours"
+        },
+        {
+          "id": "d",
+          "label": "Seul le bruit irréductible des données est réduit"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Une pénalité plus forte sur les poids donne un modèle plus lisse et plus simple, qui échange un peu de biais supplémentaire contre moins de variance ; un lambda trop grand mène au sous-apprentissage.",
+      "section": 4
+    },
+    {
+      "id": "reinforcement-learning",
+      "type": "SHORT_ANSWER",
+      "prompt": "Nommez le paradigme d'apprentissage dans lequel un agent apprend par essais et erreurs à partir de récompenses.",
+      "acceptedAnswers": [
+        "apprentissage par renforcement",
+        "l'apprentissage par renforcement",
+        "renforcement",
+        "reinforcement learning",
+        "RL"
+      ],
+      "explanation": "Aucune réponse étiquetée n'est fournie : l'agent essaie des actions et ajuste son comportement selon les récompenses qu'il reçoit.",
+      "section": 2
+    },
+    {
+      "id": "learning-curve",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle le graphique qui montre les scores d'entraînement et de validation en fonction de la taille du jeu d'entraînement ?",
+      "acceptedAnswers": [
+        "courbe d'apprentissage",
+        "la courbe d'apprentissage",
+        "courbes d'apprentissage",
+        "learning curve",
+        "learning curves"
+      ],
+      "explanation": "Tracer les deux scores à mesure que les données augmentent révèle le diagnostic : deux mauvais scores signalent un sous-apprentissage, un grand écart persistant un surapprentissage.",
+      "section": 4
+    },
+    {
+      "id": "tf-labels",
+      "type": "TRUE_FALSE",
+      "prompt": "En apprentissage supervisé, chaque exemple d'entraînement est accompagné de la réponse que le modèle doit prédire.",
+      "correctOptionId": "true",
+      "explanation": "Ces réponses sont les étiquettes ; l'apprentissage non supervisé trouve une structure dans les données sans elles.",
+      "section": 2
+    },
+    {
+      "id": "tf-more-features",
+      "type": "TRUE_FALSE",
+      "prompt": "Ajouter des variables rend toujours un modèle plus exact sur de nouvelles données.",
+      "correctOptionId": "false",
+      "explanation": "Des variables inutiles ou bruitées donnent au modèle plus de moyens d'ajuster le bruit, ce qui peut nuire à ses résultats sur de nouvelles données ; les variables utiles aident, les variables superflues non.",
+      "section": 3
+    },
+    {
+      "id": "features",
+      "prompt": "Dans un modèle qui prédit le prix des maisons, que sont la surface et le nombre de pièces ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Des étiquettes"
+        },
+        {
+          "id": "b",
+          "label": "Des variables explicatives"
+        },
+        {
+          "id": "c",
+          "label": "Des hyperparamètres"
+        },
+        {
+          "id": "d",
+          "label": "Des paramètres appris en minimisant la perte sur le jeu d'entraînement"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Les variables explicatives sont les entrées du modèle ; le prix, que le modèle prédit, est l'étiquette.",
+      "section": 1
+    },
+    {
+      "id": "tf-tune-on-validation",
+      "type": "TRUE_FALSE",
+      "prompt": "Les hyperparamètres comme lambda doivent être réglés sur des données de validation ou par validation croisée, jamais sur le jeu de test.",
+      "correctOptionId": "true",
+      "explanation": "Régler sur le jeu de test le fait fuiter dans vos choix : son score ne serait plus une estimation honnête.",
+      "section": 4
+    },
+    {
+      "id": "generalisation",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel terme désigne le fait de bien fonctionner sur de nouvelles données et pas seulement sur le jeu d'entraînement ?",
+      "acceptedAnswers": [
+        "généralisation",
+        "la généralisation",
+        "généraliser",
+        "generalisation",
+        "generalization",
+        "generalising"
+      ],
+      "explanation": "La généralisation est le vrai but de l'apprentissage automatique : un modèle n'est utile que sur des exemples qu'il n'a jamais vus.",
+      "section": 3
+    }
+  ]
+}

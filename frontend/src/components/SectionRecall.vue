@@ -13,6 +13,8 @@
       <UiButton class="recall-start" data-test="recall-start" @click="start">{{ t('recall.start') }}</UiButton>
     </template>
     <p v-if="closedBook" class="recall-hint" role="status" data-test="recall-section-hidden">{{ t('recall.sectionHidden') }}</p>
+    <!-- Story #126 : la section est encore ouverte dans un autre onglet : les réponses ne comptent pas « de mémoire ». -->
+    <p v-if="openElsewhere" class="recall-hint" role="status" data-test="recall-open-elsewhere">{{ t('recall.openElsewhere') }}</p>
 
     <RecallQuizQuestion
       v-for="(q, i) in shownQuestions"
@@ -23,6 +25,9 @@
       :index="i"
       :total="questions.length"
       :disabled="skipped"
+      :localization="quiz.localization ?? null"
+      :correction="corrections[q.id] ?? null"
+      :correction-localization="correctionLocalization"
       @answered="onAnswered"
       @stale="reload"
     />
@@ -60,6 +65,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import * as api from '../services/api'
 import UiButton from './ui/UiButton.vue'
 import RecallQuizQuestion from './RecallQuizQuestion.vue'
+import { watchContentLanguage } from '../contentLanguage'
 import { t } from '../i18n'
 import '../learningMessages'
 
@@ -72,12 +78,16 @@ const emit = defineEmits(['update:pending', 'update:closedBook', 'answered', 'sk
 const root = ref(null)
 const quiz = ref(null)
 const results = ref({})
+// Story #139 : textes des corrections relus après un changement de langue (par question) et leur rapport de langue
+const corrections = ref({})
+const correctionLocalization = ref(null)
 const skipped = ref(false)
 const skipping = ref(false)
 const error = ref('')
 const notice = ref('')
 const loadCount = ref(0)
 const started = ref(false)
+const openElsewhere = ref(false)
 
 const questions = computed(() => quiz.value?.questions ?? [])
 const headingId = computed(() => `recall-${props.section}`)
@@ -98,7 +108,13 @@ async function start() {
   started.value = true
   // Story #125 : le serveur enregistre le démarrage et vérifie à chaque réponse que la section n'a pas été
   // réaffichée (autre onglet). Un échec n'empêche pas le quiz (réponses comptées « livre ouvert »).
-  api.startSectionRecall(props.courseId, props.section).catch(() => {})
+  // Story #126 : section encore ouverte dans un autre onglet => signalé (réponses « livre ouvert »).
+  const startedFor = `${props.courseId}|${props.section}`
+  api.startSectionRecall(props.courseId, props.section)
+    .then((r) => {
+      if (`${props.courseId}|${props.section}` === startedFor) openElsewhere.value = r?.openElsewhere === true
+    })
+    .catch(() => {})
   await focus()
 }
 
@@ -111,8 +127,11 @@ async function load() {
   const key = `${props.courseId}/${props.section}`
   quiz.value = null
   results.value = {}
+  corrections.value = {}
+  correctionLocalization.value = null
   skipped.value = false
   started.value = false
+  openElsewhere.value = false
   error.value = ''
   try {
     const loaded = await api.getSectionRecall(props.courseId, props.section)
@@ -131,6 +150,57 @@ async function reload() {
   started.value = wasStarted // quiz changé en cours de route : on reste « livre fermé »
   notice.value = t('recall.reloaded')
 }
+
+// Story #139 : corrections déjà affichées relues dans la nouvelle langue (bonne réponse, explication) ; seuls les
+// textes changent (réponse donnée, verdict, programmation gardés). Échec : textes précédents conservés.
+async function reloadCorrections(key) {
+  const ids = Object.keys(results.value)
+  if (!ids.length) return
+  try {
+    const fresh = await api.getRecallCorrections(props.courseId, props.section, ids)
+    if (key !== `${props.courseId}/${props.section}`) return
+    corrections.value = Object.fromEntries((fresh?.corrections ?? [])
+      .filter((c) => results.value[c.questionId])
+      .map((c) => [c.questionId, { expectedLabel: c.expectedLabel, explanation: c.explanation }]))
+    correctionLocalization.value = fresh?.localization ?? null
+  } catch {
+    // corrections précédentes conservées
+  }
+}
+
+// Story #129 : langue changée => questions relues dans la nouvelle langue. Quiz pas encore commencé : simplement
+// rechargé. Commencé (réponses en cours) : seuls les TEXTES des mêmes questions sont remplacés (ordre des questions
+// et des options, réponses saisies et corrections déjà affichées conservés). Le GET n'a aucun effet côté serveur.
+async function reloadForLanguage() {
+  if (!quiz.value) return
+  const key = `${props.courseId}/${props.section}`
+  const untouched = !started.value && !skipped.value && answeredCount.value === 0
+  try {
+    const fresh = await api.getSectionRecall(props.courseId, props.section)
+    if (key !== `${props.courseId}/${props.section}` || !quiz.value || !fresh?.questions?.length) return
+    if (untouched && !started.value) {
+      quiz.value = fresh
+      loadCount.value++
+      return
+    }
+    const byId = new Map(fresh.questions.map((q) => [q.id, q]))
+    quiz.value = {
+      ...quiz.value,
+      sectionTitle: fresh.sectionTitle,
+      localization: fresh.localization ?? null,
+      questions: quiz.value.questions.map((q) => {
+        const f = byId.get(q.id)
+        if (!f) return q
+        const labels = new Map((f.options ?? []).map((o) => [o.id, o.label]))
+        return { ...q, prompt: f.prompt, options: (q.options ?? []).map((o) => ({ ...o, label: labels.get(o.id) ?? o.label })) }
+      })
+    }
+    await reloadCorrections(key)
+  } catch {
+    // textes précédents conservés
+  }
+}
+watchContentLanguage(reloadForLanguage)
 
 async function skip() {
   if (skipping.value || skipped.value) return

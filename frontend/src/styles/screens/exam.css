@@ -13,7 +13,7 @@
 .exam-result .course-link { color: inherit; }
 .exam-result .hint { color: inherit; }
 .exam-status {
-  display: inline-block; margin: 0 0 var(--space-2); padding: calc(var(--space-1) / 2) var(--space-3); border-radius: var(--radius-pill);
+  display: inline-flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-2); padding: calc(var(--space-1) / 2) var(--space-3); border-radius: var(--radius-pill);
   font-weight: var(--font-weight-bold); font-size: var(--font-size-sm); text-transform: uppercase; letter-spacing: var(--letter-spacing-caps);
   color: var(--color-text-inverse);
 }
@@ -29,3 +29,33 @@
 .exam-attempt-history__list li { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .exam-attempt--passed span:first-of-type { color: var(--color-success-strong); }
 .exam-attempt--failed span:first-of-type { color: var(--color-warning-strong); }
+
+/* Story #61 : exercice de code (components/CodeExercise.vue, CodeEditor.vue) */
+.code-exercise { margin-top: var(--space-6); padding-top: var(--space-4); border-top: var(--border-width-thin) solid var(--color-border); }
+.code-exercise-title { margin: 0 0 var(--space-2); }
+.code-exercise-subtitle { font-size: var(--font-size-md); margin: var(--space-4) 0 var(--space-2); }
+.code-exercise-tests { margin: 0 0 var(--space-3); padding-left: var(--space-5); }
+.code-exercise-test { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-1); }
+.code-exercise-test-status { font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
+.code-exercise-test--passed .code-exercise-test-status { color: var(--color-success-strong); }
+.code-exercise-test--failed .code-exercise-test-status { color: var(--color-error-strong); }
+.code-exercise-test-message { flex-basis: 100%; font-family: var(--font-family-mono); font-size: var(--font-size-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
+.code-exercise-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.code-exercise-result { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); border-left: var(--border-width-thick) solid; margin-bottom: var(--space-4); }
+.code-exercise-result--passed { background: var(--color-success-soft); color: var(--color-success-strong); border-color: var(--color-success); }
+.code-exercise-result--failed { background: var(--color-warning-soft); color: var(--color-warning-strong); border-color: var(--color-warning); }
+.code-exercise-result p { margin: 0 0 var(--space-2); }
+.code-exercise-result code { font-family: var(--font-family-mono); overflow-wrap: anywhere; }
+.code-exercise-output pre {
+  margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); max-height: var(--layout-popover-max); overflow: auto;
+  background: var(--color-code-background); color: var(--color-text); border-radius: var(--radius-sm);
+  font-family: var(--font-family-mono); font-size: var(--font-size-sm);
+}
+/* Story #149 : illustration de la réussite d'un examen ; story #151 : célébration (réussite SEULEMENT, <= 800 ms,
+   neutralisée par base.css sous prefers-reduced-motion). */
+.exam-celebration { margin: 0 0 var(--space-3); text-align: center; animation: var(--animation-celebrate); }
+.exam-illustration { margin: 0 auto var(--space-2); }
+.exam-celebration-text {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); margin: 0;
+  font-family: var(--font-family-heading); font-size: var(--font-size-lg); font-weight: var(--font-weight-bold);
+}

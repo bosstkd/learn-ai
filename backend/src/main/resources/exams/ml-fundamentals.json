@@ -238,6 +238,50 @@
       "correctOptionId": "false",
       "explanation": "Irrelevant or noisy features give the model more ways to fit noise, which can hurt its results on new data; useful features help, extra ones do not.",
       "section": 3
+    },
+    {
+      "id": "features",
+      "prompt": "In a model that predicts house prices, what are the surface area and the number of rooms?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Labels"
+        },
+        {
+          "id": "b",
+          "label": "Features"
+        },
+        {
+          "id": "c",
+          "label": "Hyperparameters"
+        },
+        {
+          "id": "d",
+          "label": "Parameters learned by minimising the loss over the training set"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Features are the inputs of the model; the price, which the model predicts, is the label.",
+      "section": 1
+    },
+    {
+      "id": "tf-tune-on-validation",
+      "type": "TRUE_FALSE",
+      "prompt": "Hyperparameters such as lambda should be tuned on validation data or with cross-validation, never on the test set.",
+      "correctOptionId": "true",
+      "explanation": "Tuning on the test set leaks it into your choices, so its score would no longer be an honest estimate.",
+      "section": 4
+    },
+    {
+      "id": "generalisation",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the term for performing well on new data rather than only on the training set?",
+      "acceptedAnswers": [
+        "generalisation",
+        "generalising"
+      ],
+      "explanation": "Generalisation is the real goal of machine learning: a model is only useful on examples it has never seen.",
+      "section": 3
     }
   ]
 }

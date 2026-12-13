@@ -13,8 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.auth.RegisterRequest;
 import com.learnai.roadmap.CourseRepository;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import com.learnai.roadmap.RoadmapDefinition;
 import com.learnai.roadmap.RoadmapSeeder;
@@ -26,22 +26,11 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-class CourseContentIntegrationTest {
-
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
+class CourseContentIntegrationTest extends SharedContextIntegrationTest {
 
     @Autowired
     private MockMvc mvc;
@@ -63,6 +52,8 @@ class CourseContentIntegrationTest {
 
     @Autowired
     private CourseContentSeeder seeder;
+    @Autowired
+    private com.learnai.i18n.ContentTranslations translations;
 
     @Autowired
     private RoadmapSeeder roadmapSeeder;
@@ -268,6 +259,9 @@ class CourseContentIntegrationTest {
     @Test
     void seedingIsIdempotentAndRemovesDeletedContent() throws Exception {
         Map<String, String> defaults = seeder.readDefault();
+        // story #131 : contenu anglais de test sans sa traduction livrée (qui ne lui correspond pas)
+        org.springframework.test.util.ReflectionTestUtils.setField(seeder, "translations",
+                com.learnai.i18n.ContentTranslations.none());
         try {
             seeder.load(Map.of("python-basics", "### Lesson summary\n- A.\n- B.\n- C.\n"
                     + "## Only\nShort text.\n### Key takeaways\n- One.\n- Two.\n- Three.\n"));
@@ -281,6 +275,7 @@ class CourseContentIntegrationTest {
             mvc.perform(get("/api/roadmap").cookie(Sessions.cookie(token)))
                     .andExpect(jsonPath("$.steps[0].courses[0].durationMinutes").value(1 + com.learnai.exam.ExamDefinition.QUESTIONS_PER_ATTEMPT * com.learnai.exam.ExamDefinition.MINUTES_PER_QUESTION));
         } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(seeder, "translations", translations);
             seeder.load(defaults);
         }
         seeder.load(defaults);

@@ -42,8 +42,8 @@
       <header class="course-header">
         <p class="course-step">{{ t('exam.kicker') }}</p>
         <div class="course-title-row">
-          <h1 data-test="exam-heading" lang="en">{{ exam.courseTitle }}</h1>
-          <EnglishContentBadge />
+          <h1 class="ui-gradient-title" data-test="exam-heading" :lang="contentLang(exam.localization, `course:${courseId}.title`)">{{ exam.courseTitle }}</h1>
+          <EnglishContentBadge :localization="exam.localization" :scope="['question:']" />
         </div>
         <p class="hint">
           {{ tn('exam.intro', exam.questions.length, { threshold: formatPercent(exam.passThresholdPercent) }) }}
@@ -70,10 +70,17 @@
       </header>
 
       <p v-if="result && restored" class="hint" role="status" data-test="exam-correction-restored">{{ t('exam.correctionRestored') }}</p>
+      <p v-if="result && restored && result.questionsSource && result.questionsSource !== 'FROZEN'" class="hint" data-test="exam-correction-approximate">{{ t('exam.correctionApproximate') }}</p>
 
       <div v-if="result" class="exam-result" :class="result.passed ? 'exam-result--passed' : 'exam-result--failed'" role="status" data-test="exam-result">
+        <!-- Story #151 : RÉUSSITE seulement : illustration + micro-animation de célébration (<= 800 ms, jeton
+             --animation-celebrate ; neutralisée par base.css sous prefers-reduced-motion). Échec : aucune célébration. -->
+        <div v-if="result.passed" class="exam-celebration" data-test="exam-celebration">
+          <IllustrationSuccess class="exam-illustration" />
+          <p class="exam-celebration-text"><IconSparkles />{{ t('exam.celebration') }}</p>
+        </div>
         <p class="exam-status" :class="result.passed ? 'exam-status--validated' : 'exam-status--not-validated'" data-test="exam-status">
-          {{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
+          <IconCheck v-if="result.passed" /><IconAlert v-else />{{ result.passed ? t('exam.statusValidated') : t('exam.statusNotValidated') }}
         </p>
         <p class="alert-title exam-score" data-test="exam-score">
           {{ t('exam.score', { outcome: result.passed ? t('exam.passed') : t('exam.notPassed'), correct: result.correct, total: result.total, score: formatPercent(result.scorePercent) }) }}
@@ -134,6 +141,8 @@
             :number="i + 1"
             :correction="correctionOf(q.id)"
             :course-id="courseId"
+            :localization="exam.localization ?? null"
+            :correction-localization="result?.localization ?? null"
             :disabled="Boolean(result)"
           />
         </div>
@@ -154,15 +163,22 @@
         <UiButton v-if="!result.passed" data-test="exam-retry" :disabled="retryBlocked" @click="retry">{{ t('exam.retry') }}</UiButton>
         <RouterLink :to="{ name: 'roadmap' }" class="back-link" data-test="exam-to-roadmap">{{ t('common.backToRoadmap') }}</RouterLink>
       </div>
+
+      <!-- Story #61 : exercice de code noté de certains examens (demandé seulement s'il existe). -->
+      <CodeExercise v-if="exam.codeExercise" :key="courseId" :course-id="courseId" />
     </template>
   </section>
 </template>
 
 <script setup>
+import IllustrationSuccess from '../components/illustrations/IllustrationSuccess.vue'
+import { IconAlert, IconCheck, IconSparkles } from '../components/icons'
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as api from '../services/api'
 import { clearCorrection, readCorrection, saveCorrection } from '../examCorrections'
+import { withCorrectionTexts, withQuestionTexts } from '../examLanguage'
+import { contentLang, contentLanguage, watchContentLanguage } from '../contentLanguage'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import {
@@ -170,6 +186,7 @@ import {
   prerequisiteLabel, retryRuleLabel, retryWaitLabel, retryWaitMs, sectionsToReview
 } from '../components/statuses'
 import ExamAttemptHistory from '../components/ExamAttemptHistory.vue'
+import CodeExercise from '../components/CodeExercise.vue'
 import EnglishContentBadge from '../components/EnglishContentBadge.vue'
 import { formatPercent, t, tn } from '../i18n'
 import '../examMessages'
@@ -285,6 +302,8 @@ async function load({ afterConflict = false } = {}) {
     restored.value = true
     loading.value = false
     if (!saved.result.passed && retryWaitMs(saved.result.history?.retryAvailableAt, Date.now())) startTicker()
+    // Story #130 : correction gardée dans une autre langue => textes relus, résultat inchangé.
+    if (saved.language && saved.language !== contentLanguage()) await reloadForLanguage()
     return
   }
   try {
@@ -309,8 +328,13 @@ async function serverCorrection() {
   try {
     const saved = await api.getLatestExamCorrection(courseId.value)
     if (!saved?.exam?.questions || !Array.isArray(saved?.result?.corrections)) return null
-    saveCorrection(auth.user?.id, courseId.value, saved)
-    return { exam: saved.exam, answers: saved.answers ?? {}, result: saved.result }
+    const localization = saved.localization ?? null
+    const restoredExam = { ...saved.exam, localization }
+    // Story #157 : tentative antérieure à la copie figée => questions reconstituées (approchées), signalé.
+    const restoredResult = { ...saved.result, localization, questionsSource: saved.questionsSource ?? 'FROZEN' }
+    const answersOf = saved.answers ?? {}
+    saveCorrection(auth.user?.id, courseId.value, { exam: restoredExam, answers: answersOf, result: restoredResult, language: contentLanguage() })
+    return { exam: restoredExam, answers: answersOf, result: restoredResult }
   } catch {
     return null
   }
@@ -328,7 +352,7 @@ async function submit() {
   submitting.value = true
   try {
     result.value = await api.submitExam(courseId.value, { ...answers })
-    saveCorrection(auth.user?.id, courseId.value, { exam: exam.value, answers: { ...answers }, result: result.value })
+    saveCorrection(auth.user?.id, courseId.value, { exam: exam.value, answers: { ...answers }, result: result.value, language: contentLanguage() })
     // Cours validé : statuts et modules débloqués à jour sur la roadmap.
     if (result.value.passed) await roadmap.load()
     else if (result.value.history?.retryAvailableAt) startTicker()
@@ -364,6 +388,31 @@ async function retry() {
   }
   load()
 }
+
+// Story #130 : langue changée pendant l'examen ou sa correction => seuls les TEXTES sont relus, sans nouveau tirage ni
+// effet sur le résultat : avant l'envoi, ceux du tirage en cours (réponses, ordre et question affichée gardés ; le
+// score ne dépend que des identifiants) ; après, ceux de la correction rejouée (score, seuil, validation gardés).
+// Échec (tirage remplacé, réseau) : textes précédents conservés.
+async function reloadForLanguage() {
+  const id = courseId.value
+  try {
+    if (result.value) {
+      const fresh = await api.getLatestExamCorrection(id)
+      if (id !== courseId.value || !result.value) return
+      const localization = fresh?.localization ?? null
+      exam.value = withQuestionTexts(exam.value, { ...fresh?.exam, localization })
+      result.value = withCorrectionTexts(result.value, fresh?.result, localization)
+      saveCorrection(auth.user?.id, id, { exam: exam.value, answers: { ...answers }, result: result.value, language: contentLanguage() })
+    } else if (exam.value) {
+      const fresh = await api.getExamDraw(id)
+      if (id !== courseId.value || !exam.value || result.value) return
+      exam.value = withQuestionTexts(exam.value, fresh)
+    }
+  } catch {
+    // textes précédents conservés
+  }
+}
+watchContentLanguage(reloadForLanguage)
 
 watch(courseId, (id) => id && load(), { immediate: true })
 </script>

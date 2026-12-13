@@ -19,26 +19,23 @@ import com.learnai.flashcard.NewCardQuota;
 import com.learnai.flashcard.Rating;
 import com.learnai.flashcard.ReviewState;
 import com.learnai.flashcard.ReviewStateRepository;
+import com.learnai.course.CourseViews;
 import com.learnai.progress.CourseProgress;
 import com.learnai.progress.CourseProgressRepository;
 import com.learnai.roadmap.ProgressStatus;
 import com.learnai.support.Accounts;
-import com.learnai.support.InMemoryMongo;
 import com.learnai.support.RecordingMailer;
 import com.learnai.support.Sessions;
+import com.learnai.support.SharedContextIntegrationTest;
 import com.learnai.user.UserRepository;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -49,17 +46,11 @@ import org.springframework.test.web.servlet.ResultActions;
  * Story #28 : mini-quiz de 2 à 3 questions, hors score d'examen, que l'apprenant peut passer (choix enregistré),
  * statistiques.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class SectionRecallIntegrationTest {
+class SectionRecallIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String COURSE = "python-basics";
     private static final String URL = "/api/courses/" + COURSE + "/sections/";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MockMvc mvc;
@@ -94,6 +85,9 @@ class SectionRecallIntegrationTest {
     @Autowired
     private CourseReadingService readings;
 
+    @Autowired
+    private ClosedBookSessions closedBookSessions;
+
     private String userId;
     private String token;
 
@@ -107,6 +101,7 @@ class SectionRecallIntegrationTest {
         mongo.remove(new Query(), FlashcardStateBackups.COLLECTION);
         mongo.remove(new Query(), NewCardQuota.Counter.class);
         mongo.remove(new Query(), ClosedBookSession.class);
+        mongo.remove(new Query(), SectionView.class);
         MvcResult registered = Accounts.register(mvc, mailer, "recall@example.com", "secret123456");
         userId = json.readTree(registered.getResponse().getContentAsString()).at("/user/id").asText();
         token = Sessions.token(registered);
@@ -136,14 +131,29 @@ class SectionRecallIntegrationTest {
 
     /** Story #125 : démarre le rappel « livre fermé » (comme le bouton de l'interface). */
     private ResultActions start(int section) throws Exception {
-        return mvc.perform(post(URL + section + "/recall/start").cookie(Sessions.cookie(token)));
+        return start(section, VIEW);
+    }
+
+    /** Story #126 : démarrage depuis l'onglet {@code view} (en-tête X-View-Id ; null = sans en-tête). */
+    private ResultActions start(int section, String view) throws Exception {
+        var request = post(URL + section + "/recall/start").cookie(Sessions.cookie(token));
+        return mvc.perform(view == null ? request : request.header(CourseViews.HEADER, view));
     }
 
     private ResultActions display(int section) throws Exception {
+        return display(section, VIEW);
+    }
+
+    /** Section affichée par l'onglet {@code view} (sauvegarde de progression, comme l'interface). */
+    private ResultActions display(int section, String view) throws Exception {
         return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .put("/api/progress/" + COURSE).cookie(Sessions.cookie(token))
+                .put("/api/progress/" + COURSE).cookie(Sessions.cookie(token)).header(CourseViews.HEADER, view)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"section\":" + section + "}"));
     }
+
+    /** Onglet de l'apprenant qui démarre les rappels, et un autre onglet ouvert sur le même cours. */
+    private static final String VIEW = "tab-one-0001";
+    private static final String OTHER_VIEW = "tab-two-0002";
 
     private ResultActions skip(int section, java.util.List<String> questionIds) throws Exception {
         Map<String, Object> body = new java.util.HashMap<>();
@@ -354,6 +364,138 @@ class SectionRecallIntegrationTest {
         start(99).andExpect(status().isNotFound());
     }
 
+    /**
+     * Story #126 : le contenu lu DIRECTEMENT par l'API (cours complet ou points clés) après le démarrage rend le
+     * rappel « livre ouvert », sans passer par la sauvegarde de progression.
+     */
+    @Test
+    void readingTheCourseThroughTheApiAfterStartingOpensTheBook() throws Exception {
+        Question q = first(1);
+        for (String route : java.util.List.of("/api/courses/" + COURSE, "/api/courses/" + COURSE + "/takeaways")) {
+            states.deleteAll();
+            start(1).andExpect(status().isOk()).andExpect(jsonPath("$.closedBook").value(true));
+            mvc.perform(get(route).cookie(Sessions.cookie(token))).andExpect(status().isOk());
+            answer(1, q.id(), q.correctOptionId()).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.correct").value(true))
+                    .andExpect(jsonPath("$.closedBook").value(false))
+                    .andExpect(jsonPath("$.review.scheduled").value(false));
+        }
+        // Lu AVANT le démarrage : sans effet.
+        mvc.perform(get("/api/courses/" + COURSE).cookie(Sessions.cookie(token))).andExpect(status().isOk());
+        start(1).andExpect(status().isOk());
+        answer(1, q.id(), q.correctOptionId()).andExpect(jsonPath("$.closedBook").value(true));
+    }
+
+    /**
+     * Story #126 : la section déjà ouverte dans un AUTRE onglet au démarrage => « livre ouvert » (signalé par
+     * {@code openElsewhere}) ; l'autre onglet passé à une autre section ou fermé (DELETE view) => « livre fermé ».
+     * Sans identifiant d'onglet, le démarrage ne compte jamais « livre fermé ».
+     */
+    @Test
+    void aSectionAlreadyOpenInAnotherTabOpensTheBook() throws Exception {
+        Question q = first(1);
+        display(1, VIEW).andExpect(status().isOk());
+        display(1, OTHER_VIEW).andExpect(status().isOk());
+        start(1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedBook").value(false))
+                .andExpect(jsonPath("$.openElsewhere").value(true));
+        answer(1, q.id(), q.correctOptionId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedBook").value(false))
+                .andExpect(jsonPath("$.review.scheduled").value(false));
+
+        // L'autre onglet passe à la section 2 : la section 1 n'y est plus affichée.
+        display(2, OTHER_VIEW).andExpect(status().isOk());
+        start(1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedBook").value(true))
+                .andExpect(jsonPath("$.openElsewhere").value(false));
+
+        // Revient sur la section 1, puis quitte le cours (onglet fermé).
+        display(1, OTHER_VIEW).andExpect(status().isOk());
+        start(1).andExpect(jsonPath("$.openElsewhere").value(true));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/courses/" + COURSE + "/view").cookie(Sessions.cookie(token))
+                        .header(CourseViews.HEADER, OTHER_VIEW))
+                .andExpect(status().isNoContent());
+        start(1).andExpect(jsonPath("$.closedBook").value(true)).andExpect(jsonPath("$.openElsewhere").value(false));
+        answer(1, q.id(), q.correctOptionId()).andExpect(jsonPath("$.closedBook").value(true))
+                .andExpect(jsonPath("$.review.rating").value("GOOD"));
+
+        // Onglet inconnu (pas d'en-tête, ou invalide) : jamais « livre fermé ».
+        start(1, null).andExpect(status().isOk()).andExpect(jsonPath("$.closedBook").value(false))
+                .andExpect(jsonPath("$.openElsewhere").value(false));
+        start(1, "bad id!").andExpect(jsonPath("$.closedBook").value(false));
+        // Un onglet vu il y a plus d'une heure ne compte plus.
+        display(1, OTHER_VIEW).andExpect(status().isOk());
+        mongo.updateMulti(new Query(), new org.springframework.data.mongodb.core.query.Update()
+                .set("displayedAt", Instant.now().minus(ClosedBookSessions.MAX_AGE).minusSeconds(60))
+                .set("seenAt", Instant.now().minus(ClosedBookSessions.MAX_AGE).minusSeconds(60)), SectionView.class);
+        start(1).andExpect(jsonPath("$.closedBook").value(true));
+    }
+
+    /**
+     * Story #138 : un onglet fermé SANS signal de départ (pas de DELETE view) cesse de compter dès qu'il n'a plus
+     * donné signe de vie depuis {@link ClosedBookSessions#VIEW_LIVENESS}, au lieu d'une heure ; un onglet encore
+     * ouvert envoie un battement ({@code PUT view}) qui le garde « ouvert », sans exposer le rappel en cours.
+     */
+    @Test
+    void aTabClosedWithoutLeavingStopsCountingAfterAFewMissedHeartbeats() throws Exception {
+        display(1, OTHER_VIEW).andExpect(status().isOk());
+        start(1).andExpect(jsonPath("$.openElsewhere").value(true));
+
+        // Dernier signe de vie il y a plus de VIEW_LIVENESS (onglet tué) : « livre fermé » possible.
+        ageViews(ClosedBookSessions.VIEW_LIVENESS.plusSeconds(1));
+        start(1).andExpect(jsonPath("$.closedBook").value(true)).andExpect(jsonPath("$.openElsewhere").value(false));
+
+        // Onglet toujours ouvert : son battement le compte de nouveau, et n'expose pas le rappel démarré ici.
+        heartbeat(OTHER_VIEW, "{\"section\":1}").andExpect(status().isNoContent());
+        assertThat(closedBookSessions.closedBook(userId, COURSE, 1)).isTrue();
+        start(1).andExpect(jsonPath("$.openElsewhere").value(true));
+
+        // Vu il y a un peu moins de VIEW_LIVENESS : compte encore.
+        ageViews(ClosedBookSessions.VIEW_LIVENESS.minusSeconds(30));
+        start(1).andExpect(jsonPath("$.openElsewhere").value(true));
+
+        // Battement d'un onglet passé du cache de navigation (vue supprimée au départ) : la vue est recréée.
+        mongo.remove(new Query(), SectionView.class);
+        heartbeat(OTHER_VIEW, "{\"section\":2}").andExpect(status().isNoContent());
+        SectionView recreated = mongo.findById(SectionView.key(userId, COURSE, OTHER_VIEW), SectionView.class);
+        assertThat(recreated).isNotNull();
+        assertThat(recreated.section()).isEqualTo(2);
+        assertThat(recreated.viewId()).isEqualTo(OTHER_VIEW);
+        start(1).andExpect(jsonPath("$.openElsewhere").value(false));
+        start(2).andExpect(jsonPath("$.openElsewhere").value(true));
+
+        // Section invalide => 400 ; sans identifiant d'onglet valide => rien.
+        heartbeat(OTHER_VIEW, "{\"section\":0}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.section").exists());
+        heartbeat(OTHER_VIEW, "{}").andExpect(status().isBadRequest());
+        mongo.remove(new Query(), SectionView.class);
+        heartbeat("bad id!", "{\"section\":1}").andExpect(status().isNoContent());
+        assertThat(mongo.count(new Query(), SectionView.class)).isZero();
+    }
+
+    private void ageViews(java.time.Duration age) {
+        Instant then = Instant.now().minus(age);
+        mongo.updateMulti(new Query(), new org.springframework.data.mongodb.core.query.Update()
+                .set("displayedAt", then).set("seenAt", then), SectionView.class);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions heartbeat(String view, String body) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/courses/" + COURSE + "/view").cookie(Sessions.cookie(token))
+                .header(CourseViews.HEADER, view).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    @Test
+    void theViewIdIsValidatedPurely() {
+        assertThat(CourseViews.normalize("tab-one-0001")).isEqualTo("tab-one-0001");
+        assertThat(CourseViews.normalize("short")).isNull();
+        assertThat(CourseViews.normalize("bad id!!")).isNull();
+        assertThat(CourseViews.normalize(null)).isNull();
+        assertThat(CourseViews.normalize("x".repeat(65))).isNull();
+    }
+
     @Test
     void theClosedBookRuleIsPure() {
         Instant t = Instant.parse("2026-12-01T10:00:00Z");
@@ -411,6 +553,8 @@ class SectionRecallIntegrationTest {
         assertThat(quiz.get("skippedBefore").asBoolean()).isFalse();
         // Une question répondue, l'autre passée.
         java.util.List<String> ids = ids(quiz);
+        // Livre fermé : la réponse est programmée qu'elle soit juste ou fausse (options mélangées au hasard).
+        start(1).andExpect(status().isOk());
         answer(1, ids.get(0), quiz.at("/questions/0/options/0/id").asText()).andExpect(status().isOk());
         skip(1, ids.subList(1, ids.size())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.section").value(1))

@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount as baseMount, RouterLinkStub } from '@vue/test-utils'
 import RoadmapStep from '../src/components/RoadmapStep.vue'
 import { jsonResponse, sampleCourseTakeaways, sampleRoadmap } from './helpers'
+import { JOURNEY_STATES, journeyState } from '../src/components/statuses'
+import { setLocale } from '../src/i18n'
 
 // RoadmapStep contient des liens RouterLink vers les cours : bouchonnés hors routeur.
 const mount = (component, options = {}) =>
@@ -133,10 +135,10 @@ describe('RoadmapStep — prerequisite modules', () => {
 // Story #53 : un module affiche chacun des quatre statuts (libellé, classe de couleur, pastille, verrou).
 describe('RoadmapStep — one rendering per status', () => {
   const cases = [
-    { status: 'LOCKED', label: 'Locked', css: 'locked', marker: '3', lockedHelp: true },
-    { status: 'AVAILABLE', label: 'Available', css: 'available', marker: '3', lockedHelp: false },
-    { status: 'IN_PROGRESS', label: 'In progress', css: 'in-progress', marker: '3', lockedHelp: false },
-    { status: 'VALIDATED', label: 'Validated', css: 'validated', marker: '✓', lockedHelp: false }
+    { status: 'LOCKED', label: 'Locked', css: 'locked', marker: 'locked', lockedHelp: true },
+    { status: 'AVAILABLE', label: 'Available', css: 'available', marker: 'current', lockedHelp: false },
+    { status: 'IN_PROGRESS', label: 'In progress', css: 'in-progress', marker: 'current', lockedHelp: false },
+    { status: 'VALIDATED', label: 'Validated', css: 'validated', marker: 'done', lockedHelp: false }
   ]
 
   it.each(cases)('renders a $status module', ({ status, label, css, marker, lockedHelp }) => {
@@ -147,9 +149,51 @@ describe('RoadmapStep — one rendering per status', () => {
     const badge = wrapper.get('[data-test="step-status"]')
     expect(badge.text()).toBe(label)
     expect(badge.classes()).toContain(`badge--${css}`)
-    expect(wrapper.get('.step-marker').text()).toBe(marker)
+    expect(wrapper.get('.step-marker').attributes('data-state')).toBe(marker)
     expect(wrapper.find('[data-test="prerequisites-toggle"]').exists()).toBe(lockedHelp)
     expect(wrapper.get('[data-test="step-title"]').text()).toBe('Step 3 · Machine Learning')
+  })
+})
+
+// Story #150 : parcours visuel à TROIS états, distincts sans la couleur : icône différente + nom accessible FR/EN.
+describe('RoadmapStep — journey states (story #150)', () => {
+  const states = [
+    { status: 'VALIDATED', state: 'done', icon: 'check', en: 'Passed', fr: 'Réussi' },
+    { status: 'IN_PROGRESS', state: 'current', icon: 'play', en: 'In progress', fr: 'En cours' },
+    { status: 'AVAILABLE', state: 'current', icon: 'play', en: 'In progress', fr: 'En cours' },
+    { status: 'LOCKED', state: 'locked', icon: 'lock', en: 'Locked', fr: 'Verrouillé' }
+  ]
+  afterEach(() => setLocale('en'))
+
+  function marker(status) {
+    const step = { ...lockedStep, status, missingPrerequisites: status === 'LOCKED' ? lockedStep.missingPrerequisites : [] }
+    const wrapper = mount(RoadmapStep, { props: { step } })
+    return { wrapper, marker: wrapper.get('[data-test="step-state"]') }
+  }
+
+  it.each(states)('$status => state $state, icon $icon, accessible name in English and French', async ({ status, state, icon, en, fr }) => {
+    expect(journeyState(status)).toBe(state)
+    let { wrapper, marker: m } = marker(status)
+    expect(wrapper.attributes('data-journey')).toBe(state)
+    expect(m.attributes('role')).toBe('img')
+    expect(m.attributes('aria-label')).toBe(en)
+    expect(m.get('svg').attributes('data-icon')).toBe(icon)
+    expect(m.get('svg').attributes('aria-hidden')).toBe('true')
+    wrapper.unmount()
+    setLocale('fr')
+    ;({ wrapper, marker: m } = marker(status))
+    expect(m.attributes('aria-label')).toBe(fr)
+    wrapper.unmount()
+  })
+
+  it('the three states differ by their icon shape and their name, in both languages (not only by colour)', () => {
+    for (const lang of ['en', 'fr']) {
+      setLocale(lang)
+      const rendered = ['VALIDATED', 'IN_PROGRESS', 'LOCKED'].map((s) => marker(s).marker)
+      expect(new Set(rendered.map((m) => m.get('svg').html())).size).toBe(3)
+      expect(new Set(rendered.map((m) => m.attributes('aria-label'))).size).toBe(3)
+    }
+    expect(JOURNEY_STATES).toEqual(['done', 'current', 'locked'])
   })
 })
 

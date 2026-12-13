@@ -239,6 +239,50 @@
       "correctOptionId": "false",
       "explanation": "Each extra tool is another choice the model can get wrong; a small set of well-described tools is easier to use correctly and safer.",
       "section": 2
+    },
+    {
+      "id": "orchestrator",
+      "prompt": "Which pattern built on the agent loop splits a large task between a coordinating model and several specialised workers?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Routing"
+        },
+        {
+          "id": "b",
+          "label": "Orchestrator and workers"
+        },
+        {
+          "id": "c",
+          "label": "ReAct"
+        },
+        {
+          "id": "d",
+          "label": "Chain-of-thought prompting without any tools at all"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "An orchestrator breaks the task down, hands the parts to workers and combines their results.",
+      "section": 3
+    },
+    {
+      "id": "tf-evaluate-cost",
+      "type": "TRUE_FALSE",
+      "prompt": "When you evaluate an agent, its cost and number of steps matter as well as its success rate.",
+      "correctOptionId": "true",
+      "explanation": "Two agents with the same success rate can differ greatly in latency and cost, so track all these numbers on realistic tasks.",
+      "section": 4
+    },
+    {
+      "id": "guardrails",
+      "type": "SHORT_ANSWER",
+      "prompt": "What is the general term for safety limits such as step budgets, argument validation and timeouts?",
+      "acceptedAnswers": [
+        "guardrails",
+        "guardrail"
+      ],
+      "explanation": "Guardrails stop an agent before a mistake compounds or a loop runs away with your budget.",
+      "section": 4
     }
   ]
 }

@@ -82,8 +82,8 @@ class SectionRecallCoverageTest {
                     repeated.add(courseId + ":" + q.get("id").asText());
                 }
             }
-            // Plus aucune question d'examen n'a été ajoutée pour le rappel (story #56 : 13 au lieu de 12).
-            assertThat(examIds).as(courseId + " exam bank").hasSize(12);
+            // Les questions ajoutées pour le rappel (story #56) ont quitté l'examen ; story #57 : banque de 15.
+            assertThat(examIds).as(courseId + " exam bank").hasSize(15);
         }
         assertThat(repeated).isEmpty();
         assertThat(recallQuestions).as("two recall questions per section of the 25 courses").isGreaterThanOrEqualTo(2 * 96);

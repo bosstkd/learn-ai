@@ -38,6 +38,9 @@
       </UiCard>
     </template>
 
+    <h2 id="reminders" data-test="reminders-title">{{ t('profile.reminders.title') }}</h2>
+    <ReviewReminderSettings />
+
     <h2>{{ t('profile.security') }}</h2>
     <UiCard class="profile-card" data-test="password-section">
       <h3 class="profile-card-title">{{ t('profile.password.title') }}</h3>
@@ -95,6 +98,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import PlacementResult from '../components/PlacementResult.vue'
+import ReviewReminderSettings from '../components/ReviewReminderSettings.vue'
 import UiAlert from '../components/ui/UiAlert.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import UiCard from '../components/ui/UiCard.vue'
@@ -104,6 +108,7 @@ import * as api from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'
+import '../accessMessages'
 import '../accountMessages'
 import { PASSWORD_MIN_LENGTH, validatePassword } from '../validation'
 
@@ -125,7 +130,7 @@ function validatePasswordForm() {
   passwordErrors.currentPassword = password.current ? null : t('validation.currentPasswordRequired')
   passwordErrors.newPassword = validatePassword(password.next)
   if (!passwordErrors.newPassword && password.next === password.current) {
-    passwordErrors.newPassword = t('validation.passwordUnchanged')
+    passwordErrors.newPassword = t('errors.AUTH_PASSWORD_UNCHANGED')
   }
   passwordErrors.confirmPassword = password.confirm === password.next ? null : t('validation.passwordsDiffer')
   return !Object.values(passwordErrors).some(Boolean)

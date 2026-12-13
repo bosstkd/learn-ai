@@ -59,6 +59,7 @@ import UiField from '../components/ui/UiField.vue'
 import { useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
 import { t } from '../i18n'
+import '../accessMessages'
 import { PASSWORD_MIN_LENGTH, validatePassword } from '../validation'
 
 const route = useRoute()

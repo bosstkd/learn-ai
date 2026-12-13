@@ -1,0 +1,295 @@
+{
+  "courseId": "python-numpy-pandas",
+  "questions": [
+    {
+      "id": "vector",
+      "prompt": "Pourquoi les opérations NumPy sont-elles plus rapides que les boucles Python ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Elles exécutent du code vectorisé dans des routines compilées"
+        },
+        {
+          "id": "b",
+          "label": "Elles utilisent plus de mémoire pour mettre les résultats en cache"
+        },
+        {
+          "id": "c",
+          "label": "Elles ignorent les éléments égaux à zéro"
+        },
+        {
+          "id": "d",
+          "label": "Elles s'exécutent toujours sur le GPU quand il y en a un"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "NumPy applique les opérations à des tableaux entiers dans du code compilé optimisé.",
+      "section": 1
+    },
+    {
+      "id": "broadcast",
+      "prompt": "Quelle est la forme de la somme d'un tableau de forme (3, 1) et d'un tableau de forme (4,) ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "(3, 1)"
+        },
+        {
+          "id": "b",
+          "label": "(4,)"
+        },
+        {
+          "id": "c",
+          "label": "(3, 4)"
+        },
+        {
+          "id": "d",
+          "label": "Une erreur est levée"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Le broadcasting étire les deux tableaux jusqu'à la forme commune (3, 4).",
+      "section": 2
+    },
+    {
+      "id": "dataframe",
+      "prompt": "Qu'est-ce qu'un DataFrame pandas ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une bibliothèque de graphiques construite sur NumPy"
+        },
+        {
+          "id": "b",
+          "label": "Une table aux lignes et colonnes étiquetées"
+        },
+        {
+          "id": "c",
+          "label": "Une couche de réseau de neurones"
+        },
+        {
+          "id": "d",
+          "label": "Un serveur de base de données"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Un DataFrame est une table étiquetée à deux dimensions.",
+      "section": 3
+    },
+    {
+      "id": "mean",
+      "prompt": "Quel appel calcule la moyenne de chaque colonne d'un DataFrame df ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "df.mean()"
+        },
+        {
+          "id": "b",
+          "label": "mean(df.rows)"
+        },
+        {
+          "id": "c",
+          "label": "df.average_rows()"
+        },
+        {
+          "id": "d",
+          "label": "df.sum() * 2"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "df.mean() agrège chaque colonne par défaut.",
+      "section": 3
+    },
+    {
+      "id": "axis",
+      "prompt": "Pour un tableau `X` de forme `(2, 3)`, quelle est la forme de `X.mean(axis=0)` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`(2,)`"
+        },
+        {
+          "id": "b",
+          "label": "`(3,)`"
+        },
+        {
+          "id": "c",
+          "label": "`(2, 3)`"
+        },
+        {
+          "id": "d",
+          "label": "`(6,)`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Avec `axis=0`, la moyenne est calculée en descendant le long des lignes, ce qui laisse une valeur par colonne, soit trois valeurs.",
+      "section": 2
+    },
+    {
+      "id": "filter",
+      "prompt": "Quelle expression ne garde que les lignes de `df` dont `accuracy` dépasse `0.85` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`df['accuracy'] > 0.85`"
+        },
+        {
+          "id": "b",
+          "label": "`df.sort_values('accuracy')`"
+        },
+        {
+          "id": "c",
+          "label": "`df.filter('accuracy' > 0.85)`"
+        },
+        {
+          "id": "d",
+          "label": "`df[df['accuracy'] > 0.85]`"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "La comparaison seule construit une `Series` booléenne ; la passer dans `df[...]` sélectionne les lignes où elle vaut `True`.",
+      "section": 3
+    },
+    {
+      "id": "dot-product",
+      "prompt": "Avec `x = np.array([1.0, 2.0, 3.0])` et `w = np.array([0.5, -1.0, 2.0])`, que renvoie `x @ w` ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`[0.5, -2.0, 6.0]`"
+        },
+        {
+          "id": "b",
+          "label": "`[1.5, 1.0, 5.0]`"
+        },
+        {
+          "id": "c",
+          "label": "`4.5`"
+        },
+        {
+          "id": "d",
+          "label": "`-4.5`"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "L'opérateur `@` calcule le produit scalaire : les produits élément par élément `0.5`, `-2.0` et `6.0` sont additionnés en un seul nombre.",
+      "section": 1
+    },
+    {
+      "id": "series",
+      "prompt": "De quel type d'objet est une colonne isolée d'un `DataFrame` pandas ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Une `Series`"
+        },
+        {
+          "id": "b",
+          "label": "Une `list` Python"
+        },
+        {
+          "id": "c",
+          "label": "Un `ndarray` NumPy"
+        },
+        {
+          "id": "d",
+          "label": "Un `tuple` de valeurs"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Chaque colonne est une `Series` étiquetée qui partage l'index de la table : c'est pourquoi elle garde les étiquettes des lignes quand vous la sélectionnez.",
+      "section": 3
+    },
+    {
+      "id": "ndarray",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle le type NumPy qui stocke une grille de nombres d'un seul type de façon contiguë en mémoire ?",
+      "acceptedAnswers": [
+        "ndarray",
+        "np.ndarray",
+        "numpy.ndarray",
+        "un ndarray",
+        "le ndarray"
+      ],
+      "explanation": "Le `ndarray` garde ses nombres côte à côte en mémoire, ce qui permet à du code C optimisé de traiter des tableaux entiers d'un coup.",
+      "section": 1
+    },
+    {
+      "id": "read-csv",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle fonction pandas charge un fichier CSV dans un DataFrame ?",
+      "acceptedAnswers": [
+        "pd.read_csv",
+        "read_csv",
+        "pandas.read_csv",
+        "la fonction read_csv",
+        "read_csv()"
+      ],
+      "explanation": "`pd.read_csv(\"data.csv\")` renvoie un DataFrame que vous pouvez ensuite explorer avec `df.head()` ou `df.describe()`.",
+      "section": 3
+    },
+    {
+      "id": "tf-elementwise",
+      "type": "TRUE_FALSE",
+      "prompt": "Multiplier un tableau NumPy par 2 multiplie chaque élément par 2.",
+      "correctOptionId": "true",
+      "explanation": "NumPy applique l'arithmétique élément par élément : `np.array([1, 2]) * 2` donne `[2, 4]` sans aucune boucle Python.",
+      "section": 1
+    },
+    {
+      "id": "tf-groupby-single",
+      "type": "TRUE_FALSE",
+      "prompt": "`df.groupby('team').mean()` renvoie un seul nombre pour tout le DataFrame.",
+      "correctOptionId": "false",
+      "explanation": "Il répartit les lignes selon les valeurs de `team` et calcule la moyenne de chaque colonne numérique pour chaque groupe, ce qui donne une ligne par équipe.",
+      "section": 3
+    },
+    {
+      "id": "arange",
+      "prompt": "Quel tableau `np.arange(4)` crée-t-il ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`array([0, 1, 2, 3])`"
+        },
+        {
+          "id": "b",
+          "label": "`array([1, 2, 3, 4])`"
+        },
+        {
+          "id": "c",
+          "label": "`array([0., 0., 0., 0.])`"
+        },
+        {
+          "id": "d",
+          "label": "`array([4])`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Comme `range`, `np.arange(n)` commence à 0 et s'arrête avant `n`.",
+      "section": 1
+    },
+    {
+      "id": "tf-broadcast-copy",
+      "type": "TRUE_FALSE",
+      "prompt": "Le broadcasting copie le plus petit tableau en mémoire autant de fois que nécessaire.",
+      "correctOptionId": "false",
+      "explanation": "Le broadcasting ne fait qu'étirer virtuellement le plus petit tableau : NumPy calcule le résultat sans construire les copies.",
+      "section": 2
+    },
+    {
+      "id": "describe",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle méthode de DataFrame donne des statistiques descriptives comme la moyenne, l'écart type et les quartiles de chaque colonne numérique ?",
+      "acceptedAnswers": [
+        "describe",
+        "df.describe",
+        "la méthode describe",
+        "describe()"
+      ],
+      "explanation": "`df.describe()` offre un premier coup d'œil rapide sur un jeu de données : effectif, moyenne, dispersion et quartiles de chaque colonne numérique.",
+      "section": 3
+    }
+  ]
+}

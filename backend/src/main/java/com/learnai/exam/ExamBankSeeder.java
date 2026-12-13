@@ -85,6 +85,13 @@ public class ExamBankSeeder implements ApplicationRunner {
         load();
     }
 
+    /** Dernier import décidé par {@link #load} ({@code null} avant le premier) : contrôle d'exploitation, tests. */
+    private volatile Plan lastPlan;
+
+    public Plan lastPlan() {
+        return lastPlan;
+    }
+
     /**
      * Écritures décidées par un import (pur). {@code mergedEdits} : question modifiée en base fusionnée sans conflit
      * avec la nouvelle version du fichier ; {@code adoptedEdits} : la nouvelle version du fichier reprend la
@@ -313,6 +320,7 @@ public class ExamBankSeeder implements ApplicationRunner {
             }
         }
         Plan plan = plan(wanted, existing, journaled, removedOnline, clock.instant());
+        this.lastPlan = plan;
         if (!plan.changedRemovals().isEmpty()) {
             log.warn("Exam question bank: {} question(s) removed online have a NEW version in their exam file, which is "
                     + "not re-inserted: {}. Re-add them in the content administration (exam editor) if wanted.",

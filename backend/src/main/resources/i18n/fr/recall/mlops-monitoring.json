@@ -1,0 +1,137 @@
+{
+  "courseId": "mlops-monitoring",
+  "questions": [
+    {
+      "id": "s1-data-layer",
+      "section": 1,
+      "prompt": "Dans la vision de la surveillance par couches, quelle couche vérifie que les entrées ressemblent aux données d'entraînement ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La santé du système"
+        },
+        {
+          "id": "b",
+          "label": "Les données"
+        },
+        {
+          "id": "c",
+          "label": "Les sorties du modèle"
+        },
+        {
+          "id": "d",
+          "label": "Les métriques métier"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "La couche des données compare les entrées de production avec les données d'entraînement, entre la santé du système et les sorties du modèle."
+    },
+    {
+      "id": "s1-problems-appear-top-layer",
+      "section": 1,
+      "type": "TRUE_FALSE",
+      "prompt": "Les problèmes apparaissent généralement d'abord dans les métriques métier et de qualité, avant les couches basses de la surveillance.",
+      "correctOptionId": "false",
+      "explanation": "Les problèmes apparaissent généralement d'abord dans les couches basses, ce qui laisse le temps d'agir avant que les utilisateurs ou le chiffre d'affaires ne soient touchés."
+    },
+    {
+      "id": "s2-categorical-drift",
+      "section": 2,
+      "prompt": "Que faut-il guetter dans les caractéristiques catégorielles pour détecter une dérive ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "La moyenne et l'écart type"
+        },
+        {
+          "id": "b",
+          "label": "Le plus grand écart entre les courbes cumulées"
+        },
+        {
+          "id": "c",
+          "label": "La latence p95 de chaque requête"
+        },
+        {
+          "id": "d",
+          "label": "Les nouvelles catégories jamais vues"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Pour les caractéristiques catégorielles, comparez les fréquences des catégories et guettez les nouvelles catégories jamais vues."
+    },
+    {
+      "id": "s2-reference-window",
+      "section": 2,
+      "type": "TRUE_FALSE",
+      "prompt": "La détection de dérive compare généralement une distribution de référence, comme les données d'entraînement, avec une fenêtre de production récente.",
+      "correctOptionId": "true",
+      "explanation": "La référence correspond généralement aux données d'entraînement ou de validation, et la fenêtre de production couvre les requêtes récentes, par exemple celles de la veille."
+    },
+    {
+      "id": "s3-proxy-metric",
+      "section": 3,
+      "prompt": "Quel signal est un exemple de métrique indirecte de la qualité en production ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le taux de clics"
+        },
+        {
+          "id": "b",
+          "label": "L'AUC différée"
+        },
+        {
+          "id": "c",
+          "label": "Un score de dérive PSI par caractéristique"
+        },
+        {
+          "id": "d",
+          "label": "La version du modèle dans les journaux"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Les métriques indirectes sont des signaux plus rapides comme le taux de clics, les corrections des utilisateurs ou le taux de réclamations, utilisés tant que les vraies étiquettes se font attendre."
+    },
+    {
+      "id": "s3-judge-calibrated",
+      "section": 3,
+      "type": "TRUE_FALSE",
+      "prompt": "Les notes données par un LLM qui joue le rôle de juge doivent être étalonnées sur des notes humaines.",
+      "correctOptionId": "true",
+      "explanation": "La section décrit une notation par un LLM juge selon une grille d'évaluation, étalonnée sur des notes humaines."
+    },
+    {
+      "id": "s4-service-alert-metric",
+      "section": 4,
+      "prompt": "Quelle métrique appartient au groupe « service » des tableaux de bord et des alertes ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le score de dérive par caractéristique"
+        },
+        {
+          "id": "b",
+          "label": "L'exactitude différée"
+        },
+        {
+          "id": "c",
+          "label": "La latence p95"
+        },
+        {
+          "id": "d",
+          "label": "La part des retours des utilisateurs"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Les métriques de service couvrent la latence p95, le taux d'erreur, le débit et la saturation ; la dérive et l'exactitude appartiennent à d'autres groupes."
+    },
+    {
+      "id": "s4-only-retrain",
+      "section": 4,
+      "type": "TRUE_FALSE",
+      "prompt": "Quand la surveillance détecte une baisse de qualité, la seule bonne réponse est de réentraîner le modèle sur des données récentes.",
+      "correctOptionId": "false",
+      "explanation": "La réponse peut aussi être de réparer un pipeline cassé ou de revenir à la version précédente du modèle dans le registre."
+    }
+  ]
+}

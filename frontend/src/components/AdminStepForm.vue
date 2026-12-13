@@ -15,8 +15,9 @@
     </div>
     <form class="admin-form" @submit.prevent="save">
       <UiField v-if="step.isNew" v-model.trim="id" :label="t('content.step.id')" :hint="t('content.idHint')" required test-id="step-id" />
-      <UiField v-model="title" :label="t('content.step.title')" required test-id="step-title" />
-      <UiField v-model="description" :label="t('content.step.description')" multiline :rows="3" test-id="step-description" />
+      <LocalizedTextField v-model:en="title" v-model:fr="titleFr" :label="t('content.step.title')" required test-id="step-title" />
+      <LocalizedTextField v-model:en="description" v-model:fr="descriptionFr" :label="t('content.step.description')" multiline
+                          :rows="3" test-id="step-description" />
       <fieldset>
         <legend>{{ t('content.step.prerequisites') }}</legend>
         <label class="inline">
@@ -51,6 +52,7 @@ import '../adminMessages'
 import UiAlert from './ui/UiAlert.vue'
 import UiButton from './ui/UiButton.vue'
 import UiField from './ui/UiField.vue'
+import LocalizedTextField from './LocalizedTextField.vue'
 
 const props = defineProps({
   step: { type: Object, required: true },
@@ -62,6 +64,9 @@ const emit = defineEmits(['saved', 'deleted', 'cancel'])
 const id = ref(props.step.id || '')
 const title = ref(props.step.title || '')
 const description = ref(props.step.description || '')
+// Story #131 : variantes françaises
+const titleFr = ref(props.step.titleFr || '')
+const descriptionFr = ref(props.step.descriptionFr || '')
 const previous = ref(props.step.prerequisites === null || props.step.prerequisites === undefined)
 const chosen = ref([...(props.step.prerequisites || [])])
 const error = ref('')
@@ -78,6 +83,8 @@ async function save() {
   const body = {
     title: title.value,
     description: description.value,
+    titleFr: titleFr.value,
+    descriptionFr: descriptionFr.value,
     prerequisites: previous.value ? null : chosen.value
   }
   try {

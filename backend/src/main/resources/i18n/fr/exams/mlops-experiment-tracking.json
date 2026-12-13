@@ -1,0 +1,299 @@
+{
+  "courseId": "mlops-experiment-tracking",
+  "questions": [
+    {
+      "id": "repro",
+      "prompt": "Que faut-il pour reproduire une exécution d'entraînement ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Seulement le code : il définit entièrement le résultat de l'exécution"
+        },
+        {
+          "id": "b",
+          "label": "Les versions du code, des données et de la configuration, plus la graine aléatoire"
+        },
+        {
+          "id": "c",
+          "label": "Seulement le fichier final du modèle"
+        },
+        {
+          "id": "d",
+          "label": "Le nom du développeur et la date de l'exécution"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Toutes les entrées d'une exécution doivent être versionnées pour obtenir le même résultat.",
+      "section": 2
+    },
+    {
+      "id": "tracking",
+      "prompt": "Qu'enregistre un outil de suivi des expériences ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les paramètres, les métriques et les artefacts de chaque exécution"
+        },
+        {
+          "id": "b",
+          "label": "Seulement le code source du script d'entraînement"
+        },
+        {
+          "id": "c",
+          "label": "Le trafic web du modèle déployé en temps réel"
+        },
+        {
+          "id": "d",
+          "label": "La température du matériel de la machine d'entraînement"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Le suivi permet de comparer les exécutions et de trouver la meilleure.",
+      "section": 3
+    },
+    {
+      "id": "registry",
+      "prompt": "À quoi sert un registre de modèles ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "À stocker les données d'entraînement brutes"
+        },
+        {
+          "id": "b",
+          "label": "À gérer les versions des modèles et leur étape, comme la production"
+        },
+        {
+          "id": "c",
+          "label": "À écrire et relire ensemble le code d'entraînement"
+        },
+        {
+          "id": "d",
+          "label": "À étiqueter les images et les textes avant de s'en servir pour l'entraînement"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Le registre est la source de vérité qui indique quel modèle est déployé.",
+      "section": 4
+    },
+    {
+      "id": "data",
+      "prompt": "Pourquoi versionner les jeux de données ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Les données ne changent jamais une fois collectées"
+        },
+        {
+          "id": "b",
+          "label": "Un modèle dépend des données exactes sur lesquelles il a été entraîné"
+        },
+        {
+          "id": "c",
+          "label": "Les fichiers versionnés prennent beaucoup moins de place sur le disque que les fichiers bruts"
+        },
+        {
+          "id": "d",
+          "label": "Des données versionnées rendent l'inférence plus rapide"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Sans les données exactes, on ne peut ni expliquer ni reproduire les résultats.",
+      "section": 2
+    },
+    {
+      "id": "pointer",
+      "prompt": "Comment les outils de versionnage des données comme DVC fonctionnent-ils avec Git ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Ils commitent les jeux de données complets dans Git avec une compression plus forte"
+        },
+        {
+          "id": "b",
+          "label": "Ils remplacent entièrement Git, pour le code comme pour les données"
+        },
+        {
+          "id": "c",
+          "label": "Ils gardent de petits fichiers pointeurs dans Git et stockent les données à distance"
+        },
+        {
+          "id": "d",
+          "label": "Ils suppriment les anciens jeux de données pour ne garder que le plus récent"
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": "Git n'est pas conçu pour les gros fichiers binaires : seul un petit fichier pointeur est commité. Les données elles-mêmes sont envoyées vers un stockage distant, comme un stockage d'objets.",
+      "section": 2
+    },
+    {
+      "id": "rollback",
+      "prompt": "Comment un alias de registre comme `champion` facilite-t-il le retour arrière après un mauvais modèle ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Il réentraîne automatiquement le modèle précédent sur les données les plus récentes"
+        },
+        {
+          "id": "b",
+          "label": "Il garde deux copies de chaque modèle dans le conteneur de mise en service"
+        },
+        {
+          "id": "c",
+          "label": "Il empêche l'enregistrement de toute nouvelle version pendant une semaine"
+        },
+        {
+          "id": "d",
+          "label": "Il suffit de ramener l'alias sur la version précédente du modèle"
+        }
+      ],
+      "correctOptionId": "d",
+      "explanation": "Le système de mise en service charge la version vers laquelle pointe l'alias. La promotion et le retour arrière deviennent donc une modification unique et relue au lieu d'une modification du code.",
+      "section": 4
+    },
+    {
+      "id": "lineage",
+      "prompt": "Que signifie la traçabilité pour une version stockée dans un registre de modèles ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Le lien vers l'exécution qui l'a créée, avec son code, ses données et ses paramètres"
+        },
+        {
+          "id": "b",
+          "label": "La liste des utilisateurs qui ont téléchargé le modèle depuis le registre le mois dernier"
+        },
+        {
+          "id": "c",
+          "label": "L'ordre dans lequel les versions sont passées de la préproduction à la production"
+        },
+        {
+          "id": "d",
+          "label": "La famille d'architectures de modèles dont la version est dérivée"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Chaque version enregistrée renvoie à son exécution d'entraînement, et donc à tout ce qui l'a construite. Les auditeurs s'appuient sur ce lien pour savoir quelles données ont entraîné quel modèle.",
+      "section": 4
+    },
+    {
+      "id": "fixedset",
+      "prompt": "Pourquoi chaque exécution doit-elle être évaluée sur le même jeu de validation fixe ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "Parce qu'un jeu fixe fait converger l'entraînement lui-même plus vite"
+        },
+        {
+          "id": "b",
+          "label": "Parce qu'il garde les scores des différentes exécutions directement comparables"
+        },
+        {
+          "id": "c",
+          "label": "Parce que les outils de suivi refusent les métriques calculées sur d'autres données"
+        },
+        {
+          "id": "d",
+          "label": "Parce qu'un jeu fixe dispense complètement de fixer les graines aléatoires"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "Si chaque exécution utilisait des données de validation différentes, un meilleur score pourrait seulement refléter un jeu plus facile. Un jeu fixe isole l'effet des modifications testées.",
+      "section": 3
+    },
+    {
+      "id": "model-card",
+      "type": "SHORT_ANSWER",
+      "prompt": "Comment s'appelle le court document rangé avec chaque version de modèle qui décrit son usage prévu, ses données d'entraînement, ses résultats d'évaluation et ses limites connues ?",
+      "acceptedAnswers": [
+        "fiche de modèle",
+        "la fiche de modèle",
+        "une fiche de modèle",
+        "fiches de modèle",
+        "fiche modèle",
+        "model card",
+        "model cards"
+      ],
+      "explanation": "Une fiche de modèle aide les relecteurs, les futurs coéquipiers et les auditeurs à comprendre ce qu'un modèle sait faire et ne sait pas faire.",
+      "section": 4
+    },
+    {
+      "id": "random-seed",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quelle valeur faut-il fixer explicitement dans la configuration pour que les choix aléatoires d'une exécution d'entraînement puissent être répétés ?",
+      "acceptedAnswers": [
+        "la graine aléatoire",
+        "graine aléatoire",
+        "graine",
+        "la graine",
+        "graines aléatoires",
+        "random seed",
+        "seed",
+        "random seeds",
+        "seeds"
+      ],
+      "explanation": "Fixer la graine aléatoire rend le mélange et l'initialisation répétables, ce qui est nécessaire pour reconstruire le même modèle.",
+      "section": 2
+    },
+    {
+      "id": "tf-git-commit",
+      "type": "TRUE_FALSE",
+      "prompt": "Journaliser le commit Git du code avec chaque exécution aide à la reproduire plus tard.",
+      "correctOptionId": "true",
+      "explanation": "Le commit désigne exactement le code qui a produit le modèle : vous pouvez le récupérer au lieu de deviner quelle version a été utilisée.",
+      "section": 2
+    },
+    {
+      "id": "tf-overwrite-version",
+      "type": "TRUE_FALSE",
+      "prompt": "Quand un modèle est réentraîné, il faut écraser les fichiers de sa version existante dans le registre.",
+      "correctOptionId": "false",
+      "explanation": "Chaque enregistrement crée une nouvelle version numérotée et les anciennes versions restent inchangées : vous pouvez toujours les comparer ou revenir en arrière.",
+      "section": 4
+    },
+    {
+      "id": "log-metric",
+      "prompt": "Quel appel journalise la valeur d'une métrique depuis un script d'entraînement avec MLflow ?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`mlflow.log_params`"
+        },
+        {
+          "id": "b",
+          "label": "`mlflow.log_metric`"
+        },
+        {
+          "id": "c",
+          "label": "`mlflow.save`"
+        },
+        {
+          "id": "d",
+          "label": "`git commit --all --message metrics`"
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": "`mlflow.log_metric` enregistre une métrique, tandis que `mlflow.log_params` enregistre les hyperparamètres de l'exécution.",
+      "section": 3
+    },
+    {
+      "id": "tf-config-change",
+      "type": "TRUE_FALSE",
+      "prompt": "Changer seulement la configuration d'une exécution d'entraînement, avec le même code et les mêmes données, peut changer le modèle obtenu.",
+      "correctOptionId": "true",
+      "explanation": "Un modèle est le produit du code, des données et de la configuration : un nouveau taux d'apprentissage ou une nouvelle graine suffit à le changer.",
+      "section": 1
+    },
+    {
+      "id": "dvc",
+      "type": "SHORT_ANSWER",
+      "prompt": "Quel outil garde de petits fichiers pointeurs dans Git tandis que les données elles-mêmes résident dans un stockage distant ?",
+      "acceptedAnswers": [
+        "DVC",
+        "Data Version Control"
+      ],
+      "explanation": "DVC versionne les gros volumes de données à côté du code : Git suit les pointeurs et le stockage distant contient les fichiers.",
+      "section": 2
+    }
+  ]
+}

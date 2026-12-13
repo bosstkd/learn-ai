@@ -18,9 +18,9 @@ public class Step {
     /** Position de l'étape dans la roadmap (1, 2, 3...). */
     private int order;
 
-    private String title;
+    private com.learnai.i18n.LocalizedText title;
 
-    private String description;
+    private com.learnai.i18n.LocalizedText description;
 
     /**
      * Identifiants des étapes à valider pour débloquer celle-ci ({@code null} = étape précédente).
@@ -40,6 +40,13 @@ public class Step {
     /** Story #114 : version plus récente du fichier, ignorée parce que l'étape est gérée en ligne. */
     private String pendingFileSha256;
 
+    /**
+     * Story #153 : publication PROPRE au module ({@code null} = publié, valeur des fichiers et des documents
+     * antérieurs). {@code false} = retiré par un admin : masqué des apprenants même s'il a des cours publiés.
+     * Visible des apprenants = publié ET ({@link RoadmapCatalog#visibleSteps}) au moins un cours publié s'il en a.
+     */
+    private Boolean published;
+
     protected Step() {
     }
 
@@ -47,8 +54,8 @@ public class Step {
         this.id = id;
         this.roadmapId = roadmapId;
         this.order = order;
-        this.title = title;
-        this.description = description;
+        this.title = com.learnai.i18n.LocalizedText.of(title);
+        this.description = com.learnai.i18n.LocalizedText.of(description);
     }
 
     public Step(String id, String roadmapId, int order, String title, String description,
@@ -68,12 +75,39 @@ public class Step {
 
     /** Même étape avec d'autres prérequis ({@code null} = étape précédente) et un autre rang. */
     public Step with(int newOrder, List<String> newPrerequisites) {
-        Step copy = new Step(id, roadmapId, newOrder, title, description, newPrerequisites);
+        Step copy = new Step(id, roadmapId, newOrder, null, null, newPrerequisites);
+        copy.title = title;
+        copy.description = description;
         copy.createdOnline = createdOnline;
         copy.editedOnline = editedOnline;
         copy.fileSha256 = fileSha256;
         copy.pendingFileSha256 = pendingFileSha256;
+        copy.published = published;
         return copy;
+    }
+
+    /**
+     * Story #153 : même étape publiée ou retirée par l'administration (gérée en ligne : le chargement des fichiers ne
+     * la remplace plus, la base fait foi).
+     */
+    public Step withPublished(boolean value) {
+        Step copy = with(order, prerequisites);
+        copy.published = value ? null : Boolean.FALSE;
+        copy.editedOnline = true;
+        return copy;
+    }
+
+    /** Story #153 : même étape avec la publication de {@code previous} (reconstruction par l'administration). */
+    public Step keepingPublication(Step previous) {
+        if (previous != null) {
+            this.published = previous.published;
+        }
+        return this;
+    }
+
+    /** Story #153 : module publié (absent = publié). */
+    public boolean isPublished() {
+        return published == null || published;
     }
 
     /** Étape écrite par le seeder d'après son fichier. */
@@ -89,8 +123,18 @@ public class Step {
         if (previous != null) {
             this.fileSha256 = previous.fileSha256;
             this.pendingFileSha256 = previous.pendingFileSha256;
+            this.title = Course.keepFrench(title, previous.title); // story #128 : traduction gardée
+            this.description = Course.keepFrench(description, previous.description);
         }
         return this;
+    }
+
+    /** Story #128 : même étape avec les variantes françaises ({@code null} = absente). */
+    public Step withFrench(String frTitle, String frDescription) {
+        Step copy = with(order, prerequisites);
+        copy.title = title == null ? null : title.withFr(frTitle);
+        copy.description = description == null ? null : description.withFr(frDescription);
+        return copy;
     }
 
     /** Story #115 : même étape avec ce suivi de fichier ({@link FileVersions#track}). */
@@ -145,14 +189,34 @@ public class Step {
     }
 
     public String getTitle() {
+        return com.learnai.i18n.LocalizedText.englishOf(title);
+    }
+
+    /** Title par langue (story #128). */
+    public com.learnai.i18n.LocalizedText getTitleText() {
         return title;
     }
 
     public String getDescription() {
+        return com.learnai.i18n.LocalizedText.englishOf(description);
+    }
+
+    /** Description par langue (story #128). */
+    public com.learnai.i18n.LocalizedText getDescriptionText() {
         return description;
     }
 
     public List<String> getPrerequisites() {
         return prerequisites;
+    }
+
+    /** Title SERVI dans la langue du contenu de la requête (story #128, repli noté). */
+    public String servedTitle() {
+        return com.learnai.i18n.ContentLocale.text("step:" + id + ".title", title);
+    }
+
+    /** Description SERVI dans la langue du contenu de la requête (story #128, repli noté). */
+    public String servedDescription() {
+        return com.learnai.i18n.ContentLocale.text("step:" + id + ".description", description);
     }
 }

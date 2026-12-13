@@ -1,0 +1,613 @@
+{
+  "translations": {
+    "course:dl-cnn": {
+      "translationSha256": "9da7a8f3ab003e2790bcd5b2880c7e5a9c1d3d0ba9b28dbc73a39d60e2418eb9",
+      "files": [
+        "i18n/fr/courses/dl-cnn.md",
+        "courses/dl-cnn.md",
+        "i18n/fr/exams/dl-cnn.json",
+        "exams/dl-cnn.json",
+        "i18n/fr/recall/dl-cnn.json",
+        "recall/dl-cnn.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:dl-neural-networks": {
+      "translationSha256": "c59e9431af7e9b5b7a776caaf856125e2fe28b2b09d02ec44fe0e9f0c24e80ec",
+      "files": [
+        "i18n/fr/courses/dl-neural-networks.md",
+        "courses/dl-neural-networks.md",
+        "i18n/fr/exams/dl-neural-networks.json",
+        "exams/dl-neural-networks.json",
+        "i18n/fr/recall/dl-neural-networks.json",
+        "recall/dl-neural-networks.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:dl-pytorch": {
+      "translationSha256": "4fe409b67d807ed881b03e7350fbbabf7c3c18820939561c400b258245b7c42a",
+      "files": [
+        "i18n/fr/courses/dl-pytorch.md",
+        "courses/dl-pytorch.md",
+        "i18n/fr/exams/dl-pytorch.json",
+        "exams/dl-pytorch.json",
+        "i18n/fr/recall/dl-pytorch.json",
+        "recall/dl-pytorch.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:dl-sequences-attention": {
+      "translationSha256": "b0075309c0790bc4e29ce44d9b87178fafe6df6296f36be19e67e3a6b6655029",
+      "files": [
+        "i18n/fr/courses/dl-sequences-attention.md",
+        "courses/dl-sequences-attention.md",
+        "i18n/fr/exams/dl-sequences-attention.json",
+        "exams/dl-sequences-attention.json",
+        "i18n/fr/recall/dl-sequences-attention.json",
+        "recall/dl-sequences-attention.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-agents-tools": {
+      "translationSha256": "4e81b7e453282dc4bbc02f50a1591d49a7f0e7874f6cb3b9cf53e25c9db12209",
+      "files": [
+        "i18n/fr/courses/llm-agents-tools.md",
+        "courses/llm-agents-tools.md",
+        "i18n/fr/exams/llm-agents-tools.json",
+        "exams/llm-agents-tools.json",
+        "i18n/fr/recall/llm-agents-tools.json",
+        "recall/llm-agents-tools.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-embeddings-rag": {
+      "translationSha256": "0c2239fdc6ca9a91f374132e04cf2368c59f39d8866fb8b13a67821498cff399",
+      "files": [
+        "i18n/fr/courses/llm-embeddings-rag.md",
+        "courses/llm-embeddings-rag.md",
+        "i18n/fr/exams/llm-embeddings-rag.json",
+        "exams/llm-embeddings-rag.json",
+        "i18n/fr/recall/llm-embeddings-rag.json",
+        "recall/llm-embeddings-rag.json",
+        "i18n/fr/flashcards/llm-embeddings-rag.json",
+        "flashcards/llm-embeddings-rag.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-fine-tuning": {
+      "translationSha256": "4dc6a141a356558b4ac743758d9b5011b11d600c525a0ca12d40a2d8f5623361",
+      "files": [
+        "i18n/fr/courses/llm-fine-tuning.md",
+        "courses/llm-fine-tuning.md",
+        "i18n/fr/exams/llm-fine-tuning.json",
+        "exams/llm-fine-tuning.json",
+        "i18n/fr/recall/llm-fine-tuning.json",
+        "recall/llm-fine-tuning.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-how-llms-work": {
+      "translationSha256": "c706449c6f453a85dd0db0c621c124066b2713373ac93bf11170db55a6380c39",
+      "files": [
+        "i18n/fr/courses/llm-how-llms-work.md",
+        "courses/llm-how-llms-work.md",
+        "i18n/fr/exams/llm-how-llms-work.json",
+        "exams/llm-how-llms-work.json",
+        "i18n/fr/recall/llm-how-llms-work.json",
+        "recall/llm-how-llms-work.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:llm-prompt-engineering": {
+      "translationSha256": "be8c45dbe0533d066428073e9097cb2d0b08196231979c070fae437d6d526e9b",
+      "files": [
+        "i18n/fr/courses/llm-prompt-engineering.md",
+        "courses/llm-prompt-engineering.md",
+        "i18n/fr/exams/llm-prompt-engineering.json",
+        "exams/llm-prompt-engineering.json",
+        "i18n/fr/recall/llm-prompt-engineering.json",
+        "recall/llm-prompt-engineering.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:math-calculus": {
+      "translationSha256": "148df2fa4ed5200eefc2b289a20e962de2914280d6d555e27974786c318d9dec",
+      "files": [
+        "i18n/fr/courses/math-calculus.md",
+        "courses/math-calculus.md",
+        "i18n/fr/exams/math-calculus.json",
+        "exams/math-calculus.json",
+        "i18n/fr/recall/math-calculus.json",
+        "recall/math-calculus.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:math-linear-algebra": {
+      "translationSha256": "88916d7c60d5fd1bd8f8d973faba34dd53d34426a0f85f112de7f55851038946",
+      "files": [
+        "i18n/fr/courses/math-linear-algebra.md",
+        "courses/math-linear-algebra.md",
+        "i18n/fr/exams/math-linear-algebra.json",
+        "exams/math-linear-algebra.json",
+        "i18n/fr/recall/math-linear-algebra.json",
+        "recall/math-linear-algebra.json",
+        "i18n/fr/flashcards/math-linear-algebra.json",
+        "flashcards/math-linear-algebra.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:math-probability": {
+      "translationSha256": "0cc94999520d0908b0402a14ecefb284e6e073ca54bd57daa66a422a27411de8",
+      "files": [
+        "i18n/fr/courses/math-probability.md",
+        "courses/math-probability.md",
+        "i18n/fr/exams/math-probability.json",
+        "exams/math-probability.json",
+        "i18n/fr/recall/math-probability.json",
+        "recall/math-probability.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:math-statistics": {
+      "translationSha256": "9af0313dc26ed7b5e69e47b65917bb655d9613fee56f7eb7638d5d216cd2b0b2",
+      "files": [
+        "i18n/fr/courses/math-statistics.md",
+        "courses/math-statistics.md",
+        "i18n/fr/exams/math-statistics.json",
+        "exams/math-statistics.json",
+        "i18n/fr/recall/math-statistics.json",
+        "recall/math-statistics.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:ml-fundamentals": {
+      "translationSha256": "30afdd3a025b5659825be50960ffb4a5505cbbe10c28229e351c525513463ecb",
+      "files": [
+        "i18n/fr/courses/ml-fundamentals.md",
+        "courses/ml-fundamentals.md",
+        "i18n/fr/exams/ml-fundamentals.json",
+        "exams/ml-fundamentals.json",
+        "i18n/fr/recall/ml-fundamentals.json",
+        "recall/ml-fundamentals.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:ml-model-evaluation": {
+      "translationSha256": "152bb320b6628726656009f045afb20f2455d55a0e372e119c18d2290981a5eb",
+      "files": [
+        "i18n/fr/courses/ml-model-evaluation.md",
+        "courses/ml-model-evaluation.md",
+        "i18n/fr/exams/ml-model-evaluation.json",
+        "exams/ml-model-evaluation.json",
+        "i18n/fr/recall/ml-model-evaluation.json",
+        "recall/ml-model-evaluation.json",
+        "i18n/fr/flashcards/ml-model-evaluation.json",
+        "flashcards/ml-model-evaluation.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:ml-regression-classification": {
+      "translationSha256": "96f54cd71996565bb1ffee4499593014f0277b9f62e1a959ec33ad050cc6909f",
+      "files": [
+        "i18n/fr/courses/ml-regression-classification.md",
+        "courses/ml-regression-classification.md",
+        "i18n/fr/exams/ml-regression-classification.json",
+        "exams/ml-regression-classification.json",
+        "i18n/fr/recall/ml-regression-classification.json",
+        "recall/ml-regression-classification.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:ml-unsupervised": {
+      "translationSha256": "9a566f979c57316edc0aca902fcc12292077f6fb9744949339c2cc6b8c223386",
+      "files": [
+        "i18n/fr/courses/ml-unsupervised.md",
+        "courses/ml-unsupervised.md",
+        "i18n/fr/exams/ml-unsupervised.json",
+        "exams/ml-unsupervised.json",
+        "i18n/fr/recall/ml-unsupervised.json",
+        "recall/ml-unsupervised.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:mlops-ci-cd": {
+      "translationSha256": "74d4055c54a972d6c3001661b0ad99ad9a80e6fae79c2f9ff58e523695badfe8",
+      "files": [
+        "i18n/fr/courses/mlops-ci-cd.md",
+        "courses/mlops-ci-cd.md",
+        "i18n/fr/exams/mlops-ci-cd.json",
+        "exams/mlops-ci-cd.json",
+        "i18n/fr/recall/mlops-ci-cd.json",
+        "recall/mlops-ci-cd.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:mlops-experiment-tracking": {
+      "translationSha256": "456f3b395542fb176912efe1e38938ed2a3d71c9af9b84e550724687fa570ec1",
+      "files": [
+        "i18n/fr/courses/mlops-experiment-tracking.md",
+        "courses/mlops-experiment-tracking.md",
+        "i18n/fr/exams/mlops-experiment-tracking.json",
+        "exams/mlops-experiment-tracking.json",
+        "i18n/fr/recall/mlops-experiment-tracking.json",
+        "recall/mlops-experiment-tracking.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:mlops-model-serving": {
+      "translationSha256": "dcf25c1925ffa7a3001f938737aadbd2fb14489ccdd524330255d12a523a4a69",
+      "files": [
+        "i18n/fr/courses/mlops-model-serving.md",
+        "courses/mlops-model-serving.md",
+        "i18n/fr/exams/mlops-model-serving.json",
+        "exams/mlops-model-serving.json",
+        "i18n/fr/recall/mlops-model-serving.json",
+        "recall/mlops-model-serving.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:mlops-monitoring": {
+      "translationSha256": "40d3a8c82a08483562d8ab2e91166c142c3aac1b38bf7ce4c7553c64171ab0f8",
+      "files": [
+        "i18n/fr/courses/mlops-monitoring.md",
+        "courses/mlops-monitoring.md",
+        "i18n/fr/exams/mlops-monitoring.json",
+        "exams/mlops-monitoring.json",
+        "i18n/fr/recall/mlops-monitoring.json",
+        "recall/mlops-monitoring.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:python-basics": {
+      "translationSha256": "d14b61fa2d7d2dc603817aa55e6c2e93b1daf37d8e8b30575ab599b90b3a64e7",
+      "files": [
+        "i18n/fr/courses/python-basics.md",
+        "courses/python-basics.md",
+        "i18n/fr/exams/python-basics.json",
+        "exams/python-basics.json",
+        "i18n/fr/recall/python-basics.json",
+        "recall/python-basics.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:python-data-structures": {
+      "translationSha256": "35cc68103f23c28db95490e2273c32c91f9c1bd32e035be711c56a1414eb1f92",
+      "files": [
+        "i18n/fr/courses/python-data-structures.md",
+        "courses/python-data-structures.md",
+        "i18n/fr/exams/python-data-structures.json",
+        "exams/python-data-structures.json",
+        "i18n/fr/recall/python-data-structures.json",
+        "recall/python-data-structures.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:python-numpy-pandas": {
+      "translationSha256": "b5d41fbb30cf4eea01df8d8dad1a27e4678e326161c4dd537989e092d63f8461",
+      "files": [
+        "i18n/fr/courses/python-numpy-pandas.md",
+        "courses/python-numpy-pandas.md",
+        "i18n/fr/exams/python-numpy-pandas.json",
+        "exams/python-numpy-pandas.json",
+        "i18n/fr/recall/python-numpy-pandas.json",
+        "recall/python-numpy-pandas.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #141 : termes techniques annotés en gras (annotations sans gras signalées ; termes annotés dans au moins 2 leçons vérifiés dans toute leçon qui emploie le terme anglais). Contrôles automatiques : TechnicalTermsTest, CourseTranslations, TranslationConsistency. Relecture humaine en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "course:python-oop-and-modules": {
+      "translationSha256": "082056b4ee96b1092718edff7e5ec482a82330b4a4af3481a16215f959667445",
+      "files": [
+        "i18n/fr/courses/python-oop-and-modules.md",
+        "courses/python-oop-and-modules.md",
+        "i18n/fr/exams/python-oop-and-modules.json",
+        "exams/python-oop-and-modules.json",
+        "i18n/fr/recall/python-oop-and-modules.json",
+        "recall/python-oop-and-modules.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "glossary:definitions": {
+      "translationSha256": "a0b1a8641f060dbeeae6689729c64ded21b4d6cbe2dd89c7e1d074fd744e56a7",
+      "files": [
+        "glossary/definitions.json",
+        "i18n/glossary-fr.txt"
+      ],
+      "reviewedAt": "2026-12-12",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "english"
+      ],
+      "notes": "Story #154 : décisions de sens écrites (3 exclusions de leçon : sampling parameters, feature scaling) et syntaxe =<id>: de confirmation de même sens ; définitions inchangées, relecture humaine toujours requise."
+    },
+    "placement:ai-engineer": {
+      "translationSha256": "f649d4e94b6870612ea4cef05bc73aeac4a651fe429fe4496d4fefc61ba65b4a",
+      "files": [
+        "i18n/fr/placement/ai-engineer.json",
+        "placement/ai-engineer.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    },
+    "roadmap:ai-engineer": {
+      "translationSha256": "7aa4590304f8108b652672a5cd8f2917f965de405dad75839dd19e12bf78c6e2",
+      "files": [
+        "i18n/fr/roadmap/ai-engineer.json",
+        "roadmap/ai-engineer.json"
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "James (relecture assistée par IA, à confirmer par un expert humain)",
+      "reviewerKind": "ai-assisted",
+      "checked": [
+        "french",
+        "meaning",
+        "technical-terms",
+        "accepted-answers",
+        "code-unchanged"
+      ],
+      "notes": "Story #139 : traduction livrée par les stories #129 à #132, contrôlée automatiquement (TranslationConsistency : mêmes questions/choix/bonnes réponses ; CourseTranslations : mêmes sections, points et blocs de code ; règle des termes techniques : glossaire + termes annotés ; aucun repli). Relecture humaine (termes techniques, réponses acceptées) en attente : fiche « sheet » puis « record --kind human »."
+    }
+  }
+}

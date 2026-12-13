@@ -170,6 +170,17 @@ onBeforeUnmount(() => {
 .code-block-pre .hljs-comment, .code-block-pre .hljs-code, .code-block-pre .hljs-formula { color: var(--color-code-comment); }
 .code-block-pre .hljs-name, .code-block-pre .hljs-quote, .code-block-pre .hljs-selector-tag, .code-block-pre .hljs-selector-pseudo,
 .code-block-pre .hljs-addition { color: var(--color-code-tag); }
+/* Story #150 : toutes les couleurs du thème « github » passent par des jetons (thème sombre lisible : axe-core).
+   Préfixe .code-block .code-block-pre.hljs : plus spécifique que chaque règle de github.css, quel que soit l'ordre. */
+.code-block .code-block-pre.hljs { color: var(--color-code-text); background: var(--color-code-background); }
+.code-block .code-block-pre.hljs :is(.hljs-title, .hljs-title.class_, .hljs-title.class_.inherited__, .hljs-title.function_) { color: var(--color-code-title); }
+.code-block .code-block-pre.hljs :is(.hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta, .hljs-number, .hljs-operator,
+  .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id, .hljs-variable:not(.language_), .hljs-section) { color: var(--color-code-literal); }
+.code-block .code-block-pre.hljs :is(.hljs-regexp, .hljs-string, .hljs-meta .hljs-string) { color: var(--color-code-string); }
+.code-block .code-block-pre.hljs .hljs-bullet { color: var(--color-code-bullet); }
+.code-block .code-block-pre.hljs :is(.hljs-emphasis, .hljs-strong) { color: var(--color-code-text); }
+.code-block .code-block-pre.hljs .hljs-deletion { color: var(--color-code-keyword); background: var(--color-error-soft); }
+.code-block .code-block-pre.hljs .hljs-addition { color: var(--color-code-tag); background: var(--color-success-soft); }
 .code-block .code-copy-status[data-state="copied"] { color: var(--color-success-hover); font-weight: var(--font-weight-semibold); }
 .code-block .code-copy-status[data-state="failed"] { color: var(--color-error); font-weight: var(--font-weight-semibold); }
 </style>

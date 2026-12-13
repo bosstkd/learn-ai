@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnai.migration.DataMigrationRunner;
-import com.learnai.support.InMemoryMongo;
+import com.learnai.support.SharedContextIntegrationTest;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
@@ -12,26 +12,18 @@ import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Migration 009 (story #88) : un résultat auquel la migration 003 avait attribué une version FIGÉE (questionnaire
  * de la story #34 alors absent de l'historique) reçoit la version exacte ; les autres résultats ne bougent pas.
  */
-@SpringBootTest
-class PlacementResultExactVersionMigrationIntegrationTest {
+class PlacementResultExactVersionMigrationIntegrationTest extends SharedContextIntegrationTest {
 
     private static final String FROZEN_USER = "u-frozen|ai-engineer";
     private static final String ORDINARY_USER = "u-ordinary|ai-engineer";
     private static final String ODD_USER = "u-odd|ai-engineer";
 
-    @DynamicPropertySource
-    static void mongoProperties(DynamicPropertyRegistry registry) {
-        InMemoryMongo.register(registry);
-    }
 
     @Autowired
     private MongoTemplate mongo;

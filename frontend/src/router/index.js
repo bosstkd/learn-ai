@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { scrollBehavior } from './scrollToHash'
 const LoginView = () => import('../views/LoginView.vue')
 // Story #120 : connexion et inscription chargées à la demande (bundle d'entrée < 100 kB avec les composants de la charte).
 const RegisterView = () => import('../views/RegisterView.vue')
@@ -8,6 +9,8 @@ const RoadmapView = () => import('../views/RoadmapView.vue')
 const DashboardView = () => import('../views/DashboardView.vue')
 import { STORAGE_KEY, useAuthStore } from '../stores/auth'
 import { useRoadmapStore } from '../stores/roadmap'
+import { useThemeStore } from '../stores/theme'
+import { THEME_STORAGE_KEY } from '../theme'
 import { useLocaleStore } from '../stores/locale'
 import { LOCALE_STORAGE_KEY, messagesReady } from '../i18n'
 import { onSessionRenewed, onUnauthorized } from '../services/api'
@@ -23,9 +26,15 @@ const VerifyEmailView = () => import('../views/VerifyEmailView.vue')
 const ChangePasswordView = () => import('../views/ChangePasswordView.vue')
 const ForgotPasswordView = () => import('../views/ForgotPasswordView.vue')
 const ResetPasswordView = () => import('../views/ResetPasswordView.vue')
+// Story #146 : désinscription des rappels de révision en un clic (lien signé de l'email, sans connexion).
+const UnsubscribeView = () => import('../views/UnsubscribeView.vue')
 const ExamView = () => import('../views/ExamView.vue')
 const CourseTakeawaysView = () => import('../views/CourseTakeawaysView.vue')
 const FlashcardReviewView = () => import('../views/FlashcardReviewView.vue')
+const ReviewQuizView = () => import('../views/ReviewQuizView.vue')
+const WeeklyQuizView = () => import('../views/WeeklyQuizView.vue')
+// Story #142 : glossaire des termes techniques (API du glossaire, story #140).
+const GlossaryView = () => import('../views/GlossaryView.vue')
 const AdminView = () => import('../views/AdminView.vue')
 const AdminContentView = () => import('../views/AdminContentView.vue')
 
@@ -56,6 +65,8 @@ export const routes = [
   // Mot de passe oublié : demande du lien (invités), puis page du lien reçu (sans garde : le jeton fait foi).
   { path: '/forgot-password', name: 'forgot-password', component: ForgotPasswordView, meta: { guestOnly: true } },
   { path: '/reset-password', name: 'reset-password', component: ResetPasswordView },
+  // Story #146 : lien « se désabonner » des rappels : sans garde (le jeton signé fait foi), confirmation par un bouton.
+  { path: '/unsubscribe', name: 'unsubscribe', component: UnsubscribeView },
   { path: '/dashboard', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
   { path: '/roadmap', name: 'roadmap', component: RoadmapView, meta: { requiresAuth: true } },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
@@ -68,6 +79,9 @@ export const routes = [
   { path: '/courses/:courseId/exam', name: 'exam', component: ExamView, meta: { requiresAuth: true } },
   // Révision du jour des flashcards (répétition espacée SM-2) de la roadmap choisie.
   { path: '/reviews', name: 'reviews', component: FlashcardReviewView, meta: { requiresAuth: true } },
+  { path: '/reviews/quiz', name: 'review-quiz', component: ReviewQuizView, meta: { requiresAuth: true } },
+  { path: '/reviews/weekly', name: 'weekly-quiz', component: WeeklyQuizView, meta: { requiresAuth: true } },
+  { path: '/glossary', name: 'glossary', component: GlossaryView, meta: { requiresAuth: true } },
   // Administration de la banque d'examen (story #102) : comptes administrateurs seulement (le serveur vérifie aussi).
   { path: '/admin', name: 'admin', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
   // Gestion du contenu pédagogique (story #30) : étapes, cours (éditeur Markdown + aperçu), examens, flashcards.
@@ -106,6 +120,11 @@ function syncSessionAcrossTabs(router, pinia) {
       useLocaleStore(pinia).syncFromStorage(event.newValue)
       return
     }
+    // Story #149 : thème choisi dans un autre onglet.
+    if (event.key === THEME_STORAGE_KEY) {
+      useThemeStore(pinia).syncFromStorage()
+      return
+    }
     if (event.key !== STORAGE_KEY && event.key !== null) return // null : localStorage.clear()
     const change = useAuthStore(pinia).syncFromStorage()
     const current = router.currentRoute.value
@@ -123,6 +142,9 @@ function syncSessionAcrossTabs(router, pinia) {
 
 export function installGuards(router, pinia) {
   syncSessionAcrossTabs(router, pinia)
+  // Story #149 : thème déjà posé par le script en ligne d'index.html ; le store suit ensuite le système.
+  useThemeStore(pinia).refresh()
+  useThemeStore(pinia).watchSystem()
   // Session glissante : le backend prolonge le cookie et indique la nouvelle expiration.
   onSessionRenewed((expiresAt) => useAuthStore(pinia).extendSession(expiresAt))
   // Tout 401 d'une requête authentifiée ferme la session locale et renvoie vers la connexion,
@@ -139,6 +161,15 @@ export function installGuards(router, pinia) {
   })
   // Chaque navigation (y compris retour arrière/avant du navigateur) repasse par cette garde :
   // après déconnexion, aucune page protégée n'est réaffichée.
+  // Story #132 : lien d'email portant la langue du compte (`?lang=fr|en`) : langue appliquée (avant la connexion
+  // comprise) puis paramètre retiré de l'adresse (jeton et autres paramètres gardés). La page de référence garde
+  // son propre `?lang=fr|en|pseudo`.
+  router.beforeEach(async (to) => {
+    if (typeof to.query.lang !== 'string' || to.name === 'styleguide') return true
+    const { lang, ...query } = to.query
+    await useLocaleStore(pinia).fromLink(lang)
+    return { path: to.path, query, hash: to.hash, replace: true }
+  })
   router.beforeEach((to) => {
     const auth = useAuthStore(pinia)
     if (to.meta.requiresAuth && !auth.isAuthenticated) {
@@ -160,5 +191,6 @@ export function installGuards(router, pinia) {
 }
 
 export function createAppRouter(history = createWebHistory(import.meta.env.BASE_URL), pinia) {
-  return installGuards(createRouter({ history, routes }), pinia)
+  // Story #156 : un lien à ancre (/profile#reminders) défile jusqu'à sa section.
+  return installGuards(createRouter({ history, routes, scrollBehavior }), pinia)
 }

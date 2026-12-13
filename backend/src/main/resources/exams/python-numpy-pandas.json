@@ -240,6 +240,50 @@
       "correctOptionId": "false",
       "explanation": "It splits the rows by the values of `team` and computes the mean of each numeric column for every group, giving one row per team.",
       "section": 3
+    },
+    {
+      "id": "arange",
+      "prompt": "Which array does `np.arange(4)` create?",
+      "options": [
+        {
+          "id": "a",
+          "label": "`array([0, 1, 2, 3])`"
+        },
+        {
+          "id": "b",
+          "label": "`array([1, 2, 3, 4])`"
+        },
+        {
+          "id": "c",
+          "label": "`array([0., 0., 0., 0.])`"
+        },
+        {
+          "id": "d",
+          "label": "`array([4])`"
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": "Like `range`, `np.arange(n)` starts at 0 and stops before `n`.",
+      "section": 1
+    },
+    {
+      "id": "tf-broadcast-copy",
+      "type": "TRUE_FALSE",
+      "prompt": "Broadcasting copies the smaller array in memory as many times as needed.",
+      "correctOptionId": "false",
+      "explanation": "Broadcasting only stretches the smaller array virtually: NumPy computes the result without building the copies.",
+      "section": 2
+    },
+    {
+      "id": "describe",
+      "type": "SHORT_ANSWER",
+      "prompt": "Which DataFrame method gives summary statistics such as the mean, standard deviation and quartiles of each numeric column?",
+      "acceptedAnswers": [
+        "describe",
+        "df.describe"
+      ],
+      "explanation": "`df.describe()` is a quick first look at a dataset: count, mean, spread and quartiles of every numeric column.",
+      "section": 3
     }
   ]
 }

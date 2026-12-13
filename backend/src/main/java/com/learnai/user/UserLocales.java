@@ -21,8 +21,16 @@ public class UserLocales {
 
     private final MongoTemplate mongo;
 
+    /** Story #128 : langue du contenu gardée en mémoire, oubliée à chaque modification ({@code null} : aucune). */
+    private ContentLanguages contentLanguages;
+
     public UserLocales(MongoTemplate mongo) {
         this.mongo = mongo;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setContentLanguages(ContentLanguages contentLanguages) {
+        this.contentLanguages = contentLanguages;
     }
 
     public static boolean isSupported(String locale) {
@@ -34,7 +42,11 @@ public class UserLocales {
         if (!isSupported(locale)) {
             throw new IllegalArgumentException("Unsupported locale: " + locale);
         }
-        return mongo.updateFirst(Query.query(Criteria.where("_id").is(userId)), Update.update("locale", locale), User.class)
-                .getMatchedCount() > 0;
+        boolean updated = mongo.updateFirst(Query.query(Criteria.where("_id").is(userId)),
+                Update.update("locale", locale), User.class).getMatchedCount() > 0;
+        if (contentLanguages != null) {
+            contentLanguages.forget(userId);
+        }
+        return updated;
     }
 }

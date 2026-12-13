@@ -22,7 +22,9 @@ import org.springframework.stereotype.Service;
  * puis exportées en fiche cochée ({@link #sheet}) que {@code course-review.py confirm --sheet} reporte dans le
  * registre (seule source des tests et de la diffusion). Le jugement reste humain : le code ne confirme rien.
  * Source : les fichiers d'examen RELUS ({@link ExamCatalog}, ce que le registre couvre) et les titres de section du
- * cours ({@link CourseReadingService#sectionTitles}).
+ * cours ({@link CourseReadingService#sectionTitles}) ; story #121 : pour le RAPPEL, la banque SERVIE en base
+ * ({@link RecallBank}), questions créées ou modifiées en ligne comprises ({@link Item#online} : version absente des
+ * fichiers livrés, à reporter avec {@code course-review.py adopt-recall} avant {@code confirm --sheet}).
  */
 @Service
 public class ExpertReviewService {
@@ -36,15 +38,18 @@ public class ExpertReviewService {
 
     private final ExamCatalog catalog;
     private final RecallFiles recallFiles;
+    private final RecallBank recallBank;
     private final CourseReadingService reading;
     private final CourseReviews reviews;
     private final ExpertItemConfirmationRepository confirmations;
     private final Clock clock;
 
-    public ExpertReviewService(ExamCatalog catalog, RecallFiles recallFiles, CourseReadingService reading,
-                               CourseReviews reviews, ExpertItemConfirmationRepository confirmations, Clock clock) {
+    public ExpertReviewService(ExamCatalog catalog, RecallFiles recallFiles, RecallBank recallBank,
+                               CourseReadingService reading, CourseReviews reviews,
+                               ExpertItemConfirmationRepository confirmations, Clock clock) {
         this.catalog = catalog;
         this.recallFiles = recallFiles;
+        this.recallBank = recallBank;
         this.reading = reading;
         this.reviews = reviews;
         this.confirmations = confirmations;
@@ -59,14 +64,30 @@ public class ExpertReviewService {
      * Élément à confirmer : vrai/faux ({@code answer} = {@code true|false}, {@code explanation}), lien
      * ({@code section}, {@code sectionTitle}) ou, story #111, question de rappel ({@code answer} = libellé de la
      * bonne réponse ou {@code true|false}, {@code options} = {@code id) label} des choix, section, explication).
+     * Story #121 : {@code online} = question de rappel créée ou modifiée en ligne (sa version n'est pas celle du
+     * fichier livré) : sa confirmation ne se reporte dans le registre qu'après {@code course-review.py adopt-recall}.
      */
     public record Item(String kind, String courseId, String questionId, String sha256, String prompt, String answer,
                        String explanation, Integer section, String sectionTitle, ConfirmationView confirmation,
-                       List<String> options) {
+                       List<String> options, boolean online) {
+
+        public Item(String kind, String courseId, String questionId, String sha256, String prompt, String answer,
+                    String explanation, Integer section, String sectionTitle, ConfirmationView confirmation,
+                    List<String> options) {
+            this(kind, courseId, questionId, sha256, prompt, answer, explanation, section, sectionTitle,
+                    confirmation, options, false);
+        }
     }
 
-    /** {@code pending} = éléments non confirmés par le registre ; {@code confirmedOnline} = dont confirmés ici. */
-    public record Items(int pending, int confirmedOnline, List<Item> items) {
+    /**
+     * {@code pending} = éléments non confirmés par le registre ; {@code confirmedOnline} = dont confirmés ici ;
+     * story #121 : {@code onlineRecall} = dont questions de rappel créées ou modifiées en ligne.
+     */
+    public record Items(int pending, int confirmedOnline, List<Item> items, int onlineRecall) {
+
+        public Items(int pending, int confirmedOnline, List<Item> items) {
+            this(pending, confirmedOnline, items, (int) items.stream().filter(Item::online).count());
+        }
     }
 
     /** Éléments que le registre ne confirme pas encore (cours dans l'ordre alphabétique, liens d'abord). */
@@ -113,13 +134,15 @@ public class ExpertReviewService {
     }
 
     /**
-     * Story #111 : questions de RAPPEL livrées ({@link RecallFiles}, version que couvre le registre) pas encore
-     * confirmées une par une.
+     * Story #111 : questions de RAPPEL pas encore confirmées une par une ; story #121 : celles SERVIES (banque en
+     * base, {@link RecallBank}), y compris créées ou modifiées en ligne ({@link Item#online}).
      */
     private List<Item> pendingRecallOf(String courseId, Map<String, ExpertItemConfirmation> given) {
         List<Item> recall = new ArrayList<>();
         Map<Integer, String> titles = null;
-        for (ExamDefinition.Question q : recallFiles.find(courseId)) {
+        Map<String, String> shipped = new HashMap<>();
+        recallFiles.find(courseId).forEach(q -> shipped.put(q.id(), recallSha256(q)));
+        for (ExamDefinition.Question q : recallBank.find(courseId)) {
             String sha = recallSha256(q);
             if (reviews.recallQuestionConfirmed(courseId, q.id(), sha)) {
                 continue;
@@ -133,9 +156,14 @@ public class ExpertReviewService {
             recall.add(new Item(RECALL, courseId, q.id(), sha, q.prompt(), answer, q.explanation(), q.section(),
                     titles.getOrDefault(q.section(), ""),
                     confirmationOf(given.get(ExpertItemConfirmation.idOf(RECALL, courseId, q.id())), sha),
-                    q.isTrueFalse() ? null : optionLines(q)));
+                    q.isTrueFalse() ? null : optionLines(q), isOnline(sha, shipped.get(q.id()))));
         }
         return recall;
+    }
+
+    /** Version servie différente de la version livrée (ou absente des fichiers) ? (pur) */
+    static boolean isOnline(String servedSha, String shippedSha) {
+        return !servedSha.equals(shippedSha);
     }
 
     private static List<String> optionLines(ExamDefinition.Question q) {
@@ -180,7 +208,7 @@ public class ExpertReviewService {
 
     private static Item withConfirmation(Item i, ConfirmationView confirmation) {
         return new Item(i.kind(), i.courseId(), i.questionId(), i.sha256(), i.prompt(), i.answer(), i.explanation(),
-                i.section(), i.sectionTitle(), confirmation, i.options());
+                i.section(), i.sectionTitle(), confirmation, i.options(), i.online());
     }
 
     /**
@@ -205,6 +233,15 @@ public class ExpertReviewService {
                 .append("python3 scripts/course-review.py confirm --sheet ").append(SHEET_FILE).append(" --reviewer \"")
                 .append(reviewer).append("\"\n")
                 .append("```\n");
+        long online = confirmed.stream().filter(Item::online).count();
+        if (online > 0) {
+            // Story #121 : version en ligne absente des fichiers : la reporter d'abord, sinon « confirm » la refuse.
+            out.append("\n").append(online).append(" recall question(s) were created or edited online: first ")
+                    .append("download the online recall edits (").append(RecallEdits.FILE_NAME)
+                    .append(") and report them into the recall files:\n\n```bash\n")
+                    .append("python3 scripts/course-review.py adopt-recall --edits ").append(RecallEdits.FILE_NAME)
+                    .append("\n```\n");
+        }
         String course = null;
         for (Item i : confirmed) {
             if (!i.courseId().equals(course)) {
@@ -214,7 +251,8 @@ public class ExpertReviewService {
             String what = TRUE_FALSE.equals(i.kind())
                     ? "True/false statement checked: " + i.prompt() + " (" + i.answer() + ")"
                     : RECALL.equals(i.kind())
-                    ? "Recall question checked: " + i.prompt() + " (" + i.answer() + ")"
+                    ? (i.online() ? "Recall question (edited online) checked: " : "Recall question checked: ")
+                            + i.prompt() + " (" + i.answer() + ")"
                     : "Link checked: " + i.prompt() + " -> section " + i.section() + ". " + i.sectionTitle();
             out.append("\n- [x] ").append(what.replace('\n', ' ')).append(" {").append(i.kind()).append(':')
                     .append(i.courseId()).append(':').append(i.questionId()).append(':').append(i.sha256())

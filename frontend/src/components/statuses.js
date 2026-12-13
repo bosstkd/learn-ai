@@ -17,6 +17,28 @@ export function statusLabel(status) {
   return Object.hasOwn(STATUS_LABELS, status) ? STATUS_LABELS[status]() : status
 }
 
+/**
+ * Story #150 : état du module dans le PARCOURS VISUEL de la roadmap (trois états seulement) : réussi (VALIDATED),
+ * en cours (AVAILABLE ou IN_PROGRESS : module ouvert, à suivre maintenant), verrouillé (LOCKED ; statut inconnu =>
+ * verrouillé, affichage prudent). Chaque état a sa propre icône et son nom accessible (journeyLabel) : il se
+ * distingue sans la couleur.
+ */
+export const JOURNEY_STATES = ['done', 'current', 'locked']
+export function journeyState(status) {
+  if (status === 'VALIDATED') return 'done'
+  if (status === 'AVAILABLE' || status === 'IN_PROGRESS') return 'current'
+  return 'locked'
+}
+const JOURNEY_LABELS = {
+  done: () => t('step.state.done'),
+  current: () => t('step.state.current'),
+  locked: () => t('step.state.locked')
+}
+/** Nom accessible de l'état du module (FR/EN). */
+export function journeyLabel(status) {
+  return JOURNEY_LABELS[journeyState(status)]()
+}
+
 /** Suffixe de classe CSS : IN_PROGRESS -> in-progress ; statut inconnu => locked (affichage prudent). */
 export function statusClass(status) {
   return STATUSES.includes(status) ? status.toLowerCase().replace('_', '-') : 'locked'
@@ -352,6 +374,16 @@ export function sectionScrollPercent(rect, viewport) {
   const range = (rect?.height ?? 0) - viewport
   if (!(range > 0) || !(rect.top < 0)) return 0
   return Math.max(0, Math.min(100, Math.round((-rect.top * 100) / range)))
+}
+
+/**
+ * Story #156 : la FIN du contenu de la section (dernier point clé) est-elle visible ? `rect` = rectangle du
+ * contenu (Markdown + points clés), `viewport` = hauteur de la fenêtre. Faux tant que le contenu n'a pas de
+ * hauteur (pas encore rendu) : la section n'est TERMINÉE que lorsque sa fin a été vue.
+ */
+export function sectionEndReached(rect, viewport) {
+  if (!rect || !(rect.height > 0) || !(viewport > 0)) return false
+  return rect.bottom <= viewport && rect.bottom > 0
 }
 
 /**

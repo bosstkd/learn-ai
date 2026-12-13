@@ -1,0 +1,74 @@
+{
+  "id": "ai-engineer",
+  "title": "Roadmap AI engineer",
+  "description": "Un parcours pas à pas, des bases de Python jusqu'au déploiement et à l'exploitation de systèmes d'IA en production. Validez chaque cours par un court examen pour débloquer l'étape suivante.",
+  "steps": [
+    {
+      "id": "python",
+      "title": "Python",
+      "description": "Maîtrisez le langage de l'IA : syntaxe, structures de données, outillage et écosystème scientifique de Python.",
+      "courses": [
+        { "id": "python-basics", "title": "Les bases de Python", "summary": "Variables, types, structures de contrôle et fonctions." },
+        { "id": "python-data-structures", "title": "Structures de données en Python", "summary": "Listes, dictionnaires, ensembles, tuples et compréhensions (comprehensions)." },
+        { "id": "python-oop-and-modules", "title": "Modules, paquets et POO", "summary": "Organisez le code avec des modules, des environnements virtuels et des classes." },
+        { "id": "python-numpy-pandas", "title": "NumPy et pandas", "summary": "Calcul vectorisé et manipulation de données tabulaires." }
+      ]
+    },
+    {
+      "id": "mathematics",
+      "title": "Mathématiques",
+      "description": "Les mathématiques de l'apprentissage automatique : algèbre linéaire, calcul différentiel, probabilités et statistiques.",
+      "courses": [
+        { "id": "math-linear-algebra", "title": "Algèbre linéaire", "summary": "Vecteurs, matrices, produits scalaires et décompositions de matrices." },
+        { "id": "math-calculus", "title": "Calcul différentiel pour le ML", "summary": "Dérivées, dérivées partielles, règle de dérivation en chaîne et gradients." },
+        { "id": "math-probability", "title": "Probabilités", "summary": "Variables aléatoires, lois de probabilité et théorème de Bayes." },
+        { "id": "math-statistics", "title": "Statistiques", "summary": "Statistiques descriptives, échantillonnage, tests d'hypothèse et intervalles de confiance." }
+      ]
+    },
+    {
+      "id": "machine-learning",
+      "title": "Apprentissage automatique",
+      "description": "Apprentissage supervisé et non supervisé classique, évaluation et ingénierie des variables.",
+      "courses": [
+        { "id": "ml-fundamentals", "title": "Fondamentaux de l'apprentissage automatique", "summary": "Apprentissage supervisé et non supervisé, biais, variance et surapprentissage." },
+        { "id": "ml-regression-classification", "title": "Régression et classification", "summary": "Régression linéaire et logistique, arbres de décision et méthodes d'ensemble." },
+        { "id": "ml-model-evaluation", "title": "Évaluation des modèles", "summary": "Découpage entraînement/test, validation croisée et métriques." },
+        { "id": "ml-unsupervised", "title": "Apprentissage non supervisé", "summary": "Partitionnement, réduction de dimension et détection d'anomalies." }
+      ]
+    },
+    {
+      "id": "deep-learning",
+      "title": "Apprentissage profond",
+      "description": "Réseaux de neurones, entraînement à grande échelle et principales architectures pour la vision et les séquences.",
+      "courses": [
+        { "id": "dl-neural-networks", "title": "Réseaux de neurones", "summary": "Perceptrons, fonctions d'activation et rétropropagation." },
+        { "id": "dl-pytorch", "title": "Entraîner avec PyTorch", "summary": "Tenseurs, différentiation automatique, optimiseurs et boucles d'entraînement." },
+        { "id": "dl-cnn", "title": "Réseaux convolutifs", "summary": "Convolutions, sous-échantillonnage et classification d'images." },
+        { "id": "dl-sequences-attention", "title": "Séquences et attention", "summary": "RNN, mécanisme d'attention et architecture Transformer." }
+      ]
+    },
+    {
+      "id": "llm",
+      "title": "Grands modèles de langage",
+      "description": "Construisez des applications sur des LLM : prompts, plongements, recherche augmentée, affinage et agents.",
+      "courses": [
+        { "id": "llm-how-llms-work", "title": "Comment fonctionnent les LLM", "summary": "Découpage en jetons, pré-entraînement, fenêtre de contexte et échantillonnage." },
+        { "id": "llm-prompt-engineering", "title": "Ingénierie des prompts", "summary": "Instructions, exemples few-shot et sorties structurées." },
+        { "id": "llm-embeddings-rag", "title": "Plongements et RAG", "summary": "Recherche vectorielle et génération augmentée par la recherche." },
+        { "id": "llm-fine-tuning", "title": "Affinage", "summary": "Quand et comment adapter un modèle à vos données." },
+        { "id": "llm-agents-tools", "title": "Agents et outils", "summary": "Laissez les modèles appeler des outils et orchestrer des tâches en plusieurs étapes." }
+      ]
+    },
+    {
+      "id": "mlops",
+      "title": "MLOps",
+      "description": "Livrez et exploitez des systèmes d'IA : versionnage, déploiement, surveillance et évaluation en production.",
+      "courses": [
+        { "id": "mlops-experiment-tracking", "title": "Suivi des expériences et versionnage", "summary": "Suivez données, code, modèles et expériences de façon reproductible." },
+        { "id": "mlops-model-serving", "title": "Mise en service des modèles", "summary": "Exposez des modèles derrière des API, des conteneurs et des traitements par lots." },
+        { "id": "mlops-ci-cd", "title": "CI/CD pour le ML", "summary": "Automatisez les chaînes de test, d'entraînement et de déploiement." },
+        { "id": "mlops-monitoring", "title": "Surveillance et évaluation", "summary": "Détectez la dérive, mesurez la qualité et maîtrisez les coûts en production." }
+      ]
+    }
+  ]
+}

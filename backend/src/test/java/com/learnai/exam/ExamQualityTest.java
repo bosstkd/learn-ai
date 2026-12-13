@@ -349,6 +349,13 @@ class ExamQualityTest {
 
     @Test
     void everyExamIsABankLargerThanOneAttempt() {
+        // Story #57 : 5 à 10 questions tirées d'une banque d'AU MOINS 15 questions.
+        assertThat(ExamDefinition.MIN_BANK_SIZE).isGreaterThanOrEqualTo(15)
+                .isGreaterThanOrEqualTo(2 * ExamDefinition.QUESTIONS_PER_ATTEMPT);
+        // Story #127 : le motif de blocage ne cite plus de nombre, il reçoit la taille minimale en paramètre.
+        assertThat(com.learnai.error.ErrorCode.CONTENT_EXAM_TOO_SMALL.message()).doesNotContainPattern("\\d")
+                .contains("{min} questions");
+        assertThat(com.learnai.error.ErrorCode.CONTENT_EXAM_TOO_SMALL.parameters()).containsExactly("min");
         assertThat(exams).isNotEmpty();
         exams.values().forEach(exam -> assertThat(exam.questions().size()).as(exam.courseId())
                 .isGreaterThanOrEqualTo(ExamDefinition.MIN_BANK_SIZE));
