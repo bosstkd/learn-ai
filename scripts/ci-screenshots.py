@@ -14,10 +14,16 @@ IMPORTE cet artefact de façon contrôlée, pour qu'un humain le relise puis le 
                               inscrit la relecture HUMAINE du jeu CI actuel dans `ci/review.json` : fiche de CETTE
                               version (empreintes), toutes cases cochées « [x] », aucune retirée, nom sans mention
                               d'IA ; une capture réimportée ensuite redevient « à relire »
-  import --zip FICHIER        importe l'artefact téléchargé à la main (page du passage GitHub Actions)
+  progress [--sheet FICHE] [--json]
+                              story #162 : avancement de la relecture d'après la fiche en cours de remplissage :
+                              cases cochées / total par écran, fiche périmée ou absente ; « ready » = review possible
+  import --zip FICHIER [--sheet-out FICHE]
+                              importe l'artefact téléchargé à la main (page du passage GitHub Actions)
   fetch [--run-id N]          télécharge le dernier artefact (ou celui du passage N) par l'API GitHub : jeton dans
                               la variable GITHUB_TOKEN (jamais écrit), dépôt GITHUB_REPOSITORY (défaut : remote
                               origin), API GITHUB_API_URL (défaut https://api.github.com)
+                              story #162 : import et fetch écrivent aussi la fiche de relecture du jeu importé
+                              (défaut review-sheets/ci-screenshots.md ; --sheet-out pour la placer ailleurs)
 
 Contrôles à l'import (rien n'est écrit si l'un échoue) : entrées sous `charter/` seulement, noms simples (aucun
 chemin), images PNG véritables, `rendering.json` présent et valide, MÊMES captures que le jeu local. Le jeu
@@ -194,6 +200,71 @@ def read_sheet(text, current):
     if unchecked:
         raise Refused(f"capture(s) non cochée(s) : {', '.join(unchecked)}")
     return {n: sha for n, (sha, _) in sorted(tokens.items())}
+
+
+def sheet_progress(text, current):
+    """Avancement d'une fiche partiellement cochée (pur) : {state, ticked, total, screens{écran: [cochées, total]},
+    stale[]} ; state = stale (fiche d'un autre jeu) | in-progress | ready."""
+    ticked, stale = set(), []
+    for line in text.splitlines():
+        match = CAPTURE_TOKEN.search(line)
+        box = CHECKBOX.match(line)
+        if not match or not box:
+            continue
+        name, sha = match.group(1), match.group(2)
+        if current.get(name) != sha:
+            stale.append(name)
+        elif box.group(1) != ' ':
+            ticked.add(name)
+    screens = {}
+    for name in current:
+        counts = screens.setdefault(screen_of(name), [0, 0])
+        counts[1] += 1
+        if name in ticked:
+            counts[0] += 1
+    state = 'stale' if stale else ('ready' if ticked == set(current) else 'in-progress')
+    return {'state': state, 'ticked': len(ticked), 'total': len(current), 'screens': screens,
+            'stale': sorted(stale)}
+
+
+def default_sheet_path(screenshots):
+    """Fiche par défaut : review-sheets/ du dépôt (ignoré par git) ; à côté du dossier pour un dossier de test."""
+    if os.path.abspath(screenshots) == os.path.abspath(SCREENSHOTS):
+        return os.path.join(ROOT, 'review-sheets', 'ci-screenshots.md')
+    return os.path.join(os.path.dirname(os.path.abspath(screenshots)), 'review-sheets', 'ci-screenshots.md')
+
+
+def write_sheet(root, out):
+    expected, present, missing, extra, rendering = status(root)
+    if missing or extra or not rendering or not present:
+        raise Refused("jeu CI incomplet : importer d'abord l'artefact (fetch ou import --zip)")
+    text = render_sheet(fingerprints(root), sha256_file(os.path.join(ci_dir(root), 'rendering.json')))
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write(text)
+    print(f'ci-screenshots: fiche de {len(present)} capture(s) écrite dans {out}')
+
+
+def show_progress(root, sheet, as_json):
+    expected, present, missing, extra, rendering = status(root)
+    if missing or extra or not rendering or not present:
+        result = {'state': 'no-set', 'ticked': 0, 'total': len(expected), 'screens': {}, 'stale': []}
+    elif not os.path.isfile(sheet):
+        result = {'state': 'no-sheet', 'ticked': 0, 'total': len(present), 'screens': {}, 'stale': []}
+    else:
+        with open(sheet, encoding='utf-8') as f:
+            result = sheet_progress(f.read(), fingerprints(root))
+    if as_json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    print(f"ci-screenshots: relecture {result['state']} ({result['ticked']}/{result['total']} capture(s) cochée(s))")
+    for screen, (done, total) in sorted(result['screens'].items()):
+        print(f'  {screen:24} {done}/{total}')
+    if result['stale']:
+        print(f"  fiche périmée (relancer sheet) : {', '.join(result['stale'])}")
+    if result['state'] == 'ready':
+        print(f'  prête : scripts/ci-screenshots.py review --sheet {sheet} --reviewer "Nom" --notes "..."')
+    return 0
 
 
 def record_review(root, sheet_text, reviewer, notes, date):
@@ -388,8 +459,13 @@ def main(argv=None):
     imp.add_argument('--zip', required=True)
     fet = sub.add_parser('fetch')
     fet.add_argument('--run-id', type=int)
+    for p in (imp, fet):
+        p.add_argument('--sheet-out')
     sht = sub.add_parser('sheet')
-    sht.add_argument('--out', default=os.path.join(ROOT, 'review-sheets', 'ci-screenshots.md'))
+    sht.add_argument('--out')
+    prg = sub.add_parser('progress')
+    prg.add_argument('--sheet')
+    prg.add_argument('--json', action='store_true')
     rev = sub.add_parser('review')
     rev.add_argument('--sheet', required=True)
     rev.add_argument('--reviewer', required=True)
@@ -397,25 +473,26 @@ def main(argv=None):
     rev.add_argument('--date', default=datetime.date.today().isoformat())
     args = parser.parse_args(argv)
     root = args.screenshots
+    default_sheet = default_sheet_path(root)
+    args.out = getattr(args, 'out', None) or default_sheet
+    args.sheet_out = getattr(args, 'sheet_out', None) or default_sheet
+    if args.command == 'progress':
+        args.sheet = args.sheet or default_sheet
     try:
         if args.command == 'check':
             return check_set(root, args.strict, args.spec)
         if args.command == 'sheet':
-            expected, present, missing, extra, rendering = status(root)
-            if missing or extra or not rendering or not present:
-                raise Refused("jeu CI incomplet : importer d'abord l'artefact (fetch ou import --zip)")
-            text = render_sheet(fingerprints(root), sha256_file(os.path.join(ci_dir(root), 'rendering.json')))
-            os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-            with open(args.out, 'w', encoding='utf-8') as out:
-                out.write(text)
-            print(f'ci-screenshots: fiche de {len(present)} capture(s) écrite dans {args.out}')
+            write_sheet(root, args.out)
             return 0
+        if args.command == 'progress':
+            return show_progress(root, args.sheet, args.json)
         if args.command == 'review':
             with open(args.sheet, encoding='utf-8') as f:
                 record_review(root, f.read(), args.reviewer, args.notes, args.date)
             return 0
         data = open(args.zip, 'rb').read() if args.command == 'import' else fetch(args.run_id)
         import_archive(root, data)
+        write_sheet(root, args.sheet_out)
         return 0
     except Refused as e:
         print(f'ci-screenshots: refusé : {e}', file=sys.stderr)

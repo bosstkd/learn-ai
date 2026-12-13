@@ -151,4 +151,39 @@ describe('translation-review.py', () => {
     assert.equal(r.status, 1)
     assert.match(r.stderr, /roadmap:r: entry without any shipped translation/)
   }))
+  // Story #162 : l'expert remplit les fiches au fil de l'eau ; « progress » mesure l'avancement et
+  // « record --ready » inscrit d'un coup les unités dont la fiche est entièrement cochée (les autres restent).
+  test('progress follows the filled sheets and record --ready records only the fully ticked ones', () => withRepo((dir) => {
+    run(dir, ...AI)
+    const out = join(dir, 'sheets')
+    const none = JSON.parse(run(dir, 'progress', '--sheets', out, '--json').stdout).units
+    assert.deepEqual(none['roadmap:r'], { state: 'no-sheet', ticked: 0, total: 5 })
+    assert.equal(run(dir, 'sheet', '--pending', '--out', out).status, 0)
+    const courseSheet = join(out, 'course_intro.md')
+    const roadmapSheet = join(out, 'roadmap_r.md')
+    const course = readFileSync(courseSheet, 'utf8')
+    writeFileSync(courseSheet, course.replace('- [ ]', '- [x]'))
+    writeFileSync(roadmapSheet, readFileSync(roadmapSheet, 'utf8').replaceAll('- [ ]', '- [x]'))
+    const partial = JSON.parse(run(dir, 'progress', '--sheets', out, '--json').stdout).units
+    assert.deepEqual(partial['course:intro'], { state: 'in-progress', ticked: 1, total: 7 })
+    assert.deepEqual(partial['roadmap:r'], { state: 'ready', ticked: 5, total: 5 })
+    const text = run(dir, 'progress', '--sheets', out)
+    assert.match(text.stdout, /2 unit\(s\) awaiting a human review, 1 ready to record : .*record --ready/)
+
+    const ready = ['record', '--ready', '--kind', 'human', '--reviewer', 'Dr Expert', '--notes', 'ok', '--sheet', out]
+    assert.match(run(dir, 'record', '--ready', '--kind', 'ai-assisted', '--reviewer', 'x', '--notes', 'x').stderr, /--ready/)
+    assert.match(run(dir, 'record', '--kind', 'human', '--reviewer', 'x', '--notes', 'x', '--sheet', out).stderr, /name the unit/)
+    const r = run(dir, ...ready)
+    assert.equal(r.status, 0, r.stderr)
+    assert.match(r.stdout, /course:intro: not recorded \(in-progress, 1\/7/)
+    assert.match(r.stdout, /roadmap:r: human review recorded/)
+    assert.equal(register(dir)['roadmap:r'].reviewerKind, 'human')
+    assert.equal(register(dir)['course:intro'].reviewerKind, 'ai-assisted')
+    // relue par un humain : l'unité disparaît de l'avancement ; une fiche périmée est signalée
+    writeFileSync(join(dir, RES, 'i18n/fr/courses/intro.md'), '# Intro\n\n## Un\n\nTexte.\n')
+    const after = JSON.parse(run(dir, 'progress', '--sheets', out, '--json').stdout).units
+    assert.deepEqual(Object.keys(after), ['course:intro'])
+    assert.equal(after['course:intro'].state, 'stale')
+    assert.match(run(dir, ...ready).stderr, /no fully ticked sheet/)
+  }))
 })

@@ -29,6 +29,14 @@ Commandes :
                               fiche Markdown par unité pour l'expert (défaut review-sheets/translations/, ignoré par
                               git) : empreinte, les points à vérifier, CHAQUE terme technique annoté, CHAQUE liste
                               de réponses acceptées (français à côté de l'anglais), et la commande « record »
+  progress [--sheets DOSSIER] [--json]
+                              story #162 : avancement de la relecture humaine d'après les fiches en cours de
+                              remplissage (défaut review-sheets/translations/) : pour chaque unité pas encore
+                              relue par un humain : « no-sheet », « stale » (fiche d'une ancienne version),
+                              « in-progress » (cases cochées / total) ou « ready » (inscriptible) ; code 0
+  record --ready --kind human --sheet DOSSIER --reviewer NOM --notes TEXTE
+                              story #162 : inscrit d'un coup TOUTES les unités dont la fiche du dossier est
+                              entièrement cochée et de la version actuelle (les autres sont listées, inchangées)
   --root DOSSIER              racine du dépôt (tests)
 """
 import argparse
@@ -299,6 +307,59 @@ def read_sheet(root, unit, files, path):
     return sorted(t for t in ticked if not t.startswith("check:"))
 
 
+def sheet_progress(text, sha, expected):
+    """Avancement d'une fiche (pur) : (état, cochées, total) ; état stale | in-progress | ready."""
+    if f"Translation fingerprint: {sha}" not in text:
+        return "stale", 0, len(expected)
+    ticked, seen = set(), set()
+    for line in text.splitlines():
+        m = ITEM.match(line.strip())
+        if m:
+            seen.add(m.group(2))
+            if m.group(1) in "xX":
+                ticked.add(m.group(2))
+    done = len(ticked & expected)
+    complete = expected <= ticked and not (seen - ticked)
+    return ("ready" if complete else "in-progress"), done, len(expected)
+
+
+def unit_progress(root, register, sheets):
+    """{unité: (état, cochées, total)} des unités pas encore relues et confirmées par un humain."""
+    result = {}
+    for unit, files in units(root).items():
+        st, entry = state(root, register, unit, files)
+        if st == "up-to-date" and human_complete(root, unit, entry):
+            continue
+        expected = {"check:" + c for c in checklist(unit)} | set(items(root, unit))
+        path = Path(sheets) / sheet_name(unit)
+        if not path.is_file():
+            result[unit] = ("no-sheet", 0, len(expected))
+        else:
+            result[unit] = sheet_progress(path.read_text(encoding="utf-8"), unit_sha256(root, files), expected)
+    return result
+
+
+def default_sheets(root):
+    return root / "review-sheets" / "translations"
+
+
+def cmd_progress(root, args):
+    sheets = Path(args.sheets) if args.sheets else default_sheets(root)
+    progress = unit_progress(root, load(root), sheets)
+    if args.json:
+        print(json.dumps({"sheets": str(sheets), "units": {
+            u: {"state": st, "ticked": done, "total": total} for u, (st, done, total) in progress.items()}},
+            ensure_ascii=False, indent=2))
+        return 0
+    for unit, (st, done, total) in progress.items():
+        print(f"{unit:40} {st:12} {done}/{total} box(es) ticked")
+    ready = [u for u, (st, _, _) in progress.items() if st == "ready"]
+    print(f"{len(progress)} unit(s) awaiting a human review, {len(ready)} ready to record"
+          + (f" : python3 scripts/translation-review.py record --ready --kind human --sheet {sheets} "
+             "--reviewer \"NAME\" --notes \"...\"" if ready else ""))
+    return 0
+
+
 def cmd_status(root, args):
     register = load(root)
     for unit, files in units(root).items():
@@ -347,8 +408,22 @@ def cmd_record(root, args):
             raise SystemExit("--kind human requires --sheet (the ticked review sheet of the current version)")
         if AI_WORDS.search(args.reviewer):
             raise SystemExit("--kind human: the reviewer must be a human expert (no mention of AI)")
-    chosen = selected(root, args.units)
     register = load(root)
+    if args.ready:
+        if args.units or args.kind != "human" or not args.sheet or not Path(args.sheet).is_dir():
+            raise SystemExit("--ready: no unit name, --kind human and --sheet DIRECTORY of filled sheets")
+        progress = unit_progress(root, register, args.sheet)
+        ready = [u for u, (st, _, _) in progress.items() if st == "ready"]
+        for unit, (st, done, total) in progress.items():
+            if st != "ready":
+                print(f"{unit}: not recorded ({st}, {done}/{total} box(es) ticked)")
+        if not ready:
+            raise SystemExit("--ready: no fully ticked sheet of the current version in " + args.sheet)
+        chosen = selected(root, ready)
+    else:
+        if not args.units:
+            raise SystemExit("record: name the unit(s) (or \"all\"), or use --ready")
+        chosen = selected(root, args.units)
     date = args.date or datetime.date.today().isoformat()
     for unit, files in chosen.items():
         entry = {
@@ -362,7 +437,7 @@ def cmd_record(root, args):
         }
         if args.kind == "human":
             sheet = Path(args.sheet)
-            if len(chosen) > 1 or sheet.is_dir():
+            if len(chosen) > 1 or sheet.is_dir() or args.ready:
                 sheet = sheet / sheet_name(unit)
             entry["humanConfirmations"] = read_sheet(root, unit, files, sheet)
         register["translations"][unit] = entry
@@ -372,7 +447,7 @@ def cmd_record(root, args):
 
 
 def cmd_sheet(root, args):
-    out = Path(args.out) if args.out else root / "review-sheets" / "translations"
+    out = Path(args.out) if args.out else default_sheets(root)
     out.mkdir(parents=True, exist_ok=True)
     register = load(root)
     count = 0
@@ -394,7 +469,8 @@ def main(argv):
     chk = sub.add_parser("check")
     chk.add_argument("--require-human", action="store_true")
     rec = sub.add_parser("record")
-    rec.add_argument("units", nargs="+")
+    rec.add_argument("units", nargs="*")
+    rec.add_argument("--ready", action="store_true")
     rec.add_argument("--reviewer", required=True)
     rec.add_argument("--kind", choices=KINDS, required=True)
     rec.add_argument("--notes", required=True)
@@ -404,9 +480,12 @@ def main(argv):
     sht.add_argument("units", nargs="*")
     sht.add_argument("--out")
     sht.add_argument("--pending", action="store_true")
+    prg = sub.add_parser("progress")
+    prg.add_argument("--sheets")
+    prg.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     root = Path(args.root)
-    return {"status": cmd_status, "check": cmd_check, "record": cmd_record, "sheet": cmd_sheet}[args.command](root, args)
+    return {"progress": cmd_progress, "status": cmd_status, "check": cmd_check, "record": cmd_record, "sheet": cmd_sheet}[args.command](root, args)
 
 
 if __name__ == "__main__":

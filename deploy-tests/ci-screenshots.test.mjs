@@ -240,4 +240,32 @@ describe('ci-screenshots.py', () => {
       assert.match(r.stdout, /review-quiz \(4\)/)
     }
   })
+  // Story #162 : l'import écrit la fiche du jeu importé ; « progress » suit son remplissage jusqu'à « ready ».
+  test('import writes the review sheet and progress follows its ticking up to ready', () => {
+    const b = box()
+    try {
+      const progress = () => JSON.parse(run(b.shots, ['progress', '--json']).stdout)
+      assert.equal(progress().state, 'no-set')
+      const imported = run(b.shots, ['import', '--zip', zip(b.dir, valid())])
+      assert.equal(imported.status, 0, imported.stderr)
+      const sheetFile = join(b.dir, 'review-sheets', 'ci-screenshots.md')
+      assert.match(imported.stdout, /fiche de 2 capture\(s\) écrite/)
+      const sheet = readFileSync(sheetFile, 'utf8')
+      assert.deepEqual(progress(), { state: 'in-progress', ticked: 0, total: 2, screens: { login: [0, 2] }, stale: [] })
+      writeFileSync(sheetFile, sheet.replace('- [ ]', '- [x]'))
+      assert.equal(progress().ticked, 1)
+      writeFileSync(sheetFile, sheet.replaceAll('- [ ]', '- [x]'))
+      const done = run(b.shots, ['progress'])
+      assert.match(done.stdout, /relecture ready \(2\/2/)
+      assert.match(done.stdout, /review --sheet/)
+      // un réimport changé rend la fiche périmée
+      const changed = { ...valid(), 'charter/login-fr-mobile.png': Buffer.concat([PNG, Buffer.from([7])]) }
+      const other = join(b.dir, 'other.md')
+      assert.equal(run(b.shots, ['import', '--zip', zip(b.dir, changed, 'n.zip'), '--sheet-out', other]).status, 0)
+      assert.ok(existsSync(other))
+      const stale = progress()
+      assert.equal(stale.state, 'stale')
+      assert.deepEqual(stale.stale, ['login-fr-mobile.png'])
+    } finally { b.done() }
+  })
 })
