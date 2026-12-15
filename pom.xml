@@ -24,5 +24,7 @@
         <module>prose-markdown</module>
         <module>backend</module>
         <module>content-check</module>
+        <!-- Story #248 : service interne d'exécution de code Python (conteneurs Docker jetables). -->
+        <module>runner-service</module>
     </modules>
 </project>

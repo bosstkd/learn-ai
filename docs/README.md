@@ -41,5 +41,6 @@ Learn AI est une application web qui accompagne l'apprenant sur une roadmap pour
 | [05-redaction-des-cours.md](05-redaction-des-cours.md) | Rédaction, contrôle et relecture du contenu des cours |
 | [06-recette-de-livraison.md](06-recette-de-livraison.md) | Recette de livraison : compte de recette, test automatique contre l'application déployée, vérification manuelle avec lecteurs d'écran |
 | [07-ecrans-et-langues.md](07-ecrans-et-langues.md) | Liste des écrans réellement routés, ce qui est traduit et ce qui reste en anglais, formats de date/nombre/pluriel, contrôles automatiques |
+| [08-audit-exercice-pratique.md](08-audit-exercice-pratique.md) | État des lieux de l'exercice de code (livré / manquant / à réutiliser) et moteur d'exécution Python isolé : exigences reliées aux tests |
 
 Le dossier `captures/` contient les captures de revue du bouton **Copy** des blocs de code (leçon, points clés, correction d'examen ; 1280 et 375 px de large ; message d'échec de copie à 375 px), produites par `scripts/browser-tests.sh --captures docs/captures`.

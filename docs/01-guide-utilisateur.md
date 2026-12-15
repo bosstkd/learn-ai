@@ -394,6 +394,7 @@ Bon à savoir :
 - Le bac à sable n'a ni réseau ni accès aux fichiers du serveur, et ne peut pas lancer d'autres programmes : une tentative est refusée (le test échoue avec un message « Blocked by the sandbox »). Seuls les modules courants de la bibliothèque standard sont disponibles (`math`, `collections`, `itertools`, `re`, `json`, `random`, `statistics`, `dataclasses`…) ; vous pouvez créer et lire des fichiers dans votre dossier de travail temporaire.
 - Le score de l'exercice est un entraînement : il ne change pas la validation du cours, qui dépend de l'examen à questions.
 - Si le bac à sable est indisponible, la page l'indique (**Code cannot be run at the moment**) ; vous pouvez écrire votre code et réessayer plus tard. Une seule exécution à la fois par apprenant.
+- Pour l'exploitant : un moteur d'exécution plus isolé (un conteneur neuf et jetable par exécution, avec numpy, pandas et scikit-learn) est installé à côté du bac à sable ; il ne change encore rien pour l'apprenant (voir `08-audit-exercice-pratique.md`).
 
 ## Administrer la banque d'examen (administrateurs)
 

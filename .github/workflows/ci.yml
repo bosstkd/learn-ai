@@ -163,9 +163,32 @@ jobs:
           eval "$(python3 scripts/deploy-test-tools.py --acme)"
           REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 
+  # Story #248 : moteur d'exécution Python isolé : tests Java du service, point d'entrée de l'image, proxy restreint,
+  # puis isolation sur le VRAI Docker du runner (image construite, vrai proxy relié au socket, 50 exécutions dont des
+  # échecs, réseau, fork bomb, while True, 1 Go, /etc/passwd, environnement, exec/volume/privileged refusés) et
+  # « docker ps -a » sans conteneur restant.
+  python-runner:
+    name: Moteur d'exécution Python (Docker réel)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Service d'exécution (runner-service, JUnit)
+        run: mvn -B -pl runner-service verify
+      - name: Point d'entrée de l'image et proxy du socket Docker
+        run: |
+          python3 -m unittest discover -s python-runner/tests -v
+          python3 -m unittest discover -s docker-proxy/tests -v
+      - name: Isolation sur le vrai Docker, aucun conteneur orphelin
+        run: bash scripts/python-runner-isolation-tests.sh
+
   images:
     name: Images Docker (${{ matrix.mongo }})
-    needs: [backend, content, frontend, frontend-browser, deployment]
+    needs: [backend, content, frontend, frontend-browser, deployment, python-runner]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

@@ -1346,3 +1346,25 @@ Aucun détail interne n'est renvoyé. Utilisé par le contrôle de santé du con
 ## GET /actuator/health
 
 Sonde de santé Spring Boot équivalente (même statut, même code HTTP), accessible uniquement à l'intérieur du réseau Docker (Nginx ne relaie que `/api/`).
+
+## Service interne d'exécution Python (runner)
+
+Service séparé (`runner-service`, port 8090), joignable SEULEMENT sur le réseau Docker interne `runner-api` : il
+n'est ni relayé par Nginx ni publié, et n'a pas d'authentification.
+
+### POST /api/runs
+
+Corps : `{"code": "print('ok')"}` (au plus 20 000 caractères, sans octet nul). Exécute le programme dans un
+conteneur neuf, supprimé à la fin.
+
+- 200 : `{status, exitCode, stdout, stderr, stdoutTruncated, stderrTruncated, durationMs, message?}` ; `status` =
+  `OK`, `SYNTAX_ERROR`, `RUNTIME_ERROR`, `TIMEOUT` (après 10 s, sans `exitCode`), `MEMORY_LIMIT`,
+  `OUTPUT_TRUNCATED` (stdout ou stderr coupé à 64 Ko) ;
+- 503 + `Retry-After: 1` : `status` `RUNNER_BUSY` (4 exécutions en cours depuis plus de 5 s) ;
+- 503 : `status` `RUNNER_UNAVAILABLE` (proxy du socket ou moteur Docker injoignable, rien exécuté) ;
+- 400 : `{status: "INVALID_CODE", message}`.
+
+### GET /api/health
+
+200 `{status: "UP", docker: "UP"|"UNAVAILABLE", image, running, maxConcurrent}`.
+

@@ -1,0 +1,47 @@
+# Audit de l'exercice pratique et moteur d'exécution Python
+
+Ce document fait l'état des lieux de l'exercice de code noté (story #61) et relie chaque exigence du moteur
+d'exécution Python isolé (story #248) à un test automatisé. Il est contrôlé par
+`deploy-tests/python-runner.test.mjs` : chaque fichier de test cité ici doit exister dans le dépôt.
+
+## État des lieux de l'exercice pratique
+
+| Domaine | Livré | Manquant | À réutiliser | Tests existants |
+| --- | --- | --- | --- | --- |
+| Modèle d'exercice | Fichiers `exercises/<courseId>.json` (titre, énoncé, code de départ, solution jamais servie, 1 à 20 tests nommés), validés au démarrage par `CodeExerciseCatalog` ; 3 exercices livrés ; résultat `code_exercise_results` (meilleur score, dernier code) | Saisie en ligne par l'administrateur (édition d'exercice) ; exercices des autres cours | `CodeExercise`, `CodeExerciseCatalog`, `CodeExerciseResult.next` | `backend/src/test/java/com/learnai/exercise/CodeExerciseCatalogTest.java`, `sandbox/tests/test_shipped_exercises.py` |
+| Évaluation actuelle | Bac à sable Python sans réseau (service `sandbox`, file de fichiers partagée, `harness.py` : setrlimit, crochet d'audit, Landlock) ; tests nommés, score « réussis / total », délai 10 s | Conteneur jetable PAR exécution (un seul conteneur partagé aujourd'hui) ; bibliothèques scientifiques (numpy, pandas, scikit-learn) absentes ; codes de sortie détaillés (mémoire, sortie tronquée) | Notation par tests et messages (`harness.py`), statuts `CodeRunResult` (OK, TIMEOUT, ERROR) ; le NOUVEAU moteur `runner-service` fournira l'isolation par conteneur | `sandbox/tests/test_sandbox.py`, `backend/src/test/java/com/learnai/exercise/SandboxQueueRunnerTest.java`, `backend/src/test/java/com/learnai/exercise/CodeExerciseIntegrationTest.java` |
+| Rendu de l'éditeur | `CodeExercise.vue` (énoncé, noms des tests, résultat test par test, sortie), `CodeEditor.vue` + `codeEditing.js` (Tab, Entrée, Échap puis Tab) | Coloration syntaxique dans l'éditeur ; affichage des nouveaux codes (MEMORY_LIMIT, OUTPUT_TRUNCATED, RUNNER_BUSY) | `CodeEditor`, `codeEditing.js`, `UiField` multiligne | `frontend/tests/CodeExercise.test.js`, `frontend/tests/codeEditing.test.js` |
+| Énoncé bilingue (#130) | Variante `fr {title, prompt}` du fichier, servie via `ContentLocale.text("exercise:<c>.title|prompt")` ; rechargement des textes au changement de langue, code en cours gardé | Messages d'erreur du moteur d'exécution traduits (les sorties Python restent en anglais) | `ContentLocale`, `watchContentLanguage` | `backend/src/test/java/com/learnai/exercise/CodeExerciseCatalogTest.java`, `frontend/tests/CodeExercise.test.js`, `frontend/tests/bilingualExam.test.js` |
+| Bouton Copier (#106/#107) | `CodeBlock.vue` unique (copie exacte, région `aria-live`, 44 px, focus visible) dans les leçons, points clés et corrections | Bouton Copier dans l'éditeur d'exercice et sur la sortie d'exécution | `CodeBlock.vue`, `clipboard.js` | `frontend/tests/CodeBlock.test.js`, `frontend/tests/codeCopy.test.js` |
+| Codes d'erreur (#117) | `ErrorCode` stables : `CODE_EXERCISE_NOT_FOUND`, `CODE_EXERCISE_INVALID`, `CODE_EXERCISE_CODE_REQUIRED`, `CODE_EXERCISE_CODE_TOO_LONG`, `CODE_EXERCISE_RUN_IN_PROGRESS`, `CODE_SANDBOX_UNAVAILABLE`, `CODE_SANDBOX_BUSY`, traduits en/fr | Codes métier des issues d'exécution du nouveau moteur (OK, SYNTAX_ERROR, RUNTIME_ERROR, TIMEOUT, MEMORY_LIMIT, OUTPUT_TRUNCATED, RUNNER_BUSY) côté application | `ErrorCode`, `ApiError`, `codeText` (front) | `frontend/tests/apiMessages.test.js`, `backend/src/test/java/com/learnai/exercise/CodeExerciseIntegrationTest.java` |
+| CourseProgress | Aucun lien : le score de l'exercice ne valide RIEN (ni cours, ni module) ; la progression reste `CourseProgress {userId, courseId, status}` validée par l'examen | Décision produit : l'exercice doit-il compter dans la validation du cours ? | `ProgressService.validateByExam` inchangé | `backend/src/test/java/com/learnai/progress/ProgressServiceTest.java`, `backend/src/test/java/com/learnai/exercise/CodeExerciseIntegrationTest.java` |
+
+## Moteur d'exécution Python isolé : exigences et tests
+
+Légende : « Docker réel » = test exécuté par `scripts/python-runner-isolation-tests.sh` (CI, job « Moteur
+d'exécution Python », ou poste avec Docker) ; les autres tournent dans `devpilot-verify.sh` sans Docker.
+
+| Exigence | Test(s) |
+| --- | --- |
+| Tableau d'audit versionné, relié aux tests | `deploy-tests/python-runner.test.mjs` |
+| Conteneur neuf par exécution, supprimé à la fin ; 50 exécutions dont des échecs sans orphelin | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java` ; Docker réel : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` (`docker ps -a` vide) |
+| Suppression garantie (finally) et nettoyage périodique des orphelins | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java` |
+| Réseau désactivé, lecture seule, /tmp tmpfs 64 Mo, UID 65534, 64 processus, 256 Mo sans swap, 0,5 CPU | `runner-service/src/test/java/com/learnai/runner/ContainerSpecTest.java` ; Docker réel (`docker inspect`) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Au-delà de 10 s : conteneur tué, TIMEOUT | `runner-service/src/test/java/com/learnai/runner/HttpDockerEngineTest.java`, `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java` ; Docker réel : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Dépassement de mémoire : MEMORY_LIMIT | `runner-service/src/test/java/com/learnai/runner/RunStatusTest.java`, `python-runner/tests/test_run.py` ; Docker réel (1 Go) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Sortie > 64 Ko tronquée : OUTPUT_TRUNCATED | `runner-service/src/test/java/com/learnai/runner/DockerLogsTest.java`, `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java` ; Docker réel : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Codes stables OK, SYNTAX_ERROR, RUNTIME_ERROR, TIMEOUT, MEMORY_LIMIT, OUTPUT_TRUNCATED, RUNNER_BUSY | `runner-service/src/test/java/com/learnai/runner/RunStatusTest.java`, `python-runner/tests/test_run.py` |
+| Isolation : appel réseau, fork bomb, while True, 1 Go, /etc/passwd, variables d'environnement | Docker réel : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` ; environnement fixé : `runner-service/src/test/java/com/learnai/runner/ContainerSpecTest.java` |
+| Proxy du socket : seulement create, start, wait, logs, delete ; exec, volume, privileged refusés | `docker-proxy/tests/test_proxy.py` (faux moteur Docker ; vrai moteur avec `DOCKER_PROXY_REAL_URL`) |
+| Ni le backend ni Nginx n'ont le socket ; service joignable seulement sur le réseau interne | `deploy-tests/python-runner.test.mjs` |
+| 4 exécutions simultanées au plus, attente 5 s puis RUNNER_BUSY | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java`, `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` |
+| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.0.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Déploiement via docker-compose, santé verte, print('ok') réussit | `deploy-tests/python-runner.test.mjs` (`scripts/python-runner-smoke.sh` contre un faux service), `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` ; Docker réel : `scripts/docker-smoke-test.sh` (SMOKE_RUNNER) |
+
+## Ce que le moteur ne fait pas encore
+
+- L'exercice noté de l'apprenant passe toujours par le bac à sable `sandbox` (#61) : le branchement du backend sur
+  `runner-service` (notation par tests dans le conteneur jetable) est une story suivante.
+- L'environnement de test DevPilot n'autorise aucun montage de l'hôte : le proxy n'y a pas le socket Docker, le
+  service y est sain mais une exécution répond RUNNER_UNAVAILABLE. Les exécutions réelles se vérifient en recette
+  (`docker-compose.yml`) et par `scripts/python-runner-isolation-tests.sh`.

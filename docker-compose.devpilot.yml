@@ -143,6 +143,10 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+    networks:
+      # Story #248 : + réseau interne du service d'exécution Python (le backend n'a pas le socket Docker).
+      - default
+      - runner-api
     expose:
       - "8080"
 
@@ -210,14 +214,114 @@ services:
     networks:
       - sandbox-isolated
 
+  python-runner-image:
+    # Story #248 : image d'exécution du code des apprenants, TAG VERSIONNÉ (python-runner/VERSION) ; ce service ne
+    # sert qu'à la CONSTRUIRE et à la contrôler (print('ok') sous les mêmes limites, puis il s'arrête). Les
+    # exécutions réelles sont des conteneurs NEUFS créés par le service runner à travers docker-proxy.
+    image: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.0.0}
+    pull_policy: build
+    build:
+      context: ./python-runner
+      args:
+        RUN_TESTS: ${RUN_TESTS:-false}
+        RUNNER_VERSION: ${PYTHON_RUNNER_VERSION:-1.0.0}
+    command: ["print('ok')"]
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    user: "65534:65534"
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    networks:
+      - runner-image-check
+
+  docker-proxy:
+    # Story #248 : proxy RESTREINT du socket Docker : ne relaie que create/start/wait/logs/delete des conteneurs
+    # learnai-run-<uuid> (corps de création contrôlé : image autorisée, aucun réseau ni volume, ni privileged...).
+    # Joignable seulement par le service runner (réseau interne runner-docker) ; ni le backend ni web n'y ont accès.
+    build:
+      context: ./docker-proxy
+      args:
+        RUN_TESTS: ${RUN_TESTS:-false}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    environment:
+      DOCKER_PROXY_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.0.0}
+    # Environnement de test DevPilot : AUCUN montage de l'hôte autorisé => pas de socket Docker ici. Le proxy et le
+    # service démarrent et sont sains (santé : « upstream » false / « docker » UNAVAILABLE), mais une exécution
+    # répond RUNNER_UNAVAILABLE. Exécutions réelles : docker-compose.yml (recette) ou scripts/python-runner-isolation-tests.sh.
+    networks:
+      - runner-docker
+
+  runner:
+    # Story #248 : service INTERNE d'exécution Python (Spring Boot) : un conteneur jetable par exécution, au plus 4
+    # simultanées (attente <= 5 s puis RUNNER_BUSY), 10 s, 256 Mo, 0,5 CPU, 64 processus, sortie <= 64 Ko.
+    # Aucun port publié : joignable seulement sur le réseau interne runner-api (backend) ; parle au proxy par
+    # runner-docker. Il n'a PAS le socket Docker.
+    build:
+      context: ./runner-service
+      args:
+        RUN_TESTS: ${RUN_TESTS:-false}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      RUNNER_DOCKER_URL: http://docker-proxy:2375
+      RUNNER_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.0.0}
+      RUNNER_MAX_CONCURRENT: ${RUNNER_MAX_CONCURRENT:-4}
+      RUNNER_QUEUE_WAIT: ${RUNNER_QUEUE_WAIT:-PT5S}
+      RUNNER_TIMEOUT: ${RUNNER_TIMEOUT:-PT10S}
+      RUNNER_JOURNAL_DIR: /var/lib/learnai-runner
+    volumes:
+      - runner-state:/var/lib/learnai-runner
+    depends_on:
+      docker-proxy:
+        condition: service_healthy
+      python-runner-image:
+        condition: service_completed_successfully
+    networks:
+      - runner-api
+      - runner-docker
+    expose:
+      - "8090"
+
 volumes:
   mongo-data:
   backend-secrets:
   proxy-secret:
   sandbox-queue:
+  runner-state:
 
 networks:
   # Story #61 : réseau INTERNE (aucune sortie) dont le bac à sable est le seul membre : il ne joint rien, ni Internet,
   # ni le backend, ni MongoDB. Les autres services restent sur le réseau par défaut.
   sandbox-isolated:
+    internal: true
+  # Story #248 : réseaux INTERNES du moteur d'exécution Python. runner-api : backend <-> runner (API d'exécution) ;
+  # runner-docker : runner <-> docker-proxy SEULEMENT ; runner-image-check : contrôle de l'image, seul membre.
+  runner-api:
+    internal: true
+  runner-docker:
+    internal: true
+  runner-image-check:
     internal: true

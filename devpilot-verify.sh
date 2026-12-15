@@ -24,6 +24,10 @@
 #                  de Chromium. Exécuté dès que la machine le permet (« scripts/e2e.sh --supported » : Linux x86_64
 #                  Debian/Ubuntu ou macOS), sinon sauté avec la raison. E2E=1 : exigé (échec si impossible) ;
 #                  E2E=0 : sauté. E2E_STACK=docker : même scénario sur la pile Docker complète (comme la CI).
+# RUNNER_DOCKER_TESTS=auto (défaut) : story #248, tests d'isolation du moteur d'exécution Python sur le VRAI Docker
+#                  (scripts/python-runner-isolation-tests.sh : image construite, vrai proxy, 50 exécutions, réseau, fork
+#                  bomb, boucle, 1 Go, /etc/passwd, environnement, exec/volume/privileged refusés, aucun orphelin) si
+#                  Docker est accessible, sinon sautés avec la raison ; 1 : exigés ; 0 : sautés. Toujours dans la CI.
 # BROWSER_TESTS=auto (défaut) : tests de mise en page du front dans un vrai Chromium (mode navigateur de Vitest,
 #                  scripts/browser-tests.sh : bouton « Copy » et roadmap (story #53) à 1280 et 375 px ; ~10 s) dès que
 #                  la plate-forme le permet (« scripts/browser-tests.sh --supported »), sinon sautés avec la raison ;
@@ -33,13 +37,13 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 # Agrégateur Maven racine (pom.xml) : la bibliothèque partagée prose-markdown est construite dans le MÊME réacteur
 # que ses consommateurs (aucun « mvn install » préalable, toujours la version actuelle de ses sources).
-echo "== Bibliothèque partagée prose-markdown + backend : compilation + tests (réacteur Maven racine) =="
+echo "== Bibliothèque partagée prose-markdown + backend + service d'exécution Python (runner-service) : compilation + tests (réacteur Maven racine) =="
 # Story #157 : en cas d'échec, diagnostic COURT en fin de journal (mémoire, rapports surefire de CETTE exécution,
 # JVM de test tué) : un journal tronqué suffit alors à confirmer ou écarter la piste mémoire. Écrit aussi dans
 # backend/target/test-failure-report.txt.
 JAVA_TESTS_STARTED=$(date +%s)
 python3 "$ROOT/scripts/test-failure-report.py" --root "$ROOT" --modules "" | sed -n '2,3p' || true
-if ! (cd "$ROOT" && mvn -B -q -pl prose-markdown,backend verify); then
+if ! (cd "$ROOT" && mvn -B -q -pl prose-markdown,backend,runner-service verify); then
   python3 "$ROOT/scripts/test-failure-report.py" --root "$ROOT" --since "$JAVA_TESTS_STARTED" \
     --out "$ROOT/backend/target/test-failure-report.txt" || true
   exit 1
@@ -78,6 +82,23 @@ fi
 echo "== Bac à sable des exercices de code : notation, délai, sécurité (réseau, fichiers système, processus) =="
 # Story #61 : mêmes tests que dans l'image sandbox (RUN_TESTS=true) + exercices livrés exécutés pour de vrai.
 python3 -m unittest discover -s "$ROOT/sandbox/tests"
+
+echo "== Moteur d'exécution Python (story #248) : point d'entrée de l'image, proxy restreint du socket Docker =="
+python3 -m unittest discover -s "$ROOT/python-runner/tests"
+python3 -m unittest discover -s "$ROOT/docker-proxy/tests" 2>&1 | tail -n 4
+case "${RUNNER_DOCKER_TESTS:-auto}" in
+  1) echo "== Moteur d'exécution Python : isolation sur le VRAI Docker (RUNNER_DOCKER_TESTS=1) =="
+    bash "$ROOT/scripts/python-runner-isolation-tests.sh" ;;
+  auto)
+    if RUNNER_REASON="$(bash "$ROOT/scripts/python-runner-isolation-tests.sh" --supported 2>&1)"; then
+      echo "== Moteur d'exécution Python : isolation sur le VRAI Docker (RUNNER_DOCKER_TESTS=auto) =="
+      bash "$ROOT/scripts/python-runner-isolation-tests.sh"
+    else
+      echo "(tests d'isolation du moteur d'exécution sur le vrai Docker SAUTÉS : $RUNNER_REASON ; ils tournent dans la CI)"
+    fi ;;
+  0) echo "(RUNNER_DOCKER_TESTS=0 : tests d'isolation sur le vrai Docker SAUTÉS)" ;;
+  *) echo "RUNNER_DOCKER_TESTS doit valoir auto, 1 ou 0 (reçu : $RUNNER_DOCKER_TESTS)" >&2; exit 2 ;;
+esac
 
 echo "== Configuration de déploiement : compose (YAML), Dockerfiles, vrai Nginx, TLS/HSTS, vrai certbot + Pebble (node:test) =="
 npm ci --prefix "$ROOT/deploy-tests" --no-audit --no-fund

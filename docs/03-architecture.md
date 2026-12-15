@@ -9,8 +9,11 @@
 | Backend | Spring Boot 3.5, Java 17 | API REST, validation Bean Validation, sécurité |
 | Base de données | MongoDB | Stockage des comptes, de la roadmap et de la progression |
 | Bac à sable | Python 3.12 (`sandbox/`) | Exécute le code Python des exercices de code, sans réseau ; joint par une file de fichiers |
+| Service d'exécution | Spring Boot 3.5, Java 17 (`runner-service/`) | Service INTERNE : exécute un programme Python dans un conteneur Docker neuf et jetable par exécution (image `learnai-python-runner`) |
+| Proxy du socket Docker | Python 3.12 (`docker-proxy/`) | Seul accès au socket Docker ; ne relaie que create, start, wait, logs et delete des conteneurs d'exécution |
+| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.0.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
 
-Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`). Exercices de code : `backend` → volume `sandbox-queue` (file de fichiers) ← `sandbox` (aucun réseau joignable).
+Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`). Exercices de code : `backend` → volume `sandbox-queue` (file de fichiers) ← `sandbox` (aucun réseau joignable). Moteur d'exécution Python : `backend` → réseau interne `runner-api` → `runner` → réseau interne `runner-docker` → `docker-proxy` → socket Docker → conteneur jetable (aucun réseau).
 
 ## Déploiement
 
@@ -25,6 +28,7 @@ Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) →
 | Certificat automatique | `acme/` (`Dockerfile`, `learnai-acme.sh`, `learnai-acme-deploy-hook.sh`) | Service `acme` (profil compose) : certbot épinglé, défi HTTP-01 par webroot (volume `acme-webroot` servi par Nginx), copie du certificat dans `web-certs` par le crochet de déploiement, renouvellement toutes les 12 h |
 | Image du bac à sable | `sandbox/Dockerfile` | Deux étapes : tests de sécurité du bac à sable si `RUN_TESTS=true`, puis Python 3.12 avec `sandbox_server.py` et `harness.py` ; santé = battement récent dans la file |
 | Recette | `docker-compose.yml` | `mongo` + `backend` + `web` en HTTPS + `sandbox` (réseau interne isolé, volume `sandbox-queue`), ports 80/443 publiés, volumes nommés `mongo-data`, `backend-secrets`, `web-certs` ; avec le profil `acme` : service `acme` et volumes `acme-webroot`, `acme-state` |
+| Moteur d'exécution Python | `python-runner/Dockerfile`, `docker-proxy/Dockerfile`, `runner-service/Dockerfile` | Image d'exécution versionnée (tests du point d'entrée si `RUN_TESTS=true`), proxy restreint du socket (lecture seule, aucune capacité) et service Spring Boot (utilisateur non root, santé `/api/health`), chacun avec son propre contexte |
 | Environnement de test | `docker-compose.devpilot.yml` | Même pile en HTTP (port 8080 exposé, sans port publié), derrière le proxy HTTPS de la plateforme, interface sous `/test/learn-ai/` |
 | Intégration continue | `.github/workflows/ci.yml` | Tests JUnit (dont vrai MongoDB 7 via Testcontainers et 4.4 via `scripts/real-mongo-tests.sh`, sans Docker), Vitest et de configuration de déploiement, (vrai nginx, vrai certbot contre Pebble), puis construction des images (seulement si tous les tests ont réussi ; en local, `scripts/deploy.sh` impose la même règle via `scripts/pre-build-tests.sh`) et démarrage de contrôle (`scripts/docker-smoke-test.sh` + `scripts/smoke-checks.sh` : santé, HTTPS, autorité locale, redirection, CSRF, pile devpilot ; sortie conservée en artefact) avec `mongo:4.4` et `mongo:7`, et test navigateur de bout en bout (Playwright, job `e2e`) |
 
@@ -402,6 +406,56 @@ Isolation, en couches :
 | Interpréteur (crochet d'audit PEP 578, `harness.py`) | Installé avant le code de l'apprenant, inaccessible ensuite (aucune référence atteignable, introspection des cadres et du ramasse-miettes refusée, uniquement des valeurs immuables) : refuse sockets, processus (`system`, `exec`, `spawn`, `fork`, `kill`), `ctypes`, tout import d'un module non préchargé, tout fichier hors du dossier de travail (lecture comprise) |
 
 Le crochet d'audit n'est pas, à lui seul, une frontière de sécurité : la frontière est le conteneur, doublée par Landlock dans le conteneur. Démarrage réel vérifié par `scripts/sandbox-smoke-checks.sh` (appelé par `scripts/docker-smoke-test.sh`, `DOCKER_SMOKE=1`, job CI « images » ; exécuté aussi sans Docker contre un vrai serveur local par `deploy-tests/sandbox-smoke.test.mjs`) : serveur sous l'uid 1001, Landlock actif en recette (Landlock ou gVisor si `SANDBOX_RUNTIME=runsc`), travail déposé par le backend exécuté, file inaccessible au code de l'apprenant ; chaque passage réel est consigné en JSON (`sandbox-smoke-report.jsonl`, avec le diagnostic de l'hôte), gardé en artefact par la CI. Le score n'est pas infalsifiable (le code de l'apprenant s'exécute dans le même interpréteur que les tests) : c'est pourquoi il ne valide rien.
+
+## Moteur d'exécution Python isolé
+
+Service interne `runner-service` (`com.learnai.runner`), sans base de données ni authentification : il n'est joignable
+que sur le réseau Docker interne `runner-api` (aucun port publié). Le backend n'y fait pas encore appel (les
+exercices notés passent toujours par le bac à sable `sandbox`) ; état des lieux : `08-audit-exercice-pratique.md`.
+
+Déroulement d'une exécution (`PythonRunner`) :
+
+1. au plus 4 exécutions simultanées (sémaphore équitable) ; au-delà, la requête attend au plus 5 s puis reçoit
+   `RUNNER_BUSY` ;
+2. nom `learnai-run-<uuid>` inscrit au journal (`/var/lib/learnai-runner/containers.txt`, volume `runner-state`) ;
+3. `create` (corps `ContainerSpec` : aucun réseau, racine en lecture seule, `/tmp` en tmpfs 64 Mo `noexec`,
+   utilisateur 65534, 64 processus, 256 Mo sans swap, 0,5 CPU, aucune capacité, `no-new-privileges`, journal du
+   moteur limité à 1 Mo, environnement entièrement fixé : aucune variable du service), `start`, `wait` (10 s) ;
+4. `logs` : flux stdout/stderr séparés, chacun tronqué à 64 Ko ;
+5. suppression forcée dans un `finally` ; si elle échoue, le nom reste au journal et le nettoyage périodique
+   (`OrphanSweeper`, au démarrage puis toutes les minutes) la refait. Le service ne liste jamais les conteneurs
+   (opération refusée par le proxy) : le journal suffit.
+
+Le code est passé en argument du conteneur (ni volume, ni exec). Le point d'entrée de l'image (`python-runner/run.py`)
+exécute le code et rend un code de sortie stable, traduit par `RunStatus.classify` :
+
+| Situation | Code de sortie | Statut |
+|---|---|---|
+| Programme terminé normalement | 0 | `OK` |
+| Code non compilable | 3 | `SYNTAX_ERROR` |
+| Exception non rattrapée, `sys.exit(n)` | 1 ou n | `RUNTIME_ERROR` |
+| Plus de 10 s (conteneur tué) | aucun | `TIMEOUT` |
+| `MemoryError`, ou processus tué par le noyau (SIGKILL sans délai dépassé) | 4 ou 137 | `MEMORY_LIMIT` |
+| stdout ou stderr au-delà de 64 Ko | quelconque | `OUTPUT_TRUNCATED` |
+| 4 exécutions en cours depuis 5 s | aucun | `RUNNER_BUSY` |
+| Proxy ou moteur Docker injoignable | aucun | `RUNNER_UNAVAILABLE` |
+
+Priorité : délai, puis mémoire, puis troncature, puis code de sortie. Les plafonds (10 s, 256 Mo, 0,5 CPU, 64
+processus, 64 Mo, 64 Ko, 4, 5 s, utilisateur 65534) peuvent être abaissés par configuration, jamais dépassés
+(démarrage refusé).
+
+Proxy du socket (`docker-proxy/proxy.py`, bibliothèque standard Python) : seul service qui monte
+`/var/run/docker.sock` (recette). Décision pure `decide(méthode, chemin, corps)` : `POST /containers/create` (nom
+`learnai-run-<uuid>`, image autorisée, `NetworkDisabled`, `NetworkMode: none`, racine en lecture seule, utilisateur
+numérique non root, mémoire = mémoire+swap, limites de processus et de CPU, ni `Privileged`, ni `Binds`/`Mounts`/
+`Volumes`/`VolumesFrom`/`Devices`/`CapAdd`, ni espace de noms de l'hôte, ni `unconfined`), `POST …/start`,
+`POST …/wait`, `GET …/logs`, `DELETE /containers/<nom>`. Tout le reste (exec, volumes, images, liste, inspect, kill,
+autres conteneurs) : 403 « Blocked by the docker proxy ». `GET /healthz` : servi localement.
+
+Image `learnai-python-runner` : `python:3.12-slim`, `requirements.txt` aux versions exactes (dépendances comprises,
+installées `--no-deps` puis `pip check`), utilisateur 65534 ; version dans `python-runner/VERSION`, tag
+`learnai-python-runner:<version>` (`scripts/build-python-runner.sh`, ou service compose `python-runner-image` qui la
+construit puis exécute `print('ok')` sous les mêmes limites).
 
 ## Statuts et progression
 
