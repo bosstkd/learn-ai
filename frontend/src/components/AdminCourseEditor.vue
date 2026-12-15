@@ -88,6 +88,7 @@
                        :content-sha256="contentSha256" :review-required="reviewRequired" @reviewed="reviewed" />
     <AdminExamEditor v-if="!isNew" :course-id="id" :published="published" @changed="refresh" />
     <AdminRecallEditor v-if="!isNew" :course-id="id" @changed="refresh" />
+    <AdminHiddenTests v-if="!isNew" :course-id="id" />
     <AdminFlashcards v-if="!isNew" :course-id="id" @changed="refresh" />
   </section>
 </template>
@@ -105,6 +106,7 @@ import LessonSummary from './LessonSummary.vue'
 import AdminExamEditor from './AdminExamEditor.vue'
 import AdminFlashcards from './AdminFlashcards.vue'
 import AdminRecallEditor from './AdminRecallEditor.vue'
+import AdminHiddenTests from './AdminHiddenTests.vue'
 import LocalizedTextField from './LocalizedTextField.vue'
 import UiAlert from './ui/UiAlert.vue'
 import UiBadge from './ui/UiBadge.vue'

@@ -467,6 +467,18 @@ Quand une mise à jour de l'application apporte une nouvelle version d'une étap
 
 Une question d'examen livrée que vous retirez ici ne revient plus lors des mises à jour ; seule cette reprise (ou un nouvel ajout dans l'examen) la remet.
 
+### Saisir les tests cachés d'un exercice pratique
+
+Pour un cours qui a un exercice de code, l'éditeur du cours propose en bas la partie **Hidden tests** (**Tests cachés**). Ces tests prouvent qu'un apprenant maîtrise la compétence ; ils ne sont jamais montrés aux apprenants (ni leur nom, ni leur code).
+
+1. Cliquez sur **Edit the hidden tests of the exercise**. Le titre de l'exercice et les tests déjà montrés aux apprenants sont rappelés. Pour un cours sans exercice, le message **This course has no practical exercise.** s'affiche.
+2. **Add a hidden test** ajoute une carte à compléter :
+   - **Technical name** : nom unique dans l'exercice, en lettres minuscules, chiffres et tirets bas (par exemple `empty_text`) ;
+   - **Label** : libellé en anglais (obligatoire) et en français (facultatif : l'anglais est utilisé tant qu'il manque ; un badge compte les libellés sans français) ;
+   - **Python code** : une fonction `test_…` qui utilise `assert`, en police à chasse fixe ; le code n'est jamais traduit.
+3. **Move up** / **Move down** changent l'ordre, **Remove** supprime un test.
+4. **Save** enregistre toute la liste. Un test sans nom, sans libellé anglais, sans code, dont le code ne définit pas de fonction `test_…` avec `assert`, ou qui reprend le nom ou le code d'un autre test est refusé : le message s'affiche sous le champ concerné, dans la langue de l'interface. Si un autre administrateur a modifié la liste entre-temps, l'enregistrement est refusé et la liste à jour est rechargée.
+
 ### Faire évoluer le glossaire
 
 En bas de l'écran **Learning content**, la partie **Glossary** permet d'ajouter des termes au glossaire ou de modifier ceux qui sont livrés, sans nouvelle version de l'application.

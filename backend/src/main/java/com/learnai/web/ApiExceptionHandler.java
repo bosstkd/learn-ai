@@ -240,6 +240,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(e.status()).body(ApiError.of(e));
     }
 
+    /** Story #249 : tests cachés d'un exercice : 400 (errors par champ) ou 409 (liste modifiée depuis sa lecture). */
+    @ExceptionHandler(com.learnai.exercise.HiddenTestsAdminException.class)
+    public ResponseEntity<ApiError> handleHiddenTestsAdmin(com.learnai.exercise.HiddenTestsAdminException e) {
+        return ResponseEntity.status(e.status()).body(ApiError.of(e));
+    }
+
     // ------------------------------------------------------------------ 429 / 503 + Retry-After
 
     /** 429 + Retry-After (secondes) : trop d'échecs de connexion consécutifs. */

@@ -1,5 +1,6 @@
 package com.learnai.exercise;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.learnai.i18n.LocalizedText;
 import java.util.HashSet;
 import java.util.List;
@@ -12,9 +13,15 @@ import java.util.regex.Pattern;
  * Titre et énoncé en anglais (variante française facultative) ; la {@code solution} de référence n'est JAMAIS servie
  * (elle sert aux tests : tous ses tests passent, ceux du code de départ non) ; le CODE des tests reste sur le
  * serveur, seul leur nom est montré à l'apprenant.
+ * <p>
+ * Story #249 : {@code hiddenTests} = tests CACHÉS saisis par un administrateur (collection
+ * {@code code_exercise_hidden_tests}, {@link ExerciseHiddenTests}) : nom technique, libellé bilingue, code Python
+ * (fonction {@code test_…} à base d'assert, jamais traduit). {@link JsonIgnore} : jamais sérialisés ; aucune route
+ * apprenant ne les expose (ni nom technique, ni code) ; seules les routes {@code /api/admin/exercises/**} les lisent.
+ * Les fichiers livrés n'en ont pas (liste vide).
  */
 public record CodeExercise(String courseId, String id, LocalizedText title, LocalizedText prompt, String starterCode,
-                           String solution, List<Test> tests) {
+                           String solution, List<Test> tests, @JsonIgnore List<HiddenTest> hiddenTests) {
 
     /** Longueur maximale du code de l'apprenant (et du code d'un test), comme le bac à sable. */
     public static final int MAX_CODE_LENGTH = 20000;
@@ -27,8 +34,27 @@ public record CodeExercise(String courseId, String id, LocalizedText title, Loca
     public record Test(String name, String code) {
     }
 
+    /**
+     * Story #249 : test caché d'un exercice : nom technique (identifiant), libellé bilingue (anglais obligatoire,
+     * français facultatif avec repli sur l'anglais), code Python NON traduit.
+     */
+    public record HiddenTest(String name, LocalizedText label, String code) {
+    }
+
     public CodeExercise {
         tests = tests == null ? List.of() : List.copyOf(tests);
+        hiddenTests = hiddenTests == null ? List.of() : List.copyOf(hiddenTests);
+    }
+
+    /** Exercice sans test caché (fichiers livrés, tests). */
+    public CodeExercise(String courseId, String id, LocalizedText title, LocalizedText prompt, String starterCode,
+                        String solution, List<Test> tests) {
+        this(courseId, id, title, prompt, starterCode, solution, tests, List.of());
+    }
+
+    /** Même exercice avec ces tests cachés. */
+    public CodeExercise withHiddenTests(List<HiddenTest> hidden) {
+        return new CodeExercise(courseId, id, title, prompt, starterCode, solution, tests, hidden);
     }
 
     /** Problèmes de l'exercice (vide = valide), en anglais pour le journal de démarrage. Pur. */
