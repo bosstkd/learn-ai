@@ -281,6 +281,42 @@
     "message" : "Many learners are running code right now. Please try again in a few seconds.",
     "params" : [ ]
   }, {
+    "code" : "CODE_RUN_CODE_TOO_LARGE",
+    "message" : "Your code is too large ({max} KB at most).",
+    "params" : [ "max" ]
+  }, {
+    "code" : "CODE_RUN_RATE_LIMITED",
+    "message" : "You have run your code many times in a row. Please wait {seconds} s before running it again.",
+    "params" : [ "seconds" ]
+  }, {
+    "code" : "CODE_RUN_SYNTAX_ERROR",
+    "message" : "Your code has a syntax error.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_RUN_RUNTIME_ERROR",
+    "message" : "Your code raised an error while running.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_RUN_TIMEOUT",
+    "message" : "Your program was stopped after {seconds} s: look for an endless loop or a very long computation.",
+    "params" : [ "seconds" ]
+  }, {
+    "code" : "CODE_RUN_MEMORY_LIMIT",
+    "message" : "Your program used more memory than allowed and was stopped.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_RUN_OUTPUT_TRUNCATED",
+    "message" : "Your program printed too much: the output has been truncated.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_RUNNER_BUSY",
+    "message" : "The code runner is busy. Please try again in a few seconds.",
+    "params" : [ ]
+  }, {
+    "code" : "CODE_RUNNER_UNAVAILABLE",
+    "message" : "The code runner service is unavailable right now. You can keep writing your code and run it later.",
+    "params" : [ ]
+  }, {
     "code" : "EXAM_MERGE_CONFLICT_NOT_FOUND",
     "message" : "Merge conflict not found.",
     "params" : [ ]

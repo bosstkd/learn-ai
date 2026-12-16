@@ -110,6 +110,10 @@
 | `CODE_SANDBOX_TIMEOUT` | `PT10S` | Délai maximal d'une exécution de code (1 à 10 s) |
 | `CODE_SANDBOX_MAX_CONCURRENT` | `4` | Exécutions simultanées acceptées par un backend (au-delà : 503 + `Retry-After`) |
 | `CODE_SANDBOX_HEARTBEAT_MAX_AGE` | `PT15S` | Battement du bac à sable plus ancien => considéré arrêté |
+| `PYTHON_RUNNER_URL` | vide (compose : `http://runner:8090`) | Adresse du service d'exécution Python appelé par le bouton « Run » des exercices. Vide = service indisponible (503 `CODE_RUNNER_UNAVAILABLE`, page utilisable) |
+| `PYTHON_RUNNER_CLIENT_TIMEOUT` | `PT15S` | Délai du backend pour une réponse du service d'exécution (au-delà : indisponible) |
+| `PYTHON_RUNNER_TIMEOUT_SECONDS` | `10` | Délai d'exécution annoncé à l'apprenant (même valeur que `RUNNER_TIMEOUT`) |
+| `CODE_RUN_MAX_PER_WINDOW`, `CODE_RUN_WINDOW` | `10`, `PT1M` | Exécutions « Run » permises par apprenant et par fenêtre fixe (au-delà : 429 avec le délai d'attente) |
 | `CODE_EXERCISE_PATTERN` | `classpath*:exercises/*.json` | Fichiers des exercices de code (un par cours, validés au démarrage) |
 | `FLASHCARDS_NEW_PER_DAY` | `20` | Nombre maximal de nouvelles flashcards présentées par jour et par apprenant (toutes roadmaps confondues, au moins 1) ; les révisions dues ne sont jamais plafonnées. |
 | `REVIEW_REMINDERS_ENABLED` | `true` | Rappel quotidien par email (révisions et série de jours ; préférence de chaque apprenant dans son profil) : `false` n'envoie aucun rappel depuis cette instance (les préférences restent modifiables). Sans `MAIL_HOST`, les rappels sont seulement écrits dans le journal. |

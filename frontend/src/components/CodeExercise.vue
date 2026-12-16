@@ -3,6 +3,10 @@
   variante française éventuelle), noms des tests, éditeur intégré (CodeEditor), exécution dans le bac à sable du
   serveur (10 s au plus) => tests passés sur le total, détail par test, erreur du code, sortie de print(). Le dernier
   code envoyé est repris à l'ouverture ; meilleur score affiché. Changement de langue : textes rechargés, code gardé.
+  Story #250 : bouton « Run » (`code-exercise-execute`) = exécution TELLE QUELLE dans le service d'exécution Python
+  (POST /api/exercises/{id}/run), sans notation ; sorties dans CodeConsole (stdout / stderr). Désactivé pendant
+  l'exécution (indicateur de chargement, un double clic n'envoie qu'une requête) ; code vide ou > 20 Ko refusé sans
+  appel ; service arrêté = message dans la console, énoncé / éditeur / boutons Copier restent utilisables.
 -->
 <template>
   <section class="code-exercise" data-test="code-exercise" :aria-labelledby="headingId">
@@ -49,9 +53,23 @@
           <UiButton type="submit" :disabled="running" data-test="code-exercise-run">
             {{ running ? t('exercise.running', { seconds: exercise.timeoutSeconds }) : t('exercise.run') }}
           </UiButton>
-          <UiButton variant="secondary" :disabled="running" data-test="code-exercise-reset" @click="reset">{{ t('exercise.reset') }}</UiButton>
+          <UiButton
+            variant="secondary"
+            class="code-exercise-execute"
+            :disabled="executing || running"
+            :aria-busy="executing ? 'true' : 'false'"
+            data-test="code-exercise-execute"
+            @click="execute"
+          >
+            <span v-if="executing" class="code-console-spinner" aria-hidden="true" data-test="code-exercise-execute-spinner" />
+            {{ executing ? t('exercise.executing') : t('exercise.execute') }}
+          </UiButton>
+          <UiButton variant="secondary" :disabled="running || executing" data-test="code-exercise-reset" @click="reset">{{ t('exercise.reset') }}</UiButton>
         </div>
+        <p class="hint" data-test="code-exercise-execute-hint">{{ t('exercise.executeHint') }}</p>
       </form>
+
+      <CodeConsole :result="runOutput" :failure="runFailure" :running="executing" />
 
       <UiAlert v-if="runError" tone="error"><span data-test="code-exercise-error">{{ runError }}</span></UiAlert>
 
@@ -83,9 +101,11 @@
 import { useActivityStudyTime } from '../composables/useActivityStudyTime'
 import { computed, onMounted, ref, useId } from 'vue'
 import * as api from '../services/api'
-import { t } from '../i18n'
+import { codeText, t } from '../i18n'
+import { MAX_RUN_CODE_BYTES, runCodeProblem } from '../codeConsole'
 import '../examMessages'
 import { contentLang, watchContentLanguage } from '../contentLanguage'
+import CodeConsole from './CodeConsole.vue'
 import CodeEditor from './CodeEditor.vue'
 import ContentFallbackNotice from './ContentFallbackNotice.vue'
 import MarkdownContent from './MarkdownContent.vue'
@@ -105,6 +125,10 @@ const running = ref(false)
 const runError = ref('')
 const codeError = ref('')
 const result = ref(null)
+// Story #250 : bouton « Run » (exécution sans notation) et sa console.
+const executing = ref(false)
+const runOutput = ref(null)
+const runFailure = ref(null)
 
 const titleField = computed(() => `exercise:${props.courseId}.title`)
 const promptField = computed(() => `exercise:${props.courseId}.prompt`)
@@ -147,11 +171,43 @@ async function run() {
   }
 }
 
+/** Story #250 : exécute le code tel quel ; un 2e clic pendant l'exécution est ignoré (une seule requête). */
+async function execute() {
+  if (executing.value || !exercise.value) return
+  codeError.value = ''
+  const problem = runCodeProblem(code.value)
+  if (problem === 'empty') {
+    codeError.value = t('exercise.codeRequired')
+    return
+  }
+  if (problem === 'tooLarge') {
+    codeError.value = codeText('errors', 'CODE_RUN_CODE_TOO_LARGE', { max: MAX_RUN_CODE_BYTES / 1000 })
+    return
+  }
+  executing.value = true
+  runFailure.value = null
+  try {
+    runOutput.value = await api.runExerciseCode(exercise.value.exerciseId, code.value)
+  } catch (e) {
+    if (e.status === 401) return
+    if (e.fieldErrors?.code) {
+      codeError.value = e.fieldErrors.code
+    } else {
+      runOutput.value = null
+      runFailure.value = { code: e.code, status: e.status, message: e.message, params: e.params }
+    }
+  } finally {
+    executing.value = false
+  }
+}
+
 function reset() {
   code.value = exercise.value?.starterCode ?? ''
   result.value = null
   codeError.value = ''
   runError.value = ''
+  runOutput.value = null
+  runFailure.value = null
 }
 
 function outcome(i) {

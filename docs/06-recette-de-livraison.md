@@ -110,6 +110,22 @@ Les tests automatiques vérifient le HTML des emails, les contrastes et une SIMU
    - en mode sombre du client, le texte reste lisible (certains clients inversent les couleurs malgré `color-scheme: light only`).
 4. Noter le client, sa version, le système, le résultat et l'éventuelle anomalie dans le compte rendu de livraison.
 
+## Vérification visuelle du bouton « Run » des exercices
+
+Le scénario `e2e/tests/exercise-run.spec.mjs` enregistre, si on le lui demande, la zone de l'exercice après une
+exécution (console ouverte sur l'onglet des erreurs) en thème clair et sombre, à 1280 et 390 px :
+
+```bash
+mkdir -p /tmp/captures-run
+E2E_EXERCISE_CAPTURES=/tmp/captures-run E2E_GREP="Run a Python" scripts/e2e.sh
+```
+
+Relire les 4 images : bouton **Run** à côté de **Run the tests**, console lisible (texte clair sur fond sombre en
+thème sombre), onglets **Output (stdout)** / **Errors (stderr)** distincts, rien de coupé à 390 px. Sur la pile locale,
+un emoji peut s'afficher comme un carré si la machine n'a pas de police d'emoji (le texte transmis est exact : le
+scénario le compare caractère par caractère). Le bouton **Copier** des leçons est contrôlé par le même scénario
+(service coupé : ancré en haut à droite, 44 x 44 px).
+
 ## Actions humaines avant la diffusion publique
 
 Certaines vérifications ne peuvent pas être faites par l'outillage du dépôt : elles exigent un expert, un passage réel de la CI ou un vrai lecteur d'écran. Leur état est affiché par `./devpilot-verify.sh` (avertissements) et bloque la diffusion publique (`LEARNAI_RELEASE=1`, `scripts/deploy.sh --public`) tant qu'elles ne sont pas faites.

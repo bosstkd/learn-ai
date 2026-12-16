@@ -412,8 +412,13 @@ Le crochet d'audit n'est pas, à lui seul, une frontière de sécurité : la fro
 ## Moteur d'exécution Python isolé
 
 Service interne `runner-service` (`com.learnai.runner`), sans base de données ni authentification : il n'est joignable
-que sur le réseau Docker interne `runner-api` (aucun port publié). Le backend n'y fait pas encore appel (les
-exercices notés passent toujours par le bac à sable `sandbox`) ; état des lieux : `08-audit-exercice-pratique.md`.
+que sur le réseau Docker interne `runner-api` (aucun port publié). Le backend l'appelle pour le bouton « Run » des
+exercices (`POST /api/exercises/{id}/run`, `exercise/PythonRunService` -> `HttpPythonRunClient`, `PYTHON_RUNNER_URL`,
+délai client 15 s ; limite de 10 exécutions par minute et par apprenant `CodeRunRateLimiter`, collection
+`code_run_attempts` à fenêtre fixe et TTL, comme les compteurs de connexion) ; les exercices NOTÉS passent toujours
+par le bac à sable `sandbox` ; état des lieux : `08-audit-exercice-pratique.md`. Côté interface, `CodeExercise.vue`
+porte le bouton et `CodeConsole.vue` la console (onglets stdout/stderr, erreur Python lue par `PythonError.parse`,
+codes `CODE_RUN_*`/`CODE_RUNNER_*` traduits).
 
 Déroulement d'une exécution (`PythonRunner`) :
 

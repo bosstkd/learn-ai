@@ -45,11 +45,24 @@ public class CodeExerciseCatalog {
                 throw new IllegalStateException("Two code exercises for course " + exercise.courseId());
             }
         }
+        // Story #250 : l'identifiant d'exercice sert aussi d'adresse (POST /api/exercises/{id}/run) : unique.
+        long distinctIds = map.values().stream().map(CodeExercise::id).distinct().count();
+        if (distinctIds != map.size()) {
+            throw new IllegalStateException("Two code exercises share the same id");
+        }
         this.byCourse = Map.copyOf(map);
     }
 
     public Optional<CodeExercise> find(String courseId) {
         return Optional.ofNullable(courseId == null ? null : byCourse.get(courseId));
+    }
+
+    /** Story #250 : exercice d'après son identifiant (unique sur le catalogue). */
+    public Optional<CodeExercise> findById(String exerciseId) {
+        if (exerciseId == null) {
+            return Optional.empty();
+        }
+        return byCourse.values().stream().filter(e -> exerciseId.equals(e.id())).findFirst();
     }
 
     public Collection<CodeExercise> all() {

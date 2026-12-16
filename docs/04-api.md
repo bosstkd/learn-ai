@@ -982,6 +982,31 @@ Exécute `{ "code": "…" }` dans le bac à sable (10 s au plus) et renvoie le n
 
 Erreurs : 400 `CODE_EXERCISE_INVALID` (`fieldCodes.code` = `CODE_EXERCISE_CODE_REQUIRED` ou `CODE_EXERCISE_CODE_TOO_LONG` `{max}` : 20 000 caractères) ; 429 `CODE_EXERCISE_RUN_IN_PROGRESS` (exécution précédente du même apprenant en cours, `Retry-After`) ; 503 `CODE_SANDBOX_UNAVAILABLE` (bac à sable arrêté ou sans réponse) ou `CODE_SANDBOX_BUSY` (trop d'exécutions simultanées), avec `Retry-After`. Une opération interdite (réseau, fichier système, processus) n'est pas une erreur HTTP : le test concerné échoue avec un message `SandboxViolation: Blocked by the sandbox: …`.
 
+## POST /api/exercises/{exerciseId}/run
+
+Bouton « Run » d'un exercice (`exerciseId` = `exerciseId` de `GET /api/exams/{courseId}/exercise`, par exemple `grade-label`) : exécute `{ "code": "…" }` TEL QUEL dans le service d'exécution Python isolé (`runner-service`, délai client 15 s) et renvoie ses sorties ; rien n'est noté ni enregistré. Cookie de session requis ; mêmes contrôles d'accès que l'exercice (403 cours verrouillé ou sections non lues, 404 `CODE_EXERCISE_NOT_FOUND`).
+
+```json
+{ "exerciseId": "grade-label", "status": "RUNTIME_ERROR", "code": "CODE_RUN_RUNTIME_ERROR", "params": {},
+  "exitCode": 1, "stdout": "before\n",
+  "stderr": "Traceback (most recent call last):\n  File \"<learner>\", line 3, in <module>\nZeroDivisionError: division by zero\n",
+  "stdoutTruncated": false, "stderrTruncated": false, "durationMs": 180, "timeoutSeconds": 10,
+  "error": { "type": "ZeroDivisionError", "line": 3, "message": "division by zero" } }
+```
+
+`status` (code stable du service) et `code` (message traduit par l'interface, `null` pour `OK`) :
+
+| `status` | `code` | Signification |
+|---|---|---|
+| `OK` | `null` | Programme terminé normalement |
+| `SYNTAX_ERROR` | `CODE_RUN_SYNTAX_ERROR` | Code non compilable (`error` : type, ligne, message) |
+| `RUNTIME_ERROR` | `CODE_RUN_RUNTIME_ERROR` | Exception non rattrapée (`error`) |
+| `TIMEOUT` | `CODE_RUN_TIMEOUT` (`params.seconds`) | Programme arrêté au délai |
+| `MEMORY_LIMIT` | `CODE_RUN_MEMORY_LIMIT` | Mémoire dépassée |
+| `OUTPUT_TRUNCATED` | `CODE_RUN_OUTPUT_TRUNCATED` | Sortie de plus de 64 Ko tronquée (`stdoutTruncated`/`stderrTruncated`) |
+
+Erreurs : 400 `CODE_EXERCISE_INVALID` (`fieldCodes.code` = `CODE_EXERCISE_CODE_REQUIRED`, `CODE_RUN_CODE_TOO_LARGE` `{max: 20}` au-delà de 20 000 octets UTF-8, ou `FIELD_INVALID` pour un octet nul) : le service n'est pas appelé ; 429 `CODE_RUN_RATE_LIMITED` `{seconds}` + `Retry-After` au-delà de `CODE_RUN_MAX_PER_WINDOW` (10) exécutions par fenêtre `CODE_RUN_WINDOW` (1 min) et par apprenant ; 429 `CODE_EXERCISE_RUN_IN_PROGRESS` (exécution précédente en cours) ; 503 `CODE_RUNNER_BUSY` (service saturé) ou `CODE_RUNNER_UNAVAILABLE` (service arrêté, injoignable, délai client dépassé, `PYTHON_RUNNER_URL` vide), avec `Retry-After`.
+
 ## GET /api/reviews/due
 
 Session de révision du jour : flashcards à réviser (répétition espacée SM-2) des cours validés d'une roadmap. Seules les cartes dont la date de révision est atteinte, les cartes jamais révisées et les répétitions du jour sont renvoyées : d'abord les cartes déjà révisées (échéance la plus ancienne en premier), puis les nouvelles dans l'ordre du parcours, enfin les cartes notées `AGAIN` ou `HARD` aujourd'hui (`repeat: true`, voir `POST /api/reviews/{cardId}`).

@@ -99,6 +99,12 @@ services:
       CODE_SANDBOX_DIR: /var/lib/learnai-sandbox
       CODE_SANDBOX_TIMEOUT: ${CODE_SANDBOX_TIMEOUT:-PT10S}
       CODE_SANDBOX_MAX_CONCURRENT: ${CODE_SANDBOX_MAX_CONCURRENT:-4}
+      # Story #250 : bouton « Run » des exercices => service d'exécution Python (réseau interne runner-api).
+      PYTHON_RUNNER_URL: ${PYTHON_RUNNER_URL:-http://runner:8090}
+      PYTHON_RUNNER_CLIENT_TIMEOUT: ${PYTHON_RUNNER_CLIENT_TIMEOUT:-PT15S}
+      PYTHON_RUNNER_TIMEOUT_SECONDS: ${PYTHON_RUNNER_TIMEOUT_SECONDS:-10}
+      CODE_RUN_MAX_PER_WINDOW: ${CODE_RUN_MAX_PER_WINDOW:-10}
+      CODE_RUN_WINDOW: ${CODE_RUN_WINDOW:-PT1M}
       # Vérification d'email (compte inactif jusqu'au clic sur le lien). Mot de passe SMTP : .env uniquement.
       MAIL_HOST: ${MAIL_HOST:-smtp.ionos.fr}
       MAIL_PORT: ${MAIL_PORT:-587}

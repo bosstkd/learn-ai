@@ -119,6 +119,15 @@ public class CodeExerciseService {
                 .filter(r -> exercise.id().equals(r.exerciseId())).orElse(null);
     }
 
+    /**
+     * Story #250 : exercice d'après son identifiant, avec les MÊMES contrôles d'accès que l'exercice de l'examen
+     * (404 inconnu, 403 cours verrouillé ou sections non lues).
+     */
+    CodeExercise requireExerciseById(String userId, String exerciseId) {
+        CodeExercise exercise = catalog.findById(exerciseId).orElseThrow(CodeExerciseNotFoundException::new);
+        return requireExercise(userId, exercise.courseId());
+    }
+
     private CodeExercise requireExercise(String userId, String courseId) {
         RoadmapService.LearnerRoadmap roadmap = roadmapService.learnerRoadmapForCourse(userId, courseId);
         CourseService.AccessibleCourse access = CourseService.requireAccessible(roadmap.current(), courseId);
