@@ -16,14 +16,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class CodeExerciseController {
 
     private final CodeExerciseService service;
+    private final ExerciseValidationService validation;
 
-    public CodeExerciseController(CodeExerciseService service) {
+    public CodeExerciseController(CodeExerciseService service, ExerciseValidationService validation) {
         this.service = service;
+        this.validation = validation;
     }
 
+    /** Story #251 : + {@code validation} (bouton « Validate » : tests cachés, service joignable, réussite). */
     @GetMapping("/api/exams/{courseId}/exercise")
     public CodeExerciseView exercise(@AuthenticationPrincipal String userId, @PathVariable String courseId) {
-        return service.exercise(userId, courseId);
+        CodeExerciseView view = service.exercise(userId, courseId);
+        return view.withValidation(validation.statusForCourse(userId, courseId));
     }
 
     @PostMapping("/api/exams/{courseId}/exercise/runs")

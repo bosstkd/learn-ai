@@ -26,6 +26,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STACK="${E2E_STACK:-local}"
 PORT="${E2E_PORT:-18090}"
 API_PORT="${E2E_API_PORT:-18091}"
+# Story #250 : faux service d'exécution Python de la pile locale (délai court : scénario « délai dépassé » rapide).
+RUNNER_PORT="${E2E_RUNNER_PORT:-18092}"
+RUNNER_CONTROL_PORT="${E2E_RUNNER_CONTROL_PORT:-18093}"
+RUNNER_TIMEOUT="${E2E_RUNNER_TIMEOUT:-3}"
 MVN="${MVN:-mvn}"
 NPX="${NPX:-npx}"
 COMPOSE_FILES=(-f docker-compose.yml -f e2e/docker-compose.e2e.yml)
@@ -77,6 +81,17 @@ acceptance_account() {
   export ACCEPTANCE_ACCOUNT_PASSWORD
 }
 
+# Story #251 : administrateur de la pile de test (saisit les tests cachés de python-basics avant les scénarios
+# « Validate ») ; mot de passe aléatoire propre à cette exécution, jamais écrit dans le dépôt.
+e2e_admin() {
+  export E2E_ADMIN_EMAIL="e2e-admin@example.com"
+  E2E_ADMIN_PASSWORD="e2e-admin-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+  export E2E_ADMIN_PASSWORD
+  export ADMIN_EMAILS="$E2E_ADMIN_EMAIL"
+  # santé du service d'exécution relue à chaque affichage (scénario « service coupé » sans attendre le cache)
+  export PYTHON_RUNNER_HEALTH_CACHE=PT0S
+}
+
 # Répète la recette de livraison contre la pile de test qui vient de passer le scénario complet.
 rehearse_remote() {
   [ "${E2E_REMOTE_REHEARSAL:-1}" = "1" ] || { log "(E2E_REMOTE_REHEARSAL=0 : répétition du mode remote SAUTÉE)"; return 0; }
@@ -84,10 +99,10 @@ rehearse_remote() {
 }
 
 # Pile locale, appelée par real-mongo-tests.sh (REAL_MONGO_CMD) avec LEARNAI_TEST_MONGO=hôte:port.
-WORK="" BACKEND_PID="" PREVIEW_PID=""
+WORK="" BACKEND_PID="" PREVIEW_PID="" RUNNER_PID=""
 cleanup_local() {
   local pid
-  for pid in "$PREVIEW_PID" "$BACKEND_PID"; do
+  for pid in "$PREVIEW_PID" "$BACKEND_PID" "$RUNNER_PID"; do
     [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
   done
   wait 2>/dev/null || true
@@ -101,11 +116,21 @@ local_stack() {
   trap cleanup_local EXIT
   jar="$(ls "$ROOT"/backend/target/learn-ai-backend-*.jar | grep -v '\.original$' | head -1)"
   acceptance_account
+  e2e_admin
+  # Story #250 : service d'exécution Python de la pile locale (e2e/fake-runner.py : même contrat HTTP et même
+  # run.py que runner-service, sans Docker) + port de contrôle pour le scénario « service coupé ».
+  log "service d'exécution Python de test sur 127.0.0.1:$RUNNER_PORT (contrôle $RUNNER_CONTROL_PORT)"
+  python3 "$ROOT/e2e/fake-runner.py" --port "$RUNNER_PORT" --control-port "$RUNNER_CONTROL_PORT" \
+    --timeout "$RUNNER_TIMEOUT" >"$work/runner.log" 2>&1 &
+  RUNNER_PID=$!
+  wait_for "http://127.0.0.1:$RUNNER_PORT/api/health" 20 || { cat "$work/runner.log" >&2; die "le service d'exécution de test n'a pas démarré"; }
+  export E2E_RUNNER_CONTROL="http://127.0.0.1:$RUNNER_CONTROL_PORT/"
   log "backend $jar sur 127.0.0.1:$API_PORT (MongoDB $LEARNAI_TEST_MONGO, compte de recette $ACCEPTANCE_ACCOUNT_EMAIL)"
   MONGODB_HOST="${LEARNAI_TEST_MONGO%:*}" MONGODB_PORT="${LEARNAI_TEST_MONGO##*:}" MONGODB_DATABASE=learnai-e2e \
     SERVER_PORT="$API_PORT" SERVER_ADDRESS=127.0.0.1 MAIL_HOST="" \
     REGISTER_MAX_ATTEMPTS=1000 REGISTER_POW_ADDRESS_MAX_EXTRA_BITS=0 REGISTER_POW_MAX_EXTRA_BITS=0 \
     ROADMAP_SEED_FILE="file:$ROOT/e2e/.generated/perf-roadmap.json" \
+    PYTHON_RUNNER_URL="http://127.0.0.1:$RUNNER_PORT" PYTHON_RUNNER_TIMEOUT_SECONDS="$RUNNER_TIMEOUT" \
     java -jar "$jar" >"$work/backend.log" 2>&1 &
   BACKEND_PID=$!
   wait_for "http://127.0.0.1:$API_PORT/api/health" 180 || { cat "$work/backend.log" >&2; die "le backend n'a pas démarré"; }
@@ -198,6 +223,10 @@ case "$STACK" in
   docker)
     cd "$ROOT"
     trap 'docker compose "${COMPOSE_FILES[@]}" down -v >/dev/null 2>&1 || true' EXIT
+    # Story #250 : scénario « service coupé » = arrêt réel du service runner, puis redémarrage.
+    export E2E_RUNNER_DOWN_CMD="docker compose ${COMPOSE_FILES[*]} stop runner"
+    export E2E_RUNNER_UP_CMD="docker compose ${COMPOSE_FILES[*]} start runner"
+    e2e_admin # ADMIN_EMAILS et PYTHON_RUNNER_HEALTH_CACHE transmis par docker-compose.yml
     acceptance_account # transmis au backend par docker-compose.yml (ACCEPTANCE_ACCOUNT_*)
     docker compose "${COMPOSE_FILES[@]}" up -d --build --wait --wait-timeout 300
     if ! run_spec "${E2E_BASE_URL:-https://localhost}" \

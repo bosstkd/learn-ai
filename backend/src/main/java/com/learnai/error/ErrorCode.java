@@ -104,6 +104,19 @@ public enum ErrorCode {
     EXERCISE_HIDDEN_TEST_CODE_DUPLICATE("Another hidden test already has exactly this code."),
     CODE_SANDBOX_UNAVAILABLE("Code cannot be run right now. Please try again later."),
     CODE_SANDBOX_BUSY("Many learners are running code right now. Please try again in a few seconds."),
+    /** Story #250 : bouton « Run » d'un exercice (service d'exécution Python, runner-service). */
+    CODE_RUN_CODE_TOO_LARGE("Your code is too large ({max} KB at most)."),
+    CODE_RUN_RATE_LIMITED("You have run your code many times in a row. Please wait {seconds} s before running it again."),
+    CODE_RUN_SYNTAX_ERROR("Your code has a syntax error."),
+    CODE_RUN_RUNTIME_ERROR("Your code raised an error while running."),
+    CODE_RUN_TIMEOUT("Your program was stopped after {seconds} s: look for an endless loop or a very long computation."),
+    CODE_RUN_MEMORY_LIMIT("Your program used more memory than allowed and was stopped."),
+    CODE_RUN_OUTPUT_TRUNCATED("Your program printed too much: the output has been truncated."),
+    CODE_RUNNER_BUSY("The code runner is busy. Please try again in a few seconds."),
+    CODE_RUNNER_UNAVAILABLE("The code runner service is unavailable right now. You can keep writing your code and "
+            + "run it later."),
+    /** Story #251 : bouton « Validate » (tests cachés) d'un exercice sans test caché. */
+    CODE_VALIDATION_NOT_AVAILABLE("This exercise has no hidden tests to validate your code."),
     EXAM_MERGE_CONFLICT_NOT_FOUND("Merge conflict not found."),
     EXAM_REVIEW_ITEM_NOT_FOUND("Review item not found."),
     EXAM_INVALID_QUESTION("Invalid exam question."),

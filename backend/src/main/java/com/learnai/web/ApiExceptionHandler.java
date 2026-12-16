@@ -206,7 +206,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler({com.learnai.exam.StaleExamException.class, com.learnai.exam.StaleExamEditException.class,
             com.learnai.flashcard.FlashcardNotDueException.class,
             com.learnai.recall.StaleRecallQuestionException.class,
-            com.learnai.quiz.WeeklyQuizStaleException.class})
+            com.learnai.quiz.WeeklyQuizStaleException.class,
+            com.learnai.exercise.ExerciseValidationNotAvailableException.class})
     public ResponseEntity<ApiError> handleConflict(CodedException e) {
         return respond(HttpStatus.CONFLICT, e);
     }
@@ -277,6 +278,19 @@ public class ApiExceptionHandler {
     @ExceptionHandler(com.learnai.exercise.CodeSandboxUnavailableException.class)
     public ResponseEntity<ApiError> handleCodeSandboxUnavailable(
             com.learnai.exercise.CodeSandboxUnavailableException e) {
+        return retryLater(HttpStatus.SERVICE_UNAVAILABLE, e.getRetryAfter(), ApiError.of(e));
+    }
+
+    /** Story #250 : 429 + Retry-After, trop d'exécutions de code par l'apprenant ({@code seconds}). */
+    @ExceptionHandler(com.learnai.exercise.CodeRunRateLimitedException.class)
+    public ResponseEntity<ApiError> handleCodeRunRateLimited(com.learnai.exercise.CodeRunRateLimitedException e) {
+        return retryLater(HttpStatus.TOO_MANY_REQUESTS, e.getRetryAfter(), ApiError.of(e));
+    }
+
+    /** Story #250 : 503 + Retry-After, service d'exécution Python occupé ou arrêté. */
+    @ExceptionHandler(com.learnai.exercise.PythonRunnerUnavailableException.class)
+    public ResponseEntity<ApiError> handlePythonRunnerUnavailable(
+            com.learnai.exercise.PythonRunnerUnavailableException e) {
         return retryLater(HttpStatus.SERVICE_UNAVAILABLE, e.getRetryAfter(), ApiError.of(e));
     }
 

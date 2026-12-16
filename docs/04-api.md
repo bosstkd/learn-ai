@@ -965,22 +965,70 @@ Exercice de code de l'examen (si `codeExercise` vaut `true` dans `GET /api/exams
   "prompt": "Write a function `word_frequencies(text)`…", "starterCode": "def word_frequencies(text):\n…",
   "tests": ["counts repeated words", "ignores case"], "timeoutSeconds": 10, "maxCodeLength": 20000,
   "sandboxAvailable": true, "best": { "passed": 3, "total": 5, "at": "2026-12-11T10:00:00Z" },
-  "last": { "passed": 1, "total": 5, "at": "2026-12-11T10:05:00Z" }, "lastCode": "…", "runs": 2 }
+  "last": { "passed": 1, "total": 5, "at": "2026-12-11T10:05:00Z" }, "lastCode": "…", "runs": 2,
+  "validation": { "available": true, "testCount": 3, "runnerAvailable": true, "passedAt": null } }
 ```
+
+`validation` (story #251) : `available` = l'exercice a des tests cachés (sinon pas de bouton « Validate ») ; `testCount` = leur nombre ; `runnerAvailable` = santé du service d'exécution (relue au plus toutes les `PYTHON_RUNNER_HEALTH_CACHE`) ; `passedAt` = date de la réussite enregistrée, `null` sinon. Ni le code, ni le nom technique des tests cachés ne sont renvoyés.
 
 ## POST /api/exams/{courseId}/exercise/runs
 
-Exécute `{ "code": "…" }` dans le bac à sable (10 s au plus) et renvoie le nombre de tests réussis sur le total. `status` : `OK`, `TIMEOUT` (programme arrêté au délai : tests non terminés échoués) ou `ERROR` (programme arrêté anormalement) ; `error` = erreur du code (syntaxe, exception) ; `output` = sortie de `print()` (4 000 caractères au plus, `outputTruncated`) ; `best` = meilleur score après cette exécution.
+Exécute `{ "code": "…" }` avec les tests visibles de l'exercice (10 s au plus) dans le service d'exécution isolé `runner-service` (conteneur jetable), ou à défaut dans le bac à sable `sandbox` (story #254), et renvoie le nombre de tests réussis sur le total. `engine` = `runner-service` ou `sandbox` ; `code` = `CODE_RUN_SYNTAX_ERROR`, `CODE_RUN_RUNTIME_ERROR`, `CODE_RUN_TIMEOUT` (`params.seconds`), `CODE_RUN_MEMORY_LIMIT` ou `CODE_RUN_OUTPUT_TRUNCATED` (`null` si rien à signaler), traduit par l'interface ; chaque test porte `status` (`PASSED`, `ASSERTION`, `EXCEPTION`, `TIMEOUT`, `MEMORY_LIMIT`…). `status` : `OK`, `TIMEOUT` (programme arrêté au délai : tests non terminés échoués) ou `ERROR` (programme arrêté anormalement) ; `error` = erreur du code (syntaxe, exception) ; `output` = sortie de `print()` (4 000 caractères au plus, `outputTruncated`) ; `best` = meilleur score après cette exécution.
 
 ```json
 { "status": "OK", "passed": 4, "total": 5, "allPassed": false,
-  "tests": [{ "name": "counts repeated words", "passed": true, "message": "" },
-            { "name": "ignores case", "passed": false, "message": "words should be counted in lower case" }],
-  "error": null, "output": "", "outputTruncated": false, "durationMs": 140, "timeoutSeconds": 10,
+  "tests": [{ "name": "counts repeated words", "passed": true, "message": "", "status": "PASSED" },
+            { "name": "ignores case", "passed": false, "message": "words should be counted in lower case", "status": "ASSERTION" }],
+  "code": null, "params": {}, "engine": "runner-service", "error": null, "output": "", "outputTruncated": false, "durationMs": 140, "timeoutSeconds": 10,
   "best": { "passed": 4, "total": 5, "at": "2026-12-11T10:06:00Z" } }
 ```
 
 Erreurs : 400 `CODE_EXERCISE_INVALID` (`fieldCodes.code` = `CODE_EXERCISE_CODE_REQUIRED` ou `CODE_EXERCISE_CODE_TOO_LONG` `{max}` : 20 000 caractères) ; 429 `CODE_EXERCISE_RUN_IN_PROGRESS` (exécution précédente du même apprenant en cours, `Retry-After`) ; 503 `CODE_SANDBOX_UNAVAILABLE` (bac à sable arrêté ou sans réponse) ou `CODE_SANDBOX_BUSY` (trop d'exécutions simultanées), avec `Retry-After`. Une opération interdite (réseau, fichier système, processus) n'est pas une erreur HTTP : le test concerné échoue avec un message `SandboxViolation: Blocked by the sandbox: …`.
+
+## POST /api/exercises/{exerciseId}/run
+
+Bouton « Run » d'un exercice (`exerciseId` = `exerciseId` de `GET /api/exams/{courseId}/exercise`, par exemple `grade-label`) : exécute `{ "code": "…" }` TEL QUEL dans le service d'exécution Python isolé (`runner-service`, délai client 15 s) et renvoie ses sorties ; rien n'est noté ni enregistré. Cookie de session requis ; mêmes contrôles d'accès que l'exercice (403 cours verrouillé ou sections non lues, 404 `CODE_EXERCISE_NOT_FOUND`).
+
+```json
+{ "exerciseId": "grade-label", "status": "RUNTIME_ERROR", "code": "CODE_RUN_RUNTIME_ERROR", "params": {},
+  "exitCode": 1, "stdout": "before\n",
+  "stderr": "Traceback (most recent call last):\n  File \"<learner>\", line 3, in <module>\nZeroDivisionError: division by zero\n",
+  "stdoutTruncated": false, "stderrTruncated": false, "durationMs": 180, "timeoutSeconds": 10,
+  "error": { "type": "ZeroDivisionError", "line": 3, "message": "division by zero" } }
+```
+
+`status` (code stable du service) et `code` (message traduit par l'interface, `null` pour `OK`) :
+
+| `status` | `code` | Signification |
+|---|---|---|
+| `OK` | `null` | Programme terminé normalement |
+| `SYNTAX_ERROR` | `CODE_RUN_SYNTAX_ERROR` | Code non compilable (`error` : type, ligne, message) |
+| `RUNTIME_ERROR` | `CODE_RUN_RUNTIME_ERROR` | Exception non rattrapée (`error`) |
+| `TIMEOUT` | `CODE_RUN_TIMEOUT` (`params.seconds`) | Programme arrêté au délai |
+| `MEMORY_LIMIT` | `CODE_RUN_MEMORY_LIMIT` | Mémoire dépassée |
+| `OUTPUT_TRUNCATED` | `CODE_RUN_OUTPUT_TRUNCATED` | Sortie de plus de 64 Ko tronquée (`stdoutTruncated`/`stderrTruncated`) |
+
+Erreurs : 400 `CODE_EXERCISE_INVALID` (`fieldCodes.code` = `CODE_EXERCISE_CODE_REQUIRED`, `CODE_RUN_CODE_TOO_LARGE` `{max: 20}` au-delà de 20 000 octets UTF-8, ou `FIELD_INVALID` pour un octet nul) : le service n'est pas appelé ; 429 `CODE_RUN_RATE_LIMITED` `{seconds}` + `Retry-After` au-delà de `CODE_RUN_MAX_PER_WINDOW` (10) exécutions par fenêtre `CODE_RUN_WINDOW` (1 min) et par apprenant ; 429 `CODE_EXERCISE_RUN_IN_PROGRESS` (exécution précédente en cours) ; 503 `CODE_RUNNER_BUSY` (service saturé) ou `CODE_RUNNER_UNAVAILABLE` (service arrêté, injoignable, délai client dépassé, `PYTHON_RUNNER_URL` vide), avec `Retry-After`.
+
+## POST /api/exercises/{exerciseId}/validate
+
+Bouton « Validate » (story #251) : exécute `{ "code": "…" }` avec les tests CACHÉS de l'exercice dans le service d'exécution isolé (`POST /api/validations` du runner) et renvoie le résultat test par test. Cookie de session requis ; mêmes contrôles d'accès que l'exercice ; même quota et même garde « une exécution à la fois » que `…/run`. Seul le corps `code` est lu : un statut ou un succès envoyé par le client est ignoré. Le harnais lit un jeton aléatoire (32 octets, propre à chaque appel) sur son entrée standard AVANT de charger le code ; le backend n'accepte qu'UNE ligne de résultat portant ce jeton, toute autre sortie est ignorée (un faux « réussi » imprimé par le code ne valide rien).
+
+```json
+{ "exerciseId": "grade-label", "courseId": "python-basics", "status": "FAILED", "passedTests": 2, "total": 3,
+  "tests": [ { "index": 1, "label": "Une note basse échoue", "passed": true, "error": null },
+             { "index": 2, "label": "Cinquante suffit pour réussir", "passed": true, "error": null },
+             { "index": 3, "label": "Quatre-vingts donne une mention", "passed": false, "error": "ASSERTION" } ],
+  "recorded": false, "exercisePassedAt": null, "courseValidated": false, "unlockedSteps": [], "timeoutSeconds": 10,
+  "localization": { "language": "fr", "fallback": false, "fallbackFields": [], "fields": {} } }
+```
+
+- `label` : libellé saisi par l'administrateur dans la langue du contenu, repli anglais signalé par `localization` (clé `exercise:<courseId>.hiddenTests[i]`).
+- `status` : `PASSED`, `FAILED`, `SYNTAX_ERROR`, `LOAD_ERROR` (exception au chargement du code), `TIMEOUT`, `MEMORY_LIMIT`, `INTERRUPTED` (aucun résultat signé : programme arrêté, sortie forgée…). Hors `PASSED`/`FAILED`, tous les tests sont en échec.
+- `error` d'un test : type GÉNÉRIQUE seulement (`ASSERTION`, `EXCEPTION`, `TIMEOUT` (2 s par test, `PYTHON_RUNNER_TEST_TIMEOUT`), `MEMORY_LIMIT`, `SYNTAX_ERROR`, `INTERRUPTED`) : ni message, ni valeur attendue, ni code du test.
+- Tous les tests réussis : réussite enregistrée UNE fois dans `course_progress` (`exercisePassedAt`, `exercisePassedId`) et cours validé comme par l'examen (`recorded: true`, `courseValidated`, `unlockedSteps`) ; une validation suivante renvoie `recorded: false` et la date d'origine.
+
+Erreurs : 409 `CODE_VALIDATION_NOT_AVAILABLE` (exercice sans test caché) ; 400 `CODE_EXERCISE_INVALID` (comme `…/run`, sans appel ni décompte) ; 429 `CODE_RUN_RATE_LIMITED` `{seconds}` ou `CODE_EXERCISE_RUN_IN_PROGRESS` ; 503 `CODE_RUNNER_BUSY` ou `CODE_RUNNER_UNAVAILABLE` (progression inchangée).
 
 ## GET /api/reviews/due
 
@@ -1362,7 +1410,8 @@ Sonde de santé Spring Boot équivalente (même statut, même code HTTP), access
 ## Service interne d'exécution Python (runner)
 
 Service séparé (`runner-service`, port 8090), joignable SEULEMENT sur le réseau Docker interne `runner-api` : il
-n'est ni relayé par Nginx ni publié, et n'a pas d'authentification.
+n'est ni relayé par Nginx ni publié. Toute route sauf `GET /api/health` exige l'en-tête `X-Runner-Token` (jeton
+partagé avec le backend) : absent ou faux => 401 `{"status": "UNAUTHORIZED"}`.
 
 ### POST /api/runs
 
@@ -1378,5 +1427,6 @@ conteneur neuf, supprimé à la fin.
 
 ### GET /api/health
 
-200 `{status: "UP", docker: "UP"|"UNAVAILABLE", image, running, maxConcurrent}`.
+200 `{status: "UP", docker: "UP"|"UNAVAILABLE", authentication: "REQUIRED"|"MISSING_TOKEN"|"DISABLED", image,
+running, maxConcurrent}`.
 

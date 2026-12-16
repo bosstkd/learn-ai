@@ -15,7 +15,7 @@ class ContainerSpecTest {
     void theContainerHasNoNetworkAReadOnlyRootATmpfsOf64MbANonRootUserAndBoundedResources() {
         Map<String, Object> body = ContainerSpec.body(RunnerProperties.defaults("http://p:2375"), "print('ok')");
         Map<String, Object> host = (Map<String, Object>) body.get("HostConfig");
-        assertThat(body.get("Image")).isEqualTo("learnai-python-runner:1.0.0");
+        assertThat(body.get("Image")).isEqualTo("learnai-python-runner:1.2.0");
         assertThat(body.get("Cmd")).isEqualTo(List.of("print('ok')"));
         assertThat(body.get("NetworkDisabled")).isEqualTo(true);
         assertThat(host.get("NetworkMode")).isEqualTo("none");
@@ -34,6 +34,22 @@ class ContainerSpecTest {
         assertThat(host).doesNotContainKeys("Binds", "Mounts", "VolumesFrom", "Devices", "CapAdd", "PortBindings");
         assertThat(body).doesNotContainKeys("Volumes", "ExposedPorts");
         assertThat(((Map<String, String>) body.get("Labels"))).containsEntry(ContainerSpec.LABEL, "1");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void storyTwoFiftyOneAValidationRunsTheHarnessWithTheSameLimitsAndAOneShotStdin() {
+        RunnerProperties p = RunnerProperties.defaults("http://p:2375");
+        Map<String, Object> body = ContainerSpec.validationBody(p, "{\"code\":\"x\"}");
+        Map<String, Object> plain = ContainerSpec.body(p, "{\"code\":\"x\"}");
+        assertThat(body.get("Entrypoint")).isEqualTo(List.of("python3", "-I", "-B", "/opt/learnai/validate.py"));
+        assertThat(body.get("Cmd")).isEqualTo(List.of("{\"code\":\"x\"}"));
+        assertThat(body.get("OpenStdin")).isEqualTo(true);
+        assertThat(body.get("StdinOnce")).isEqualTo(true);
+        assertThat(body.get("Tty")).isEqualTo(false);
+        assertThat(body.get("HostConfig")).isEqualTo(plain.get("HostConfig"));
+        assertThat(body.get("Env")).isEqualTo(plain.get("Env"));
+        assertThat(plain).doesNotContainKey("Entrypoint");
     }
 
     @Test

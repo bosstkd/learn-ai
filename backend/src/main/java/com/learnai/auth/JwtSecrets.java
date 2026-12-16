@@ -63,7 +63,7 @@ public final class JwtSecrets {
      * Secret lu dans {@code file}, généré (48 octets aléatoires, base64url) avec les droits POSIX
      * {@code permissions} s'il n'existe pas encore ; {@code label} sert aux messages.
      */
-    static String readOrCreate(Path file, String permissions, String label) {
+    public static String readOrCreate(Path file, String permissions, String label) {
         try {
             if (!Files.exists(file)) {
                 create(file, permissions, label);

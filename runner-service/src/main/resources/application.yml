@@ -10,7 +10,7 @@ runner:
   # Proxy restreint du socket Docker (service docker-proxy, réseau interne runner-docker).
   docker-url: ${RUNNER_DOCKER_URL:http://docker-proxy:2375}
   docker-api-version: ${RUNNER_DOCKER_API_VERSION:v1.41}
-  image: ${RUNNER_IMAGE:learnai-python-runner:1.0.0}
+  image: ${RUNNER_IMAGE:learnai-python-runner:1.2.0}
   timeout: ${RUNNER_TIMEOUT:PT10S}
   memory-bytes: ${RUNNER_MEMORY_BYTES:268435456}
   nano-cpus: ${RUNNER_NANO_CPUS:500000000}
@@ -23,3 +23,7 @@ runner:
   max-code-length: ${RUNNER_MAX_CODE_LENGTH:20000}
   journal-dir: ${RUNNER_JOURNAL_DIR:}
   cleanup-interval: ${RUNNER_CLEANUP_INTERVAL:PT1M}
+  # Story #254 : jeton partagé avec le backend (fichier écrit par le backend sur le volume runner-secret).
+  api-token: ${RUNNER_API_TOKEN:}
+  api-token-file: ${RUNNER_API_TOKEN_FILE:}
+  api-token-required: ${RUNNER_API_TOKEN_REQUIRED:true}

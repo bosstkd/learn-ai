@@ -136,6 +136,86 @@ public class HttpDockerEngine implements DockerEngine {
         }
     }
 
+    /**
+     * Story #251 : {@code POST /containers/<nom>/attach?stream=1&stdin=1} sur une connexion BRUTE (le client HTTP du
+     * JDK ne sait pas détourner une connexion) ; réponse attendue 101 (ou 200), puis la connexion porte l'entrée
+     * standard du conteneur.
+     */
+    @Override
+    public StdinStream attachStdin(String name) {
+        URI base = URI.create(properties.dockerUrl());
+        if (!"http".equals(base.getScheme())) {
+            throw new DockerEngineException("stdin attach needs an http:// docker proxy URL");
+        }
+        int port = base.getPort() < 0 ? 80 : base.getPort();
+        java.net.Socket socket = new java.net.Socket();
+        try {
+            socket.connect(new java.net.InetSocketAddress(base.getHost(), port), 3000);
+            socket.setSoTimeout((int) REQUEST_TIMEOUT.toMillis());
+            String path = (base.getRawPath() == null ? "" : base.getRawPath()) + "/" + properties.dockerApiVersion()
+                    + "/containers/" + encode(name) + "/attach?stream=1&stdin=1";
+            String request = "POST " + path + " HTTP/1.1\r\nHost: " + base.getHost() + "\r\nConnection: Upgrade\r\n"
+                    + "Upgrade: tcp\r\nContent-Length: 0\r\n\r\n";
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            String head = readHead(socket.getInputStream());
+            String statusLine = head.lines().findFirst().orElse("");
+            String[] parts = statusLine.split(" ");
+            if (parts.length < 2 || !(parts[1].equals("101") || parts[1].equals("200"))) {
+                throw new DockerEngineException("Docker attach failed: " + statusLine);
+            }
+            return new SocketStdin(socket);
+        } catch (IOException e) {
+            closeQuietly(socket);
+            throw new DockerEngineException("Docker proxy unreachable during attach: " + e.getClass().getSimpleName(), e);
+        } catch (RuntimeException e) {
+            closeQuietly(socket);
+            throw e;
+        }
+    }
+
+    /** En-tête de réponse jusqu'à la ligne vide (16 Ko au plus), lu octet par octet : rien du flux n'est consommé. */
+    static String readHead(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream head = new java.io.ByteArrayOutputStream();
+        int matched = 0;
+        byte[] end = {'\r', '\n', '\r', '\n'};
+        while (matched < end.length) {
+            int b = in.read();
+            if (b < 0 || head.size() > 16 * 1024) {
+                throw new IOException("incomplete attach answer");
+            }
+            head.write(b);
+            matched = b == end[matched] ? matched + 1 : (b == '\r' ? 1 : 0);
+        }
+        return head.toString(StandardCharsets.US_ASCII);
+    }
+
+    private static void closeQuietly(java.net.Socket socket) {
+        try {
+            socket.close();
+        } catch (IOException ignored) {
+            // déjà fermée
+        }
+    }
+
+    private record SocketStdin(java.net.Socket socket) implements StdinStream {
+        @Override
+        public void send(byte[] data) {
+            try {
+                socket.getOutputStream().write(data);
+                socket.getOutputStream().flush();
+                socket.shutdownOutput();
+            } catch (IOException e) {
+                throw new DockerEngineException("stdin not delivered: " + e.getClass().getSimpleName(), e);
+            }
+        }
+
+        @Override
+        public void close() {
+            closeQuietly(socket);
+        }
+    }
+
     @Override
     public boolean remove(String name) {
         HttpResponse<String> response = send(HttpRequest.newBuilder(uri("/containers/" + encode(name) + "?force=1&v=1"))

@@ -110,6 +110,22 @@ Les tests automatiques vérifient le HTML des emails, les contrastes et une SIMU
    - en mode sombre du client, le texte reste lisible (certains clients inversent les couleurs malgré `color-scheme: light only`).
 4. Noter le client, sa version, le système, le résultat et l'éventuelle anomalie dans le compte rendu de livraison.
 
+## Vérification visuelle du bouton « Run » des exercices
+
+Le scénario `e2e/tests/exercise-run.spec.mjs` enregistre, si on le lui demande, la zone de l'exercice après une
+exécution (console ouverte sur l'onglet des erreurs) en thème clair et sombre, à 1280 et 390 px :
+
+```bash
+mkdir -p /tmp/captures-run
+E2E_EXERCISE_CAPTURES=/tmp/captures-run E2E_GREP="Run a Python" scripts/e2e.sh
+```
+
+Relire les 4 images : bouton **Run** à côté de **Run the tests**, console lisible (texte clair sur fond sombre en
+thème sombre), onglets **Output (stdout)** / **Errors (stderr)** distincts, rien de coupé à 390 px. Sur la pile locale,
+un emoji peut s'afficher comme un carré si la machine n'a pas de police d'emoji (le texte transmis est exact : le
+scénario le compare caractère par caractère). Le bouton **Copier** des leçons est contrôlé par le même scénario
+(service coupé : ancré en haut à droite, 44 x 44 px).
+
 ## Actions humaines avant la diffusion publique
 
 Certaines vérifications ne peuvent pas être faites par l'outillage du dépôt : elles exigent un expert, un passage réel de la CI ou un vrai lecteur d'écran. Leur état est affiché par `./devpilot-verify.sh` (avertissements) et bloque la diffusion publique (`LEARNAI_RELEASE=1`, `scripts/deploy.sh --public`) tant qu'elles ne sont pas faites.
@@ -138,4 +154,6 @@ Le nom inscrit pour une relecture humaine ne doit pas mentionner d'outil d'IA : 
 `ready` signifie que toutes les cases sont cochées et qu'il ne reste qu'à inscrire la relecture ; `done` que la relecture humaine est inscrite et à jour (pour le jeu CI, `ci-screenshots.py progress` affiche alors `reviewed` ; penser à committer `e2e/tests/__screenshots__/ci/`). Options : `--json`, `--sheets DIR`, `--ci-sheet FICHE`, `--strict` (code 1 s'il reste une relecture : utilisé par `./devpilot-verify.sh` quand `LEARNAI_RELEASE=1`). Le script ne modifie rien ; il est aussi affiché dans le résumé du passage de la CI.
 
 Pour remettre le travail à l'expert, `python3 scripts/human-reviews.py --prepare` écrit d'un coup tout ce qui peut être préparé sans lui : les fiches des traductions et du glossaire (`review-sheets/translations/`), la fiche du jeu CI s'il a déjà été importé (`review-sheets/ci-screenshots.md`), puis un dossier de relecture `review-sheets/human-reviews.md` (option `--handoff FICHIER`) qui donne, pour chaque action, son état, la prochaine commande et la procédure complète. Rien n'est inscrit dans les registres. Une fiche de la version actuelle déjà en partie cochée n'est jamais réécrite, ni par `--prepare`, ni par `translation-review.py sheet`, ni par `ci-screenshots.py sheet` (l'option `--force` de ces deux commandes la réécrit vierge) : l'expert peut relancer la préparation sans perdre ses coches. Une fiche périmée (contenu modifié depuis) est réécrite.
+
+Une fois les fiches cochées, l'expert inscrit tout en une seule commande : `python3 scripts/human-reviews.py --record --reviewer "<nom>" --notes "<notes>" [--date AAAA-MM-JJ]`. Elle inscrit les fiches de traduction entièrement cochées, glossaire compris (`translation-review.py record --ready --kind human`), puis le jeu de captures de la CI s'il est entièrement coché (`ci-screenshots.py review`). Le script ne coche jamais rien. Un nom qui mentionne une IA est refusé avant toute inscription (code 2), et s'il n'y a rien de prêt, le code de sortie est 1. Il reste ensuite à committer `e2e/tests/__screenshots__/ci/` (commit humain).
 

@@ -10,10 +10,10 @@ d'exécution Python isolé (story #248) à un test automatisé. Il est contrôl�
 | --- | --- | --- | --- | --- |
 | Modèle d'exercice | Fichiers `exercises/<courseId>.json` (titre, énoncé, code de départ, solution jamais servie, 1 à 20 tests nommés), validés au démarrage par `CodeExerciseCatalog` ; 3 exercices livrés ; résultat `code_exercise_results` (meilleur score, dernier code) | Saisie en ligne par l'administrateur (édition d'exercice) ; exercices des autres cours | `CodeExercise`, `CodeExerciseCatalog`, `CodeExerciseResult.next` | `backend/src/test/java/com/learnai/exercise/CodeExerciseCatalogTest.java`, `sandbox/tests/test_shipped_exercises.py` |
 | Évaluation actuelle | Bac à sable Python sans réseau (service `sandbox`, file de fichiers partagée, `harness.py` : setrlimit, crochet d'audit, Landlock) ; tests nommés, score « réussis / total », délai 10 s | Conteneur jetable PAR exécution (un seul conteneur partagé aujourd'hui) ; bibliothèques scientifiques (numpy, pandas, scikit-learn) absentes ; codes de sortie détaillés (mémoire, sortie tronquée) | Notation par tests et messages (`harness.py`), statuts `CodeRunResult` (OK, TIMEOUT, ERROR) ; le NOUVEAU moteur `runner-service` fournira l'isolation par conteneur | `sandbox/tests/test_sandbox.py`, `backend/src/test/java/com/learnai/exercise/SandboxQueueRunnerTest.java`, `backend/src/test/java/com/learnai/exercise/CodeExerciseIntegrationTest.java` |
-| Rendu de l'éditeur | `CodeExercise.vue` (énoncé, noms des tests, résultat test par test, sortie), `CodeEditor.vue` + `codeEditing.js` (Tab, Entrée, Échap puis Tab) | Coloration syntaxique dans l'éditeur ; affichage des nouveaux codes (MEMORY_LIMIT, OUTPUT_TRUNCATED, RUNNER_BUSY) | `CodeEditor`, `codeEditing.js`, `UiField` multiligne | `frontend/tests/CodeExercise.test.js`, `frontend/tests/codeEditing.test.js` |
+| Rendu de l'éditeur | `CodeExercise.vue` (énoncé, noms des tests, résultat test par test, sortie), `CodeEditor.vue` + `codeEditing.js` (Tab, Entrée, Échap puis Tab) | Coloration syntaxique dans l'éditeur (la console du bouton « Run », story #250, affiche les nouveaux codes) | `CodeEditor`, `codeEditing.js`, `UiField` multiligne | `frontend/tests/CodeExercise.test.js`, `frontend/tests/codeEditing.test.js` |
 | Énoncé bilingue (#130) | Variante `fr {title, prompt}` du fichier, servie via `ContentLocale.text("exercise:<c>.title|prompt")` ; rechargement des textes au changement de langue, code en cours gardé | Messages d'erreur du moteur d'exécution traduits (les sorties Python restent en anglais) | `ContentLocale`, `watchContentLanguage` | `backend/src/test/java/com/learnai/exercise/CodeExerciseCatalogTest.java`, `frontend/tests/CodeExercise.test.js`, `frontend/tests/bilingualExam.test.js` |
 | Bouton Copier (#106/#107) | `CodeBlock.vue` unique (copie exacte, région `aria-live`, 44 px, focus visible) dans les leçons, points clés et corrections | Bouton Copier dans l'éditeur d'exercice et sur la sortie d'exécution | `CodeBlock.vue`, `clipboard.js` | `frontend/tests/CodeBlock.test.js`, `frontend/tests/codeCopy.test.js` |
-| Codes d'erreur (#117) | `ErrorCode` stables : `CODE_EXERCISE_NOT_FOUND`, `CODE_EXERCISE_INVALID`, `CODE_EXERCISE_CODE_REQUIRED`, `CODE_EXERCISE_CODE_TOO_LONG`, `CODE_EXERCISE_RUN_IN_PROGRESS`, `CODE_SANDBOX_UNAVAILABLE`, `CODE_SANDBOX_BUSY`, traduits en/fr | Codes métier des issues d'exécution du nouveau moteur (OK, SYNTAX_ERROR, RUNTIME_ERROR, TIMEOUT, MEMORY_LIMIT, OUTPUT_TRUNCATED, RUNNER_BUSY) côté application | `ErrorCode`, `ApiError`, `codeText` (front) | `frontend/tests/apiMessages.test.js`, `backend/src/test/java/com/learnai/exercise/CodeExerciseIntegrationTest.java` |
+| Codes d'erreur (#117) | `ErrorCode` stables : `CODE_EXERCISE_NOT_FOUND`, `CODE_EXERCISE_INVALID`, `CODE_EXERCISE_CODE_REQUIRED`, `CODE_EXERCISE_CODE_TOO_LONG`, `CODE_EXERCISE_RUN_IN_PROGRESS`, `CODE_SANDBOX_UNAVAILABLE`, `CODE_SANDBOX_BUSY`, traduits en/fr | Livrés par #250 pour le bouton « Run » : `CODE_RUN_*`, `CODE_RUNNER_BUSY`, `CODE_RUNNER_UNAVAILABLE` ; reste la notation par tests dans le nouveau moteur | `ErrorCode`, `ApiError`, `codeText` (front) | `frontend/tests/apiMessages.test.js`, `backend/src/test/java/com/learnai/exercise/CodeExerciseIntegrationTest.java` |
 | CourseProgress | Aucun lien : le score de l'exercice ne valide RIEN (ni cours, ni module) ; la progression reste `CourseProgress {userId, courseId, status}` validée par l'examen | Décision produit : l'exercice doit-il compter dans la validation du cours ? | `ProgressService.validateByExam` inchangé | `backend/src/test/java/com/learnai/progress/ProgressServiceTest.java`, `backend/src/test/java/com/learnai/exercise/CodeExerciseIntegrationTest.java` |
 
 ## Moteur d'exécution Python isolé : exigences et tests
@@ -35,13 +35,42 @@ d'exécution Python », ou poste avec Docker) ; les autres tournent dans `devpil
 | Proxy du socket : seulement create, start, wait, logs, delete ; exec, volume, privileged refusés | `docker-proxy/tests/test_proxy.py` (faux moteur Docker ; vrai moteur avec `DOCKER_PROXY_REAL_URL`) |
 | Ni le backend ni Nginx n'ont le socket ; service joignable seulement sur le réseau interne | `deploy-tests/python-runner.test.mjs` |
 | 4 exécutions simultanées au plus, attente 5 s puis RUNNER_BUSY | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java`, `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` |
-| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.0.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.2.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
 | Déploiement via docker-compose, santé verte, print('ok') réussit | `deploy-tests/python-runner.test.mjs` (`scripts/python-runner-smoke.sh` contre un faux service), `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` ; Docker réel : `scripts/docker-smoke-test.sh` (SMOKE_RUNNER) |
+| Bouton « Run » (#250) : Appel du service, stdout/stderr séparés, Unicode, erreur Python (type, ligne, message) | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java`, `frontend/tests/CodeConsole.test.js` |
+| Bouton « Run » (#250) : Délai client 15 s, service arrêté ou réponse illisible => indisponible, UTF-8 | `backend/src/test/java/com/learnai/exercise/HttpPythonRunClientTest.java` |
+| Bouton « Run » (#250) : Codes TIMEOUT, MEMORY_LIMIT, OUTPUT_TRUNCATED, RUNNER_BUSY, RUNNER_UNAVAILABLE traduits FR/EN | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `frontend/tests/CodeConsole.test.js` |
+| Bouton « Run » (#250) : 10 exécutions par minute et par apprenant, 429 avec le délai | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `frontend/tests/CodeConsole.test.js` |
+| Bouton « Run » (#250) : Code vide ou > 20 Ko refusé sans appel ; double clic = une exécution | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `frontend/tests/CodeConsole.test.js` |
+| Bouton « Run » (#250) : Navigateur réel 1280 et 390 px : réussite (clair, sombre, contraste >= 4,5:1), erreur de syntaxe, délai dépassé, service coupé (Copier intact) | `e2e/tests/exercise-run.spec.mjs` (pile locale : `e2e/fake-runner.py`) |
+
+## Bouton « Run » de l'apprenant (story #250)
+
+Le bouton **Run** de l'exercice appelle `POST /api/exercises/{id}/run`, qui transmet le code au service
+d'exécution (sans notation) ; la console de `CodeExercise.vue` (`CodeConsole.vue`) montre stdout et stderr séparés.
+Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#250) »).
+
+## Bouton « Validate » : tests cachés et réussite enregistrée (story #251)
+
+| Exigence | Test(s) |
+| --- | --- |
+| Harnais : jeton lu sur l'entrée standard avant le code, une seule ligne signée, rien de secret (code, valeurs attendues) | `python-runner/tests/test_validate.py` |
+| Harnais : faux succès imprimé, sortie anticipée, tentative d'atteindre le jeton, builtins modifiés => aucun succès | `python-runner/tests/test_validate.py` |
+| Harnais : délai par test et global, mémoire, syntaxe, exception au chargement | `python-runner/tests/test_validate.py` |
+| Ligne de résultat : jeton exact, une seule ligne, statuts connus, bon nombre | `backend/src/test/java/com/learnai/exercise/ValidationReportTest.java` |
+| Proxy : `attach` limité à l'entrée standard, seul point d'entrée de validation admis, pas de TTY | `docker-proxy/tests/test_proxy.py` |
+| Service : `POST /api/validations`, conteneur attaché avant `start`, jeton sur l'entrée standard | `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java`, `runner-service/src/test/java/com/learnai/runner/ContainerSpecTest.java`, `runner-service/src/test/java/com/learnai/runner/HttpDockerEngineTest.java` ; Docker réel : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Réussite enregistrée une fois, tableau de bord et déblocage ; libellés FR avec repli anglais ; faux succès et succès forgé côté client refusés ; erreurs et service indisponible sans changer la progression ; quota partagé | `backend/src/test/java/com/learnai/exercise/ExerciseValidationIntegrationTest.java` |
+| Interface : bouton absent sans test caché, résultats icône + texte, FR/EN, désactivé si service indisponible, 429, double clic | `frontend/tests/ExerciseValidation.test.js` |
+| Navigateur réel 1280 et 390 px : réussite (clair, sombre) avec progression, partielle, faux succès refusé, service coupé | `e2e/tests/exercise-validate.spec.mjs` (pile locale : `e2e/fake-runner.py`) |
 
 ## Ce que le moteur ne fait pas encore
 
-- L'exercice noté de l'apprenant passe toujours par le bac à sable `sandbox` (#61) : le branchement du backend sur
-  `runner-service` (notation par tests dans le conteneur jetable) est une story suivante.
+- Story #254 : l'exercice NOTÉ (« Run the tests ») passe par `runner-service` (validation détaillée : messages,
+  sortie) ; le bac à sable `sandbox` n'est plus qu'un repli quand le service est absent ou sans Docker.
+- Le harnais de validation tourne dans le même interpréteur que le code de l'apprenant : son crochet d'audit rend le
+  jeton inaccessible aux moyens connus, sans être une frontière absolue (la frontière est le conteneur jetable).
 - L'environnement de test DevPilot n'autorise aucun montage de l'hôte : le proxy n'y a pas le socket Docker, le
-  service y est sain mais une exécution répond RUNNER_UNAVAILABLE. Les exécutions réelles se vérifient en recette
-  (`docker-compose.yml`) et par `scripts/python-runner-isolation-tests.sh`.
+  service y est sain et le backend se replie sur le bac à sable `sandbox`. Les conteneurs jetables se vérifient en
+  recette (`docker-compose.yml`) et par `scripts/python-runner-isolation-tests.sh` (rapport de passage vérifié,
+  joint par le job CI `python-runner`) ; aucun passage sous Docker n'a encore eu lieu dans cet environnement.

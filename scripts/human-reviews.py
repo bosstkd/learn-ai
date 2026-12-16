@@ -20,11 +20,18 @@ déjà en partie cochée n'est JAMAIS réécrite — puis le DOSSIER DE RELECTUR
 ignoré par git) : état de chaque action, fiches à cocher, commande suivante et procédure complète, à remettre à
 l'expert. Rien n'est inscrit dans un registre.
 
-Code 0 ; avec --strict, 1 si une action n'est pas `done` ; 2 si un des scripts d'outillage échoue. Ne modifie rien.
+--record --reviewer NOM --notes TEXTE [--date AAAA-MM-JJ] (story #252) INSCRIT en une fois tout ce que l'expert a
+ENTIÈREMENT coché : fiches de traduction prêtes, glossaire compris (`translation-review.py record --ready --kind
+human`), puis jeu CI prêt (`ci-screenshots.py review`). Rien n'est coché par ce script ; nom avec mention d'IA refusé
+AVANT toute inscription ; rien de prêt => code 1. Le commit de `e2e/tests/__screenshots__/ci/` reste humain.
+
+Code 0 ; avec --strict, 1 si une action n'est pas `done` ; 2 si un des scripts d'outillage échoue. Sans --prepare ni
+--record, ne modifie rien.
 """
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -34,6 +41,9 @@ DONE, READY, IN_PROGRESS, NOT_STARTED = 'done', 'ready', 'in-progress', 'not-sta
 TR = 'python3 scripts/translation-review.py'
 CI = 'python3 scripts/ci-screenshots.py'
 HUMAN = '--reviewer "NOM" --notes "..."'
+# Union des refus de translation-review.py (AI_WORDS) et ci-screenshots.py (AI_MENTION) : vérifiée AVANT d'inscrire
+# quoi que ce soit, pour ne jamais laisser une inscription à moitié faite.
+AI_REVIEWER = re.compile(r'\b(ia|ai|gpt|llm|claude|assist)', re.IGNORECASE)
 
 
 class ToolFailed(Exception):
@@ -134,13 +144,59 @@ TITLES = {'translations': 'Traductions françaises (cours, roadmap, positionneme
           'ci-screenshots': 'Jeu de captures de référence de la CI'}
 
 
+def recordable(actions):
+    """Ce que --record peut inscrire (pur) : {'translations': bool, 'ci-screenshots': bool}.
+
+    `record --ready` inscrit TOUTES les fiches prêtes, glossaire compris : une seule commande pour les deux actions."""
+    by_id = {a['id']: a for a in actions}
+    tr, gl = by_id['translations'], by_id['glossary']
+    translations = (tr['state'] != DONE and tr.get('readyUnits', 0) > 0) or gl['state'] == READY
+    return {'translations': translations, 'ci-screenshots': by_id['ci-screenshots']['state'] == READY}
+
+
+def reviewer_problem(reviewer):
+    """Motif de refus du nom de l'expert (pur), None si acceptable."""
+    if not reviewer or not reviewer.strip():
+        return 'nom de l\'expert vide'
+    if AI_REVIEWER.search(reviewer):
+        return 'relecture HUMAINE : le nom ne doit mentionner aucune IA'
+    return None
+
+
+def _record(args, root, sheets, ci_sheet, actions):
+    """Inscrit ce qui est prêt ; renvoie la liste des inscriptions faites (lève ToolFailed)."""
+    todo = recordable(actions)
+    done = []
+    date = ['--date', args.date] if args.date else []
+    who = ['--reviewer', args.reviewer, '--notes', args.notes]
+    if todo['translations']:
+        r = subprocess.run([sys.executable, '-I', os.path.join(args.scripts, 'translation-review.py'), '--root', root,
+                            'record', '--ready', '--kind', 'human', '--sheet', sheets, *who, *date],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            raise ToolFailed(f'translation-review.py record --ready : code {r.returncode}\n'
+                             f'{(r.stderr or r.stdout).strip()}')
+        done.append('translations')
+    if todo['ci-screenshots']:
+        ci = [os.path.join(args.scripts, 'ci-screenshots.py')] + (
+            ['--screenshots', args.screenshots] if args.screenshots else [])
+        r = subprocess.run([sys.executable, '-I', *ci, 'review', '--sheet', ci_sheet, *who, *date],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            raise ToolFailed(f'ci-screenshots.py review : code {r.returncode}\n{(r.stderr or r.stdout).strip()}')
+        done.append('ci-screenshots')
+    return done
+
+
 def handoff(actions, sheets, ci_sheet):
     """Dossier de relecture Markdown à remettre à l'expert (pur)."""
     pending = [a for a in actions if a['state'] != DONE]
     lines = ['# Relectures humaines avant la diffusion publique', '',
              'Généré par `python3 scripts/human-reviews.py --prepare` : ne rien inscrire à la main dans les registres,',
              'suivre les commandes ci-dessous. Une fiche déjà en partie cochée n\'est jamais réécrite.', '',
-             f'Restantes : {len(pending)} sur {len(actions)}.', '']
+             f'Restantes : {len(pending)} sur {len(actions)}.', '',
+             'Inscription en une fois de tout ce qui est entièrement coché (traductions, glossaire, jeu CI) :',
+             '`python3 scripts/human-reviews.py --record ' + HUMAN + '` (nom de l\'expert, sans mention d\'IA).', '']
     for a in actions:
         lines += [f"## {TITLES[a['id']]}", '', f"- État : {a['state']}"]
         if a.get('total') is not None:
@@ -210,7 +266,19 @@ def main(argv=None):
     parser.add_argument('--prepare', action='store_true',
                         help='écrire les fiches possibles et le dossier de relecture (story #174)')
     parser.add_argument('--handoff', help='dossier de relecture (défaut review-sheets/human-reviews.md)')
+    parser.add_argument('--record', action='store_true',
+                        help='inscrire tout ce qui est entièrement coché (story #252)')
+    parser.add_argument('--reviewer', help='nom de l\'expert (avec --record)')
+    parser.add_argument('--notes', help='notes de relecture (avec --record)')
+    parser.add_argument('--date', help='date de relecture AAAA-MM-JJ (avec --record, défaut aujourd\'hui)')
     args = parser.parse_args(argv)
+    if args.record:
+        if args.prepare:
+            parser.error('--record et --prepare sont exclusifs')
+        problem = reviewer_problem(args.reviewer)
+        if problem or not args.notes:
+            print(f"human-reviews: --record refusé : {problem or '--notes obligatoire'}", file=sys.stderr)
+            return 2
     root = os.path.abspath(args.root)
     sheets = args.sheets or os.path.join(root, 'review-sheets', 'translations')
     ci_sheet = args.ci_sheet or _default_ci_sheet(root, args.screenshots)
@@ -235,6 +303,23 @@ def main(argv=None):
         print(f'human-reviews: échec de l\'outillage : {e}', file=sys.stderr)
         return 2
     actions = summarize(units, ci_progress, _relative(sheets, root), _relative(ci_sheet, root))
+    if args.record:
+        if not any(recordable(actions).values()):
+            print('human-reviews: rien à inscrire : aucune fiche entièrement cochée de la version actuelle',
+                  file=sys.stderr)
+            return 1
+        try:
+            recorded = _record(args, root, sheets, ci_sheet, actions)
+            units = _tool_json(translation)['units']
+            ci_progress = _tool_json(ci)
+        except ToolFailed as e:
+            print(f'human-reviews: échec de l\'inscription : {e}', file=sys.stderr)
+            return 2
+        actions = summarize(units, ci_progress, _relative(sheets, root), _relative(ci_sheet, root))
+        if not args.json:
+            print(f"human-reviews: inscrit : {', '.join(recorded)}")
+            if 'ci-screenshots' in recorded:
+                print('human-reviews: committer maintenant e2e/tests/__screenshots__/ci/ (commit humain)')
     if args.prepare:
         out = args.handoff or os.path.join(root, 'review-sheets', 'human-reviews.md')
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)

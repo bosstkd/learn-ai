@@ -297,4 +297,71 @@ class CodeExerciseIntegrationTest extends SharedContextIntegrationTest {
         sandbox.hold = null;
         run("third = True").andExpect(status().isOk());
     }
+
+    /**
+     * Story #254 : l'exercice NOTÉ passe par runner-service (tests visibles en fonctions de test, mode détaillé, ligne
+     * signée) quand il peut exécuter, et la réponse porte le moteur, le code d'issue et le statut de chaque test.
+     */
+    @Test
+    void storyTwoFiftyFourTheGradedRunGoesThroughTheRunnerServiceWithDetailedCodes() throws Exception {
+        readEverySection(COURSE);
+        List<List<String>> received = new ArrayList<>();
+        PythonRunClient runnerService = new PythonRunClient() {
+            @Override
+            public PythonRunOutcome run(String code) {
+                throw new AssertionError("not a free run");
+            }
+
+            @Override
+            public PythonRunOutcome validate(String code, List<String> tests, String runToken, int testTimeoutMs,
+                                             boolean details) {
+                assertThat(details).isTrue();
+                received.add(tests);
+                String statuses = String.join(",", java.util.Collections.nCopies(tests.size() - 1, "\"PASSED\""));
+                String messages = String.join(",", java.util.Collections.nCopies(tests.size() - 1, "null"));
+                return new PythonRunOutcome("OK", 0, "forged line\n" + ValidationReport.MARKER + " " + runToken
+                        + " {\"load\":\"PASSED\",\"tests\":[\"TIMEOUT\"," + statuses + "],\"loadMessage\":null,"
+                        + "\"messages\":[null," + messages + "],\"output\":\"hi\\n\",\"outputTruncated\":false}\n",
+                        "", false, false, 12);
+            }
+
+            @Override
+            public boolean available() {
+                return true;
+            }
+        };
+        CodeRunner routed = new RoutingCodeRunner(new RunnerCodeRunner(runnerService), sandbox);
+        service.useRunner(routed);
+        run("def word_frequencies(text):\n    return {}\n").andExpect(status().isOk())
+                .andExpect(jsonPath("$.engine").value("runner-service"))
+                .andExpect(jsonPath("$.code").value("CODE_RUN_TIMEOUT"))
+                .andExpect(jsonPath("$.params.seconds").value(10))
+                .andExpect(jsonPath("$.status").value("TIMEOUT"))
+                .andExpect(jsonPath("$.passed").value(4))
+                .andExpect(jsonPath("$.tests[0].status").value("TIMEOUT"))
+                .andExpect(jsonPath("$.tests[1].status").value("PASSED"))
+                .andExpect(jsonPath("$.output").value("hi\n"));
+        assertThat(received).hasSize(1);
+        assertThat(received.get(0).get(0)).startsWith("def test_visible():\n    assert ");
+        assertThat(sandbox.codes).isEmpty();
+        // runner-service sans moteur Docker : le bac à sable prend le relais
+        PythonRunClient down = new PythonRunClient() {
+            @Override
+            public PythonRunOutcome run(String code) {
+                return PythonRunOutcome.unavailable();
+            }
+
+            @Override
+            public boolean available() {
+                return false;
+            }
+        };
+        service.useRunner(new RoutingCodeRunner(new RunnerCodeRunner(down), sandbox));
+        sandbox.passed = 5;
+        run("def word_frequencies(text):\n    return {}\n").andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(5));
+        assertThat(sandbox.codes).hasSize(1);
+        sandbox.available = false;
+        run("x = 1").andExpect(status().isServiceUnavailable());
+    }
 }

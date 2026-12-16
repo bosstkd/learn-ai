@@ -45,17 +45,25 @@ public class SandboxQueueRunner implements CodeRunner {
 
     SandboxQueueRunner(Path root, ObjectMapper mapper, Clock clock, Duration heartbeatMaxAge,
                        Duration transportMargin) {
-        this.jobs = root.resolve("jobs");
-        this.results = root.resolve("results");
-        this.heartbeat = root.resolve("heartbeat");
+        this.jobs = root == null ? null : root.resolve("jobs");
+        this.results = root == null ? null : root.resolve("results");
+        this.heartbeat = root == null ? null : root.resolve("heartbeat");
         this.mapper = mapper;
         this.clock = clock;
         this.heartbeatMaxAge = heartbeatMaxAge;
         this.transportMargin = transportMargin;
     }
 
+    /** Story #254 : aucun bac à sable configuré ({@code CODE_SANDBOX_DIR} vide) : jamais disponible. */
+    public static SandboxQueueRunner disabled(ObjectMapper mapper, Clock clock) {
+        return new SandboxQueueRunner(null, mapper, clock, Duration.ofSeconds(15));
+    }
+
     @Override
     public boolean available() {
+        if (heartbeat == null) {
+            return false;
+        }
         try {
             long at = mapper.readTree(heartbeat.toFile()).path("at").asLong(0);
             return at > 0 && clock.millis() - at <= heartbeatMaxAge.toMillis();
@@ -66,6 +74,16 @@ public class SandboxQueueRunner implements CodeRunner {
 
     @Override
     public RunReport run(String code, List<CodeExercise.Test> tests, Duration timeout) {
+        return report(submit("exercise", code, tests, timeout), tests).withEngine(SANDBOX);
+    }
+
+    /**
+     * Story #254 : dépose un travail ({@code kind} exercise|run|validation, voir {@code sandbox/sandbox_server.py}) et
+     * renvoie le résultat BRUT du bac à sable.
+     *
+     * @throws CodeSandboxUnavailableException bac à sable arrêté, sans réponse ou travail refusé
+     */
+    JsonNode submit(String kind, String code, List<CodeExercise.Test> tests, Duration timeout) {
         if (!available()) {
             throw CodeSandboxUnavailableException.unavailable();
         }
@@ -73,7 +91,11 @@ public class SandboxQueueRunner implements CodeRunner {
         Path job = jobs.resolve(id + ".json");
         Path result = results.resolve(id + ".json");
         try {
-            write(job, request(id, code, tests, timeout));
+            ObjectNode payload = request(id, code, tests, timeout);
+            if (!"exercise".equals(kind)) {
+                payload.put("kind", kind);
+            }
+            write(job, payload);
         } catch (IOException e) {
             LOG.warn("Cannot queue a code exercise run in {}: {}", jobs, e.toString());
             throw CodeSandboxUnavailableException.unavailable();
@@ -84,7 +106,11 @@ public class SandboxQueueRunner implements CodeRunner {
                 if (Files.exists(result)) {
                     JsonNode node = mapper.readTree(result.toFile());
                     Files.deleteIfExists(result);
-                    return report(node, tests);
+                    if ("invalid".equals(node.path("status").asText(""))) {
+                        LOG.warn("The code sandbox refused a run: {}", node.path("error").asText(""));
+                        throw CodeSandboxUnavailableException.unavailable();
+                    }
+                    return node;
                 }
                 Thread.sleep(POLL_MILLIS);
             }
@@ -138,8 +164,10 @@ public class SandboxQueueRunner implements CodeRunner {
         JsonNode reported = node.path("tests");
         for (int i = 0; i < tests.size(); i++) {
             JsonNode test = reported.path(i);
-            outcomes.add(new TestOutcome(tests.get(i).name(), test.path("passed").asBoolean(false),
-                    test.path("message").asText("")));
+            boolean ok = test.path("passed").asBoolean(false);
+            String testStatus = test.path("status").isTextual() ? test.path("status").asText()
+                    : (ok ? "PASSED" : null);
+            outcomes.add(new TestOutcome(tests.get(i).name(), ok, test.path("message").asText(""), testStatus));
         }
         int passed = (int) outcomes.stream().filter(TestOutcome::passed).count();
         Status mapped = switch (status) {
@@ -148,7 +176,13 @@ public class SandboxQueueRunner implements CodeRunner {
             default -> Status.ERROR;
         };
         String error = node.path("error").isTextual() ? node.path("error").asText() : null;
+        String code = switch (node.path("loadStatus").asText("")) {
+            case "SYNTAX_ERROR" -> "CODE_RUN_SYNTAX_ERROR";
+            case "MEMORY_LIMIT" -> "CODE_RUN_MEMORY_LIMIT";
+            case "ASSERTION", "EXCEPTION" -> "CODE_RUN_RUNTIME_ERROR";
+            default -> null;
+        };
         return new RunReport(mapped, passed, tests.size(), outcomes, error, node.path("output").asText(""),
-                node.path("outputTruncated").asBoolean(false), node.path("durationMs").asLong(0));
+                node.path("outputTruncated").asBoolean(false), node.path("durationMs").asLong(0), code, null);
     }
 }

@@ -388,13 +388,33 @@ Certains examens (aujourd'hui : **Python basics**, **Python data structures**, *
 4. Le résultat indique le **nombre de tests réussis sur le total** (**Tests passed: 3 / 5**) et, pour chaque test, **Passed** ou **Failed** avec la raison de l'échec (par exemple « grade(50) should return 'pass' »). Une erreur dans votre code (faute de syntaxe, exception) est affichée telle quelle ; ce que votre code a affiché avec `print()` est consultable sous **What your code printed**.
 5. Corrigez et relancez autant de fois que nécessaire : votre **meilleur score** est conservé et votre dernier code est repris quand vous revenez sur l'examen. **Start again from the template** remet le modèle de départ.
 
+### Exécuter son code et lire la console
+
+Pour expérimenter avant de lancer les tests, cliquez sur **Run** (**Exécuter**) : votre code est exécuté tel quel, sans note ni enregistrement, et ce qu'il produit s'affiche dans la **Console** sous l'éditeur.
+
+1. Pendant l'exécution, le bouton affiche **Running your code…** (**Exécution de votre code…**) avec un indicateur de chargement et ne peut pas être cliqué une seconde fois : un double clic ne lance qu'une exécution.
+2. La console indique le résultat en une phrase (par exemple **Your program ran without errors.**) puis montre deux onglets : **Output (stdout)** (**Sortie**), ce que `print()` affiche, et **Errors (stderr)** (**Erreurs**), les messages d'erreur. Les flèches gauche et droite du clavier passent d'un onglet à l'autre. Les accents et les emoji s'affichent tels quels.
+3. Si votre code contient une erreur, la console l'explique sans quitter la page : le type de l'erreur Python (par exemple `SyntaxError` ou `ZeroDivisionError`), la **ligne** de votre code concernée et le message de Python ; l'onglet **Errors (stderr)** s'ouvre avec la trace complète.
+4. Les autres cas ont chacun leur message, dans la langue choisie : programme arrêté au bout de **10 secondes** (boucle sans fin), mémoire dépassée, sortie trop longue (la sortie est **tronquée** : seul le début est montré, avec la mention **sortie tronquée** / **output truncated**), service d'exécution occupé (réessayez dans quelques secondes) ou indisponible (vous pouvez continuer à écrire votre code ; l'énoncé, l'éditeur et les boutons **Copier** restent utilisables).
+5. Limites : un code vide ou de plus de **20 Ko** est refusé avec un message, sans être envoyé ; au-delà de **10 exécutions par minute**, le message indique combien de secondes attendre avant la suivante.
+
 Bon à savoir :
 
 - Un programme qui tourne trop longtemps (boucle sans fin) est arrêté au bout de 10 secondes : **Your program was stopped after 10 seconds**.
 - Le bac à sable n'a ni réseau ni accès aux fichiers du serveur, et ne peut pas lancer d'autres programmes : une tentative est refusée (le test échoue avec un message « Blocked by the sandbox »). Seuls les modules courants de la bibliothèque standard sont disponibles (`math`, `collections`, `itertools`, `re`, `json`, `random`, `statistics`, `dataclasses`…) ; vous pouvez créer et lire des fichiers dans votre dossier de travail temporaire.
-- Le score de l'exercice est un entraînement : il ne change pas la validation du cours, qui dépend de l'examen à questions.
+- Le score de **Run the tests** est un entraînement : il ne change pas la validation du cours. Seul le bouton **Validate** (ci-dessous) enregistre une réussite.
 - Si le bac à sable est indisponible, la page l'indique (**Code cannot be run at the moment**) ; vous pouvez écrire votre code et réessayer plus tard. Une seule exécution à la fois par apprenant.
-- Pour l'exploitant : un moteur d'exécution plus isolé (un conteneur neuf et jetable par exécution, avec numpy, pandas et scikit-learn) est installé à côté du bac à sable ; il ne change encore rien pour l'apprenant (voir `08-audit-exercice-pratique.md`).
+- Le bouton **Run** utilise le moteur d'exécution isolé (un conteneur neuf et jetable par exécution, avec numpy, pandas et scikit-learn) ; **Run the tests** passe encore par le bac à sable (voir `08-audit-exercice-pratique.md`).
+
+### Valider son code avec les tests cachés
+
+Quand l'administrateur a ajouté des **tests cachés** à l'exercice, un bouton **Validate** (**Valider**) apparaît à côté de **Run** ; il indique combien de tests cachés seront exécutés. Sans test caché, il n'y a pas de bouton **Validate**.
+
+1. Cliquez sur **Validate** : votre code est exécuté avec les tests cachés dans le moteur d'exécution isolé (2 secondes au plus par test, 10 secondes en tout). Le bouton affiche **Validating your code…** et ne peut pas être cliqué une seconde fois.
+2. Le résultat liste chaque test avec son intitulé (dans votre langue, ou en anglais avec la mention **Contenu disponible en anglais uniquement** s'il n'est pas traduit), une icône et le texte **Passed**/**Réussi** ou **Failed**/**Échoué**, et pour un échec le type d'erreur seulement (assertion non vérifiée, exception, délai dépassé, mémoire dépassée) : le contenu des tests et les valeurs attendues restent secrets.
+3. Si tous les tests réussissent, votre réussite est enregistrée une seule fois et le cours est validé (il compte dans le tableau de bord et débloque les modules suivants, comme un examen réussi) ; la date de réussite s'affiche ensuite sous l'exercice. Valider de nouveau ne change rien.
+4. Une erreur de syntaxe, une exception au chargement, une boucle sans fin ou un dépassement de mémoire font échouer les tests avec un message dans votre langue ; votre progression n'est pas modifiée. Un programme qui imprime lui-même un faux « réussi » n'est pas cru.
+5. Si le service d'exécution est indisponible, **Validate** est désactivé avec un message ; l'énoncé reste lisible et **Check again** (**Vérifier à nouveau**) relit son état. **Validate** partage la limite de 10 exécutions par minute de **Run**.
 
 ## Administrer la banque d'examen (administrateurs)
 

@@ -13,8 +13,11 @@ RUN mvn -B -q -Dmaven.test.skip=true package
 
 FROM eclipse-temurin:17-jre
 # Journal des conteneurs créés (nettoyage des orphelins après un arrêt brutal) : volume nommé runner-state.
+# Story #254 : /run/learnai-runner-secret = volume runner-secret (jeton écrit par le backend, uid 1001) : créé uid 1001
+# dans les DEUX images, quel que soit le premier conteneur qui initialise le volume ; monté ici en lecture seule.
 RUN useradd --system --uid 1002 runner \
-    && mkdir -p /var/lib/learnai-runner && chown runner /var/lib/learnai-runner && chmod 700 /var/lib/learnai-runner
+    && mkdir -p /var/lib/learnai-runner && chown runner /var/lib/learnai-runner && chmod 700 /var/lib/learnai-runner \
+    && mkdir -p /run/learnai-runner-secret && chown 1001 /run/learnai-runner-secret && chmod 755 /run/learnai-runner-secret
 WORKDIR /app
 COPY --from=build /build/target/learn-ai-runner-service-*.jar /app/app.jar
 ENV RUNNER_PORT=8090 \

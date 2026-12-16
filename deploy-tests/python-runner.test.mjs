@@ -19,17 +19,17 @@ const FILES = ['docker-compose.yml', 'docker-compose.devpilot.yml']
 const networksOf = (service) => Array.isArray(service.networks) ? service.networks : Object.keys(service.networks ?? {})
 
 describe('Story #248 : moteur d\'exécution Python dans les deux compose', () => {
-  test('image versionnée 1.0.0 : même tag pour l\'image, le proxy et le service', () => {
-    assert.equal(VERSION, '1.0.0')
+  test('image versionnée 1.2.0 : même tag pour l\'image, le proxy et le service', () => {
+    assert.equal(VERSION, '1.2.0')
     for (const file of FILES) {
       const { services } = loadCompose(join(ROOT, file)).config
       assert.equal(services['python-runner-image'].image, IMAGE, file)
       assert.equal(services['python-runner-image'].build.args.RUNNER_VERSION, VERSION)
       assert.equal(environmentOf(services['docker-proxy']).DOCKER_PROXY_IMAGE, IMAGE)
       assert.equal(environmentOf(services.runner).RUNNER_IMAGE, IMAGE)
-      const other = loadCompose(join(ROOT, file), { PYTHON_RUNNER_VERSION: '1.0.1' }).config.services
-      assert.equal(environmentOf(other.runner).RUNNER_IMAGE, 'learnai-python-runner:1.0.1')
-      assert.equal(environmentOf(other['docker-proxy']).DOCKER_PROXY_IMAGE, 'learnai-python-runner:1.0.1')
+      const other = loadCompose(join(ROOT, file), { PYTHON_RUNNER_VERSION: '1.1.1' }).config.services
+      assert.equal(environmentOf(other.runner).RUNNER_IMAGE, 'learnai-python-runner:1.1.1')
+      assert.equal(environmentOf(other['docker-proxy']).DOCKER_PROXY_IMAGE, 'learnai-python-runner:1.1.1')
     }
     assert.match(read('runner-service/src/main/resources/application.yml'), new RegExp(`RUNNER_IMAGE:${IMAGE}`))
     assert.match(read('docker-proxy/proxy.py'), new RegExp(`DEFAULT_IMAGE = "${IMAGE}"`))
@@ -71,9 +71,11 @@ describe('Story #248 : moteur d\'exécution Python dans les deux compose', () =>
       assert.equal(environmentOf(services.runner).RUNNER_MAX_CONCURRENT, '4')
       assert.equal(environmentOf(services.runner).RUNNER_QUEUE_WAIT, 'PT5S')
       assert.equal(environmentOf(services.runner).RUNNER_TIMEOUT, 'PT10S')
-      assert.deepEqual(volumesOf(services.runner), [{ source: 'runner-state', target: '/var/lib/learnai-runner', readOnly: false }])
+      assert.deepEqual(volumesOf(services.runner), [
+        { source: 'runner-state', target: '/var/lib/learnai-runner', readOnly: false },
+        { source: 'runner-secret', target: '/run/learnai-runner-secret', readOnly: true }])
       assert.equal(services.runner.depends_on['docker-proxy'].condition, 'service_healthy')
-      assert.equal(services.runner.depends_on['python-runner-image'].condition, 'service_completed_successfully')
+      assert.equal(services.runner.depends_on['python-runner-image'].condition, 'service_healthy')
       // contrôle de l'image : mêmes limites que les conteneurs d'exécution
       const check = services['python-runner-image']
       assert.equal(String(check.user), '65534:65534')
@@ -82,10 +84,69 @@ describe('Story #248 : moteur d\'exécution Python dans les deux compose', () =>
       assert.equal(check.memswap_limit, '256m')
       assert.equal(Number(check.cpus), 0.5)
       assert.deepEqual(check.tmpfs, ['/tmp:size=64m'])
-      assert.deepEqual(check.command, ["print('ok')"])
-      assert.equal(check.restart, 'no')
+      assert.equal(check.command.length, 1)
+      assert.match(check.command[0], /print\('ok', flush=True\)/)
+      assert.equal(check.restart, 'unless-stopped')
+    })
+
+    test(`story #254 : ${file} : jeton partagé backend -> runner sur le volume runner-secret`, () => {
+      const { services, volumes } = loadCompose(join(ROOT, file)).config
+      const backend = environmentOf(services.backend)
+      const runner = environmentOf(services.runner)
+      assert.equal(backend.PYTHON_RUNNER_TOKEN_FILE, '/var/lib/learnai-runner-secret/token')
+      assert.equal(backend.PYTHON_RUNNER_TOKEN, '')
+      assert.equal(runner.RUNNER_API_TOKEN_FILE, '/run/learnai-runner-secret/token')
+      assert.equal(runner.RUNNER_API_TOKEN_REQUIRED, 'true')
+      assert.ok(volumesOf(services.backend).some((v) => v.source === 'runner-secret'
+        && v.target === '/var/lib/learnai-runner-secret' && !v.readOnly))
+      assert.ok('runner-secret' in volumes)
+      const members = Object.entries(services).filter(([, s]) => volumesOf(s).some((v) => v.source === 'runner-secret'))
+        .map(([n]) => n).sort()
+      assert.deepEqual(members, ['backend', 'runner'], 'seuls le backend et runner voient le jeton')
+      // un jeton fourni par .env est transmis aux DEUX services
+      const given = loadCompose(join(ROOT, file), { PYTHON_RUNNER_TOKEN: 'x'.repeat(40) }).config.services
+      assert.equal(environmentOf(given.backend).PYTHON_RUNNER_TOKEN, 'x'.repeat(40))
+      assert.equal(environmentOf(given.runner).RUNNER_API_TOKEN, 'x'.repeat(40))
+    })
+
+    test(`story #254 : ${file} : aucun service ne s'arrête (compatible « docker compose up --wait »)`, () => {
+      const { services } = loadCompose(join(ROOT, file)).config
+      for (const [name, service] of Object.entries(services)) {
+        if (service.profiles) continue
+        assert.notEqual(service.restart, 'no', `${name} : restart "no"`)
+        for (const [dep, rule] of Object.entries(service.depends_on ?? {})) {
+          assert.notEqual(rule.condition, 'service_completed_successfully', `${name} -> ${dep}`)
+        }
+      }
+      const check = services['python-runner-image']
+      assert.deepEqual(check.healthcheck.test.slice(0, 3), ['CMD', 'python3', '-I'])
+      assert.match(check.healthcheck.test[4], /learnai-runner-image-ready/)
+      assert.match(check.command[0], /learnai-runner-image-ready/)
+      assert.match(check.command[0], /signal\.SIGTERM/)
     })
   }
+
+  test('story #254 : la commande du contrôle de l\'image tourne vraiment (run.py) : ok, prête, arrêt par SIGTERM', async () => {
+    const { services } = loadCompose(join(ROOT, 'docker-compose.yml')).config
+    const code = services['python-runner-image'].command[0].replaceAll('/tmp/learnai-runner-image-ready', '__READY__')
+    const dir = mkdtempSync(join(tmpdir(), 'runner-image-'))
+    const ready = join(dir, 'ready')
+    try {
+      const child = spawn('python3', ['-I', '-B', join(ROOT, 'python-runner/run.py'), code.replaceAll('__READY__', ready)])
+      let out = ''
+      child.stdout.on('data', (d) => { out += d })
+      for (let i = 0; i < 100 && !existsSync(ready); i++) await new Promise((r) => setTimeout(r, 50))
+      assert.ok(existsSync(ready), 'fichier « prête » écrit')
+      assert.equal(out, 'ok\n')
+      const health = spawnSync('python3', ['-I', '-c', services['python-runner-image'].healthcheck.test[4]
+        .replaceAll('/tmp/learnai-runner-image-ready', ready)])
+      assert.equal(health.status, 0, 'healthcheck vert')
+      const status = await new Promise((resolve) => { child.on('close', resolve); child.kill('SIGTERM') })
+      assert.equal(status, 0, 'SIGTERM => arrêt propre')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 
   test('images : Python 3.12 slim non root, bibliothèques figées, proxy et service en deux étapes', () => {
     const runner = read('python-runner/Dockerfile')
@@ -146,10 +207,16 @@ describe('scripts du moteur d\'exécution', () => {
     }
   }
 
+  const SMOKE_TOKEN = 's'.repeat(40)
+  const tokenDir = mkdtempSync(join(tmpdir(), 'runner-token-'))
+  const TOKEN_FILE = join(tokenDir, 'token')
+  writeFileSync(TOKEN_FILE, `${SMOKE_TOKEN}\n`)
+
   function smoke(port, env = {}) {
     return new Promise((resolve) => {
       const child = spawn('bash', [join(ROOT, 'scripts/python-runner-smoke.sh')], {
-        env: { ...process.env, RUNNER_EXEC: '', RUNNER_HOST: '127.0.0.1', RUNNER_PORT: String(port), ...env } })
+        env: { ...process.env, RUNNER_EXEC: '', RUNNER_HOST: '127.0.0.1', RUNNER_PORT: String(port),
+          RUNNER_TOKEN_FILE: TOKEN_FILE, ...env } })
       let out = ''
       child.stdout.on('data', (d) => { out += d })
       child.stderr.on('data', (d) => { out += d })
@@ -157,16 +224,20 @@ describe('scripts du moteur d\'exécution', () => {
     })
   }
 
-  function service({ docker = 'UP', run = { status: 'OK', exitCode: 0, stdout: 'ok\n' } } = {}) {
+  function service({ docker = 'UP', run = { status: 'OK', exitCode: 0, stdout: 'ok\n' }, authentication = 'REQUIRED',
+    open = false } = {}) {
     const seen = []
     const handler = (req, res) => {
       let body = ''
       req.on('data', (d) => { body += d })
       req.on('end', () => {
-        seen.push(`${req.method} ${req.url} ${body}`)
+        seen.push(`${req.method} ${req.url} ${body} ${req.headers['x-runner-token'] ?? ''}`.trim())
         res.setHeader('Content-Type', 'application/json')
-        if (req.url === '/api/health') res.end(JSON.stringify({ status: 'UP', docker, image: IMAGE }))
-        else if (req.url === '/api/runs' && req.method === 'POST') res.end(JSON.stringify(run))
+        if (req.url === '/api/health') res.end(JSON.stringify({ status: 'UP', docker, image: IMAGE, authentication }))
+        else if (req.url === '/api/runs' && req.method === 'POST' && !open && req.headers['x-runner-token'] !== SMOKE_TOKEN) {
+          res.statusCode = 401
+          res.end('{"status":"UNAUTHORIZED"}')
+        } else if (req.url === '/api/runs' && req.method === 'POST') res.end(JSON.stringify(run))
         else { res.statusCode = 404; res.end('{}') }
       })
     }
@@ -179,7 +250,19 @@ describe('scripts du moteur d\'exécution', () => {
     assert.equal(r.status, 0, r.out)
     assert.match(r.out, /santé verte/)
     assert.match(r.out, /print\('ok'\) exécuté/)
-    assert.ok(seen.includes(`POST /api/runs {"code":"print('ok')"}`), seen.join('\n'))
+    assert.ok(seen.includes(`POST /api/runs {"code":"print('ok')"} ${SMOKE_TOKEN}`), seen.join('\n'))
+    assert.match(r.out, /sans jeton refusée \(401\)/)
+  })
+
+  test('story #254 : python-runner-smoke.sh échoue si le jeton manque ou si une exécution sans jeton passe', async () => {
+    let r = await withService(service({ authentication: 'MISSING_TOKEN' }).handler, (port) => smoke(port))
+    assert.notEqual(r.status, 0)
+    assert.match(r.out, /jeton partagé avec le backend est absent/)
+    r = await withService(service({ open: true }).handler, (port) => smoke(port))
+    assert.notEqual(r.status, 0)
+    assert.match(r.out, /SANS jeton n'est pas refusée/)
+    r = await withService(service().handler, (port) => smoke(port, { RUNNER_TOKEN_FILE: join(tokenDir, 'absent') }))
+    assert.notEqual(r.status, 0)
   })
 
   test('python-runner-smoke.sh échoue si le moteur Docker est injoignable ou si l\'exécution échoue', async () => {
@@ -218,11 +301,15 @@ describe('tableau d\'audit de #61 (docs/08-audit-exercice-pratique.md)', () => {
     const cited = [...doc.matchAll(/`((?:backend|frontend|runner-service|python-runner|docker-proxy|sandbox|deploy-tests)\/[^`]+\.(?:java|js|mjs|py))`/g)].map((m) => m[1])
     assert.ok(cited.length > 20)
     for (const path of cited) assert.ok(existsSync(join(ROOT, path)), `test cité absent : ${path}`)
+    // toutes les tables d'exigences (#248, puis #251), sans leurs lignes d'en-tête
     const requirements = tables.slice(tables.findIndex((l) => l.startsWith('| Exigence')) + 1)
+      .filter((l) => !l.startsWith('| Exigence'))
     assert.ok(requirements.length >= 14, 'toutes les exigences de la story')
     for (const row of requirements) assert.match(row, /`[^`]+\.(java|js|mjs|py)`/, `exigence sans test : ${row}`)
     for (const keyword of ['50 exécutions', 'tmpfs 64 Mo', '10 s', 'MEMORY_LIMIT', 'OUTPUT_TRUNCATED', 'fork bomb',
-      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.0.0', 'print(\'ok\')']) {
+      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.2.0', 'print(\'ok\')',
+      // story #251
+      'jeton', 'faux succès', 'Réussite enregistrée une fois', 'service coupé']) {
       assert.ok(requirements.some((r) => r.includes(keyword)), keyword)
     }
   })
@@ -239,5 +326,67 @@ describe('vérification et CI', () => {
     assert.match(ci, /bash scripts\/python-runner-isolation-tests\.sh/)
     assert.match(ci, /runner-service/)
     assert.match(read('pom.xml'), /<module>runner-service<\/module>/)
+  })
+})
+
+describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () => {
+  const SCRIPT = join(ROOT, 'scripts/runner-isolation-report.py')
+  const REQUIRED = ['fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA', 'theRunningContainerHasEveryLimit',
+    'aNetworkCallFails', 'aForkBombIsStopped', 'anInfiniteLoopIsKilledAfterTenSecondsWithTimeout',
+    'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
+    'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput']
+  const surefire = (names, skipped = []) => `<?xml version="1.0"?><testsuite tests="${names.length + skipped.length}" failures="0" errors="0" skipped="${skipped.length}">`
+    + names.map(n => `<testcase name="${n}"/>`).join('')
+    + skipped.map(n => `<testcase name="${n}"><skipped/></testcase>`).join('') + '</testsuite>'
+  function run(sure, proxy, extra = []) {
+    const dir = mkdtempSync(join(tmpdir(), 'runner-report-'))
+    try {
+      writeFileSync(join(dir, 's.xml'), sure)
+      writeFileSync(join(dir, 'p.log'), proxy)
+      const out = join(dir, 'r.json')
+      const b = spawnSync('python3', ['-I', SCRIPT, 'build', '--surefire', join(dir, 's.xml'), '--proxy-log', join(dir, 'p.log'),
+        '--status', 'ok', '--image', 'learnai-python-runner:1.2.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
+      assert.equal(b.status, 0, b.stderr)
+      const c = spawnSync('python3', ['-I', SCRIPT, 'check', out, '--summary'], { encoding: 'utf8' })
+      return { report: JSON.parse(readFileSync(out, 'utf8')), check: c }
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
+  const PROXY_OK = 'test_x ... ok\n----\nRan 12 tests in 1.0s\n\nOK\n'
+
+  test('un passage complet est prouvé et résumé', () => {
+    const { report, check } = run(surefire(REQUIRED), PROXY_OK)
+    assert.equal(report.format, 'learnai-runner-isolation/1')
+    assert.equal(report.javaTests.tests, REQUIRED.length)
+    assert.equal(report.proxyTests.ran, 12)
+    assert.equal(check.status, 0, check.stderr)
+    assert.match(check.stdout, /\| Verdict \| prouvé \|/)
+  })
+
+  test('tests Docker sautés, contrôle manquant, proxy sauté ou conteneur restant => non prouvé', () => {
+    const skipped = run(surefire(REQUIRED.slice(1), [REQUIRED[0]]), PROXY_OK)
+    assert.equal(skipped.check.status, 1)
+    assert.match(skipped.check.stderr, /sautés/)
+    assert.match(skipped.check.stderr, /fiftyRuns/)
+    const proxy = run(surefire(REQUIRED), 'Ran 12 tests in 1.0s\n\nOK (skipped=12)\n')
+    assert.equal(proxy.check.status, 1)
+    assert.match(proxy.check.stderr, /proxy réel sautés/)
+    const left = run(surefire(REQUIRED), PROXY_OK, ['--leftovers', '2'])
+    assert.equal(left.check.status, 1)
+    assert.match(left.check.stdout, /NON prouvé/)
+    const none = run('', '')
+    assert.equal(none.check.status, 1)
+    assert.match(none.check.stderr, /n'a pas tourné/)
+  })
+
+  test('chaque contrôle exigé existe dans RealDockerIsolationTest ; le script et la CI publient le rapport', () => {
+    const java = read('runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java')
+    for (const name of REQUIRED) assert.match(java, new RegExp(`void ${name}\\(`), name)
+    const script = read('scripts/python-runner-isolation-tests.sh')
+    assert.match(script, /runner-isolation-report\.py" build/)
+    assert.match(script, /runner-isolation-report\.py" check/)
+    const ci = read('.github/workflows/ci.yml')
+    assert.match(ci, /RUNNER_ISOLATION_REPORT: runner-isolation-report\.json/)
+    assert.match(ci, /GITHUB_STEP_SUMMARY/)
+    assert.match(ci, /name: runner-isolation-report/)
   })
 })

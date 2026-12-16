@@ -39,6 +39,7 @@
 .code-exercise-test-status { font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
 .code-exercise-test--passed .code-exercise-test-status { color: var(--color-success-strong); }
 .code-exercise-test--failed .code-exercise-test-status { color: var(--color-error-strong); }
+.code-exercise-test-kind { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
 .code-exercise-test-message { flex-basis: 100%; font-family: var(--font-family-mono); font-size: var(--font-size-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
 .code-exercise-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
 .code-exercise-result { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); border-left: var(--border-width-thick) solid; margin-bottom: var(--space-4); }
@@ -59,3 +60,55 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); margin: 0;
   font-family: var(--font-family-heading); font-size: var(--font-size-lg); font-weight: var(--font-weight-bold);
 }
+/* Story #250 : bouton « Run » et console d'exécution (texte = jetons du bloc de code : >= 4,5:1 clair et sombre). */
+.code-console { margin: 0 0 var(--space-4); }
+.code-console-status { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); font-weight: var(--font-weight-semibold); }
+.code-console-status--ok { color: var(--color-success-strong); }
+.code-console-status--error, .code-console-status--refused { color: var(--color-error-strong); }
+.code-console-status--limit, .code-console-status--unavailable { color: var(--color-warning-strong); }
+.code-console-spinner {
+  display: inline-block; flex: none; width: var(--size-icon-xs); height: var(--size-icon-xs);
+  border: var(--border-width-medium) solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: code-console-spin calc(var(--duration-slow) * 3) linear infinite;
+}
+@keyframes code-console-spin { to { transform: rotate(360deg); } }
+.code-console-error {
+  display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3);
+  border-left: var(--border-width-thick) solid var(--color-error); background: var(--color-error-soft); color: var(--color-error-strong);
+  font-family: var(--font-family-mono); font-size: var(--font-size-sm); overflow-wrap: anywhere;
+}
+.code-console-error-type { font-weight: var(--font-weight-bold); }
+.code-console-tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); border-bottom: var(--border-width-thin) solid var(--color-border); }
+.code-console-tab.ui-button--ghost { text-decoration: none; border-radius: var(--radius-sm) var(--radius-sm) 0 0; color: var(--color-text-muted); }
+.code-console-tab.code-console-tab--active { color: var(--color-primary-strong); border-bottom-color: var(--color-primary); background: var(--color-primary-soft); }
+.code-console-truncated-badge { font-size: var(--font-size-sm); font-weight: var(--font-weight-regular); color: var(--color-warning-strong); }
+.code-console-panel { padding-top: var(--space-2); }
+.code-console-output {
+  margin: 0; padding: var(--space-2) var(--space-3); max-height: var(--layout-popover-max); overflow: auto;
+  background: var(--color-code-background); color: var(--color-code-text); border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-sm); font-family: var(--font-family-mono); font-size: var(--font-size-sm);
+  line-height: var(--line-height-base); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.code-console-output:focus-visible { outline: var(--border-width-medium) solid transparent; box-shadow: var(--focus-ring); }
+.code-console-output--stderr { border-left: var(--border-width-thick) solid var(--color-error); }
+.code-console-truncated { margin: var(--space-2) 0 0; color: var(--color-warning-strong); font-weight: var(--font-weight-semibold); }
+/* Story #251 : résultat de « Validate » test par test (charte v2 #151 : icône + texte, liseré PLEIN si réussi,
+   POINTILLÉ si échoué ; couleurs = jetons, clair et sombre). */
+.exercise-validation {
+  padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); border-radius: var(--radius-sm);
+  border-left: var(--border-width-thick) solid var(--color-success); background: var(--color-success-soft); color: var(--color-text);
+}
+.exercise-validation--failed { border-left-style: dashed; border-color: var(--color-error); background: var(--color-error-soft); }
+.exercise-validation p { margin: 0 0 var(--space-2); }
+.exercise-validation-summary { font-weight: var(--font-weight-semibold); }
+.exercise-validation-tests { margin: 0 0 var(--space-2); padding-left: var(--space-5); }
+.exercise-validation-test {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface);
+  border: var(--border-width-thin) solid var(--color-success);
+}
+.exercise-validation-test--failed { border-style: dashed; border-color: var(--color-error); }
+.exercise-validation-test-label { overflow-wrap: anywhere; }
+.exercise-validation-test-error { flex-basis: 100%; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.exercise-validation-recorded { font-weight: var(--font-weight-semibold); }
+.exercise-validation-done { margin: 0 0 var(--space-3); }

@@ -88,8 +88,8 @@ class HttpDockerEngineTest {
 
     @Test
     void theFiveOperationsUseTheVersionedDockerApiByName() {
-        engine.create(name, Map.of("Image", "learnai-python-runner:1.0.0"));
-        assertThat(lastBody).contains("learnai-python-runner:1.0.0");
+        engine.create(name, Map.of("Image", "learnai-python-runner:1.2.0"));
+        assertThat(lastBody).contains("learnai-python-runner:1.2.0");
         engine.start(name);
         assertThat(engine.await(name, Duration.ofSeconds(5))).isEqualTo(OptionalInt.of(3));
         DockerLogs.Captured logs = engine.logs(name, 65536);
@@ -124,5 +124,38 @@ class HttpDockerEngineTest {
         server.stop(0);
         assertThat(engine.available()).isFalse();
         assertThatThrownBy(() -> engine.start(name)).isInstanceOf(DockerEngineException.class);
+    }
+
+    @Test
+    void storyTwoFiftyOneStdinIsWrittenOnARawAttachedConnection() throws Exception {
+        try (java.net.ServerSocket fake = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+            java.util.concurrent.CompletableFuture<String[]> seen = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                try (java.net.Socket client = fake.accept()) {
+                    String head = HttpDockerEngine.readHead(client.getInputStream());
+                    client.getOutputStream().write(("HTTP/1.1 101 UPGRADED\r\nConnection: Upgrade\r\n"
+                            + "Upgrade: tcp\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    client.getOutputStream().flush();
+                    String stdin = new String(client.getInputStream().readAllBytes(), StandardCharsets.US_ASCII);
+                    return new String[] {head, stdin};
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+            HttpDockerEngine attached = new HttpDockerEngine(
+                    RunnerProperties.defaults("http://127.0.0.1:" + fake.getLocalPort()), new ObjectMapper());
+            try (DockerEngine.StdinStream stdin = attached.attachStdin(name)) {
+                stdin.send("cafe1234\n".getBytes(StandardCharsets.US_ASCII));
+            }
+            String[] result = seen.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(result[0]).startsWith("POST /v1.41/containers/" + name + "/attach?stream=1&stdin=1 HTTP/1.1\r\n")
+                    .contains("Upgrade: tcp");
+            assertThat(result[1]).isEqualTo("cafe1234\n");
+        }
+    }
+
+    @Test
+    void storyTwoFiftyOneARefusedAttachIsAnEngineError() {
+        assertThatThrownBy(() -> engine.attachStdin(name)).isInstanceOf(DockerEngineException.class)
+                .hasMessageContaining("403");
     }
 }

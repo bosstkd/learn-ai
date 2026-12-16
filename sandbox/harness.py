@@ -300,9 +300,143 @@ def describe(error):
     return (f"{name}: {text}" if text else name)[:MAX_MESSAGE]
 
 
+KINDS = ("exercise", "run", "validation")
+TOKEN_CHARACTERS = frozenset("0123456789abcdef")
+# Story #254 : statut par test et issue d'une exécution libre (mêmes valeurs que python-runner).
+PASSED, ASSERTION, EXCEPTION, MEMORY_LIMIT, SYNTAX_ERROR = "PASSED", "ASSERTION", "EXCEPTION", "MEMORY_LIMIT", "SYNTAX_ERROR"
+RUN_OK, RUNTIME_ERROR = "OK", "RUNTIME_ERROR"
+
+
+def exact(value, type_=type, str_=str, cut=str.__getitem__, limit=None):
+    """VRAI str (jamais une sous-classe de l'apprenant), tronqué ; "" sinon. Pur."""
+    if not isinstance(value, str_):
+        return ""
+    text = cut(value, slice(0, limit if limit is not None else 1 << 30))
+    return text if type_(text) is str_ else ""
+
+
+def encode(value, type_=type, str_=str, int_=int, float_=float, bool_=bool, list_=list, tuple_=tuple, dict_=dict,
+           int_repr=int.__repr__, float_repr=float.__repr__, ord_=ord, hexdigits="0123456789abcdef",
+           short={'"': '\\"', "\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}):
+    """JSON SANS le module json (que le code de l'apprenant a pu modifier) : None, bool, int, float, str, listes et
+    dictionnaires du harnais. Pur."""
+    kind = type_(value)
+    if value is None:
+        return "null"
+    if kind is bool_:
+        return "true" if value else "false"
+    if kind is int_:
+        return int_repr(value)
+    if kind is float_:
+        return float_repr(value) if value == value and value not in (float("inf"), float("-inf")) else "null"
+    if kind is str_:
+        out = ['"']
+        for char in value:
+            code = ord_(char)
+            if char in short:
+                out.append(short[char])
+            elif char == '"' or char == "\\" or code < 0x20 or code > 0x7e:
+                units = [code] if code <= 0xFFFF else [0xD800 + ((code - 0x10000) >> 10),
+                                                        0xDC00 + ((code - 0x10000) & 0x3FF)]
+                for unit in units:
+                    out.append("\\u" + hexdigits[(unit >> 12) & 15] + hexdigits[(unit >> 8) & 15]
+                               + hexdigits[(unit >> 4) & 15] + hexdigits[unit & 15])
+            else:
+                out.append(char)
+        out.append('"')
+        return "".join(out)
+    if kind is list_ or kind is tuple_:
+        return "[" + ",".join(encode(item) for item in value) + "]"
+    if kind is dict_:
+        return "{" + ",".join(encode(exact(key)) + ":" + encode(item) for key, item in dict_.items(value)) + "}"
+    return "null"
+
+
+def token_of(request):
+    """Jeton du travail (hexadécimal 32..128), "" si absent ou invalide. Pur."""
+    token = request.get("token") if isinstance(request, dict) else None
+    if isinstance(token, str) and 32 <= len(token) <= 128 and set(token) <= TOKEN_CHARACTERS:
+        return token
+    return ""
+
+
+def error_name(error, type_name=type.__dict__["__name__"].__get__, type_=type, str_=str):
+    """Nom de la classe de l'exception par le descripteur NATIF (aucun code de l'apprenant). Pur."""
+    name = type_name(type_(error))
+    return name if type_(name) is str_ else "Error"
+
+
+def error_args(error, args_of=BaseException.__dict__["args"].__get__):
+    return args_of(error)
+
+
+def status_of(error, memory=MemoryError, syntax=SyntaxError, assertion=AssertionError):
+    """Statut générique d'une exception (story #254). Pur."""
+    if isinstance(error, memory):
+        return MEMORY_LIMIT
+    if isinstance(error, syntax):
+        return SYNTAX_ERROR
+    if isinstance(error, assertion):
+        return ASSERTION
+    return EXCEPTION
+
+
+def learner_line(error, tb_of=BaseException.__dict__["__traceback__"].__get__, int_=int, type_=type):
+    """Ligne du programme principal de l'apprenant où l'exception est sortie (cadre suivant celui du harnais),
+    lue sur les objets traceback natifs (tb_next/tb_lineno, sans cadre). Pur."""
+    tb = tb_of(error)
+    if tb is None or tb.tb_next is None:
+        return None
+    line = tb.tb_next.tb_lineno
+    return line if type_(line) is int_ else None
+
+
+def run_error(error, limit=MAX_MESSAGE):
+    """(type, ligne, message) d'une erreur du code de l'apprenant, sans exécuter son code. Pur."""
+    name = error_name(error)
+    args = error_args(error)
+    if isinstance(error, SyntaxError):
+        message = exact(args[0], limit=limit) if len(args) >= 1 else ""
+        line = args[1][1] if len(args) >= 2 and type(args[1]) is tuple and len(args[1]) >= 2 \
+            and type(args[1][1]) is int else None
+        return name, line, message
+    message = exact(args[0], limit=limit) if len(args) == 1 else ""
+    return name, learner_line(error), message
+
+
+def trace(name, line, message):
+    """Trace au format de python-runner/run.py (fichier <learner>), lue par le backend (PythonError). Pur."""
+    head = "Traceback (most recent call last):\n"
+    where = f'  File "<learner>", line {line}, in <module>\n' if line is not None else ""
+    return head + where + name + (": " + message if message else "") + "\n"
+
+
+class PrivateOutput(io.TextIOBase):
+    """Sortie de l'apprenant (mode run) : seuls de VRAIS str sont gardés, dans une liste lue par le harnais."""
+
+    def __init__(self, parts):
+        super().__init__()
+
+        def write(text, append=parts.append, type_=type, str_=str, len_=len):
+            if type_(text) is str_:
+                append(text)
+                return len_(text)
+            return 0
+
+        self.write = write
+
+    def writable(self):
+        return True
+
+
+def joined(parts, limit, type_=type, str_=str, iterate=list.__iter__):
+    """(texte, tronqué) de la liste privée. Pur."""
+    text = "".join([part for part in iterate(parts) if type_(part) is str_])
+    return text[:limit], len(text) > limit
+
+
 def main():
     write = os.write
-    dumps = json.dumps
     out = os.dup(1)
     request = json.loads(sys.stdin.read() or "{}")
     code = request.get("code", "")
@@ -310,9 +444,16 @@ def main():
     timeout = request.get("timeoutSeconds", 10)
     mode = request.get("isolation", "auto")
     mode = mode if mode in ISOLATION_MODES else "required"
+    kind = request.get("kind", "exercise")
+    kind = kind if kind in KINDS else "exercise"
+    # Story #254 : chaque ligne est préfixée par le JETON du travail (choisi par le serveur, jamais montré au code de
+    # l'apprenant) : une ligne écrite par l'apprenant sur le descripteur du harnais est ignorée par le serveur.
+    prefix = token_of(request)
+    prefix = prefix + " " if prefix else ""
+    encode_ = encode
 
     def emit(payload):
-        write(out, (dumps(payload) + "\n").encode("utf-8"))
+        write(out, (prefix + encode_(payload) + "\n").encode("utf-8"))
 
     for name in ALLOWED_MODULES:
         __import__(name)
@@ -329,8 +470,14 @@ def main():
         # story #161 : pas de Landlock dans gVisor, mais le code de l'apprenant ne touche que le noyau simulé
         isolation = "gvisor (" + isolation + ")"
     captured = CappedOutput(MAX_CAPTURED_OUTPUT)
-    sys.stdout = captured
-    sys.stderr = captured
+    out_parts, err_parts = [], []
+    if kind == "run":
+        sys.stdout = PrivateOutput(out_parts)
+        sys.stderr = PrivateOutput(err_parts)
+    else:
+        sys.stdout = captured
+        sys.stderr = captured
+    output_value = CappedOutput.value
     sys.stdin = io.StringIO("")
     import builtins
     builtins_dict = builtins.__dict__
@@ -344,6 +491,8 @@ def main():
     compile_code = compile
     execute = exec
     describe_error = describe
+    classify, describe_run, trace_of, joined_, exact_ = status_of, run_error, trace, joined, exact
+    sorted_, set_, callable_, starts = sorted, set, callable, str.startswith
     total = len(tests)
     emit({"event": "start", "total": total, "isolation": isolation})
     if not accepted_isolation(mode, isolation):
@@ -354,39 +503,75 @@ def main():
 
     sys.addaudithook(make_hook(workdir))
 
-    namespace = {"__name__": "__exercise__", "__builtins__": dict(pristine_builtins)}
+    namespace = {"__name__": "__exercise__" if kind != "run" else "__main__",
+                 "__builtins__": dict(pristine_builtins)}
     learner_error = None
+    load_status = PASSED
+    failure = None
     try:
-        execute(compile_code(code, "<exercise>", "exec"), namespace)
+        execute(compile_code(code, "<exercise>" if kind != "run" else "<learner>", "exec"), namespace)
     except BaseException as error:  # noqa: BLE001 - toute erreur du code de l'apprenant est rapportée
         restore_builtins()
-        learner_error = describe_error(error)
+        failure = error
+        load_status = classify(error)
+        learner_error = exact_(describe_error(error), limit=MAX_MESSAGE) if kind != "run" else ""
     restore_builtins()
+
+    if kind == "run":
+        # Story #254 : exécution LIBRE (bouton « Run » quand runner-service n'a pas de moteur Docker).
+        status, stderr_tail = RUN_OK, ""
+        if failure is not None:
+            if isinstance(failure, SystemExit):
+                status = RUN_OK
+            else:
+                name, line, message = describe_run(failure)
+                status = {SYNTAX_ERROR: SYNTAX_ERROR, MEMORY_LIMIT: MEMORY_LIMIT}.get(load_status, RUNTIME_ERROR)
+                stderr_tail = trace_of(name, line, message)
+        stdout_text, stdout_cut = joined_(out_parts, MAX_CAPTURED_OUTPUT)
+        stderr_text, stderr_cut = joined_(err_parts, MAX_CAPTURED_OUTPUT)
+        emit({"event": "done", "passed": 0, "total": 0, "error": None, "output": "", "outputTruncated": False,
+              "run": {"status": status, "stdout": stdout_text, "stderr": stderr_text + stderr_tail,
+                      "stdoutTruncated": stdout_cut, "stderrTruncated": stderr_cut}})
+        return
 
     passed = 0
     for index, test in enumerate(tests):
-        name = str(test.get("name", f"test {index + 1}"))
+        name = exact_(test.get("name", f"test {index + 1}"), limit=MAX_MESSAGE)
         if learner_error is not None:
-            emit({"event": "test", "index": index, "name": name, "passed": False,
+            emit({"event": "test", "index": index, "name": name, "passed": False, "status": load_status,
                   "message": "Your code did not run: " + learner_error})
             continue
         scope = dict(namespace)
         scope["__builtins__"] = dict(pristine_builtins)
+        status = PASSED
         try:
+            before = set_(scope)
             execute(compile_code(str(test.get("code", "")), "<test>", "exec"), scope)
+            if kind == "validation":
+                # Story #254 : tests cachés (format python-runner) : chaque fonction test_… définie est appelée.
+                functions = [scope[key] for key in sorted_(set_(scope) - before)
+                             if type(key) is str and starts(key, "test_") and callable_(scope[key])]
+                if not functions:
+                    raise RuntimeError("This test defines no test_ function.")
+                for function in functions:
+                    function()
             ok, message = True, ""
         except AssertionError as error:
             restore_builtins()
-            ok, message = False, (str(error) or "The result is not the expected one.")[:MAX_MESSAGE]
+            status = ASSERTION
+            ok, message = False, (exact_(describe_error(error), limit=MAX_MESSAGE).partition(": ")[2]
+                                  or "The result is not the expected one.")
         except BaseException as error:  # noqa: BLE001
             restore_builtins()
-            ok, message = False, describe_error(error)
+            status = classify(error)
+            ok, message = False, exact_(describe_error(error), limit=MAX_MESSAGE)
         restore_builtins()
         passed += 1 if ok else 0
-        emit({"event": "test", "index": index, "name": name, "passed": ok, "message": message})
+        emit({"event": "test", "index": index, "name": name, "passed": ok, "status": status, "message": message})
 
-    emit({"event": "done", "passed": passed, "total": total, "error": learner_error,
-          "output": captured.value(), "outputTruncated": captured.truncated})
+    emit({"event": "done", "passed": passed, "total": total, "error": learner_error, "loadStatus": load_status,
+          "output": exact_(output_value(captured), limit=MAX_CAPTURED_OUTPUT),
+          "outputTruncated": captured.__dict__.get("truncated") is True})
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import subprocess
@@ -52,15 +53,28 @@ ISOLATION_MODES = ("auto", "required", "kernel", "off")
 PROBE_REQUEST = {"code": "x = 1", "tests": [{"name": "probe", "code": "assert x == 1"}], "timeoutSeconds": 5}
 
 
+KINDS = ("exercise", "run", "validation")
+
+
 def validate(request):
-    """Demande normalisée, ou message d'erreur (anglais) si elle est invalide. Pur."""
+    """Demande normalisée, ou message d'erreur (anglais) si elle est invalide. Pur.
+
+    Story #254 : `kind` = exercise (défaut : tests d'un exercice noté, story #61), run (exécution LIBRE du bouton
+    « Run », sans test, sorties standard et d'erreur séparées) ou validation (tests CACHÉS au format python-runner :
+    chaque fonction test_… est appelée, statut générique par test)."""
     if not isinstance(request, dict):
         return None, "The request must be a JSON object."
+    kind = request.get("kind", "exercise")
+    if kind not in KINDS:
+        return None, "kind must be exercise, run or validation."
     code = request.get("code")
-    tests = request.get("tests")
+    tests = request.get("tests", [] if kind == "run" else None)
     if not isinstance(code, str) or len(code) > MAX_CODE_LENGTH:
         return None, f"The code must be a text of at most {MAX_CODE_LENGTH} characters."
-    if not isinstance(tests, list) or not 1 <= len(tests) <= MAX_TESTS:
+    if kind == "run":
+        if tests != []:
+            return None, "A free run has no tests."
+    elif not isinstance(tests, list) or not 1 <= len(tests) <= MAX_TESTS:
         return None, f"An exercise has 1 to {MAX_TESTS} tests."
     clean = []
     for test in tests:
@@ -71,15 +85,29 @@ def validate(request):
     timeout = request.get("timeoutSeconds", MAX_TIMEOUT_SECONDS)
     if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
         return None, "timeoutSeconds must be a positive number."
-    return {"code": code, "tests": clean, "timeoutSeconds": min(float(timeout), MAX_TIMEOUT_SECONDS)}, None
+    return {"code": code, "tests": clean, "timeoutSeconds": min(float(timeout), MAX_TIMEOUT_SECONDS),
+            "kind": kind}, None
 
 
-def summarize(tests, lines, timed_out, return_code, timeout_seconds):
-    """Résultat à partir des lignes JSON émises par harness.py (les tests non terminés sont échoués). Pur."""
+TEST_STATUSES = ("PASSED", "ASSERTION", "EXCEPTION", "MEMORY_LIMIT", "SYNTAX_ERROR")
+RUN_STATUSES = ("OK", "SYNTAX_ERROR", "RUNTIME_ERROR", "MEMORY_LIMIT")
+
+
+def summarize(tests, lines, timed_out, return_code, timeout_seconds, token=None):
+    """Résultat à partir des lignes JSON émises par harness.py (les tests non terminés sont échoués). Pur.
+
+    Story #254 : avec `token`, seules les lignes PRÉFIXÉES par ce jeton comptent (le code de l'apprenant peut écrire
+    sur le descripteur du harnais, mais il ne connaît pas le jeton) ; chaque test porte un `status` générique
+    (TIMEOUT pour un test non terminé au délai) et une exécution libre son résultat `run`."""
     reported = {}
     done = None
     isolation = None
+    prefix = token + " " if token else None
     for line in lines:
+        if prefix is not None:
+            if not line.startswith(prefix):
+                continue
+            line = line[len(prefix):]
         try:
             event = json.loads(line)
         except (ValueError, UnicodeDecodeError):
@@ -88,7 +116,11 @@ def summarize(tests, lines, timed_out, return_code, timeout_seconds):
             continue
         if event.get("event") == "test" and isinstance(event.get("index"), int) \
                 and 0 <= event["index"] < len(tests) and event["index"] not in reported:
-            reported[event["index"]] = (bool(event.get("passed")), str(event.get("message") or "")[:MAX_MESSAGE])
+            status = event.get("status")
+            passed = bool(event.get("passed"))
+            if status not in TEST_STATUSES:
+                status = "PASSED" if passed else "EXCEPTION"
+            reported[event["index"]] = (passed, str(event.get("message") or "")[:MAX_MESSAGE], status)
         elif event.get("event") == "done" and done is None:
             done = event
         elif event.get("event") == "start" and isinstance(event.get("isolation"), str):
@@ -99,10 +131,11 @@ def summarize(tests, lines, timed_out, return_code, timeout_seconds):
         missing = f"The program stopped unexpectedly (exit code {return_code})."
     else:
         missing = "This test did not run."
+    missing_status = "TIMEOUT" if timed_out else "EXCEPTION"
     results = []
     for index, test in enumerate(tests):
-        passed, message = reported.get(index, (False, missing))
-        results.append({"name": test["name"], "passed": passed, "message": message})
+        passed, message, status = reported.get(index, (False, missing, missing_status))
+        results.append({"name": test["name"], "passed": passed, "message": message, "status": status})
     status = "timeout" if timed_out else ("ok" if done is not None else "error")
     error = None
     if timed_out:
@@ -121,7 +154,30 @@ def summarize(tests, lines, timed_out, return_code, timeout_seconds):
         "output": output[:4000],
         "outputTruncated": bool(done.get("outputTruncated")) if done else False,
         "isolation": isolation,
+        "loadStatus": "TIMEOUT" if timed_out and done is None and not reported else (
+            done.get("loadStatus") if done and done.get("loadStatus") in TEST_STATUSES else None),
+        "run": run_result(done, timed_out, return_code),
     }
+
+
+def run_result(done, timed_out, return_code):
+    """Story #254 : issue d'une exécution libre (contrat de python-runner : status, exitCode, stdout, stderr). Pur."""
+    if timed_out:
+        return {"status": "TIMEOUT", "exitCode": None, "stdout": "", "stderr": "", "stdoutTruncated": False,
+                "stderrTruncated": False}
+    run = done.get("run") if done else None
+    if not isinstance(run, dict) or run.get("status") not in RUN_STATUSES:
+        return None if done else {"status": "MEMORY_LIMIT" if return_code in (-9, 137) else "RUNTIME_ERROR",
+                                  "exitCode": return_code, "stdout": "",
+                                  "stderr": f"The program stopped unexpectedly (exit code {return_code}).\n",
+                                  "stdoutTruncated": False, "stderrTruncated": False}
+    status = run["status"]
+    exit_code = {"OK": 0, "RUNTIME_ERROR": 1, "SYNTAX_ERROR": 3, "MEMORY_LIMIT": 4}[status]
+    stdout_cut, stderr_cut = bool(run.get("stdoutTruncated")), bool(run.get("stderrTruncated"))
+    if status == "OK" and (stdout_cut or stderr_cut):
+        status = "OUTPUT_TRUNCATED"
+    return {"status": status, "exitCode": exit_code, "stdout": str(run.get("stdout") or ""),
+            "stderr": str(run.get("stderr") or ""), "stdoutTruncated": stdout_cut, "stderrTruncated": stderr_cut}
 
 
 def run(request, python=None, isolation="auto"):
@@ -136,6 +192,7 @@ def run(request, python=None, isolation="auto"):
         extra = {"user": UNPRIVILEGED_ID, "group": UNPRIVILEGED_ID, "extra_groups": []}
     started = time.monotonic()
     chunks = []
+    token = secrets.token_hex(24)  # story #254 : signe les lignes du harnais de CE travail
     try:
         process = subprocess.Popen(
             [python or sys.executable, "-I", "-S", "-B", HARNESS],
@@ -157,7 +214,8 @@ def run(request, python=None, isolation="auto"):
         reader.start()
         try:
             process.stdin.write(json.dumps({"code": request["code"], "tests": request["tests"],
-                                            "timeoutSeconds": timeout, "isolation": isolation}).encode("utf-8"))
+                                            "timeoutSeconds": timeout, "isolation": isolation, "token": token,
+                                            "kind": request.get("kind", "exercise")}).encode("utf-8"))
             process.stdin.close()
         except BrokenPipeError:
             pass
@@ -176,7 +234,9 @@ def run(request, python=None, isolation="auto"):
         reader.join(timeout=2)
         process.stdout.close()
         lines = b"".join(chunks).decode("utf-8", errors="replace").splitlines()
-        result = summarize(request["tests"], lines, timed_out, process.returncode, timeout)
+        result = summarize(request["tests"], lines, timed_out, process.returncode, timeout, token)
+        if request.get("kind", "exercise") != "run":
+            result.pop("run", None)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     result["durationMs"] = int((time.monotonic() - started) * 1000)

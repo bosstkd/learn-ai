@@ -471,6 +471,26 @@ export function runCodeExercise(courseId, code) {
 }
 
 /**
+ * Story #250 : bouton « Run » d'un exercice : exécute le code TEL QUEL dans le service d'exécution Python isolé.
+ * 200 => {exerciseId, status OK|SYNTAX_ERROR|RUNTIME_ERROR|TIMEOUT|MEMORY_LIMIT|OUTPUT_TRUNCATED, code (errors.<code>
+ * traduit, null si OK), params, exitCode, stdout, stderr, stdoutTruncated, stderrTruncated, durationMs, timeoutSeconds,
+ * error {type, line, message}|null} ; 400 code vide ou > 20 Ko, 429 trop d'exécutions (params.seconds) ou exécution en
+ * cours, 503 CODE_RUNNER_BUSY|CODE_RUNNER_UNAVAILABLE.
+ */
+export function runExerciseCode(exerciseId, code) {
+  return request(`exercises/${encodeURIComponent(exerciseId)}/run`, { method: 'POST', body: JSON.stringify({ code }) })
+}
+
+/**
+ * Story #251 : fait passer le code aux tests CACHÉS de l'exercice : {exerciseId, courseId, status, passedTests, total,
+ * tests[{index, label, passed, error}], recorded, exercisePassedAt, courseValidated, unlockedSteps, localization}.
+ * 409 CODE_VALIDATION_NOT_AVAILABLE, 429 (même quota que « Run »), 503 CODE_RUNNER_BUSY|UNAVAILABLE.
+ */
+export function validateExerciseCode(exerciseId, code) {
+  return request(`exercises/${encodeURIComponent(exerciseId)}/validate`, { method: 'POST', body: JSON.stringify({ code }) })
+}
+
+/**
  * Historique des tentatives d'examen d'un cours : {attempts, passedAttempts, bestScorePercent, lastScorePercent,
  * averageScorePercent, lastAttemptAt, reviewLevel, nextReviewAt, reviewDue, recent[]}. 404 si pas d'examen.
  */
