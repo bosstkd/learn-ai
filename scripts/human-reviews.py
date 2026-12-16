@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Suivi des RELECTURES HUMAINES qui bloquent la diffusion publique (story #164).
+
+Trois actions ne peuvent être faites que par des personnes (expert, passage réel de la CI) ; elles sont outillées
+par `translation-review.py` et `ci-screenshots.py`. Ce script les réunit en un seul tableau, avec pour chacune son
+état et la PROCHAINE commande à lancer :
+
+  translations    les unités de traduction françaises (cours, roadmap, positionnement) pas encore relues par un humain
+  glossary        `glossary:definitions` (définitions + décisions de sens)
+  ci-screenshots  jeu de captures de référence de la CI `e2e/tests/__screenshots__/ci/charter/`
+
+États : not-started (rien de commencé), in-progress (fiches en cours, ou périmées), ready (tout est coché : il reste
+à inscrire la relecture), done (relecture humaine inscrite et à jour).
+
+  python3 scripts/human-reviews.py [--json] [--strict] [--sheets DIR] [--ci-sheet FICHE] [--prepare [--handoff F]]
+
+--prepare (story #174) écrit d'abord tout ce qui peut l'être sans humain : fiches des traductions et du glossaire
+(`translation-review.py sheet --pending`), fiche du jeu CI s'il est importé (`ci-screenshots.py sheet`) — une fiche
+déjà en partie cochée n'est JAMAIS réécrite — puis le DOSSIER DE RELECTURE (défaut review-sheets/human-reviews.md,
+ignoré par git) : état de chaque action, fiches à cocher, commande suivante et procédure complète, à remettre à
+l'expert. Rien n'est inscrit dans un registre.
+
+Code 0 ; avec --strict, 1 si une action n'est pas `done` ; 2 si un des scripts d'outillage échoue. Ne modifie rien.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GLOSSARY_UNIT = 'glossary:definitions'
+DONE, READY, IN_PROGRESS, NOT_STARTED = 'done', 'ready', 'in-progress', 'not-started'
+TR = 'python3 scripts/translation-review.py'
+CI = 'python3 scripts/ci-screenshots.py'
+HUMAN = '--reviewer "NOM" --notes "..."'
+
+
+class ToolFailed(Exception):
+    pass
+
+
+def _translations(units, sheets):
+    """Unités cours/roadmap/positionnement (glossaire exclu) à relire -> action (pur)."""
+    pending = {u: v for u, v in units.items() if u != GLOSSARY_UNIT}
+    ticked = sum(v['ticked'] for v in pending.values())
+    total = sum(v['total'] for v in pending.values())
+    states = [v['state'] for v in pending.values()]
+    ready = sum(1 for s in states if s == 'ready')
+    action = {'id': 'translations', 'pendingUnits': len(pending), 'readyUnits': ready, 'ticked': ticked,
+              'total': total}
+    if not pending:
+        return {**action, 'state': DONE, 'next': None}
+    if ready:
+        state = READY if ready == len(pending) else IN_PROGRESS
+        return {**action, 'state': state,
+                'next': f'{TR} record --ready --kind human --sheet {sheets} {HUMAN}'}
+    if all(s == 'no-sheet' for s in states):
+        return {**action, 'state': NOT_STARTED, 'next': f'{TR} sheet --pending --out {sheets}'}
+    if 'stale' in states or 'no-sheet' in states:
+        return {**action, 'state': IN_PROGRESS,
+                'next': f'{TR} sheet --pending --out {sheets}  (fiches absentes ou périmées), puis cocher'}
+    return {**action, 'state': IN_PROGRESS, 'next': f'cocher les fiches de {sheets}, puis {TR} progress'}
+
+
+def _glossary(units, sheets):
+    """`glossary:definitions` -> action (pur)."""
+    unit = units.get(GLOSSARY_UNIT)
+    if unit is None:
+        return {'id': 'glossary', 'state': DONE, 'ticked': None, 'total': None, 'next': None}
+    sheet = os.path.join(sheets, GLOSSARY_UNIT.replace(':', '_') + '.md')
+    action = {'id': 'glossary', 'ticked': unit['ticked'], 'total': unit['total']}
+    state = unit['state']
+    if state == 'ready':
+        return {**action, 'state': READY,
+                'next': f'{TR} record {GLOSSARY_UNIT} --kind human --sheet {sheet} {HUMAN}'}
+    if state == 'no-sheet':
+        return {**action, 'state': NOT_STARTED, 'next': f'{TR} sheet {GLOSSARY_UNIT} --out {sheets}'}
+    if state == 'stale':
+        return {**action, 'state': IN_PROGRESS,
+                'next': f'{TR} sheet {GLOSSARY_UNIT} --out {sheets}  (fiche périmée), puis cocher'}
+    return {**action, 'state': IN_PROGRESS, 'next': f'cocher {sheet}, puis {TR} progress'}
+
+
+def _ci_screenshots(progress, sheet):
+    """Résultat de `ci-screenshots.py progress --json` -> action (pur)."""
+    state = progress['state']
+    action = {'id': 'ci-screenshots', 'ticked': progress['ticked'], 'total': progress['total']}
+    if state == 'reviewed':
+        return {**action, 'state': DONE, 'next': None}
+    if state == 'no-set':
+        return {**action, 'state': NOT_STARTED,
+                'next': 'lancer le job e2e de la CI avec « update_screenshots », puis '
+                        f'{CI} fetch (ou import --zip FICHIER)'}
+    if state == 'ready':
+        return {**action, 'state': READY,
+                'next': f'{CI} review --sheet {sheet} {HUMAN}, puis committer e2e/tests/__screenshots__/ci/'}
+    if state in ('no-sheet', 'stale'):
+        return {**action, 'state': IN_PROGRESS, 'next': f'{CI} sheet --out {sheet}, puis cocher'}
+    return {**action, 'state': IN_PROGRESS, 'next': f'cocher {sheet}, puis {CI} progress'}
+
+
+def summarize(translation_units, ci_progress, sheets, ci_sheet):
+    """Les trois actions humaines (pur) : [{id, state, ticked, total, next, …}]."""
+    return [_translations(translation_units, sheets), _glossary(translation_units, sheets),
+            _ci_screenshots(ci_progress, ci_sheet)]
+
+
+PROCEDURES = {
+    'translations': [
+        'Préparer les fiches : `' + TR + ' sheet --pending --out {sheets}` (fait par --prepare).',
+        'L\'expert relit chaque fiche de `{sheets}/` (sauf le glossaire) et coche chaque case vérifiée `- [x]`.',
+        'Suivre l\'avancement : `' + TR + ' progress`.',
+        'Inscrire les fiches entièrement cochées : `' + TR + ' record --ready --kind human --sheet {sheets} '
+        + HUMAN + '` (nom de l\'expert, sans mention d\'IA).',
+    ],
+    'glossary': [
+        'Préparer la fiche : `' + TR + ' sheet ' + GLOSSARY_UNIT + ' --out {sheets}` (fait par --prepare).',
+        'L\'expert coche chaque définition, chaque point de la liste et chaque décision de sens de '
+        '`{sheets}/glossary_definitions.md`.',
+        'Inscrire : `' + TR + ' record ' + GLOSSARY_UNIT + ' --kind human --sheet {sheets}/glossary_definitions.md '
+        + HUMAN + '`.',
+    ],
+    'ci-screenshots': [
+        'Lancer le job e2e de la CI (workflow_dispatch) avec « update_screenshots ».',
+        'Importer l\'artefact : `' + CI + ' fetch` (ou `import --zip FICHIER`) ; la fiche `{ci_sheet}` est écrite.',
+        'Comparer chaque capture à la capture locale `charter/` et cocher sa case.',
+        'Inscrire : `' + CI + ' review --sheet {ci_sheet} ' + HUMAN + '`, puis committer '
+        '`e2e/tests/__screenshots__/ci/` (commit humain).',
+    ],
+}
+TITLES = {'translations': 'Traductions françaises (cours, roadmap, positionnement)',
+          'glossary': 'Glossaire (`' + GLOSSARY_UNIT + '`)',
+          'ci-screenshots': 'Jeu de captures de référence de la CI'}
+
+
+def handoff(actions, sheets, ci_sheet):
+    """Dossier de relecture Markdown à remettre à l'expert (pur)."""
+    pending = [a for a in actions if a['state'] != DONE]
+    lines = ['# Relectures humaines avant la diffusion publique', '',
+             'Généré par `python3 scripts/human-reviews.py --prepare` : ne rien inscrire à la main dans les registres,',
+             'suivre les commandes ci-dessous. Une fiche déjà en partie cochée n\'est jamais réécrite.', '',
+             f'Restantes : {len(pending)} sur {len(actions)}.', '']
+    for a in actions:
+        lines += [f"## {TITLES[a['id']]}", '', f"- État : {a['state']}"]
+        if a.get('total') is not None:
+            lines.append(f"- Cases cochées : {a['ticked']}/{a['total']}")
+        if a['id'] == 'translations' and a['state'] != DONE:
+            lines.append(f"- Unités à relire : {a['pendingUnits']} (dont {a['readyUnits']} prête(s) à inscrire)")
+        if a['state'] == DONE:
+            lines += ['- Relecture humaine inscrite et à jour : rien à faire.', '']
+            continue
+        lines += [f"- Prochaine étape : `{a['next']}`", '', 'Procédure :', '']
+        lines += [f'{i}. ' + step.format(sheets=sheets, ci_sheet=ci_sheet)
+                  for i, step in enumerate(PROCEDURES[a['id']], 1)]
+        lines.append('')
+    return '\n'.join(lines)
+
+
+def _prepare(scripts, root, sheets, screenshots, ci_sheet):
+    """Écrit les fiches possibles (aucune fiche en cours n'est réécrite : voir `sheet` des deux outils)."""
+    tr = subprocess.run([sys.executable, '-I', os.path.join(scripts, 'translation-review.py'), '--root', root,
+                         'sheet', '--pending', '--out', sheets], capture_output=True, text=True)
+    if tr.returncode != 0:
+        raise ToolFailed(f'translation-review.py sheet : code {tr.returncode}\n{tr.stderr.strip()}')
+    ci = [os.path.join(scripts, 'ci-screenshots.py')] + (['--screenshots', screenshots] if screenshots else [])
+    progress = _tool_json(ci + ['progress', '--json', '--sheet', ci_sheet])
+    if progress['state'] in ('no-sheet', 'stale', 'in-progress'):
+        r = subprocess.run([sys.executable, '-I', *ci, 'sheet', '--out', ci_sheet], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise ToolFailed(f'ci-screenshots.py sheet : code {r.returncode}\n{r.stderr.strip()}')
+    return tr.stdout.strip()
+
+
+def _tool_json(args):
+    result = subprocess.run([sys.executable, '-I', *args], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise ToolFailed(f"{os.path.basename(args[0])} {' '.join(args[1:])} : code {result.returncode}\n"
+                         f'{result.stderr.strip()}')
+    try:
+        return json.loads(result.stdout)
+    except ValueError:
+        raise ToolFailed(f'{os.path.basename(args[0])} : sortie JSON illisible')
+
+
+def _relative(path, root):
+    try:
+        rel = os.path.relpath(path, root)
+    except ValueError:
+        return path
+    return path if rel.startswith('..') else rel
+
+
+def _default_ci_sheet(root, screenshots):
+    """Même défaut que ci-screenshots.py : review-sheets/ du dépôt, ou à côté d'un dossier de captures de test."""
+    if screenshots:
+        return os.path.join(os.path.dirname(os.path.abspath(screenshots)), 'review-sheets', 'ci-screenshots.md')
+    return os.path.join(root, 'review-sheets', 'ci-screenshots.md')
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--root', default=ROOT, help=argparse.SUPPRESS)
+    parser.add_argument('--screenshots', help=argparse.SUPPRESS)
+    parser.add_argument('--scripts', default=os.path.join(ROOT, 'scripts'), help=argparse.SUPPRESS)
+    parser.add_argument('--sheets', help='dossier des fiches de traduction (défaut review-sheets/translations)')
+    parser.add_argument('--ci-sheet', help='fiche du jeu CI (défaut review-sheets/ci-screenshots.md)')
+    parser.add_argument('--json', action='store_true')
+    parser.add_argument('--strict', action='store_true')
+    parser.add_argument('--prepare', action='store_true',
+                        help='écrire les fiches possibles et le dossier de relecture (story #174)')
+    parser.add_argument('--handoff', help='dossier de relecture (défaut review-sheets/human-reviews.md)')
+    args = parser.parse_args(argv)
+    root = os.path.abspath(args.root)
+    sheets = args.sheets or os.path.join(root, 'review-sheets', 'translations')
+    ci_sheet = args.ci_sheet or _default_ci_sheet(root, args.screenshots)
+    if args.prepare:
+        try:
+            prepared = _prepare(args.scripts, root, sheets, args.screenshots, ci_sheet)
+        except ToolFailed as e:
+            print(f'human-reviews: échec de la préparation : {e}', file=sys.stderr)
+            return 2
+        if not args.json:
+            print(f'human-reviews: {prepared}')
+    translation = [os.path.join(args.scripts, 'translation-review.py'), '--root', root, 'progress', '--sheets', sheets,
+                   '--json']
+    ci = [os.path.join(args.scripts, 'ci-screenshots.py')]
+    if args.screenshots:
+        ci += ['--screenshots', args.screenshots]
+    ci += ['progress', '--json', '--sheet', ci_sheet]
+    try:
+        units = _tool_json(translation)['units']
+        ci_progress = _tool_json(ci)
+    except ToolFailed as e:
+        print(f'human-reviews: échec de l\'outillage : {e}', file=sys.stderr)
+        return 2
+    actions = summarize(units, ci_progress, _relative(sheets, root), _relative(ci_sheet, root))
+    if args.prepare:
+        out = args.handoff or os.path.join(root, 'review-sheets', 'human-reviews.md')
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write(handoff(actions, _relative(sheets, root), _relative(ci_sheet, root)))
+        if not args.json:
+            print(f'human-reviews: dossier de relecture écrit dans {_relative(out, root)}')
+    pending = [a for a in actions if a['state'] != DONE]
+    if args.json:
+        print(json.dumps({'actions': actions, 'pending': len(pending)}, ensure_ascii=False, indent=2))
+    else:
+        for a in actions:
+            count = f"{a['ticked']}/{a['total']} case(s)" if a.get('total') is not None else ''
+            if a['id'] == 'translations' and a['state'] != DONE:
+                count += f", {a['pendingUnits']} unité(s) à relire dont {a['readyUnits']} prête(s)"
+            print(f"{a['id']:15} {a['state']:12} {count}")
+            if a['next']:
+                print(f"                -> {a['next']}")
+        print(f'human-reviews: {len(pending)} relecture(s) humaine(s) restante(s) sur {len(actions)} '
+              + ('(diffusion publique refusée d\'ici là)' if pending else '(toutes inscrites)'))
+    return 1 if args.strict and pending else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

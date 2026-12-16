@@ -54,6 +54,11 @@ function commonComposeChecks(file) {
     assert.equal(service.network_mode, undefined, `${file} : ${name} network_mode`)
     // Volumes nommés uniquement : aucune source relative ou absolue (dossier de l'hôte).
     for (const v of volumesOf(service)) {
+      // Story #248 : SEULE exception, la recette : le proxy restreint du socket Docker (jamais devpilot).
+      if (file === 'docker-compose.yml' && name === 'docker-proxy' && v.source === '/var/run/docker.sock') {
+        assert.equal(v.target, '/var/run/docker.sock')
+        continue
+      }
       assert.match(v.source, /^[\w-]+$/, `${file} : ${name} monte ${v.source} (volume non nommé)`)
       assert.ok(declared.includes(v.source), `${file} : volume ${v.source} non déclaré`)
       assert.match(v.target, /^\//)

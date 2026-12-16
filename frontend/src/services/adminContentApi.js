@@ -184,3 +184,24 @@ export function removeAdminGlossaryTerm(id) {
 export function reviewAdminGlossaryTerm(id, fingerprint, checked) {
   return request(`${adminGlossaryPath(id)}/review`, { method: 'PUT', body: JSON.stringify({ fingerprint, checked }) })
 }
+
+// Story #249 : tests CACHÉS des exercices de code (jamais servis aux apprenants).
+const adminHiddenTestsPath = (courseId) => `admin/exercises/${encodeURIComponent(courseId)}/hidden-tests`
+
+/** Exercices de code : [{courseId, exerciseId, title, hiddenTests (nombre)}]. */
+export function getAdminExercises() {
+  return request('admin/exercises', { method: 'GET' })
+}
+
+/**
+ * Tests cachés de l'exercice du cours : {courseId, exerciseId, title, tests (noms visibles), hiddenTests[{name,
+ * labelEn, labelFr, code}], fingerprint, maxHiddenTests, maxCodeLength, updatedAt, updatedBy} ; 404 sans exercice.
+ */
+export function getAdminHiddenTests(courseId) {
+  return request(adminHiddenTestsPath(courseId), { method: 'GET' })
+}
+
+/** Remplace la liste (ordre compris) : 400 errors[`hiddenTests[i].champ`], 409 si `fingerprint` a changé. */
+export function saveAdminHiddenTests(courseId, body) {
+  return request(adminHiddenTestsPath(courseId), { method: 'PUT', body: JSON.stringify(body) })
+}

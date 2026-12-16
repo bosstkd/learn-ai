@@ -92,7 +92,7 @@ describe('test failure report (story #157)', () => {
 
   test('devpilot-verify.sh and the CI print the diagnosis when the Java tests fail', () => {
     const verify = readFileSync(join(ROOT, 'devpilot-verify.sh'), 'utf8')
-    assert.match(verify, /if ! \(cd "\$ROOT" && mvn -B -q -pl prose-markdown,backend verify\); then\n\s+python3 "\$ROOT\/scripts\/test-failure-report\.py" --root "\$ROOT" --since "\$JAVA_TESTS_STARTED"/)
+    assert.match(verify, /if ! \(cd "\$ROOT" && mvn -B -q -pl prose-markdown,backend,runner-service verify\); then\n\s+python3 "\$ROOT\/scripts\/test-failure-report\.py" --root "\$ROOT" --since "\$JAVA_TESTS_STARTED"/)
     const ci = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
     assert.match(ci, /if: failure\(\)\n\s+run: python3 scripts\/test-failure-report\.py/)
   })

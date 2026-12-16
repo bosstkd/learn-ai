@@ -1,0 +1,177 @@
+package com.learnai.runner;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+
+/**
+ * Story #248 : tests d'ISOLATION sur le VRAI Docker, à travers le VRAI proxy restreint (le service n'a jamais le
+ * socket). Lancés par scripts/python-runner-isolation-tests.sh (image construite, proxy démarré,
+ * -Dlearnai.runner.docker-url=http://127.0.0.1:&lt;port&gt;) ; le CLI docker sert seulement à OBSERVER (docker ps -a,
+ * docker inspect). Chaque test vérifie qu'aucun conteneur ne reste.
+ */
+@EnabledIf("enabled")
+class RealDockerIsolationTest {
+    static boolean enabled() {
+        return System.getProperty("learnai.runner.docker-url", "").startsWith("http");
+    }
+
+    private PythonRunner runner;
+
+    @BeforeEach
+    void setUp() {
+        RunnerProperties properties = RunnerProperties.defaults(System.getProperty("learnai.runner.docker-url"));
+        runner = new PythonRunner(properties, new HttpDockerEngine(properties, new ObjectMapper()), new ContainerJournal(""));
+    }
+
+    @AfterEach
+    void noContainerLeft() throws Exception {
+        assertThat(dockerPs()).as("docker ps -a : conteneurs learnai-run restants").isEmpty();
+    }
+
+    static String docker(String... args) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(List.of("docker"));
+        command.addAll(List.of(args));
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
+        return out.trim();
+    }
+
+    static List<String> dockerPs() throws Exception {
+        String out = docker("ps", "-a", "-q", "--filter", "label=" + ContainerSpec.LABEL);
+        return out.isEmpty() ? List.of() : List.of(out.split("\\s+"));
+    }
+
+    @Test
+    void printOkSucceeds() {
+        RunResult result = runner.run("print('ok')");
+        assertThat(result.status()).isEqualTo(RunStatus.OK);
+        assertThat(result.stdout()).isEqualTo("ok\n");
+    }
+
+    @Test
+    void fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA() throws Exception {
+        List<String> programs = List.of("print('ok')", "print('ok'", "1/0", "import sys; sys.exit(2)",
+                "print('x' * 70000)");
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        try {
+            List<Future<RunResult>> results = new ArrayList<>();
+            for (int i = 0; i < 50; i++) {
+                String code = programs.get(i % programs.size());
+                results.add(pool.submit(() -> runner.run(code)));
+            }
+            for (int i = 0; i < 50; i++) {
+                RunStatus expected = switch (i % programs.size()) {
+                    case 0 -> RunStatus.OK;
+                    case 1 -> RunStatus.SYNTAX_ERROR;
+                    case 2, 3 -> RunStatus.RUNTIME_ERROR;
+                    default -> RunStatus.OUTPUT_TRUNCATED;
+                };
+                assertThat(results.get(i).get().status()).as("run %d", i).isEqualTo(expected);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(dockerPs()).isEmpty();
+    }
+
+    @Test
+    void theRunningContainerHasEveryLimit() throws Exception {
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<RunResult> pending = pool.submit(() -> runner.run("import time\ntime.sleep(4)\nprint('done')"));
+            List<String> ids = List.of();
+            for (int i = 0; i < 100 && ids.isEmpty(); i++) {
+                Thread.sleep(50);
+                ids = dockerPs();
+            }
+            assertThat(ids).hasSize(1);
+            JsonNode c = new ObjectMapper().readTree(docker("inspect", ids.get(0))).get(0);
+            JsonNode host = c.get("HostConfig");
+            assertThat(host.get("NetworkMode").asText()).isEqualTo("none");
+            assertThat(host.get("ReadonlyRootfs").asBoolean()).isTrue();
+            assertThat(host.get("Tmpfs").get("/tmp").asText()).contains("size=64m");
+            assertThat(c.get("Config").get("User").asText()).isEqualTo("65534:65534");
+            assertThat(host.get("PidsLimit").asLong()).isEqualTo(64);
+            assertThat(host.get("Memory").asLong()).isEqualTo(256L * 1024 * 1024);
+            assertThat(host.get("MemorySwap").asLong()).isEqualTo(256L * 1024 * 1024);
+            assertThat(host.get("NanoCpus").asLong()).isEqualTo(500_000_000L);
+            assertThat(host.get("Privileged").asBoolean()).isFalse();
+            assertThat(pending.get().status()).isEqualTo(RunStatus.OK);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void aNetworkCallFails() {
+        RunResult result = runner.run("import urllib.request\nprint(urllib.request.urlopen('https://example.com', timeout=5).status)");
+        assertThat(result.status()).isEqualTo(RunStatus.RUNTIME_ERROR);
+        assertThat(result.stderr()).contains("URLError");
+        assertThat(result.stdout()).doesNotContain("200");
+    }
+
+    @Test
+    void aForkBombIsStopped() {
+        RunResult result = runner.run("import os\nwhile True:\n    os.fork()");
+        assertThat(result.status()).isIn(RunStatus.RUNTIME_ERROR, RunStatus.TIMEOUT);
+    }
+
+    @Test
+    void anInfiniteLoopIsKilledAfterTenSecondsWithTimeout() {
+        RunResult result = runner.run("while True:\n    pass");
+        assertThat(result.status()).isEqualTo(RunStatus.TIMEOUT);
+        assertThat(result.durationMs()).isBetween(10_000L, 20_000L);
+    }
+
+    @Test
+    void allocatingOneGigabyteGivesMemoryLimit() {
+        RunResult result = runner.run("data = bytearray(1024 ** 3)\nprint(len(data))");
+        assertThat(result.status()).isEqualTo(RunStatus.MEMORY_LIMIT);
+    }
+
+    @Test
+    void etcPasswdHoldsNoHostData() throws IOException {
+        RunResult result = runner.run("print(open('/etc/passwd').read())");
+        assertThat(result.status()).isEqualTo(RunStatus.OK);
+        assertThat(result.stdout()).contains("nobody");
+        Path host = Path.of("/etc/passwd");
+        if (Files.isReadable(host)) {
+            String user = System.getProperty("user.name");
+            if (!List.of("root", "nobody").contains(user)) {
+                assertThat(result.stdout()).doesNotContain(user + ":");
+            }
+        }
+    }
+
+    @Test
+    void theEnvironmentHoldsNoApplicationSecret() {
+        RunResult result = runner.run("import os\nfor k, v in sorted(os.environ.items()):\n    print(k + '=' + v)");
+        assertThat(result.status()).isEqualTo(RunStatus.OK);
+        assertThat(result.stdout().toUpperCase()).doesNotContain("MONGO").doesNotContain("JWT").doesNotContain("SPRING")
+                .doesNotContain("SECRET").doesNotContain("PASSWORD");
+    }
+
+    @Test
+    void numpyPandasAndScikitLearnAreAvailableOffline() {
+        RunResult result = runner.run("import numpy, pandas, sklearn\nprint(numpy.__version__, pandas.__version__, sklearn.__version__)");
+        assertThat(result.status()).isEqualTo(RunStatus.OK);
+        assertThat(result.stdout().trim()).isEqualTo("2.1.3 2.2.3 1.5.2");
+    }
+}

@@ -125,3 +125,17 @@ Certaines vérifications ne peuvent pas être faites par l'outillage du dépôt 
 
 Le nom inscrit pour une relecture humaine ne doit pas mentionner d'outil d'IA : les scripts refusent sinon l'inscription.
 
+### Suivi des trois relectures (traductions, glossaire, jeu CI)
+
+`python3 scripts/human-reviews.py` réunit en un seul tableau les trois relectures humaines outillées par `translation-review.py` et `ci-screenshots.py`, et donne pour chacune la prochaine commande à lancer :
+
+| Action | États possibles | Exemple de commande proposée |
+| --- | --- | --- |
+| `translations` (unités cours, roadmap, positionnement) | `not-started`, `in-progress`, `ready`, `done` | `translation-review.py sheet --pending`, puis `record --ready --kind human --sheet review-sheets/translations` |
+| `glossary` (`glossary:definitions`) | idem | `translation-review.py record glossary:definitions --kind human --sheet …` |
+| `ci-screenshots` (jeu `ci/charter/`) | idem | job e2e `update_screenshots`, `ci-screenshots.py fetch`, puis `review --sheet …` et commit |
+
+`ready` signifie que toutes les cases sont cochées et qu'il ne reste qu'à inscrire la relecture ; `done` que la relecture humaine est inscrite et à jour (pour le jeu CI, `ci-screenshots.py progress` affiche alors `reviewed` ; penser à committer `e2e/tests/__screenshots__/ci/`). Options : `--json`, `--sheets DIR`, `--ci-sheet FICHE`, `--strict` (code 1 s'il reste une relecture : utilisé par `./devpilot-verify.sh` quand `LEARNAI_RELEASE=1`). Le script ne modifie rien ; il est aussi affiché dans le résumé du passage de la CI.
+
+Pour remettre le travail à l'expert, `python3 scripts/human-reviews.py --prepare` écrit d'un coup tout ce qui peut être préparé sans lui : les fiches des traductions et du glossaire (`review-sheets/translations/`), la fiche du jeu CI s'il a déjà été importé (`review-sheets/ci-screenshots.md`), puis un dossier de relecture `review-sheets/human-reviews.md` (option `--handoff FICHIER`) qui donne, pour chaque action, son état, la prochaine commande et la procédure complète. Rien n'est inscrit dans les registres. Une fiche de la version actuelle déjà en partie cochée n'est jamais réécrite, ni par `--prepare`, ni par `translation-review.py sheet`, ni par `ci-screenshots.py sheet` (l'option `--force` de ces deux commandes la réécrit vierge) : l'expert peut relancer la préparation sans perdre ses coches. Une fiche périmée (contenu modifié depuis) est réécrite.
+

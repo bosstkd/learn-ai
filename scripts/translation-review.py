@@ -25,7 +25,9 @@ Commandes :
   check [--require-human]     code 1 si une unité livrée n'a pas d'entrée à jour (ou si une entrée ne correspond plus
                               à rien) ; avec --require-human (diffusion publique), aussi si une unité n'a pas été
                               relue par un humain ou si ses éléments n'ont pas tous été confirmés
-  sheet [<unité>...] [--out DOSSIER] [--pending]
+  sheet [<unité>...] [--out DOSSIER] [--pending] [--force]
+                              (story #174 : une fiche de la version actuelle déjà en partie cochée est GARDÉE,
+                              --force la réécrit)
                               fiche Markdown par unité pour l'expert (défaut review-sheets/translations/, ignoré par
                               git) : empreinte, les points à vérifier, CHAQUE terme technique annoté, CHAQUE liste
                               de réponses acceptées (français à côté de l'anglais), et la commande « record »
@@ -446,18 +448,33 @@ def cmd_record(root, args):
     return 0
 
 
+def keeps_sheet(text, sha):
+    """Story #174 (pur) : une fiche de la version ACTUELLE déjà en partie cochée n'est jamais réécrite par `sheet`
+    (le travail de l'expert serait perdu) ; une fiche périmée ou vierge peut l'être."""
+    if f"Translation fingerprint: {sha}" not in text:
+        return False
+    return any((m := ITEM.match(line.strip())) and m.group(1) in "xX" for line in text.splitlines())
+
+
 def cmd_sheet(root, args):
     out = Path(args.out) if args.out else default_sheets(root)
     out.mkdir(parents=True, exist_ok=True)
     register = load(root)
-    count = 0
+    count, kept = 0, []
     for unit, files in selected(root, args.units).items():
         st, entry = state(root, register, unit, files)
         if args.pending and st == "up-to-date" and human_complete(root, unit, entry):
             continue
-        (out / sheet_name(unit)).write_text(render_sheet(root, unit, files), encoding="utf-8")
+        path = out / sheet_name(unit)
+        if not args.force and path.is_file() and keeps_sheet(path.read_text(encoding="utf-8"),
+                                                             unit_sha256(root, files)):
+            kept.append(unit)
+            continue
+        path.write_text(render_sheet(root, unit, files), encoding="utf-8")
         count += 1
-    print(f"{count} sheet(s) written to {out}")
+    print(f"{count} sheet(s) written to {out}"
+          + (f"; {len(kept)} sheet(s) already being ticked kept (--force to rewrite): {', '.join(kept)}"
+             if kept else ""))
     return 0
 
 
@@ -480,6 +497,7 @@ def main(argv):
     sht.add_argument("units", nargs="*")
     sht.add_argument("--out")
     sht.add_argument("--pending", action="store_true")
+    sht.add_argument("--force", action="store_true")
     prg = sub.add_parser("progress")
     prg.add_argument("--sheets")
     prg.add_argument("--json", action="store_true")

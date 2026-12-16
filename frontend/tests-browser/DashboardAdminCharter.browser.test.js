@@ -129,8 +129,22 @@ function contentCourse() {
   }
 }
 
+// Story #249 : tests cachés de l'exercice (le second test n'a pas de libellé français : mention « sans français »).
+function hiddenTests() {
+  return {
+    courseId: 'vector-databases-and-approximate-nearest-neighbours', exerciseId: 'nearest-neighbours', title: 'Find the nearest neighbours',
+    tests: ['returns the closest vector', 'handles an empty index'],
+    hiddenTests: [
+      { name: 'ties_are_broken_by_insertion_order_for_identical_distances', labelEn: 'Ties are broken by insertion order', labelFr: 'Les égalités sont départagées par ordre d’insertion', code: `def test_ties_are_broken_by_insertion_order_for_identical_distances():\n    assert nearest([[0, 0], [0, 0]], [0, 0]) == 0, ${JSON.stringify(LONG_CODE)}\n` },
+      { name: 'empty', labelEn: 'An empty index returns None', labelFr: null, code: 'def test_empty():\n    assert nearest([], [1]) is None\n' }
+    ],
+    fingerprint: 'f', maxHiddenTests: 30, maxCodeLength: 20000, updatedAt: null, updatedBy: null
+  }
+}
+
 function api(url, options = {}) {
   const path = String(url)
+  if (path.includes('/admin/exercises/')) return jsonResponse(200, hiddenTests())
   if (path.includes('/api/dashboard')) return jsonResponse(200, dashboard())
   if (path.includes('/admin/courses/preview')) {
     return jsonResponse(200, { sections: [{ order: 1, title: `Choosing an approximate nearest neighbour index for ${LONG_CODE}`, markdown: `Text with \`${LONG_CODE}\`.`, wordCount: 3, readingMinutes: 1, keyTakeaways: ['One.', 'Two.', 'Three.'] }], readingMinutes: 1, practiceMinutes: 0, lessonSummary: [] })
@@ -167,6 +181,16 @@ const SCREENS = {
       await vi.waitFor(() => expect(root.querySelector('[data-test="course-preview"]')).not.toBeNull(), { timeout: 10000 })
       await click(root, 'course-preview')
       await vi.waitFor(() => expect(root.querySelector('[data-test="course-preview-section-1"]')).not.toBeNull(), { timeout: 10000 })
+    }
+  },
+  // Story #249 : section « Tests cachés » de l'éditeur de cours, ouverte avec deux tests.
+  adminHiddenTests: {
+    path: '/admin/content', admin: true, ready: '[data-test="content-structure"]',
+    prepare: async (root) => {
+      await click(root, 'content-edit-vector-databases-and-approximate-nearest-neighbours')
+      await vi.waitFor(() => expect(root.querySelector('[data-test="hidden-tests-load"]')).not.toBeNull(), { timeout: 10000 })
+      await click(root, 'hidden-tests-load')
+      await vi.waitFor(() => expect(root.querySelector('[data-test="hidden-test-1-code"]')).not.toBeNull(), { timeout: 10000 })
     }
   }
 }
@@ -286,6 +310,19 @@ describe.each(THEMES)('screens of story #152 in the %s theme', (theme) => {
     expect(contrast(getComputedStyle(active).backgroundColor, card)).toBeGreaterThanOrEqual(3)
     expect(contrast(getComputedStyle(active.querySelector('svg')).color, getComputedStyle(active).backgroundColor)).toBeGreaterThanOrEqual(3)
     expect(contrast(getComputedStyle(idle).borderTopColor, card)).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe.each(THEMES)('hidden tests of an exercise in the %s theme (story #249)', (theme) => {
+  it('the code field uses the monospaced font of the charter and stays readable', async () => {
+    const root = await open('adminHiddenTests', { theme })
+    const code = root.querySelector('[data-test="hidden-test-0-code"]')
+    const mono = getComputedStyle(document.documentElement).getPropertyValue('--font-family-mono').trim()
+    expect(mono).not.toBe('')
+    expect(getComputedStyle(code).fontFamily.replace(/[\s'"]/g, '')).toBe(mono.replace(/[\s'"]/g, ''))
+    expect(getComputedStyle(root.querySelector('[data-test="hidden-test-0-name"]')).fontFamily.replace(/[\s'"]/g, '')).toBe(mono.replace(/[\s'"]/g, ''))
+    expect(contrast(getComputedStyle(code).color, backgroundBehind(code))).toBeGreaterThanOrEqual(AA_TEXT)
+    expect(root.querySelector('[data-test="hidden-test-1-label-fr-missing"]')).not.toBeNull()
   })
 })
 

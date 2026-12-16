@@ -66,14 +66,14 @@ describe('prose-markdown : bibliothèque autonome', () => {
     const root = withoutComments(read('pom.xml'))
     assert.match(root, /<packaging>pom<\/packaging>/)
     const modules = [...root.matchAll(/<module>([^<]+)<\/module>/g)].map((m) => m[1])
-    assert.deepEqual(modules, ['prose-markdown', 'backend', 'content-check'])
+    assert.deepEqual(modules, ['prose-markdown', 'backend', 'content-check', 'runner-service'])
     assert.doesNotMatch(root, /<parent>/, 'simple agrégateur : chaque projet garde son parent')
     for (const consumer of ['backend/pom.xml', 'content-check/pom.xml']) {
       assert.doesNotMatch(withoutComments(read(consumer)), /<parent>\s*<groupId>com\.learnai/)
     }
     const verify = read('devpilot-verify.sh')
     assert.doesNotMatch(verify, /^[^#\n]*mvn[^\n]*install/m)
-    assert.match(verify, /\(cd "\$ROOT" && mvn -B -q -pl prose-markdown,backend verify\)/)
+    assert.match(verify, /\(cd "\$ROOT" && mvn -B -q -pl prose-markdown,backend,runner-service verify\)/)
     assert.match(verify, /\(cd "\$ROOT" && mvn -B -q -pl content-check -am verify\)/)
     const ci = read('.github/workflows/ci.yml')
     assert.doesNotMatch(ci, /mvn -B install/)

@@ -8,7 +8,9 @@ IMPORTE cet artefact de façon contrôlée, pour qu'un humain le relise puis le 
   check [--strict]            état du jeu CI comparé au jeu local (mêmes écrans/langues/tailles) : captures
                               manquantes NOMMÉES par écran (story #144), puis relecture humaine ; incomplet ou
                               non relu = avertissement (devpilot-verify), code 1 avec --strict
-  sheet [--out FICHIER]       fiche de relecture Markdown (défaut review-sheets/ci-screenshots.md, ignoré par git) :
+  sheet [--out FICHIER] [--force]
+                              fiche de relecture Markdown (défaut review-sheets/ci-screenshots.md, ignoré par git) :
+                              (story #174 : fiche du jeu actuel déjà en partie cochée GARDÉE, --force la réécrit)
                               une case par capture du jeu CI, avec son empreinte et la capture locale à comparer
   review --sheet FICHE --reviewer NOM [--notes TEXTE] [--date AAAA-MM-JJ]
                               inscrit la relecture HUMAINE du jeu CI actuel dans `ci/review.json` : fiche de CETTE
@@ -16,7 +18,9 @@ IMPORTE cet artefact de façon contrôlée, pour qu'un humain le relise puis le 
                               d'IA ; une capture réimportée ensuite redevient « à relire »
   progress [--sheet FICHE] [--json]
                               story #162 : avancement de la relecture d'après la fiche en cours de remplissage :
-                              cases cochées / total par écran, fiche périmée ou absente ; « ready » = review possible
+                              cases cochées / total par écran, fiche périmée ou absente ; « ready » = review possible ;
+                              story #164 : « reviewed » = registre de relecture à jour pour tout le jeu (no-set |
+                              no-sheet | stale | in-progress | ready | reviewed)
   import --zip FICHIER [--sheet-out FICHE]
                               importe l'artefact téléchargé à la main (page du passage GitHub Actions)
   fetch [--run-id N]          télécharge le dernier artefact (ou celui du passage N) par l'API GitHub : jeton dans
@@ -234,10 +238,21 @@ def default_sheet_path(screenshots):
     return os.path.join(os.path.dirname(os.path.abspath(screenshots)), 'review-sheets', 'ci-screenshots.md')
 
 
-def write_sheet(root, out):
+def keeps_sheet(text, current):
+    """Story #174 (pur) : fiche du jeu ACTUEL déjà en partie cochée => jamais réécrite (travail de l'expert)."""
+    progress = sheet_progress(text, current)
+    return progress['state'] != 'stale' and progress['ticked'] > 0
+
+
+def write_sheet(root, out, force=False):
     expected, present, missing, extra, rendering = status(root)
     if missing or extra or not rendering or not present:
         raise Refused("jeu CI incomplet : importer d'abord l'artefact (fetch ou import --zip)")
+    if not force and os.path.isfile(out):
+        with open(out, encoding='utf-8') as f:
+            if keeps_sheet(f.read(), fingerprints(root)):
+                print(f'ci-screenshots: fiche en cours de remplissage gardée : {out} (--force pour la réécrire)')
+                return
     text = render_sheet(fingerprints(root), sha256_file(os.path.join(ci_dir(root), 'rendering.json')))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'w', encoding='utf-8') as f:
@@ -249,6 +264,9 @@ def show_progress(root, sheet, as_json):
     expected, present, missing, extra, rendering = status(root)
     if missing or extra or not rendering or not present:
         result = {'state': 'no-set', 'ticked': 0, 'total': len(expected), 'screens': {}, 'stale': []}
+    elif not unreviewed(fingerprints(root), read_review(root)):
+        # Story #164 : registre de relecture à jour pour CHAQUE capture => plus rien à faire (à committer).
+        result = {'state': 'reviewed', 'ticked': len(present), 'total': len(present), 'screens': {}, 'stale': []}
     elif not os.path.isfile(sheet):
         result = {'state': 'no-sheet', 'ticked': 0, 'total': len(present), 'screens': {}, 'stale': []}
     else:
@@ -463,6 +481,7 @@ def main(argv=None):
         p.add_argument('--sheet-out')
     sht = sub.add_parser('sheet')
     sht.add_argument('--out')
+    sht.add_argument('--force', action='store_true')
     prg = sub.add_parser('progress')
     prg.add_argument('--sheet')
     prg.add_argument('--json', action='store_true')
@@ -482,7 +501,7 @@ def main(argv=None):
         if args.command == 'check':
             return check_set(root, args.strict, args.spec)
         if args.command == 'sheet':
-            write_sheet(root, args.out)
+            write_sheet(root, args.out, args.force)
             return 0
         if args.command == 'progress':
             return show_progress(root, args.sheet, args.json)

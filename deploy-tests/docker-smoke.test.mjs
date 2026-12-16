@@ -89,7 +89,7 @@ function run(env = {}) {
     const result = spawnSync('bash', [SCRIPT], {
       encoding: 'utf8',
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_LOG: log, SMOKE_HTTP_PORT: '', SMOKE_HTTPS_PORT: '',
-        SMOKE_SANDBOX: '0', SMOKE_SANDBOX_REPORT: join(dir, 'sandbox-smoke-report.jsonl'), ...env }
+        SMOKE_SANDBOX: '0', SMOKE_RUNNER: '0', SMOKE_SANDBOX_REPORT: join(dir, 'sandbox-smoke-report.jsonl'), ...env }
     })
     const reportFile = join(dir, 'sandbox-smoke-report.jsonl')
     const report = existsSync(reportFile) ? readFileSync(reportFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []

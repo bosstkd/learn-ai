@@ -12,6 +12,9 @@
 #   3a'. (story #156) bac à sable des exercices de code RÉELLEMENT lancé : scripts/sandbox-smoke-checks.sh (serveur
 #       sous l'uid 1001, Landlock exigé en recette, travail déposé par le backend exécuté, file inaccessible au code
 #       de l'apprenant), aussi pour la pile DevPilot (isolation signalée) ; SMOKE_SANDBOX=0 pour sauter ;
+#   3a''. (story #248) moteur d'exécution Python : santé verte et print('ok') exécuté dans un conteneur jetable
+#       (scripts/python-runner-smoke.sh, depuis le conteneur runner) ; santé seule sur la pile DevPilot (pas de
+#       socket Docker) ; SMOKE_RUNNER=0 pour sauter ;
 #   3b. image du service acme (profil compose « acme ») construite et certbot exécutable ;
 #   4. (SMOKE_DEVPILOT=1, défaut) même chose pour docker-compose.devpilot.yml (HTTP, préfixe /test/learn-ai/,
 #      aucun port publié : contrôles depuis le conteneur web) ;
@@ -36,6 +39,8 @@ DEVPILOT="${SMOKE_DEVPILOT:-1}"
 KEEP="${SMOKE_KEEP:-0}"
 WAIT_TIMEOUT="${SMOKE_WAIT_TIMEOUT:-300}"
 SANDBOX="${SMOKE_SANDBOX:-1}"
+# Story #248 : service d'exécution Python (santé + print('ok') en recette, santé seule sur la pile DevPilot sans socket).
+RUNNER="${SMOKE_RUNNER:-1}"
 SANDBOX_REPORT="${SMOKE_SANDBOX_REPORT:-$ROOT/sandbox-smoke-report.jsonl}"
 # Story #161 : recette sous gVisor (SANDBOX_RUNTIME=runsc, CODE_SANDBOX_ISOLATION=kernel) => Landlock OU gVisor.
 RECETTE_ISOLATION=landlock
@@ -91,6 +96,13 @@ sandbox_checks() { # sandbox_checks <projet> <fichier> <libellé> <isolation att
     bash "$ROOT/scripts/sandbox-smoke-checks.sh" || fail "$3 : bac à sable (scripts/sandbox-smoke-checks.sh)"
 }
 
+# Story #248 : moteur d'exécution Python (contrôles communs avec deploy-tests/python-runner.test.mjs).
+runner_checks() { # runner_checks <projet> <fichier> <libellé> <docker attendu 1|0>
+  [ "$RUNNER" = "1" ] || { log "moteur d'exécution Python : contrôles sautés (SMOKE_RUNNER=0)"; return 0; }
+  RUNNER_EXEC="docker compose -p $1 -f $ROOT/$2 exec -T runner" RUNNER_SMOKE_LABEL="$3" RUNNER_EXPECT_DOCKER="$4" \
+    bash "$ROOT/scripts/python-runner-smoke.sh" || fail "$3 : moteur d'exécution Python (scripts/python-runner-smoke.sh)"
+}
+
 up() { # up <projet> <fichier>
   STARTED+=("$1|$2")
   log "construction et démarrage de $2 (projet $1)"
@@ -142,6 +154,7 @@ SMOKE_HTTPS_BASE="$BASE" SMOKE_HTTP_BASE="http://localhost:$HTTP_PORT" SMOKE_LAB
   bash "$ROOT/scripts/smoke-checks.sh" || fail "recette : contrôles HTTP (scripts/smoke-checks.sh)"
 
 sandbox_checks "$PROJECT" docker-compose.yml "recette sandbox" "${SMOKE_SANDBOX_ISOLATION:-$RECETTE_ISOLATION}"
+runner_checks "$PROJECT" docker-compose.yml "recette runner" 1
 
 # --- Service acme (profil) : image construite, certbot présent (aucune demande réelle de certificat) ---------
 compose "$PROJECT" docker-compose.yml --profile acme build acme || fail "image acme : construction en échec"
@@ -161,6 +174,7 @@ if [ "$DEVPILOT" = "1" ]; then
     || fail "devpilot : l'interface n'est pas construite pour le préfixe /test/learn-ai/"
   log "OK  devpilot : interface servie sous le préfixe /test/learn-ai/"
   sandbox_checks "$PROJECT-devpilot" docker-compose.devpilot.yml "devpilot sandbox" "${SMOKE_SANDBOX_ISOLATION:-any}"
+  runner_checks "$PROJECT-devpilot" docker-compose.devpilot.yml "devpilot runner" 0
 fi
 
 log "tous les contrôles de démarrage sont passés"

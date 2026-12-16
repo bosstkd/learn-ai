@@ -225,6 +225,54 @@
     "message" : "Your previous run is not finished yet.",
     "params" : [ ]
   }, {
+    "code" : "EXERCISE_HIDDEN_TESTS_INVALID",
+    "message" : "Invalid hidden tests.",
+    "params" : [ ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TESTS_TOO_MANY",
+    "message" : "An exercise has at most {max} hidden tests.",
+    "params" : [ "max" ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TESTS_STALE",
+    "message" : "The hidden tests have changed since they were loaded, please reload them.",
+    "params" : [ ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_NAME_REQUIRED",
+    "message" : "Enter the technical name of the test.",
+    "params" : [ ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_NAME_INVALID",
+    "message" : "Use lower-case letters, digits and underscores, starting with a letter ({max} characters at most).",
+    "params" : [ "max" ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_NAME_DUPLICATE",
+    "message" : "Another hidden test already has this name.",
+    "params" : [ ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_LABEL_REQUIRED",
+    "message" : "Enter the English label of the test.",
+    "params" : [ ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_LABEL_TOO_LONG",
+    "message" : "Enter at most {max} characters.",
+    "params" : [ "max" ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_CODE_REQUIRED",
+    "message" : "Enter the Python code of the test.",
+    "params" : [ ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_CODE_TOO_LONG",
+    "message" : "The code is too long ({max} characters at most).",
+    "params" : [ "max" ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_CODE_NOT_A_TEST",
+    "message" : "The code must define a function test_... that uses assert.",
+    "params" : [ ]
+  }, {
+    "code" : "EXERCISE_HIDDEN_TEST_CODE_DUPLICATE",
+    "message" : "Another hidden test already has exactly this code.",
+    "params" : [ ]
+  }, {
     "code" : "CODE_SANDBOX_UNAVAILABLE",
     "message" : "Code cannot be run right now. Please try again later.",
     "params" : [ ]
