@@ -7,6 +7,11 @@
   (POST /api/exercises/{id}/run), sans notation ; sorties dans CodeConsole (stdout / stderr). Désactivé pendant
   l'exécution (indicateur de chargement, un double clic n'envoie qu'une requête) ; code vide ou > 20 Ko refusé sans
   appel ; service arrêté = message dans la console, énoncé / éditeur / boutons Copier restent utilisables.
+  Story #251 : bouton « Validate » (`code-exercise-validate`) SEULEMENT si l'exercice a des tests cachés
+  (`exercise.validation.available`) : POST /api/exercises/{id}/validate, résultat test par test
+  (ExerciseValidationResults) ; la réussite est enregistrée par le SERVEUR seul. Service d'exécution indisponible
+  (état du GET ou 503) => bouton désactivé + message (`code-exercise-validate-unavailable`, « Check again ») ;
+  énoncé lisible, réussite déjà acquise affichée (`code-exercise-validated`).
 -->
 <template>
   <section class="code-exercise" data-test="code-exercise" :aria-labelledby="headingId">
@@ -64,10 +69,37 @@
             <span v-if="executing" class="code-console-spinner" aria-hidden="true" data-test="code-exercise-execute-spinner" />
             {{ executing ? t('exercise.executing') : t('exercise.execute') }}
           </UiButton>
-          <UiButton variant="secondary" :disabled="running || executing" data-test="code-exercise-reset" @click="reset">{{ t('exercise.reset') }}</UiButton>
+          <UiButton
+            v-if="hasValidation(exercise)"
+            class="code-exercise-validate"
+            :disabled="validateDisabled"
+            :aria-busy="validating ? 'true' : 'false'"
+            :aria-describedby="validateHintId"
+            data-test="code-exercise-validate"
+            @click="validateCode"
+          >
+            <span v-if="validating" class="code-console-spinner" aria-hidden="true" data-test="code-exercise-validate-spinner" />
+            {{ validating ? t('exercise.validating') : t('exercise.validate') }}
+          </UiButton>
+          <UiButton variant="secondary" :disabled="running || executing || validating" data-test="code-exercise-reset" @click="reset">{{ t('exercise.reset') }}</UiButton>
         </div>
         <p class="hint" data-test="code-exercise-execute-hint">{{ t('exercise.executeHint') }}</p>
+        <p v-if="hasValidation(exercise)" :id="validateHintId" class="hint" data-test="code-exercise-validate-hint">{{ t('exercise.validateHint', { count: exercise.validation.testCount }) }}</p>
       </form>
+
+      <template v-if="hasValidation(exercise)">
+        <p v-if="exercise.validation.passedAt" class="exercise-validation-done" data-test="code-exercise-validated">
+          <CorrectionMark :correct="true">{{ t('exercise.validation.validatedOn', { date: formatDate(exercise.validation.passedAt, 'day') }) }}</CorrectionMark>
+        </p>
+        <UiAlert v-if="exercise.validation.runnerAvailable === false" tone="warning">
+          <span data-test="code-exercise-validate-unavailable">{{ t('exercise.validation.unavailable') }}</span>
+          <template #actions>
+            <UiButton variant="secondary" :disabled="rechecking" data-test="code-exercise-validate-recheck" @click="recheck">{{ t('exercise.validation.recheck') }}</UiButton>
+          </template>
+        </UiAlert>
+        <UiAlert v-if="validateError" tone="error"><span data-test="code-exercise-validate-error">{{ validateError }}</span></UiAlert>
+        <ExerciseValidationResults v-if="validation" :result="validation" :course-id="courseId" :localization="validation.localization ?? null" />
+      </template>
 
       <CodeConsole :result="runOutput" :failure="runFailure" :running="executing" />
 
@@ -101,12 +133,15 @@
 import { useActivityStudyTime } from '../composables/useActivityStudyTime'
 import { computed, onMounted, ref, useId } from 'vue'
 import * as api from '../services/api'
-import { codeText, t } from '../i18n'
+import { codeText, formatDate, t } from '../i18n'
 import { MAX_RUN_CODE_BYTES, runCodeProblem } from '../codeConsole'
+import { hasValidation, validateDisabledReason } from '../exerciseValidation'
 import '../examMessages'
 import { contentLang, watchContentLanguage } from '../contentLanguage'
 import CodeConsole from './CodeConsole.vue'
 import CodeEditor from './CodeEditor.vue'
+import CorrectionMark from './CorrectionMark.vue'
+import ExerciseValidationResults from './ExerciseValidationResults.vue'
 import ContentFallbackNotice from './ContentFallbackNotice.vue'
 import MarkdownContent from './MarkdownContent.vue'
 import UiAlert from './ui/UiAlert.vue'
@@ -129,6 +164,16 @@ const result = ref(null)
 const executing = ref(false)
 const runOutput = ref(null)
 const runFailure = ref(null)
+
+// Story #251 : bouton « Validate » (tests cachés) et son résultat.
+const validating = ref(false)
+const validation = ref(null)
+const validateError = ref('')
+const rechecking = ref(false)
+const validateHintId = `code-exercise-validate-hint-${useId()}`
+const validateDisabled = computed(() => validateDisabledReason(exercise.value, {
+  validating: validating.value, executing: executing.value, running: running.value,
+}) !== null)
 
 const titleField = computed(() => `exercise:${props.courseId}.title`)
 const promptField = computed(() => `exercise:${props.courseId}.prompt`)
@@ -201,6 +246,52 @@ async function execute() {
   }
 }
 
+/** Story #251 : fait passer le code aux tests cachés ; un 2e clic pendant la validation est ignoré. */
+async function validateCode() {
+  if (validateDisabled.value) return
+  codeError.value = ''
+  validateError.value = ''
+  const problem = runCodeProblem(code.value)
+  if (problem === 'empty') {
+    codeError.value = t('exercise.codeRequired')
+    return
+  }
+  if (problem === 'tooLarge') {
+    codeError.value = codeText('errors', 'CODE_RUN_CODE_TOO_LARGE', { max: MAX_RUN_CODE_BYTES / 1000 })
+    return
+  }
+  validating.value = true
+  try {
+    const outcome = await api.validateExerciseCode(exercise.value.exerciseId, code.value)
+    validation.value = outcome
+    exercise.value = {
+      ...exercise.value,
+      validation: { ...exercise.value.validation, runnerAvailable: true, passedAt: outcome.exercisePassedAt ?? exercise.value.validation.passedAt },
+    }
+  } catch (e) {
+    if (e.status === 401) return
+    if (e.fieldErrors?.code) {
+      codeError.value = e.fieldErrors.code
+    } else if (e.code === 'CODE_RUNNER_UNAVAILABLE') {
+      exercise.value = { ...exercise.value, validation: { ...exercise.value.validation, runnerAvailable: false } }
+    } else {
+      validateError.value = e.message
+    }
+  } finally {
+    validating.value = false
+  }
+}
+
+/** Story #251 : relit l'état du service d'exécution (le code en cours est gardé). */
+async function recheck() {
+  rechecking.value = true
+  try {
+    await load(true)
+  } finally {
+    rechecking.value = false
+  }
+}
+
 function reset() {
   code.value = exercise.value?.starterCode ?? ''
   result.value = null
@@ -208,6 +299,8 @@ function reset() {
   runError.value = ''
   runOutput.value = null
   runFailure.value = null
+  validation.value = null
+  validateError.value = ''
 }
 
 function outcome(i) {

@@ -38,16 +38,16 @@ function verificationToken(email) {
 }
 
 /** Compte actif créé par l'API (inscription avec preuve de travail puis vérification de l'email). */
-export async function registerAccount(request) {
+export async function registerAccount(request, { email: fixedEmail = null, password = PASSWORD } = {}) {
   // Longueur FIXE (aléa sur 6 chiffres) : l'email s'affiche dans la barre du haut, masquée dans les captures ;
   // une longueur variable la faisait passer sur 1 ou 2 lignes et décalait toute la capture de référence.
-  const email = `e2e-${Date.now()}-${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}@example.com`
+  const email = fixedEmail ?? `e2e-${Date.now()}-${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}@example.com`
   // Jeton CSRF exigé sur toute requête POST : cookie XSRF-TOKEN (conservé par le contexte) + en-tête X-XSRF-TOKEN.
   const csrf = await (await request.get('api/auth/csrf')).json()
   const headers = { [csrf.headerName]: csrf.token }
   const { challenge, difficulty } = await (await request.get('api/auth/register-challenge')).json()
   const proof = { challenge, nonce: solve(challenge, difficulty) }
-  const register = await request.post('api/auth/register', { data: { email, password: PASSWORD, proof }, headers })
+  const register = await request.post('api/auth/register', { data: { email, password, proof }, headers })
   expect(register.status()).toBe(201)
   const verify = await request.post('api/auth/verify-email', { data: { token: verificationToken(email) }, headers })
   expect(verify.ok()).toBeTruthy()

@@ -35,7 +35,7 @@ d'exécution Python », ou poste avec Docker) ; les autres tournent dans `devpil
 | Proxy du socket : seulement create, start, wait, logs, delete ; exec, volume, privileged refusés | `docker-proxy/tests/test_proxy.py` (faux moteur Docker ; vrai moteur avec `DOCKER_PROXY_REAL_URL`) |
 | Ni le backend ni Nginx n'ont le socket ; service joignable seulement sur le réseau interne | `deploy-tests/python-runner.test.mjs` |
 | 4 exécutions simultanées au plus, attente 5 s puis RUNNER_BUSY | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java`, `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` |
-| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.0.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.1.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
 | Déploiement via docker-compose, santé verte, print('ok') réussit | `deploy-tests/python-runner.test.mjs` (`scripts/python-runner-smoke.sh` contre un faux service), `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` ; Docker réel : `scripts/docker-smoke-test.sh` (SMOKE_RUNNER) |
 | Bouton « Run » (#250) : Appel du service, stdout/stderr séparés, Unicode, erreur Python (type, ligne, message) | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java`, `frontend/tests/CodeConsole.test.js` |
 | Bouton « Run » (#250) : Délai client 15 s, service arrêté ou réponse illisible => indisponible, UTF-8 | `backend/src/test/java/com/learnai/exercise/HttpPythonRunClientTest.java` |
@@ -50,10 +50,26 @@ Le bouton **Run** de l'exercice appelle `POST /api/exercises/{id}/run`, qui tran
 d'exécution (sans notation) ; la console de `CodeExercise.vue` (`CodeConsole.vue`) montre stdout et stderr séparés.
 Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#250) »).
 
+## Bouton « Validate » : tests cachés et réussite enregistrée (story #251)
+
+| Exigence | Test(s) |
+| --- | --- |
+| Harnais : jeton lu sur l'entrée standard avant le code, une seule ligne signée, rien de secret (code, valeurs attendues) | `python-runner/tests/test_validate.py` |
+| Harnais : faux succès imprimé, sortie anticipée, tentative d'atteindre le jeton, builtins modifiés => aucun succès | `python-runner/tests/test_validate.py` |
+| Harnais : délai par test et global, mémoire, syntaxe, exception au chargement | `python-runner/tests/test_validate.py` |
+| Ligne de résultat : jeton exact, une seule ligne, statuts connus, bon nombre | `backend/src/test/java/com/learnai/exercise/ValidationReportTest.java` |
+| Proxy : `attach` limité à l'entrée standard, seul point d'entrée de validation admis, pas de TTY | `docker-proxy/tests/test_proxy.py` |
+| Service : `POST /api/validations`, conteneur attaché avant `start`, jeton sur l'entrée standard | `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java`, `runner-service/src/test/java/com/learnai/runner/ContainerSpecTest.java`, `runner-service/src/test/java/com/learnai/runner/HttpDockerEngineTest.java` ; Docker réel : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Réussite enregistrée une fois, tableau de bord et déblocage ; libellés FR avec repli anglais ; faux succès et succès forgé côté client refusés ; erreurs et service indisponible sans changer la progression ; quota partagé | `backend/src/test/java/com/learnai/exercise/ExerciseValidationIntegrationTest.java` |
+| Interface : bouton absent sans test caché, résultats icône + texte, FR/EN, désactivé si service indisponible, 429, double clic | `frontend/tests/ExerciseValidation.test.js` |
+| Navigateur réel 1280 et 390 px : réussite (clair, sombre) avec progression, partielle, faux succès refusé, service coupé | `e2e/tests/exercise-validate.spec.mjs` (pile locale : `e2e/fake-runner.py`) |
+
 ## Ce que le moteur ne fait pas encore
 
-- L'exercice NOTÉ (« Run the tests ») passe toujours par le bac à sable `sandbox` (#61) : la notation par tests dans
-  le conteneur jetable est une story suivante ; seul le bouton « Run » (sans notation) utilise `runner-service`.
+- L'exercice NOTÉ par ses tests VISIBLES (« Run the tests ») passe toujours par le bac à sable `sandbox` (#61) ; les
+  boutons « Run » (#250) et « Validate » (#251, tests cachés) utilisent `runner-service`.
+- Le harnais de validation tourne dans le même interpréteur que le code de l'apprenant : son crochet d'audit rend le
+  jeton inaccessible aux moyens connus, sans être une frontière absolue (la frontière est le conteneur jetable).
 - L'environnement de test DevPilot n'autorise aucun montage de l'hôte : le proxy n'y a pas le socket Docker, le
   service y est sain mais une exécution répond RUNNER_UNAVAILABLE. Les exécutions réelles se vérifient en recette
   (`docker-compose.yml`) et par `scripts/python-runner-isolation-tests.sh`.

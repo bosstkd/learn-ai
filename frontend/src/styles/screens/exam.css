@@ -91,3 +91,23 @@
 .code-console-output:focus-visible { outline: var(--border-width-medium) solid transparent; box-shadow: var(--focus-ring); }
 .code-console-output--stderr { border-left: var(--border-width-thick) solid var(--color-error); }
 .code-console-truncated { margin: var(--space-2) 0 0; color: var(--color-warning-strong); font-weight: var(--font-weight-semibold); }
+/* Story #251 : résultat de « Validate » test par test (charte v2 #151 : icône + texte, liseré PLEIN si réussi,
+   POINTILLÉ si échoué ; couleurs = jetons, clair et sombre). */
+.exercise-validation {
+  padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); border-radius: var(--radius-sm);
+  border-left: var(--border-width-thick) solid var(--color-success); background: var(--color-success-soft); color: var(--color-text);
+}
+.exercise-validation--failed { border-left-style: dashed; border-color: var(--color-error); background: var(--color-error-soft); }
+.exercise-validation p { margin: 0 0 var(--space-2); }
+.exercise-validation-summary { font-weight: var(--font-weight-semibold); }
+.exercise-validation-tests { margin: 0 0 var(--space-2); padding-left: var(--space-5); }
+.exercise-validation-test {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface);
+  border: var(--border-width-thin) solid var(--color-success);
+}
+.exercise-validation-test--failed { border-style: dashed; border-color: var(--color-error); }
+.exercise-validation-test-label { overflow-wrap: anywhere; }
+.exercise-validation-test-error { flex-basis: 100%; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.exercise-validation-recorded { font-weight: var(--font-weight-semibold); }
+.exercise-validation-done { margin: 0 0 var(--space-3); }

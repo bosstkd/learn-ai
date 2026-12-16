@@ -49,6 +49,15 @@ public class CourseProgress {
 
     private Integer lastSectionBlockOffset;
 
+    /**
+     * Story #251 : réussite de l'exercice de code (tous ses tests cachés passés), écrite UNE fois par le serveur
+     * ({@link ProgressService#recordExercisePassed}) ; null tant qu'il n'est pas réussi.
+     */
+    private Instant exercisePassedAt;
+
+    /** Story #251 : identifiant de l'exercice réussi (fichier d'exercice). */
+    private String exercisePassedId;
+
     protected CourseProgress() {
     }
 
@@ -77,6 +86,14 @@ public class CourseProgress {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getExercisePassedAt() {
+        return exercisePassedAt;
+    }
+
+    public String getExercisePassedId() {
+        return exercisePassedId;
     }
 
     public Integer getLastSection() {

@@ -72,6 +72,42 @@ class RunControllerTest {
     }
 
     @Test
+    void storyTwoFiftyOneAValidationGivesTheTokenOnStdinAndTheTestsInThePayload() throws Exception {
+        String token = "ab".repeat(32);
+        engine.behaviour = payload -> FakeDockerEngine.Outcome.exit(0, "@@learnai-validation@@ " + token + " {}\n", "");
+        mvc.perform(post("/api/validations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"def f(): pass\",\"tests\":[\"def test_a():\\n    assert f() is None\"],"
+                                + "\"token\":\"" + token + "\",\"testTimeoutMs\":1500}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OK"))
+                .andExpect(jsonPath("$.stdout").value("@@learnai-validation@@ " + token + " {}\n"));
+        assertThat(engine.stdin.values()).hasSize(1);
+        assertThat(new String(engine.stdin.values().iterator().next())).isEqualTo(token + "\n");
+        java.util.Map<String, Object> body = engine.bodies.values().stream()
+                .filter(b -> b.containsKey("Entrypoint")).findFirst().orElseThrow();
+        String payload = ((java.util.List<?>) body.get("Cmd")).get(0).toString();
+        assertThat(payload).contains("\"tests\":[\"def test_a()").contains("\"testTimeoutMs\":1500")
+                .contains("\"deadlineMs\":9300").doesNotContain(token);
+        assertThat(engine.calls).containsSubsequence("create", "attach", "start", "wait", "logs", "delete");
+        assertThat(engine.containers).isEmpty();
+    }
+
+    @Test
+    void storyTwoFiftyOneAnInvalidValidationIsRefusedWithoutStartingAnything() throws Exception {
+        int before = engine.calls.size();
+        String token = "ab".repeat(32);
+        for (String content : new String[] {
+                "{\"code\":\"x\",\"tests\":[],\"token\":\"" + token + "\"}",
+                "{\"code\":\"x\",\"tests\":[\"t\"],\"token\":\"short\"}",
+                "{\"code\":\"x\",\"tests\":[\"t\"],\"token\":\"" + token.toUpperCase() + "\"}",
+                "{\"tests\":[\"t\"],\"token\":\"" + token + "\"}"}) {
+            mvc.perform(post("/api/validations").contentType(MediaType.APPLICATION_JSON).content(content))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value("INVALID_CODE"));
+        }
+        assertThat(engine.calls).hasSize(before);
+    }
+
+    @Test
     void anUnreachableEngineAnswers503RunnerUnavailable() throws Exception {
         engine.failOn = "create";
         mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"print(1)\"}"))
@@ -84,7 +120,7 @@ class RunControllerTest {
         mvc.perform(get("/api/health")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.docker").value("UP"))
-                .andExpect(jsonPath("$.image").value("learnai-python-runner:1.0.0"))
+                .andExpect(jsonPath("$.image").value("learnai-python-runner:1.1.0"))
                 .andExpect(jsonPath("$.maxConcurrent").value(4));
         engine.available = false;
         mvc.perform(get("/api/health")).andExpect(status().isOk()).andExpect(jsonPath("$.docker").value("UNAVAILABLE"));

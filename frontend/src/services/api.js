@@ -482,6 +482,15 @@ export function runExerciseCode(exerciseId, code) {
 }
 
 /**
+ * Story #251 : fait passer le code aux tests CACHÉS de l'exercice : {exerciseId, courseId, status, passedTests, total,
+ * tests[{index, label, passed, error}], recorded, exercisePassedAt, courseValidated, unlockedSteps, localization}.
+ * 409 CODE_VALIDATION_NOT_AVAILABLE, 429 (même quota que « Run »), 503 CODE_RUNNER_BUSY|UNAVAILABLE.
+ */
+export function validateExerciseCode(exerciseId, code) {
+  return request(`exercises/${encodeURIComponent(exerciseId)}/validate`, { method: 'POST', body: JSON.stringify({ code }) })
+}
+
+/**
  * Historique des tentatives d'examen d'un cours : {attempts, passedAttempts, bestScorePercent, lastScorePercent,
  * averageScorePercent, lastAttemptAt, reviewLevel, nextReviewAt, reviewDue, recent[]}. 404 si pas d'examen.
  */

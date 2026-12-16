@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/runs {code} : 200 + RunResult pour toute exécution menée à son terme (OK, SYNTAX_ERROR, RUNTIME_ERROR,
  * TIMEOUT, MEMORY_LIMIT, OUTPUT_TRUNCATED) ; 503 + RunResult RUNNER_BUSY (Retry-After 1) ou RUNNER_UNAVAILABLE ;
  * 400 {status: INVALID_CODE} si le code est absent, trop long ou contient un octet nul.
+ * POST /api/validations (story #251) : même contrat de réponse, harnais de validation (voir {@link #validate}).
  * GET /api/health : 200 {status UP, docker UP|UNAVAILABLE, …}.
  */
 @RestController
@@ -28,6 +29,71 @@ public class RunController {
     }
 
     public record RunRequest(String code) {
+    }
+
+    /**
+     * Story #251 : VALIDATION par les tests cachés : {@code code} de l'apprenant, {@code tests} (code Python de chaque
+     * test caché, dans l'ordre), {@code token} (hexadécimal 32..128, écrit sur l'entrée standard du harnais AVANT le
+     * chargement du code), {@code testTimeoutMs} (délai par test). Réponse = {@link RunResult} brut : la ligne signée
+     * par le jeton est dans stdout, c'est au client de la filtrer.
+     */
+    public record ValidationRequest(String code, java.util.List<String> tests, String token, Integer testTimeoutMs) {
+    }
+
+    public static final int MAX_TESTS = 30;
+    private static final java.util.regex.Pattern TOKEN = java.util.regex.Pattern.compile("[0-9a-f]{32,128}");
+
+    @PostMapping("/api/validations")
+    public ResponseEntity<?> validate(@RequestBody(required = false) ValidationRequest request) {
+        String problem = validationProblem(request, properties.maxCodeLength());
+        if (problem != null) {
+            return ResponseEntity.badRequest().body(Map.of("status", "INVALID_CODE", "message", problem));
+        }
+        long deadline = Math.max(500, properties.timeout().toMillis() - 700);
+        int perTest = request.testTimeoutMs() == null ? 2000 : request.testTimeoutMs();
+        perTest = (int) Math.max(100, Math.min(perTest, deadline));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("code", request.code());
+        payload.put("tests", request.tests());
+        payload.put("testTimeoutMs", perTest);
+        payload.put("deadlineMs", deadline);
+        String json;
+        try {
+            json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(payload);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        RunResult result = runner.validate(json,
+                (request.token() + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        return answer(result);
+    }
+
+    /** Raison de refuser une demande de validation (null = acceptable). Pur. */
+    static String validationProblem(ValidationRequest request, int maxCodeLength) {
+        if (request == null || request.code() == null || request.code().length() > maxCodeLength
+                || request.code().indexOf('\0') >= 0) {
+            return "Send the program as \"code\" (" + maxCodeLength + " characters at most, no null byte).";
+        }
+        if (request.tests() == null || request.tests().isEmpty() || request.tests().size() > MAX_TESTS) {
+            return "Send 1 to " + MAX_TESTS + " tests.";
+        }
+        for (String test : request.tests()) {
+            if (test == null || test.isBlank() || test.length() > maxCodeLength || test.indexOf('\0') >= 0) {
+                return "Each test is Python code of at most " + maxCodeLength + " characters.";
+            }
+        }
+        if (request.token() == null || !TOKEN.matcher(request.token()).matches()) {
+            return "The token is 32 to 128 lowercase hexadecimal characters.";
+        }
+        return null;
+    }
+
+    private static ResponseEntity<?> answer(RunResult result) {
+        return switch (result.status()) {
+            case RUNNER_BUSY -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After", "1").body(result);
+            case RUNNER_UNAVAILABLE -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(result);
+            default -> ResponseEntity.ok(result);
+        };
     }
 
     @PostMapping("/api/runs")

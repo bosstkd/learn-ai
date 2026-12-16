@@ -91,6 +91,25 @@ class FakeDockerEngine implements DockerEngine {
         return s.length() > max ? s.substring(0, max) : s;
     }
 
+    /** Story #251 : entrée standard reçue par conteneur (jeton de validation). */
+    final Map<String, byte[]> stdin = new ConcurrentHashMap<>();
+
+    @Override
+    public StdinStream attachStdin(String name) {
+        calls.add("attach");
+        maybeFail("attach");
+        return new StdinStream() {
+            @Override
+            public void send(byte[] data) {
+                stdin.put(name, data);
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+    }
+
     @Override
     public boolean remove(String name) {
         calls.add("delete");

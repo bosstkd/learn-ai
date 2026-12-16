@@ -41,15 +41,32 @@ public class PythonRunService {
     public PythonRunResult run(String userId, String exerciseId, String code) {
         CodeExercise exercise = exercises.requireExerciseById(userId, exerciseId);
         validate(code);
+        return limited(userId, () -> resultOf(exercise.id(), client.run(code), timeoutSeconds));
+    }
+
+    /**
+     * Story #251 : MÊME garde que « Run » pour la validation : une exécution à la fois par apprenant (429
+     * RUN_IN_PROGRESS), puis même compteur de quota (429 CODE_RUN_RATE_LIMITED), puis l'action.
+     */
+    <T> T limited(String userId, java.util.function.Supplier<T> action) {
         if (!running.add(userId)) {
             throw new CodeRunInProgressException();
         }
         try {
             limiter.acquire(userId);
-            return resultOf(exercise.id(), client.run(code), timeoutSeconds);
+            return action.get();
         } finally {
             running.remove(userId);
         }
+    }
+
+    /** Client du service d'exécution (partagé avec la validation, story #251). */
+    PythonRunClient client() {
+        return client;
+    }
+
+    int timeoutSeconds() {
+        return timeoutSeconds;
     }
 
     /** 400 si le code est vide, dépasse 20 Ko (UTF-8) ou contient un octet nul. Pur. */

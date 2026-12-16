@@ -10,6 +10,10 @@ avec runner-service) et ne relaie QUE 5 opérations de l'API Docker Engine, sur 
   POST   /containers/<nom>/wait
   GET    /containers/<nom>/logs
   DELETE /containers/<nom>
+  POST   /containers/<nom>/attach?stream=1&stdin=1   (story #251 : ENTRÉE STANDARD seulement, connexion détournée
+                                                  relayée telle quelle : le jeton de validation est écrit sur stdin)
+Le corps de création n'admet comme Entrypoint que celui de l'image (absent) ou le harnais de validation
+(VALIDATION_ENTRYPOINT) ; une entrée standard ouverte doit être à usage unique (StdinOnce), sans terminal.
 Tout le reste (exec, volumes, images, réseaux, liste, inspect, kill…) => 403 JSON « Blocked by the docker proxy ».
 GET /healthz est servi localement (jamais relayé) : {status, upstream}.
 
@@ -22,6 +26,7 @@ import os
 import re
 import socket
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -34,10 +39,15 @@ ALLOWED = [
     ("POST", re.compile(r"^" + VERSION_PREFIX + r"/containers/(" + NAME + r")/wait$"), "wait"),
     ("GET", re.compile(r"^" + VERSION_PREFIX + r"/containers/(" + NAME + r")/logs$"), "logs"),
     ("DELETE", re.compile(r"^" + VERSION_PREFIX + r"/containers/(" + NAME + r")$"), "delete"),
+    ("POST", re.compile(r"^" + VERSION_PREFIX + r"/containers/(" + NAME + r")/attach$"), "attach"),
 ]
+# Story #251 : seule requête d'attachement admise (entrée standard, sans sortie ni journal).
+ATTACH_QUERY = {"stream": ["1"], "stdin": ["1"]}
+VALIDATION_ENTRYPOINT = ["python3", "-I", "-B", "/opt/learnai/validate.py"]
+MAX_ATTACH_HEAD_BYTES = 16 * 1024
 OPERATIONS = tuple(op for _, _, op in ALLOWED)
 MAX_BODY_BYTES = 1024 * 1024
-DEFAULT_IMAGE = "learnai-python-runner:1.0.0"
+DEFAULT_IMAGE = "learnai-python-runner:1.1.0"
 NON_ROOT_USER = re.compile(r"^[1-9][0-9]*(:[1-9][0-9]*)?$")
 FORBIDDEN_HOST_KEYS = ("Binds", "Mounts", "VolumesFrom", "Devices", "DeviceRequests", "DeviceCgroupRules", "CapAdd",
                        "Links", "PortBindings", "Sysctls", "CgroupParent", "VolumeDriver", "ExtraHosts", "Runtime")
@@ -76,6 +86,13 @@ def create_problems(body, image):
         problems.append("volumes are forbidden")
     if body.get("ExposedPorts"):
         problems.append("exposed ports are forbidden")
+    entrypoint = body.get("Entrypoint")
+    if entrypoint is not None and entrypoint != VALIDATION_ENTRYPOINT:
+        problems.append("Entrypoint must be the image's or the validation harness")
+    if body.get("Tty"):
+        problems.append("a terminal (Tty) is forbidden")
+    if body.get("OpenStdin") and body.get("StdinOnce") is not True:
+        problems.append("an open stdin must be StdinOnce")
     if body.get("NetworkDisabled") is not True:
         problems.append("NetworkDisabled must be true")
     user = str(body.get("User") or "")
@@ -132,6 +149,11 @@ def decide(method, target, body=b"", image=DEFAULT_IMAGE):
         problems = create_problems(parsed, image)
         if problems:
             return refuse("; ".join(problems))
+    elif operation == "attach":
+        if parse_qs(parts.query) != ATTACH_QUERY:
+            return refuse("attach is allowed for stdin only (stream=1&stdin=1)")
+        if body:
+            return refuse("attach takes no body")
     elif body and operation != "create":
         if len(body) > MAX_BODY_BYTES:
             return refuse("body too large")
@@ -198,7 +220,59 @@ def make_handler(socket_path, image, upstream_timeout):
                 self.log_message("refused %s %s: %s", self.command, self.path, decision.reason)
                 self.send_json(403, {"message": "Blocked by the docker proxy: " + decision.reason})
                 return
-            self.forward(body)
+            if decision.operation == "attach":
+                self.forward_attach()
+            else:
+                self.forward(body)
+
+        def forward_attach(self):
+            """Story #251 : relaie une connexion détournée (101 UPGRADED) dans les deux sens jusqu'à sa fermeture."""
+            self.close_connection = True
+            try:
+                upstream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                upstream.settimeout(upstream_timeout)
+                upstream.connect(socket_path)
+                upstream.sendall(("POST " + self.path + " HTTP/1.1\r\nHost: docker\r\nConnection: Upgrade\r\n"
+                                  "Upgrade: tcp\r\nContent-Length: 0\r\n\r\n").encode("ascii"))
+                head = b""
+                while b"\r\n\r\n" not in head:
+                    chunk = upstream.recv(4096)
+                    if not chunk or len(head) > MAX_ATTACH_HEAD_BYTES:
+                        raise OSError("incomplete attach answer")
+                    head += chunk
+            except OSError as error:
+                self.send_json(502, {"message": f"Docker engine unavailable: {error.__class__.__name__}"})
+                return
+            try:
+                self.wfile.write(head)
+                self.wfile.flush()
+                if not head.split(b"\r\n", 1)[0].split(b" ")[1:2] in ([b"101"], [b"200"]):
+                    return
+
+                def downstream():
+                    try:
+                        while True:
+                            data = upstream.recv(65536)
+                            if not data:
+                                break
+                            self.wfile.write(data)
+                            self.wfile.flush()
+                    except OSError:
+                        pass
+
+                pump = threading.Thread(target=downstream, daemon=True)
+                pump.start()
+                while True:
+                    data = self.rfile.read1(65536)
+                    if not data:
+                        break
+                    upstream.sendall(data)
+                upstream.shutdown(socket.SHUT_WR)  # fin de l'entrée standard du conteneur
+                pump.join(upstream_timeout)
+            except OSError:
+                pass
+            finally:
+                upstream.close()
 
         def forward(self, body):
             try:

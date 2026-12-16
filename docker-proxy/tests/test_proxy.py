@@ -45,7 +45,24 @@ class DecisionTest(unittest.TestCase):
         for method, path in [("POST", f"/v1.41/containers/{n}/start"), ("POST", f"/v1.41/containers/{n}/wait?condition=not-running"),
                              ("GET", f"/v1.41/containers/{n}/logs?stdout=1&stderr=1"), ("DELETE", f"/v1.41/containers/{n}?force=1")]:
             self.assertTrue(proxy.decide(method, path).allowed, path)
-        self.assertEqual(proxy.OPERATIONS, ("create", "start", "wait", "logs", "delete"))
+        self.assertEqual(proxy.OPERATIONS, ("create", "start", "wait", "logs", "delete", "attach"))
+
+    def test_story_251_attach_is_for_stdin_only(self):
+        n = name()
+        self.assertTrue(proxy.decide("POST", f"/v1.41/containers/{n}/attach?stream=1&stdin=1").allowed)
+        for query in ("stream=1&stdin=1&stdout=1", "stream=1&stdin=1&stderr=1", "logs=1&stdin=1", "stdin=1", ""):
+            self.assertFalse(proxy.decide("POST", f"/v1.41/containers/{n}/attach?{query}").allowed, query)
+        self.assertFalse(proxy.decide("POST", "/v1.41/containers/backend/attach?stream=1&stdin=1").allowed)
+        self.assertFalse(proxy.decide("POST", f"/v1.41/containers/{n}/attach?stream=1&stdin=1", b"x").allowed)
+
+    def test_story_251_only_the_validation_harness_may_replace_the_entrypoint(self):
+        def allowed(**fields):
+            return proxy.decide("POST", f"/containers/create?name={name()}", body(dict(valid_create(), **fields))).allowed
+        self.assertTrue(allowed(Entrypoint=proxy.VALIDATION_ENTRYPOINT, OpenStdin=True, StdinOnce=True))
+        self.assertFalse(allowed(Entrypoint=["sh", "-c", "id"]))
+        self.assertFalse(allowed(Entrypoint=["python3", "/tmp/x.py"]))
+        self.assertFalse(allowed(OpenStdin=True))  # sans StdinOnce
+        self.assertFalse(allowed(Tty=True))
 
     def test_exec_is_refused(self):
         n = name()
@@ -116,7 +133,23 @@ class FakeDockerHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    stdin = []
+
     def handle_any(self):
+        if "/attach" in self.path:
+            FakeDockerHandler.calls.append((self.command, self.path, b""))
+            self.wfile.write(b"HTTP/1.1 101 UPGRADED\r\nContent-Type: application/vnd.docker.raw-stream\r\n"
+                             b"Connection: Upgrade\r\nUpgrade: tcp\r\n\r\n")
+            self.wfile.flush()
+            received = b""
+            while True:
+                chunk = self.rfile.read1(65536)
+                if not chunk:
+                    break
+                received += chunk
+            FakeDockerHandler.stdin.append(received)
+            self.close_connection = True
+            return
         length = int(self.headers.get("Content-Length") or 0)
         data = self.rfile.read(length) if length else b""
         FakeDockerHandler.calls.append((self.command, self.path, data))
@@ -195,6 +228,29 @@ class ProxyServerTest(unittest.TestCase):
         self.assertEqual((status, data[8:]), (200, b"ok\n"))
         self.assertEqual(self.request("DELETE", f"/v1.41/containers/{n}?force=1")[0], 204)
         self.assertEqual([c[0] for c in FakeDockerHandler.calls], ["POST", "POST", "POST", "GET", "DELETE"])
+
+    def test_story_251_stdin_is_relayed_through_an_attached_connection(self):
+        n = name()
+        FakeDockerHandler.stdin.clear()
+        sock = socket.create_connection(("127.0.0.1", self.port), timeout=5)
+        try:
+            sock.sendall(f"POST /v1.41/containers/{n}/attach?stream=1&stdin=1 HTTP/1.1\r\nHost: proxy\r\n"
+                         "Connection: Upgrade\r\nUpgrade: tcp\r\n\r\n".encode())
+            head = b""
+            while b"\r\n\r\n" not in head:
+                head += sock.recv(1024)
+            self.assertTrue(head.startswith(b"HTTP/1.1 101"), head)
+            sock.sendall(b"abc123\n")
+            sock.shutdown(socket.SHUT_WR)
+            while sock.recv(1024):
+                pass
+        finally:
+            sock.close()
+        for _ in range(50):
+            if FakeDockerHandler.stdin:
+                break
+            threading.Event().wait(0.05)
+        self.assertEqual(FakeDockerHandler.stdin, [b"abc123\n"])
 
     def test_exec_volumes_and_privileged_are_refused_before_reaching_the_engine(self):
         FakeDockerHandler.calls.clear()

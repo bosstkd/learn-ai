@@ -32,6 +32,18 @@ public class PythonRunner {
     }
 
     public RunResult run(String code) {
+        return withSlot(() -> execute(ContainerSpec::body, code, null));
+    }
+
+    /**
+     * Story #251 : VALIDATION par les tests cachés : conteneur du harnais {@code validate.py} (charge JSON en argument),
+     * jeton écrit sur l'entrée standard juste après le démarrage. Mêmes limites, même file, même suppression.
+     */
+    public RunResult validate(String payload, byte[] stdin) {
+        return withSlot(() -> execute(ContainerSpec::validationBody, payload, stdin));
+    }
+
+    private RunResult withSlot(java.util.function.Supplier<RunResult> action) {
         long waitStarted = System.nanoTime();
         boolean acquired;
         try {
@@ -44,7 +56,7 @@ public class PythonRunner {
             return RunResult.busy(elapsedMs(waitStarted));
         }
         try {
-            return execute(code);
+            return action.get();
         } finally {
             slots.release();
         }
@@ -55,14 +67,22 @@ public class PythonRunner {
         return properties.maxConcurrent() - slots.availablePermits();
     }
 
-    private RunResult execute(String code) {
+    private RunResult execute(java.util.function.BiFunction<RunnerProperties, String, java.util.Map<String, Object>> spec,
+                              String argument, byte[] stdin) {
         String name = ContainerSpec.newName();
         inFlight.add(name);
         long started = System.nanoTime();
         try {
             journal.add(name);
-            engine.create(name, ContainerSpec.body(properties, code));
-            engine.start(name);
+            engine.create(name, spec.apply(properties, argument));
+            if (stdin == null) {
+                engine.start(name);
+            } else {
+                try (DockerEngine.StdinStream input = engine.attachStdin(name)) {
+                    engine.start(name);
+                    input.send(stdin);
+                }
+            }
             OptionalInt exit = engine.await(name, properties.timeout());
             DockerLogs.Captured output = engine.logs(name, properties.maxOutputBytes());
             boolean timedOut = exit.isEmpty();

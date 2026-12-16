@@ -115,6 +115,8 @@ public enum ErrorCode {
     CODE_RUNNER_BUSY("The code runner is busy. Please try again in a few seconds."),
     CODE_RUNNER_UNAVAILABLE("The code runner service is unavailable right now. You can keep writing your code and "
             + "run it later."),
+    /** Story #251 : bouton « Validate » (tests cachés) d'un exercice sans test caché. */
+    CODE_VALIDATION_NOT_AVAILABLE("This exercise has no hidden tests to validate your code."),
     EXAM_MERGE_CONFLICT_NOT_FOUND("Merge conflict not found."),
     EXAM_REVIEW_ITEM_NOT_FOUND("Review item not found."),
     EXAM_INVALID_QUESTION("Invalid exam question."),

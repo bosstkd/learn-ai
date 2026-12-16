@@ -11,7 +11,7 @@
 | Bac à sable | Python 3.12 (`sandbox/`) | Exécute le code Python des exercices de code, sans réseau ; joint par une file de fichiers |
 | Service d'exécution | Spring Boot 3.5, Java 17 (`runner-service/`) | Service INTERNE : exécute un programme Python dans un conteneur Docker neuf et jetable par exécution (image `learnai-python-runner`) |
 | Proxy du socket Docker | Python 3.12 (`docker-proxy/`) | Seul accès au socket Docker ; ne relaie que create, start, wait, logs et delete des conteneurs d'exécution |
-| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.0.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
+| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.1.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
 
 Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`). Exercices de code : `backend` → volume `sandbox-queue` (file de fichiers) ← `sandbox` (aucun réseau joignable). Moteur d'exécution Python : `backend` → réseau interne `runner-api` → `runner` → réseau interne `runner-docker` → `docker-proxy` → socket Docker → conteneur jetable (aucun réseau).
 
@@ -458,6 +458,21 @@ numérique non root, mémoire = mémoire+swap, limites de processus et de CPU, n
 `Volumes`/`VolumesFrom`/`Devices`/`CapAdd`, ni espace de noms de l'hôte, ni `unconfined`), `POST …/start`,
 `POST …/wait`, `GET …/logs`, `DELETE /containers/<nom>`. Tout le reste (exec, volumes, images, liste, inspect, kill,
 autres conteneurs) : 403 « Blocked by the docker proxy ». `GET /healthz` : servi localement.
+
+Validation par tests cachés (story #251) : `POST /api/exercises/{id}/validate` -> `ExerciseValidationService`
+(tests cachés de `code_exercise_hidden_tests`, jeton aléatoire de 32 octets par appel) -> `POST /api/validations` du
+service -> conteneur créé avec le point d'entrée `python3 -I -B /opt/learnai/validate.py` (seul autre point d'entrée
+admis par le proxy), `OpenStdin` + `StdinOnce`, attaché par `POST /containers/<nom>/attach?stream=1&stdin=1`
+(opération `attach` du proxy : entrée standard SEULEMENT, connexion détournée relayée) AVANT `start` ; le jeton est
+écrit sur l'entrée standard, la charge (code, tests, délais) passe en argument. Le harnais lit le jeton puis ferme
+l'entrée, garde une copie privée de la sortie standard, renvoie stdout/stderr du code vers `/dev/null`, pose un crochet
+d'audit (cadres, `gc`, `ctypes`, processus, `os.dup`, `/proc`), retire `__main__`, puis charge le code et exécute
+chaque test (2 s, `PYTHON_RUNNER_TEST_TIMEOUT`) dans une copie de l'espace de noms ; il écrit UNE ligne
+`@@learnai-validation@@ <jeton> {"load":…,"tests":[…]}`. Le backend (`ValidationReport.parse`) n'accepte qu'une
+ligne portant ce jeton, avec le bon nombre de statuts connus ; sinon `INTERRUPTED`. Tout réussi =>
+`ProgressService.recordExercisePassed` (upsert conditionné par `exercisePassedAt` absent, donc une seule fois) puis
+validation du cours comme par l'examen. Le crochet d'audit n'est pas une frontière de sécurité absolue : la frontière
+reste le conteneur jetable ; le jeton empêche seulement d'imprimer un faux succès.
 
 Image `learnai-python-runner` : `python:3.12-slim`, `requirements.txt` aux versions exactes (dépendances comprises,
 installées `--no-deps` puis `pip check`), utilisateur 65534 ; version dans `python-runner/VERSION`, tag

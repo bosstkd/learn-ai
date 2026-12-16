@@ -402,9 +402,19 @@ Bon à savoir :
 
 - Un programme qui tourne trop longtemps (boucle sans fin) est arrêté au bout de 10 secondes : **Your program was stopped after 10 seconds**.
 - Le bac à sable n'a ni réseau ni accès aux fichiers du serveur, et ne peut pas lancer d'autres programmes : une tentative est refusée (le test échoue avec un message « Blocked by the sandbox »). Seuls les modules courants de la bibliothèque standard sont disponibles (`math`, `collections`, `itertools`, `re`, `json`, `random`, `statistics`, `dataclasses`…) ; vous pouvez créer et lire des fichiers dans votre dossier de travail temporaire.
-- Le score de l'exercice est un entraînement : il ne change pas la validation du cours, qui dépend de l'examen à questions.
+- Le score de **Run the tests** est un entraînement : il ne change pas la validation du cours. Seul le bouton **Validate** (ci-dessous) enregistre une réussite.
 - Si le bac à sable est indisponible, la page l'indique (**Code cannot be run at the moment**) ; vous pouvez écrire votre code et réessayer plus tard. Une seule exécution à la fois par apprenant.
 - Le bouton **Run** utilise le moteur d'exécution isolé (un conteneur neuf et jetable par exécution, avec numpy, pandas et scikit-learn) ; **Run the tests** passe encore par le bac à sable (voir `08-audit-exercice-pratique.md`).
+
+### Valider son code avec les tests cachés
+
+Quand l'administrateur a ajouté des **tests cachés** à l'exercice, un bouton **Validate** (**Valider**) apparaît à côté de **Run** ; il indique combien de tests cachés seront exécutés. Sans test caché, il n'y a pas de bouton **Validate**.
+
+1. Cliquez sur **Validate** : votre code est exécuté avec les tests cachés dans le moteur d'exécution isolé (2 secondes au plus par test, 10 secondes en tout). Le bouton affiche **Validating your code…** et ne peut pas être cliqué une seconde fois.
+2. Le résultat liste chaque test avec son intitulé (dans votre langue, ou en anglais avec la mention **Contenu disponible en anglais uniquement** s'il n'est pas traduit), une icône et le texte **Passed**/**Réussi** ou **Failed**/**Échoué**, et pour un échec le type d'erreur seulement (assertion non vérifiée, exception, délai dépassé, mémoire dépassée) : le contenu des tests et les valeurs attendues restent secrets.
+3. Si tous les tests réussissent, votre réussite est enregistrée une seule fois et le cours est validé (il compte dans le tableau de bord et débloque les modules suivants, comme un examen réussi) ; la date de réussite s'affiche ensuite sous l'exercice. Valider de nouveau ne change rien.
+4. Une erreur de syntaxe, une exception au chargement, une boucle sans fin ou un dépassement de mémoire font échouer les tests avec un message dans votre langue ; votre progression n'est pas modifiée. Un programme qui imprime lui-même un faux « réussi » n'est pas cru.
+5. Si le service d'exécution est indisponible, **Validate** est désactivé avec un message ; l'énoncé reste lisible et **Check again** (**Vérifier à nouveau**) relit son état. **Validate** partage la limite de 10 exécutions par minute de **Run**.
 
 ## Administrer la banque d'examen (administrateurs)
 

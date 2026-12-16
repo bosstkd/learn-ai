@@ -34,6 +34,22 @@ public final class ContainerSpec {
         return NAME_PREFIX + UUID.randomUUID();
     }
 
+    /** Story #251 : point d'entrée du harnais de validation (seul autre Entrypoint admis par le proxy). */
+    public static final List<String> VALIDATION_ENTRYPOINT = List.of("python3", "-I", "-B", "/opt/learnai/validate.py");
+
+    /**
+     * Story #251 : conteneur d'une VALIDATION : même isolation que {@link #body}, point d'entrée
+     * {@link #VALIDATION_ENTRYPOINT}, charge JSON en argument, entrée standard ouverte à usage unique (jeton).
+     */
+    public static Map<String, Object> validationBody(RunnerProperties p, String payload) {
+        Map<String, Object> body = body(p, payload);
+        body.put("Entrypoint", VALIDATION_ENTRYPOINT);
+        body.put("OpenStdin", true);
+        body.put("StdinOnce", true);
+        body.put("AttachStdin", true);
+        return body;
+    }
+
     public static Map<String, Object> body(RunnerProperties p, String code) {
         Map<String, Object> host = new LinkedHashMap<>();
         host.put("NetworkMode", "none");

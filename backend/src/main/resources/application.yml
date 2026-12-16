@@ -214,6 +214,10 @@ app:
     client-timeout: ${PYTHON_RUNNER_CLIENT_TIMEOUT:PT15S}
     # Délai d'exécution annoncé à l'apprenant (= RUNNER_TIMEOUT du service).
     timeout-seconds: ${PYTHON_RUNNER_TIMEOUT_SECONDS:10}
+    # Story #251 : délai de CHAQUE test caché lors d'une validation (le harnais garde une échéance globale < délai).
+    test-timeout: ${PYTHON_RUNNER_TEST_TIMEOUT:PT2S}
+    # Santé du service (bouton « Validate » désactivé s'il est indisponible), gardée en cache (PT0S = à chaque fois).
+    health-cache: ${PYTHON_RUNNER_HEALTH_CACHE:PT10S}
   code-run:
     # Story #250 : au plus N exécutions par apprenant et par fenêtre fixe (au-delà : 429 CODE_RUN_RATE_LIMITED).
     max-per-window: ${CODE_RUN_MAX_PER_WINDOW:10}

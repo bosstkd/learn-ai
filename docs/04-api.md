@@ -965,8 +965,11 @@ Exercice de code de l'examen (si `codeExercise` vaut `true` dans `GET /api/exams
   "prompt": "Write a function `word_frequencies(text)`…", "starterCode": "def word_frequencies(text):\n…",
   "tests": ["counts repeated words", "ignores case"], "timeoutSeconds": 10, "maxCodeLength": 20000,
   "sandboxAvailable": true, "best": { "passed": 3, "total": 5, "at": "2026-12-11T10:00:00Z" },
-  "last": { "passed": 1, "total": 5, "at": "2026-12-11T10:05:00Z" }, "lastCode": "…", "runs": 2 }
+  "last": { "passed": 1, "total": 5, "at": "2026-12-11T10:05:00Z" }, "lastCode": "…", "runs": 2,
+  "validation": { "available": true, "testCount": 3, "runnerAvailable": true, "passedAt": null } }
 ```
+
+`validation` (story #251) : `available` = l'exercice a des tests cachés (sinon pas de bouton « Validate ») ; `testCount` = leur nombre ; `runnerAvailable` = santé du service d'exécution (relue au plus toutes les `PYTHON_RUNNER_HEALTH_CACHE`) ; `passedAt` = date de la réussite enregistrée, `null` sinon. Ni le code, ni le nom technique des tests cachés ne sont renvoyés.
 
 ## POST /api/exams/{courseId}/exercise/runs
 
@@ -1006,6 +1009,26 @@ Bouton « Run » d'un exercice (`exerciseId` = `exerciseId` de `GET /api/exams/{
 | `OUTPUT_TRUNCATED` | `CODE_RUN_OUTPUT_TRUNCATED` | Sortie de plus de 64 Ko tronquée (`stdoutTruncated`/`stderrTruncated`) |
 
 Erreurs : 400 `CODE_EXERCISE_INVALID` (`fieldCodes.code` = `CODE_EXERCISE_CODE_REQUIRED`, `CODE_RUN_CODE_TOO_LARGE` `{max: 20}` au-delà de 20 000 octets UTF-8, ou `FIELD_INVALID` pour un octet nul) : le service n'est pas appelé ; 429 `CODE_RUN_RATE_LIMITED` `{seconds}` + `Retry-After` au-delà de `CODE_RUN_MAX_PER_WINDOW` (10) exécutions par fenêtre `CODE_RUN_WINDOW` (1 min) et par apprenant ; 429 `CODE_EXERCISE_RUN_IN_PROGRESS` (exécution précédente en cours) ; 503 `CODE_RUNNER_BUSY` (service saturé) ou `CODE_RUNNER_UNAVAILABLE` (service arrêté, injoignable, délai client dépassé, `PYTHON_RUNNER_URL` vide), avec `Retry-After`.
+
+## POST /api/exercises/{exerciseId}/validate
+
+Bouton « Validate » (story #251) : exécute `{ "code": "…" }` avec les tests CACHÉS de l'exercice dans le service d'exécution isolé (`POST /api/validations` du runner) et renvoie le résultat test par test. Cookie de session requis ; mêmes contrôles d'accès que l'exercice ; même quota et même garde « une exécution à la fois » que `…/run`. Seul le corps `code` est lu : un statut ou un succès envoyé par le client est ignoré. Le harnais lit un jeton aléatoire (32 octets, propre à chaque appel) sur son entrée standard AVANT de charger le code ; le backend n'accepte qu'UNE ligne de résultat portant ce jeton, toute autre sortie est ignorée (un faux « réussi » imprimé par le code ne valide rien).
+
+```json
+{ "exerciseId": "grade-label", "courseId": "python-basics", "status": "FAILED", "passedTests": 2, "total": 3,
+  "tests": [ { "index": 1, "label": "Une note basse échoue", "passed": true, "error": null },
+             { "index": 2, "label": "Cinquante suffit pour réussir", "passed": true, "error": null },
+             { "index": 3, "label": "Quatre-vingts donne une mention", "passed": false, "error": "ASSERTION" } ],
+  "recorded": false, "exercisePassedAt": null, "courseValidated": false, "unlockedSteps": [], "timeoutSeconds": 10,
+  "localization": { "language": "fr", "fallback": false, "fallbackFields": [], "fields": {} } }
+```
+
+- `label` : libellé saisi par l'administrateur dans la langue du contenu, repli anglais signalé par `localization` (clé `exercise:<courseId>.hiddenTests[i]`).
+- `status` : `PASSED`, `FAILED`, `SYNTAX_ERROR`, `LOAD_ERROR` (exception au chargement du code), `TIMEOUT`, `MEMORY_LIMIT`, `INTERRUPTED` (aucun résultat signé : programme arrêté, sortie forgée…). Hors `PASSED`/`FAILED`, tous les tests sont en échec.
+- `error` d'un test : type GÉNÉRIQUE seulement (`ASSERTION`, `EXCEPTION`, `TIMEOUT` (2 s par test, `PYTHON_RUNNER_TEST_TIMEOUT`), `MEMORY_LIMIT`, `SYNTAX_ERROR`, `INTERRUPTED`) : ni message, ni valeur attendue, ni code du test.
+- Tous les tests réussis : réussite enregistrée UNE fois dans `course_progress` (`exercisePassedAt`, `exercisePassedId`) et cours validé comme par l'examen (`recorded: true`, `courseValidated`, `unlockedSteps`) ; une validation suivante renvoie `recorded: false` et la date d'origine.
+
+Erreurs : 409 `CODE_VALIDATION_NOT_AVAILABLE` (exercice sans test caché) ; 400 `CODE_EXERCISE_INVALID` (comme `…/run`, sans appel ni décompte) ; 429 `CODE_RUN_RATE_LIMITED` `{seconds}` ou `CODE_EXERCISE_RUN_IN_PROGRESS` ; 503 `CODE_RUNNER_BUSY` ou `CODE_RUNNER_UNAVAILABLE` (progression inchangée).
 
 ## GET /api/reviews/due
 

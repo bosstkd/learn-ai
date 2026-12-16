@@ -19,17 +19,17 @@ const FILES = ['docker-compose.yml', 'docker-compose.devpilot.yml']
 const networksOf = (service) => Array.isArray(service.networks) ? service.networks : Object.keys(service.networks ?? {})
 
 describe('Story #248 : moteur d\'exécution Python dans les deux compose', () => {
-  test('image versionnée 1.0.0 : même tag pour l\'image, le proxy et le service', () => {
-    assert.equal(VERSION, '1.0.0')
+  test('image versionnée 1.1.0 : même tag pour l\'image, le proxy et le service', () => {
+    assert.equal(VERSION, '1.1.0')
     for (const file of FILES) {
       const { services } = loadCompose(join(ROOT, file)).config
       assert.equal(services['python-runner-image'].image, IMAGE, file)
       assert.equal(services['python-runner-image'].build.args.RUNNER_VERSION, VERSION)
       assert.equal(environmentOf(services['docker-proxy']).DOCKER_PROXY_IMAGE, IMAGE)
       assert.equal(environmentOf(services.runner).RUNNER_IMAGE, IMAGE)
-      const other = loadCompose(join(ROOT, file), { PYTHON_RUNNER_VERSION: '1.0.1' }).config.services
-      assert.equal(environmentOf(other.runner).RUNNER_IMAGE, 'learnai-python-runner:1.0.1')
-      assert.equal(environmentOf(other['docker-proxy']).DOCKER_PROXY_IMAGE, 'learnai-python-runner:1.0.1')
+      const other = loadCompose(join(ROOT, file), { PYTHON_RUNNER_VERSION: '1.1.1' }).config.services
+      assert.equal(environmentOf(other.runner).RUNNER_IMAGE, 'learnai-python-runner:1.1.1')
+      assert.equal(environmentOf(other['docker-proxy']).DOCKER_PROXY_IMAGE, 'learnai-python-runner:1.1.1')
     }
     assert.match(read('runner-service/src/main/resources/application.yml'), new RegExp(`RUNNER_IMAGE:${IMAGE}`))
     assert.match(read('docker-proxy/proxy.py'), new RegExp(`DEFAULT_IMAGE = "${IMAGE}"`))
@@ -218,11 +218,15 @@ describe('tableau d\'audit de #61 (docs/08-audit-exercice-pratique.md)', () => {
     const cited = [...doc.matchAll(/`((?:backend|frontend|runner-service|python-runner|docker-proxy|sandbox|deploy-tests)\/[^`]+\.(?:java|js|mjs|py))`/g)].map((m) => m[1])
     assert.ok(cited.length > 20)
     for (const path of cited) assert.ok(existsSync(join(ROOT, path)), `test cité absent : ${path}`)
+    // toutes les tables d'exigences (#248, puis #251), sans leurs lignes d'en-tête
     const requirements = tables.slice(tables.findIndex((l) => l.startsWith('| Exigence')) + 1)
+      .filter((l) => !l.startsWith('| Exigence'))
     assert.ok(requirements.length >= 14, 'toutes les exigences de la story')
     for (const row of requirements) assert.match(row, /`[^`]+\.(java|js|mjs|py)`/, `exigence sans test : ${row}`)
     for (const keyword of ['50 exécutions', 'tmpfs 64 Mo', '10 s', 'MEMORY_LIMIT', 'OUTPUT_TRUNCATED', 'fork bomb',
-      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.0.0', 'print(\'ok\')']) {
+      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.1.0', 'print(\'ok\')',
+      // story #251
+      'jeton', 'faux succès', 'Réussite enregistrée une fois', 'service coupé']) {
       assert.ok(requirements.some((r) => r.includes(keyword)), keyword)
     }
   })

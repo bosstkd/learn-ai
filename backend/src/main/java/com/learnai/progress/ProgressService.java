@@ -146,6 +146,43 @@ public class ProgressService {
     }
 
     /**
+     * Story #251 : réussite de l'exercice de code (TOUS ses tests cachés passés, constatée par le serveur) : écrite UNE
+     * seule fois dans {@link CourseProgress} ({@code exercisePassedAt}, {@code exercisePassedId} : upsert conditionné
+     * par l'absence de {@code exercisePassedAt} ; une seconde validation, même simultanée, ne réécrit rien), puis le
+     * cours est VALIDÉ par la logique de l'examen ({@link #validateByExam}) s'il ne l'était pas : tableau de bord,
+     * roadmap et déblocage des modules suivent. Seul le serveur appelle cette méthode (aucune route ne l'expose).
+     * L'appelant a vérifié l'accès au cours.
+     */
+    public ExercisePass recordExercisePassed(String userId, String courseId, String exerciseId) {
+        Instant at = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        Query notYet = Query.query(Criteria.where("userId").is(userId).and("courseId").is(courseId)
+                .and("exercisePassedAt").exists(false));
+        Update update = new Update().set("exercisePassedAt", at).set("exercisePassedId", exerciseId)
+                .setOnInsert("status", ProgressStatus.STARTED).setOnInsert("updatedAt", at);
+        CourseProgress written;
+        try {
+            written = mongo.findAndModify(notYet, update,
+                    FindAndModifyOptions.options().upsert(true).returnNew(true), CourseProgress.class);
+        } catch (DuplicateKeyException e) {
+            written = null; // déjà enregistrée (le document existe avec exercisePassedAt)
+        }
+        if (written == null || !at.equals(written.getExercisePassedAt())) {
+            CourseProgress current = progressRepository.findByUserIdAndCourseId(userId, courseId).orElse(null);
+            return new ExercisePass(courseId, exerciseId, false,
+                    current == null ? null : current.getExercisePassedAt(), null);
+        }
+        CourseValidation validation = written.getStatus() == ProgressStatus.VALIDATED
+                ? null : validateByExam(userId, courseId);
+        return new ExercisePass(courseId, exerciseId, true, at, validation);
+    }
+
+    /** Story #251 : date de la réussite de l'exercice du cours (null si pas encore réussi). 1 lecture. */
+    public Instant exercisePassedAt(String userId, String courseId) {
+        return progressRepository.findByUserIdAndCourseId(userId, courseId)
+                .map(CourseProgress::getExercisePassedAt).orElse(null);
+    }
+
+    /**
      * Annule la validation écrite à {@code at} : rétablit le document précédent (supprimé s'il n'existait pas),
      * seulement s'il n'a pas été réécrit depuis (condition sur {@code updatedAt}).
      */

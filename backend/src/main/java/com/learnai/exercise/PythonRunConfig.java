@@ -20,6 +20,7 @@ public class PythonRunConfig {
     @Bean
     public PythonRunClient pythonRunClient(@Value("${app.python-runner.url:}") String url,
                                            @Value("${app.python-runner.client-timeout:PT15S}") Duration timeout,
+                                           @Value("${app.python-runner.health-cache:PT10S}") Duration healthCache,
                                            ObjectMapper mapper) {
         if (timeout == null || timeout.isNegative() || timeout.isZero()) {
             throw new IllegalArgumentException("app.python-runner.client-timeout must be positive");
@@ -31,6 +32,6 @@ public class PythonRunConfig {
         if (!url.trim().matches("https?://.+")) {
             throw new IllegalArgumentException("PYTHON_RUNNER_URL must be an http(s) URL");
         }
-        return new HttpPythonRunClient(url.trim(), timeout, mapper);
+        return new HttpPythonRunClient(url.trim(), timeout, mapper, healthCache);
     }
 }

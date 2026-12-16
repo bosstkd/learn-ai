@@ -8,6 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,12 +24,26 @@ public class HttpPythonRunClient implements PythonRunClient {
     private static final Logger LOG = LoggerFactory.getLogger(HttpPythonRunClient.class);
 
     private final URI endpoint;
+    private final URI validations;
+    private final URI health;
+    private final Duration healthCache;
+    private volatile boolean lastHealth;
+    private volatile long lastHealthAt = Long.MIN_VALUE;
     private final Duration timeout;
     private final ObjectMapper mapper;
     private final HttpClient http;
 
     public HttpPythonRunClient(String baseUrl, Duration timeout, ObjectMapper mapper) {
-        this.endpoint = URI.create(baseUrl.replaceAll("/+$", "") + "/api/runs");
+        this(baseUrl, timeout, mapper, Duration.ofSeconds(10));
+    }
+
+    /** Story #251 : {@code healthCache} = durée pendant laquelle l'état de santé lu est réutilisé (PT0S = jamais). */
+    public HttpPythonRunClient(String baseUrl, Duration timeout, ObjectMapper mapper, Duration healthCache) {
+        String base = baseUrl.replaceAll("/+$", "");
+        this.endpoint = URI.create(base + "/api/runs");
+        this.validations = URI.create(base + "/api/validations");
+        this.health = URI.create(base + "/api/health");
+        this.healthCache = healthCache == null || healthCache.isNegative() ? Duration.ZERO : healthCache;
         this.timeout = timeout;
         this.mapper = mapper;
         this.http = HttpClient.newBuilder().connectTimeout(timeout).version(HttpClient.Version.HTTP_1_1).build();
@@ -36,9 +51,46 @@ public class HttpPythonRunClient implements PythonRunClient {
 
     @Override
     public PythonRunOutcome run(String code) {
+        return post(endpoint, Map.of("code", code));
+    }
+
+    @Override
+    public PythonRunOutcome validate(String code, List<String> tests, String token, int testTimeoutMs) {
+        return post(validations, Map.of("code", code, "tests", tests, "token", token, "testTimeoutMs", testTimeoutMs));
+    }
+
+    /**
+     * Story #251 : {@code GET <url>/api/health} : 200, {@code status} UP et moteur Docker non indisponible ; résultat
+     * gardé {@code healthCache} ; toute panne = indisponible.
+     */
+    @Override
+    public boolean available() {
+        long now = System.nanoTime();
+        if (lastHealthAt != Long.MIN_VALUE && now - lastHealthAt < healthCache.toNanos()) {
+            return lastHealth;
+        }
+        boolean up;
         try {
-            byte[] body = mapper.writeValueAsBytes(Map.of("code", code));
-            HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(timeout)
+            HttpResponse<byte[]> response = http.send(HttpRequest.newBuilder(health)
+                    .timeout(Duration.ofSeconds(2)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+            JsonNode json = mapper.readTree(new String(response.body(), StandardCharsets.UTF_8));
+            up = response.statusCode() == 200 && json != null && "UP".equals(json.path("status").asText())
+                    && !"UNAVAILABLE".equals(json.path("docker").asText());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            up = false;
+        } catch (Exception e) {
+            up = false;
+        }
+        lastHealth = up;
+        lastHealthAt = now;
+        return up;
+    }
+
+    private PythonRunOutcome post(URI target, Map<String, ?> payload) {
+        try {
+            byte[] body = mapper.writeValueAsBytes(payload);
+            HttpRequest request = HttpRequest.newBuilder(target).timeout(timeout)
                     .header("Content-Type", "application/json; charset=utf-8")
                     .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
@@ -48,7 +100,7 @@ public class HttpPythonRunClient implements PythonRunClient {
             Thread.currentThread().interrupt();
             return PythonRunOutcome.unavailable();
         } catch (Exception e) {
-            LOG.warn("python runner {} unreachable: {}", endpoint, e.toString());
+            LOG.warn("python runner {} unreachable: {}", target, e.toString());
             return PythonRunOutcome.unavailable();
         }
     }

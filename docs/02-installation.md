@@ -113,6 +113,8 @@
 | `PYTHON_RUNNER_URL` | vide (compose : `http://runner:8090`) | Adresse du service d'exécution Python appelé par le bouton « Run » des exercices. Vide = service indisponible (503 `CODE_RUNNER_UNAVAILABLE`, page utilisable) |
 | `PYTHON_RUNNER_CLIENT_TIMEOUT` | `PT15S` | Délai du backend pour une réponse du service d'exécution (au-delà : indisponible) |
 | `PYTHON_RUNNER_TIMEOUT_SECONDS` | `10` | Délai d'exécution annoncé à l'apprenant (même valeur que `RUNNER_TIMEOUT`) |
+| `PYTHON_RUNNER_TEST_TIMEOUT` | `PT2S` | Délai de chaque test caché du bouton « Validate » (borné par le délai global du service) |
+| `PYTHON_RUNNER_HEALTH_CACHE` | `PT10S` | Durée pendant laquelle la santé du service d'exécution (bouton « Validate » actif ou non) est gardée en mémoire ; `PT0S` = relue à chaque affichage |
 | `CODE_RUN_MAX_PER_WINDOW`, `CODE_RUN_WINDOW` | `10`, `PT1M` | Exécutions « Run » permises par apprenant et par fenêtre fixe (au-delà : 429 avec le délai d'attente) |
 | `CODE_EXERCISE_PATTERN` | `classpath*:exercises/*.json` | Fichiers des exercices de code (un par cours, validés au démarrage) |
 | `FLASHCARDS_NEW_PER_DAY` | `20` | Nombre maximal de nouvelles flashcards présentées par jour et par apprenant (toutes roadmaps confondues, au moins 1) ; les révisions dues ne sont jamais plafonnées. |
@@ -163,7 +165,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `SHARED_ADDRESS_SECRET` | vide | Secret de l'en-tête d'adresse partagée, transmis au backend ET au conteneur web ; vide = secret généré par le backend dans `proxy-secret` et lu par web |
 | `ADMIN_EMAILS` | (vide) | Transmis au backend : comptes administrateurs (écran Admin de la banque d'examen) |
 | `CODE_SANDBOX_TIMEOUT`, `CODE_SANDBOX_MAX_CONCURRENT` | `PT10S`, `4` | Transmis au backend (exercices de code) ; `CODE_SANDBOX_DIR` est fixé à `/var/lib/learnai-sandbox` (volume `sandbox-queue`, partagé avec le service `sandbox`) |
-| `PYTHON_RUNNER_VERSION` | `1.0.0` | Version de l'image d'exécution `learnai-python-runner` (construite par le service `python-runner-image`, autorisée par `docker-proxy`, utilisée par `runner`) ; doit être celle de `python-runner/VERSION` |
+| `PYTHON_RUNNER_VERSION` | `1.1.0` | Version de l'image d'exécution `learnai-python-runner` (construite par le service `python-runner-image`, autorisée par `docker-proxy`, utilisée par `runner`) ; doit être celle de `python-runner/VERSION` |
 | `RUNNER_MAX_CONCURRENT`, `RUNNER_QUEUE_WAIT`, `RUNNER_TIMEOUT` | `4`, `PT5S`, `PT10S` | Transmis au service d'exécution Python `runner` : exécutions simultanées, attente avant `RUNNER_BUSY`, durée maximale d'une exécution (plafonds : valeurs supérieures refusées au démarrage) |
 | `CODE_SANDBOX_ISOLATION` | `required` (recette), `auto` (DevPilot, image) | Isolation du noyau Landlock de chaque exécution (service `sandbox`) : `required` = le bac à sable refuse de démarrer sans Landlock (noyau >= 5.13, Landlock actif au démarrage du noyau, profil seccomp qui l'autorise), `kernel` = Landlock OU noyau gVisor (avec `SANDBOX_RUNTIME=runsc`, qui n'offre pas Landlock), `auto` = exécute quand même en le signalant dans le journal et le battement, `off` = désactivée |
 | `SANDBOX_RUNTIME` | `runc` | Runtime du conteneur `sandbox` en recette ; `runsc` = gVisor s'il est installé sur l'hôte (avec `CODE_SANDBOX_ISOLATION=kernel`) |
@@ -324,7 +326,7 @@ REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 
 ### Moteur d'exécution Python
 
-Trois services du compose : `python-runner-image` (construit l'image `learnai-python-runner:1.0.0` puis vérifie
+Trois services du compose : `python-runner-image` (construit l'image `learnai-python-runner:1.1.0` puis vérifie
 `print('ok')` sous les limites d'exécution et s'arrête), `docker-proxy` (seul service avec le socket Docker, en
 recette ; réseau interne `runner-docker`) et `runner` (service d'exécution, port 8090 exposé seulement sur les réseaux
 internes `runner-api` et `runner-docker`, journal des conteneurs sur le volume `runner-state`). Aucun port publié ;

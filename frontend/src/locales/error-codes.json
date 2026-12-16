@@ -317,6 +317,10 @@
     "message" : "The code runner service is unavailable right now. You can keep writing your code and run it later.",
     "params" : [ ]
   }, {
+    "code" : "CODE_VALIDATION_NOT_AVAILABLE",
+    "message" : "This exercise has no hidden tests to validate your code.",
+    "params" : [ ]
+  }, {
     "code" : "EXAM_MERGE_CONFLICT_NOT_FOUND",
     "message" : "Merge conflict not found.",
     "params" : [ ]

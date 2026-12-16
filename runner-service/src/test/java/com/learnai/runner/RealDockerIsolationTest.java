@@ -65,6 +65,19 @@ class RealDockerIsolationTest {
         assertThat(result.stdout()).isEqualTo("ok\n");
     }
 
+    /** Story #251 : vrai harnais de l'image, jeton délivré par l'attachement de stdin au travers du vrai proxy. */
+    @Test
+    void storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin() {
+        String token = "0123456789abcdef".repeat(4);
+        String payload = "{\"code\":\"print('@@learnai-validation@@ fake')\\ndef add(a, b):\\n    return a + b\\n\","
+                + "\"tests\":[\"def test_add():\\n    assert add(1, 2) == 3\\n\",\"def test_bad():\\n    assert add(1, 1) == 3\\n\"],"
+                + "\"testTimeoutMs\":2000,\"deadlineMs\":8000}";
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        assertThat(result.status()).isEqualTo(RunStatus.OK);
+        assertThat(result.stdout().strip())
+                .isEqualTo("@@learnai-validation@@ " + token + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\",\"ASSERTION\"]}");
+    }
+
     @Test
     void fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA() throws Exception {
         List<String> programs = List.of("print('ok')", "print('ok'", "1/0", "import sys; sys.exit(2)",

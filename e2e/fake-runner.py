@@ -6,10 +6,13 @@ learnai-python-runner (python-runner/run.py : mêmes traces, mêmes codes de sor
 python3 -I local (AUCUNE isolation : pile de test seulement, jamais déployé). Délai --timeout (défaut 3 s), sortie
 bornée à 64 Ko par flux (comme le service). Port de CONTRÔLE (--control-port) pour les scénarios « service coupé » :
 POST /down arrête VRAIMENT l'écoute du port d'exécution (connexion refusée), POST /up la rouvre.
+Story #251 : POST /api/validations {code, tests, token, testTimeoutMs} = même harnais que l'image
+(python-runner/validate.py, jeton sur l'entrée standard, charge en argument) et même réponse que /api/runs.
 Usage : python3 e2e/fake-runner.py --port 18092 --control-port 18093 [--timeout 3]
 """
 import argparse
 import json
+import re
 import os
 import subprocess
 import sys
@@ -19,6 +22,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUN_PY = os.path.join(ROOT, "python-runner", "run.py")
+VALIDATE_PY = os.path.join(ROOT, "python-runner", "validate.py")
+TOKEN = re.compile(r"^[0-9a-f]{32,128}$")
+MAX_TESTS = 30
 MAX_OUTPUT_BYTES = 64 * 1024
 MAX_CODE_LENGTH = 20000
 EXIT_OK, EXIT_SYNTAX_ERROR, EXIT_MEMORY_ERROR, EXIT_KILLED = 0, 3, 4, 137
@@ -41,14 +47,15 @@ def utf8_prefix(data):
     return data.decode("utf-8", errors="ignore")
 
 
-def execute(code, timeout):
+def execute(code, timeout, argv=None, stdin=None):
     started = time.monotonic()
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8", "PYTHONIOENCODING": "utf-8"}
-    proc = subprocess.Popen([sys.executable, "-I", RUN_PY, code], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    proc = subprocess.Popen(argv or [sys.executable, "-I", RUN_PY, code], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
                             env=env, start_new_session=True)
     timed_out = False
     try:
-        out, err = proc.communicate(timeout=timeout)
+        out, err = proc.communicate(input=stdin, timeout=timeout)
     except subprocess.TimeoutExpired:
         timed_out = True
         proc.kill()
@@ -64,6 +71,30 @@ def execute(code, timeout):
         "stderrTruncated": err_cut,
         "durationMs": int((time.monotonic() - started) * 1000),
     }
+
+
+def validation_problem(body):
+    """Même contrôle que runner-service RunController.validationProblem (None = acceptable)."""
+    code, tests, token = body.get("code"), body.get("tests"), body.get("token")
+    if not isinstance(code, str) or len(code) > MAX_CODE_LENGTH or "\0" in code:
+        return "code"
+    if not isinstance(tests, list) or not 1 <= len(tests) <= MAX_TESTS:
+        return "tests"
+    if any(not isinstance(t, str) or not t.strip() or len(t) > MAX_CODE_LENGTH or "\0" in t for t in tests):
+        return "tests"
+    if not isinstance(token, str) or not TOKEN.match(token):
+        return "token"
+    return None
+
+
+def validate(body, timeout):
+    deadline = max(500, int(timeout * 1000) - 700)
+    per_test = body.get("testTimeoutMs") or 2000
+    per_test = int(max(100, min(per_test, deadline)))
+    payload = json.dumps({"code": body["code"], "tests": body["tests"], "testTimeoutMs": per_test,
+                          "deadlineMs": deadline})
+    argv = [sys.executable, "-I", "-B", VALIDATE_PY, payload]
+    return execute(None, timeout, argv=argv, stdin=(body["token"] + "\n").encode("ascii"))
 
 
 def handler(timeout):
@@ -83,13 +114,18 @@ def handler(timeout):
             self.reply(200 if self.path == "/api/health" else 404, {"status": "UP", "docker": "FAKE"})
 
         def do_POST(self):
-            if self.path != "/api/runs":
+            if self.path not in ("/api/runs", "/api/validations"):
                 return self.reply(404, {"status": "NOT_FOUND"})
             length = int(self.headers.get("Content-Length") or 0)
             try:
-                code = json.loads(self.rfile.read(length).decode("utf-8")).get("code")
-            except ValueError:
-                code = None
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                code = body.get("code")
+            except (ValueError, AttributeError):
+                body, code = {}, None
+            if self.path == "/api/validations":
+                if validation_problem(body):
+                    return self.reply(400, {"status": "INVALID_CODE"})
+                return self.reply(200, validate(body, timeout))
             if not isinstance(code, str) or len(code) > MAX_CODE_LENGTH or "\0" in code:
                 return self.reply(400, {"status": "INVALID_CODE"})
             self.reply(200, execute(code, timeout))

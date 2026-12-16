@@ -206,7 +206,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler({com.learnai.exam.StaleExamException.class, com.learnai.exam.StaleExamEditException.class,
             com.learnai.flashcard.FlashcardNotDueException.class,
             com.learnai.recall.StaleRecallQuestionException.class,
-            com.learnai.quiz.WeeklyQuizStaleException.class})
+            com.learnai.quiz.WeeklyQuizStaleException.class,
+            com.learnai.exercise.ExerciseValidationNotAvailableException.class})
     public ResponseEntity<ApiError> handleConflict(CodedException e) {
         return respond(HttpStatus.CONFLICT, e);
     }

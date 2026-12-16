@@ -81,6 +81,17 @@ acceptance_account() {
   export ACCEPTANCE_ACCOUNT_PASSWORD
 }
 
+# Story #251 : administrateur de la pile de test (saisit les tests cachés de python-basics avant les scénarios
+# « Validate ») ; mot de passe aléatoire propre à cette exécution, jamais écrit dans le dépôt.
+e2e_admin() {
+  export E2E_ADMIN_EMAIL="e2e-admin@example.com"
+  E2E_ADMIN_PASSWORD="e2e-admin-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+  export E2E_ADMIN_PASSWORD
+  export ADMIN_EMAILS="$E2E_ADMIN_EMAIL"
+  # santé du service d'exécution relue à chaque affichage (scénario « service coupé » sans attendre le cache)
+  export PYTHON_RUNNER_HEALTH_CACHE=PT0S
+}
+
 # Répète la recette de livraison contre la pile de test qui vient de passer le scénario complet.
 rehearse_remote() {
   [ "${E2E_REMOTE_REHEARSAL:-1}" = "1" ] || { log "(E2E_REMOTE_REHEARSAL=0 : répétition du mode remote SAUTÉE)"; return 0; }
@@ -105,6 +116,7 @@ local_stack() {
   trap cleanup_local EXIT
   jar="$(ls "$ROOT"/backend/target/learn-ai-backend-*.jar | grep -v '\.original$' | head -1)"
   acceptance_account
+  e2e_admin
   # Story #250 : service d'exécution Python de la pile locale (e2e/fake-runner.py : même contrat HTTP et même
   # run.py que runner-service, sans Docker) + port de contrôle pour le scénario « service coupé ».
   log "service d'exécution Python de test sur 127.0.0.1:$RUNNER_PORT (contrôle $RUNNER_CONTROL_PORT)"
@@ -214,6 +226,7 @@ case "$STACK" in
     # Story #250 : scénario « service coupé » = arrêt réel du service runner, puis redémarrage.
     export E2E_RUNNER_DOWN_CMD="docker compose ${COMPOSE_FILES[*]} stop runner"
     export E2E_RUNNER_UP_CMD="docker compose ${COMPOSE_FILES[*]} start runner"
+    e2e_admin # ADMIN_EMAILS et PYTHON_RUNNER_HEALTH_CACHE transmis par docker-compose.yml
     acceptance_account # transmis au backend par docker-compose.yml (ACCEPTANCE_ACCOUNT_*)
     docker compose "${COMPOSE_FILES[@]}" up -d --build --wait --wait-timeout 300
     if ! run_spec "${E2E_BASE_URL:-https://localhost}" \

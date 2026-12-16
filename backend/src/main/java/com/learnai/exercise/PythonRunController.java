@@ -14,9 +14,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class PythonRunController {
 
     private final PythonRunService service;
+    private final ExerciseValidationService validation;
 
-    public PythonRunController(PythonRunService service) {
+    public PythonRunController(PythonRunService service, ExerciseValidationService validation) {
         this.service = service;
+        this.validation = validation;
+    }
+
+    /**
+     * Story #251 : {@code POST /api/exercises/{exerciseId}/validate {code}} fait passer le code aux tests CACHÉS de
+     * l'exercice ; tout autre champ du corps (« passed », résultats…) est ignoré : seul le serveur décide.
+     */
+    @PostMapping("/api/exercises/{exerciseId}/validate")
+    public ExerciseValidationResult validate(@AuthenticationPrincipal String userId, @PathVariable String exerciseId,
+                                             @RequestBody(required = false) CodeSubmission submission) {
+        return validation.validate(userId, exerciseId, submission == null ? null : submission.code());
     }
 
     @PostMapping("/api/exercises/{exerciseId}/run")
