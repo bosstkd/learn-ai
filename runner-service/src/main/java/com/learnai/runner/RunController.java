@@ -14,18 +14,22 @@ import org.springframework.web.bind.annotation.RestController;
  * TIMEOUT, MEMORY_LIMIT, OUTPUT_TRUNCATED) ; 503 + RunResult RUNNER_BUSY (Retry-After 1) ou RUNNER_UNAVAILABLE ;
  * 400 {status: INVALID_CODE} si le code est absent, trop long ou contient un octet nul.
  * POST /api/validations (story #251) : même contrat de réponse, harnais de validation (voir {@link #validate}).
- * GET /api/health : 200 {status UP, docker UP|UNAVAILABLE, …}.
+ * GET /api/health : 200 {status UP, docker UP|UNAVAILABLE, authentication REQUIRED|MISSING_TOKEN|DISABLED, …}.
+ * Story #254 : toute route sauf la santé exige l'en-tête {@link RunnerAuthentication#HEADER}.
  */
 @RestController
 public class RunController {
     private final PythonRunner runner;
     private final DockerEngine engine;
     private final RunnerProperties properties;
+    private final RunnerAuthentication authentication;
 
-    public RunController(PythonRunner runner, DockerEngine engine, RunnerProperties properties) {
+    public RunController(PythonRunner runner, DockerEngine engine, RunnerProperties properties,
+                         RunnerAuthentication authentication) {
         this.runner = runner;
         this.engine = engine;
         this.properties = properties;
+        this.authentication = authentication;
     }
 
     public record RunRequest(String code) {
@@ -37,7 +41,11 @@ public class RunController {
      * chargement du code), {@code testTimeoutMs} (délai par test). Réponse = {@link RunResult} brut : la ligne signée
      * par le jeton est dans stdout, c'est au client de la filtrer.
      */
-    public record ValidationRequest(String code, java.util.List<String> tests, String token, Integer testTimeoutMs) {
+    public record ValidationRequest(String code, java.util.List<String> tests, String token, Integer testTimeoutMs,
+                                    Boolean details) {
+        public ValidationRequest(String code, java.util.List<String> tests, String token, Integer testTimeoutMs) {
+            this(code, tests, token, testTimeoutMs, null);
+        }
     }
 
     public static final int MAX_TESTS = 30;
@@ -57,6 +65,10 @@ public class RunController {
         payload.put("tests", request.tests());
         payload.put("testTimeoutMs", perTest);
         payload.put("deadlineMs", deadline);
+        if (Boolean.TRUE.equals(request.details())) {
+            // Story #254 : tests VISIBLES d'un exercice noté : messages et sortie de l'apprenant dans la ligne signée.
+            payload.put("details", true);
+        }
         String json;
         try {
             json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(payload);
@@ -120,6 +132,7 @@ public class RunController {
         health.put("image", properties.image());
         health.put("running", runner.running());
         health.put("maxConcurrent", properties.maxConcurrent());
+        health.put("authentication", authentication.state().name());
         return health;
     }
 }

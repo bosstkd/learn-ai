@@ -15,6 +15,11 @@ Fait passer le code de l'apprenant aux tests CACHÉS d'un exercice et écrit UNE
      {"load": STATUT, "tests": [STATUT, …]} (même ordre que les tests), STATUT parmi PASSED, ASSERTION, EXCEPTION,
      TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR.
 
+Story #254 : "details": true dans la charge (tests VISIBLES d'un exercice noté, jamais les tests cachés) ajoute au
+json "loadMessage", "messages" (un par test, null si réussi : message de l'assertion ou type de l'exception) et
+"output"/"outputTruncated" (print() de l'apprenant, au plus MAX_OUTPUT caractères). Messages lus par les DESCRIPTEURS
+natifs (aucune méthode de l'apprenant appelée), JSON échappé par le harnais lui-même (module json non utilisé).
+
 Le backend IGNORE toute ligne qui ne porte pas le jeton : un programme qui affiche un faux « réussi » ne valide rien.
 Aucune ligne signée (programme qui quitte, tue son processus, dépasse la mémoire ou le délai du conteneur) = échec.
 Aucun nom ni code de test, aucune valeur attendue ne sort du harnais : seulement des statuts génériques.
@@ -36,6 +41,8 @@ PASSED, ASSERTION, EXCEPTION, TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR = (
     "PASSED", "ASSERTION", "EXCEPTION", "TIMEOUT", "MEMORY_LIMIT", "SYNTAX_ERROR")
 STATUSES = (PASSED, ASSERTION, EXCEPTION, TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR)
 INVALID = 2
+MAX_OUTPUT = 4000
+MAX_MESSAGE = 300
 
 # Événements d'audit refusés pendant l'exécution du code de l'apprenant (et des tests qui l'appellent).
 BLOCKED_EVENTS = frozenset({
@@ -80,16 +87,91 @@ def parse_payload(text):
     deadline = payload.get("deadlineMs", 9000)
     if not isinstance(per_test, int) or not isinstance(deadline, int) or per_test <= 0 or deadline <= 0:
         return None
-    return code, tests, per_test / 1000.0, deadline / 1000.0
+    return code, tests, per_test / 1000.0, deadline / 1000.0, payload.get("details") is True
 
 
-def result_line(token, load, tests, marker=MARKER, statuses=STATUSES):
-    """Ligne signée, sans json ni constante globale lue à l'appel (valeurs liées à la définition). Pur."""
+def escape(text, ord_=ord, len_=len, hexdigits="0123456789abcdef",
+           short={'"': '\\"', "\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}):
+    """Chaîne JSON (guillemets compris) d'un VRAI str, sans le module json (que l'apprenant a pu modifier). Pur."""
+    out = ['"']
+    for char in text:
+        code = ord_(char)
+        if char in short:
+            out.append(short[char])
+        elif char == '"' or char == "\\" or code < 0x20 or code > 0x7e:
+            units = [code] if code <= 0xFFFF else [0xD800 + ((code - 0x10000) >> 10), 0xDC00 + ((code - 0x10000) & 0x3FF)]
+            for unit in units:
+                out.append("\\u" + hexdigits[(unit >> 12) & 15] + hexdigits[(unit >> 8) & 15]
+                           + hexdigits[(unit >> 4) & 15] + hexdigits[unit & 15])
+        else:
+            out.append(char)
+    out.append('"')
+    return "".join(out)
+
+
+def describe(error, status, type_=type, str_=str, len_=len, assertion=ASSERTION, syntax=SYNTAX_ERROR,
+             type_name=type.__dict__["__name__"].__get__, args_of=BaseException.__dict__["args"].__get__,
+             limit=MAX_MESSAGE):
+    """Message court d'une exception SANS appeler de code de l'apprenant (descripteurs natifs liés à la
+    définition, str exacts seulement). Pur."""
+    name = type_name(type_(error))
+    name = name if type_(name) is str_ else "Error"
+    if status == syntax:
+        message = name
+        try:
+            args = args_of(error)
+            if len_(args) >= 1 and type_(args[0]) is str_:
+                message = name + ": " + args[0]
+            if len_(args) >= 2 and type_(args[1]) is tuple and len_(args[1]) >= 2 and type_(args[1][1]) is int:
+                message = message + " (line " + str_(args[1][1]) + ")"
+        except Exception:  # noqa: BLE001
+            pass
+        return message[:limit]
+    args = args_of(error)
+    first = args[0] if type_(args) is tuple and len_(args) == 1 else None
+    if type_(first) is str_ and first:
+        return (first if status == assertion else name + ": " + first)[:limit]
+    return ("The result is not the expected one." if status == assertion else name)[:limit]
+
+
+def result_line(token, load, tests, details=None, marker=MARKER, statuses=STATUSES, quote=escape):
+    """Ligne signée, sans json ni constante globale lue à l'appel (valeurs liées à la définition). Pur.
+
+    details (story #254) : {"loadMessage": str|None, "messages": [str|None], "output": str, "outputTruncated": bool}.
+    """
     for status in (load, *tests):
         if status not in statuses:
             raise ValueError(status)
-    body = '{"load":"' + load + '","tests":[' + ",".join('"' + s + '"' for s in tests) + "]}"
-    return marker + " " + token + " " + body + "\n"
+    body = '{"load":"' + load + '","tests":[' + ",".join('"' + s + '"' for s in tests) + "]"
+    if details is not None:
+        def text(value):
+            return "null" if value is None else quote(value)
+        body += (',"loadMessage":' + text(details["loadMessage"])
+                 + ',"messages":[' + ",".join(text(m) for m in details["messages"]) + "]"
+                 + ',"output":' + quote(details["output"])
+                 + ',"outputTruncated":' + ("true" if details["outputTruncated"] else "false"))
+    return marker + " " + token + " " + body + "}\n"
+
+
+class CapturedOutput:
+    """sys.stdout/sys.stderr de l'apprenant en mode détaillé : ne garde que de VRAIS str, dans une liste privée."""
+
+    def __init__(self, parts):
+        def write(text, append=parts.append, type_=type, str_=str, len_=len):
+            if type_(text) is str_:
+                append(text)
+            return len_(text) if type_(text) is str_ else 0
+
+        self.write = write
+
+    def flush(self):
+        return None
+
+
+def captured_text(parts, limit=MAX_OUTPUT, type_=type, str_=str):
+    """(texte, tronqué) d'après la liste privée : seuls les VRAIS str comptent. Pur."""
+    text = "".join([part for part in list.__iter__(parts) if type_(part) is str_])
+    return text[:limit], len(text) > limit
 
 
 def status_of(error, isinstance_=isinstance, interrupt=KeyboardInterrupt, memory=MemoryError, syntax=SyntaxError,
@@ -133,12 +215,13 @@ def make_audit_hook(state):
     return hook
 
 
-def run_validation(code, tests, per_test, deadline, monotonic):
+def run_validation(code, tests, per_test, deadline, monotonic, messages=None):
     """Exécute le code puis chaque test ; renvoie (statut du chargement, [statut par test]). Sans écriture de résultat.
 
     TOUT ce que le harnais utilise après le début du code de l'apprenant est pris ici en variable LOCALE (fonctions,
     constantes, builtins) : modifier un module (os, signal, json…), les builtins ou même le module du harnais depuis
     le code de l'apprenant ne change pas le harnais. Les builtins sont rétablis après chaque passage.
+    messages (story #254) : liste remplie par [message du chargement, message de chaque test] (None = réussi).
     """
     setitimer, itimer_real, sigalrm = signal.setitimer, signal.ITIMER_REAL, signal.SIGALRM
     set_handler, on_alarm = signal.signal, signal.default_int_handler
@@ -151,6 +234,7 @@ def run_validation(code, tests, per_test, deadline, monotonic):
         compile, exec, dict, set, sorted, min, callable, len)
     starts = str.startswith
     started = monotonic()
+    describe_, failures = describe, [None]
 
     def guarded(action, *args):
         """Exécute action(*args) sous minuteur ; None si elle s'est terminée normalement, sinon le statut."""
@@ -163,17 +247,30 @@ def run_validation(code, tests, per_test, deadline, monotonic):
             action(*args)
             return None
         except BaseException as error:  # noqa: BLE001 : toute issue de l'apprenant devient un statut générique
+            failures[0] = error
             return classify(error)
         finally:
             setitimer(itimer_real, 0)
             restore_target.clear()
             restore_target.update(snapshot)
 
+    def message_of(status):
+        """Message (mode détaillé) de la dernière exception, décrite APRÈS l'arrêt du minuteur."""
+        error, failures[0] = failures[0], None
+        if status == passed or messages is None:
+            return None
+        if error is None:
+            return "This test defines no test_ function." if status == exception else status
+        if status == timeout:
+            return "Time limit exceeded."
+        return describe_(error, status)
+
     def run_one(test_code, learner_namespace):
         """Statut d'UN test : son code dans une copie de l'espace de noms, puis chaque fonction test_… appelée."""
         try:
             compiled = compile_(test_code, test_file, "exec")
         except (SyntaxError, ValueError):
+            failures[0] = None
             return exception  # test mal écrit (refusé à la saisie) : jamais un succès
         own = dict_(learner_namespace)
         before = set_(own)
@@ -190,15 +287,29 @@ def run_validation(code, tests, per_test, deadline, monotonic):
                 return failure
         return passed
 
+    def record(status):
+        if messages is not None:
+            messages.append(message_of(status))
+        else:
+            failures[0] = None
+        return status
+
     try:
         compiled = compile_(code, learner_file, "exec")
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError) as error:
+        if messages is not None:
+            messages.append(describe_(error, syntax_error))
+            messages.extend([None] * len_(tests))
         return syntax_error, [syntax_error] * len_(tests)
     namespace = {"__name__": "learner", "__builtins__": builtins}
     load = guarded(exec_, compiled, namespace)
     if load is not None:
+        record(load)
+        if messages is not None:
+            messages.extend([None] * len_(tests))
         return load, [load] * len_(tests)
-    return passed, [run_one(test_code, namespace) for test_code in tests]
+    record(passed)
+    return passed, [record(run_one(test_code, namespace)) for test_code in tests]
 
 
 def main(argv, stdin, stdout_fd=1, stderr_fd=2):
@@ -212,7 +323,7 @@ def main(argv, stdin, stdout_fd=1, stderr_fd=2):
     if token is None or parsed is None:
         os.write(stderr_fd, b"invalid validation request\n")
         return INVALID
-    code, tests, per_test, deadline = parsed
+    code, tests, per_test, deadline, details = parsed
     import time
     monotonic = time.monotonic
     write = os.write
@@ -223,16 +334,24 @@ def main(argv, stdin, stdout_fd=1, stderr_fd=2):
     os.dup2(sink, stderr_fd)
     os.close(sink)
     state = {"armed": False}
-    line_of, validate = result_line, run_validation  # liés AVANT le code de l'apprenant
+    line_of, validate, output_of = result_line, run_validation, captured_text  # liés AVANT le code de l'apprenant
+    parts, messages = [], ([] if details else None)
+    if details:
+        sys.stdout = sys.stderr = CapturedOutput(parts)
     sys.addaudithook(make_audit_hook(state))
     sys.argv = [sys.argv[0]] if sys.argv else []
     sys.modules.pop("__main__", None)
     state["armed"] = True
     try:
-        load, statuses = validate(code, tests, per_test, deadline, monotonic)
+        load, statuses = validate(code, tests, per_test, deadline, monotonic, messages)
     finally:
         state["armed"] = False
-    line = line_of(token, load, statuses).encode("ascii")
+    extra = None
+    if details:
+        output, truncated = output_of(parts)
+        extra = {"loadMessage": messages[0], "messages": messages[1:1 + len(statuses)], "output": output,
+                 "outputTruncated": truncated}
+    line = line_of(token, load, statuses, extra).encode("ascii")
     del token
     write(result_fd, line)
     return 0

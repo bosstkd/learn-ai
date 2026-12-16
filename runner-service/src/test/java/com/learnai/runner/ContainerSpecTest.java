@@ -15,7 +15,7 @@ class ContainerSpecTest {
     void theContainerHasNoNetworkAReadOnlyRootATmpfsOf64MbANonRootUserAndBoundedResources() {
         Map<String, Object> body = ContainerSpec.body(RunnerProperties.defaults("http://p:2375"), "print('ok')");
         Map<String, Object> host = (Map<String, Object>) body.get("HostConfig");
-        assertThat(body.get("Image")).isEqualTo("learnai-python-runner:1.1.0");
+        assertThat(body.get("Image")).isEqualTo("learnai-python-runner:1.2.0");
         assertThat(body.get("Cmd")).isEqualTo(List.of("print('ok')"));
         assertThat(body.get("NetworkDisabled")).isEqualTo(true);
         assertThat(host.get("NetworkMode")).isEqualTo("none");

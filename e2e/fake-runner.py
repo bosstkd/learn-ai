@@ -91,8 +91,10 @@ def validate(body, timeout):
     deadline = max(500, int(timeout * 1000) - 700)
     per_test = body.get("testTimeoutMs") or 2000
     per_test = int(max(100, min(per_test, deadline)))
-    payload = json.dumps({"code": body["code"], "tests": body["tests"], "testTimeoutMs": per_test,
-                          "deadlineMs": deadline})
+    request = {"code": body["code"], "tests": body["tests"], "testTimeoutMs": per_test, "deadlineMs": deadline}
+    if body.get("details") is True:
+        request["details"] = True  # story #254 : tests visibles d'un exercice noté
+    payload = json.dumps(request)
     argv = [sys.executable, "-I", "-B", VALIDATE_PY, payload]
     return execute(None, timeout, argv=argv, stdin=(body["token"] + "\n").encode("ascii"))
 

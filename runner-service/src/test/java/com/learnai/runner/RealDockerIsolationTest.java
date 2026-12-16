@@ -78,6 +78,20 @@ class RealDockerIsolationTest {
                 .isEqualTo("@@learnai-validation@@ " + token + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\",\"ASSERTION\"]}");
     }
 
+    /** Story #254 : exercice NOTÉ (tests visibles) : messages et sortie de l'apprenant dans la ligne signée. */
+    @Test
+    void storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput() {
+        String token = "fedcba9876543210".repeat(4);
+        String payload = "{\"code\":\"print('hi')\\ndef add(a, b):\\n    return a - b\\n\","
+                + "\"tests\":[\"def test_visible():\\n    assert add(1, 2) == 3, 'add(1, 2) should be 3'\\n\"],"
+                + "\"testTimeoutMs\":2000,\"deadlineMs\":8000,\"details\":true}";
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        assertThat(result.status()).isEqualTo(RunStatus.OK);
+        assertThat(result.stdout().strip()).isEqualTo("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"ASSERTION\"],\"loadMessage\":null,"
+                + "\"messages\":[\"add(1, 2) should be 3\"],\"output\":\"hi\\n\",\"outputTruncated\":false}");
+    }
+
     @Test
     void fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA() throws Exception {
         List<String> programs = List.of("print('ok')", "print('ok'", "1/0", "import sys; sys.exit(2)",

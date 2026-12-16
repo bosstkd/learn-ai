@@ -11,7 +11,7 @@
 | Bac à sable | Python 3.12 (`sandbox/`) | Exécute le code Python des exercices de code, sans réseau ; joint par une file de fichiers |
 | Service d'exécution | Spring Boot 3.5, Java 17 (`runner-service/`) | Service INTERNE : exécute un programme Python dans un conteneur Docker neuf et jetable par exécution (image `learnai-python-runner`) |
 | Proxy du socket Docker | Python 3.12 (`docker-proxy/`) | Seul accès au socket Docker ; ne relaie que create, start, wait, logs et delete des conteneurs d'exécution |
-| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.1.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
+| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.2.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
 
 Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`). Exercices de code : `backend` → volume `sandbox-queue` (file de fichiers) ← `sandbox` (aucun réseau joignable). Moteur d'exécution Python : `backend` → réseau interne `runner-api` → `runner` → réseau interne `runner-docker` → `docker-proxy` → socket Docker → conteneur jetable (aucun réseau).
 
@@ -411,12 +411,17 @@ Le crochet d'audit n'est pas, à lui seul, une frontière de sécurité : la fro
 
 ## Moteur d'exécution Python isolé
 
-Service interne `runner-service` (`com.learnai.runner`), sans base de données ni authentification : il n'est joignable
-que sur le réseau Docker interne `runner-api` (aucun port publié). Le backend l'appelle pour le bouton « Run » des
+Service interne `runner-service` (`com.learnai.runner`), sans base de données, joignable seulement sur le réseau
+Docker interne `runner-api` (aucun port publié) ; toute route sauf `GET /api/health` exige l'en-tête `X-Runner-Token`
+(`RunnerAuthentication`/`RunnerAuthenticationFilter`, comparaison à temps constant, fichier relu s'il change ; jeton
+généré par le backend sur le volume `runner-secret`, sinon 401). Le backend l'appelle pour le bouton « Run » des
 exercices (`POST /api/exercises/{id}/run`, `exercise/PythonRunService` -> `HttpPythonRunClient`, `PYTHON_RUNNER_URL`,
 délai client 15 s ; limite de 10 exécutions par minute et par apprenant `CodeRunRateLimiter`, collection
-`code_run_attempts` à fenêtre fixe et TTL, comme les compteurs de connexion) ; les exercices NOTÉS passent toujours
-par le bac à sable `sandbox` ; état des lieux : `08-audit-exercice-pratique.md`. Côté interface, `CodeExercise.vue`
+`code_run_attempts` à fenêtre fixe et TTL, comme les compteurs de connexion) ; l'exercice NOTÉ (« Run the tests ») passe aussi par lui
+(`RunnerCodeRunner` : tests visibles envoyés comme tests de validation en mode `details`, messages et sortie
+renvoyés) ; à défaut (service absent, sans Docker, refusé), `RoutingCodeRunner`/`FallbackPythonRunClient` se replient
+sur le bac à sable `sandbox` (modes `exercise`, `run`, `validation`, lignes signées par un jeton par travail) ; le
+résultat indique `engine` (`runner-service` ou `sandbox`) et un `code` `CODE_RUN_*` ; état des lieux : `08-audit-exercice-pratique.md`. Côté interface, `CodeExercise.vue`
 porte le bouton et `CodeConsole.vue` la console (onglets stdout/stderr, erreur Python lue par `PythonError.parse`,
 codes `CODE_RUN_*`/`CODE_RUNNER_*` traduits).
 
@@ -477,7 +482,8 @@ reste le conteneur jetable ; le jeton empêche seulement d'imprimer un faux succ
 Image `learnai-python-runner` : `python:3.12-slim`, `requirements.txt` aux versions exactes (dépendances comprises,
 installées `--no-deps` puis `pip check`), utilisateur 65534 ; version dans `python-runner/VERSION`, tag
 `learnai-python-runner:<version>` (`scripts/build-python-runner.sh`, ou service compose `python-runner-image` qui la
-construit puis exécute `print('ok')` sous les mêmes limites).
+construit, exécute `print('ok')` sous les mêmes limites puis reste démarré avec un contrôle de santé, pour
+`docker compose up --wait`).
 
 ## Statuts et progression
 

@@ -19,6 +19,15 @@ public interface PythonRunClient {
         return PythonRunOutcome.unavailable();
     }
 
+    /**
+     * Story #254 : validation DÉTAILLÉE ({@code details}) : tests VISIBLES d'un exercice noté, la ligne signée porte en
+     * plus messages et sortie de l'apprenant. Jamais pour des tests cachés. Par défaut : comme sans détails.
+     */
+    default PythonRunOutcome validate(String code, List<String> tests, String token, int testTimeoutMs,
+                                      boolean details) {
+        return validate(code, tests, token, testTimeoutMs);
+    }
+
     /** Story #251 : service joignable et capable d'exécuter (santé), sans exception. */
     default boolean available() {
         return true;

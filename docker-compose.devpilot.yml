@@ -101,6 +101,10 @@ services:
       CODE_SANDBOX_MAX_CONCURRENT: ${CODE_SANDBOX_MAX_CONCURRENT:-4}
       # Story #250 : bouton « Run » des exercices => service d'exécution Python (réseau interne runner-api).
       PYTHON_RUNNER_URL: ${PYTHON_RUNNER_URL:-http://runner:8090}
+      # Story #254 : jeton partagé avec runner-service (en-tête X-Runner-Token) : PYTHON_RUNNER_TOKEN (.env) sinon
+      # fichier GÉNÉRÉ par le backend sur le volume nommé runner-secret, lu (lecture seule) par runner.
+      PYTHON_RUNNER_TOKEN: ${PYTHON_RUNNER_TOKEN:-}
+      PYTHON_RUNNER_TOKEN_FILE: ${PYTHON_RUNNER_TOKEN_FILE-/var/lib/learnai-runner-secret/token}
       PYTHON_RUNNER_CLIENT_TIMEOUT: ${PYTHON_RUNNER_CLIENT_TIMEOUT:-PT15S}
       PYTHON_RUNNER_TIMEOUT_SECONDS: ${PYTHON_RUNNER_TIMEOUT_SECONDS:-10}
       # Story #251 : bouton « Validate » (tests cachés) : délai par test, santé du service relue au plus toutes les 10 s.
@@ -149,6 +153,7 @@ services:
       - backend-secrets:/var/lib/learnai
       - proxy-secret:/var/lib/learnai-proxy
       - sandbox-queue:/var/lib/learnai-sandbox
+      - runner-secret:/var/lib/learnai-runner-secret
     depends_on:
       mongo:
         condition: service_healthy
@@ -227,15 +232,31 @@ services:
     # Story #248 : image d'exécution du code des apprenants, TAG VERSIONNÉ (python-runner/VERSION) ; ce service ne
     # sert qu'à la CONSTRUIRE et à la contrôler (print('ok') sous les mêmes limites, puis il s'arrête). Les
     # exécutions réelles sont des conteneurs NEUFS créés par le service runner à travers docker-proxy.
-    image: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.1.0}
+    image: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.2.0}
     pull_policy: build
     build:
       context: ./python-runner
       args:
         RUN_TESTS: ${RUN_TESTS:-false}
-        RUNNER_VERSION: ${PYTHON_RUNNER_VERSION:-1.1.0}
-    command: ["print('ok')"]
-    restart: "no"
+        RUNNER_VERSION: ${PYTHON_RUNNER_VERSION:-1.2.0}
+    # Story #254 : contrôle print('ok') sous les mêmes limites, puis le service RESTE en vie (sans rien exécuter
+    # d'autre) et devient « healthy » : « docker compose up --wait » n'attend jamais un service arrêté, quelle que soit
+    # la version de Compose ; SIGTERM l'arrête aussitôt.
+    command:
+      - |
+        import signal, sys, time
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        print('ok', flush=True)
+        open('/tmp/learnai-runner-image-ready', 'w').close()
+        while True:
+            time.sleep(3600)
+    healthcheck:
+      test: ["CMD", "python3", "-I", "-c", "import os, sys; sys.exit(0 if os.path.exists('/tmp/learnai-runner-image-ready') else 1)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
     read_only: true
     tmpfs:
       - /tmp:size=64m
@@ -270,10 +291,11 @@ services:
     pids_limit: 64
     mem_limit: 128m
     environment:
-      DOCKER_PROXY_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.1.0}
+      DOCKER_PROXY_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.2.0}
     # Environnement de test DevPilot : AUCUN montage de l'hôte autorisé => pas de socket Docker ici. Le proxy et le
-    # service démarrent et sont sains (santé : « upstream » false / « docker » UNAVAILABLE), mais une exécution
-    # répond RUNNER_UNAVAILABLE. Exécutions réelles : docker-compose.yml (recette) ou scripts/python-runner-isolation-tests.sh.
+    # service démarrent et sont sains (santé : « upstream » false / « docker » UNAVAILABLE). Story #254 : le backend
+    # voit que runner n'a pas de moteur et fait exécuter « Run », « Validate » et l'exercice noté par le bac à sable
+    # (service sandbox, isolation du noyau) : le code est VRAIMENT exécuté ici aussi.
     networks:
       - runner-docker
 
@@ -296,18 +318,23 @@ services:
       - no-new-privileges:true
     environment:
       RUNNER_DOCKER_URL: http://docker-proxy:2375
-      RUNNER_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.1.0}
+      RUNNER_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.2.0}
       RUNNER_MAX_CONCURRENT: ${RUNNER_MAX_CONCURRENT:-4}
       RUNNER_QUEUE_WAIT: ${RUNNER_QUEUE_WAIT:-PT5S}
       RUNNER_TIMEOUT: ${RUNNER_TIMEOUT:-PT10S}
       RUNNER_JOURNAL_DIR: /var/lib/learnai-runner
+      # Story #254 : toute exécution exige le jeton du backend (fichier du volume runner-secret).
+      RUNNER_API_TOKEN: ${PYTHON_RUNNER_TOKEN:-}
+      RUNNER_API_TOKEN_FILE: /run/learnai-runner-secret/token
+      RUNNER_API_TOKEN_REQUIRED: "true"
     volumes:
       - runner-state:/var/lib/learnai-runner
+      - runner-secret:/run/learnai-runner-secret:ro
     depends_on:
       docker-proxy:
         condition: service_healthy
       python-runner-image:
-        condition: service_completed_successfully
+        condition: service_healthy
     networks:
       - runner-api
       - runner-docker
@@ -320,6 +347,7 @@ volumes:
   proxy-secret:
   sandbox-queue:
   runner-state:
+  runner-secret:
 
 networks:
   # Story #61 : réseau INTERNE (aucune sortie) dont le bac à sable est le seul membre : il ne joint rien, ni Internet,

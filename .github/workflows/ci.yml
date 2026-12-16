@@ -184,7 +184,21 @@ jobs:
           python3 -m unittest discover -s python-runner/tests -v
           python3 -m unittest discover -s docker-proxy/tests -v
       - name: Isolation sur le vrai Docker, aucun conteneur orphelin
+        env:
+          RUNNER_ISOLATION_REPORT: runner-isolation-report.json
         run: bash scripts/python-runner-isolation-tests.sh
+      # story #254 : preuve du passage réel (tests Docker et du proxy réel non sautés, 50 exécutions, orphelins).
+      - name: Rapport d'isolation dans le résumé
+        if: always()
+        run: python3 scripts/runner-isolation-report.py check runner-isolation-report.json --summary >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Rapport d'isolation (artefact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runner-isolation-report
+          path: |
+            runner-isolation-report.json
+            runner-service/target/surefire-reports/
 
   images:
     name: Images Docker (${{ matrix.mongo }})

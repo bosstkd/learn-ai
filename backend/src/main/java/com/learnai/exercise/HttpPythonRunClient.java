@@ -32,6 +32,10 @@ public class HttpPythonRunClient implements PythonRunClient {
     private final Duration timeout;
     private final ObjectMapper mapper;
     private final HttpClient http;
+    private final java.util.function.Supplier<String> token;
+
+    /** Story #254 : en-tête du jeton partagé avec runner-service. */
+    public static final String TOKEN_HEADER = "X-Runner-Token";
 
     public HttpPythonRunClient(String baseUrl, Duration timeout, ObjectMapper mapper) {
         this(baseUrl, timeout, mapper, Duration.ofSeconds(10));
@@ -39,6 +43,16 @@ public class HttpPythonRunClient implements PythonRunClient {
 
     /** Story #251 : {@code healthCache} = durée pendant laquelle l'état de santé lu est réutilisé (PT0S = jamais). */
     public HttpPythonRunClient(String baseUrl, Duration timeout, ObjectMapper mapper, Duration healthCache) {
+        this(baseUrl, timeout, mapper, healthCache, () -> null);
+    }
+
+    /**
+     * Story #254 : {@code token} = jeton partagé (relu à chaque appel, null = aucun en-tête) envoyé dans
+     * {@link #TOKEN_HEADER} ; runner-service refuse (401) toute exécution sans lui.
+     */
+    public HttpPythonRunClient(String baseUrl, Duration timeout, ObjectMapper mapper, Duration healthCache,
+                               java.util.function.Supplier<String> token) {
+        this.token = token == null ? () -> null : token;
         String base = baseUrl.replaceAll("/+$", "");
         this.endpoint = URI.create(base + "/api/runs");
         this.validations = URI.create(base + "/api/validations");
@@ -56,7 +70,18 @@ public class HttpPythonRunClient implements PythonRunClient {
 
     @Override
     public PythonRunOutcome validate(String code, List<String> tests, String token, int testTimeoutMs) {
-        return post(validations, Map.of("code", code, "tests", tests, "token", token, "testTimeoutMs", testTimeoutMs));
+        return validate(code, tests, token, testTimeoutMs, false);
+    }
+
+    @Override
+    public PythonRunOutcome validate(String code, List<String> tests, String token, int testTimeoutMs,
+                                     boolean details) {
+        Map<String, Object> payload = new java.util.LinkedHashMap<>(
+                Map.of("code", code, "tests", tests, "token", token, "testTimeoutMs", testTimeoutMs));
+        if (details) {
+            payload.put("details", true);
+        }
+        return post(validations, payload);
     }
 
     /**
@@ -75,7 +100,8 @@ public class HttpPythonRunClient implements PythonRunClient {
                     .timeout(Duration.ofSeconds(2)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
             JsonNode json = mapper.readTree(new String(response.body(), StandardCharsets.UTF_8));
             up = response.statusCode() == 200 && json != null && "UP".equals(json.path("status").asText())
-                    && !"UNAVAILABLE".equals(json.path("docker").asText());
+                    && !"UNAVAILABLE".equals(json.path("docker").asText())
+                    && !"MISSING_TOKEN".equals(json.path("authentication").asText());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             up = false;
@@ -90,10 +116,14 @@ public class HttpPythonRunClient implements PythonRunClient {
     private PythonRunOutcome post(URI target, Map<String, ?> payload) {
         try {
             byte[] body = mapper.writeValueAsBytes(payload);
-            HttpRequest request = HttpRequest.newBuilder(target).timeout(timeout)
+            HttpRequest.Builder builder = HttpRequest.newBuilder(target).timeout(timeout)
                     .header("Content-Type", "application/json; charset=utf-8")
-                    .header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+                    .header("Accept", "application/json");
+            String secret = token.get();
+            if (secret != null && !secret.isBlank()) {
+                builder.header(TOKEN_HEADER, secret);
+            }
+            HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
             return outcomeOf(response.statusCode(), response.body());
         } catch (InterruptedException e) {
@@ -112,6 +142,10 @@ public class HttpPythonRunClient implements PythonRunClient {
             String runStatus = json == null ? null : json.path("status").asText(null);
             if (status == 503 && PythonRunOutcome.RUNNER_BUSY.equals(runStatus)) {
                 return PythonRunOutcome.busy();
+            }
+            if (status == 401) {
+                LOG.warn("python runner refused the token (PYTHON_RUNNER_TOKEN[_FILE] / RUNNER_API_TOKEN[_FILE])");
+                return PythonRunOutcome.unavailable();
             }
             if (status != 200 || runStatus == null) {
                 LOG.warn("python runner answered {} ({})", status, runStatus);

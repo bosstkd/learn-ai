@@ -973,13 +973,13 @@ Exercice de code de l'examen (si `codeExercise` vaut `true` dans `GET /api/exams
 
 ## POST /api/exams/{courseId}/exercise/runs
 
-Exécute `{ "code": "…" }` dans le bac à sable (10 s au plus) et renvoie le nombre de tests réussis sur le total. `status` : `OK`, `TIMEOUT` (programme arrêté au délai : tests non terminés échoués) ou `ERROR` (programme arrêté anormalement) ; `error` = erreur du code (syntaxe, exception) ; `output` = sortie de `print()` (4 000 caractères au plus, `outputTruncated`) ; `best` = meilleur score après cette exécution.
+Exécute `{ "code": "…" }` avec les tests visibles de l'exercice (10 s au plus) dans le service d'exécution isolé `runner-service` (conteneur jetable), ou à défaut dans le bac à sable `sandbox` (story #254), et renvoie le nombre de tests réussis sur le total. `engine` = `runner-service` ou `sandbox` ; `code` = `CODE_RUN_SYNTAX_ERROR`, `CODE_RUN_RUNTIME_ERROR`, `CODE_RUN_TIMEOUT` (`params.seconds`), `CODE_RUN_MEMORY_LIMIT` ou `CODE_RUN_OUTPUT_TRUNCATED` (`null` si rien à signaler), traduit par l'interface ; chaque test porte `status` (`PASSED`, `ASSERTION`, `EXCEPTION`, `TIMEOUT`, `MEMORY_LIMIT`…). `status` : `OK`, `TIMEOUT` (programme arrêté au délai : tests non terminés échoués) ou `ERROR` (programme arrêté anormalement) ; `error` = erreur du code (syntaxe, exception) ; `output` = sortie de `print()` (4 000 caractères au plus, `outputTruncated`) ; `best` = meilleur score après cette exécution.
 
 ```json
 { "status": "OK", "passed": 4, "total": 5, "allPassed": false,
-  "tests": [{ "name": "counts repeated words", "passed": true, "message": "" },
-            { "name": "ignores case", "passed": false, "message": "words should be counted in lower case" }],
-  "error": null, "output": "", "outputTruncated": false, "durationMs": 140, "timeoutSeconds": 10,
+  "tests": [{ "name": "counts repeated words", "passed": true, "message": "", "status": "PASSED" },
+            { "name": "ignores case", "passed": false, "message": "words should be counted in lower case", "status": "ASSERTION" }],
+  "code": null, "params": {}, "engine": "runner-service", "error": null, "output": "", "outputTruncated": false, "durationMs": 140, "timeoutSeconds": 10,
   "best": { "passed": 4, "total": 5, "at": "2026-12-11T10:06:00Z" } }
 ```
 
@@ -1410,7 +1410,8 @@ Sonde de santé Spring Boot équivalente (même statut, même code HTTP), access
 ## Service interne d'exécution Python (runner)
 
 Service séparé (`runner-service`, port 8090), joignable SEULEMENT sur le réseau Docker interne `runner-api` : il
-n'est ni relayé par Nginx ni publié, et n'a pas d'authentification.
+n'est ni relayé par Nginx ni publié. Toute route sauf `GET /api/health` exige l'en-tête `X-Runner-Token` (jeton
+partagé avec le backend) : absent ou faux => 401 `{"status": "UNAUTHORIZED"}`.
 
 ### POST /api/runs
 
@@ -1426,5 +1427,6 @@ conteneur neuf, supprimé à la fin.
 
 ### GET /api/health
 
-200 `{status: "UP", docker: "UP"|"UNAVAILABLE", image, running, maxConcurrent}`.
+200 `{status: "UP", docker: "UP"|"UNAVAILABLE", authentication: "REQUIRED"|"MISSING_TOKEN"|"DISABLED", image,
+running, maxConcurrent}`.
 

@@ -93,13 +93,30 @@ public class CodeExerciseService {
             }
             CodeExerciseResult saved = results.save(CodeExerciseResult.next(previous(userId, courseId, exercise),
                     userId, courseId, exercise.id(), report.passed(), report.total(), code, clock.instant()));
+            String outcomeCode = runCode(report);
             return new CodeRunResult(report.status(), report.passed(), report.total(),
                     report.total() > 0 && report.passed() == report.total(), report.tests(), report.error(),
                     report.output(), report.outputTruncated(), report.durationMs(), (int) timeout.toSeconds(),
-                    new CodeExerciseView.Score(saved.bestPassed(), saved.bestTotal(), saved.bestAt()));
+                    new CodeExerciseView.Score(saved.bestPassed(), saved.bestTotal(), saved.bestAt()), outcomeCode,
+                    ErrorCode.CODE_RUN_TIMEOUT.name().equals(outcomeCode)
+                            ? Map.of("seconds", (int) timeout.toSeconds()) : Map.of(), report.engine());
         } finally {
             running.remove(CodeExerciseResult.key(userId, courseId));
         }
+    }
+
+    /**
+     * Story #254 : code d'issue montré à l'apprenant (pur) : celui du moteur, sinon déduit du statut (TIMEOUT) ou de
+     * la sortie tronquée ; null si l'exécution s'est déroulée normalement.
+     */
+    static String runCode(CodeRunner.RunReport report) {
+        if (report.code() != null) {
+            return report.code();
+        }
+        if (report.status() == CodeRunner.Status.TIMEOUT) {
+            return ErrorCode.CODE_RUN_TIMEOUT.name();
+        }
+        return report.outputTruncated() ? ErrorCode.CODE_RUN_OUTPUT_TRUNCATED.name() : null;
     }
 
     /** 400 si le code est vide ou trop long. Pur. */

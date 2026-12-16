@@ -218,6 +218,10 @@ app:
     test-timeout: ${PYTHON_RUNNER_TEST_TIMEOUT:PT2S}
     # Santé du service (bouton « Validate » désactivé s'il est indisponible), gardée en cache (PT0S = à chaque fois).
     health-cache: ${PYTHON_RUNNER_HEALTH_CACHE:PT10S}
+    # Story #254 : jeton partagé avec runner-service (en-tête X-Runner-Token) : valeur (>= 32 caractères), sinon
+    # fichier GÉNÉRÉ par le backend s'il n'existe pas (compose : volume nommé runner-secret, lu par runner-service).
+    token: ${PYTHON_RUNNER_TOKEN:}
+    token-file: ${PYTHON_RUNNER_TOKEN_FILE:}
   code-run:
     # Story #250 : au plus N exécutions par apprenant et par fenêtre fixe (au-delà : 429 CODE_RUN_RATE_LIMITED).
     max-per-window: ${CODE_RUN_MAX_PER_WINDOW:10}

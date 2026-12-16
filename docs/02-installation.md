@@ -110,7 +110,9 @@
 | `CODE_SANDBOX_TIMEOUT` | `PT10S` | Délai maximal d'une exécution de code (1 à 10 s) |
 | `CODE_SANDBOX_MAX_CONCURRENT` | `4` | Exécutions simultanées acceptées par un backend (au-delà : 503 + `Retry-After`) |
 | `CODE_SANDBOX_HEARTBEAT_MAX_AGE` | `PT15S` | Battement du bac à sable plus ancien => considéré arrêté |
-| `PYTHON_RUNNER_URL` | vide (compose : `http://runner:8090`) | Adresse du service d'exécution Python appelé par le bouton « Run » des exercices. Vide = service indisponible (503 `CODE_RUNNER_UNAVAILABLE`, page utilisable) |
+| `PYTHON_RUNNER_URL` | vide (compose : `http://runner:8090`) | Adresse du service d'exécution Python (boutons « Run », « Validate » et exercice noté « Run the tests »). Vide ou service indisponible = repli sur le bac à sable `sandbox` ; sans les deux : 503 `CODE_RUNNER_UNAVAILABLE` (page utilisable) |
+| `PYTHON_RUNNER_TOKEN` | vide | Jeton partagé backend ↔ service d'exécution (en-tête `X-Runner-Token`, au moins 32 caractères). Vide = jeton lu ou généré dans `PYTHON_RUNNER_TOKEN_FILE` (jamais dans le dépôt) |
+| `PYTHON_RUNNER_TOKEN_FILE` | vide (compose : `/var/lib/learnai-runner-secret/token`) | Fichier du jeton, généré par le backend (48 octets aléatoires, droits 644) sur le volume nommé `runner-secret`, lu en lecture seule par `runner` |
 | `PYTHON_RUNNER_CLIENT_TIMEOUT` | `PT15S` | Délai du backend pour une réponse du service d'exécution (au-delà : indisponible) |
 | `PYTHON_RUNNER_TIMEOUT_SECONDS` | `10` | Délai d'exécution annoncé à l'apprenant (même valeur que `RUNNER_TIMEOUT`) |
 | `PYTHON_RUNNER_TEST_TIMEOUT` | `PT2S` | Délai de chaque test caché du bouton « Validate » (borné par le délai global du service) |
@@ -165,7 +167,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `SHARED_ADDRESS_SECRET` | vide | Secret de l'en-tête d'adresse partagée, transmis au backend ET au conteneur web ; vide = secret généré par le backend dans `proxy-secret` et lu par web |
 | `ADMIN_EMAILS` | (vide) | Transmis au backend : comptes administrateurs (écran Admin de la banque d'examen) |
 | `CODE_SANDBOX_TIMEOUT`, `CODE_SANDBOX_MAX_CONCURRENT` | `PT10S`, `4` | Transmis au backend (exercices de code) ; `CODE_SANDBOX_DIR` est fixé à `/var/lib/learnai-sandbox` (volume `sandbox-queue`, partagé avec le service `sandbox`) |
-| `PYTHON_RUNNER_VERSION` | `1.1.0` | Version de l'image d'exécution `learnai-python-runner` (construite par le service `python-runner-image`, autorisée par `docker-proxy`, utilisée par `runner`) ; doit être celle de `python-runner/VERSION` |
+| `PYTHON_RUNNER_VERSION` | `1.2.0` | Version de l'image d'exécution `learnai-python-runner` (construite par le service `python-runner-image`, autorisée par `docker-proxy`, utilisée par `runner`) ; doit être celle de `python-runner/VERSION` |
 | `RUNNER_MAX_CONCURRENT`, `RUNNER_QUEUE_WAIT`, `RUNNER_TIMEOUT` | `4`, `PT5S`, `PT10S` | Transmis au service d'exécution Python `runner` : exécutions simultanées, attente avant `RUNNER_BUSY`, durée maximale d'une exécution (plafonds : valeurs supérieures refusées au démarrage) |
 | `CODE_SANDBOX_ISOLATION` | `required` (recette), `auto` (DevPilot, image) | Isolation du noyau Landlock de chaque exécution (service `sandbox`) : `required` = le bac à sable refuse de démarrer sans Landlock (noyau >= 5.13, Landlock actif au démarrage du noyau, profil seccomp qui l'autorise), `kernel` = Landlock OU noyau gVisor (avec `SANDBOX_RUNTIME=runsc`, qui n'offre pas Landlock), `auto` = exécute quand même en le signalant dans le journal et le battement, `off` = désactivée |
 | `SANDBOX_RUNTIME` | `runc` | Runtime du conteneur `sandbox` en recette ; `runsc` = gVisor s'il est installé sur l'hôte (avec `CODE_SANDBOX_ISOLATION=kernel`) |
@@ -326,10 +328,14 @@ REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 
 ### Moteur d'exécution Python
 
-Trois services du compose : `python-runner-image` (construit l'image `learnai-python-runner:1.1.0` puis vérifie
-`print('ok')` sous les limites d'exécution et s'arrête), `docker-proxy` (seul service avec le socket Docker, en
+Trois services du compose : `python-runner-image` (construit l'image `learnai-python-runner:1.2.0` puis vérifie
+`print('ok')` sous les limites d'exécution puis reste démarré, sain, sans rien faire : compatible avec
+`docker compose up --wait`), `docker-proxy` (seul service avec le socket Docker, en
 recette ; réseau interne `runner-docker`) et `runner` (service d'exécution, port 8090 exposé seulement sur les réseaux
-internes `runner-api` et `runner-docker`, journal des conteneurs sur le volume `runner-state`). Aucun port publié ;
+internes `runner-api` et `runner-docker`, journal des conteneurs sur le volume `runner-state`). Le service `runner`
+exige le jeton `X-Runner-Token` (`RUNNER_API_TOKEN_REQUIRED=true`, jeton lu dans `RUNNER_API_TOKEN_FILE` =
+`/run/learnai-runner-secret/token`, volume `runner-secret` en lecture seule ; ou `RUNNER_API_TOKEN`) ; sans jeton
+configuré il refuse tout (santé `authentication: MISSING_TOKEN`). Aucun port publié ;
 ni le backend ni `web` n'ont le socket Docker.
 
 - Construire l'image seule, avec son tag versionné : `scripts/build-python-runner.sh [--run-tests]` (refuse de
@@ -526,7 +532,7 @@ docker compose -f docker-compose.devpilot.yml up -d --build
 
 Même pile, mais `web` écoute en HTTP sur le port 8080 (déclaré avec `expose`, aucun port publié) : un reverse proxy HTTPS amont doit être placé devant. L'interface est construite pour le préfixe `/test/learn-ai/` ; le proxy doit retirer ce préfixe avant de transmettre la requête.
 
-Moteur d'exécution Python : l'environnement de test n'autorise aucun montage de la machine hôte, le proxy `docker-proxy` n'y a donc pas le socket Docker. Les services `runner` et `docker-proxy` démarrent et sont sains (santé : `docker` `UNAVAILABLE`), mais une exécution répond `RUNNER_UNAVAILABLE` ; les exécutions réelles se vérifient sur la pile de recette (`docker-compose.yml`) ou avec `scripts/python-runner-isolation-tests.sh`.
+Moteur d'exécution Python : l'environnement de test n'autorise aucun montage de la machine hôte, le proxy `docker-proxy` n'y a donc pas le socket Docker. Les services `runner` et `docker-proxy` démarrent et sont sains (santé : `docker` `UNAVAILABLE`) ; le backend se replie alors sur le bac à sable `sandbox` (processus jetable, Landlock + crochet d'audit, réseau interne) pour « Run », « Validate » et l'exercice noté. Les conteneurs jetables se vérifient sur la pile de recette (`docker-compose.yml`) ou avec `scripts/python-runner-isolation-tests.sh`, qui écrit un rapport de passage (`RUNNER_ISOLATION_REPORT`, défaut `.cache/python-runner/isolation-report.json`, vérifié par `scripts/runner-isolation-report.py check`).
 
 Le mot de passe SMTP (`MAIL_PASSWORD`) doit être fourni à cet environnement (fichier `.env` ou variables de DevPilot) pour que les emails de vérification partent. Le lien envoyé est fixé par `APP_PUBLIC_URL` (URL absolue, jamais l'en-tête `Host`) : par défaut `http://localhost:8080/test/learn-ai/verify-email?token=…` ; fournir l'adresse publique de l'environnement de test (ex. `APP_PUBLIC_URL=https://hôte-de-test/test/learn-ai/`) pour que les liens reçus soient directement cliquables. Sans elle, un administrateur (`ADMIN_EMAILS`, son premier compte se confirme avec le code de l'email) ouvre l'écran **Admin** depuis l'adresse publique et clique sur **Use the address of this page** : les emails suivants portent des liens cliquables, sans redéploiement. Sans elle, les emails restent utilisables : ils contiennent aussi un **code** (le jeton du lien) à coller sur la page de l'interface ouverte par **The link does not open? Enter the code from the email** (écran « Check your inbox » après l'inscription, ou après une demande de nouveau mot de passe) ; le backend signale au démarrage (avertissement) une `APP_PUBLIC_URL` qui désigne la machine locale.
 

@@ -39,6 +39,7 @@
 .code-exercise-test-status { font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
 .code-exercise-test--passed .code-exercise-test-status { color: var(--color-success-strong); }
 .code-exercise-test--failed .code-exercise-test-status { color: var(--color-error-strong); }
+.code-exercise-test-kind { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-muted); }
 .code-exercise-test-message { flex-basis: 100%; font-family: var(--font-family-mono); font-size: var(--font-size-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
 .code-exercise-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
 .code-exercise-result { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); border-left: var(--border-width-thick) solid; margin-bottom: var(--space-4); }

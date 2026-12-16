@@ -85,7 +85,7 @@ class GradingTest(unittest.TestCase):
                                          "assert 'é'.encode('utf-16')\nassert math.isclose(statistics.mean([1, 2]), 1.5)\n"
                                          "assert json.loads('[1]') == [1] and re.match('a', 'a')"}]
         result = run(code, tests)
-        self.assertEqual(result["tests"][0], {"name": "all", "passed": True, "message": ""})
+        self.assertEqual(result["tests"][0], {"name": "all", "passed": True, "message": "", "status": "PASSED"})
 
 
 class TimeLimitTest(unittest.TestCase):

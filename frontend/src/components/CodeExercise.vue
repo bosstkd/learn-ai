@@ -43,6 +43,7 @@
         >
           <span class="code-exercise-test-status" :data-test="`code-test-status-${i}`">{{ statusLabel(i) }}</span>
           <span lang="en">{{ name }}</span>
+          <span v-if="failureKind(i)" class="code-exercise-test-kind" :data-test="`code-test-kind-${i}`" :data-status="outcome(i).status">{{ failureKind(i) }}</span>
           <span v-if="outcome(i) && !outcome(i).passed && outcome(i).message" class="code-exercise-test-message" lang="en" :data-test="`code-test-message-${i}`">{{ outcome(i).message }}</span>
         </li>
       </ul>
@@ -113,9 +114,11 @@
         data-test="code-exercise-result"
         :data-passed="String(result.passed)"
         :data-total="String(result.total)"
+        :data-engine="result.engine || null"
       >
         <p class="alert-title" data-test="code-exercise-score">{{ t('exercise.score', { passed: result.passed, total: result.total }) }}</p>
         <p v-if="result.allPassed" data-test="code-exercise-all-passed">{{ t('exercise.allPassed') }}</p>
+        <p v-if="result.code && result.status !== 'TIMEOUT'" data-test="code-exercise-run-code" :data-code="result.code">{{ codeText('errors', result.code, result.params || {}) }}</p>
         <p v-if="result.status === 'TIMEOUT'" data-test="code-exercise-timeout">{{ t('exercise.timeout', { seconds: result.timeoutSeconds }) }}</p>
         <p v-else-if="result.error" data-test="code-exercise-code-error">
           {{ t('exercise.codeError') }} <code lang="en">{{ result.error }}</code>
@@ -311,6 +314,20 @@ function statusLabel(i) {
   const o = outcome(i)
   if (!o) return t('exercise.testPending')
   return o.passed ? t('exercise.testPassed') : t('exercise.testFailed')
+}
+
+/** Story #254 : nature de l'échec d'un test (statut générique du moteur), traduite ; '' si inconnue ou réussi. */
+function failureKind(i) {
+  const o = outcome(i)
+  if (!o || o.passed) return ''
+  switch (o.status) {
+    case 'ASSERTION': return t('exercise.validation.error.ASSERTION')
+    case 'EXCEPTION': return t('exercise.validation.error.EXCEPTION')
+    case 'TIMEOUT': return t('exercise.validation.error.TIMEOUT')
+    case 'MEMORY_LIMIT': return t('exercise.validation.error.MEMORY_LIMIT')
+    case 'SYNTAX_ERROR': return t('exercise.validation.error.SYNTAX_ERROR')
+    default: return ''
+  }
 }
 
 function testClass(i) {

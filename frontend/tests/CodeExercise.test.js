@@ -105,6 +105,42 @@ describe('code exercise (story #61)', () => {
     expect(w.get('[data-test="code-exercise-all-passed"]').exists()).toBe(true)
   })
 
+  it('story #254: shows the outcome code of the engine and the kind of each failure', async () => {
+    const w = await mountExercise()
+    const names = sampleExercise().tests
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRun(1, {
+      engine: 'runner-service', code: 'CODE_RUN_MEMORY_LIMIT', params: {},
+      tests: names.map((name, i) => ({
+        name, passed: i === 0, message: i === 1 ? 'grade(50) should be pass' : (i === 2 ? 'KeyError' : ''),
+        status: ['PASSED', 'ASSERTION', 'MEMORY_LIMIT'][i],
+      })),
+    })))
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    const result = w.get('[data-test="code-exercise-result"]')
+    expect(result.attributes('data-engine')).toBe('runner-service')
+    expect(w.get('[data-test="code-exercise-run-code"]').attributes('data-code')).toBe('CODE_RUN_MEMORY_LIMIT')
+    expect(w.get('[data-test="code-exercise-run-code"]').text()).toContain('more memory than allowed')
+    expect(w.find('[data-test="code-test-kind-0"]').exists()).toBe(false)
+    expect(w.get('[data-test="code-test-kind-1"]').text()).toBe('Assertion failed')
+    expect(w.get('[data-test="code-test-kind-2"]').text()).toBe('Memory limit exceeded')
+    expect(w.get('[data-test="code-test-message-1"]').text()).toBe('grade(50) should be pass')
+    // en français
+    await changeLocale('fr')
+    await flushPromises()
+    expect(w.get('[data-test="code-test-kind-1"]').text()).not.toBe('Assertion failed')
+    expect(w.get('[data-test="code-exercise-run-code"]').text()).not.toContain('more memory than allowed')
+  })
+
+  it('story #254: the sandbox answer without engine details keeps working', async () => {
+    const w = await mountExercise()
+    fetchMock.mockReturnValueOnce(jsonResponse(200, sampleRun(2)))
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.find('[data-test="code-exercise-run-code"]').exists()).toBe(false)
+    expect(w.find('[data-test="code-test-kind-2"]').exists()).toBe(false)
+  })
+
   it('refuses an empty editor without calling the server and shows server errors', async () => {
     const w = await mountExercise()
     await w.get('[data-test="code-editor"]').setValue('   ')

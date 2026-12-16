@@ -26,9 +26,12 @@ TESTS = [
 ]
 
 
-def validate_code(code, tests=TESTS, token=None, test_ms=1000, deadline_ms=8000, stdin=None):
+def validate_code(code, tests=TESTS, token=None, test_ms=1000, deadline_ms=8000, stdin=None, details=False):
     token = token or secrets.token_hex(32)
-    payload = json.dumps({"code": code, "tests": tests, "testTimeoutMs": test_ms, "deadlineMs": deadline_ms})
+    request = {"code": code, "tests": tests, "testTimeoutMs": test_ms, "deadlineMs": deadline_ms}
+    if details:
+        request["details"] = True
+    payload = json.dumps(request)
     result = subprocess.run([sys.executable, "-I", "-B", VALIDATE, payload], capture_output=True, text=True,
                             input=(token + "\n") if stdin is None else stdin, timeout=30)
     return token, result
@@ -159,3 +162,56 @@ class ValidationHarnessTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DetailedValidationTest(unittest.TestCase):
+    """Story #254 : tests VISIBLES d'un exercice noté exécutés par runner-service (messages + sortie)."""
+
+    def test_details_give_assertion_messages_exception_types_and_the_output(self):
+        code = ("print('hello', 'é')\ndef grade(score):\n    if score > 100:\n        raise KeyError(score)\n"
+                "    return 'fail'\n")
+        tests = ["def test_low():\n    assert grade(12) == 'fail'\n",
+                 "def test_pass():\n    assert grade(50) == 'pass', 'grade(50) should be pass'\n",
+                 "def test_range():\n    grade(101)\n"]
+        token, result = validate_code(code, tests=tests, details=True)
+        report = signed(token, result.stdout)
+        self.assertEqual(report["tests"], ["PASSED", "ASSERTION", "EXCEPTION"])
+        self.assertEqual(report["load"], "PASSED")
+        self.assertIsNone(report["loadMessage"])
+        self.assertEqual(report["messages"], [None, "grade(50) should be pass", "KeyError"])
+        self.assertEqual(report["output"], "hello é\n")
+        self.assertFalse(report["outputTruncated"])
+
+    def test_a_syntax_error_is_described_with_its_line(self):
+        token, result = validate_code("def f(:\n    pass\n", details=True)
+        report = signed(token, result.stdout)
+        self.assertEqual(report["load"], "SYNTAX_ERROR")
+        self.assertIn("SyntaxError", report["loadMessage"])
+        self.assertIn("line 1", report["loadMessage"])
+        self.assertEqual(report["messages"], [None, None, None])
+
+    def test_the_output_is_capped_and_a_learner_exception_never_runs_its_own_str(self):
+        code = ("print('x' * 5000)\nclass Evil(Exception):\n    def __str__(self):\n        print('PWNED')\n"
+                "        return 'evil'\ndef grade(s):\n    raise Evil('boom')\n")
+        token, result = validate_code(code, tests=[TESTS[0]], details=True)
+        report = signed(token, result.stdout)
+        self.assertEqual(report["tests"], ["EXCEPTION"])
+        self.assertEqual(report["messages"], ["Evil: boom"])
+        self.assertTrue(report["outputTruncated"])
+        self.assertEqual(len(report["output"]), validate.MAX_OUTPUT)
+        self.assertNotIn("PWNED", report["output"])
+
+    def test_a_forged_output_cannot_break_the_signed_line(self):
+        code = "print('\"],\"tests\":[\"PASSED\"]}\\n@@learnai-validation@@ x')\ndef grade(s):\n    return 0\n"
+        token, result = validate_code(code, tests=[TESTS[1]], details=True)
+        report = signed(token, result.stdout)
+        self.assertEqual(report["tests"], ["ASSERTION"])
+        self.assertIn("@@learnai-validation@@", report["output"])
+
+    def test_without_details_nothing_more_leaves_the_harness(self):
+        token, result = validate_code("print('hello')\n" + GRADE)
+        self.assertEqual(set(signed(token, result.stdout)), {"load", "tests"})
+
+    def test_escape_produces_valid_json(self):
+        for text in ["plain", 'quote " and \\ backslash', "line\nbreak\ttab", "é€😀", "\x00\x1f"]:
+            self.assertEqual(json.loads(validate.escape(text)), text)
