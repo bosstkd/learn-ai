@@ -70,8 +70,11 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
 
 - Story #254 : l'exercice NOTÉ (« Run the tests ») passe par `runner-service` (validation détaillée : messages,
   sortie) ; le bac à sable `sandbox` n'est plus qu'un repli quand le service est absent ou sans Docker.
-- Le harnais de validation tourne dans le même interpréteur que le code de l'apprenant : son crochet d'audit rend le
-  jeton inaccessible aux moyens connus, sans être une frontière absolue (la frontière est le conteneur jetable).
+- Dans le conteneur jetable comme dans le repli bac à sable, le jeton est détenu par un superviseur qui n'exécute
+  jamais le code de l'apprenant ; les tests, eux, tournent dans le même interpréteur que ce code (le score reste
+  falsifiable par l'apprenant contre lui-même).
+- Repli bac à sable (DevPilot) : un processus neuf par exécution (Landlock, limites du noyau, crochet d'audit), pas un
+  conteneur neuf : la frontière reste le conteneur `sandbox` partagé.
 - L'environnement de test DevPilot n'autorise aucun montage de l'hôte : le proxy n'y a pas le socket Docker, le
   service y est sain et le backend se replie sur le bac à sable `sandbox` : « Validate » y est ACTIF et exécute
   vraiment les tests cachés (vérifié avec le vrai serveur du bac à sable par `DevPilotSandboxValidationIntegrationTest`). Les conteneurs jetables se vérifient en
@@ -82,3 +85,6 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
 | Jeton hors du processus de l'apprenant (superviseur + exécutant), échéance imposée par le superviseur | `python-runner/tests/test_validate.py`, `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
 | Jeton transmis par l'attachement de l'entrée standard au travers du vrai proxy jusqu'au vrai harnais | `docker-proxy/tests/test_attach_chain.py` |
 | Emoji rendu en couleur dans la console (police installée, rendu mesuré) ; exercice noté exécuté par le moteur attendu | `e2e/tests/exercise-run.spec.mjs` |
+| Repli bac à sable en deux processus : jeton jamais reçu par le processus de l'apprenant, lignes non signées par son nonce ignorées, échéance imposée par le superviseur, code de sortie transmis | `sandbox/tests/test_story_265.py` |
+| Ligne d'une erreur d'exécution levée dans une fonction = ligne de la fonction (repli bac à sable comme moteur Docker) | `sandbox/tests/test_story_265.py`, `backend/src/test/java/com/learnai/exercise/DevPilotSandboxValidationIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java` |
+| État réel des services après `docker compose up --wait` (image du moteur saine) consigné et vérifié | `deploy-tests/compose-wait.test.mjs`, `deploy-tests/docker-smoke.test.mjs` ; Docker réel : job CI « images » (rapport `compose-wait-report.jsonl`) |

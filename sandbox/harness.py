@@ -5,6 +5,12 @@ JSON sur l'entrée standard : {"code": str, "tests": [{"name": str, "code": str}
 Écrit sur la sortie standard une ligne JSON par événement : {"event": "start"}, {"event": "test", ...} par test,
 puis {"event": "done", ...}. Le serveur tue le processus au-delà du délai et garde les tests déjà terminés.
 
+Story #265 : DEUX processus. Le SUPERVISEUR (ce script) détient le jeton du travail et ne charge jamais le code de
+l'apprenant ; il crée l'EXÉCUTANT (fork) AVANT de lire la demande : l'exécutant ferme l'entrée standard, reçoit la
+demande SANS jeton par un tube privé, pose limites, Landlock et crochet, exécute le code puis les tests et rend ses
+événements signés d'un nonce ; le superviseur (non « dumpable ») les contrôle, les relit avec son propre json, les
+signe du jeton et tue l'exécutant à l'échéance (délai + GRACE_SECONDS).
+
 Défense en profondeur (la frontière principale reste le conteneur sans réseau, en lecture seule, sans privilèges) :
 - story #156 : ISOLATION DU NOYAU Landlock (sans privilège ni capacité : utilisable par l'uid 1001 du serveur) posée
   avant le code de l'apprenant : fichiers limités au dossier de travail (+ bibliothèque standard en lecture), donc
@@ -212,8 +218,12 @@ def set_limits(timeout_seconds):
             raise
 
 
-def make_hook(workdir):
-    """Crochet d'audit : n'utilise QUE des valeurs immuables capturées ici (rien que l'apprenant puisse modifier)."""
+def make_hook(workdir, trusted=None):
+    """Crochet d'audit : n'utilise QUE des valeurs immuables capturées ici (rien que l'apprenant puisse modifier).
+
+    trusted (story #265) : liste privée du harnais ; `trusted[0]` vrai = fenêtre où LE HARNAIS lit les cadres d'une
+    trace (nom de fichier et ligne de chaque cadre, ramasse-miettes arrêté : aucun code de l'apprenant n'y tourne)."""
+    trusted = trusted if trusted is not None else [False]
     prefix = workdir.rstrip("/") + "/"
     blocked = BLOCKED_PREFIXES
     path_events = PATH_EVENTS
@@ -255,7 +265,7 @@ def make_hook(workdir):
             if event in ("os.rename",) and (len(args) < 2 or not inside(args[1])):
                 raise violation("Blocked by the sandbox: file access outside the exercise folder")
         elif event == "object.__getattr__":
-            if len(args) > 1 and args[1] in blocked_attrs:
+            if len(args) > 1 and args[1] in blocked_attrs and trusted[0] is not True:
                 raise violation("Blocked by the sandbox: frame introspection")
         elif event == "object.__setattr__":
             if len(args) > 1 and args[1] in blocked_set_attrs:
@@ -381,33 +391,72 @@ def status_of(error, memory=MemoryError, syntax=SyntaxError, assertion=Assertion
     return EXCEPTION
 
 
-def learner_line(error, tb_of=BaseException.__dict__["__traceback__"].__get__, int_=int, type_=type):
-    """Ligne du programme principal de l'apprenant où l'exception est sortie (cadre suivant celui du harnais),
-    lue sur les objets traceback natifs (tb_next/tb_lineno, sans cadre). Pur."""
+LEARNER_FILE = "<learner>"
+
+
+def native_frame_name(tb, type_=type, str_=str):
+    """(fichier, fonction) du cadre d'une entrée de trace, lus par les descripteurs NATIFS ; None si refusé."""
+    try:
+        frame = tb.tb_frame
+        code = frame.f_code
+        filename, name = code.co_filename, code.co_name
+    except Exception:  # noqa: BLE001 : cadre refusé par le crochet => ligne du programme principal
+        return None
+    return (filename, name) if type_(filename) is str_ and type_(name) is str_ else None
+
+
+def learner_frames(error, frame_name=native_frame_name, tb_of=BaseException.__dict__["__traceback__"].__get__,
+                   int_=int, type_=type, learner=LEARNER_FILE):
+    """Cadres du code de l'apprenant traversés par l'exception, du programme principal à la fonction où elle est levée :
+    [(ligne, fonction)]. La 1re entrée de la trace (le harnais) est ignorée ; une entrée hors du fichier <learner>
+    (bibliothèque standard) est omise. Si les cadres ne sont pas lisibles, seule la ligne du programme principal est
+    connue (comportement d'avant la story #265). Pur."""
     tb = tb_of(error)
     if tb is None or tb.tb_next is None:
-        return None
-    line = tb.tb_next.tb_lineno
-    return line if type_(line) is int_ else None
+        return []
+    frames = []
+    entry = tb.tb_next
+    while entry is not None:
+        line = entry.tb_lineno
+        named = frame_name(entry)
+        if named is None:
+            if not frames and type_(line) is int_:
+                frames.append((line, "<module>"))
+        elif named[0] == learner and type_(line) is int_:
+            frames.append((line, named[1]))
+        entry = entry.tb_next
+    return frames
 
 
-def run_error(error, limit=MAX_MESSAGE):
-    """(type, ligne, message) d'une erreur du code de l'apprenant, sans exécuter son code. Pur."""
+def learner_line(error, frame_name=native_frame_name):
+    """Story #265 : ligne du code de l'apprenant où l'exception est LEVÉE (cadre <learner> le plus profond : dans la
+    fonction, pas l'appel du programme principal), comme python-runner/run.py + PythonError. None si inconnue. Pur."""
+    frames = learner_frames(error, frame_name)
+    return frames[-1][0] if frames else None
+
+
+def run_error(error, limit=MAX_MESSAGE, frames=None):
+    """(type, cadres, message) d'une erreur du code de l'apprenant, sans exécuter son code ; cadres = [(ligne, nom)]
+    (une seule ligne, sans nom, pour une erreur de syntaxe). Pur."""
     name = error_name(error)
     args = error_args(error)
     if isinstance(error, SyntaxError):
         message = exact(args[0], limit=limit) if len(args) >= 1 else ""
         line = args[1][1] if len(args) >= 2 and type(args[1]) is tuple and len(args[1]) >= 2 \
             and type(args[1][1]) is int else None
-        return name, line, message
+        return name, ([(line, None)] if line is not None else []), message
     message = exact(args[0], limit=limit) if len(args) == 1 else ""
-    return name, learner_line(error), message
+    return name, (frames if frames is not None else learner_frames(error)), message
 
 
-def trace(name, line, message):
-    """Trace au format de python-runner/run.py (fichier <learner>), lue par le backend (PythonError). Pur."""
+def trace(name, frames, message):
+    """Trace au format de python-runner/run.py (fichier <learner>, un cadre par appel, le plus profond en dernier),
+    lue par le backend (PythonError : dernière ligne <learner> = ligne où l'exception est levée). frames : liste de
+    (ligne, fonction|None) ou une ligne seule (int|None). Pur."""
+    if frames is None or isinstance(frames, int):
+        frames = [] if frames is None else [(frames, "<module>")]
     head = "Traceback (most recent call last):\n"
-    where = f'  File "<learner>", line {line}, in <module>\n' if line is not None else ""
+    where = "".join(f'  File "<learner>", line {line}' + (f", in {fn}" if fn else "") + "\n" for line, fn in frames)
     return head + where + name + (": " + message if message else "") + "\n"
 
 
@@ -435,10 +484,12 @@ def joined(parts, limit, type_=type, str_=str, iterate=list.__iter__):
     return text[:limit], len(text) > limit
 
 
-def main():
+def worker(request, nonce, report_fd):
+    """EXÉCUTANT (story #265) : processus fils du superviseur, SANS le jeton du travail ni l'entrée standard. Pose les
+    limites, Landlock et le crochet, exécute le code de l'apprenant puis les tests, et écrit ses événements, signés
+    par le NONCE, sur le tube privé vers le superviseur."""
     write = os.write
-    out = os.dup(1)
-    request = json.loads(sys.stdin.read() or "{}")
+    out = report_fd
     code = request.get("code", "")
     tests = request.get("tests", [])
     timeout = request.get("timeoutSeconds", 10)
@@ -446,10 +497,9 @@ def main():
     mode = mode if mode in ISOLATION_MODES else "required"
     kind = request.get("kind", "exercise")
     kind = kind if kind in KINDS else "exercise"
-    # Story #254 : chaque ligne est préfixée par le JETON du travail (choisi par le serveur, jamais montré au code de
-    # l'apprenant) : une ligne écrite par l'apprenant sur le descripteur du harnais est ignorée par le serveur.
-    prefix = token_of(request)
-    prefix = prefix + " " if prefix else ""
+    # Story #265 : chaque ligne est préfixée par le NONCE de l'exécutant (le superviseur la relit puis la signe du
+    # JETON du travail, que ce processus n'a jamais reçu).
+    prefix = nonce + " "
     encode_ = encode
 
     def emit(payload):
@@ -457,6 +507,25 @@ def main():
 
     for name in ALLOWED_MODULES:
         __import__(name)
+    # Story #265 : ramasse-miettes arrêté pendant la lecture des cadres d'une trace (aucun __del__ de l'apprenant ne
+    # tourne dans cette fenêtre) ; le module gc est retiré de sys.modules (l'apprenant ne peut pas l'importer).
+    import gc
+    gc_disable, gc_enable, gc_isenabled = gc.disable, gc.enable, gc.isenabled
+    del sys.modules["gc"]
+    del gc
+    trusted = [False]
+    frames_of = learner_frames
+
+    def frames_window(error):
+        enabled = gc_isenabled()
+        gc_disable()
+        trusted[0] = True
+        try:
+            return frames_of(error)
+        finally:
+            trusted[0] = False
+            if enabled:
+                gc_enable()
     workdir = os.getcwd()
     set_limits(timeout)
     # Sorties standard du processus fermées pour l'apprenant : ses print() vont dans une mémoire tronquée.
@@ -501,7 +570,7 @@ def main():
               "output": "", "outputTruncated": False})
         return
 
-    sys.addaudithook(make_hook(workdir))
+    sys.addaudithook(make_hook(workdir, trusted))
 
     namespace = {"__name__": "__exercise__" if kind != "run" else "__main__",
                  "__builtins__": dict(pristine_builtins)}
@@ -524,9 +593,11 @@ def main():
             if isinstance(failure, SystemExit):
                 status = RUN_OK
             else:
-                name, line, message = describe_run(failure)
+                # story #265 : cadres lus d'abord (fenêtre du harnais), le reste ensuite (sans cadre)
+                frames = frames_window(failure)
+                name, frames, message = describe_run(failure, frames=frames)
                 status = {SYNTAX_ERROR: SYNTAX_ERROR, MEMORY_LIMIT: MEMORY_LIMIT}.get(load_status, RUNTIME_ERROR)
-                stderr_tail = trace_of(name, line, message)
+                stderr_tail = trace_of(name, frames, message)
         stdout_text, stdout_cut = joined_(out_parts, MAX_CAPTURED_OUTPUT)
         stderr_text, stderr_cut = joined_(err_parts, MAX_CAPTURED_OUTPUT)
         emit({"event": "done", "passed": 0, "total": 0, "error": None, "output": "", "outputTruncated": False,
@@ -574,5 +645,201 @@ def main():
           "outputTruncated": captured.__dict__.get("truncated") is True})
 
 
+
+EVENTS = ("start", "test", "done")
+GRACE_SECONDS = 1.0
+MAX_WORKER_REPORT = 1 << 20
+PR_SET_DUMPABLE = 4
+
+
+def hide_supervisor():
+    """Superviseur non « dumpable » (prctl PR_SET_DUMPABLE 0) : l'exécutant, de même uid, ne peut ni le tracer ni lire
+    sa mémoire. Appelé APRÈS la création de l'exécutant (ctypes n'y est jamais chargé). True si c'est fait."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        return libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) == 0
+    except Exception:  # noqa: BLE001
+        return False
+    finally:
+        _forget_ctypes()
+
+
+def worker_event(line, nonce, total):
+    """Story #265 (pur) : événement d'une ligne de l'exécutant, ou None. Seules les lignes portant EXACTEMENT le nonce
+    comptent ; le corps est relu par le module json du SUPERVISEUR (jamais touché par le code de l'apprenant) et
+    contrôlé : objet, événement connu, index de test dans les bornes."""
+    prefix = nonce + " "
+    if not isinstance(line, str) or not line.startswith(prefix):
+        return None
+    try:
+        event = json.loads(line[len(prefix):])
+    except ValueError:
+        return None
+    if not isinstance(event, dict) or event.get("event") not in EVENTS:
+        return None
+    if event["event"] == "test":
+        index = event.get("index")
+        if type(index) is not int or not 0 <= index < total:
+            return None
+    return event
+
+
+class Relay:
+    """Story #265 (pur) : relit les lignes de l'exécutant et rend celles à signer : un seul « start », un « test » par
+    index au plus, un seul « done », rien après « done »."""
+
+    def __init__(self, nonce, total):
+        self.nonce, self.total = nonce, total
+        self.started, self.done, self.seen = False, False, set()
+        self.pending = b""
+
+    def feed(self, data):
+        self.pending += data
+        *lines, self.pending = self.pending.split(b"\n")
+        accepted = []
+        for raw in lines:
+            if self.done:
+                break
+            try:
+                line = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            event = worker_event(line, self.nonce, self.total)
+            if event is None:
+                continue
+            kind = event["event"]
+            if kind == "start":
+                if self.started:
+                    continue
+                self.started = True
+            elif kind == "test":
+                if event["index"] in self.seen:
+                    continue
+                self.seen.add(event["index"])
+            else:
+                self.done = True
+            accepted.append(event)
+        return accepted
+
+
+def exit_like(status):
+    """Code de sortie du superviseur = celui de l'exécutant (signal reproduit : -9 reste -9 pour le serveur)."""
+    if os.WIFSIGNALED(status):
+        signum = os.WTERMSIG(status)
+        import signal
+        try:
+            signal.signal(signum, signal.SIG_DFL)  # SIGKILL/SIGSTOP : refusé, déjà par défaut
+        except (OSError, ValueError):
+            pass
+        try:
+            os.kill(os.getpid(), signum)
+        except OSError:
+            pass
+        return 128 + signum
+    return os.WEXITSTATUS(status) if os.WIFEXITED(status) else 1
+
+
+def main(stdin=None, stdout_fd=1):
+    """SUPERVISEUR (story #265) : ne charge JAMAIS le code de l'apprenant et seul il détient le jeton du travail.
+
+    1. tube de demande, tube de rapport et nonce aléatoire, puis création de l'EXÉCUTANT (fork) AVANT de lire la
+       demande : l'exécutant ferme aussitôt l'entrée standard et n'en a jamais de copie ; 2. le superviseur se rend non
+       « dumpable », lit la demande (avec le jeton), en transmet une copie SANS jeton à l'exécutant ; 3. il relaie les
+       événements signés par le nonce (contrôlés, relus par son propre json), signés cette fois par le JETON, jusqu'à
+       la fin du tube ou l'échéance (délai + GRACE_SECONDS, l'exécutant est alors tué) ; 4. il sort avec le code de
+       l'exécutant (mémoire épuisée = tué par le noyau : le serveur le voit)."""
+    import select
+    import time
+    stdin = stdin if stdin is not None else sys.stdin
+    nonce = os.urandom(32).hex()
+    request_r, request_w = os.pipe()
+    report_r, report_w = os.pipe()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    pid = os.fork()
+    if pid == 0:  # exécutant
+        status = 1
+        try:
+            os.close(request_w)
+            os.close(report_r)
+            try:
+                stdin.close()
+            except (OSError, ValueError):
+                pass
+            os.close(0)
+            chunks = []
+            while True:
+                block = os.read(request_r, 65536)
+                if not block:
+                    break
+                chunks.append(block)
+            os.close(request_r)
+            worker(json.loads(b"".join(chunks).decode("utf-8") or "{}"), nonce, report_w)
+            status = 0
+        finally:
+            os._exit(status)  # jamais de retour dans le code du superviseur
+    os.close(request_r)
+    os.close(report_w)
+    hide_supervisor()
+    raw = stdin.read()
+    try:
+        stdin.close()
+    except (OSError, ValueError):
+        pass
+    try:
+        request = json.loads(raw or "{}")
+    except ValueError:
+        request = {}
+    request = request if isinstance(request, dict) else {}
+    token = token_of(request)
+    prefix = token + " " if token else ""
+    forwarded = {key: value for key, value in request.items() if key != "token"}
+    try:
+        payload = json.dumps(forwarded).encode("utf-8")
+        view = memoryview(payload)
+        while view:
+            view = view[os.write(request_w, view):]
+    except BrokenPipeError:
+        pass
+    finally:
+        os.close(request_w)
+    tests = request.get("tests")
+    timeout = request.get("timeoutSeconds", 10)
+    timeout = timeout if isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and timeout > 0 else 10
+    relay = Relay(nonce, len(tests) if isinstance(tests, list) else 0)
+    limit = time.monotonic() + timeout + GRACE_SECONDS
+    size = 0
+    killed = False
+    while not relay.done:
+        remaining = limit - time.monotonic()
+        if remaining <= 0:
+            killed = True
+            break
+        ready, _, _ = select.select([report_r], [], [], remaining)
+        if not ready:
+            continue
+        block = os.read(report_r, 65536)
+        if not block:
+            break
+        size += len(block)
+        if size > MAX_WORKER_REPORT:
+            killed = True
+            break
+        for event in relay.feed(block):
+            os.write(stdout_fd, (prefix + json.dumps(event) + "\n").encode("utf-8"))
+    if killed:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+    os.close(report_r)
+    try:
+        _, status = os.waitpid(pid, 0)
+    except ChildProcessError:
+        return 1
+    return exit_like(status)
+
+
 if __name__ == "__main__":
-    main()
+    os._exit(main())

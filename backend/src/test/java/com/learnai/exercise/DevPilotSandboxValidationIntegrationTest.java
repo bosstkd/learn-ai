@@ -207,4 +207,16 @@ class DevPilotSandboxValidationIntegrationTest extends SharedContextIntegrationT
         assertThat(run.path("status").asText()).isEqualTo("OK");
         assertThat(run.path("stdout").asText()).contains("hello devpilot");
     }
+
+    @Test
+    void storyTwoSixtyFiveARuntimeErrorPointsToTheLineInsideTheFunction() throws Exception {
+        // story #265 : exception levée dans une fonction => ligne de la FONCTION (3), pas de l'appel (5)
+        JsonNode run = body(post("run", "def ratio(a, b):\n    total = a + b\n    return a / (b - b)\n\n"
+                + "print(ratio(1, 2))\n").andExpect(status().isOk()));
+        assertThat(run.path("status").asText()).isEqualTo("RUNTIME_ERROR");
+        assertThat(run.at("/error/type").asText()).isEqualTo("ZeroDivisionError");
+        assertThat(run.at("/error/line").asInt()).isEqualTo(3);
+        assertThat(run.path("stderr").asText()).contains("File \"<learner>\", line 5, in <module>")
+                .contains("File \"<learner>\", line 3, in ratio");
+    }
 }
