@@ -15,6 +15,10 @@
 #   3a''. (story #248) moteur d'exécution Python : santé verte et print('ok') exécuté dans un conteneur jetable
 #       (scripts/python-runner-smoke.sh, depuis le conteneur runner) ; santé seule sur la pile DevPilot (pas de
 #       socket Docker) ; SMOKE_RUNNER=0 pour sauter ;
+#   3c. (story #265) après CHAQUE « up --wait » (recette, recette redémarrée, DevPilot) : état réel des conteneurs
+#       relu (scripts/compose-wait-check.py : tout service running, sain s'il a un contrôle de santé, image du moteur
+#       d'exécution Python saine) et consigné dans SMOKE_WAIT_REPORT, vérifié en fin de script ; SMOKE_WAIT_CHECK=0
+#       pour sauter ;
 #   3b. image du service acme (profil compose « acme ») construite et certbot exécutable ;
 #   4. (SMOKE_DEVPILOT=1, défaut) même chose pour docker-compose.devpilot.yml (HTTP, préfixe /test/learn-ai/,
 #      aucun port publié : contrôles depuis le conteneur web) ;
@@ -26,7 +30,8 @@
 #             SMOKE_SANDBOX (1), SMOKE_SANDBOX_QUEUE (/var/lib/learnai-sandbox), SMOKE_SANDBOX_UID (1001),
 #             SMOKE_SANDBOX_ISOLATION (landlock en recette, kernel si SANDBOX_RUNTIME=runsc ; la pile DevPilot
 #             accepte « any »), SMOKE_SANDBOX_REPORT (story #161 : rapport JSON des passages réels du bac à sable,
-#             défaut sandbox-smoke-report.jsonl, gardé par la CI avec le diagnostic de l'hôte).
+#             défaut sandbox-smoke-report.jsonl, gardé par la CI avec le diagnostic de l'hôte),
+#             SMOKE_WAIT_CHECK (1), SMOKE_WAIT_REPORT (story #265 : défaut compose-wait-report.jsonl, artefact CI).
 # Prérequis : Docker avec le plugin compose v2, curl, python3. Code de sortie non nul au premier contrôle en échec.
 # La CI conserve la sortie complète (artefact smoke-report-*) : trace de chaque exécution réelle.
 set -euo pipefail
@@ -42,6 +47,10 @@ SANDBOX="${SMOKE_SANDBOX:-1}"
 # Story #248 : service d'exécution Python (santé + print('ok') en recette, santé seule sur la pile DevPilot sans socket).
 RUNNER="${SMOKE_RUNNER:-1}"
 SANDBOX_REPORT="${SMOKE_SANDBOX_REPORT:-$ROOT/sandbox-smoke-report.jsonl}"
+# Story #265 : état réel des services après chaque « docker compose up --wait ».
+WAIT_CHECK="${SMOKE_WAIT_CHECK:-1}"
+WAIT_REPORT="${SMOKE_WAIT_REPORT:-$ROOT/compose-wait-report.jsonl}"
+WAIT_LABELS=()
 # Story #161 : recette sous gVisor (SANDBOX_RUNTIME=runsc, CODE_SANDBOX_ISOLATION=kernel) => Landlock OU gVisor.
 RECETTE_ISOLATION=landlock
 [ "${SANDBOX_RUNTIME:-runc}" = "runsc" ] && RECETTE_ISOLATION=kernel
@@ -79,6 +88,7 @@ trap cleanup EXIT
 log "préflight : $(docker --version 2>&1 || echo 'docker absent') ; $(docker compose version 2>&1 || echo 'compose v2 absent')"
 docker compose version >/dev/null 2>&1 || fail "Docker avec le plugin compose v2 est requis"
 command -v curl >/dev/null 2>&1 || fail "curl est requis"
+if [ "$WAIT_CHECK" = "1" ]; then : > "$WAIT_REPORT"; fi
 if [ "$SANDBOX" = "1" ]; then
   # Story #161 : diagnostic de l'hôte (noyau, Landlock, seccomp, runtimes) consigné avec les passages réels.
   : > "$SANDBOX_REPORT"
@@ -103,11 +113,21 @@ runner_checks() { # runner_checks <projet> <fichier> <libellé> <docker attendu 
     bash "$ROOT/scripts/python-runner-smoke.sh" || fail "$3 : moteur d'exécution Python (scripts/python-runner-smoke.sh)"
 }
 
-up() { # up <projet> <fichier>
+# Story #265 : ce que « up --wait » a réellement laissé (aucun service arrêté, image du moteur saine).
+wait_check() { # wait_check <projet> <fichier> <libellé>
+  [ "$WAIT_CHECK" = "1" ] || return 0
+  WAIT_LABELS+=("$3")
+  python3 "$ROOT/scripts/compose-wait-check.py" assess --project "$1" --file "$ROOT/$2" --label "$3" \
+    --report "$WAIT_REPORT" || fail "$3 : services pas tous démarrés et sains après docker compose up --wait"
+  log "OK  $3 : état réel après up --wait consigné ($WAIT_REPORT)"
+}
+
+up() { # up <projet> <fichier> <libellé>
   STARTED+=("$1|$2")
   log "construction et démarrage de $2 (projet $1)"
   compose "$1" "$2" up -d --build --wait --wait-timeout "$WAIT_TIMEOUT" || fail "$2 : démarrage (healthcheck) en échec"
   log "OK  $2 : tous les services sont healthy"
+  wait_check "$1" "$2" "$3"
 }
 
 log "validation des fichiers compose"
@@ -122,7 +142,7 @@ export HTTP_PORT HTTPS_PORT
 MONGODB_USERNAME="${SMOKE_MONGODB_USERNAME:-learnai-smoke}"
 MONGODB_PASSWORD="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
 export MONGODB_USERNAME MONGODB_PASSWORD
-up "$PROJECT" docker-compose.yml
+up "$PROJECT" docker-compose.yml recette
 
 # Shell MongoDB DANS le conteneur mongo (mongosh, ou mongo en 4.4) ; avec auth=1, identifiants lus dans les
 # variables du conteneur (jamais sur la ligne de commande de l'hôte).
@@ -142,6 +162,7 @@ mongo_eval 1 "db.smoke_persistence.replaceOne({_id: 'marker'}, {_id: 'marker', t
 log "redémarrage de la recette (down sans -v puis up) : les données doivent être conservées"
 compose "$PROJECT" docker-compose.yml down || fail "recette : arrêt"
 compose "$PROJECT" docker-compose.yml up -d --wait --wait-timeout "$WAIT_TIMEOUT" || fail "recette : redémarrage (healthcheck) en échec"
+wait_check "$PROJECT" docker-compose.yml recette-restart
 mongo_eval 1 "print('smoke-persistence: ' + (db.smoke_persistence.countDocuments({_id: 'marker', token: '$MARKER'}) === 1 ? 'found' : 'missing'))" \
   | grep -q 'smoke-persistence: found' || fail "recette : donnée MongoDB perdue après redémarrage (volume mongo-data)"
 log "OK  recette : données MongoDB conservées après redémarrage (volume mongo-data)"
@@ -164,7 +185,7 @@ log "OK  image acme (certbot)"
 
 # --- Environnement de test DevPilot : HTTP, préfixe, aucun port publié -------------------------------------
 if [ "$DEVPILOT" = "1" ]; then
-  up "$PROJECT-devpilot" docker-compose.devpilot.yml
+  up "$PROJECT-devpilot" docker-compose.devpilot.yml devpilot
   web() { compose "$PROJECT-devpilot" docker-compose.devpilot.yml exec -T web "$@"; }
   web nginx -t || fail "devpilot : nginx -t refuse la configuration générée"
   log "OK  devpilot : nginx -t"
@@ -175,6 +196,12 @@ if [ "$DEVPILOT" = "1" ]; then
   log "OK  devpilot : interface servie sous le préfixe /test/learn-ai/"
   sandbox_checks "$PROJECT-devpilot" docker-compose.devpilot.yml "devpilot sandbox" "${SMOKE_SANDBOX_ISOLATION:-any}"
   runner_checks "$PROJECT-devpilot" docker-compose.devpilot.yml "devpilot runner" 0
+fi
+
+if [ "$WAIT_CHECK" = "1" ]; then
+  expected="$(IFS=,; echo "${WAIT_LABELS[*]}")"
+  python3 "$ROOT/scripts/compose-wait-check.py" check "$WAIT_REPORT" --expect "$expected" \
+    || fail "rapport docker compose up --wait incomplet ($WAIT_REPORT)"
 fi
 
 log "tous les contrôles de démarrage sont passés"

@@ -215,3 +215,67 @@ class DetailedValidationTest(unittest.TestCase):
     def test_escape_produces_valid_json(self):
         for text in ["plain", 'quote " and \\ backslash', "line\nbreak\ttab", "é€😀", "\x00\x1f"]:
             self.assertEqual(json.loads(validate.escape(text)), text)
+
+
+class SupervisorTest(unittest.TestCase):
+    """Story #263 : le jeton reste dans un SUPERVISEUR qui n'exécute jamais le code de l'apprenant."""
+
+    NONCE = "cd" * 32
+
+    def line(self, body, nonce=None):
+        return (MARKER + " " + (nonce or self.NONCE) + " " + body + "\n").encode("ascii")
+
+    def test_only_one_line_with_the_exact_nonce_is_accepted_and_strictly_checked(self):
+        good = self.line('{"load":"PASSED","tests":["PASSED","ASSERTION"]}')
+        self.assertEqual(validate.parse_worker_report(good, self.NONCE, 2, False),
+                         ("PASSED", ["PASSED", "ASSERTION"], None))
+        forged = self.line('{"load":"PASSED","tests":["PASSED","PASSED"]}', nonce="ab" * 32)
+        self.assertEqual(validate.parse_worker_report(forged + good, self.NONCE, 2, False)[1], ["PASSED", "ASSERTION"])
+        self.assertIsNone(validate.parse_worker_report(good + good, self.NONCE, 2, False))
+        for body in ('{"load":"PASSED","tests":["PASSED"]}', '{"load":"WIN","tests":["PASSED","PASSED"]}',
+                     '{"load":"PASSED","tests":["PASSED","OK"]}', '[1]', 'not json',
+                     '{"load":"PASSED","tests":["PASSED","PASSED"],"extra":1}'):
+            self.assertIsNone(validate.parse_worker_report(self.line(body), self.NONCE, 2, False), body)
+        self.assertIsNone(validate.parse_worker_report("é".encode(), self.NONCE, 2, False))
+
+    def test_detailed_reports_are_type_checked(self):
+        body = ('{"load":"PASSED","tests":["ASSERTION"],"loadMessage":null,"messages":["boom"],"output":"hi",'
+                '"outputTruncated":false}')
+        self.assertEqual(validate.parse_worker_report(self.line(body), self.NONCE, 1, True)[2]["messages"], ["boom"])
+        self.assertIsNone(validate.parse_worker_report(self.line(body.replace('["boom"]', '[1]')), self.NONCE, 1, True))
+        self.assertIsNone(validate.parse_worker_report(self.line(body.replace('false', '"no"')), self.NONCE, 1, True))
+
+    def test_a_learner_that_blocks_the_alarm_is_stopped_by_the_supervisor(self):
+        code = ("import signal\nsignal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})\n"
+                "def grade(s):\n    while True:\n        pass\n")
+        import time
+        started = time.monotonic()
+        token, result = validate_code(code, test_ms=500, deadline_ms=1500)
+        self.assertLess(time.monotonic() - started, 6)
+        self.assertEqual(signed(token, result.stdout), {"load": "TIMEOUT", "tests": ["TIMEOUT"] * 3})
+        token, result = validate_code(code, test_ms=500, deadline_ms=1500, details=True)
+        self.assertEqual(signed(token, result.stdout)["messages"], ["Time limit exceeded."] * 3)
+
+    def test_the_parent_process_cannot_be_read_from_the_learner_code(self):
+        attempts = [
+            "import os\nopen('/proc/%d/mem' % os.getppid(), 'rb')\n",
+            "import os\nopen('/proc/%d/environ' % os.getppid(), 'rb')\n",
+            "import os\nos.open('/proc/%d/fd/0' % os.getppid(), os.O_RDONLY)\n",
+            "import os\nos.kill(os.getppid(), 9)\n",
+            "import sys\nsys.stdin.readline()\n",
+        ]
+        for attempt in attempts:
+            token, result = validate_code(attempt)
+            self.assertEqual(signed(token, result.stdout)["load"], "EXCEPTION", attempt)
+
+    def test_the_supervisor_makes_itself_non_dumpable(self):
+        probe = ("import ctypes, sys\nsys.path.insert(0, %r)\nimport validate\nok = validate.hide_supervisor()\n"
+                 "print(ok, ctypes.CDLL(None).prctl(3, 0, 0, 0, 0))\n" % HERE)
+        out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=30).stdout.split()
+        if out[0] == "True":
+            self.assertEqual(out[1], "0")
+
+    def test_without_a_report_nothing_is_signed(self):
+        token, result = validate_code("import os\nos._exit(0)\n")
+        self.assertIsNone(signed(token, result.stdout))
+        self.assertEqual(result.returncode, 1)

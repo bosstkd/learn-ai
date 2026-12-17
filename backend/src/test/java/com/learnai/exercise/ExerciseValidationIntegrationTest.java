@@ -433,4 +433,16 @@ class ExerciseValidationIntegrationTest extends SharedContextIntegrationTest {
                 .andExpect(header().exists("Retry-After"));
         assertThat(runner.validations).hasSize(1);
     }
+
+    @Test
+    void storyTwoSixtyThreeAValidationRefusedByABusyRunnerIsNotCounted() throws Exception {
+        hiddenTests();
+        readEverySection();
+        runner.answer = t -> PythonRunOutcome.busy();
+        for (int i = 0; i < 12; i++) {
+            validate("x = 1\n").andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("CODE_RUNNER_BUSY"));
+        }
+        assertThat(service.limiterCount(userId)).isZero();
+    }
 }

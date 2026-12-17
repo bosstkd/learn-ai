@@ -121,9 +121,12 @@ E2E_EXERCISE_CAPTURES=/tmp/captures-run E2E_GREP="Run a Python" scripts/e2e.sh
 ```
 
 Relire les 4 images : bouton **Run** à côté de **Run the tests**, console lisible (texte clair sur fond sombre en
-thème sombre), onglets **Output (stdout)** / **Errors (stderr)** distincts, rien de coupé à 390 px. Sur la pile locale,
-un emoji peut s'afficher comme un carré si la machine n'a pas de police d'emoji (le texte transmis est exact : le
-scénario le compare caractère par caractère). Le bouton **Copier** des leçons est contrôlé par le même scénario
+thème sombre), onglets **Output (stdout)** / **Errors (stderr)** distincts, rien de coupé à 390 px. Le scénario
+compare le texte caractère par caractère ET vérifie le RENDU de l'emoji (dessiné en couleur, pas en carré) : la pile
+locale extrait au besoin une police d'emoji en couleur (`scripts/e2e-browser-libs.py --emoji-font`, paquet
+`fonts-noto-color-emoji` de la distribution, `FONTCONFIG_FILE`), la CI l'installe avec Playwright. Sur la pile Docker
+(CI), l'exercice noté doit être exécuté par le VRAI runner-service (`E2E_EXPECT_ENGINE=runner-service`,
+`CODE_ENGINE=runner`) et le scénario « service coupé » arrête réellement le service (`E2E_RUNNER_DOWN_CMD`). Le bouton **Copier** des leçons est contrôlé par le même scénario
 (service coupé : ancré en haut à droite, 44 x 44 px).
 
 ## Actions humaines avant la diffusion publique
@@ -138,8 +141,12 @@ Certaines vérifications ne peuvent pas être faites par l'outillage du dépôt 
 | Jeu de captures de la CI (`e2e/tests/__screenshots__/ci/charter/`) | absent | `python3 scripts/ci-screenshots.py check --strict` | lancer le job e2e de la CI (`update_screenshots`), `ci-screenshots.py fetch` (ou `import --zip`) qui écrit aussi la fiche `review-sheets/ci-screenshots.md`, relire en cochant, suivre avec `ci-screenshots.py progress` (état `ready`), `review --sheet --reviewer --notes`, committer |
 | Lecteurs d'écran (bouton Copier) | 0/5 combinaisons | `python3 scripts/screen-reader-check.py check --strict` | voir « Vérification manuelle avec des lecteurs d'écran » |
 | Bac à sable lancé sous Docker (uid 1001, isolation Landlock ou gVisor) | jamais lancé sous Docker par l'outillage du dépôt (contrôles exécutés seulement contre un serveur local) | `python3 scripts/sandbox-host-check.py --probe` sur l'hôte de recette | `DOCKER_SMOKE=1 ./devpilot-verify.sh` sur une machine avec Docker ou job CI « images » : vérifier dans `sandbox-smoke-report.jsonl` (artefact `smoke-report-*`) une ligne par pile avec `uid` 1001 et `isolation` `landlock-v…` en recette ; sous gVisor (`SANDBOX_RUNTIME=runsc`), même contrôle avec `isolation` `gvisor (…)` |
+| `docker compose up --wait` sur un vrai Docker (image du moteur d'exécution démarrée et saine) | éprouvé sans Docker : configuration compose, commande et contrôle de santé de `python-runner-image` exécutés localement, `scripts/compose-wait-check.py` sur des sorties enregistrées | `python3 scripts/compose-wait-check.py check compose-wait-report.jsonl --expect recette,recette-restart,devpilot` | job CI « images » (`scripts/docker-smoke-test.sh`, rapport `compose-wait-report.jsonl` dans l'artefact `smoke-report-*`, résumé du job) ; en local : `DOCKER_SMOKE=1 ./devpilot-verify.sh` sur un hôte avec Docker |
+| Moteur d'exécution Python sous vrai Docker (attachement de l'entrée standard, harnais en deux processus, exercice noté et « service coupé » dans le navigateur) | éprouvé sans Docker : chaîne proxy -> simulateur du protocole Docker -> vrai `validate.py` (`docker-proxy/tests/test_attach_chain.py`), Playwright avec le faux service | `python3 scripts/runner-isolation-report.py check runner-isolation-report.json` | job CI `python-runner` (rapport `runner-isolation-report`, contrôles exigés dont la validation par stdin et le superviseur) puis job CI `e2e` (pile Docker : `E2E_EXPECT_ENGINE=runner-service`, arrêt réel par `E2E_RUNNER_DOWN_CMD`) ; en local : `scripts/python-runner-isolation-tests.sh` puis `E2E_STACK=docker scripts/e2e.sh` sur un hôte avec Docker |
 
 Le nom inscrit pour une relecture humaine ne doit pas mentionner d'outil d'IA : les scripts refusent sinon l'inscription.
+
+À noter : l'environnement de test DevPilot n'a pas de socket Docker ; « Validate » et « Run » y restent actifs et passent par le bac à sable `sandbox` (`CODE_ENGINE=auto`), ce que `DevPilotSandboxValidationIntegrationTest` vérifie avec le vrai serveur du bac à sable. Les conteneurs jetables de runner-service ne se vérifient qu'en recette ou dans le job CI `python-runner` (ligne « Moteur d'exécution Python sous vrai Docker » ci-dessus).
 
 ### Suivi des trois relectures (traductions, glossaire, jeu CI)
 

@@ -77,8 +77,16 @@ public class PythonRunConfig {
     @Bean
     @Primary
     public PythonRunClient pythonRunClient(RunnerServiceClient runnerService, SandboxQueueRunner codeSandbox,
-                                           @Value("${app.code-sandbox.timeout:PT10S}") Duration sandboxTimeout) {
-        return new FallbackPythonRunClient(runnerService.client(),
+                                           @Value("${app.code-sandbox.timeout:PT10S}") Duration sandboxTimeout,
+                                           @Value("${app.code-engine:auto}") String engine) {
+        return pythonRunClientFor(CodeEngine.parse(engine), runnerService.client(),
                 new SandboxPythonRunClient(codeSandbox, sandboxTimeout));
+    }
+
+    /** Story #263 : client de « Run »/« Validate » selon le mode ({@link CodeEngine}) ; pur. */
+    static PythonRunClient pythonRunClientFor(CodeEngine engine, PythonRunClient runnerService,
+                                              PythonRunClient sandbox) {
+        return new FallbackPythonRunClient(runnerService,
+                engine.sandboxFallback() ? sandbox : PythonRunClient.UNAVAILABLE);
     }
 }

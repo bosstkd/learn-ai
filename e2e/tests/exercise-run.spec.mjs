@@ -59,6 +59,32 @@ async function runnerDown() {
   }
 }
 
+/**
+ * Story #263 : RENDU d'un emoji (pas seulement le texte) : il est dessiné sur un canevas avec la police calculée de
+ * l'élément ; une police d'emoji EN COULEUR donne des pixels colorés, un carré de remplacement (police absente) reste
+ * de la couleur du texte. Renvoie le nombre de pixels nettement colorés.
+ */
+async function colouredPixelsOf(locator, text) {
+  return locator.evaluate((element, glyph) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 96
+    canvas.height = 96
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    const style = getComputedStyle(element)
+    context.font = `48px ${style.fontFamily}`
+    context.textBaseline = 'top'
+    context.fillStyle = style.color
+    context.fillText(glyph, 8, 8)
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+    let coloured = 0
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]]
+      if (a > 128 && Math.max(r, g, b) - Math.min(r, g, b) > 60) coloured++
+    }
+    return coloured
+  }, text)
+}
+
 async function runnerUp() {
   if (process.env.E2E_RUNNER_CONTROL) await fetch(new URL('up', process.env.E2E_RUNNER_CONTROL), { method: 'POST' })
   else execSync(process.env.E2E_RUNNER_UP_CMD, { stdio: 'inherit' })
@@ -76,6 +102,8 @@ for (const theme of ['light', 'dark']) {
     const console_ = page.locator('[data-test="code-console"]')
     await expect(console_).toHaveAttribute('data-state', 'ok')
     await expect(page.locator('[data-test="code-console-stdout"]')).toHaveText('Bonjour é 🎉\n')
+    // Story #263 : l'emoji est RENDU en couleur (police d'emoji installée : e2e-browser-libs.py --emoji-font), pas en carré
+    expect(await colouredPixelsOf(page.locator('[data-test="code-console-stdout"]'), '🎉')).toBeGreaterThan(50)
     await page.locator('[data-test="code-console-tab-stderr"]').click()
     await expect(page.locator('[data-test="code-console-stderr"]')).toHaveText('warning ✓\n')
     expect(runs).toHaveLength(1)
@@ -92,6 +120,23 @@ for (const theme of ['light', 'dark']) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })
 }
+
+// Story #263 : l'exercice NOTÉ (« Run the tests ») passe par le moteur attendu de la pile : runner-service
+// (E2E_EXPECT_ENGINE, posé par scripts/e2e.sh : vrai runner-service sous Docker, CODE_ENGINE=runner = jamais le bac
+// à sable ; contrat identique avec e2e/fake-runner.py en pile locale).
+test('Grade the exercise: the tests run in the expected execution engine', async ({ page }, testInfo) => {
+  test.skip(!process.env.E2E_EXPECT_ENGINE, 'moteur attendu non déclaré (E2E_EXPECT_ENGINE)')
+  test.setTimeout(60_000)
+  await openExercise(page, testInfo)
+  await page.locator('[data-test="code-editor"]').fill(
+    'def grade(score):\n    if score < 0 or score > 100:\n        raise ValueError("range")\n'
+    + '    if score >= 80:\n        return "distinction"\n    if score >= 50:\n        return "pass"\n    return "fail"\n')
+  await page.locator('[data-test="code-exercise-run"]').click()
+  const result = page.locator('[data-test="code-exercise-result"]')
+  await expect(result).toBeVisible({ timeout: 30_000 })
+  await expect(result).toHaveAttribute('data-engine', process.env.E2E_EXPECT_ENGINE)
+  await expect(page.locator('[data-test="code-exercise-all-passed"]')).toBeVisible()
+})
 
 test('Run a program with a syntax error: Python type, line and message in the console, no error page', async ({ page }, testInfo) => {
   await openExercise(page, testInfo)

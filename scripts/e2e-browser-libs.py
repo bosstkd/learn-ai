@@ -4,6 +4,12 @@
 Usage : e2e-browser-libs.py <navigateur> <dossier de cache> [<table Playwright JSON>]
 Affiche sur la sortie standard le LD_LIBRARY_PATH à utiliser (vide si rien ne manque).
 
+Story #263 : e2e-browser-libs.py --emoji-font <dossier de cache>
+Affiche le FONTCONFIG_FILE à utiliser pour qu'une police d'emoji EN COULEUR soit disponible (vide si le système en a
+déjà une) : paquet « fonts-noto-color-emoji » de la distribution (même vérification gpgv + SHA-256) extrait dans le
+cache, puis fichier fonts.conf qui reprend la configuration du système et ajoute ce dossier. Sans police d'emoji, un
+emoji s'affiche en carré et e2e/tests/exercise-run.spec.mjs (rendu vérifié sur un canevas) échoue.
+
 Aucune table n'est maintenue ici (story #88). Les paquets viennent, dans l'ordre :
   1. de la liste « chromium » du Playwright installé pour cette distribution (celle de « playwright install-deps »),
      lue par « node e2e/browser-deps.mjs <clé> » (ou fichier JSON en 3e argument / variable E2E_BROWSER_DEPS) ;
@@ -182,11 +188,11 @@ def packages_for(libraries, table, lookup):
     return sorted(set(by_table.values()))
 
 
-def extract(names, packages, cache, root, codename):
+def extract(names, packages, cache, root, codename, follow=True, skip_installed=True):
     todo, done = sorted(set(names)), set()
     while todo:
         name = todo.pop()
-        if name in done or installed(name):
+        if name in done or (skip_installed and installed(name)):
             continue
         done.add(name)
         fields = packages.get(name)
@@ -202,7 +208,61 @@ def extract(names, packages, cache, root, codename):
                 f.write(data)
             os.replace(deb + ".part", deb)
         subprocess.run(["dpkg-deb", "-x", deb, root], check=True)
-        todo.extend(d for d in dependencies(fields) if d not in done)
+        if follow:
+            todo.extend(d for d in dependencies(fields) if d not in done)
+
+
+EMOJI_PACKAGE = "fonts-noto-color-emoji"
+EMOJI_PROBE = "1f389"  # 🎉, affiché par le scénario « Run »
+
+
+def has_emoji_font(run=subprocess.run):
+    """Vrai si fontconfig connaît une police d'emoji EN COULEUR qui contient 🎉 (fc-list ; absent => False)."""
+    try:
+        out = run(["fc-list", f":charset={EMOJI_PROBE}:color=true", "family"], capture_output=True,
+                  text=True).stdout
+    except OSError:
+        return False
+    return bool(out.strip())
+
+
+def fonts_conf(font_dir, cache_dir, system_conf="/etc/fonts/fonts.conf"):
+    """Contenu d'un fonts.conf qui reprend celui du système et ajoute le dossier de polices extrait. Pur."""
+    def xml(text):
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return ('<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n'
+            f'  <include ignore_missing="yes">{xml(system_conf)}</include>\n'
+            f'  <dir>{xml(font_dir)}</dir>\n'
+            f'  <cachedir>{xml(cache_dir)}</cachedir>\n'
+            '</fontconfig>\n')
+
+
+def emoji_font(cache):
+    """FONTCONFIG_FILE avec une police d'emoji en couleur ("" si le système en a déjà une)."""
+    if has_emoji_font():
+        return ""
+    conf = os.path.join(cache, "fonts.conf")
+    root = os.path.join(cache, "fonts-root")
+    font_dir = os.path.join(root, "usr", "share", "fonts")
+    if not os.path.isdir(font_dir):
+        machine = platform.machine()
+        if machine not in ARCHES:
+            fail(f"unsupported architecture {machine}")
+        distro, _, codename = os_release(open("/etc/os-release", encoding="utf-8").read())
+        if distro not in DISTROS or not codename:
+            fail(f"{distro or 'this system'} is not supported (Debian, Ubuntu): install {EMOJI_PACKAGE}")
+        os.makedirs(cache, exist_ok=True)
+        archive = Archive(DISTROS[distro], codename, ARCHES[machine][0], cache)
+        packages = archive.packages()
+        for fields in packages.values():
+            fields["_mirror"] = archive.mirror
+        os.makedirs(root, exist_ok=True)
+        extract([EMOJI_PACKAGE], {EMOJI_PACKAGE: packages.get(EMOJI_PACKAGE)} if EMOJI_PACKAGE in packages else {},
+                cache, root, codename, follow=False, skip_installed=False)
+    with open(conf + ".part", "w", encoding="utf-8") as f:
+        f.write(fonts_conf(font_dir, os.path.join(cache, "fontconfig-cache")))
+    os.replace(conf + ".part", conf)
+    return conf
 
 
 BROWSER_DEPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "e2e", "browser-deps.mjs")
@@ -221,6 +281,9 @@ def load_table(path, key):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--emoji-font":
+        print(emoji_font(os.path.abspath(sys.argv[2])))
+        return
     if len(sys.argv) not in (3, 4):
         raise SystemExit(__doc__)
     binary, cache = sys.argv[1], os.path.abspath(sys.argv[2])

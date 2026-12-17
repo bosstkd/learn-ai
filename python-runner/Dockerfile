@@ -17,7 +17,7 @@ RUN if [ "$RUN_TESTS" = "true" ]; then \
 
 # Étape 2 : image d'exécution.
 FROM python:3.12-slim
-ARG RUNNER_VERSION=1.2.0
+ARG RUNNER_VERSION=1.3.0
 LABEL org.opencontainers.image.title="learnai-python-runner" \
       org.opencontainers.image.version="${RUNNER_VERSION}"
 COPY requirements.txt /opt/learnai/requirements.txt

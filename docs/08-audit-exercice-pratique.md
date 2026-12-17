@@ -35,7 +35,7 @@ d'exécution Python », ou poste avec Docker) ; les autres tournent dans `devpil
 | Proxy du socket : seulement create, start, wait, logs, delete ; exec, volume, privileged refusés | `docker-proxy/tests/test_proxy.py` (faux moteur Docker ; vrai moteur avec `DOCKER_PROXY_REAL_URL`) |
 | Ni le backend ni Nginx n'ont le socket ; service joignable seulement sur le réseau interne | `deploy-tests/python-runner.test.mjs` |
 | 4 exécutions simultanées au plus, attente 5 s puis RUNNER_BUSY | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java`, `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` |
-| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.2.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.3.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
 | Déploiement via docker-compose, santé verte, print('ok') réussit | `deploy-tests/python-runner.test.mjs` (`scripts/python-runner-smoke.sh` contre un faux service), `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` ; Docker réel : `scripts/docker-smoke-test.sh` (SMOKE_RUNNER) |
 | Bouton « Run » (#250) : Appel du service, stdout/stderr séparés, Unicode, erreur Python (type, ligne, message) | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java`, `frontend/tests/CodeConsole.test.js` |
 | Bouton « Run » (#250) : Délai client 15 s, service arrêté ou réponse illisible => indisponible, UTF-8 | `backend/src/test/java/com/learnai/exercise/HttpPythonRunClientTest.java` |
@@ -63,14 +63,28 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
 | Réussite enregistrée une fois, tableau de bord et déblocage ; libellés FR avec repli anglais ; faux succès et succès forgé côté client refusés ; erreurs et service indisponible sans changer la progression ; quota partagé | `backend/src/test/java/com/learnai/exercise/ExerciseValidationIntegrationTest.java` |
 | Interface : bouton absent sans test caché, résultats icône + texte, FR/EN, désactivé si service indisponible, 429, double clic | `frontend/tests/ExerciseValidation.test.js` |
 | Navigateur réel 1280 et 390 px : réussite (clair, sombre) avec progression, partielle, faux succès refusé, service coupé | `e2e/tests/exercise-validate.spec.mjs` (pile locale : `e2e/fake-runner.py`) |
+| Charte de l'écran de résultats (vrai Chromium) : réussite, échec partiel, erreur de syntaxe, service indisponible en clair/sombre x FR/EN x 375/1280 px, zéro violation axe-core, rien de coupé, débordant ou hors écran, réussi/échoué = icône + texte contrastés, « Validate » au clavier avec focus visible | `frontend/tests-browser/ExerciseValidationCharter.browser.test.js` |
+| Environnement DevPilot sans socket Docker (`CODE_ENGINE=auto`) : « Validate » ACTIF, tests cachés vraiment exécutés par le vrai bac à sable, réussite enregistrée, échec non enregistré, « Run » exécuté aussi | `backend/src/test/java/com/learnai/exercise/DevPilotSandboxValidationIntegrationTest.java` |
 
 ## Ce que le moteur ne fait pas encore
 
 - Story #254 : l'exercice NOTÉ (« Run the tests ») passe par `runner-service` (validation détaillée : messages,
   sortie) ; le bac à sable `sandbox` n'est plus qu'un repli quand le service est absent ou sans Docker.
-- Le harnais de validation tourne dans le même interpréteur que le code de l'apprenant : son crochet d'audit rend le
-  jeton inaccessible aux moyens connus, sans être une frontière absolue (la frontière est le conteneur jetable).
+- Dans le conteneur jetable comme dans le repli bac à sable, le jeton est détenu par un superviseur qui n'exécute
+  jamais le code de l'apprenant ; les tests, eux, tournent dans le même interpréteur que ce code (le score reste
+  falsifiable par l'apprenant contre lui-même).
+- Repli bac à sable (DevPilot) : un processus neuf par exécution (Landlock, limites du noyau, crochet d'audit), pas un
+  conteneur neuf : la frontière reste le conteneur `sandbox` partagé.
 - L'environnement de test DevPilot n'autorise aucun montage de l'hôte : le proxy n'y a pas le socket Docker, le
-  service y est sain et le backend se replie sur le bac à sable `sandbox`. Les conteneurs jetables se vérifient en
+  service y est sain et le backend se replie sur le bac à sable `sandbox` : « Validate » y est ACTIF et exécute
+  vraiment les tests cachés (vérifié avec le vrai serveur du bac à sable par `DevPilotSandboxValidationIntegrationTest`). Les conteneurs jetables se vérifient en
   recette (`docker-compose.yml`) et par `scripts/python-runner-isolation-tests.sh` (rapport de passage vérifié,
   joint par le job CI `python-runner`) ; aucun passage sous Docker n'a encore eu lieu dans cet environnement.
+| Un seul moteur en recette (`CODE_ENGINE=runner` : exercice noté, Run, Validate par runner-service, sans repli) | `backend/src/test/java/com/learnai/exercise/CodeEngineTest.java`, `deploy-tests/python-runner.test.mjs` |
+| Exécution refusée par un service occupé ou indisponible non décomptée de la limite | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/ExerciseValidationIntegrationTest.java` |
+| Jeton hors du processus de l'apprenant (superviseur + exécutant), échéance imposée par le superviseur | `python-runner/tests/test_validate.py`, `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Jeton transmis par l'attachement de l'entrée standard au travers du vrai proxy jusqu'au vrai harnais | `docker-proxy/tests/test_attach_chain.py` |
+| Emoji rendu en couleur dans la console (police installée, rendu mesuré) ; exercice noté exécuté par le moteur attendu | `e2e/tests/exercise-run.spec.mjs` |
+| Repli bac à sable en deux processus : jeton jamais reçu par le processus de l'apprenant, lignes non signées par son nonce ignorées, échéance imposée par le superviseur, code de sortie transmis | `sandbox/tests/test_story_265.py` |
+| Ligne d'une erreur d'exécution levée dans une fonction = ligne de la fonction (repli bac à sable comme moteur Docker) | `sandbox/tests/test_story_265.py`, `backend/src/test/java/com/learnai/exercise/DevPilotSandboxValidationIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java` |
+| État réel des services après `docker compose up --wait` (image du moteur saine) consigné et vérifié | `deploy-tests/compose-wait.test.mjs`, `deploy-tests/docker-smoke.test.mjs` ; Docker réel : job CI « images » (rapport `compose-wait-report.jsonl`) |

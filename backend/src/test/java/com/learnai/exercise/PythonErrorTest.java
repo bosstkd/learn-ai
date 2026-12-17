@@ -32,4 +32,13 @@ class PythonErrorTest {
         assertThat(PythonError.parse(null)).isNull();
         assertThat(PythonError.parse("just a warning on stderr\n")).isNull();
     }
+
+    @Test
+    void storyTwoSixtyFiveTheSandboxTraceGivesTheLineInsideTheFunction() {
+        // trace du repli bac à sable (sandbox/harness.py, un cadre par appel) : même lecture que python-runner
+        PythonError error = PythonError.parse("Traceback (most recent call last):\n"
+                + "  File \"<learner>\", line 6, in <module>\n  File \"<learner>\", line 5, in load\n"
+                + "  File \"<learner>\", line 3, in parse\nJSONDecodeError: Expecting value\n");
+        assertThat(error).isEqualTo(new PythonError("JSONDecodeError", 3, "Expecting value"));
+    }
 }

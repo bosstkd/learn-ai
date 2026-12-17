@@ -218,6 +218,12 @@ jobs:
       - name: Démarrage et contrôles (HTTPS, redirection, CSRF, devpilot)
         shell: bash
         run: bash scripts/docker-smoke-test.sh 2>&1 | tee smoke-report.txt
+      # Story #265 : preuve que « docker compose up --wait » a laissé chaque service démarré et sain (image du moteur
+      # d'exécution Python comprise), pour la recette, la recette redémarrée et la pile DevPilot.
+      - name: État réel des services après docker compose up --wait
+        if: always()
+        shell: bash
+        run: python3 scripts/compose-wait-check.py check compose-wait-report.jsonl --expect recette,recette-restart,devpilot --summary | tee -a "$GITHUB_STEP_SUMMARY"
       # Trace de chaque exécution réelle du script (succès comme échec).
       - name: Rapport du contrôle de démarrage
         if: always()
@@ -229,6 +235,7 @@ jobs:
             smoke-report.txt
             sandbox-smoke-report.jsonl
             sandbox-smoke-report-host.json
+            compose-wait-report.jsonl
 
   # Story #155 : construction RÉELLE des images avec leurs tests (RUN_TESTS=true, sans cache) : tests Java, tests vrai
   # MongoDB dans l'image (mongod de l'image MongoDB), TOUS les tests Vitest (contexte racine), tests du bac à sable ;

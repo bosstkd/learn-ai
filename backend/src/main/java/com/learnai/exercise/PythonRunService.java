@@ -46,18 +46,30 @@ public class PythonRunService {
 
     /**
      * Story #251 : MÊME garde que « Run » pour la validation : une exécution à la fois par apprenant (429
-     * RUN_IN_PROGRESS), puis même compteur de quota (429 CODE_RUN_RATE_LIMITED), puis l'action.
+     * RUN_IN_PROGRESS), puis même compteur de quota (429 CODE_RUN_RATE_LIMITED), puis l'action. Story #263 : une
+     * action refusée par le service ({@link PythonRunnerUnavailableException} : occupé ou indisponible, rien exécuté)
+     * rend l'exécution au compteur.
      */
     <T> T limited(String userId, java.util.function.Supplier<T> action) {
         if (!running.add(userId)) {
             throw new CodeRunInProgressException();
         }
         try {
-            limiter.acquire(userId);
-            return action.get();
+            java.time.Instant window = limiter.acquire(userId);
+            try {
+                return action.get();
+            } catch (PythonRunnerUnavailableException refused) {
+                limiter.release(userId, window);
+                throw refused;
+            }
         } finally {
             running.remove(userId);
         }
+    }
+
+    /** Exécutions comptées pour cet apprenant dans la fenêtre en cours (tests). */
+    int limiterCount(String userId) {
+        return limiter.countOf(userId);
     }
 
     /** Client du service d'exécution (partagé avec la validation, story #251). */

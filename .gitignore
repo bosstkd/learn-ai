@@ -45,3 +45,4 @@ frontend/tests-browser/__screenshots__/
 
 # Story #161 : rapports du contrôle Docker du bac à sable
 sandbox-smoke-report*.json*
+compose-wait-report*.jsonl

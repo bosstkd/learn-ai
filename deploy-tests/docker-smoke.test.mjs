@@ -24,6 +24,20 @@ case " $* " in
     while [ "$1" != "-T" ]; do shift; done; shift 2; exec "$@" ;;
 esac
 [ "$1 $2" = "compose version" ] && [ "\${FAKE_NO_COMPOSE:-0}" = "1" ] && exit 1
+# Story #265 : services de la pile et état réel des conteneurs après « up --wait ».
+case " $* " in
+  *" config --services "*) printf 'mongo\nbackend\nweb\nsandbox\npython-runner-image\ndocker-proxy\nrunner\n'; exit 0 ;;
+  *" ps -a --format json "*)
+    for s in mongo backend web sandbox docker-proxy runner; do
+      printf '{"Service":"%s","State":"running","Health":"healthy","ExitCode":0}\n' "$s"
+    done
+    if [ "\${FAKE_SCENARIO:-ok}" = "runner-image-exited" ]; then
+      echo '{"Service":"python-runner-image","State":"exited","Health":"","ExitCode":0,"Status":"Exited (0) 5 seconds ago"}'
+    else
+      echo '{"Service":"python-runner-image","State":"running","Health":"","Status":"Up 20 seconds (healthy)"}'
+    fi
+    exit 0 ;;
+esac
 case " $* " in
   *" up "*) [ "\${FAKE_UP_FAILS:-0}" = "1" ] && exit 1 ;;
 esac
@@ -89,11 +103,14 @@ function run(env = {}) {
     const result = spawnSync('bash', [SCRIPT], {
       encoding: 'utf8',
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_LOG: log, SMOKE_HTTP_PORT: '', SMOKE_HTTPS_PORT: '',
-        SMOKE_SANDBOX: '0', SMOKE_RUNNER: '0', SMOKE_SANDBOX_REPORT: join(dir, 'sandbox-smoke-report.jsonl'), ...env }
+        SMOKE_SANDBOX: '0', SMOKE_RUNNER: '0', SMOKE_SANDBOX_REPORT: join(dir, 'sandbox-smoke-report.jsonl'),
+        SMOKE_WAIT_REPORT: join(dir, 'compose-wait-report.jsonl'), ...env }
     })
+    const waitFile = join(dir, 'compose-wait-report.jsonl')
+    const waitReport = existsSync(waitFile) ? readFileSync(waitFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
     const reportFile = join(dir, 'sandbox-smoke-report.jsonl')
     const report = existsSync(reportFile) ? readFileSync(reportFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
-    return { ...result, calls: readFileSync(log, 'utf8'), report }
+    return { ...result, calls: readFileSync(log, 'utf8'), report, waitReport }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -120,6 +137,35 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     // Volumes de test supprimés pour les deux projets.
     assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml down -v/)
     assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml down -v/)
+  })
+
+  test('story #265 : après chaque « up --wait », état réel des conteneurs relu et consigné (image du moteur saine)', () => {
+    const r = run()
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.calls, /-p learn-ai-smoke -f \S+docker-compose\.yml ps -a --format json/)
+    assert.match(r.calls, /-p learn-ai-smoke-devpilot -f \S+docker-compose\.devpilot\.yml ps -a --format json/)
+    assert.deepEqual(r.waitReport.map((e) => e.label), ['recette', 'recette-restart', 'devpilot'])
+    for (const e of r.waitReport) {
+      assert.equal(e.ok, true)
+      assert.deepEqual(e.services['python-runner-image'], { state: 'running', health: 'healthy', exitCode: null })
+    }
+    assert.match(r.stdout, /every expected stack was running and healthy after up --wait/)
+  })
+
+  test('story #265 : image du moteur arrêtée après « up --wait » => échec nommé, rien de plus démarré', () => {
+    const r = run({ FAKE_SCENARIO: 'runner-image-exited' })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /python-runner-image: exited/)
+    assert.match(r.stderr, /recette : services pas tous démarrés et sains après docker compose up --wait/)
+    assert.doesNotMatch(r.calls, /docker-compose\.devpilot\.yml up/)
+    assert.equal(r.waitReport.length, 1)
+    assert.equal(r.waitReport[0].ok, false)
+  })
+
+  test('story #265 : SMOKE_WAIT_CHECK=0 saute le contrôle', () => {
+    const r = run({ SMOKE_WAIT_CHECK: '0' })
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.doesNotMatch(r.calls, /ps -a --format json/)
   })
 
   test('story #31 : MongoDB authentifié par identifiants injectés, données conservées après redémarrage', () => {
