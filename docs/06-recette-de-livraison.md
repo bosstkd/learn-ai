@@ -145,6 +145,8 @@ Certaines vérifications ne peuvent pas être faites par l'outillage du dépôt 
 
 Le nom inscrit pour une relecture humaine ne doit pas mentionner d'outil d'IA : les scripts refusent sinon l'inscription.
 
+À noter : l'environnement de test DevPilot n'a pas de socket Docker ; « Validate » et « Run » y restent actifs et passent par le bac à sable `sandbox` (`CODE_ENGINE=auto`), ce que `DevPilotSandboxValidationIntegrationTest` vérifie avec le vrai serveur du bac à sable. Les conteneurs jetables de runner-service ne se vérifient qu'en recette ou dans le job CI `python-runner` (ligne « Moteur d'exécution Python sous vrai Docker » ci-dessus).
+
 ### Suivi des trois relectures (traductions, glossaire, jeu CI)
 
 `python3 scripts/human-reviews.py` réunit en un seul tableau les trois relectures humaines outillées par `translation-review.py` et `ci-screenshots.py`, et donne pour chacune la prochaine commande à lancer :

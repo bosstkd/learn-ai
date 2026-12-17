@@ -63,6 +63,8 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
 | Réussite enregistrée une fois, tableau de bord et déblocage ; libellés FR avec repli anglais ; faux succès et succès forgé côté client refusés ; erreurs et service indisponible sans changer la progression ; quota partagé | `backend/src/test/java/com/learnai/exercise/ExerciseValidationIntegrationTest.java` |
 | Interface : bouton absent sans test caché, résultats icône + texte, FR/EN, désactivé si service indisponible, 429, double clic | `frontend/tests/ExerciseValidation.test.js` |
 | Navigateur réel 1280 et 390 px : réussite (clair, sombre) avec progression, partielle, faux succès refusé, service coupé | `e2e/tests/exercise-validate.spec.mjs` (pile locale : `e2e/fake-runner.py`) |
+| Charte de l'écran de résultats (vrai Chromium) : réussite, échec partiel, erreur de syntaxe, service indisponible en clair/sombre x FR/EN x 375/1280 px, zéro violation axe-core, rien de coupé, débordant ou hors écran, réussi/échoué = icône + texte contrastés, « Validate » au clavier avec focus visible | `frontend/tests-browser/ExerciseValidationCharter.browser.test.js` |
+| Environnement DevPilot sans socket Docker (`CODE_ENGINE=auto`) : « Validate » ACTIF, tests cachés vraiment exécutés par le vrai bac à sable, réussite enregistrée, échec non enregistré, « Run » exécuté aussi | `backend/src/test/java/com/learnai/exercise/DevPilotSandboxValidationIntegrationTest.java` |
 
 ## Ce que le moteur ne fait pas encore
 
@@ -71,7 +73,8 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
 - Le harnais de validation tourne dans le même interpréteur que le code de l'apprenant : son crochet d'audit rend le
   jeton inaccessible aux moyens connus, sans être une frontière absolue (la frontière est le conteneur jetable).
 - L'environnement de test DevPilot n'autorise aucun montage de l'hôte : le proxy n'y a pas le socket Docker, le
-  service y est sain et le backend se replie sur le bac à sable `sandbox`. Les conteneurs jetables se vérifient en
+  service y est sain et le backend se replie sur le bac à sable `sandbox` : « Validate » y est ACTIF et exécute
+  vraiment les tests cachés (vérifié avec le vrai serveur du bac à sable par `DevPilotSandboxValidationIntegrationTest`). Les conteneurs jetables se vérifient en
   recette (`docker-compose.yml`) et par `scripts/python-runner-isolation-tests.sh` (rapport de passage vérifié,
   joint par le job CI `python-runner`) ; aucun passage sous Docker n'a encore eu lieu dans cet environnement.
 | Un seul moteur en recette (`CODE_ENGINE=runner` : exercice noté, Run, Validate par runner-service, sans repli) | `backend/src/test/java/com/learnai/exercise/CodeEngineTest.java`, `deploy-tests/python-runner.test.mjs` |
