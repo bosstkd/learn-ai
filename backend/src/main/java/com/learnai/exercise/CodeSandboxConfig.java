@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Primary;
  * <p>
  * Story #254 : l'exercice NOTÉ passe d'abord par le service d'exécution runner-service ({@link RunnerCodeRunner}),
  * puis par le bac à sable s'il n'a pas de moteur Docker ({@link RoutingCodeRunner}) ; ni l'un ni l'autre => 503.
+ * Story #263 : {@code CODE_ENGINE=runner} ({@link CodeEngine#RUNNER}, recette) supprime ce repli : un seul moteur.
  */
 @Configuration
 public class CodeSandboxConfig {
@@ -46,7 +47,17 @@ public class CodeSandboxConfig {
 
     @Bean
     @Primary
-    public CodeRunner codeRunner(RunnerServiceClient runnerService, SandboxQueueRunner codeSandbox) {
-        return new RoutingCodeRunner(new RunnerCodeRunner(runnerService.client()), codeSandbox);
+    public CodeRunner codeRunner(RunnerServiceClient runnerService, SandboxQueueRunner codeSandbox,
+                                 @Value("${app.code-engine:auto}") String engine) {
+        return codeRunnerFor(CodeEngine.parse(engine), new RunnerCodeRunner(runnerService.client()), codeSandbox);
+    }
+
+    /** Story #263 : moteur de l'exercice noté selon le mode (pur). */
+    static CodeRunner codeRunnerFor(CodeEngine engine, CodeRunner runnerService, CodeRunner sandbox) {
+        if (!engine.sandboxFallback()) {
+            LOG.info("CODE_ENGINE=runner: graded exercises run in runner-service only (no sandbox fallback)");
+            return new RoutingCodeRunner(runnerService, CodeRunner.UNAVAILABLE);
+        }
+        return new RoutingCodeRunner(runnerService, sandbox);
     }
 }

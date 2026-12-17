@@ -284,4 +284,44 @@ class PythonRunIntegrationTest extends SharedContextIntegrationTest {
         first.join(5000);
         assertThat(runner.codes).containsExactly("print('first')");
     }
+
+    @Test
+    void storyTwoSixtyThreeARunRefusedByABusyOrStoppedRunnerIsNotCountedInTheLimit() throws Exception {
+        readEverySection(COURSE);
+        for (int i = 0; i < 9; i++) {
+            run("print(" + i + ")").andExpect(status().isOk());
+        }
+        // 30 refus (occupé puis arrêté) : rien n'est exécuté, rien n'est décompté
+        for (int i = 0; i < 15; i++) {
+            runner.next = PythonRunOutcome.busy();
+            run("print('busy')").andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("CODE_RUNNER_BUSY"));
+            runner.next = PythonRunOutcome.unavailable();
+            run("print('down')").andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("CODE_RUNNER_UNAVAILABLE"));
+        }
+        assertThat(service.limiterCount(userId)).isEqualTo(9);
+        runner.next = new PythonRunOutcome("OK", 0, "ok\n", "", false, false, 3);
+        run("print('tenth')").andExpect(status().isOk());
+        run("print('eleventh')").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("CODE_RUN_RATE_LIMITED"));
+    }
+
+    @Test
+    void storyTwoSixtyThreeAReleaseNeverTouchesALaterWindowNorGoesBelowZero() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-17T10:00:00Z"));
+        CodeRunRateLimiter limiter = new CodeRunRateLimiter(mongo, clock, 2, Duration.ofMinutes(1));
+        Instant first = limiter.acquire("learner-c");
+        limiter.release("learner-c", first);
+        limiter.release("learner-c", first); // déjà rendu : jamais négatif
+        assertThat(limiter.countOf("learner-c")).isZero();
+        limiter.acquire("learner-c");
+        clock.advance(Duration.ofMinutes(2));
+        Instant second = limiter.acquire("learner-c");
+        limiter.release("learner-c", first); // fenêtre précédente : sans effet sur la nouvelle
+        assertThat(limiter.countOf("learner-c")).isEqualTo(1);
+        limiter.release("learner-c", second);
+        assertThat(limiter.countOf("learner-c")).isZero();
+        limiter.release("learner-c", null); // inconnu : rien
+    }
 }

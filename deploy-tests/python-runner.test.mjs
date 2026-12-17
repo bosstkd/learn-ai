@@ -19,8 +19,8 @@ const FILES = ['docker-compose.yml', 'docker-compose.devpilot.yml']
 const networksOf = (service) => Array.isArray(service.networks) ? service.networks : Object.keys(service.networks ?? {})
 
 describe('Story #248 : moteur d\'exécution Python dans les deux compose', () => {
-  test('image versionnée 1.2.0 : même tag pour l\'image, le proxy et le service', () => {
-    assert.equal(VERSION, '1.2.0')
+  test('image versionnée 1.3.0 : même tag pour l\'image, le proxy et le service', () => {
+    assert.equal(VERSION, '1.3.0')
     for (const file of FILES) {
       const { services } = loadCompose(join(ROOT, file)).config
       assert.equal(services['python-runner-image'].image, IMAGE, file)
@@ -307,7 +307,7 @@ describe('tableau d\'audit de #61 (docs/08-audit-exercice-pratique.md)', () => {
     assert.ok(requirements.length >= 14, 'toutes les exigences de la story')
     for (const row of requirements) assert.match(row, /`[^`]+\.(java|js|mjs|py)`/, `exigence sans test : ${row}`)
     for (const keyword of ['50 exécutions', 'tmpfs 64 Mo', '10 s', 'MEMORY_LIMIT', 'OUTPUT_TRUNCATED', 'fork bomb',
-      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.2.0', 'print(\'ok\')',
+      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.3.0', 'print(\'ok\')',
       // story #251
       'jeton', 'faux succès', 'Réussite enregistrée une fois', 'service coupé']) {
       assert.ok(requirements.some((r) => r.includes(keyword)), keyword)
@@ -334,7 +334,7 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
   const REQUIRED = ['fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA', 'theRunningContainerHasEveryLimit',
     'aNetworkCallFails', 'aForkBombIsStopped', 'anInfiniteLoopIsKilledAfterTenSecondsWithTimeout',
     'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
-    'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput']
+    'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput', 'storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm']
   const surefire = (names, skipped = []) => `<?xml version="1.0"?><testsuite tests="${names.length + skipped.length}" failures="0" errors="0" skipped="${skipped.length}">`
     + names.map(n => `<testcase name="${n}"/>`).join('')
     + skipped.map(n => `<testcase name="${n}"><skipped/></testcase>`).join('') + '</testsuite>'
@@ -345,7 +345,7 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
       writeFileSync(join(dir, 'p.log'), proxy)
       const out = join(dir, 'r.json')
       const b = spawnSync('python3', ['-I', SCRIPT, 'build', '--surefire', join(dir, 's.xml'), '--proxy-log', join(dir, 'p.log'),
-        '--status', 'ok', '--image', 'learnai-python-runner:1.2.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
+        '--status', 'ok', '--image', 'learnai-python-runner:1.3.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
       assert.equal(b.status, 0, b.stderr)
       const c = spawnSync('python3', ['-I', SCRIPT, 'check', out, '--summary'], { encoding: 'utf8' })
       return { report: JSON.parse(readFileSync(out, 'utf8')), check: c }
@@ -388,5 +388,68 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
     assert.match(ci, /RUNNER_ISOLATION_REPORT: runner-isolation-report\.json/)
     assert.match(ci, /GITHUB_STEP_SUMMARY/)
     assert.match(ci, /name: runner-isolation-report/)
+  })
+})
+
+describe('story #263 : un seul moteur en recette, moteur attendu vérifié de bout en bout', () => {
+  test('recette : CODE_ENGINE=runner (jamais de repli sur le bac à sable) ; DevPilot : auto (sans socket Docker)', () => {
+    const recette = environmentOf(loadCompose(join(ROOT, 'docker-compose.yml')).config.services.backend)
+    const devpilot = environmentOf(loadCompose(join(ROOT, 'docker-compose.devpilot.yml')).config.services.backend)
+    assert.equal(recette.CODE_ENGINE, 'runner')
+    assert.equal(devpilot.CODE_ENGINE, 'auto')
+    assert.match(read('backend/src/main/resources/application.yml'), /code-engine: \$\{CODE_ENGINE:auto\}/)
+  })
+
+  test('e2e.sh : moteur attendu runner-service (pile Docker = vrai runner-service, pile locale = faux) + police d\'emoji', () => {
+    const script = read('scripts/e2e.sh')
+    assert.equal((script.match(/export E2E_EXPECT_ENGINE="\$\{E2E_EXPECT_ENGINE-runner-service\}"/g) ?? []).length, 2)
+    assert.match(script, /CODE_ENGINE=runner/)
+    assert.match(script, /export E2E_RUNNER_DOWN_CMD="docker compose \$\{COMPOSE_FILES\[\*\]\} stop runner"/)
+    assert.match(script, /e2e-browser-libs\.py" --emoji-font/)
+    assert.match(script, /export FONTCONFIG_FILE=/)
+    const spec = read('e2e/tests/exercise-run.spec.mjs')
+    assert.match(spec, /toHaveAttribute\('data-engine', process\.env\.E2E_EXPECT_ENGINE\)/)
+    assert.match(spec, /colouredPixelsOf\(/)
+    // CI : le job e2e utilise la pile Docker de la recette (docker-compose.yml => vrai runner-service)
+    const ci = read('.github/workflows/ci.yml')
+    assert.match(ci, /COMPOSE_FILES: -f docker-compose\.yml -f e2e\/docker-compose\.e2e\.yml/)
+    assert.match(ci, /E2E_STACK: docker/)
+  })
+
+  test('e2e-browser-libs.py --emoji-font : fonts.conf qui reprend le système et ajoute la police extraite', () => {
+    const script = `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("libs", sys.argv[1])
+libs = importlib.util.module_from_spec(spec); spec.loader.exec_module(libs)
+class Done:
+    stdout = "Noto Color Emoji\\n"
+class Nothing:
+    stdout = ""
+def missing(*a, **k):
+    raise OSError("no fc-list")
+print(json.dumps({
+  "conf": libs.fonts_conf("/c/fonts&x", "/c/cache"),
+  "present": libs.has_emoji_font(lambda *a, **k: Done()),
+  "absent": libs.has_emoji_font(lambda *a, **k: Nothing()),
+  "noTool": libs.has_emoji_font(missing),
+  "package": libs.EMOJI_PACKAGE}))
+`
+    const r = spawnSync('python3', ['-I', '-c', script, join(ROOT, 'scripts/e2e-browser-libs.py')], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    const out = JSON.parse(r.stdout)
+    assert.match(out.conf, /<include ignore_missing="yes">\/etc\/fonts\/fonts\.conf<\/include>/)
+    assert.match(out.conf, /<dir>\/c\/fonts&amp;x<\/dir>/)
+    assert.match(out.conf, /<cachedir>\/c\/cache<\/cachedir>/)
+    assert.deepEqual([out.present, out.absent, out.noTool], [true, false, false])
+    assert.equal(out.package, 'fonts-noto-color-emoji')
+  })
+
+  test('python-runner : le harnais de validation est séparé en superviseur et exécutant', () => {
+    const harness = read('python-runner/validate.py')
+    assert.match(harness, /def hide_supervisor\(/)
+    assert.match(harness, /pid = os\.fork\(\)/)
+    // le jeton est lu APRÈS la création de l'exécutant
+    assert.ok(harness.indexOf('pid = os.fork()') < harness.indexOf('token = read_token(stdin)'))
+    assert.ok(existsSync(join(ROOT, 'docker-proxy/tests/test_attach_chain.py')))
   })
 })

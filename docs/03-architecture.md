@@ -11,7 +11,7 @@
 | Bac à sable | Python 3.12 (`sandbox/`) | Exécute le code Python des exercices de code, sans réseau ; joint par une file de fichiers |
 | Service d'exécution | Spring Boot 3.5, Java 17 (`runner-service/`) | Service INTERNE : exécute un programme Python dans un conteneur Docker neuf et jetable par exécution (image `learnai-python-runner`) |
 | Proxy du socket Docker | Python 3.12 (`docker-proxy/`) | Seul accès au socket Docker ; ne relaie que create, start, wait, logs et delete des conteneurs d'exécution |
-| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.2.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
+| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.3.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
 
 Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`). Exercices de code : `backend` → volume `sandbox-queue` (file de fichiers) ← `sandbox` (aucun réseau joignable). Moteur d'exécution Python : `backend` → réseau interne `runner-api` → `runner` → réseau interne `runner-docker` → `docker-proxy` → socket Docker → conteneur jetable (aucun réseau).
 
@@ -419,8 +419,12 @@ exercices (`POST /api/exercises/{id}/run`, `exercise/PythonRunService` -> `HttpP
 délai client 15 s ; limite de 10 exécutions par minute et par apprenant `CodeRunRateLimiter`, collection
 `code_run_attempts` à fenêtre fixe et TTL, comme les compteurs de connexion) ; l'exercice NOTÉ (« Run the tests ») passe aussi par lui
 (`RunnerCodeRunner` : tests visibles envoyés comme tests de validation en mode `details`, messages et sortie
-renvoyés) ; à défaut (service absent, sans Docker, refusé), `RoutingCodeRunner`/`FallbackPythonRunClient` se replient
-sur le bac à sable `sandbox` (modes `exercise`, `run`, `validation`, lignes signées par un jeton par travail) ; le
+renvoyés) ; avec `CODE_ENGINE=auto` (défaut, pile DevPilot sans socket Docker), à défaut du service (absent, sans
+Docker, refusé), `RoutingCodeRunner`/`FallbackPythonRunClient` se replient sur le bac à sable `sandbox` (modes
+`exercise`, `run`, `validation`, lignes signées par un jeton par travail) ; avec `CODE_ENGINE=runner` (recette,
+`docker-compose.yml`) il n'y a qu'UN moteur : runner-service pour « Run », « Validate » et l'exercice noté, jamais de
+repli (service indisponible => 503) ; une exécution refusée par un service occupé ou indisponible est rendue au
+compteur de la limite (`CodeRunRateLimiter.release`, décrément conditionné par la fenêtre) ; le
 résultat indique `engine` (`runner-service` ou `sandbox`) et un `code` `CODE_RUN_*` ; état des lieux : `08-audit-exercice-pratique.md`. Côté interface, `CodeExercise.vue`
 porte le bouton et `CodeConsole.vue` la console (onglets stdout/stderr, erreur Python lue par `PythonError.parse`,
 codes `CODE_RUN_*`/`CODE_RUNNER_*` traduits).
@@ -469,15 +473,23 @@ Validation par tests cachés (story #251) : `POST /api/exercises/{id}/validate` 
 service -> conteneur créé avec le point d'entrée `python3 -I -B /opt/learnai/validate.py` (seul autre point d'entrée
 admis par le proxy), `OpenStdin` + `StdinOnce`, attaché par `POST /containers/<nom>/attach?stream=1&stdin=1`
 (opération `attach` du proxy : entrée standard SEULEMENT, connexion détournée relayée) AVANT `start` ; le jeton est
-écrit sur l'entrée standard, la charge (code, tests, délais) passe en argument. Le harnais lit le jeton puis ferme
-l'entrée, garde une copie privée de la sortie standard, renvoie stdout/stderr du code vers `/dev/null`, pose un crochet
-d'audit (cadres, `gc`, `ctypes`, processus, `os.dup`, `/proc`), retire `__main__`, puis charge le code et exécute
-chaque test (2 s, `PYTHON_RUNNER_TEST_TIMEOUT`) dans une copie de l'espace de noms ; il écrit UNE ligne
+écrit sur l'entrée standard, la charge (code, tests, délais) passe en argument. Le harnais fonctionne en DEUX
+processus : le SUPERVISEUR (`validate.py`) crée d'abord l'EXÉCUTANT (fork) puis seulement lit le jeton, se rend non
+« dumpable » (`prctl(PR_SET_DUMPABLE, 0)` : ni traçage ni lecture de sa mémoire par un processus du même utilisateur)
+et ferme l'entrée ; l'exécutant, qui n'a donc jamais le jeton, ferme l'entrée, renvoie stdout/stderr du code vers
+`/dev/null`, pose un crochet d'audit (cadres, `gc`, `ctypes`, processus, `os.dup`, `/proc`), retire `__main__`, puis
+charge le code et exécute chaque test (2 s, `PYTHON_RUNNER_TEST_TIMEOUT`) dans une copie de l'espace de noms et envoie
+son rapport, signé d'un nonce, par un tube. Le superviseur tue l'exécutant à l'échéance (+ 0,4 s : un code qui bloque
+SIGALRM n'y échappe pas, résultat `TIMEOUT`), relit le rapport avec son propre module `json` (une seule ligne au nonce
+exact, statuts connus, nombre de tests, types) et écrit seul UNE ligne
 `@@learnai-validation@@ <jeton> {"load":…,"tests":[…]}`. Le backend (`ValidationReport.parse`) n'accepte qu'une
 ligne portant ce jeton, avec le bon nombre de statuts connus ; sinon `INTERRUPTED`. Tout réussi =>
 `ProgressService.recordExercisePassed` (upsert conditionné par `exercisePassedAt` absent, donc une seule fois) puis
-validation du cours comme par l'examen. Le crochet d'audit n'est pas une frontière de sécurité absolue : la frontière
-reste le conteneur jetable ; le jeton empêche seulement d'imprimer un faux succès.
+validation du cours comme par l'examen. Modèle de menace : le jeton n'entre jamais dans le processus du code de
+l'apprenant (frontière du noyau entre processus) ; le VERDICT, lui, est calculé dans le processus de l'apprenant
+(les tests appellent ses fonctions) : falsifier le rapport exige de contourner le crochet d'audit pour trouver le
+nonce, et ne profite qu'au compte de l'apprenant lui-même ; la frontière de sécurité du système reste le conteneur
+jetable (aucun réseau, rien de partagé, détruit après l'exécution).
 
 Image `learnai-python-runner` : `python:3.12-slim`, `requirements.txt` aux versions exactes (dépendances comprises,
 installées `--no-deps` puis `pip check`), utilisateur 65534 ; version dans `python-runner/VERSION`, tag

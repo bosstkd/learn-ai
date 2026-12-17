@@ -2,8 +2,8 @@
 
 Fait passer le code de l'apprenant aux tests CACHÉS d'un exercice et écrit UNE ligne de résultat signée par un jeton :
 
-  1. lit le JETON aléatoire sur l'entrée standard (une ligne, hexadécimal) AVANT de charger le code de l'apprenant,
-     puis ferme l'entrée standard ;
+  1. lit le JETON aléatoire sur l'entrée standard (une ligne, hexadécimal) dans le SUPERVISEUR seulement (voir
+     story #263 plus bas), puis ferme l'entrée standard ;
   2. lit la charge en PREMIER argument : JSON {"code": str, "tests": [str], "testTimeoutMs": int, "deadlineMs": int} ;
   3. détourne les sorties de l'apprenant (stdout/stderr vers /dev/null) et garde un descripteur privé pour le résultat ;
   4. arme un crochet d'audit (PEP 578) qui refuse ce qui permettrait au code de l'apprenant d'atteindre le jeton ou le
@@ -19,6 +19,11 @@ Story #254 : "details": true dans la charge (tests VISIBLES d'un exercice noté,
 json "loadMessage", "messages" (un par test, null si réussi : message de l'assertion ou type de l'exception) et
 "output"/"outputTruncated" (print() de l'apprenant, au plus MAX_OUTPUT caractères). Messages lus par les DESCRIPTEURS
 natifs (aucune méthode de l'apprenant appelée), JSON échappé par le harnais lui-même (module json non utilisé).
+
+Story #263 : DEUX PROCESSUS. Le SUPERVISEUR (ce script) crée d'abord l'EXÉCUTANT (fork) puis seulement lit le jeton :
+le jeton n'existe JAMAIS dans le processus qui exécute le code de l'apprenant (étapes 3 à 6 ci-dessus = exécutant,
+qui signe son rapport d'un NONCE et l'envoie par un tube). Le superviseur, non « dumpable », relit ce rapport avec son
+propre module json, tue l'exécutant à l'échéance (+ GRACE_SECONDS) et écrit seul la ligne signée par le jeton.
 
 Le backend IGNORE toute ligne qui ne porte pas le jeton : un programme qui affiche un faux « réussi » ne valide rien.
 Aucune ligne signée (programme qui quitte, tue son processus, dépasse la mémoire ou le délai du conteneur) = échec.
@@ -42,6 +47,10 @@ PASSED, ASSERTION, EXCEPTION, TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR = (
 STATUSES = (PASSED, ASSERTION, EXCEPTION, TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR)
 INVALID = 2
 MAX_OUTPUT = 4000
+# Story #263 : superviseur / exécutant.
+GRACE_SECONDS = 0.4  # au-delà de l'échéance globale, l'exécutant est tué (le conteneur garde 0,7 s de marge)
+MAX_REPORT_BYTES = 256 * 1024
+PR_SET_DUMPABLE = 4
 MAX_MESSAGE = 300
 
 # Événements d'audit refusés pendant l'exécution du code de l'apprenant (et des tests qui l'appellent).
@@ -312,23 +321,105 @@ def run_validation(code, tests, per_test, deadline, monotonic, messages=None):
     return passed, [record(run_one(test_code, namespace)) for test_code in tests]
 
 
-def main(argv, stdin, stdout_fd=1, stderr_fd=2):
-    token = read_token(stdin)
+def hide_supervisor():
+    """Rend le SUPERVISEUR non « dumpable » (prctl PR_SET_DUMPABLE 0) : un processus du même utilisateur (l'exécutant
+    du code de l'apprenant compris) ne peut ni le tracer ni lire /proc/<pid>/mem, quel que soit ptrace_scope.
+    Appelé par le superviseur SEUL, APRÈS la création de l'exécutant (ctypes n'est jamais chargé chez lui). Renvoie
+    True si c'est fait (False : ctypes ou prctl indisponible, le crochet d'audit de l'exécutant reste la protection)."""
     try:
-        stdin.close()
-        os.close(0)
-    except OSError:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        return libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) == 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def parse_worker_report(data, nonce, count, details):
+    """Rapport de l'exécutant (lignes reçues sur le tube) -> (load, tests, extra) ou None. Pur.
+
+    Seules les lignes portant EXACTEMENT ce nonce comptent (une ligne forgée par l'apprenant sans le nonce est
+    ignorée, comme le backend ignore une ligne sans le jeton) ; il en faut UNE seule ; le corps est relu par le module
+    json du SUPERVISEUR (jamais touché par le code de l'apprenant) et contrôlé strictement : statuts connus, autant de
+    tests que demandés, détails bien typés."""
+    try:
+        text = data.decode("ascii")
+    except (UnicodeDecodeError, AttributeError):
+        return None
+    prefix = MARKER + " " + nonce + " "
+    lines = [line for line in text.split("\n") if line.startswith(prefix)]
+    if len(lines) != 1:
+        return None
+    try:
+        body = json.loads(lines[0][len(prefix):])
+    except ValueError:
+        return None
+    if not isinstance(body, dict):
+        return None
+    load, tests = body.get("load"), body.get("tests")
+    if load not in STATUSES or not isinstance(tests, list) or len(tests) != count:
+        return None
+    if not all(isinstance(status, str) and status in STATUSES for status in tests):
+        return None
+    if not details:
+        return (load, tests, None) if set(body) == {"load", "tests"} else None
+    messages, output = body.get("messages"), body.get("output")
+    load_message, truncated = body.get("loadMessage"), body.get("outputTruncated")
+    if not isinstance(messages, list) or len(messages) != count or not isinstance(output, str):
+        return None
+    if not all(m is None or isinstance(m, str) for m in [load_message, *messages]) or not isinstance(truncated, bool):
+        return None
+    extra = {"loadMessage": load_message, "messages": messages, "output": output[:MAX_OUTPUT],
+             "outputTruncated": truncated}
+    return load, tests, extra
+
+
+def timed_out_report(count, details):
+    """Rapport du superviseur quand l'exécutant dépasse l'échéance (minuteur interne contourné) : tout en TIMEOUT. Pur."""
+    extra = None
+    if details:
+        extra = {"loadMessage": "Time limit exceeded.", "messages": ["Time limit exceeded."] * count, "output": "",
+                 "outputTruncated": False}
+    return TIMEOUT, [TIMEOUT] * count, extra
+
+
+def collect(read_fd, pid, limit, monotonic, select, read, waitpid, kill):
+    """Lit le rapport de l'exécutant jusqu'à la fin du tube ou l'échéance (secondes, monotonic) ; tue l'exécutant à
+    l'échéance. Renvoie (octets lus, échéance dépassée)."""
+    chunks, size, timed_out = [], 0, False
+    while True:
+        remaining = limit - monotonic()
+        if remaining <= 0:
+            timed_out = True
+            break
+        ready, _, _ = select([read_fd], [], [], remaining)
+        if not ready:
+            continue
+        chunk = read(read_fd, 65536)
+        if not chunk:
+            break
+        if size < MAX_REPORT_BYTES:
+            chunks.append(chunk)
+            size += len(chunk)
+    if timed_out:
+        try:
+            kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        waitpid(pid, 0)
+    except ChildProcessError:
         pass
-    parsed = parse_payload(argv[1] if len(argv) > 1 else "")
-    if token is None or parsed is None:
-        os.write(stderr_fd, b"invalid validation request\n")
-        return INVALID
+    return b"".join(chunks)[:MAX_REPORT_BYTES], timed_out
+
+
+def worker(parsed, nonce, report_fd, stdout_fd, stderr_fd):
+    """EXÉCUTANT (processus fils) : n'a JAMAIS le jeton. Charge le code de l'apprenant et les tests sous le crochet
+    d'audit, écrit son rapport signé par le NONCE sur le tube vers le superviseur. Code de sortie 0."""
     code, tests, per_test, deadline, details = parsed
     import time
     monotonic = time.monotonic
     write = os.write
-    # Descripteur PRIVÉ du résultat ; les sorties de l'apprenant partent vers /dev/null.
-    result_fd = os.dup(stdout_fd)
+    # Sorties de l'apprenant vers /dev/null ; le rapport part sur le tube (descripteur privé).
     sink = os.open(os.devnull, os.O_WRONLY)
     os.dup2(sink, stdout_fd)
     os.dup2(sink, stderr_fd)
@@ -351,12 +442,71 @@ def main(argv, stdin, stdout_fd=1, stderr_fd=2):
         output, truncated = output_of(parts)
         extra = {"loadMessage": messages[0], "messages": messages[1:1 + len(statuses)], "output": output,
                  "outputTruncated": truncated}
-    line = line_of(token, load, statuses, extra).encode("ascii")
-    del token
-    write(result_fd, line)
+    write(report_fd, line_of(nonce, load, statuses, extra).encode("ascii"))
+    return 0
+
+
+def main(argv, stdin, stdout_fd=1, stderr_fd=2):
+    """SUPERVISEUR (story #263) : ne charge JAMAIS le code de l'apprenant et seul il détient le jeton.
+
+    1. charge contrôlée ; 2. tube + nonce aléatoire, puis création de l'EXÉCUTANT (fork) AVANT de lire le jeton :
+    l'exécutant ferme aussitôt l'entrée standard et n'en a donc jamais de copie ; 3. le superviseur se rend non
+    « dumpable », lit le jeton, ferme l'entrée standard ; 4. il attend le rapport jusqu'à l'échéance + GRACE_SECONDS,
+    puis TUE l'exécutant s'il le faut (le code qui bloque SIGALRM ou arrête le minuteur n'y échappe pas) ; 5. il relit
+    le rapport avec son propre module json et le réécrit, signé par le JETON, sur la sortie standard. Rapport absent
+    ou mal formé (exécutant qui quitte ou se tue) = aucune ligne signée (le backend conclut à une interruption)."""
+    parsed = parse_payload(argv[1] if len(argv) > 1 else "")
+    if parsed is None:
+        os.write(stderr_fd, b"invalid validation request\n")
+        return INVALID
+    _, tests, _, deadline, details = parsed
+    import select as select_module
+    import time
+    nonce = os.urandom(32).hex()
+    read_fd, write_fd = os.pipe()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    pid = os.fork()
+    if pid == 0:  # exécutant
+        status = 1
+        try:
+            os.close(read_fd)
+            try:
+                stdin.close()
+            except (OSError, ValueError):
+                pass
+            os.close(0)
+            status = worker(parsed, nonce, write_fd, stdout_fd, stderr_fd)
+        finally:
+            os._exit(status)  # jamais de retour dans le code du superviseur
+    os.close(write_fd)
+    hide_supervisor()
+    token = read_token(stdin)
+    try:
+        stdin.close()
+        os.close(0)
+    except OSError:
+        pass
+    if token is None:
+        try:
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        except OSError:
+            pass
+        os.write(stderr_fd, b"invalid validation request\n")
+        return INVALID
+    limit = time.monotonic() + deadline + GRACE_SECONDS
+    data, timed_out = collect(read_fd, pid, limit, time.monotonic, select_module.select, os.read, os.waitpid, os.kill)
+    os.close(read_fd)
+    report = timed_out_report(len(tests), details) if timed_out else parse_worker_report(data, nonce, len(tests),
+                                                                                          details)
+    if report is None:
+        return 1
+    load, statuses, extra = report
+    os.write(stdout_fd, result_line(token, load, statuses, extra).encode("ascii"))
     return 0
 
 
 if __name__ == "__main__":
     status = main(sys.argv, sys.stdin)
-    os._exit(status)  # pas de finaliseur ni d'atexit de l'apprenant après le résultat
+    os._exit(status)

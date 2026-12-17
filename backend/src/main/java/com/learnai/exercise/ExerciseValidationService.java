@@ -76,14 +76,17 @@ public class ExerciseValidationService {
         PythonRunService.validate(code);
         String token = newToken();
         List<String> testCode = tests.stream().map(CodeExercise.HiddenTest::code).toList();
-        PythonRunOutcome outcome = runs.limited(userId,
-                () -> runs.client().validate(code, testCode, token, (int) testTimeout.toMillis()));
-        if (PythonRunOutcome.RUNNER_BUSY.equals(outcome.status())) {
-            throw PythonRunnerUnavailableException.busy();
-        }
-        if (PythonRunOutcome.RUNNER_UNAVAILABLE.equals(outcome.status())) {
-            throw PythonRunnerUnavailableException.unavailable();
-        }
+        // Story #263 : le refus du service est levé DANS la garde, qui rend alors l'exécution au compteur.
+        PythonRunOutcome outcome = runs.limited(userId, () -> {
+            PythonRunOutcome answer = runs.client().validate(code, testCode, token, (int) testTimeout.toMillis());
+            if (PythonRunOutcome.RUNNER_BUSY.equals(answer.status())) {
+                throw PythonRunnerUnavailableException.busy();
+            }
+            if (PythonRunOutcome.RUNNER_UNAVAILABLE.equals(answer.status())) {
+                throw PythonRunnerUnavailableException.unavailable();
+            }
+            return answer;
+        });
         Optional<ValidationReport> report = ValidationReport.parse(outcome.stdout(), token, tests.size());
         List<String> statuses = statusesOf(outcome, report, tests.size());
         String status = overall(report, outcome, statuses);

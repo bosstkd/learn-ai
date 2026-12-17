@@ -92,6 +92,21 @@ class RealDockerIsolationTest {
                 + "\"messages\":[\"add(1, 2) should be 3\"],\"output\":\"hi\\n\",\"outputTruncated\":false}");
     }
 
+    /**
+     * Story #263 : harnais en DEUX processus dans le vrai conteneur (fork sous PidsLimit, système en lecture seule) :
+     * un code qui bloque SIGALRM est arrêté par le SUPERVISEUR, qui signe seul un résultat TIMEOUT avec le jeton.
+     */
+    @Test
+    void storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm() {
+        String token = "0f1e2d3c4b5a6978".repeat(4);
+        String payload = "{\"code\":\"import signal\\nsignal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})\\n"
+                + "def spin():\\n    while True:\\n        pass\\n\","
+                + "\"tests\":[\"def test_spin():\\n    spin()\\n\"],\"testTimeoutMs\":1000,\"deadlineMs\":3000}";
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        assertThat(result.stdout().strip())
+                .isEqualTo("@@learnai-validation@@ " + token + " {\"load\":\"TIMEOUT\",\"tests\":[\"TIMEOUT\"]}");
+    }
+
     @Test
     void fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA() throws Exception {
         List<String> programs = List.of("print('ok')", "print('ok'", "1/0", "import sys; sys.exit(2)",

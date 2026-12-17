@@ -35,7 +35,7 @@ d'exécution Python », ou poste avec Docker) ; les autres tournent dans `devpil
 | Proxy du socket : seulement create, start, wait, logs, delete ; exec, volume, privileged refusés | `docker-proxy/tests/test_proxy.py` (faux moteur Docker ; vrai moteur avec `DOCKER_PROXY_REAL_URL`) |
 | Ni le backend ni Nginx n'ont le socket ; service joignable seulement sur le réseau interne | `deploy-tests/python-runner.test.mjs` |
 | 4 exécutions simultanées au plus, attente 5 s puis RUNNER_BUSY | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java`, `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` |
-| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.2.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.3.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
 | Déploiement via docker-compose, santé verte, print('ok') réussit | `deploy-tests/python-runner.test.mjs` (`scripts/python-runner-smoke.sh` contre un faux service), `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` ; Docker réel : `scripts/docker-smoke-test.sh` (SMOKE_RUNNER) |
 | Bouton « Run » (#250) : Appel du service, stdout/stderr séparés, Unicode, erreur Python (type, ligne, message) | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java`, `frontend/tests/CodeConsole.test.js` |
 | Bouton « Run » (#250) : Délai client 15 s, service arrêté ou réponse illisible => indisponible, UTF-8 | `backend/src/test/java/com/learnai/exercise/HttpPythonRunClientTest.java` |
@@ -74,3 +74,8 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
   service y est sain et le backend se replie sur le bac à sable `sandbox`. Les conteneurs jetables se vérifient en
   recette (`docker-compose.yml`) et par `scripts/python-runner-isolation-tests.sh` (rapport de passage vérifié,
   joint par le job CI `python-runner`) ; aucun passage sous Docker n'a encore eu lieu dans cet environnement.
+| Un seul moteur en recette (`CODE_ENGINE=runner` : exercice noté, Run, Validate par runner-service, sans repli) | `backend/src/test/java/com/learnai/exercise/CodeEngineTest.java`, `deploy-tests/python-runner.test.mjs` |
+| Exécution refusée par un service occupé ou indisponible non décomptée de la limite | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/ExerciseValidationIntegrationTest.java` |
+| Jeton hors du processus de l'apprenant (superviseur + exécutant), échéance imposée par le superviseur | `python-runner/tests/test_validate.py`, `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Jeton transmis par l'attachement de l'entrée standard au travers du vrai proxy jusqu'au vrai harnais | `docker-proxy/tests/test_attach_chain.py` |
+| Emoji rendu en couleur dans la console (police installée, rendu mesuré) ; exercice noté exécuté par le moteur attendu | `e2e/tests/exercise-run.spec.mjs` |

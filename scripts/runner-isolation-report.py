@@ -24,7 +24,8 @@ REQUIRED_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRun
                    "aNetworkCallFails", "aForkBombIsStopped", "anInfiniteLoopIsKilledAfterTenSecondsWithTimeout",
                    "allocatingOneGigabyteGivesMemoryLimit",
                    "storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin",
-                   "storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput")
+                   "storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput",
+                   "storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm")
 
 
 def parse_surefire(text):

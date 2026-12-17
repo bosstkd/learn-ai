@@ -196,6 +196,9 @@ app:
     # Story #61 : exercice de code noté de certains examens, un fichier JSON par cours (nom = identifiant du cours),
     # validé au démarrage (titre/énoncé anglais + variante fr, code de départ, solution jamais servie, tests).
     pattern: ${CODE_EXERCISE_PATTERN:classpath*:exercises/*.json}
+  # Story #263 : moteur(s) d'exécution du code : auto (runner-service, sinon repli sur le bac à sable) ou runner
+  # (runner-service SEUL pour l'exercice noté, Run et Validate ; recette). Autre valeur = démarrage refusé.
+  code-engine: ${CODE_ENGINE:auto}
   code-sandbox:
     # Story #61 : dossier de la FILE partagée avec le conteneur « sandbox » (volume nommé ; vide = exercices non
     # exécutables, 503 CODE_SANDBOX_UNAVAILABLE). Le bac à sable n'a aucun réseau : tout passe par ce dossier.

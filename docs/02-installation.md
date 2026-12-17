@@ -110,14 +110,15 @@
 | `CODE_SANDBOX_TIMEOUT` | `PT10S` | Délai maximal d'une exécution de code (1 à 10 s) |
 | `CODE_SANDBOX_MAX_CONCURRENT` | `4` | Exécutions simultanées acceptées par un backend (au-delà : 503 + `Retry-After`) |
 | `CODE_SANDBOX_HEARTBEAT_MAX_AGE` | `PT15S` | Battement du bac à sable plus ancien => considéré arrêté |
-| `PYTHON_RUNNER_URL` | vide (compose : `http://runner:8090`) | Adresse du service d'exécution Python (boutons « Run », « Validate » et exercice noté « Run the tests »). Vide ou service indisponible = repli sur le bac à sable `sandbox` ; sans les deux : 503 `CODE_RUNNER_UNAVAILABLE` (page utilisable) |
+| `PYTHON_RUNNER_URL` | vide (compose : `http://runner:8090`) | Adresse du service d'exécution Python (boutons « Run », « Validate » et exercice noté « Run the tests »). Vide ou service indisponible = repli sur le bac à sable `sandbox` si `CODE_ENGINE=auto` ; sans les deux : 503 `CODE_RUNNER_UNAVAILABLE` (page utilisable) |
 | `PYTHON_RUNNER_TOKEN` | vide | Jeton partagé backend ↔ service d'exécution (en-tête `X-Runner-Token`, au moins 32 caractères). Vide = jeton lu ou généré dans `PYTHON_RUNNER_TOKEN_FILE` (jamais dans le dépôt) |
 | `PYTHON_RUNNER_TOKEN_FILE` | vide (compose : `/var/lib/learnai-runner-secret/token`) | Fichier du jeton, généré par le backend (48 octets aléatoires, droits 644) sur le volume nommé `runner-secret`, lu en lecture seule par `runner` |
 | `PYTHON_RUNNER_CLIENT_TIMEOUT` | `PT15S` | Délai du backend pour une réponse du service d'exécution (au-delà : indisponible) |
 | `PYTHON_RUNNER_TIMEOUT_SECONDS` | `10` | Délai d'exécution annoncé à l'apprenant (même valeur que `RUNNER_TIMEOUT`) |
 | `PYTHON_RUNNER_TEST_TIMEOUT` | `PT2S` | Délai de chaque test caché du bouton « Validate » (borné par le délai global du service) |
 | `PYTHON_RUNNER_HEALTH_CACHE` | `PT10S` | Durée pendant laquelle la santé du service d'exécution (bouton « Validate » actif ou non) est gardée en mémoire ; `PT0S` = relue à chaque affichage |
-| `CODE_RUN_MAX_PER_WINDOW`, `CODE_RUN_WINDOW` | `10`, `PT1M` | Exécutions « Run » permises par apprenant et par fenêtre fixe (au-delà : 429 avec le délai d'attente) |
+| `CODE_RUN_MAX_PER_WINDOW`, `CODE_RUN_WINDOW` | `10`, `PT1M` | Exécutions « Run »/« Validate » permises par apprenant et par fenêtre fixe (au-delà : 429 avec le délai d'attente) ; un code refusé (vide, trop long) ou une exécution refusée par un service occupé ou indisponible ne compte pas |
+| `CODE_ENGINE` | `auto` (`docker-compose.yml` : `runner`) | Moteur d'exécution du code : `auto` = runner-service, sinon repli sur le bac à sable `sandbox` (pile DevPilot sans socket Docker) ; `runner` = runner-service SEUL pour « Run », « Validate » et l'exercice noté (aucun repli, 503 s'il est indisponible). Autre valeur : démarrage refusé |
 | `CODE_EXERCISE_PATTERN` | `classpath*:exercises/*.json` | Fichiers des exercices de code (un par cours, validés au démarrage) |
 | `FLASHCARDS_NEW_PER_DAY` | `20` | Nombre maximal de nouvelles flashcards présentées par jour et par apprenant (toutes roadmaps confondues, au moins 1) ; les révisions dues ne sont jamais plafonnées. |
 | `REVIEW_REMINDERS_ENABLED` | `true` | Rappel quotidien par email (révisions et série de jours ; préférence de chaque apprenant dans son profil) : `false` n'envoie aucun rappel depuis cette instance (les préférences restent modifiables). Sans `MAIL_HOST`, les rappels sont seulement écrits dans le journal. |
@@ -167,7 +168,7 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `SHARED_ADDRESS_SECRET` | vide | Secret de l'en-tête d'adresse partagée, transmis au backend ET au conteneur web ; vide = secret généré par le backend dans `proxy-secret` et lu par web |
 | `ADMIN_EMAILS` | (vide) | Transmis au backend : comptes administrateurs (écran Admin de la banque d'examen) |
 | `CODE_SANDBOX_TIMEOUT`, `CODE_SANDBOX_MAX_CONCURRENT` | `PT10S`, `4` | Transmis au backend (exercices de code) ; `CODE_SANDBOX_DIR` est fixé à `/var/lib/learnai-sandbox` (volume `sandbox-queue`, partagé avec le service `sandbox`) |
-| `PYTHON_RUNNER_VERSION` | `1.2.0` | Version de l'image d'exécution `learnai-python-runner` (construite par le service `python-runner-image`, autorisée par `docker-proxy`, utilisée par `runner`) ; doit être celle de `python-runner/VERSION` |
+| `PYTHON_RUNNER_VERSION` | `1.3.0` | Version de l'image d'exécution `learnai-python-runner` (construite par le service `python-runner-image`, autorisée par `docker-proxy`, utilisée par `runner`) ; doit être celle de `python-runner/VERSION` |
 | `RUNNER_MAX_CONCURRENT`, `RUNNER_QUEUE_WAIT`, `RUNNER_TIMEOUT` | `4`, `PT5S`, `PT10S` | Transmis au service d'exécution Python `runner` : exécutions simultanées, attente avant `RUNNER_BUSY`, durée maximale d'une exécution (plafonds : valeurs supérieures refusées au démarrage) |
 | `CODE_SANDBOX_ISOLATION` | `required` (recette), `auto` (DevPilot, image) | Isolation du noyau Landlock de chaque exécution (service `sandbox`) : `required` = le bac à sable refuse de démarrer sans Landlock (noyau >= 5.13, Landlock actif au démarrage du noyau, profil seccomp qui l'autorise), `kernel` = Landlock OU noyau gVisor (avec `SANDBOX_RUNTIME=runsc`, qui n'offre pas Landlock), `auto` = exécute quand même en le signalant dans le journal et le battement, `off` = désactivée |
 | `SANDBOX_RUNTIME` | `runc` | Runtime du conteneur `sandbox` en recette ; `runsc` = gVisor s'il est installé sur l'hôte (avec `CODE_SANDBOX_ISOLATION=kernel`) |
@@ -328,7 +329,7 @@ REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 
 ### Moteur d'exécution Python
 
-Trois services du compose : `python-runner-image` (construit l'image `learnai-python-runner:1.2.0` puis vérifie
+Trois services du compose : `python-runner-image` (construit l'image `learnai-python-runner:1.3.0` puis vérifie
 `print('ok')` sous les limites d'exécution puis reste démarré, sain, sans rien faire : compatible avec
 `docker compose up --wait`), `docker-proxy` (seul service avec le socket Docker, en
 recette ; réseau interne `runner-docker`) et `runner` (service d'exécution, port 8090 exposé seulement sur les réseaux

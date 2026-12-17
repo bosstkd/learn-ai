@@ -1008,7 +1008,7 @@ Bouton « Run » d'un exercice (`exerciseId` = `exerciseId` de `GET /api/exams/{
 | `MEMORY_LIMIT` | `CODE_RUN_MEMORY_LIMIT` | Mémoire dépassée |
 | `OUTPUT_TRUNCATED` | `CODE_RUN_OUTPUT_TRUNCATED` | Sortie de plus de 64 Ko tronquée (`stdoutTruncated`/`stderrTruncated`) |
 
-Erreurs : 400 `CODE_EXERCISE_INVALID` (`fieldCodes.code` = `CODE_EXERCISE_CODE_REQUIRED`, `CODE_RUN_CODE_TOO_LARGE` `{max: 20}` au-delà de 20 000 octets UTF-8, ou `FIELD_INVALID` pour un octet nul) : le service n'est pas appelé ; 429 `CODE_RUN_RATE_LIMITED` `{seconds}` + `Retry-After` au-delà de `CODE_RUN_MAX_PER_WINDOW` (10) exécutions par fenêtre `CODE_RUN_WINDOW` (1 min) et par apprenant ; 429 `CODE_EXERCISE_RUN_IN_PROGRESS` (exécution précédente en cours) ; 503 `CODE_RUNNER_BUSY` (service saturé) ou `CODE_RUNNER_UNAVAILABLE` (service arrêté, injoignable, délai client dépassé, `PYTHON_RUNNER_URL` vide), avec `Retry-After`.
+Erreurs : 400 `CODE_EXERCISE_INVALID` (`fieldCodes.code` = `CODE_EXERCISE_CODE_REQUIRED`, `CODE_RUN_CODE_TOO_LARGE` `{max: 20}` au-delà de 20 000 octets UTF-8, ou `FIELD_INVALID` pour un octet nul) : le service n'est pas appelé ; 429 `CODE_RUN_RATE_LIMITED` `{seconds}` + `Retry-After` au-delà de `CODE_RUN_MAX_PER_WINDOW` (10) exécutions par fenêtre `CODE_RUN_WINDOW` (1 min) et par apprenant (une exécution refusée en 503 n'est pas comptée) ; 429 `CODE_EXERCISE_RUN_IN_PROGRESS` (exécution précédente en cours) ; 503 `CODE_RUNNER_BUSY` (service saturé) ou `CODE_RUNNER_UNAVAILABLE` (service arrêté, injoignable, délai client dépassé, `PYTHON_RUNNER_URL` vide), avec `Retry-After`.
 
 ## POST /api/exercises/{exerciseId}/validate
 

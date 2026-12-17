@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
  * {@code app.code-run.max-per-window} (env {@code CODE_RUN_MAX_PER_WINDOW}, 10) exécutions par fenêtre
  * {@code app.code-run.window} (env {@code CODE_RUN_WINDOW}, PT1M) ; au-delà 429 {@code CODE_RUN_RATE_LIMITED}
  * {seconds} + Retry-After jusqu'à la fin de la fenêtre.
+ *
+ * <p>Story #263 : une exécution que le service a REFUSÉE sans rien exécuter (occupé ou indisponible) est rendue par
+ * {@link #release(String, Instant)} : elle ne compte pas dans la limite (comme un code vide, jamais décompté).
  */
 @Service
 public class CodeRunRateLimiter {
@@ -44,8 +47,11 @@ public class CodeRunRateLimiter {
         return maxPerWindow;
     }
 
-    /** Compte une exécution de cet apprenant ; 429 ({@link CodeRunRateLimitedException}) au-delà de la limite. */
-    public void acquire(String userId) {
+    /**
+     * Compte une exécution de cet apprenant ; 429 ({@link CodeRunRateLimitedException}) au-delà de la limite. Renvoie
+     * la fin de la fenêtre où elle a été comptée (à passer à {@link #release}), null si elle n'est pas connue.
+     */
+    public Instant acquire(String userId) {
         Instant now = clock.instant();
         Query mine = Query.query(Criteria.where("_id").is(userId));
         // Fenêtre écoulée : l'index TTL ne passe qu'environ toutes les minutes, on repart de zéro.
@@ -55,6 +61,29 @@ public class CodeRunRateLimiter {
         if (attempt != null && attempt.getCount() > maxPerWindow) {
             throw new CodeRunRateLimitedException(Duration.between(now, attempt.getExpiresAt()));
         }
+        return attempt == null ? null : attempt.getExpiresAt();
+    }
+
+    /**
+     * Story #263 : rend une exécution comptée par {@link #acquire} dans la fenêtre qui finit à {@code windowEnd}
+     * (décrément conditionné : même fenêtre, compteur positif ; fenêtre déjà renouvelée = rien). Jamais d'exception.
+     */
+    public void release(String userId, Instant windowEnd) {
+        if (windowEnd == null) {
+            return;
+        }
+        try {
+            mongo.updateFirst(Query.query(Criteria.where("_id").is(userId).and("expiresAt").is(windowEnd)
+                    .and("count").gt(0)), new Update().inc("count", -1), CodeRunAttempt.class);
+        } catch (RuntimeException e) {
+            // la limite reste un peu plus stricte : jamais bloquant pour l'apprenant
+        }
+    }
+
+    /** Nombre d'exécutions comptées dans la fenêtre en cours (0 sans document). Tests et diagnostic. */
+    public int countOf(String userId) {
+        CodeRunAttempt attempt = mongo.findById(userId, CodeRunAttempt.class);
+        return attempt == null || !attempt.getExpiresAt().isAfter(clock.instant()) ? 0 : attempt.getCount();
     }
 
     private CodeRunAttempt upsert(Query query, Update update) {

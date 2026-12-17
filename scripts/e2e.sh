@@ -57,6 +57,10 @@ prepare_browser() {
       libs="$(python3 "$ROOT/scripts/e2e-browser-libs.py" "$shell" "$ROOT/.cache/e2e-browser-libs")"
       [ -z "$libs" ] || export LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     fi
+    # Story #263 : police d'emoji EN COULEUR (sinon un emoji s'affiche en carré ; rendu vérifié par exercise-run).
+    local fonts
+    fonts="$(python3 "$ROOT/scripts/e2e-browser-libs.py" --emoji-font "$ROOT/.cache/e2e-browser-libs")"
+    [ -z "$fonts" ] || export FONTCONFIG_FILE="$fonts"
   fi
 }
 
@@ -125,12 +129,14 @@ local_stack() {
   RUNNER_PID=$!
   wait_for "http://127.0.0.1:$RUNNER_PORT/api/health" 20 || { cat "$work/runner.log" >&2; die "le service d'exécution de test n'a pas démarré"; }
   export E2E_RUNNER_CONTROL="http://127.0.0.1:$RUNNER_CONTROL_PORT/"
+  # Story #263 : un seul moteur (CODE_ENGINE=runner) : l'exercice noté passe aussi par le service (ici le faux).
+  export E2E_EXPECT_ENGINE="${E2E_EXPECT_ENGINE-runner-service}"
   log "backend $jar sur 127.0.0.1:$API_PORT (MongoDB $LEARNAI_TEST_MONGO, compte de recette $ACCEPTANCE_ACCOUNT_EMAIL)"
   MONGODB_HOST="${LEARNAI_TEST_MONGO%:*}" MONGODB_PORT="${LEARNAI_TEST_MONGO##*:}" MONGODB_DATABASE=learnai-e2e \
     SERVER_PORT="$API_PORT" SERVER_ADDRESS=127.0.0.1 MAIL_HOST="" \
     REGISTER_MAX_ATTEMPTS=1000 REGISTER_POW_ADDRESS_MAX_EXTRA_BITS=0 REGISTER_POW_MAX_EXTRA_BITS=0 \
     ROADMAP_SEED_FILE="file:$ROOT/e2e/.generated/perf-roadmap.json" \
-    PYTHON_RUNNER_URL="http://127.0.0.1:$RUNNER_PORT" PYTHON_RUNNER_TIMEOUT_SECONDS="$RUNNER_TIMEOUT" \
+    PYTHON_RUNNER_URL="http://127.0.0.1:$RUNNER_PORT" PYTHON_RUNNER_TIMEOUT_SECONDS="$RUNNER_TIMEOUT" CODE_ENGINE=runner \
     java -jar "$jar" >"$work/backend.log" 2>&1 &
   BACKEND_PID=$!
   wait_for "http://127.0.0.1:$API_PORT/api/health" 180 || { cat "$work/backend.log" >&2; die "le backend n'a pas démarré"; }
@@ -226,6 +232,9 @@ case "$STACK" in
     # Story #250 : scénario « service coupé » = arrêt réel du service runner, puis redémarrage.
     export E2E_RUNNER_DOWN_CMD="docker compose ${COMPOSE_FILES[*]} stop runner"
     export E2E_RUNNER_UP_CMD="docker compose ${COMPOSE_FILES[*]} start runner"
+    # Story #263 : la pile Docker utilise le VRAI runner-service (docker-compose.yml : CODE_ENGINE=runner, socket
+    # Docker) : l'exercice noté doit y être exécuté (jamais le bac à sable), vérifié par exercise-run.spec.mjs.
+    export E2E_EXPECT_ENGINE="${E2E_EXPECT_ENGINE-runner-service}"
     e2e_admin # ADMIN_EMAILS et PYTHON_RUNNER_HEALTH_CACHE transmis par docker-compose.yml
     acceptance_account # transmis au backend par docker-compose.yml (ACCEPTANCE_ACCOUNT_*)
     docker compose "${COMPOSE_FILES[@]}" up -d --build --wait --wait-timeout 300
