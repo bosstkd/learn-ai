@@ -65,6 +65,7 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
 | Navigateur réel 1280 et 390 px : réussite (clair, sombre) avec progression, partielle, faux succès refusé, service coupé | `e2e/tests/exercise-validate.spec.mjs` (pile locale : `e2e/fake-runner.py`) |
 | Charte de l'écran de résultats (vrai Chromium) : réussite, échec partiel, erreur de syntaxe, service indisponible en clair/sombre x FR/EN x 375/1280 px, zéro violation axe-core, rien de coupé, débordant ou hors écran, réussi/échoué = icône + texte contrastés, « Validate » au clavier avec focus visible | `frontend/tests-browser/ExerciseValidationCharter.browser.test.js` |
 | Environnement DevPilot sans socket Docker (`CODE_ENGINE=auto`) : « Validate » ACTIF, tests cachés vraiment exécutés par le vrai bac à sable, réussite enregistrée, échec non enregistré, « Run » exécuté aussi | `backend/src/test/java/com/learnai/exercise/DevPilotSandboxValidationIntegrationTest.java` |
+| Chaîne de validation de runner-service exécutée sans Docker : vraies requêtes HTTP avec le jeton du backend, vrai contrôleur et vrai `PythonRunner`, ordre attach -> start -> jeton -> wait -> logs -> delete, vrais `validate.py`/`run.py` de l'image (PASSED/ASSERTION/EXCEPTION/TIMEOUT, faux succès imprimé ignoré, erreur de syntaxe, conteneur toujours supprimé) ; seule l'isolation du conteneur reste au job CI | `runner-service/src/test/java/com/learnai/runner/LocalValidationChainTest.java` |
 
 ## Ce que le moteur ne fait pas encore
 
@@ -79,7 +80,7 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
   pas un conteneur neuf : la frontière reste le conteneur `sandbox` partagé.
 - L'environnement de test DevPilot n'autorise aucun montage de l'hôte : le proxy n'y a pas le socket Docker, le
   service y est sain et le backend se replie sur le bac à sable `sandbox` : « Validate » y est ACTIF et exécute
-  vraiment les tests cachés (vérifié avec le vrai serveur du bac à sable par `DevPilotSandboxValidationIntegrationTest`). Les conteneurs jetables se vérifient en
+  vraiment les tests cachés (vérifié avec le vrai serveur du bac à sable par `DevPilotSandboxValidationIntegrationTest`). La chaîne de validation de runner-service elle-même (HTTP, harnais `validate.py`, signature par jeton) est exécutée à chaque vérification par `LocalValidationChainTest`, avec des processus locaux à la place des conteneurs. Les conteneurs jetables se vérifient en
   recette (`docker-compose.yml`) et par `scripts/python-runner-isolation-tests.sh` (rapport de passage vérifié,
   joint par le job CI `python-runner`) ; aucun passage sous Docker n'a encore eu lieu dans cet environnement.
 | Un seul moteur en recette (`CODE_ENGINE=runner` : exercice noté, Run, Validate par runner-service, sans repli) | `backend/src/test/java/com/learnai/exercise/CodeEngineTest.java`, `deploy-tests/python-runner.test.mjs` |
