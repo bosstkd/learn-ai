@@ -24,17 +24,20 @@ case " $* " in
     while [ "$1" != "-T" ]; do shift; done; shift 2; exec "$@" ;;
 esac
 [ "$1 $2" = "compose version" ] && [ "\${FAKE_NO_COMPOSE:-0}" = "1" ] && exit 1
+# Story #281 : identité du moteur consignée dans le rapport compose-wait (exigée par --require-real-engine).
+[ "$*" = "compose version --short" ] && { echo "\${FAKE_COMPOSE_VERSION-2.29.1}"; exit 0; }
+[ "$1 $2" = "version --format" ] && { echo '{"Version":"27.3.1","ApiVersion":"1.47","Os":"linux","Arch":"amd64","KernelVersion":"6.8.0"}'; exit 0; }
 # Story #265 : services de la pile et état réel des conteneurs après « up --wait ».
 case " $* " in
   *" config --services "*) printf 'mongo\nbackend\nweb\nsandbox\npython-runner-image\ndocker-proxy\nrunner\n'; exit 0 ;;
   *" ps -a --format json "*)
     for s in mongo backend web sandbox docker-proxy runner; do
-      printf '{"Service":"%s","State":"running","Health":"healthy","ExitCode":0}\n' "$s"
+      printf '{"ID":"%s","Service":"%s","State":"running","Health":"healthy","ExitCode":0}\n' "$(printf '%s' "$s" | sha256sum | cut -c1-64)" "$s"
     done
     if [ "\${FAKE_SCENARIO:-ok}" = "runner-image-exited" ]; then
       echo '{"Service":"python-runner-image","State":"exited","Health":"","ExitCode":0,"Status":"Exited (0) 5 seconds ago"}'
     else
-      echo '{"Service":"python-runner-image","State":"running","Health":"","Status":"Up 20 seconds (healthy)"}'
+      echo '{"ID":"0123456789abcdef0123","Service":"python-runner-image","State":"running","Health":"","Status":"Up 20 seconds (healthy)"}'
     fi
     exit 0 ;;
 esac
@@ -147,9 +150,24 @@ describe('scripts/docker-smoke-test.sh (Docker simulé)', () => {
     assert.deepEqual(r.waitReport.map((e) => e.label), ['recette', 'recette-restart', 'devpilot'])
     for (const e of r.waitReport) {
       assert.equal(e.ok, true)
-      assert.deepEqual(e.services['python-runner-image'], { state: 'running', health: 'healthy', exitCode: null })
+      assert.deepEqual(e.services['python-runner-image'], { state: 'running', health: 'healthy', exitCode: null, id: '0123456789ab' })
     }
     assert.match(r.stdout, /every expected stack was running and healthy after up --wait/)
+  })
+
+  test('story #281 : chaque relevé porte le moteur Docker réel ; moteur non identifié => échec du contrôle final', () => {
+    const r = run()
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.calls, /docker version --format \{\{json \.Server\}\}/)
+    for (const e of r.waitReport) {
+      assert.deepEqual(e.engine, { server: '27.3.1', api: '1.47', os: 'linux', arch: 'amd64', kernel: '6.8.0', compose: '2.29.1' })
+      for (const state of Object.values(e.services)) assert.match(state.id, /^[0-9a-f]{12}$/)
+    }
+    assert.match(r.stdout, /on a real Docker engine/)
+    const unknown = run({ FAKE_COMPOSE_VERSION: '' })
+    assert.notEqual(unknown.status, 0)
+    assert.match(unknown.stderr, /Docker Compose version unknown/)
+    assert.match(unknown.stderr, /rapport docker compose up --wait incomplet/)
   })
 
   test('story #265 : image du moteur arrêtée après « up --wait » => échec nommé, rien de plus démarré', () => {

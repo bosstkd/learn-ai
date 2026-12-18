@@ -10,11 +10,17 @@ inaperçu selon la version de Compose. Ce script relit l'état réel des contene
       service en cours d'exécution, sain s'il a un contrôle de santé, et les services --require (défaut :
       python-runner-image) SAINS ; ajoute une ligne JSON au rapport (défaut compose-wait-report.jsonl) ;
       code 0 si tout va bien, 1 sinon, 2 si docker échoue.
-  compose-wait-check.py check R [--expect L1,L2] [--summary]
+  compose-wait-check.py check R [--expect L1,L2] [--summary] [--require-real-engine]
       relit le rapport : chaque libellé attendu présent, sa DERNIÈRE ligne correcte, l'image du moteur saine ;
       code 0/1 (rapport absent ou illisible : 1). --summary : tableau Markdown (résumé de la CI).
+      Story #281 : --require-real-engine (job CI « images », scripts/docker-smoke-test.sh) exige que chaque ligne
+      attendue ait été relevée sur un VRAI moteur Docker : moteur identifié (`docker version` : version du serveur,
+      API, système, architecture ; `docker compose version`) et chaque service rattaché à un identifiant de
+      conteneur. Un rapport produit à partir de sorties enregistrées (--services-file/--ps-file) est marqué
+      « simulated » et ne vaut jamais preuve.
 
-Options de test : --services-file, --ps-file (sorties enregistrées au lieu d'appeler docker), --docker (commande).
+Options de test : --services-file, --ps-file (sorties enregistrées au lieu d'appeler docker), --engine-file (sortie
+enregistrée de `docker version --format '{{json .Server}}'`), --compose-version, --docker (commande).
 Rien n'est modifié dans la pile.
 """
 
@@ -29,6 +35,9 @@ import sys
 FORMAT = "learnai-compose-wait/1"
 DEFAULT_REQUIRED = ("python-runner-image",)
 HEALTH_IN_STATUS = re.compile(r"\((healthy|unhealthy|health: starting)\)")
+ENGINE_VERSION = re.compile(r"^\d+\.\d+(\.\d+)?([-+.~][0-9A-Za-z.~+-]*)?$")
+CONTAINER_ID = re.compile(r"^[0-9a-f]{12,64}$")
+SIMULATED = {"simulated": True}
 
 
 def parse_services(text):
@@ -84,6 +93,9 @@ def assess(services, rows, required=DEFAULT_REQUIRED):
         health = health_of(row)
         exit_code = row.get("ExitCode") if isinstance(row.get("ExitCode"), int) else None
         states[name] = {"state": state, "health": health, "exitCode": exit_code}
+        container = str(row.get("ID") or "").lower()
+        if CONTAINER_ID.match(container):
+            states[name]["id"] = container[:12]
         if state != "running":
             problems.append(f"{name}: {state or 'unknown'}" + (f" (exit code {exit_code})" if exit_code is not None
                                                                  and state == "exited" else ""))
@@ -97,15 +109,47 @@ def assess(services, rows, required=DEFAULT_REQUIRED):
     return states, problems
 
 
-def entry(label, project, file, states, problems, at=None):
+def engine_of(server_json, compose_version):
+    """Story #281 : identité du moteur Docker d'après `docker version --format '{{json .Server}}'` et
+    `docker compose version --short`, ou None si illisible. Pur."""
+    try:
+        server = json.loads(server_json or "")
+    except ValueError:
+        return None
+    if not isinstance(server, dict):
+        return None
+    pick = lambda key: str(server.get(key) or "")  # noqa: E731
+    return {"server": pick("Version"), "api": pick("ApiVersion"), "os": pick("Os"), "arch": pick("Arch"),
+            "kernel": pick("KernelVersion"), "compose": str(compose_version or "").strip().lstrip("v")}
+
+
+def engine_problems(engine):
+    """Story #281 : raisons pour lesquelles une ligne ne prouve PAS un passage sur un vrai moteur. Pur."""
+    if not isinstance(engine, dict):
+        return ["no Docker engine recorded"]
+    if engine.get("simulated") is True:
+        return ["simulated (recorded docker outputs, not a real Docker engine)"]
+    problems = []
+    if not ENGINE_VERSION.match(str(engine.get("server") or "")):
+        problems.append("Docker server version unknown")
+    if not str(engine.get("api") or "") or not str(engine.get("os") or ""):
+        problems.append("Docker API version or OS unknown")
+    if not ENGINE_VERSION.match(str(engine.get("compose") or "")):
+        problems.append("Docker Compose version unknown")
+    return problems
+
+
+def entry(label, project, file, states, problems, at=None, engine=None):
     """Ligne du rapport. Pur (sauf l'heure par défaut)."""
     return {"format": FORMAT, "label": label, "project": project, "file": file,
             "at": at or datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-            "ok": not problems, "services": states, "problems": problems}
+            "ok": not problems, "services": states, "problems": problems,
+            "engine": engine if engine is not None else dict(SIMULATED)}
 
 
-def check_report(lines, expected, required=DEFAULT_REQUIRED):
-    """Problèmes d'un rapport ([] = preuve complète) : libellés attendus présents, dernière ligne correcte. Pur."""
+def check_report(lines, expected, required=DEFAULT_REQUIRED, real_engine=False):
+    """Problèmes d'un rapport ([] = preuve complète) : libellés attendus présents, dernière ligne correcte ; avec
+    `real_engine` (story #281), relevée sur un vrai moteur Docker, chaque service avec son conteneur. Pur."""
     latest, problems = {}, []
     for number, line in enumerate(lines, 1):
         if not line.strip():
@@ -134,6 +178,13 @@ def check_report(lines, expected, required=DEFAULT_REQUIRED):
             state = services.get(name) or {}
             if state.get("state") != "running" or state.get("health") != "healthy":
                 problems.append(f"{label}: {name} not running and healthy")
+        if real_engine:
+            problems.extend(f"{label}: {problem}" for problem in engine_problems(item.get("engine")))
+            if not services:
+                problems.append(f"{label}: no service recorded")
+            for name, state in services.items():
+                if not isinstance(state, dict) or not CONTAINER_ID.match(str(state.get("id") or "")):
+                    problems.append(f"{label}: {name} has no container id (not observed on a real Docker engine)")
     return problems
 
 
@@ -147,12 +198,21 @@ def summary(lines):
             continue
         if isinstance(item, dict) and isinstance(item.get("label"), str):
             latest[item["label"]] = item
-    out = ["| Pile | Services | Résultat |", "| --- | --- | --- |"]
+    out = ["| Pile | Moteur | Services | Résultat |", "| --- | --- | --- | --- |"]
     for label, item in latest.items():
         services = item.get("services") or {}
         names = ", ".join(f"{n} ({s.get('state')}{'/' + s['health'] if s.get('health') else ''})"
                           for n, s in services.items())
-        out.append(f"| {label} | {names} | {'OK' if item.get('ok') else '; '.join(item.get('problems') or [])} |")
+        engine = item.get("engine") if isinstance(item.get("engine"), dict) else {}
+        if engine.get("simulated") is True:
+            motor = "simulé"
+        elif engine:
+            motor = (f"Docker {engine.get('server')} ({engine.get('os')}/{engine.get('arch')}),"
+                     f" Compose {engine.get('compose')}")
+        else:
+            motor = "inconnu"
+        out.append(f"| {label} | {motor} | {names} |"
+                   f" {'OK' if item.get('ok') else '; '.join(item.get('problems') or [])} |")
     return "\n".join(out) + "\n"
 
 
@@ -162,6 +222,28 @@ def docker_output(docker, project, file, args):
     if done.returncode != 0:
         raise RuntimeError(f"docker compose {' '.join(args)}: {done.stderr.strip() or done.returncode}")
     return done.stdout
+
+
+def recorded_engine(args):
+    """Story #281 : moteur Docker de ce relevé. Sorties enregistrées sans --engine-file => simulé ; sinon `docker
+    version` et `docker compose version` (illisible => ValueError, rien n'est consigné)."""
+    if args.engine_file:
+        server_json, compose = read(args.engine_file), args.compose_version or ""
+    elif args.services_file or args.ps_file:
+        return dict(SIMULATED)
+    else:
+        server_json = subprocess.run(args.docker.split() + ["version", "--format", "{{json .Server}}"],
+                                     capture_output=True, text=True)
+        if server_json.returncode != 0:
+            raise RuntimeError(f"docker version: {server_json.stderr.strip() or server_json.returncode}")
+        server_json = server_json.stdout
+        compose = subprocess.run(args.docker.split() + ["compose", "version", "--short"], capture_output=True,
+                                 text=True)
+        compose = compose.stdout if compose.returncode == 0 else ""
+    engine = engine_of(server_json, compose)
+    if engine is None:
+        raise ValueError("unreadable docker version output")
+    return engine
 
 
 def read(path):
@@ -180,11 +262,14 @@ def main(argv=None):
     a.add_argument("--require", action="append")
     a.add_argument("--services-file")
     a.add_argument("--ps-file")
+    a.add_argument("--engine-file")
+    a.add_argument("--compose-version")
     a.add_argument("--docker", default=os.environ.get("DOCKER", "docker"))
     c = sub.add_parser("check")
     c.add_argument("report")
     c.add_argument("--expect", default="")
     c.add_argument("--summary", action="store_true")
+    c.add_argument("--require-real-engine", action="store_true")
     args = parser.parse_args(argv)
 
     if args.command == "check":
@@ -195,11 +280,13 @@ def main(argv=None):
             return 1
         if args.summary:
             sys.stdout.write(summary(lines))
-        problems = check_report(lines, [x for x in args.expect.split(",") if x])
+        problems = check_report(lines, [x for x in args.expect.split(",") if x],
+                                real_engine=args.require_real_engine)
         for problem in problems:
             print(f"compose-wait: {problem}", file=sys.stderr)
         if not problems:
-            print("compose-wait: every expected stack was running and healthy after up --wait")
+            print("compose-wait: every expected stack was running and healthy after up --wait"
+                  + (" on a real Docker engine" if args.require_real_engine else ""))
         return 1 if problems else 0
 
     required = tuple(args.require) if args.require else DEFAULT_REQUIRED
@@ -209,11 +296,12 @@ def main(argv=None):
         ps_text = read(args.ps_file) if args.ps_file else docker_output(
             args.docker, args.project, args.file, ["ps", "-a", "--format", "json"])
         rows = parse_ps(ps_text)
+        engine = recorded_engine(args)
     except (RuntimeError, OSError, ValueError) as error:
         print(f"compose-wait: {error}", file=sys.stderr)
         return 2
     states, problems = assess(parse_services(services_text), rows, required)
-    line = entry(args.label, args.project, os.path.basename(args.file), states, problems)
+    line = entry(args.label, args.project, os.path.basename(args.file), states, problems, engine=engine)
     with open(args.report, "a", encoding="utf-8") as report:
         report.write(json.dumps(line, ensure_ascii=False) + "\n")
     for problem in problems:

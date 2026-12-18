@@ -200,7 +200,8 @@ fi
 
 if [ "$WAIT_CHECK" = "1" ]; then
   expected="$(IFS=,; echo "${WAIT_LABELS[*]}")"
-  python3 "$ROOT/scripts/compose-wait-check.py" check "$WAIT_REPORT" --expect "$expected" \
+  # story #281 : relevés sur un VRAI moteur Docker (version du serveur, Compose, identifiant de chaque conteneur)
+  python3 "$ROOT/scripts/compose-wait-check.py" check "$WAIT_REPORT" --expect "$expected" --require-real-engine \
     || fail "rapport docker compose up --wait incomplet ($WAIT_REPORT)"
 fi
 

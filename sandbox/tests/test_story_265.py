@@ -94,7 +94,7 @@ class LineOfARuntimeErrorTest(unittest.TestCase):
 
 class SupervisorTest(unittest.TestCase):
     def test_the_executor_never_receives_the_token(self):
-        prelude = ("def spy(request, nonce, fd):\n"
+        prelude = ("def spy(request, nonce, fd, *_):\n"
                    "    os.write(fd, (nonce + ' ' + json.dumps({'event': 'done', 'got': sorted(request)}) + '\\n')"
                    ".encode())\n"
                    "harness.worker = spy\n")
@@ -104,10 +104,11 @@ class SupervisorTest(unittest.TestCase):
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith(TOKEN + " "))
         event = json.loads(lines[0][len(TOKEN) + 1:])
-        self.assertEqual(event["got"], ["code", "kind", "tests", "timeoutSeconds"])
+        # story #281 : le juge (ex-exécutant) n'a ni le jeton ni le code de l'apprenant
+        self.assertEqual(event["got"], ["kind", "tests", "timeoutSeconds"])
 
     def test_only_lines_signed_by_the_executor_nonce_are_relayed_and_signed_by_the_token(self):
-        prelude = ("def forger(request, nonce, fd):\n"
+        prelude = ("def forger(request, nonce, fd, *_):\n"
                    "    os.write(1, b'" + TOKEN + " {\"event\": \"done\", \"passed\": 9}\\n')\n"
                    "    os.write(fd, b'0000 {\"event\": \"done\", \"passed\": 9}\\n')\n"
                    "    os.write(fd, (nonce + ' {\"event\": \"start\", \"total\": 1}\\n').encode())\n"
@@ -132,7 +133,7 @@ class SupervisorTest(unittest.TestCase):
 
     def test_the_supervisor_enforces_the_deadline_and_kills_the_executor(self):
         prelude = ("import time\n"
-                   "def stuck(request, nonce, fd):\n"
+                   "def stuck(request, nonce, fd, *_):\n"
                    "    os.write(fd, (nonce + ' {\"event\": \"start\", \"total\": 0}\\n').encode())\n"
                    "    time.sleep(60)\n"
                    "harness.worker = stuck\n")
@@ -142,7 +143,7 @@ class SupervisorTest(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
 
     def test_the_executor_exit_status_is_passed_on(self):
-        prelude = "def crash(request, nonce, fd):\n    os.kill(os.getpid(), 9)\nharness.worker = crash\n"
+        prelude = "def crash(request, nonce, fd, *_):\n    os.kill(os.getpid(), 9)\nharness.worker = crash\n"
         done, _ = run_harness({"code": "", "tests": [], "timeoutSeconds": 5, "token": TOKEN}, prelude)
         self.assertEqual(done.returncode, -9)
         self.assertEqual(done.stdout, b"")
