@@ -93,7 +93,7 @@ describe('scripts/compose-wait-check.py', () => {
       assess(dir, ['python-runner-image'], JSON.stringify(ok))
       const good = check(dir, '--expect', 'recette', '--summary')
       assert.equal(good.status, 0, good.stderr)
-      assert.match(good.stdout, /\| recette \| python-runner-image \(running\/healthy\) \| OK \|/)
+      assert.match(good.stdout, /\| recette \| simulé \| python-runner-image \(running\/healthy\) \| OK \|/)
       const missing = check(dir, '--expect', 'recette,devpilot')
       assert.equal(missing.status, 1)
       assert.match(missing.stderr, /devpilot: missing/)
@@ -114,9 +114,71 @@ describe('scripts/compose-wait-check.py', () => {
     })
   })
 
-  test('CI : job « images » garde le rapport et le vérifie', () => {
+  test('story #281 : un relevé sur sorties enregistrées est « simulé » et ne prouve rien avec --require-real-engine', () => {
+    withDir((dir) => {
+      const rows = [{ ID: 'a'.repeat(64), Service: 'python-runner-image', State: 'running', Health: 'healthy' }]
+      assert.equal(assess(dir, ['python-runner-image'], JSON.stringify(rows)).status, 0)
+      assert.deepEqual(report(dir)[0].engine, { simulated: true })
+      assert.equal(report(dir)[0].services['python-runner-image'].id, 'aaaaaaaaaaaa')
+      assert.equal(check(dir, '--expect', 'recette').status, 0)
+      const strict = check(dir, '--expect', 'recette', '--require-real-engine')
+      assert.equal(strict.status, 1)
+      assert.match(strict.stderr, /recette: simulated/)
+    })
+  })
+
+  test('story #281 : moteur identifié et conteneurs identifiés => preuve ; conteneur sans identifiant ou version inconnue => refus', () => {
+    withDir((dir) => {
+      const engine = join(dir, 'engine.json')
+      writeFileSync(engine, JSON.stringify({ Version: '27.3.1', ApiVersion: '1.47', Os: 'linux', Arch: 'amd64', KernelVersion: '6.8' }))
+      const rows = [{ ID: 'b'.repeat(64), Service: 'python-runner-image', State: 'running', Health: 'healthy' }]
+      const ok = assess(dir, ['python-runner-image'], JSON.stringify(rows), 'recette', ['--engine-file', engine, '--compose-version', 'v2.29.1'])
+      assert.equal(ok.status, 0, ok.stderr)
+      assert.deepEqual(report(dir)[0].engine, { server: '27.3.1', api: '1.47', os: 'linux', arch: 'amd64', kernel: '6.8', compose: '2.29.1' })
+      const good = check(dir, '--expect', 'recette', '--require-real-engine', '--summary')
+      assert.equal(good.status, 0, good.stderr)
+      assert.match(good.stdout, /\| recette \| Docker 27\.3\.1 \(linux\/amd64\), Compose 2\.29\.1 \|/)
+      assert.match(good.stdout, /on a real Docker engine/)
+      // conteneur sans identifiant (jamais observé sur un vrai moteur)
+      assess(dir, ['python-runner-image'], JSON.stringify([{ ...rows[0], ID: '' }]), 'recette', ['--engine-file', engine, '--compose-version', '2.29.1'])
+      assert.match(check(dir, '--expect', 'recette', '--require-real-engine').stderr, /no container id/)
+      // version du serveur inconnue
+      writeFileSync(engine, JSON.stringify({ ApiVersion: '1.47', Os: 'linux' }))
+      assess(dir, ['python-runner-image'], JSON.stringify(rows), 'recette', ['--engine-file', engine, '--compose-version', '2.29.1'])
+      assert.match(check(dir, '--expect', 'recette', '--require-real-engine').stderr, /Docker server version unknown/)
+      // sortie de docker version illisible => code 2, rien consigné de plus
+      writeFileSync(engine, 'not json')
+      const before = report(dir).length
+      assert.equal(assess(dir, ['python-runner-image'], JSON.stringify(rows), 'recette', ['--engine-file', engine]).status, 2)
+      assert.equal(report(dir).length, before)
+    })
+  })
+
+  test('story #281 : sans sorties enregistrées, le moteur est lu par docker version et docker compose version', () => {
+    withDir((dir) => {
+      const fake = join(dir, 'docker')
+      writeFileSync(fake, `#!/bin/sh
+case "$*" in
+  "version --format {{json .Server}}") echo '{"Version":"26.1.0","ApiVersion":"1.45","Os":"linux","Arch":"arm64"}' ;;
+  "compose version --short") echo '2.27.0' ;;
+  *"config --services") echo web ;;
+  *"ps -a --format json") echo '{"ID":"cccccccccccc","Service":"web","State":"running"}' ;;
+  *) exit 9 ;;
+esac
+`, { mode: 0o755 })
+      const r = spawnSync('python3', [SCRIPT, 'assess', '--project', 'p', '--file', 'f.yml', '--label', 'devpilot',
+        '--report', join(dir, 'report.jsonl'), '--docker', fake, '--require', 'web'], { encoding: 'utf8' })
+      assert.equal(r.status, 1) // web sans contrôle de santé alors qu'exigé sain
+      assert.equal(report(dir)[0].engine.server, '26.1.0')
+      assert.equal(report(dir)[0].engine.compose, '2.27.0')
+      assert.equal(report(dir)[0].services.web.id, 'cccccccccccc')
+    })
+  })
+
+  test('CI : job « images » garde le rapport et exige une preuve relevée sur un vrai moteur Docker', () => {
     const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
     assert.match(ci, /compose-wait-report\.jsonl/)
-    assert.match(ci, /compose-wait-check\.py check compose-wait-report\.jsonl --expect recette,recette-restart,devpilot --summary/)
+    assert.match(ci, /compose-wait-check\.py check compose-wait-report\.jsonl --expect recette,recette-restart,devpilot --require-real-engine --summary/)
+    assert.match(readFileSync(join(ROOT, 'scripts/docker-smoke-test.sh'), 'utf8'), /compose-wait-check\.py" check "\$WAIT_REPORT" --expect "\$expected" --require-real-engine/)
   })
 })

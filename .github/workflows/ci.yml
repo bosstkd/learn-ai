@@ -219,11 +219,13 @@ jobs:
         shell: bash
         run: bash scripts/docker-smoke-test.sh 2>&1 | tee smoke-report.txt
       # Story #265 : preuve que « docker compose up --wait » a laissé chaque service démarré et sain (image du moteur
-      # d'exécution Python comprise), pour la recette, la recette redémarrée et la pile DevPilot.
+      # d'exécution Python comprise), pour la recette, la recette redémarrée et la pile DevPilot ; story #281 : relevée
+      # sur un VRAI moteur Docker (version du serveur et de Compose, identifiant de chaque conteneur) : un rapport
+      # simulé ou incomplet fait échouer le job.
       - name: État réel des services après docker compose up --wait
         if: always()
         shell: bash
-        run: python3 scripts/compose-wait-check.py check compose-wait-report.jsonl --expect recette,recette-restart,devpilot --summary | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/compose-wait-check.py check compose-wait-report.jsonl --expect recette,recette-restart,devpilot --require-real-engine --summary | tee -a "$GITHUB_STEP_SUMMARY"
       # Trace de chaque exécution réelle du script (succès comme échec).
       - name: Rapport du contrôle de démarrage
         if: always()
