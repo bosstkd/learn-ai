@@ -305,7 +305,7 @@ def evidence_state(evidence, compose, expected=DEFAULT_EXPECTED):
 
 NEXT_ACTION = ("run the CI job \"images\" (scripts/docker-smoke-test.sh), download its artefact smoke-report-*, then "
                "python3 scripts/compose-wait-check.py record compose-wait-report.jsonl --run-url <URL of the run> "
-               "and commit acceptance/compose-wait-evidence.json")
+               "and commit acceptance/compose-wait-evidence.json (story #326, in one step: GITHUB_TOKEN=… python3 scripts/ci-evidence.py fetch --proof compose-wait)")
 
 
 def docker_output(docker, project, file, args):

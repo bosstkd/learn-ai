@@ -134,7 +134,7 @@ SKIPPED_DIRS = {"tests", "__pycache__", "target", "node_modules"}
 NEXT_ACTION = ("run the CI job \"python-runner\" (scripts/python-runner-isolation-tests.sh), download its artefact "
                "runner-isolation-report, then python3 scripts/runner-isolation-report.py record "
                "runner-isolation-report.json --run-url <URL of the run> and commit "
-               "acceptance/runner-isolation-evidence.json")
+               "acceptance/runner-isolation-evidence.json (story #326, in one step: GITHUB_TOKEN=… python3 scripts/ci-evidence.py fetch --proof runner-isolation)")
 
 
 def watched_files(root):
