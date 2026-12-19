@@ -226,6 +226,12 @@ jobs:
         if: always()
         shell: bash
         run: python3 scripts/compose-wait-check.py check compose-wait-report.jsonl --expect recette,recette-restart,devpilot --require-real-engine --summary | tee -a "$GITHUB_STEP_SUMMARY"
+      # Story #302 : la preuve réelle est CONSERVÉE : registre acceptance/compose-wait-evidence.json (exécution, moteur,
+      # empreintes des fichiers compose) joint à l'artefact, à committer ; devpilot-verify en vérifie la fraîcheur.
+      - name: Registre de preuve de docker compose up --wait (à committer)
+        if: success()
+        shell: bash
+        run: python3 scripts/compose-wait-check.py record compose-wait-report.jsonl --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --evidence compose-wait-evidence.json
       # Trace de chaque exécution réelle du script (succès comme échec).
       - name: Rapport du contrôle de démarrage
         if: always()
@@ -238,6 +244,7 @@ jobs:
             sandbox-smoke-report.jsonl
             sandbox-smoke-report-host.json
             compose-wait-report.jsonl
+            compose-wait-evidence.json
 
   # Story #155 : construction RÉELLE des images avec leurs tests (RUN_TESTS=true, sans cache) : tests Java, tests vrai
   # MongoDB dans l'image (mongod de l'image MongoDB), TOUS les tests Vitest (contexte racine), tests du bac à sable ;

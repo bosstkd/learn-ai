@@ -62,6 +62,8 @@ if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
   python3 "$ROOT/scripts/screen-reader-check.py" check --strict
   echo "== Diffusion publique : jeu de captures de référence de la CI committé (job e2e) =="
   python3 -I "$ROOT/scripts/ci-screenshots.py" check --strict
+  echo "== Diffusion publique : preuve réelle de docker compose up --wait enregistrée et à jour (job CI images) =="
+  python3 -I "$ROOT/scripts/compose-wait-check.py" evidence --strict
 else
   python3 "$ROOT/scripts/course-review.py" check
   # Story #139 : chaque traduction française (et sa source anglaise) tracée par une relecture à jour.
@@ -70,6 +72,8 @@ else
   python3 "$ROOT/scripts/screen-reader-check.py" check
   # Story #126 : avertit tant que l'artefact e2e-screenshot-references-ci n'est pas relu et committé.
   python3 -I "$ROOT/scripts/ci-screenshots.py" check
+  # Story #302 : avertit tant que la preuve réelle de « up --wait » (job CI images) n'est pas enregistrée et à jour.
+  python3 -I "$ROOT/scripts/compose-wait-check.py" evidence
 fi
 # Story #164 : tableau unique des relectures humaines restantes (traductions, glossaire, jeu CI) et commande suivante ;
 # --strict (code 1 s'il en reste) seulement pour une diffusion publique.

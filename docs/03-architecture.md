@@ -11,7 +11,7 @@
 | Bac à sable | Python 3.12 (`sandbox/`) | Exécute le code Python des exercices de code, sans réseau ; joint par une file de fichiers |
 | Service d'exécution | Spring Boot 3.5, Java 17 (`runner-service/`) | Service INTERNE : exécute un programme Python dans un conteneur Docker neuf et jetable par exécution (image `learnai-python-runner`) |
 | Proxy du socket Docker | Python 3.12 (`docker-proxy/`) | Seul accès au socket Docker ; ne relaie que create, start, wait, logs et delete des conteneurs d'exécution |
-| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.3.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
+| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.4.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
 
 Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`). Exercices de code : `backend` → volume `sandbox-queue` (file de fichiers) ← `sandbox` (aucun réseau joignable). Moteur d'exécution Python : `backend` → réseau interne `runner-api` → `runner` → réseau interne `runner-docker` → `docker-proxy` → socket Docker → conteneur jetable (aucun réseau).
 
@@ -402,7 +402,7 @@ Isolation, en couches :
 | Couche | Mesure |
 |---|---|
 | Conteneur | Seul membre d'un réseau Docker `internal` (aucune sortie, ni Internet, ni backend, ni MongoDB) ; système de fichiers en lecture seule, `/tmp` en mémoire (64 Mo) ; `cap_drop: ALL` sans aucune capacité ajoutée, utilisateur non root `1001:1001` (serveur et exécutions) ; `no-new-privileges` ; 64 processus, 1 Go, 1 CPU |
-| Processus | Un processus jetable par exécution, sous l’utilisateur non root du conteneur (1001 ; `nobody` 65534 seulement si le serveur est lancé root), dossier de travail temporaire vide, environnement vidé, nouvelle session ; tout le groupe est tué au-delà du délai. Ce processus est en TROIS parties : un SUPERVISEUR qui détient le jeton du travail et ne charge ni le code de l'apprenant ni les tests (non « dumpable », il tue les deux autres à l'échéance) ; un processus APPRENANT, créé le premier, sans entrée standard, qui reçoit le CODE seul (jamais les tests ni le jeton) et l'exécute ; un JUGE (non « dumpable ») qui reçoit les TESTS seuls (jamais le code) et les exécute dans SON interpréteur. Entre apprenant et juge, un protocole de valeurs par tubes : les données simples (nombres, chaînes, octets, listes, tuples, ensembles, dictionnaires de types exacts) passent PAR VALEUR et deviennent de vrais objets du juge ; tout autre objet (fonction, classe, instance, générateur) reste chez l'apprenant, le juge n'en tient qu'une référence (`Remote`) dont chaque opération est un appel ; une référence n'est jamais égale à une valeur simple, les exceptions reviennent sous leur classe native (une sous-classe de `ValueError` de l'apprenant devient `ValueError`), un module autorisé est celui du juge. Les événements du juge, signés d'un nonce, sont contrôlés et relus par le superviseur avant d'être signés du jeton |
+| Processus | Un processus jetable par exécution, sous l’utilisateur non root du conteneur (1001 ; `nobody` 65534 seulement si le serveur est lancé root), dossier de travail temporaire vide, environnement vidé, nouvelle session ; tout le groupe est tué au-delà du délai. Ce processus est en TROIS parties : un SUPERVISEUR qui détient le jeton du travail et ne charge ni le code de l'apprenant ni les tests (non « dumpable », il tue les deux autres à l'échéance) ; un processus APPRENANT, créé le premier, sans entrée standard, qui reçoit le CODE seul (jamais les tests ni le jeton) et l'exécute ; un JUGE (non « dumpable ») qui reçoit les TESTS seuls (jamais le code) et les exécute dans SON interpréteur. Entre apprenant et juge, un protocole de valeurs par tubes (`sandbox/judge_protocol.py`, copie identique dans `python-runner/`) : les données simples (nombres, chaînes, octets, listes, tuples, ensembles, dictionnaires de types exacts) passent PAR VALEUR et deviennent de vrais objets du juge ; tout autre objet (fonction, classe, instance, générateur) reste chez l'apprenant, le juge n'en tient qu'une référence (`Remote`) dont chaque opération est un appel ; une référence n'est jamais égale à une valeur simple ; un module autorisé est celui du juge. Story #302 : les globales de l'apprenant sont relues à chaque accès d'un test après toute opération chez l'apprenant (`LiveScope` : une globale modifiée par une fonction appelée est vue à jour) ; une fonction du test (lambda, fonction, méthode, `functools.partial`, fonction native sûre) peut être passée à l'apprenant, qui n'en reçoit qu'un mandataire (`JudgeProxy`) : l'appel s'exécute DANS le juge (imbrication bornée à 64, une `AssertionError` levée dans un rappel fait échouer le test même si l'apprenant l'avale ; `exec`, `eval`, `open`, `getattr`… refusées) ; une exception d'une classe de l'apprenant est reçue sous une classe MIROIR qui reproduit sa hiérarchie (`except BankError`, `except ValueError` et `isinstance` fonctionnent, message `InsufficientFunds: …`). Les événements du juge, signés d'un nonce, sont contrôlés et relus par le superviseur avant d'être signés du jeton |
 | Noyau (Landlock, sans privilège) | Posé par `harness.py` avant le code de l'apprenant (`restrict_with_landlock`) : fichiers limités au dossier de travail (+ bibliothèque standard en lecture), donc file partagée `/var/lib/learnai-sandbox` et autres exécutions INACCESSIBLES malgré le même uid 1001, même si le crochet d'audit était contourné ; TCP interdit (ABI >= 4) ; signaux et sockets abstraites hors du domaine interdits (ABI >= 6 : le serveur ne peut pas être tué). `CODE_SANDBOX_ISOLATION` : `required` (recette : sans Landlock le serveur refuse de démarrer), `auto` (pile DevPilot : exécute quand même, avertit), `off`. `kernel` : Landlock OU noyau gVisor (`SANDBOX_RUNTIME=runsc` : gVisor n'a pas Landlock ; détecté par la version fixe de son noyau simulé dans `/proc/version`, isolation `gvisor (…)`). Isolation mesurée au démarrage par une exécution d'essai, écrite dans le battement (`isolation`, `uid`) et dans chaque résultat ; `sandbox_server.py --probe-isolation` fait le même essai et dit si le serveur démarrerait (utilisé par `scripts/sandbox-host-check.py --probe` avant tout déploiement) |
 | Noyau (`setrlimit`) | CPU = délai + 1 s, mémoire 512 Mo, fichiers de 1 Mo au plus, 32 descripteurs, AUCUN nouveau processus ni fil |
 | Interpréteur (crochet d'audit PEP 578, `harness.py`) | Installé avant le code de l'apprenant, inaccessible ensuite (aucune référence atteignable, introspection des cadres et du ramasse-miettes refusée, uniquement des valeurs immuables) : refuse sockets, processus (`system`, `exec`, `spawn`, `fork`, `kill`), `ctypes`, tout import d'un module non préchargé, tout fichier hors du dossier de travail (lecture comprise) |
@@ -477,23 +477,23 @@ Validation par tests cachés (story #251) : `POST /api/exercises/{id}/validate` 
 service -> conteneur créé avec le point d'entrée `python3 -I -B /opt/learnai/validate.py` (seul autre point d'entrée
 admis par le proxy), `OpenStdin` + `StdinOnce`, attaché par `POST /containers/<nom>/attach?stream=1&stdin=1`
 (opération `attach` du proxy : entrée standard SEULEMENT, connexion détournée relayée) AVANT `start` ; le jeton est
-écrit sur l'entrée standard, la charge (code, tests, délais) passe en argument. Le harnais fonctionne en DEUX
-processus : le SUPERVISEUR (`validate.py`) crée d'abord l'EXÉCUTANT (fork) puis seulement lit le jeton, se rend non
-« dumpable » (`prctl(PR_SET_DUMPABLE, 0)` : ni traçage ni lecture de sa mémoire par un processus du même utilisateur)
-et ferme l'entrée ; l'exécutant, qui n'a donc jamais le jeton, ferme l'entrée, renvoie stdout/stderr du code vers
-`/dev/null`, pose un crochet d'audit (cadres, `gc`, `ctypes`, processus, `os.dup`, `/proc`), retire `__main__`, puis
-charge le code et exécute chaque test (2 s, `PYTHON_RUNNER_TEST_TIMEOUT`) dans une copie de l'espace de noms et envoie
-son rapport, signé d'un nonce, par un tube. Le superviseur tue l'exécutant à l'échéance (+ 0,4 s : un code qui bloque
-SIGALRM n'y échappe pas, résultat `TIMEOUT`), relit le rapport avec son propre module `json` (une seule ligne au nonce
-exact, statuts connus, nombre de tests, types) et écrit seul UNE ligne
-`@@learnai-validation@@ <jeton> {"load":…,"tests":[…]}`. Le backend (`ValidationReport.parse`) n'accepte qu'une
-ligne portant ce jeton, avec le bon nombre de statuts connus ; sinon `INTERRUPTED`. Tout réussi =>
+écrit sur l'entrée standard, la charge (code, tests, délais) passe en argument. Le harnais (image 1.4.0, story #302)
+fonctionne en QUATRE processus, créés AVANT la lecture du jeton : le SUPERVISEUR (`validate.py`, jeton, non
+« dumpable ») ; l'HÔTE DES APPRENANTS, qui reçoit le CODE seul et crée sur demande un processus APPRENANT neuf
+(crochet d'audit, sorties vers `/dev/null`, `__main__` retiré) qui exécute ce code puis répond aux opérations du
+juge ; le JUGE (non « dumpable »), qui reçoit les TESTS seuls, ne charge jamais le code et exécute chaque test dans
+SON interpréteur (2 s, `PYTHON_RUNNER_TEST_TIMEOUT`, minuteur propre au juge ; un apprenant bloqué au-delà du délai
+est remplacé par un neuf pour le test suivant). Juge et apprenant parlent le protocole commun
+`judge_protocol.py` (identique à celui du bac à sable). Le juge envoie son rapport, signé d'un nonce, par un tube ; le
+superviseur tue tout à l'échéance (+ 0,4 s : un test qui bloque SIGALRM n'y échappe pas, résultat `TIMEOUT`), relit
+le rapport avec son propre module `json` (une seule ligne au nonce exact, statuts connus, nombre de tests, types) et
+écrit seul UNE ligne `@@learnai-validation@@ <jeton> {"load":…,"tests":[…]}`. Le backend (`ValidationReport.parse`)
+n'accepte qu'une ligne portant ce jeton, avec le bon nombre de statuts connus ; sinon `INTERRUPTED`. Tout réussi =>
 `ProgressService.recordExercisePassed` (upsert conditionné par `exercisePassedAt` absent, donc une seule fois) puis
-validation du cours comme par l'examen. Modèle de menace : le jeton n'entre jamais dans le processus du code de
-l'apprenant (frontière du noyau entre processus) ; le VERDICT, lui, est calculé dans le processus de l'apprenant
-(les tests appellent ses fonctions) : falsifier le rapport exige de contourner le crochet d'audit pour trouver le
-nonce, et ne profite qu'au compte de l'apprenant lui-même ; la frontière de sécurité du système reste le conteneur
-jetable (aucun réseau, rien de partagé, détruit après l'exécution).
+validation du cours comme par l'examen. Modèle de menace : ni le jeton ni les tests n'entrent dans le processus du code
+de l'apprenant ; modifier un module, une fonction native ou renvoyer un objet « égal à tout » ne fait pas réussir un
+test (`python-runner/tests/test_story_302.py`) ; la frontière de sécurité du système reste le conteneur jetable
+(aucun réseau, rien de partagé, détruit après l'exécution).
 
 Image `learnai-python-runner` : `python:3.12-slim`, `requirements.txt` aux versions exactes (dépendances comprises,
 installées `--no-deps` puis `pip check`), utilisateur 65534 ; version dans `python-runner/VERSION`, tag

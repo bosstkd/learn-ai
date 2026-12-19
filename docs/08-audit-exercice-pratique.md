@@ -35,7 +35,7 @@ d'exécution Python », ou poste avec Docker) ; les autres tournent dans `devpil
 | Proxy du socket : seulement create, start, wait, logs, delete ; exec, volume, privileged refusés | `docker-proxy/tests/test_proxy.py` (faux moteur Docker ; vrai moteur avec `DOCKER_PROXY_REAL_URL`) |
 | Ni le backend ni Nginx n'ont le socket ; service joignable seulement sur le réseau interne | `deploy-tests/python-runner.test.mjs` |
 | 4 exécutions simultanées au plus, attente 5 s puis RUNNER_BUSY | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java`, `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` |
-| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.3.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.4.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
 | Déploiement via docker-compose, santé verte, print('ok') réussit | `deploy-tests/python-runner.test.mjs` (`scripts/python-runner-smoke.sh` contre un faux service), `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` ; Docker réel : `scripts/docker-smoke-test.sh` (SMOKE_RUNNER) |
 | Bouton « Run » (#250) : Appel du service, stdout/stderr séparés, Unicode, erreur Python (type, ligne, message) | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java`, `frontend/tests/CodeConsole.test.js` |
 | Bouton « Run » (#250) : Délai client 15 s, service arrêté ou réponse illisible => indisponible, UTF-8 | `backend/src/test/java/com/learnai/exercise/HttpPythonRunClientTest.java` |
@@ -72,12 +72,16 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
 - Story #254 : l'exercice NOTÉ (« Run the tests ») passe par `runner-service` (validation détaillée : messages,
   sortie) ; le bac à sable `sandbox` n'est plus qu'un repli quand le service est absent ou sans Docker.
 - Dans le conteneur jetable comme dans le repli bac à sable, le jeton est détenu par un superviseur qui n'exécute
-  jamais le code de l'apprenant. Dans le conteneur jetable (`python-runner/validate.py`), les tests tournent encore
-  dans le même interpréteur que ce code (le score reste falsifiable par l'apprenant contre lui-même) ; dans le repli
-  bac à sable (`sandbox/harness.py`), ils tournent dans un processus JUGE séparé qui ne charge jamais ce code et
-  n'en reçoit que des valeurs simples ou des références.
-- Repli bac à sable (DevPilot) : des processus neufs par exécution (Landlock, limites du noyau, crochet d'audit),
-  pas un conteneur neuf : la frontière reste le conteneur `sandbox` partagé.
+  jamais le code de l'apprenant, et les tests tournent dans un processus JUGE séparé qui ne charge jamais ce code et
+  n'en reçoit que des valeurs simples, des références, des mandataires de ses propres fonctions ou des classes
+  d'exception miroirs (story #302 pour `python-runner/validate.py`). Restent transmis par référence seulement : un
+  objet non simple créé par un test (instance d'une classe du test) ne peut pas être passé à l'apprenant ; un module
+  tiers (numpy) importé par l'apprenant est vu par le juge comme une référence.
+- Repli bac à sable (DevPilot) : des processus neufs par exécution (Landlock, limites du noyau, crochet d'audit,
+  dossier de travail neuf supprimé ensuite), pas un conteneur neuf : sans socket Docker, et sans `CAP_SYS_ADMIN`
+  (refusé par DevPilot), ni conteneur ni espace de noms neuf ne peut être créé ; la frontière reste le conteneur
+  `sandbox` partagé. Qu'aucune trace d'une exécution ne soit visible de la suivante est vérifié par
+  `sandbox/tests/test_story_302.py`.
 - L'environnement de test DevPilot n'autorise aucun montage de l'hôte : le proxy n'y a pas le socket Docker, le
   service y est sain et le backend se replie sur le bac à sable `sandbox` : « Validate » y est ACTIF et exécute
   vraiment les tests cachés (vérifié avec le vrai serveur du bac à sable par `DevPilotSandboxValidationIntegrationTest`). La chaîne de validation de runner-service elle-même (HTTP, harnais `validate.py`, signature par jeton) est exécutée à chaque vérification par `LocalValidationChainTest`, avec des processus locaux à la place des conteneurs. Les conteneurs jetables se vérifient en
@@ -92,4 +96,8 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
 | Ligne d'une erreur d'exécution levée dans une fonction = ligne de la fonction (repli bac à sable comme moteur Docker) | `sandbox/tests/test_story_265.py`, `backend/src/test/java/com/learnai/exercise/DevPilotSandboxValidationIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java` |
 | État réel des services après `docker compose up --wait` (image du moteur saine) consigné et vérifié | `deploy-tests/compose-wait.test.mjs`, `deploy-tests/docker-smoke.test.mjs` ; Docker réel : job CI « images » (rapport `compose-wait-report.jsonl`) |
 | Preuve du démarrage relevée sur un VRAI moteur Docker (version du serveur et de Compose, identifiant de chaque conteneur ; relevé simulé refusé) | `deploy-tests/compose-wait.test.mjs`, `deploy-tests/docker-smoke.test.mjs` |
+| Moteur Docker : tests exécutés par un JUGE séparé du code de l'apprenant (module, `sorted`, objet « égal à tout » modifiés : sans effet ; l'apprenant ne reçoit ni les tests ni le jeton ; apprenant neuf après un délai, aucun processus survivant) | `python-runner/tests/test_story_302.py` ; Docker réel : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Limites du protocole levées : globales relues à chaque accès, fonctions d'un test passées à l'apprenant (rappels exécutés dans le juge), exceptions de l'apprenant vues sous une classe miroir de sa hiérarchie | `sandbox/tests/test_story_302.py`, `python-runner/tests/test_story_302.py` |
+| Repli bac à sable : rien d'une exécution visible de la suivante (dossier, processus, modules, fichiers hors dossier) | `sandbox/tests/test_story_302.py` |
+| Preuve CI de `docker compose up --wait` consignée dans un registre versionné, périmée dès qu'un fichier compose change | `deploy-tests/compose-wait.test.mjs` |
 | Repli bac à sable : tests exécutés par un processus JUGE qui ne charge jamais le code de l'apprenant (module modifié, objet « égal à tout », sous-classe d'`int` menteuse : sans effet ; le processus apprenant ne reçoit ni les tests ni le jeton) | `sandbox/tests/test_story_281.py` |

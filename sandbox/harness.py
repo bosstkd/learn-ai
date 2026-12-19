@@ -490,397 +490,36 @@ def joined(parts, limit, type_=type, str_=str, iterate=list.__iter__):
 
 
 
-# --- Story #281 : le code de l'apprenant et les tests dans DEUX interpréteurs ---
-# Le processus APPRENANT exécute le code de l'apprenant et ne reçoit jamais les tests ; le processus JUGE exécute les
-# tests et ne charge jamais le code de l'apprenant. Entre les deux, un protocole de valeurs : les données SIMPLES
-# (None, booléens, nombres, chaînes, octets, listes, tuples, ensembles, dictionnaires de ces valeurs, de types EXACTS)
-# passent PAR VALEUR et deviennent de vrais objets du juge ; tout le reste (fonctions, classes, instances, modules,
-# générateurs) reste chez l'apprenant et le juge n'en tient qu'une RÉFÉRENCE (`Remote`) dont chaque opération est un
-# appel au processus apprenant. Une valeur attendue par un test ne quitte jamais le juge ; une référence n'est jamais
-# égale (ni ordonnée) par rapport à une valeur simple : `assert f() == 42` exige un VRAI 42.
-
-MAX_WIRE_DEPTH = 32
-MAX_WIRE_ITEMS = 100000
-MAX_INT_DIGITS = 4300
-MAX_REFERENCES = 100000
-MAX_RPC_LINE = 8 * 1024 * 1024
-WIRE_COLLECTIONS = {"l": list, "t": tuple, "S": set, "F": frozenset}
-
-
-class WireError(ValueError):
-    """Valeur du protocole mal formée (jamais produite par le harnais lui-même)."""
-
-
-class LearnerGone(BaseException):
-    """Le processus apprenant s'est arrêté ou a rompu le protocole : la correction s'arrête là (BaseException : un
-    `except Exception` d'un test ne l'avale pas)."""
-
-
-def to_wire(value, reference, budget=None, depth=0, type_=type, list_=list, tuple_=tuple, set_=set,
-            frozenset_=frozenset, dict_=dict, int_repr=int.__repr__, float_repr=float.__repr__, hex_=bytes.hex,
-            items_=dict.items, iterate=iter):
-    """Valeur -> forme du protocole (listes de chaînes, booléens, entiers de références). Types EXACTS seulement ;
-    tout autre objet => `reference(value)` (qui renvoie ["r", n] ou lève). Pur (hors `reference`)."""
-    budget = budget if budget is not None else [MAX_WIRE_ITEMS]
-    budget[0] -= 1
-    if budget[0] < 0:
-        raise OverflowError("This value is too large to be passed between the code and the tests.")
-    kind = type_(value)
-    if value is None:
-        return ["n"]
-    if kind is bool:
-        return ["b", value is True]
-    if kind is int:
-        try:
-            return ["i", int_repr(value)]
-        except ValueError:  # trop de chiffres pour une conversion en texte
-            return reference(value)
-    if kind is float:
-        return ["f", float_repr(value)]
-    if kind is str:
-        return ["s", value]
-    if kind is bytes:
-        return ["y", hex_(value)]
-    if depth < MAX_WIRE_DEPTH:
-        for tag, collection in (("l", list_), ("t", tuple_), ("S", set_), ("F", frozenset_)):
-            if kind is collection:
-                return [tag, [to_wire(item, reference, budget, depth + 1) for item in iterate(value)]]
-        if kind is dict_:
-            return ["d", [[to_wire(key, reference, budget, depth + 1), to_wire(item, reference, budget, depth + 1)]
-                          for key, item in items_(value)]]
-    return reference(value)
-
-
-def _digits(text):
-    body = text[1:] if text[:1] == "-" else text
-    return 0 < len(body) <= MAX_INT_DIGITS and body.isascii() and body.isdigit()
-
-
-def from_wire(value, resolve, depth=0):
-    """Forme du protocole -> VRAIS objets de ce processus ; ["r", n] => `resolve(n)`. Toute forme inattendue =>
-    WireError. Pur (hors `resolve`)."""
-    if type(value) is not list or not value or type(value[0]) is not str or depth > MAX_WIRE_DEPTH + 1:
-        raise WireError("malformed value")
-    tag, size = value[0], len(value)
-    if tag == "n" and size == 1:
-        return None
-    if size != 2:
-        raise WireError("malformed value")
-    body = value[1]
-    if tag == "b" and type(body) is bool:
-        return body
-    if tag == "i" and type(body) is str and _digits(body):
-        return int(body)
-    if tag == "f" and type(body) is str and len(body) <= 64:
-        try:
-            return float(body)
-        except ValueError:
-            raise WireError("malformed float") from None
-    if tag == "s" and type(body) is str:
-        return body
-    if tag == "y" and type(body) is str:
-        try:
-            return bytes.fromhex(body)
-        except ValueError:
-            raise WireError("malformed bytes") from None
-    if tag in WIRE_COLLECTIONS and type(body) is list:
-        return WIRE_COLLECTIONS[tag](from_wire(item, resolve, depth + 1) for item in body)
-    if tag == "d" and type(body) is list:
-        result = {}
-        for pair in body:
-            if type(pair) is not list or len(pair) != 2:
-                raise WireError("malformed dict")
-            result[from_wire(pair[0], resolve, depth + 1)] = from_wire(pair[1], resolve, depth + 1)
-        return result
-    if tag == "r" and type(body) is int and 0 <= body < MAX_REFERENCES:
-        return resolve(body)
-    raise WireError("malformed value")
-
-
-class LineReader:
-    """Lignes d'un descripteur (tube) ; None à la fin du tube ou au-delà de `limit` octets sans fin de ligne."""
-
-    def __init__(self, fd, limit=MAX_RPC_LINE, read=os.read):
-        self.fd, self.limit, self.read, self.buffer = fd, limit, read, b""
-
-    def line(self):
-        while b"\n" not in self.buffer:
-            if len(self.buffer) > self.limit:
-                return None
-            block = self.read(self.fd, 65536)
-            if not block:
-                return None
-            self.buffer += block
-        line, _, self.buffer = self.buffer.partition(b"\n")
-        return line.decode("utf-8", errors="replace")
-
-
-def write_all(fd, data, write=os.write):
-    view = memoryview(data)
-    while view:
-        view = view[write(fd, view):]
-
-
-def exception_message(error, args_of=error_args, type_=type, str_=str):
-    """Message d'une exception lu par le descripteur NATIF de ses arguments (aucun code de l'apprenant). Pur."""
-    args = args_of(error)
-    if len(args) == 1:
-        if type_(args[0]) is str_:
-            return exact(args[0], limit=MAX_MESSAGE)
-        if type_(args[0]) in (int, float, bool):
-            return repr(args[0])
-    return ""
-
-
-def builtin_exception_name(error, builtins_dict, mro_of=type.__dict__["__mro__"].__get__, type_=type):
-    """Nom de la plus proche classe d'exception NATIVE de `error` (une classe de l'apprenant dérivée de ValueError
-    devient ValueError). Pur."""
-    for cls in mro_of(type_(error)):
-        name = error_name_of_class(cls)
-        if builtins_dict.get(name) is cls:
-            return name
-    return "Exception"
-
-
-def error_name_of_class(cls, type_name=type.__dict__["__name__"].__get__):
-    name = type_name(cls)
-    return name if type(name) is str else ""
-
-
-def exception_from(name, message, builtins_dict):
-    """Exception du JUGE reconstruite d'après le nom envoyé par l'apprenant : classe NATIVE seulement (sinon
-    Exception), construite avec le message (ou sans, ou une classe parente si son constructeur l'exige). Pur."""
-    cls = builtins_dict.get(name) if type(name) is str else None
-    if not (isinstance(cls, type) and issubclass(cls, BaseException)) or issubclass(cls, LearnerGone):
-        cls = Exception
-    message = message if type(message) is str else ""
-    for candidate in cls.__mro__:
-        if not (isinstance(candidate, type) and issubclass(candidate, BaseException)):
-            continue
-        try:
-            return candidate(message) if message else candidate()
-        except Exception:  # noqa: BLE001 : constructeur à plusieurs arguments (UnicodeDecodeError...)
-            continue
-    return Exception(message)
-
-
-UNARY_OPERATIONS = ("len", "bool", "str", "repr", "hash", "iter", "next", "neg", "pos", "abs", "int", "float",
-                    "index", "invert")
-BINARY_OPERATIONS = ("getitem", "delitem", "contains", "eq", "ne", "lt", "le", "gt", "ge", "add", "sub", "mul",
-                     "truediv", "floordiv", "mod", "pow", "matmul", "and", "or", "xor", "lshift", "rshift")
-
-
-def learner_operations():
-    """Fonctions NATIVES des opérations demandées par le juge (capturées avant le code de l'apprenant)."""
-    import operator
-    unary = {"len": len, "bool": bool, "str": str, "repr": repr, "hash": hash, "iter": iter, "next": next,
-             "neg": operator.neg, "pos": operator.pos, "abs": abs, "int": int, "float": float,
-             "index": operator.index, "invert": operator.invert}
-    binary = {"getitem": operator.getitem, "delitem": operator.delitem, "contains": operator.contains}
-    for name in BINARY_OPERATIONS:
-        if name not in binary:
-            binary[name] = getattr(operator, name + "_" if name in ("and", "or") else name)
-    return unary, binary
-
-
-class Channel:
-    """Côté JUGE : une requête (json du juge) puis une réponse (relue par le json du juge, contrôlée). Toute rupture
-    (tube fermé, ligne trop longue ou illisible) => LearnerGone."""
-
-    def __init__(self, read_fd, write_fd):
-        self.reader = LineReader(read_fd)
-        self.write_fd = write_fd
-
-    def send(self, message):
-        try:
-            write_all(self.write_fd, (json.dumps(message) + "\n").encode("utf-8"))
-        except (OSError, ValueError):
-            raise LearnerGone("the program stopped") from None
-
-    def receive(self):
-        try:
-            line = self.reader.line()
-        except OSError:
-            line = None
-        if line is None:
-            raise LearnerGone("the program stopped")
-        try:
-            message = json.loads(line)
-        except (ValueError, RecursionError):
-            raise LearnerGone("the program sent an invalid answer") from None
-        if type(message) is not list or not message or type(message[0]) is not str:
-            raise LearnerGone("the program sent an invalid answer")
-        return message
-
-
-_remote_call = None  # fonction d'appel du juge (posée par worker)
-
-
-def _ref(remote):
-    return object.__getattribute__(remote, "_learnai_ref")
-
-
-def _checked(value, kind, what):
-    if type(value) is not kind:
-        raise TypeError(f"{what} should return {kind.__name__}, not an object of your code")
-    return value
-
-
-def _compare(name):
-    def method(self, other):
-        if type(other) is not Remote:
-            return NotImplemented  # un objet de l'apprenant n'est jamais égal à une valeur simple du test
-        return _remote_call("binary", name, [self, other])
-    method.__name__ = f"__{name}__"
-    return method
-
-
-def _forward(name, reflected=False):
-    def method(self, other):
-        return _remote_call("binary", name, [other, self] if reflected else [self, other])
-    method.__name__ = f"__{'r' if reflected else ''}{name}__"
-    return method
-
-
-class Remote:
-    """Côté JUGE : référence vers un objet du processus apprenant (fonction, classe, instance, générateur...)."""
-
-    __slots__ = ("_learnai_ref",)
-
-    def __init__(self, ref):
-        object.__setattr__(self, "_learnai_ref", ref)
-
-    def __getattr__(self, name):
-        return _remote_call("getattr", name, [self])
-
-    def __setattr__(self, name, value):
-        _remote_call("setattr", name, [self, value])
-
-    def __delattr__(self, name):
-        _remote_call("delattr", name, [self])
-
-    def __call__(self, *args, **kwargs):
-        return _remote_call("call", None, [self, *args], kwargs)
-
-    def __repr__(self):
-        return _checked(_remote_call("unary", "repr", [self]), str, "repr()")
-
-    def __str__(self):
-        return _checked(_remote_call("unary", "str", [self]), str, "str()")
-
-    def __len__(self):
-        return _checked(_remote_call("unary", "len", [self]), int, "len()")
-
-    def __bool__(self):
-        return _checked(_remote_call("unary", "bool", [self]), bool, "bool()")
-
-    def __hash__(self):
-        return _checked(_remote_call("unary", "hash", [self]), int, "hash()")
-
-    def __int__(self):
-        return _checked(_remote_call("unary", "int", [self]), int, "int()")
-
-    def __float__(self):
-        return _checked(_remote_call("unary", "float", [self]), float, "float()")
-
-    def __index__(self):
-        return _checked(_remote_call("unary", "index", [self]), int, "index()")
-
-    def __neg__(self):
-        return _remote_call("unary", "neg", [self])
-
-    def __pos__(self):
-        return _remote_call("unary", "pos", [self])
-
-    def __abs__(self):
-        return _remote_call("unary", "abs", [self])
-
-    def __invert__(self):
-        return _remote_call("unary", "invert", [self])
-
-    def __iter__(self):
-        iterator = _remote_call("unary", "iter", [self])
-        if type(iterator) is not Remote:
-            yield from iterator
-            return
-        while True:
-            try:
-                item = _remote_call("unary", "next", [iterator])
-            except StopIteration:
-                return
-            yield item
-
-    def __next__(self):
-        return _remote_call("unary", "next", [self])
-
-    def __getitem__(self, key):
-        return _remote_call("binary", "getitem", [self, key])
-
-    def __setitem__(self, key, value):
-        _remote_call("setitem", None, [self, key, value])
-
-    def __delitem__(self, key):
-        _remote_call("binary", "delitem", [self, key])
-
-    def __contains__(self, item):
-        return _checked(_remote_call("binary", "contains", [self, item]), bool, "'in'")
-
-    def __instancecheck__(self, instance):
-        return _checked(_remote_call("isinstance", None, [instance, self]), bool, "isinstance()")
-
-    def __subclasscheck__(self, subclass):
-        return _checked(_remote_call("issubclass", None, [subclass, self]), bool, "issubclass()")
-
-    __eq__, __ne__ = _compare("eq"), _compare("ne")
-    __lt__, __le__, __gt__, __ge__ = _compare("lt"), _compare("le"), _compare("gt"), _compare("ge")
-
-
-for _name in ("add", "sub", "mul", "truediv", "floordiv", "mod", "pow", "matmul", "and", "or", "xor", "lshift",
-              "rshift"):
-    setattr(Remote, f"__{_name}__", _forward(_name))
-    setattr(Remote, f"__r{_name}__", _forward(_name, reflected=True))
-del _name
-
-
-def judge_call(channel, builtins_dict):
-    """Fonction d'appel du JUGE : arguments simples par valeur, références `Remote` par numéro, tout autre objet du
-    test refusé (TypeError) ; réponse relue en VRAIS objets du juge, ou exception native reconstruite."""
-
-    def reference(value):
-        if type(value) is Remote:
-            return ["r", _ref(value)]
-        raise TypeError("Only plain values (numbers, strings, lists, dictionaries...) can be passed to your code.")
-
-    def call(op, name, values, kwargs=None):
-        message = [op, name, [to_wire(value, reference) for value in values]]
-        if kwargs:
-            message.append([[key, to_wire(value, reference)] for key, value in kwargs.items()])
-        channel.send(message)
-        answer = channel.receive()
-        if answer[0] == "ok" and len(answer) == 2:
-            try:
-                return from_wire(answer[1], Remote)
-            except (WireError, RecursionError, TypeError):
-                raise LearnerGone("the program sent an invalid answer") from None
-        if answer[0] == "raise" and len(answer) == 3:
-            raise exception_from(answer[1], answer[2], builtins_dict)
-        raise LearnerGone("the program sent an invalid answer")
-
-    return call
-
-
-def bind_names(scope, names, allowed_modules=ALLOWED_MODULES):
-    """Noms globaux du code de l'apprenant dans la portée d'un test (copie neuve des valeurs simples à chaque test) ;
-    un module de la bibliothèque standard autorisée est celui DU JUGE (jamais celui, modifiable, de l'apprenant)."""
-    for pair in names:
-        if type(pair) is not list or len(pair) != 2 or type(pair[0]) is not str:
-            continue
-        key, value = pair
-        if type(value) is list and len(value) == 2 and value[0] == "m":
-            if value[1] in allowed_modules and value[1] in sys.modules:
-                scope[key] = sys.modules[value[1]]
-            continue
-        scope[key] = from_wire(value, Remote)
+# --- Stories #281 et #302 : le code de l'apprenant et les tests dans DEUX interpréteurs ---
+# Le protocole (valeurs simples par valeur, références, globales en direct, fonctions du test, exceptions miroirs)
+# est dans judge_protocol.py, COPIE IDENTIQUE de python-runner/judge_protocol.py (moteur Docker, validate.py).
+
+
+def _load_protocol():
+    """judge_protocol.py, à côté de ce fichier (python3 -I ne met pas le dossier du script dans sys.path)."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "judge_protocol.py")
+    spec = importlib.util.spec_from_file_location("learnai_judge_protocol", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+protocol = _load_protocol()
+MAX_WIRE_DEPTH, MAX_WIRE_ITEMS, MAX_REFERENCES = protocol.MAX_WIRE_DEPTH, protocol.MAX_WIRE_ITEMS, protocol.MAX_REFERENCES
+WireError, LearnerGone, Remote = protocol.WireError, protocol.LearnerGone, protocol.Remote
+to_wire, from_wire, LineReader, write_all = protocol.to_wire, protocol.from_wire, protocol.LineReader, protocol.write_all
+exception_message, builtin_exception_name = protocol.exception_message, protocol.builtin_exception_name
+exception_from, Channel, JudgeLink, LiveScope = (protocol.exception_from, protocol.Channel, protocol.JudgeLink,
+                                                  protocol.LiveScope)
+LearnerLink, JudgeProxy = protocol.LearnerLink, protocol.JudgeProxy
+
+
+def judge_modules(name, allowed_modules=ALLOWED_MODULES):
+    """Module nommé par le code de l'apprenant, vu par les tests : celui DU JUGE s'il fait partie des modules
+    autorisés (jamais celui, modifiable, de l'apprenant) ; sinon None (référence vers celui de l'apprenant)."""
+    return sys.modules.get(name) if name in allowed_modules else None
 
 
 def sandbox_process(timeout, mode):
@@ -914,31 +553,10 @@ def request_settings(request):
 def learner(request, rpc_in, rpc_out):
     """APPRENANT (story #281) : exécute le code de l'apprenant, SANS le jeton, SANS les tests ni le tube du
     superviseur. Dit au juge l'isolation obtenue (avant le code), puis l'issue du chargement et les noms globaux,
-    puis répond aux opérations demandées par le juge jusqu'à la fin du tube."""
+    puis répond aux opérations demandées par le juge (et lui demande les rappels vers les fonctions des tests,
+    story #302 : `LearnerLink`) jusqu'à la fin du tube."""
     code = request.get("code", "")
     timeout, mode, kind = request_settings(request)
-    encode_, to_wire_, from_wire_, write_all_ = encode, to_wire, from_wire, write_all
-    loads = json.loads
-    refs = []
-    append_ref, len_, type_, str_ = refs.append, len, type, str
-    getattr_, setattr_, delattr_ = getattr, setattr, delattr
-    isinstance_, issubclass_, vars_ = isinstance, issubclass, vars
-    unary, binary = learner_operations()
-    module_type = type(sys)
-
-    def reference(value):
-        if len_(refs) >= MAX_REFERENCES:
-            raise OverflowError("Too many objects were passed to the tests.")
-        append_ref(value)
-        return ["r", len_(refs) - 1]
-
-    def resolve(number):
-        if number >= len_(refs):
-            raise WireError("unknown reference")
-        return refs[number]
-
-    def send(message):
-        write_all_(rpc_out, (encode_(message) + "\n").encode("utf-8"))
 
     # Story #265 : ramasse-miettes arrêté pendant la lecture des cadres d'une trace (aucun __del__ de l'apprenant ne
     # tourne dans cette fenêtre) ; le module gc est retiré de sys.modules (l'apprenant ne peut pas l'importer).
@@ -984,8 +602,11 @@ def learner(request, rpc_in, rpc_out):
     execute = exec
     describe_error = describe
     classify, describe_run, trace_of, joined_, exact_ = status_of, run_error, trace, joined, exact
-    message_of, name_of = exception_message, builtin_exception_name
-    starts, items_ = str.startswith, dict.items
+    link = LearnerLink(rpc_in, rpc_out, pristine_builtins, restore_builtins, {
+        "finish": lambda: {"output": exact_(output_value(captured), limit=MAX_CAPTURED_OUTPUT),
+                           "outputTruncated": captured.__dict__.get("truncated") is True}})
+    send = link.send
+    sys.modules.pop("learnai_judge_protocol", None)  # le code de l'apprenant ne retrouve pas le protocole
     send(["hello", isolation])
     if not accepted_isolation(mode, isolation):
         return  # story #156 : isolation exigée mais impossible => le code de l'apprenant n'est PAS exécuté
@@ -1022,76 +643,18 @@ def learner(request, rpc_in, rpc_out):
         stderr_text, stderr_cut = joined_(err_parts, MAX_CAPTURED_OUTPUT)
         run_payload = {"status": status, "stdout": stdout_text, "stderr": stderr_text + stderr_tail,
                        "stdoutTruncated": stdout_cut, "stderrTruncated": stderr_cut}
-        send(["loaded", load_status, None, to_wire_(run_payload, reference), []])
+        send(["loaded", load_status, None, link.dump(run_payload), []])
         return
 
-    names = []
-    if learner_error is None:
-        for key, value in list(items_(namespace)):
-            if type_(key) is not str_ or starts(key, "__"):
-                continue
-            try:
-                if type_(value) is module_type:
-                    module_name = vars_(value).get("__name__")
-                    if type_(module_name) is str_:
-                        names.append([key, ["m", module_name]])
-                    continue
-                names.append([key, to_wire_(value, reference)])
-            except Exception:  # noqa: BLE001 : valeur trop grande => nom absent pour les tests
-                restore_builtins()
-    restore_builtins()
+    names = link.names(namespace) if learner_error is None else []
     send(["loaded", load_status, learner_error, None, names])
-
-    reader = LineReader(rpc_in)
-    while True:
-        line = reader.line()
-        if line is None:
-            return
-        try:
-            message = loads(line)
-            op, name = message[0], message[1]
-            values = [from_wire_(value, resolve) for value in message[2]]
-            if op == "getattr":
-                result = getattr_(values[0], name)
-            elif op == "setattr":
-                result = setattr_(values[0], name, values[1])
-            elif op == "delattr":
-                result = delattr_(values[0], name)
-            elif op == "call":
-                kwargs = {pair[0]: from_wire_(pair[1], resolve) for pair in message[3]} if len_(message) > 3 else {}
-                result = values[0](*values[1:], **kwargs)
-            elif op == "unary":
-                result = unary[name](values[0])
-            elif op == "binary":
-                result = binary[name](values[0], values[1])
-            elif op == "setitem":
-                values[0][values[1]] = values[2]
-                result = None
-            elif op == "isinstance":
-                result = isinstance_(values[0], values[1])
-            elif op == "issubclass":
-                result = issubclass_(values[0], values[1])
-            elif op == "finish":
-                result = {"output": exact_(output_value(captured), limit=MAX_CAPTURED_OUTPUT),
-                          "outputTruncated": captured.__dict__.get("truncated") is True}
-            else:
-                raise TypeError("unknown operation")
-            answer = ["ok", to_wire_(result, reference)]
-        except BaseException as error:  # noqa: BLE001 - l'erreur est rendue au juge (classe native + message)
-            restore_builtins()
-            answer = ["raise", name_of(error, pristine_builtins), message_of(error)]
-        restore_builtins()
-        try:
-            send(answer)
-        except (OSError, ValueError):
-            return
+    link.run()
 
 
 def worker(request, nonce, report_fd, channel=None):
     """JUGE (story #281 ; « exécutant » de la story #265) : processus fils du superviseur, SANS le jeton du travail,
     SANS l'entrée standard et SANS le code de l'apprenant. Exécute les tests (`channel` = tubes vers le processus
     apprenant) et écrit ses événements, signés par le NONCE, sur le tube privé vers le superviseur."""
-    global _remote_call
     out = report_fd
     tests = request.get("tests", [])
     tests = tests if isinstance(tests, list) else []
@@ -1115,7 +678,7 @@ def worker(request, nonce, report_fd, channel=None):
         # un test (ou une sonde de sécurité exécutée comme test) a pu remplacer des fonctions natives
         restore_clear()
         restore_update(pristine_builtins)
-    _remote_call = judge_call(channel, pristine_builtins)
+    link = JudgeLink(channel, pristine_builtins, judge_modules).install()
     total = len(tests)
     try:
         hello = channel.receive()
@@ -1137,7 +700,7 @@ def worker(request, nonce, report_fd, channel=None):
         learner_error = exact(loaded[2], limit=MAX_MESSAGE) if loaded[2] is not None else None
         if kind == "run":
             try:
-                run = from_wire(loaded[3], lambda _: None)
+                run = from_wire(loaded[3], lambda _: None, special=lambda tag, body: None)
             except (WireError, RecursionError, TypeError):
                 raise LearnerGone("the program sent an invalid answer") from None
             run = run if type(run) is dict else {}
@@ -1158,10 +721,12 @@ def worker(request, nonce, report_fd, channel=None):
                 emit({"event": "test", "index": index, "name": name, "passed": False, "status": load_status,
                       "message": "Your code did not run: " + learner_error})
                 continue
-            scope = {"__name__": "__test__", "__builtins__": dict(pristine_builtins)}
             status = PASSED
+            link.take_callback_failure()
             try:
-                bind_names(scope, names)
+                # story #302 : globales de l'apprenant relues en direct (LiveScope), jamais une copie figée
+                scope = LiveScope(link, {"__name__": "__test__", "__builtins__": dict(pristine_builtins)},
+                                  bound_names(link, names))
                 before = set(scope)
                 exec(compile(str(test.get("code", "")), "<test>", "exec"), scope)
                 if kind == "validation":
@@ -1172,6 +737,9 @@ def worker(request, nonce, report_fd, channel=None):
                         raise RuntimeError("This test defines no test_ function.")
                     for function in functions:
                         function()
+                failed_callback = link.take_callback_failure()
+                if failed_callback is not None:
+                    raise failed_callback  # assertion d'un rappel « avalée » par le code de l'apprenant
                 ok, message = True, ""
             except LearnerGone:
                 raise
@@ -1190,7 +758,7 @@ def worker(request, nonce, report_fd, channel=None):
             emit({"event": "test", "index": index, "name": name, "passed": ok, "status": status,
                   "message": exact(message, limit=MAX_MESSAGE)})
         try:
-            finish = _remote_call("finish", None, [])
+            finish = link.call("finish", None, [])
         except (LearnerGone, Exception):  # noqa: BLE001 : la sortie de l'apprenant est facultative
             finish = {}
         finish = finish if type(finish) is dict else {}
@@ -1201,6 +769,19 @@ def worker(request, nonce, report_fd, channel=None):
         # Processus apprenant arrêté (mémoire, CPU) ou protocole rompu : pas de « done », le superviseur rend le code
         # de sortie de l'apprenant et les tests non rapportés sont échoués.
         return
+
+
+
+def bound_names(link, names):
+    """Noms globaux envoyés par l'apprenant au chargement -> [(nom, valeur du juge)] ; forme invalide => protocole
+    rompu (LearnerGone)."""
+    bound = []
+    for pair in names:
+        if type(pair) is not list or len(pair) != 2 or type(pair[0]) is not str:
+            continue
+        bound.append((pair[0], link.load(pair[1])))
+    return bound
+
 
 EVENTS = ("start", "test", "done")
 GRACE_SECONDS = 1.0
