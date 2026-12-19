@@ -181,4 +181,74 @@ esac
     assert.match(ci, /compose-wait-check\.py check compose-wait-report\.jsonl --expect recette,recette-restart,devpilot --require-real-engine --summary/)
     assert.match(readFileSync(join(ROOT, 'scripts/docker-smoke-test.sh'), 'utf8'), /compose-wait-check\.py" check "\$WAIT_REPORT" --expect "\$expected" --require-real-engine/)
   })
+
+  describe('story #302 : la preuve réelle du job CI « images » est conservée dans le dépôt', () => {
+    const RUN = 'https://github.com/acme/learn-ai/actions/runs/123456'
+    const ENGINE = { Version: '27.3.1', ApiVersion: '1.47', Os: 'linux', Arch: 'amd64' }
+
+    // faux dépôt : les deux fichiers compose (empreintes) + rapport réel des trois piles
+    function realReport(dir, labels = ['recette', 'recette-restart', 'devpilot']) {
+      for (const name of ['docker-compose.yml', 'docker-compose.devpilot.yml']) writeFileSync(join(dir, name), `${name}\n`)
+      writeFileSync(join(dir, 'engine.json'), JSON.stringify(ENGINE))
+      const rows = [{ ID: 'd'.repeat(64), Service: 'python-runner-image', State: 'running', Health: 'healthy' }]
+      for (const label of labels) {
+        assess(dir, ['python-runner-image'], JSON.stringify(rows), label, ['--engine-file', join(dir, 'engine.json'), '--compose-version', '2.29.1'])
+      }
+    }
+    const record = (dir, ...args) => spawnSync('python3', [SCRIPT, 'record', join(dir, 'report.jsonl'), '--root', dir,
+      '--evidence', join(dir, 'evidence.json'), ...args], { encoding: 'utf8' })
+    const evidence = (dir, ...args) => spawnSync('python3', [SCRIPT, 'evidence', '--root', dir, '--evidence', join(dir, 'evidence.json'), ...args], { encoding: 'utf8' })
+
+    test('un rapport réel complet est enregistré (exécution, moteur, empreintes) et reconnu valide', () => {
+      withDir((dir) => {
+        realReport(dir)
+        const r = record(dir, '--run-url', RUN)
+        assert.equal(r.status, 0, r.stderr)
+        const saved = JSON.parse(readFileSync(join(dir, 'evidence.json'), 'utf8'))
+        assert.equal(saved.format, 'learnai-compose-wait-evidence/1')
+        assert.equal(saved.runUrl, RUN)
+        assert.deepEqual(Object.keys(saved.stacks).sort(), ['devpilot', 'recette', 'recette-restart'])
+        assert.equal(saved.stacks.recette.engine.server, '27.3.1')
+        assert.match(saved.composeSha256['docker-compose.yml'], /^[0-9a-f]{64}$/)
+        const ok = evidence(dir, '--strict', '--json')
+        assert.equal(ok.status, 0, ok.stderr)
+        assert.equal(JSON.parse(ok.stdout).state, 'valid')
+        // fichier compose modifié depuis l'exécution CI => périmée (échec seulement en strict)
+        writeFileSync(join(dir, 'docker-compose.yml'), 'changed\n')
+        assert.equal(evidence(dir).status, 0)
+        const stale = evidence(dir, '--strict', '--json')
+        assert.equal(stale.status, 1)
+        assert.equal(JSON.parse(stale.stdout).state, 'stale')
+        assert.match(JSON.parse(stale.stdout).reasons.join(), /docker-compose\.yml changed/)
+      })
+    })
+
+    test('rapport simulé, pile manquante ou URL invalide : rien n\'est enregistré', () => {
+      withDir((dir) => {
+        realReport(dir, ['recette', 'devpilot'])
+        const missing = record(dir, '--run-url', RUN)
+        assert.equal(missing.status, 1)
+        assert.match(missing.stderr, /recette-restart: missing/)
+        assert.equal(existsSync(join(dir, 'evidence.json')), false)
+        assert.equal(record(dir, '--run-url', 'http://example.com/x').status, 2)
+        // relevé simulé (sorties enregistrées sans moteur)
+        assess(dir, ['python-runner-image'], JSON.stringify([{ ID: 'e'.repeat(64), Service: 'python-runner-image', State: 'running', Health: 'healthy' }]), 'recette-restart')
+        assert.match(record(dir, '--run-url', RUN).stderr, /recette-restart: simulated/)
+        assert.equal(existsSync(join(dir, 'evidence.json')), false)
+        const none = evidence(dir, '--strict', '--json')
+        assert.equal(none.status, 1)
+        assert.equal(JSON.parse(none.stdout).state, 'missing')
+        assert.match(JSON.parse(none.stdout).next, /compose-wait-check\.py record/)
+      })
+    })
+
+    test('CI et devpilot-verify : registre produit par le job « images », vérifié (strict en diffusion publique)', () => {
+      const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+      assert.match(ci, /compose-wait-check\.py record compose-wait-report\.jsonl --run-url "\$GITHUB_SERVER_URL\/\$GITHUB_REPOSITORY\/actions\/runs\/\$GITHUB_RUN_ID" --evidence compose-wait-evidence\.json/)
+      assert.match(ci, /compose-wait-evidence\.json/)
+      const verify = readFileSync(join(ROOT, 'devpilot-verify.sh'), 'utf8')
+      assert.match(verify, /compose-wait-check\.py" evidence --strict/)
+      assert.match(verify, /compose-wait-check\.py" evidence\n/)
+    })
+  })
 })

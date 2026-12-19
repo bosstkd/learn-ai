@@ -120,7 +120,7 @@ class LearnerObjectsStayUsableTest(unittest.TestCase):
             {"name": "data", "code": "assert stats(['b', 'a', 'b']) == {'count': 3, 'unique': ['a', 'b'],"
                                      " 'pair': (1, 2.5)}\nassert LIMITS['max'] == 10"},
             {"name": "keywords", "code": "assert stats(words=['x'])['count'] == 1"},
-            {"name": "callback refused", "code": "stats(lambda: 1)"},
+            {"name": "object refused", "code": "stats(object())"},
         ]
         result = grade(self.CODE, tests)
         self.assertEqual([t["passed"] for t in result["tests"]], [True] * 6 + [False], result["tests"])

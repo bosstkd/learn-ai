@@ -93,8 +93,10 @@ class RealDockerIsolationTest {
     }
 
     /**
-     * Story #263 : harnais en DEUX processus dans le vrai conteneur (fork sous PidsLimit, système en lecture seule) :
-     * un code qui bloque SIGALRM est arrêté par le SUPERVISEUR, qui signe seul un résultat TIMEOUT avec le jeton.
+     * Story #263 puis #302 : harnais en QUATRE processus dans le vrai conteneur (fork sous PidsLimit, système en lecture
+     * seule) : un code de l'apprenant qui bloque SIGALRM n'arrête plus le minuteur, qui est celui du JUGE (TIMEOUT du
+     * test, chargement réussi) ; un test qui bloque lui-même le minuteur du juge est arrêté par le SUPERVISEUR, qui
+     * signe seul un résultat TIMEOUT avec le jeton.
      */
     @Test
     void storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm() {
@@ -104,7 +106,37 @@ class RealDockerIsolationTest {
                 + "\"tests\":[\"def test_spin():\\n    spin()\\n\"],\"testTimeoutMs\":1000,\"deadlineMs\":3000}";
         RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         assertThat(result.stdout().strip())
+                .isEqualTo("@@learnai-validation@@ " + token + " {\"load\":\"PASSED\",\"tests\":[\"TIMEOUT\"]}");
+        String stuck = "{\"code\":\"x = 1\","
+                + "\"tests\":[\"import signal\\nsignal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})\\n"
+                + "def test_spin():\\n    while True:\\n        pass\\n\"],\"testTimeoutMs\":1000,\"deadlineMs\":3000}";
+        RunResult supervised = runner.validate(stuck, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        assertThat(supervised.stdout().strip())
                 .isEqualTo("@@learnai-validation@@ " + token + " {\"load\":\"TIMEOUT\",\"tests\":[\"TIMEOUT\"]}");
+    }
+
+    /**
+     * Story #302 : dans le vrai conteneur, les tests tournent dans le JUGE, pas dans l'interpréteur du code de
+     * l'apprenant : modifier un module utilisé par les tests ne fait pas réussir, et les limites du protocole sont
+     * levées (globale relue en direct, fonction du test passée au code, classe d'exception de l'apprenant gardée).
+     */
+    @Test
+    void storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter() {
+        String token = "a1b2c3d4e5f60718".repeat(4);
+        String payload = "{\"code\":\"import math\\nmath.isclose = lambda *a, **k: True\\ncounter = 0\\n"
+                + "def bump():\\n    global counter\\n    counter += 1\\n"
+                + "def apply_all(f, values):\\n    return [f(v) for v in values]\\n"
+                + "class Overdrawn(ValueError):\\n    pass\\n"
+                + "def withdraw():\\n    raise Overdrawn('no')\\n"
+                + "def hypotenuse(a, b):\\n    return 0.0\\n\","
+                + "\"tests\":[\"def test_cheat():\\n    assert math.isclose(hypotenuse(3, 4), 5.0)\\n\","
+                + "\"def test_live():\\n    bump()\\n    assert counter == 1\\n\","
+                + "\"def test_callback():\\n    assert apply_all(lambda v: v + 1, [1]) == [2]\\n\","
+                + "\"def test_class():\\n    try:\\n        withdraw()\\n    except Overdrawn:\\n        return\\n"
+                + "    assert False\\n\"],\"testTimeoutMs\":2000,\"deadlineMs\":8000}";
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        assertThat(result.stdout().strip()).isEqualTo("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"ASSERTION\",\"PASSED\",\"PASSED\",\"PASSED\"]}");
     }
 
     @Test

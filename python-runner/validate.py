@@ -2,31 +2,37 @@
 
 Fait passer le code de l'apprenant aux tests CACHÉS d'un exercice et écrit UNE ligne de résultat signée par un jeton :
 
-  1. lit le JETON aléatoire sur l'entrée standard (une ligne, hexadécimal) dans le SUPERVISEUR seulement (voir
-     story #263 plus bas), puis ferme l'entrée standard ;
+  1. lit le JETON aléatoire sur l'entrée standard (une ligne, hexadécimal) dans le SUPERVISEUR seulement, puis ferme
+     l'entrée standard ;
   2. lit la charge en PREMIER argument : JSON {"code": str, "tests": [str], "testTimeoutMs": int, "deadlineMs": int} ;
-  3. détourne les sorties de l'apprenant (stdout/stderr vers /dev/null) et garde un descripteur privé pour le résultat ;
-  4. arme un crochet d'audit (PEP 578) qui refuse ce qui permettrait au code de l'apprenant d'atteindre le jeton ou le
-     harnais (cadres d'appel, ramasse-miettes, traçage, threads, processus, ctypes, /proc, import de __main__) ;
-  5. charge le code de l'apprenant (compile + exec, délai testTimeoutMs), puis exécute CHAQUE test dans un espace de
-     noms qui lui est propre (copie de celui de l'apprenant) : chaque fonction test_… définie par le test est appelée,
-     avec son propre délai ; les builtins sont rétablis après chaque passage du code de l'apprenant ;
-  6. écrit sur le descripteur privé : "@@learnai-validation@@ <jeton> <json>" où json =
+  3. fait exécuter le code de l'apprenant et les tests dans DEUX interpréteurs (story #302, voir plus bas) ;
+  4. écrit sur la sortie standard : "@@learnai-validation@@ <jeton> <json>" où json =
      {"load": STATUT, "tests": [STATUT, …]} (même ordre que les tests), STATUT parmi PASSED, ASSERTION, EXCEPTION,
      TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR.
 
 Story #254 : "details": true dans la charge (tests VISIBLES d'un exercice noté, jamais les tests cachés) ajoute au
 json "loadMessage", "messages" (un par test, null si réussi : message de l'assertion ou type de l'exception) et
-"output"/"outputTruncated" (print() de l'apprenant, au plus MAX_OUTPUT caractères). Messages lus par les DESCRIPTEURS
-natifs (aucune méthode de l'apprenant appelée), JSON échappé par le harnais lui-même (module json non utilisé).
+"output"/"outputTruncated" (print() de l'apprenant, au plus MAX_OUTPUT caractères).
 
-Story #263 : DEUX PROCESSUS. Le SUPERVISEUR (ce script) crée d'abord l'EXÉCUTANT (fork) puis seulement lit le jeton :
-le jeton n'existe JAMAIS dans le processus qui exécute le code de l'apprenant (étapes 3 à 6 ci-dessus = exécutant,
-qui signe son rapport d'un NONCE et l'envoie par un tube). Le superviseur, non « dumpable », relit ce rapport avec son
-propre module json, tue l'exécutant à l'échéance (+ GRACE_SECONDS) et écrit seul la ligne signée par le jeton.
+Story #263 puis #302 : QUATRE rôles, chacun dans son processus, tous créés (fork) AVANT la lecture de la charge et du
+jeton (ils n'en ont jamais de copie : arguments effacés, entrée standard fermée) :
+  - le SUPERVISEUR (ce script) détient le jeton, ne charge ni le code ni les tests ; non « dumpable » ; il envoie le
+    CODE seul à l'hôte et les TESTS seuls au juge, relit le rapport du juge (signé d'un NONCE) avec son propre json,
+    tue tout à l'échéance (+ GRACE_SECONDS) et écrit seul la ligne signée par le jeton ;
+  - l'HÔTE DES APPRENANTS reçoit le code seul et crée, à la demande du juge, un processus APPRENANT neuf (premier
+    chargement, puis après un test qui a dépassé son délai pendant que le code de l'apprenant tournait) ; il signale
+    au juge un apprenant mort de lui-même (["gone"]) ;
+  - l'APPRENANT exécute le code (sorties détournées, crochet d'audit, builtins rétablis après chaque passage) puis
+    répond aux opérations du juge (protocole judge_protocol.py, COPIE IDENTIQUE de sandbox/judge_protocol.py) ;
+    il meurt avec l'hôte (PR_SET_DEATHSIG) ;
+  - le JUGE (non « dumpable ») exécute CHAQUE test dans SON interpréteur, dans une portée neuve dont les noms globaux
+    du code de l'apprenant sont relus en direct ; chaque fonction test_… définie par le test est appelée, avec son
+    propre délai ; les valeurs simples rendues par le code arrivent PAR VALEUR, le reste reste chez l'apprenant
+    (référence jamais égale à une valeur simple) : modifier un module, une fonction native ou renvoyer un objet
+    « égal à tout » ne fait plus réussir un test.
 
 Le backend IGNORE toute ligne qui ne porte pas le jeton : un programme qui affiche un faux « réussi » ne valide rien.
-Aucune ligne signée (programme qui quitte, tue son processus, dépasse la mémoire ou le délai du conteneur) = échec.
+Aucune ligne signée (apprenant qui quitte ou se tue, protocole rompu, mémoire ou délai du conteneur dépassés) = échec.
 Aucun nom ni code de test, aucune valeur attendue ne sort du harnais : seulement des statuts génériques.
 Code de sortie : 0 si la ligne de résultat a été écrite, 2 si la charge ou le jeton sont invalides.
 """
@@ -36,6 +42,7 @@ import os
 import re
 import signal
 import sys
+import types
 
 MARKER = "@@learnai-validation@@"
 TOKEN_PATTERN = re.compile(r"^[0-9a-f]{32,128}$")
@@ -48,7 +55,16 @@ STATUSES = (PASSED, ASSERTION, EXCEPTION, TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR)
 INVALID = 2
 MAX_OUTPUT = 4000
 # Story #263 : superviseur / exécutant.
-GRACE_SECONDS = 0.4  # au-delà de l'échéance globale, l'exécutant est tué (le conteneur garde 0,7 s de marge)
+GRACE_SECONDS = 0.4  # au-delà de l'échéance globale, le juge est tué (le conteneur garde 0,7 s de marge)
+PR_SET_PDEATHSIG = 1
+HOST_POLL_SECONDS = 0.02
+HOST_EXIT_GRACE_SECONDS = 1.0
+# Modules que le JUGE importe lui-même quand le code de l'apprenant les nomme (jamais la copie de l'apprenant).
+JUDGE_MODULES = frozenset((
+    "abc", "array", "bisect", "cmath", "collections", "contextlib", "copy", "dataclasses", "datetime", "decimal",
+    "enum", "fractions", "functools", "heapq", "itertools", "json", "math", "numbers", "operator", "random", "re",
+    "statistics", "string", "textwrap", "time", "typing", "unicodedata",
+))
 MAX_REPORT_BYTES = 256 * 1024
 PR_SET_DUMPABLE = 4
 MAX_MESSAGE = 300
@@ -224,103 +240,6 @@ def make_audit_hook(state):
     return hook
 
 
-def run_validation(code, tests, per_test, deadline, monotonic, messages=None):
-    """Exécute le code puis chaque test ; renvoie (statut du chargement, [statut par test]). Sans écriture de résultat.
-
-    TOUT ce que le harnais utilise après le début du code de l'apprenant est pris ici en variable LOCALE (fonctions,
-    constantes, builtins) : modifier un module (os, signal, json…), les builtins ou même le module du harnais depuis
-    le code de l'apprenant ne change pas le harnais. Les builtins sont rétablis après chaque passage.
-    messages (story #254) : liste remplie par [message du chargement, message de chaque test] (None = réussi).
-    """
-    setitimer, itimer_real, sigalrm = signal.setitimer, signal.ITIMER_REAL, signal.SIGALRM
-    set_handler, on_alarm = signal.signal, signal.default_int_handler
-    snapshot = dict(builtins.__dict__)
-    restore_target = builtins.__dict__
-    classify = status_of
-    passed, exception, timeout, syntax_error = PASSED, EXCEPTION, TIMEOUT, SYNTAX_ERROR
-    learner_file, test_file = LEARNER_FILE, TEST_FILE
-    compile_, exec_, dict_, set_, sorted_, min_, callable_, len_ = (
-        compile, exec, dict, set, sorted, min, callable, len)
-    starts = str.startswith
-    started = monotonic()
-    describe_, failures = describe, [None]
-
-    def guarded(action, *args):
-        """Exécute action(*args) sous minuteur ; None si elle s'est terminée normalement, sinon le statut."""
-        remaining = deadline - (monotonic() - started)
-        if remaining <= 0:
-            return timeout
-        set_handler(sigalrm, on_alarm)
-        setitimer(itimer_real, min_(per_test, remaining))
-        try:
-            action(*args)
-            return None
-        except BaseException as error:  # noqa: BLE001 : toute issue de l'apprenant devient un statut générique
-            failures[0] = error
-            return classify(error)
-        finally:
-            setitimer(itimer_real, 0)
-            restore_target.clear()
-            restore_target.update(snapshot)
-
-    def message_of(status):
-        """Message (mode détaillé) de la dernière exception, décrite APRÈS l'arrêt du minuteur."""
-        error, failures[0] = failures[0], None
-        if status == passed or messages is None:
-            return None
-        if error is None:
-            return "This test defines no test_ function." if status == exception else status
-        if status == timeout:
-            return "Time limit exceeded."
-        return describe_(error, status)
-
-    def run_one(test_code, learner_namespace):
-        """Statut d'UN test : son code dans une copie de l'espace de noms, puis chaque fonction test_… appelée."""
-        try:
-            compiled = compile_(test_code, test_file, "exec")
-        except (SyntaxError, ValueError):
-            failures[0] = None
-            return exception  # test mal écrit (refusé à la saisie) : jamais un succès
-        own = dict_(learner_namespace)
-        before = set_(own)
-        failure = guarded(exec_, compiled, own)
-        if failure is not None:
-            return failure
-        functions = [own[name] for name in sorted_(set_(own) - before)
-                     if starts(name, "test_") and callable_(own[name])]
-        if not functions:
-            return exception
-        for function in functions:
-            failure = guarded(function)
-            if failure is not None:
-                return failure
-        return passed
-
-    def record(status):
-        if messages is not None:
-            messages.append(message_of(status))
-        else:
-            failures[0] = None
-        return status
-
-    try:
-        compiled = compile_(code, learner_file, "exec")
-    except (SyntaxError, ValueError) as error:
-        if messages is not None:
-            messages.append(describe_(error, syntax_error))
-            messages.extend([None] * len_(tests))
-        return syntax_error, [syntax_error] * len_(tests)
-    namespace = {"__name__": "learner", "__builtins__": builtins}
-    load = guarded(exec_, compiled, namespace)
-    if load is not None:
-        record(load)
-        if messages is not None:
-            messages.extend([None] * len_(tests))
-        return load, [load] * len_(tests)
-    record(passed)
-    return passed, [record(run_one(test_code, namespace)) for test_code in tests]
-
-
 def hide_supervisor():
     """Rend le SUPERVISEUR non « dumpable » (prctl PR_SET_DUMPABLE 0) : un processus du même utilisateur (l'exécutant
     du code de l'apprenant compris) ne peut ni le tracer ni lire /proc/<pid>/mem, quel que soit ptrace_scope.
@@ -412,92 +331,529 @@ def collect(read_fd, pid, limit, monotonic, select, read, waitpid, kill):
     return b"".join(chunks)[:MAX_REPORT_BYTES], timed_out
 
 
-def worker(parsed, nonce, report_fd, stdout_fd, stderr_fd):
-    """EXÉCUTANT (processus fils) : n'a JAMAIS le jeton. Charge le code de l'apprenant et les tests sous le crochet
-    d'audit, écrit son rapport signé par le NONCE sur le tube vers le superviseur. Code de sortie 0."""
-    code, tests, per_test, deadline, details = parsed
-    import time
-    monotonic = time.monotonic
-    write = os.write
-    # Sorties de l'apprenant vers /dev/null ; le rapport part sur le tube (descripteur privé).
+def _load_protocol():
+    """judge_protocol.py, à côté de ce fichier (python3 -I ne met pas le dossier du script dans sys.path)."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "judge_protocol.py")
+    spec = importlib.util.spec_from_file_location("learnai_judge_protocol", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+protocol = _load_protocol()
+
+
+def read_all(fd, limit=MAX_REPORT_BYTES * 64):
+    """Contenu d'un tube jusqu'à sa fin (au plus `limit` octets), puis fermé."""
+    chunks, size = [], 0
+    while size <= limit:
+        block = os.read(fd, 65536)
+        if not block:
+            break
+        chunks.append(block)
+        size += len(block)
+    os.close(fd)
+    return b"".join(chunks)
+
+
+def forget_argv(argv):
+    """Processus fils : la charge (code ET tests) passée en argument n'y reste pas accessible depuis Python."""
+    try:
+        argv[:] = argv[:1]
+    except TypeError:
+        pass
+    sys.argv = sys.argv[:1] if sys.argv else []
+    if hasattr(sys, "orig_argv"):
+        sys.orig_argv = []
+
+
+def forget_ctypes():
+    for name in [m for m in sys.modules if m == "ctypes" or m.startswith(("ctypes.", "_ctypes"))]:
+        del sys.modules[name]
+
+
+def silence(stdout_fd, stderr_fd):
+    """Sorties standard du processus vers /dev/null (le rapport passe par un tube privé)."""
     sink = os.open(os.devnull, os.O_WRONLY)
     os.dup2(sink, stdout_fd)
     os.dup2(sink, stderr_fd)
     os.close(sink)
+
+
+def split_payload(parsed):
+    """Story #302 (pur) : part de l'HÔTE des apprenants (le code, jamais les tests) et part du JUGE (les tests, jamais
+    le code)."""
+    code, tests, per_test, deadline, details = parsed
+    return ({"code": code, "details": details},
+            {"tests": tests, "testTimeoutMs": int(per_test * 1000), "deadlineMs": int(deadline * 1000),
+             "details": details})
+
+
+# --- APPRENANT -----------------------------------------------------------------------------------------------------
+
+def learner_process(code, details, generation, rpc_in, rpc_out):
+    """APPRENANT n° `generation` : exécute le code de l'apprenant (jamais les tests ni le jeton) puis sert les
+    opérations du juge jusqu'à la fin du tube. Écrit d'abord une fin de ligne (une ligne coupée d'un apprenant
+    précédent ne se mêle pas à la sienne), puis ["hello", n], puis ["loaded", statut, message, noms]."""
     state = {"armed": False}
-    line_of, validate, output_of = result_line, run_validation, captured_text  # liés AVANT le code de l'apprenant
-    parts, messages = [], ([] if details else None)
+    restore_target = builtins.__dict__
+    snapshot = dict(restore_target)
+    clear, update = restore_target.clear, restore_target.update
+    classify, describe_ = status_of, describe
+    output_of, parts = captured_text, []
+
+    def restore():
+        clear()
+        update(snapshot)
+
+    def finish():
+        output, truncated = output_of(parts)
+        return {"output": output, "outputTruncated": truncated}
+
+    link = protocol.LearnerLink(rpc_in, rpc_out, snapshot, restore, {"finish": finish})
     if details:
         sys.stdout = sys.stderr = CapturedOutput(parts)
+    protocol.write_all(rpc_out, b"\n")
+    link.send(["hello", generation])
     sys.addaudithook(make_audit_hook(state))
-    sys.argv = [sys.argv[0]] if sys.argv else []
+    sys.modules.pop("__main__", None)
+    sys.modules.pop("learnai_judge_protocol", None)
+    namespace = {"__name__": "learner", "__builtins__": builtins}
+    status, message = PASSED, None
+    state["armed"] = True
+    try:
+        exec(compile(code, LEARNER_FILE, "exec"), namespace)
+    except BaseException as error:  # noqa: BLE001 : toute issue du chargement devient un statut générique
+        restore()
+        status = classify(error)
+        message = describe_(error, status) if details else None
+    restore()
+    names = link.names(namespace) if status == PASSED else []
+    link.send(["loaded", status, message, names])
+    link.run()
+
+
+def learner_host(code_fd, control_fd, rpc_in, rpc_out, stdout_fd, stderr_fd):
+    """HÔTE DES APPRENANTS : reçoit le code seul ; à chaque ligne "spawn <n>" du juge, tue l'apprenant courant, vide
+    le tube des requêtes et crée l'apprenant n° n (fork) ; signale au juge un apprenant mort de lui-même. Ne charge
+    JAMAIS le code de l'apprenant lui-même. Fin du tube de contrôle (juge terminé) => apprenant tué, fin."""
+    import select
+    try:
+        os.setpgid(0, 0)  # le superviseur tue tout le groupe (hôte + apprenants) à la fin
+    except OSError:
+        pass
+    silence(stdout_fd, stderr_fd)
+    try:
+        payload = json.loads(read_all(code_fd).decode("utf-8") or "{}")
+    except ValueError:
+        payload = {}
+    payload = payload if isinstance(payload, dict) else {}
+    code = payload.get("code") if isinstance(payload.get("code"), str) else ""
+    details = payload.get("details") is True
+    try:
+        import ctypes
+        prctl = ctypes.CDLL(None, use_errno=True).prctl
+    except Exception:  # noqa: BLE001
+        prctl = None
+    forget_ctypes()
+    reader = protocol.LineReader(control_fd, limit=1024)
+    child, generation = None, None
+    host = os.getpid()
+
+    def stop(pid):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            os.waitpid(pid, 0)
+        except ChildProcessError:
+            pass
+
+    def drain():
+        os.set_blocking(rpc_in, False)
+        try:
+            while os.read(rpc_in, 65536):
+                pass
+        except (BlockingIOError, OSError):
+            pass
+        os.set_blocking(rpc_in, True)
+
+    try:
+        while True:
+            if child is not None:
+                done, _ = os.waitpid(child, os.WNOHANG)
+                if done:
+                    child = None
+                    try:
+                        protocol.write_all(rpc_out, ("\n" + json.dumps(["gone", generation]) + "\n").encode())
+                    except OSError:
+                        pass
+            ready, _, _ = select.select([control_fd], [], [], HOST_POLL_SECONDS)
+            if not ready:
+                continue
+            line = reader.line()
+            if line is None:
+                return
+            parts = line.split(" ")
+            if len(parts) != 2 or parts[0] != "spawn" or not parts[1].isdigit():
+                continue
+            if child is not None:
+                stop(child)
+                child = None
+            drain()
+            generation = int(parts[1])
+            pid = os.fork()
+            if pid == 0:  # APPRENANT
+                status = 1
+                try:
+                    os.close(control_fd)
+                    if prctl is not None:
+                        prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
+                    if os.getppid() != host:
+                        os._exit(1)
+                    learner_process(code, details, generation, rpc_in, rpc_out)
+                    status = 0
+                finally:
+                    os._exit(status)
+            child = pid
+    finally:
+        if child is not None:
+            stop(child)
+
+
+# --- JUGE ------------------------------------------------------------------------------------------------------
+
+def parse_judge_request(data):
+    """Part du JUGE -> (tests, délai par test en s, échéance en s, détails), None si invalide. Pur."""
+    try:
+        request = json.loads(data.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, AttributeError):
+        return None
+    if not isinstance(request, dict):
+        return None
+    tests, per_test, deadline = request.get("tests"), request.get("testTimeoutMs"), request.get("deadlineMs")
+    if not isinstance(tests, list) or not tests or not all(isinstance(t, str) for t in tests):
+        return None
+    if type(per_test) is not int or type(deadline) is not int or per_test <= 0 or deadline <= 0:
+        return None
+    return tests, per_test / 1000.0, deadline / 1000.0, request.get("details") is True
+
+
+def judge_module(name):
+    """Module nommé par le code de l'apprenant, vu par les tests : celui DU JUGE (importé ici si c'est un module
+    simple de la bibliothèque standard) ; sinon None => référence vers celui de l'apprenant (numpy...)."""
+    if name in JUDGE_MODULES:
+        try:
+            __import__(name)
+        except ImportError:
+            return None
+    return sys.modules.get(name) if name in JUDGE_MODULES else None
+
+
+def run_tests(link, start_learner, tests, per_test, deadline, monotonic, messages=None):
+    """Charge le code (apprenant n° 1) puis exécute chaque test dans le JUGE ; renvoie (statut du chargement,
+    [statut par test]). Un apprenant laissé occupé par un test (délai dépassé pendant un appel) est remplacé par un
+    apprenant neuf avant le test suivant. `LearnerGone` (apprenant mort de lui-même, protocole rompu) se propage :
+    aucun rapport n'est alors écrit.
+
+    messages (story #254) : liste remplie par [message du chargement, message de chaque test] (None = réussi)."""
+    setitimer, itimer_real, sigalrm = signal.setitimer, signal.ITIMER_REAL, signal.SIGALRM
+    set_handler, on_alarm = signal.signal, signal.default_int_handler
+    restore_target = builtins.__dict__
+    snapshot = dict(restore_target)
+    classify, describe_ = status_of, describe
+    passed, exception, timeout = PASSED, EXCEPTION, TIMEOUT
+    test_file = TEST_FILE
+    started = monotonic()
+    failures = [None]
+    gone = protocol.LearnerGone
+
+    def guarded(action, *args):
+        """action(*args) sous minuteur ; None si elle s'est terminée normalement, sinon le statut."""
+        remaining = deadline - (monotonic() - started)
+        if remaining <= 0:
+            return timeout
+        set_handler(sigalrm, on_alarm)
+        setitimer(itimer_real, min(per_test, remaining))
+        try:
+            action(*args)
+            return None
+        except gone:
+            raise
+        except BaseException as error:  # noqa: BLE001 : toute issue d'un test devient un statut générique
+            failures[0] = error
+            return classify(error)
+        finally:
+            setitimer(itimer_real, 0)
+            restore_target.clear()
+            restore_target.update(snapshot)
+
+    def message_of(status):
+        error, failures[0] = failures[0], None
+        if status == passed or messages is None:
+            return None
+        if error is None:
+            return "This test defines no test_ function." if status == exception else status
+        if status == timeout:
+            return "Time limit exceeded."
+        return describe_(error, status)
+
+    loaded = {}
+
+    def load():
+        status, message, names = start_learner()
+        loaded.update(status=status, message=message, names=names)
+
+    def bound():
+        return [(name, link.load(wire)) for name, wire in loaded["names"]]
+
+    def run_one(test_code):
+        try:
+            compiled = compile(test_code, test_file, "exec")
+        except (SyntaxError, ValueError):
+            failures[0] = None
+            return exception  # test mal écrit (refusé à la saisie) : jamais un succès
+        scope = {}
+
+        def prepare():
+            scope["own"] = protocol.LiveScope(link, {"__name__": "learner", "__builtins__": dict(snapshot)}, bound())
+        failure = guarded(prepare)
+        if failure is not None:
+            return failure
+        own = scope["own"]
+        before = set(own)
+        link.take_callback_failure()
+        failure = guarded(exec, compiled, own)
+        if failure is not None:
+            return failure
+        functions = [own[name] for name in sorted(set(own) - before)
+                     if type(name) is str and name.startswith("test_") and callable(dict.__getitem__(own, name))]
+        if not functions:
+            return exception
+        for function in functions:
+            failure = guarded(function)
+            if failure is not None:
+                return failure
+            callback_failure = link.take_callback_failure()
+            if callback_failure is not None:  # assertion d'un rappel « avalée » par le code de l'apprenant
+                failures[0] = callback_failure
+                return classify(callback_failure)
+        return passed
+
+    def record(status, message=None):
+        if messages is not None:
+            messages.append(message if message is not None else message_of(status))
+        else:
+            failures[0] = None
+        return status
+
+    failure = guarded(load)
+    if failure is not None:
+        record(failure)
+        if messages is not None:
+            messages.extend([None] * len(tests))
+        return failure, [failure] * len(tests)
+    load_status = loaded["status"]
+    if load_status != passed:
+        if messages is not None:
+            messages.append(loaded["message"])
+            messages.extend([None] * len(tests))
+        return load_status, [load_status] * len(tests)
+    record(passed)
+    statuses = []
+    for test_code in tests:
+        if link.broken:
+            failure = guarded(load)  # apprenant occupé par le test précédent : un apprenant neuf
+            if failure is None and loaded["status"] != passed:
+                failure = loaded["status"]
+            if failure is not None:
+                statuses.append(record(failure))
+                continue
+        statuses.append(record(run_one(test_code)))
+    return passed, statuses
+
+
+def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, stdout_fd, stderr_fd):
+    """JUGE : n'a ni le jeton ni le code de l'apprenant. Demande à l'hôte les apprenants, exécute les tests sous le
+    crochet d'audit et écrit son rapport signé par le NONCE sur le tube vers le superviseur. Code de sortie 0 si le
+    rapport est écrit, 1 sinon (apprenant mort de lui-même, protocole rompu, requête invalide)."""
+    import time
+    silence(stdout_fd, stderr_fd)
+    hide_supervisor()  # non « dumpable » : l'apprenant, de même uid, ne peut pas lire ses tests en mémoire
+    forget_ctypes()
+    parsed = parse_judge_request(read_all(request_fd))
+    if parsed is None:
+        return 1
+    tests, per_test, deadline, details = parsed
+    snapshot = dict(builtins.__dict__)
+    channel = protocol.Channel(channel_in, channel_out)
+    link = protocol.JudgeLink(channel, snapshot, judge_module).install()
+    generation = [0]
+
+    def start_learner():
+        generation[0] += 1
+        link.reset()
+        protocol.write_all(control_fd, ("spawn %d\n" % generation[0]).encode("ascii"))
+        while True:
+            message = protocol.parse_message(channel.raw_line())
+            if message is None:
+                continue
+            if message == ["hello", generation[0]]:
+                break
+            if message[0] == "gone" and message[1:] == [generation[0]]:
+                raise protocol.LearnerGone("the program stopped")
+        loaded = channel.receive()
+        if loaded[0] != "loaded" or len(loaded) != 4 or loaded[1] not in STATUSES or type(loaded[3]) is not list:
+            raise protocol.LearnerGone("the program sent an invalid answer")
+        message = loaded[2] if type(loaded[2]) is str else None
+        names = [(pair[0], pair[1]) for pair in loaded[3]
+                 if type(pair) is list and len(pair) == 2 and type(pair[0]) is str]
+        return loaded[1], (message[:MAX_MESSAGE] if message is not None else None), names
+
+    state = {"armed": False}
+    line_of, output_of = result_line, captured_text
+    messages = [] if details else None
+    sys.addaudithook(make_audit_hook(state))
     sys.modules.pop("__main__", None)
     state["armed"] = True
     try:
-        load, statuses = validate(code, tests, per_test, deadline, monotonic, messages)
+        load, statuses = run_tests(link, start_learner, tests, per_test, deadline, time.monotonic, messages)
+    except protocol.LearnerGone:
+        return 1
     finally:
         state["armed"] = False
     extra = None
     if details:
-        output, truncated = output_of(parts)
-        extra = {"loadMessage": messages[0], "messages": messages[1:1 + len(statuses)], "output": output,
-                 "outputTruncated": truncated}
-    write(report_fd, line_of(nonce, load, statuses, extra).encode("ascii"))
+        finish = {}
+        if not link.broken:
+            try:
+                finish = link.call("finish", None, [])
+            except BaseException:  # noqa: BLE001 : la sortie de l'apprenant est facultative
+                finish = {}
+        finish = finish if type(finish) is dict else {}
+        output = finish.get("output") if type(finish.get("output")) is str else ""
+        extra = {"loadMessage": messages[0], "messages": messages[1:1 + len(statuses)],
+                 "output": output_of([output])[0], "outputTruncated": finish.get("outputTruncated") is True
+                 or len(output) > MAX_OUTPUT}
+    protocol.write_all(report_fd, line_of(nonce, load, statuses, extra).encode("ascii"))
     return 0
 
 
-def main(argv, stdin, stdout_fd=1, stderr_fd=2):
-    """SUPERVISEUR (story #263) : ne charge JAMAIS le code de l'apprenant et seul il détient le jeton.
+# --- SUPERVISEUR ---------------------------------------------------------------------------------------------------
 
-    1. charge contrôlée ; 2. tube + nonce aléatoire, puis création de l'EXÉCUTANT (fork) AVANT de lire le jeton :
-    l'exécutant ferme aussitôt l'entrée standard et n'en a donc jamais de copie ; 3. le superviseur se rend non
-    « dumpable », lit le jeton, ferme l'entrée standard ; 4. il attend le rapport jusqu'à l'échéance + GRACE_SECONDS,
-    puis TUE l'exécutant s'il le faut (le code qui bloque SIGALRM ou arrête le minuteur n'y échappe pas) ; 5. il relit
-    le rapport avec son propre module json et le réécrit, signé par le JETON, sur la sortie standard. Rapport absent
-    ou mal formé (exécutant qui quitte ou se tue) = aucune ligne signée (le backend conclut à une interruption)."""
-    parsed = parse_payload(argv[1] if len(argv) > 1 else "")
-    if parsed is None:
-        os.write(stderr_fd, b"invalid validation request\n")
-        return INVALID
-    _, tests, _, deadline, details = parsed
+def _child(run):
+    """Processus fils : run() puis sortie immédiate (jamais de retour dans le code du superviseur)."""
+    status = 1
+    try:
+        status = run() or 0
+    finally:
+        os._exit(status)
+
+
+def main(argv, stdin, stdout_fd=1, stderr_fd=2):
+    """SUPERVISEUR (stories #263, #302) : ne charge JAMAIS le code de l'apprenant ni les tests ; seul il détient le
+    jeton.
+
+    1. tubes puis création de l'HÔTE DES APPRENANTS et du JUGE (fork) AVANT de lire la charge et le jeton : ils
+    ferment aussitôt l'entrée standard et effacent leurs arguments ; 2. charge contrôlée (invalide : tout est tué,
+    code 2) ; CODE seul à l'hôte, TESTS seuls au juge ; 3. le superviseur se rend non « dumpable », lit le jeton,
+    ferme l'entrée standard ; 4. il attend le rapport du juge jusqu'à l'échéance + GRACE_SECONDS, puis TUE le juge et
+    le groupe de l'hôte (apprenants compris) ; 5. il relit le rapport avec son propre module json et le réécrit,
+    signé par le JETON, sur la sortie standard. Rapport absent ou mal formé = aucune ligne signée (le backend conclut
+    à une interruption), code 1."""
     import select as select_module
     import time
-    nonce = os.urandom(32).hex()
-    read_fd, write_fd = os.pipe()
+    code_r, code_w = os.pipe()
+    control_r, control_w = os.pipe()
+    to_learner_r, to_learner_w = os.pipe()
+    from_learner_r, from_learner_w = os.pipe()
     sys.stdout.flush()
     sys.stderr.flush()
-    pid = os.fork()
-    if pid == 0:  # exécutant
-        status = 1
+
+    def leave_stdin():
         try:
-            os.close(read_fd)
+            stdin.close()
+        except (OSError, ValueError):
+            pass
+        os.close(0)
+
+    host_pid = os.fork()
+    if host_pid == 0:  # HÔTE DES APPRENANTS
+        def run_host():
+            forget_argv(argv)
+            leave_stdin()
+            for fd in (code_w, control_w, to_learner_w, from_learner_r):
+                os.close(fd)
+            learner_host(code_r, control_r, to_learner_r, from_learner_w, stdout_fd, stderr_fd)
+        _child(run_host)
+    nonce = os.urandom(32).hex()
+    request_r, request_w = os.pipe()
+    report_r, report_w = os.pipe()
+    judge_pid = os.fork()
+    if judge_pid == 0:  # JUGE
+        def run_judge():
+            forget_argv(argv)
+            leave_stdin()
+            for fd in (code_r, code_w, control_r, to_learner_r, from_learner_w, request_w, report_r):
+                os.close(fd)
+            return judge(request_r, nonce, report_w, control_w, from_learner_r, to_learner_w, stdout_fd, stderr_fd)
+        _child(run_judge)
+    for fd in (code_r, control_r, control_w, to_learner_r, to_learner_w, from_learner_r, from_learner_w, request_r,
+               report_w):
+        os.close(fd)
+
+    def stop_everything(grace=0.0):
+        # fin normale : l'hôte voit la fin du tube de contrôle, tue et récolte son apprenant puis sort de lui-même
+        until = time.monotonic() + grace
+        while time.monotonic() < until:
             try:
-                stdin.close()
-            except (OSError, ValueError):
+                if os.waitpid(host_pid, os.WNOHANG)[0]:
+                    break
+            except ChildProcessError:
+                break
+            time.sleep(0.01)
+        for kill, target in ((os.kill, judge_pid), (os.killpg, host_pid), (os.kill, host_pid)):
+            try:
+                kill(target, signal.SIGKILL)
+            except OSError:
                 pass
-            os.close(0)
-            status = worker(parsed, nonce, write_fd, stdout_fd, stderr_fd)
-        finally:
-            os._exit(status)  # jamais de retour dans le code du superviseur
-    os.close(write_fd)
+        for pid in (judge_pid, host_pid):
+            try:
+                os.waitpid(pid, 0)
+            except ChildProcessError:
+                pass
+
     hide_supervisor()
-    token = read_token(stdin)
+    parsed = parse_payload(argv[1] if len(argv) > 1 else "")
+    token = read_token(stdin) if parsed is not None else None
     try:
         stdin.close()
         os.close(0)
     except OSError:
         pass
-    if token is None:
-        try:
-            os.kill(pid, signal.SIGKILL)
-            os.waitpid(pid, 0)
-        except OSError:
-            pass
+    if parsed is None or token is None:
+        for fd in (code_w, request_w, report_r):
+            os.close(fd)
+        stop_everything()
         os.write(stderr_fd, b"invalid validation request\n")
         return INVALID
+    host_part, judge_part = split_payload(parsed)
+    for fd, part in ((code_w, host_part), (request_w, judge_part)):
+        try:
+            protocol.write_all(fd, json.dumps(part).encode("utf-8"))
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    _, tests, _, deadline, details = parsed
     limit = time.monotonic() + deadline + GRACE_SECONDS
-    data, timed_out = collect(read_fd, pid, limit, time.monotonic, select_module.select, os.read, os.waitpid, os.kill)
-    os.close(read_fd)
+    data, timed_out = collect(report_r, judge_pid, limit, time.monotonic, select_module.select, os.read, os.waitpid,
+                              os.kill)
+    os.close(report_r)
+    stop_everything(0.0 if timed_out else HOST_EXIT_GRACE_SECONDS)
     report = timed_out_report(len(tests), details) if timed_out else parse_worker_report(data, nonce, len(tests),
                                                                                           details)
     if report is None:

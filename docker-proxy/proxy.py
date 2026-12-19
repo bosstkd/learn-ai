@@ -47,7 +47,7 @@ VALIDATION_ENTRYPOINT = ["python3", "-I", "-B", "/opt/learnai/validate.py"]
 MAX_ATTACH_HEAD_BYTES = 16 * 1024
 OPERATIONS = tuple(op for _, _, op in ALLOWED)
 MAX_BODY_BYTES = 1024 * 1024
-DEFAULT_IMAGE = "learnai-python-runner:1.3.0"
+DEFAULT_IMAGE = "learnai-python-runner:1.4.0"
 NON_ROOT_USER = re.compile(r"^[1-9][0-9]*(:[1-9][0-9]*)?$")
 FORBIDDEN_HOST_KEYS = ("Binds", "Mounts", "VolumesFrom", "Devices", "DeviceRequests", "DeviceCgroupRules", "CapAdd",
                        "Links", "PortBindings", "Sysctls", "CgroupParent", "VolumeDriver", "ExtraHosts", "Runtime")

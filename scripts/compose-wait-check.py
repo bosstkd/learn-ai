@@ -19,6 +19,16 @@ inaperçu selon la version de Compose. Ce script relit l'état réel des contene
       conteneur. Un rapport produit à partir de sorties enregistrées (--services-file/--ps-file) est marqué
       « simulated » et ne vaut jamais preuve.
 
+Story #302 : la preuve RÉELLE n'est produite que par le job CI « images » ; elle est désormais CONSERVÉE dans le dépôt :
+  compose-wait-check.py record R --run-url URL [--evidence F] [--expect L1,L2]
+      exige `check --require-real-engine` réussi sur le rapport R (artefact smoke-report-* du job), puis écrit le
+      registre VERSIONNÉ F (défaut acceptance/compose-wait-evidence.json, format learnai-compose-wait-evidence/1) :
+      exécution CI (URL https), empreinte du rapport, empreinte des deux fichiers compose, moteur et état de chaque
+      service par pile ; code 0, 1 si le rapport ne prouve rien (registre inchangé), 2 si l'URL est invalide.
+  compose-wait-check.py evidence [--evidence F] [--expect L1,L2] [--strict] [--json]
+      état du registre : missing (jamais enregistré), stale (fichiers compose modifiés depuis, pile manquante ou
+      moteur non réel), valid ; affiche la commande suivante ; code 1 seulement avec --strict (diffusion publique).
+
 Options de test : --services-file, --ps-file (sorties enregistrées au lieu d'appeler docker), --engine-file (sortie
 enregistrée de `docker version --format '{{json .Server}}'`), --compose-version, --docker (commande).
 Rien n'est modifié dans la pile.
@@ -26,6 +36,7 @@ Rien n'est modifié dans la pile.
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -216,6 +227,87 @@ def summary(lines):
     return "\n".join(out) + "\n"
 
 
+EVIDENCE_FORMAT = "learnai-compose-wait-evidence/1"
+DEFAULT_EVIDENCE = os.path.join("acceptance", "compose-wait-evidence.json")
+DEFAULT_EXPECTED = ("recette", "recette-restart", "devpilot")
+COMPOSE_FILES = ("docker-compose.yml", "docker-compose.devpilot.yml")
+RUN_URL = re.compile(r"^https://[^\s/]+/[^\s]+/actions/runs/\d+(/attempts/\d+)?$")
+
+
+def sha256_text(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def compose_fingerprints(root):
+    """{fichier compose: SHA-256} (None si absent)."""
+    found = {}
+    for name in COMPOSE_FILES:
+        path = os.path.join(root, name)
+        try:
+            with open(path, "rb") as source:
+                found[name] = hashlib.sha256(source.read()).hexdigest()
+        except OSError:
+            found[name] = None
+    return found
+
+
+def evidence_of(lines, expected, run_url, compose, at=None):
+    """Story #302 (pur) : registre de preuve d'après un rapport, ou (None, problèmes). Le rapport doit prouver chaque
+    pile attendue sur un VRAI moteur (même règle que `check --require-real-engine`)."""
+    problems = check_report(lines, expected, real_engine=True)
+    if not RUN_URL.match(run_url or ""):
+        problems = problems + ["run url: expected https://<host>/<owner>/<repo>/actions/runs/<id>"]
+    if problems:
+        return None, problems
+    latest = {}
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(item, dict) and item.get("label") in expected:
+            latest[item["label"]] = item
+    stacks = {}
+    for label in expected:
+        item = latest[label]
+        stacks[label] = {"at": item.get("at"), "engine": item.get("engine"),
+                         "services": {name: {"state": state.get("state"), "health": state.get("health"),
+                                             "id": state.get("id")}
+                                      for name, state in sorted((item.get("services") or {}).items())}}
+    return {"format": EVIDENCE_FORMAT,
+            "recordedAt": at or datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "runUrl": run_url, "reportSha256": sha256_text("\n".join(lines)), "composeSha256": dict(compose),
+            "stacks": stacks}, []
+
+
+def evidence_state(evidence, compose, expected=DEFAULT_EXPECTED):
+    """Story #302 (pur) : (état missing|stale|valid, raisons) du registre de preuve face aux fichiers compose actuels."""
+    if evidence is None:
+        return "missing", ["no real docker compose up --wait proof recorded yet"]
+    if not isinstance(evidence, dict) or evidence.get("format") != EVIDENCE_FORMAT:
+        return "stale", ["unreadable evidence register"]
+    reasons = []
+    recorded = evidence.get("composeSha256") if isinstance(evidence.get("composeSha256"), dict) else {}
+    for name, sha in compose.items():
+        if recorded.get(name) != sha:
+            reasons.append(f"{name} changed since the recorded CI run")
+    stacks = evidence.get("stacks") if isinstance(evidence.get("stacks"), dict) else {}
+    for label in expected:
+        stack = stacks.get(label)
+        if not isinstance(stack, dict):
+            reasons.append(f"{label}: stack missing from the recorded proof")
+        elif engine_problems(stack.get("engine")):
+            reasons.append(f"{label}: not recorded on a real Docker engine")
+    if not RUN_URL.match(str(evidence.get("runUrl") or "")):
+        reasons.append("no CI run url")
+    return ("stale" if reasons else "valid"), reasons
+
+
+NEXT_ACTION = ("run the CI job \"images\" (scripts/docker-smoke-test.sh), download its artefact smoke-report-*, then "
+               "python3 scripts/compose-wait-check.py record compose-wait-report.jsonl --run-url <URL of the run> "
+               "and commit acceptance/compose-wait-evidence.json")
+
+
 def docker_output(docker, project, file, args):
     done = subprocess.run(docker.split() + ["compose", "-p", project, "-f", file, *args], capture_output=True,
                           text=True)
@@ -270,7 +362,62 @@ def main(argv=None):
     c.add_argument("--expect", default="")
     c.add_argument("--summary", action="store_true")
     c.add_argument("--require-real-engine", action="store_true")
+    r = sub.add_parser("record")
+    r.add_argument("report")
+    r.add_argument("--run-url", required=True)
+    r.add_argument("--evidence", default=None)
+    r.add_argument("--expect", default=",".join(DEFAULT_EXPECTED))
+    r.add_argument("--root", default=None)
+    e = sub.add_parser("evidence")
+    e.add_argument("--evidence", default=None)
+    e.add_argument("--expect", default=",".join(DEFAULT_EXPECTED))
+    e.add_argument("--root", default=None)
+    e.add_argument("--strict", action="store_true")
+    e.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.command in ("record", "evidence"):
+        root = args.root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = args.evidence or os.path.join(root, DEFAULT_EVIDENCE)
+        expected = [x for x in args.expect.split(",") if x]
+        compose = compose_fingerprints(root)
+        if args.command == "record":
+            if not RUN_URL.match(args.run_url):
+                print("compose-wait: --run-url must be the https URL of the CI run (…/actions/runs/<id>)",
+                      file=sys.stderr)
+                return 2
+            try:
+                lines = read(args.report).splitlines()
+            except OSError as error:
+                print(f"compose-wait: report unreadable: {error}", file=sys.stderr)
+                return 1
+            evidence, problems = evidence_of(lines, expected, args.run_url, compose)
+            for problem in problems:
+                print(f"compose-wait: {problem}", file=sys.stderr)
+            if evidence is None:
+                print("compose-wait: nothing recorded (the report does not prove a real up --wait)", file=sys.stderr)
+                return 1
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            with open(path, "w", encoding="utf-8") as target:
+                target.write(json.dumps(evidence, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
+            print(f"compose-wait: real up --wait proof recorded in {path} ({args.run_url})")
+            return 0
+        try:
+            evidence = json.loads(read(path))
+        except OSError:
+            evidence = None
+        except ValueError:
+            evidence = {}
+        state, reasons = evidence_state(evidence, compose, expected)
+        if args.json:
+            print(json.dumps({"state": state, "reasons": reasons, "evidence": path,
+                              "next": None if state == "valid" else NEXT_ACTION}))
+        elif state == "valid":
+            print(f"compose-wait: real up --wait proof valid ({evidence.get('runUrl')})")
+        else:
+            print(f"compose-wait: ATTENTION real up --wait proof {state}: " + "; ".join(reasons), file=sys.stderr)
+            print(f"compose-wait: next: {NEXT_ACTION}", file=sys.stderr)
+        return 1 if args.strict and state != "valid" else 0
 
     if args.command == "check":
         try:

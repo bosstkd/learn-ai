@@ -245,15 +245,27 @@ class SupervisorTest(unittest.TestCase):
         self.assertIsNone(validate.parse_worker_report(self.line(body.replace('["boom"]', '[1]')), self.NONCE, 1, True))
         self.assertIsNone(validate.parse_worker_report(self.line(body.replace('false', '"no"')), self.NONCE, 1, True))
 
-    def test_a_learner_that_blocks_the_alarm_is_stopped_by_the_supervisor(self):
+    def test_a_learner_that_blocks_the_alarm_cannot_stop_the_timer_of_the_tests(self):
+        # Story #302 : le minuteur est celui du JUGE ; l'apprenant bloqué est remplacé avant le test suivant.
         code = ("import signal\nsignal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})\n"
                 "def grade(s):\n    while True:\n        pass\n")
         import time
         started = time.monotonic()
         token, result = validate_code(code, test_ms=500, deadline_ms=1500)
         self.assertLess(time.monotonic() - started, 6)
-        self.assertEqual(signed(token, result.stdout), {"load": "TIMEOUT", "tests": ["TIMEOUT"] * 3})
+        self.assertEqual(signed(token, result.stdout), {"load": "PASSED", "tests": ["TIMEOUT"] * 3})
         token, result = validate_code(code, test_ms=500, deadline_ms=1500, details=True)
+        self.assertEqual(signed(token, result.stdout)["messages"], ["Time limit exceeded."] * 3)
+
+    def test_a_judge_that_cannot_be_interrupted_is_stopped_by_the_supervisor(self):
+        tests = ["import signal\nsignal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})\n"
+                 "def test_stuck():\n    while True:\n        pass\n"] * 3
+        import time
+        started = time.monotonic()
+        token, result = validate_code(GRADE, tests, test_ms=500, deadline_ms=1500)
+        self.assertLess(time.monotonic() - started, 6)
+        self.assertEqual(signed(token, result.stdout), {"load": "TIMEOUT", "tests": ["TIMEOUT"] * 3})
+        token, result = validate_code(GRADE, tests, test_ms=500, deadline_ms=1500, details=True)
         self.assertEqual(signed(token, result.stdout)["messages"], ["Time limit exceeded."] * 3)
 
     def test_the_parent_process_cannot_be_read_from_the_learner_code(self):
