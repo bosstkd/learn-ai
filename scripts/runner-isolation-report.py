@@ -40,7 +40,8 @@ REQUIRED_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRun
                    "storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin",
                    "storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput",
                    "storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm",
-                   "storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter")
+                   "storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter",
+                   "storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol")
 
 
 def parse_surefire(text):

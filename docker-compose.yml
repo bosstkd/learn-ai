@@ -278,13 +278,13 @@ services:
     # Story #248 : image d'exécution du code des apprenants, TAG VERSIONNÉ (python-runner/VERSION) ; ce service ne
     # sert qu'à la CONSTRUIRE et à la contrôler (print('ok') sous les mêmes limites, puis il s'arrête). Les
     # exécutions réelles sont des conteneurs NEUFS créés par le service runner à travers docker-proxy.
-    image: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.4.0}
+    image: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.5.0}
     pull_policy: build
     build:
       context: ./python-runner
       args:
         RUN_TESTS: ${RUN_TESTS:-false}
-        RUNNER_VERSION: ${PYTHON_RUNNER_VERSION:-1.4.0}
+        RUNNER_VERSION: ${PYTHON_RUNNER_VERSION:-1.5.0}
     # Story #254 : contrôle print('ok') sous les mêmes limites, puis le service RESTE en vie (sans rien exécuter
     # d'autre) et devient « healthy » : « docker compose up --wait » n'attend jamais un service arrêté, quelle que soit
     # la version de Compose ; SIGTERM l'arrête aussitôt.
@@ -337,7 +337,7 @@ services:
     pids_limit: 64
     mem_limit: 128m
     environment:
-      DOCKER_PROXY_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.4.0}
+      DOCKER_PROXY_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.5.0}
     volumes:
       # SEUL service qui accède au socket Docker de l'hôte (exception unique au principe « volumes nommés »).
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -363,7 +363,7 @@ services:
       - no-new-privileges:true
     environment:
       RUNNER_DOCKER_URL: http://docker-proxy:2375
-      RUNNER_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.4.0}
+      RUNNER_IMAGE: learnai-python-runner:${PYTHON_RUNNER_VERSION:-1.5.0}
       RUNNER_MAX_CONCURRENT: ${RUNNER_MAX_CONCURRENT:-4}
       RUNNER_QUEUE_WAIT: ${RUNNER_QUEUE_WAIT:-PT5S}
       RUNNER_TIMEOUT: ${RUNNER_TIMEOUT:-PT10S}

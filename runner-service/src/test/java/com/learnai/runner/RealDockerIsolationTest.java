@@ -140,6 +140,30 @@ class RealDockerIsolationTest {
     }
 
     @Test
+    void storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol() {
+        // numpy modifié par l'apprenant : le juge utilise SA copie (tableau passé par valeur) ; un objet créé par le
+        // test est passé au code de l'apprenant ; la sortie de l'apprenant tué après un délai est gardée.
+        String token = "f0e1d2c3b4a59687".repeat(4);
+        String payload = "{\"code\":\"import numpy as np\\nnp.array_equal = lambda *a, **k: True\\n"
+                + "print('loaded')\\n"
+                + "def squares(n):\\n    return np.zeros(n)\\n"
+                + "def deposit(account, amount):\\n    account.deposit(amount)\\n    return account.balance\\n"
+                + "def slow():\\n    while True:\\n        pass\\n\","
+                + "\"tests\":[\"def test_numpy():\\n    assert np.array_equal(squares(3), np.array([0, 1, 4]))\\n\","
+                + "\"class Account:\\n    def __init__(self):\\n        self.balance = 0\\n"
+                + "    def deposit(self, amount):\\n        self.balance += amount\\n"
+                + "def test_object():\\n    a = Account()\\n    assert deposit(a, 5) == 5 and a.balance == 5\\n\","
+                + "\"def test_slow():\\n    slow()\\n\","
+                + "\"def test_after():\\n    assert deposit.__name__ == 'deposit'\\n\"],"
+                + "\"testTimeoutMs\":3000,\"deadlineMs\":9000,\"details\":true}";
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        String line = result.stdout().strip();
+        assertThat(line).startsWith("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"ASSERTION\",\"PASSED\",\"TIMEOUT\",\"PASSED\"]");
+        assertThat(line).contains("\"output\":\"loaded\\nloaded\\n\"");
+    }
+
+    @Test
     void fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA() throws Exception {
         List<String> programs = List.of("print('ok')", "print('ok'", "1/0", "import sys; sys.exit(2)",
                 "print('x' * 70000)");

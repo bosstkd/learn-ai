@@ -88,8 +88,8 @@ class HttpDockerEngineTest {
 
     @Test
     void theFiveOperationsUseTheVersionedDockerApiByName() {
-        engine.create(name, Map.of("Image", "learnai-python-runner:1.4.0"));
-        assertThat(lastBody).contains("learnai-python-runner:1.4.0");
+        engine.create(name, Map.of("Image", "learnai-python-runner:1.5.0"));
+        assertThat(lastBody).contains("learnai-python-runner:1.5.0");
         engine.start(name);
         assertThat(engine.await(name, Duration.ofSeconds(5))).isEqualTo(OptionalInt.of(3));
         DockerLogs.Captured logs = engine.logs(name, 65536);

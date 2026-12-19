@@ -65,6 +65,10 @@ JUDGE_MODULES = frozenset((
     "enum", "fractions", "functools", "heapq", "itertools", "json", "math", "numbers", "operator", "random", "re",
     "statistics", "string", "textwrap", "time", "typing", "unicodedata",
 ))
+# Story #325 : bibliothèques tierces de l'image. Nommées par le code de l'apprenant (ou par les tests), elles sont
+# chargées AVANT le crochet d'audit (leur import en a besoin : sys._getframe...) par le processus qui les nomme ; le
+# JUGE charge SA propre copie (jamais celle, modifiable, de l'apprenant) ; un tableau numpy passe par valeur.
+THIRD_PARTY_MODULES = ("numpy", "pandas", "scipy", "sklearn")
 MAX_REPORT_BYTES = 256 * 1024
 PR_SET_DUMPABLE = 4
 MAX_MESSAGE = 300
@@ -179,12 +183,15 @@ def result_line(token, load, tests, details=None, marker=MARKER, statuses=STATUS
 
 
 class CapturedOutput:
-    """sys.stdout/sys.stderr de l'apprenant en mode détaillé : ne garde que de VRAIS str, dans une liste privée."""
+    """sys.stdout/sys.stderr de l'apprenant en mode détaillé : ne garde que de VRAIS str, dans une liste privée, et
+    (story #325) les transmet aussitôt au juge par `forward` (sortie gardée même si ce processus est tué)."""
 
-    def __init__(self, parts):
-        def write(text, append=parts.append, type_=type, str_=str, len_=len):
+    def __init__(self, parts, forward=None):
+        def write(text, append=parts.append, type_=type, str_=str, len_=len, send=forward):
             if type_(text) is str_:
                 append(text)
+                if send is not None:
+                    send(text)
             return len_(text) if type_(text) is str_ else 0
 
         self.write = write
@@ -382,6 +389,26 @@ def silence(stdout_fd, stderr_fd):
     os.close(sink)
 
 
+def named_modules(source, candidates=THIRD_PARTY_MODULES):
+    """Story #325 (pur) : bibliothèques tierces nommées (mot entier) dans un code source, dans l'ordre de la liste."""
+    if not isinstance(source, str):
+        return []
+    return [name for name in candidates if re.search(r"(?<![\w.])" + name + r"\b", source)]
+
+
+def preload(names):
+    """Charge les bibliothèques nommées, AVANT le crochet d'audit ; une bibliothèque absente est ignorée (l'import
+    échouera alors normalement). Renvoie les noms chargés."""
+    loaded = []
+    for name in names:
+        try:
+            __import__(name)
+            loaded.append(name)
+        except Exception:  # noqa: BLE001 : absente ou cassée : le code de l'apprenant verra l'erreur à son import
+            pass
+    return loaded
+
+
 def split_payload(parsed):
     """Story #302 (pur) : part de l'HÔTE des apprenants (le code, jamais les tests) et part du JUGE (les tests, jamais
     le code)."""
@@ -412,9 +439,10 @@ def learner_process(code, details, generation, rpc_in, rpc_out):
         output, truncated = output_of(parts)
         return {"output": output, "outputTruncated": truncated}
 
+    preload(named_modules(code))
     link = protocol.LearnerLink(rpc_in, rpc_out, snapshot, restore, {"finish": finish})
     if details:
-        sys.stdout = sys.stderr = CapturedOutput(parts)
+        sys.stdout = sys.stderr = CapturedOutput(parts, link.output)
     protocol.write_all(rpc_out, b"\n")
     link.send(["hello", generation])
     sys.addaudithook(make_audit_hook(state))
@@ -542,15 +570,34 @@ def parse_judge_request(data):
     return tests, per_test / 1000.0, deadline / 1000.0, request.get("details") is True
 
 
-def judge_module(name):
+def judge_module(name, state=None):
     """Module nommé par le code de l'apprenant, vu par les tests : celui DU JUGE (importé ici si c'est un module
-    simple de la bibliothèque standard) ; sinon None => référence vers celui de l'apprenant (numpy...)."""
+    simple de la bibliothèque standard ou, story #325, une bibliothèque tierce de l'image, chargée crochet d'audit
+    suspendu : c'est le code installé de l'image, jamais celui de l'apprenant) ; sinon None => référence."""
+    if name in THIRD_PARTY_MODULES and name not in sys.modules:
+        armed = state["armed"] if state is not None else False
+        if state is not None:
+            state["armed"] = False
+        try:
+            preload([name])
+        finally:
+            if state is not None:
+                state["armed"] = armed
     if name in JUDGE_MODULES:
         try:
             __import__(name)
         except ImportError:
             return None
-    return sys.modules.get(name) if name in JUDGE_MODULES else None
+    if name in JUDGE_MODULES or name in THIRD_PARTY_MODULES:
+        return sys.modules.get(name)
+    return None
+
+
+def judge_array(dtype, shape, values, state=None):
+    """Story #325 : tableau numpy DU JUGE d'après un tableau transmis par valeur (None sans numpy => référence)."""
+    if judge_module("numpy", state) is None:
+        return None
+    return protocol.numpy_array(dtype, shape, values)
 
 
 def run_tests(link, start_learner, tests, per_test, deadline, monotonic, messages=None):
@@ -619,7 +666,8 @@ def run_tests(link, start_learner, tests, per_test, deadline, monotonic, message
         scope = {}
 
         def prepare():
-            scope["own"] = protocol.LiveScope(link, {"__name__": "learner", "__builtins__": dict(snapshot)}, bound())
+            scope["own"] = protocol.LiveScope(link, {"__name__": protocol.TEST_MODULE,
+                                                     "__builtins__": dict(snapshot)}, bound())
         failure = guarded(prepare)
         if failure is not None:
             return failure
@@ -676,6 +724,31 @@ def run_tests(link, start_learner, tests, per_test, deadline, monotonic, message
     return passed, statuses
 
 
+def drain_output(channel, fd, limit=1000):
+    """Story #325 : lit, sans attendre, la sortie encore en attente dans le tube (apprenant laissé occupé par le
+    dernier test) ; les autres messages sont ignorés."""
+    try:
+        os.set_blocking(fd, False)
+    except OSError:
+        return
+    try:
+        for _ in range(limit):
+            try:
+                line = channel.reader.line()
+            except (BlockingIOError, OSError):
+                return
+            if line is None:
+                return
+            message = protocol.parse_message(line)
+            if message is not None:
+                channel.absorb(message)
+    finally:
+        try:
+            os.set_blocking(fd, True)
+        except OSError:
+            pass
+
+
 def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, stdout_fd, stderr_fd):
     """JUGE : n'a ni le jeton ni le code de l'apprenant. Demande à l'hôte les apprenants, exécute les tests sous le
     crochet d'audit et écrit son rapport signé par le NONCE sur le tube vers le superviseur. Code de sortie 0 si le
@@ -689,8 +762,11 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
         return 1
     tests, per_test, deadline, details = parsed
     snapshot = dict(builtins.__dict__)
-    channel = protocol.Channel(channel_in, channel_out)
-    link = protocol.JudgeLink(channel, snapshot, judge_module).install()
+    state = {"armed": False}
+    preload(named_modules("\n".join(tests)))  # bibliothèques tierces des tests : avant le crochet
+    channel = protocol.Channel(channel_in, channel_out, MAX_OUTPUT)
+    link = protocol.JudgeLink(channel, snapshot, lambda name: judge_module(name, state),
+                              lambda dtype, shape, values: judge_array(dtype, shape, values, state)).install()
     generation = [0]
 
     def start_learner():
@@ -699,8 +775,8 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
         protocol.write_all(control_fd, ("spawn %d\n" % generation[0]).encode("ascii"))
         while True:
             message = protocol.parse_message(channel.raw_line())
-            if message is None:
-                continue
+            if message is None or channel.absorb(message):
+                continue  # story #325 : sortie de l'apprenant précédent (tué) gardée
             if message == ["hello", generation[0]]:
                 break
             if message[0] == "gone" and message[1:] == [generation[0]]:
@@ -713,8 +789,7 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
                  if type(pair) is list and len(pair) == 2 and type(pair[0]) is str]
         return loaded[1], (message[:MAX_MESSAGE] if message is not None else None), names
 
-    state = {"armed": False}
-    line_of, output_of = result_line, captured_text
+    line_of = result_line
     messages = [] if details else None
     sys.addaudithook(make_audit_hook(state))
     sys.modules.pop("__main__", None)
@@ -727,17 +802,11 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
         state["armed"] = False
     extra = None
     if details:
-        finish = {}
-        if not link.broken:
-            try:
-                finish = link.call("finish", None, [])
-            except BaseException:  # noqa: BLE001 : la sortie de l'apprenant est facultative
-                finish = {}
-        finish = finish if type(finish) is dict else {}
-        output = finish.get("output") if type(finish.get("output")) is str else ""
+        # story #325 : sortie transmise au fil de l'eau par CHAQUE apprenant (relancés après un délai compris)
+        drain_output(channel, channel_in)
+        output, truncated = channel.output_text()
         extra = {"loadMessage": messages[0], "messages": messages[1:1 + len(statuses)],
-                 "output": output_of([output])[0], "outputTruncated": finish.get("outputTruncated") is True
-                 or len(output) > MAX_OUTPUT}
+                 "output": output[:MAX_OUTPUT], "outputTruncated": truncated or len(output) > MAX_OUTPUT}
     protocol.write_all(report_fd, line_of(nonce, load, statuses, extra).encode("ascii"))
     return 0
 

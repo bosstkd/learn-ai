@@ -119,19 +119,22 @@ class ProtocolLimitsLiftedTest(unittest.TestCase):
                         details=True)
         self.assertEqual(report["tests"], ["TIMEOUT", "PASSED"])
         pids = [int(line) for line in report["output"].split()]
-        self.assertEqual(len(pids), 1)  # sortie de l'apprenant neuf
-        deadline = time.monotonic() + 3
-        while time.monotonic() < deadline:
-            try:
-                os.kill(pids[0], 0)
-                with open("/proc/%d/stat" % pids[0]) as stat:
-                    if stat.read().rsplit(")", 1)[1].split()[0] == "Z":
-                        break  # déjà mort, en attente de récolte par init
-            except (ProcessLookupError, FileNotFoundError):
-                break
-            time.sleep(0.05)
-        else:
-            self.fail("the learner process survived the validation")
+        # story #325 : sortie des DEUX apprenants (le premier, tué après le délai, puis l'apprenant neuf)
+        self.assertEqual(len(pids), 2)
+        self.assertNotEqual(pids[0], pids[1])
+        for pid in pids:
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                try:
+                    os.kill(pid, 0)
+                    with open("/proc/%d/stat" % pid) as stat:
+                        if stat.read().rsplit(")", 1)[1].split()[0] == "Z":
+                            break  # déjà mort, en attente de récolte par init
+                except (ProcessLookupError, FileNotFoundError):
+                    break
+                time.sleep(0.05)
+            else:
+                self.fail("a learner process survived the validation")
 
 
 class PureRulesTest(unittest.TestCase):
@@ -145,8 +148,13 @@ class PureRulesTest(unittest.TestCase):
     def test_the_judge_uses_its_own_copy_of_the_simple_standard_modules(self):
         import math
         self.assertIs(validate.judge_module("math"), math)
-        self.assertIsNone(validate.judge_module("numpy"))
         self.assertIsNone(validate.judge_module("os"))
+        try:
+            import numpy
+        except ImportError:
+            self.assertIsNone(validate.judge_module("numpy"))
+        else:  # story #325 : bibliothèque tierce de l'image = copie DU JUGE
+            self.assertIs(validate.judge_module("numpy"), numpy)
 
     def test_the_protocol_file_is_the_one_of_the_sandbox(self):
         sandbox = os.path.join(os.path.dirname(HERE), "sandbox", "judge_protocol.py")

@@ -18,7 +18,7 @@ WORKDIR /app
 COPY --from=build --chmod=644 /build/proxy.py /app/proxy.py
 ENV DOCKER_PROXY_LISTEN=0.0.0.0:2375 \
     DOCKER_PROXY_UPSTREAM=/var/run/docker.sock \
-    DOCKER_PROXY_IMAGE=learnai-python-runner:1.4.0 \
+    DOCKER_PROXY_IMAGE=learnai-python-runner:1.5.0 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 EXPOSE 2375
